@@ -4209,7 +4209,7 @@ main select { max-width: 100%; }
 .lb-truong { margin-bottom: var(--s3); }
 .lb-truong .hint { margin-top: var(--s1); }
 /* Đặc điểm dịch vụ (ADR-0152, T12) — cùng khuôn .lb-*; chỉ token */
-.lb-the .tab-phu, #dd-noi-dung > .tab-phu { margin-bottom: var(--s3); }
+.lb-the .tab-phu { margin-bottom: var(--s3); }
 .dd-o .o, .kv-ngang .o { margin-top: 0; }
 .dd-bang td { vertical-align: top; }
 .dd-bang td:last-child { text-align: left; white-space: normal; }

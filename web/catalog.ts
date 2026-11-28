@@ -1089,6 +1089,7 @@ const staff = await initShell();
 if (!can(staff, "admin.manage")) {
   // ADR-0169 Đ4: Quản lý bán hàng dùng màn hẹp; còn lại máy chủ từ chối, trang báo lỗi.
   byId("man-du").hidden = true;
+  replaceChildren(nhomEl); // khung chờ viết sẵn trong HTML (aria-busy) nằm trong #man-du: gỡ đi để trang không «mãi đang tải» với màn hẹp (đo khung đợt D2)
   if (dungManHepDichVu(staff)) {
     await veManHep(byId("man-hep"), errorEl, can(staff, "catalog.sync") ? noticeEl : null, quyenGiaMuaVu(staff), {
       ngungBan: can(staff, "catalog.hidden.write"), kiemVe: can(staff, "catalog.confirm_flag.write"),
