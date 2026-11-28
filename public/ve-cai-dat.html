@@ -1,15 +1,16 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Cài đặt vé điện tử — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
-<body data-rong="vua" data-khuon="bieu-mau" data-title="Cài đặt vé điện tử" data-back="/account">
+<body data-rong="vua" data-khung-goc="thiet-lap" data-khuon="bieu-mau" data-title="Cài đặt vé điện tử" data-back="/account">
 <header id="topbar"></header>
 <div id="strips"></div>
 <main>
-  <!-- Cài đặt vé điện tử (ADR-0156 Đ3). Ô settings.ops (chỉ Toàn quyền). web/ve-cai-dat.ts dựng nội dung. -->
+  <!-- Cài đặt vé điện tử (ADR-0156 Đ3). Ô settings.ops (chỉ Toàn quyền). web/ve-cai-dat.ts dựng nội dung.
+       Khuôn Thiết lập của khung gốc (ADR-0222, đợt D2): một khối chỉ đọc «Số vé tối đa mỗi lô», nút «Sửa» (phụ, đầu khối) mở bảng trượt có ô nhập và nút «Lưu». -->
   <h1>Cài đặt vé điện tử</h1>
-  <p class="muted">Đặt số vé tối đa cho mỗi lần nhập lô.</p>
+  <div class="dau-trang"><p class="doan-dan">Đặt số vé tối đa cho mỗi lần nhập lô.</p></div>
   <div id="error" class="alert" role="alert" hidden></div>
   <div id="ok" class="alert ok" role="status" hidden></div>
-  <section id="vcd-noi-dung" class="card" hidden></section>
+  <div id="vcd-noi-dung" class="vung-ve" hidden></div>
 </main>
 <script type="module" src="/js/ve-cai-dat.js"></script>
 </body></html>

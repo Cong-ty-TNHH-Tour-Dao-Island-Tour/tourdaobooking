@@ -16,6 +16,7 @@ import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan, moBangTruot } from "./bang-truot";
 import { byId, h, replaceChildren } from "./dom";
 import { datChuThe, ganHinhThe, type HinhThe } from "./hinh-the-phu";
+import { truong } from "./khung";
 import { initShell, showError } from "./shell";
 import { hienBaoNgan } from "./toast";
 import { trangThaiToanTrang } from "./trang-thai-he-thong";
@@ -82,59 +83,62 @@ function viecCua(l: Api.LuatBanDto): HTMLElement | null {
   ngay.addEventListener("click", () => void ketThucNgay(l, ngay));
   const hen = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-viec": "hen", "aria-label": `Đặt ngày kết thúc: ${l.tenLoai} · ${ten}` }, "Đặt ngày kết thúc");
   hen.addEventListener("click", () => moHenKetThuc(l, hen));
-  return h("div", { class: "lb-viec" }, ngay, hen);
+  return h("div", { class: "hang" }, ngay, hen);
 }
 
 function veThe(t: TrangThaiLuatBan): void {
   const dong = locTheThe(ds.luat, t);
   datChuThe(tabEl[t], `${NHAN_THE_LUAT[t]} (${dong.length})`);
+  // Đầu khối: tên thẻ (khối bảng không có đầu thì dòng đầu dính mép trên của khối).
+  const dau = h("header", { class: "khoi-dau" }, h("h2", null, NHAN_THE_LUAT[t]));
   if (dong.length === 0) {
-    replaceChildren(theEl[t], h("p", { class: "rong" }, CAU_RONG_THE[t]));
+    replaceChildren(theEl[t], dau, h("p", { class: "khoi-mo-ta" }, CAU_RONG_THE[t]));
     return;
   }
+  // Khuôn Danh sách (ADR-0222, đợt D2): bảng và danh sách dòng là con trực tiếp của khối bảng; khung hiện bảng khi khối từ 800, hẹp hơn thì danh sách dòng.
   const bang = h(
-    "div",
-    { class: "table-wrap" },
+    "table",
+    { class: "bang" },
+    h("thead", null, h("tr", null, h("th", null, "Vai người dùng"), h("th", null, "Không bán"), h("th", null, "Hiệu lực"), h("th", null, "Trạng thái"), h("th", null, "Việc"))),
     h(
-      "table",
-      { class: "bang" },
-      h("thead", null, h("tr", null, h("th", null, "Vai người dùng"), h("th", null, "Không bán"), h("th", null, "Hiệu lực"), h("th", null, "Trạng thái"), h("th", null, "Việc"))),
-      h(
-        "tbody",
-        null,
-        ...dong.map((l) => {
-          const phu = dongPhuDaKetThuc(l, ds.homNay);
-          return h(
-            "tr",
-            { "data-id": l.id, "data-pham-vi": l.phamVi, "data-khong-phu": l.khongPhu ? "1" : null },
-            h("td", null, l.tenLoai),
-            h("td", null, h("span", { class: "lb-pv" }, NHAN_PHAM_VI[l.phamVi]), " ", moTaPhamVi(l), l.ghiChu ? h("span", { class: "hint" }, `Ghi chú: ${l.ghiChu}`) : null),
-            h("td", null, moTaHieuLuc(l), phu ? h("span", { class: "hint" }, phu) : null),
-            h("td", null, huyHieu(l)),
-            h("td", null, viecCua(l)),
-          );
-        }),
-      ),
+      "tbody",
+      null,
+      ...dong.map((l) => {
+        const phu = dongPhuDaKetThuc(l, ds.homNay);
+        return h(
+          "tr",
+          { "data-id": l.id, "data-pham-vi": l.phamVi, "data-khong-phu": l.khongPhu ? "1" : null, "data-ngung": l.trangThai === "DA_KET_THUC" ? "" : undefined },
+          h("td", null, l.tenLoai),
+          h("td", null, `${NHAN_PHAM_VI[l.phamVi]} · ${moTaPhamVi(l)}`, l.ghiChu ? h("span", { class: "o-phu" }, `Ghi chú: ${l.ghiChu}`) : null),
+          h("td", null, moTaHieuLuc(l), phu ? h("span", { class: "o-phu" }, phu) : null),
+          h("td", { "data-gon": "" }, huyHieu(l)),
+          h("td", null, viecCua(l)),
+        );
+      }),
     ),
   );
   const the = h(
     "div",
-    { class: "card-list" },
+    { class: "ds-dong", "data-thay-bang": "" },
     ...dong.map((l) => {
       const phu = dongPhuDaKetThuc(l, ds.homNay);
       return h(
-        "article",
-        { class: "the lb-dong", "data-id": l.id, "data-pham-vi": l.phamVi, "data-khong-phu": l.khongPhu ? "1" : null },
-        h("div", { class: "lb-dong-dau" }, h("strong", null, l.tenLoai), huyHieu(l)),
-        h("p", null, h("span", { class: "lb-pv" }, NHAN_PHAM_VI[l.phamVi]), " ", moTaPhamVi(l)),
-        h("p", { class: "muted" }, moTaHieuLuc(l)),
-        phu ? h("p", { class: "hint" }, phu) : null,
-        l.ghiChu ? h("p", { class: "hint" }, `Ghi chú: ${l.ghiChu}`) : null,
+        "div",
+        { class: "dong", "data-id": l.id, "data-pham-vi": l.phamVi, "data-khong-phu": l.khongPhu ? "1" : null, "data-ngung": l.trangThai === "DA_KET_THUC" ? "" : undefined },
+        h(
+          "div",
+          { class: "dong-chu" },
+          h("span", { class: "hang" }, h("strong", null, l.tenLoai), huyHieu(l)),
+          h("span", null, `${NHAN_PHAM_VI[l.phamVi]} · ${moTaPhamVi(l)}`),
+          h("span", { class: "o-phu" }, moTaHieuLuc(l)),
+          phu ? h("span", { class: "o-phu" }, phu) : null,
+          l.ghiChu ? h("span", { class: "o-phu" }, `Ghi chú: ${l.ghiChu}`) : null,
+        ),
         viecCua(l),
       );
     }),
   );
-  replaceChildren(theEl[t], bang, the);
+  replaceChildren(theEl[t], dau, bang, the);
 }
 function veTatCa(): void {
   for (const t of THU_TU_THE) veThe(t);
@@ -175,16 +179,16 @@ async function ketThucNgay(l: Api.LuatBanDto, nut: HTMLElement): Promise<void> {
 
 function moHenKetThuc(l: Api.LuatBanDto, nut: HTMLElement): void {
   const nho = ngayHenNhoNhat(l, ds.homNay);
-  const phu = h("span", { class: "hint", id: "lb-hen-phu" }, dongPhuDenNgay("", ds.homNay));
+  const phu = h("span", { id: "lb-hen-phu" }, dongPhuDenNgay("", ds.homNay));
   const o = h("input", { type: "date", class: "o", id: "lb-hen-ngay", min: nho, value: nho, required: true, "aria-describedby": "lb-hen-phu" });
   phu.textContent = dongPhuDenNgay(o.value, ds.homNay);
   o.addEventListener("input", () => (phu.textContent = dongPhuDenNgay(o.value, ds.homNay)));
   const loi = h("p", { class: "o-loi", role: "alert", hidden: true });
-  const huy = h("button", { type: "button", class: "nut" }, "Huỷ");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
   const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Đặt ngày kết thúc");
   const bang = moBangTruot({
     title: "Đặt ngày kết thúc",
-    body: [h("p", null, `${l.tenLoai} · ${moTaPhamVi(l)}`), h("p", { class: "hint", "data-khoi": "chi-mot-lan" }, CAU_CHI_DAT_MOT_LAN), h("label", { class: "nhan", for: "lb-hen-ngay" }, "Đến ngày"), o, phu, loi],
+    body: [h("p", null, `${l.tenLoai} · ${moTaPhamVi(l)}`), h("p", { class: "khoi-mo-ta", "data-khoi": "chi-mot-lan" }, CAU_CHI_DAT_MOT_LAN), truong("Đến ngày", o, { goiY: phu }), loi],
     foot: [huy, luu],
     opener: nut,
   });
@@ -222,7 +226,7 @@ function moHenKetThuc(l: Api.LuatBanDto, nut: HTMLElement): void {
 // ---- Thêm luật --------------------------------------------------------------------------------------------------------------------------------------------
 const chon = (id: string, nhan: string, luaChon: { code: string; ten: string }[], trong: string | null): { khoi: HTMLElement; o: HTMLSelectElement } => {
   const o = h("select", { class: "o", id }, trong === null ? null : h("option", { value: "" }, trong), ...luaChon.map((x) => h("option", { value: x.code }, x.ten)));
-  return { khoi: h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: id }, nhan), o), o };
+  return { khoi: truong(nhan, o), o };
 };
 const theoTen = <T extends { ten: string }>(a: T[]): T[] => [...a].sort((x, y) => x.ten.localeCompare(y.ten, "vi"));
 
@@ -259,19 +263,19 @@ async function moThemLuat(): Promise<void> {
   theoPhamVi();
 
   const tuNgay = h("input", { type: "date", class: "o", id: "lb-tu-ngay", min: ds.homNay, value: ds.homNay });
-  const denPhu = h("span", { class: "hint", id: "lb-den-phu" }, dongPhuDenNgay("", ds.homNay));
+  const denPhu = h("span", { id: "lb-den-phu" }, dongPhuDenNgay("", ds.homNay));
   const denNgay = h("input", { type: "date", class: "o", id: "lb-den-ngay", min: ds.homNay, "aria-describedby": "lb-den-phu" });
   denNgay.addEventListener("input", () => (denPhu.textContent = dongPhuDenNgay(denNgay.value, ds.homNay)));
   tuNgay.addEventListener("input", () => (denNgay.min = tuNgay.value || ds.homNay));
   const ghiChu = h("textarea", { class: "o", "data-loai": "nhieu-dong", id: "lb-ghi-chu", maxLength: 200, rows: 2 });
   const loi = h("p", { class: "o-loi", role: "alert", hidden: true });
-  const huy = h("button", { type: "button", class: "nut" }, "Huỷ");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
   const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", id: "lb-luu" }, "Thêm luật");
   const bang = moBangTruot({
     title: "Thêm luật bán",
     body: [
       cc.loi ? h("p", { class: "o-loi" }, `Chưa tải đủ danh sách để chọn: ${cc.loi}`) : null,
-      !coDacDiem && dm ? h("p", { class: "hint" }, "Chưa có đặc điểm dịch vụ nào đang dùng nên chưa đặt được luật theo đặc điểm.") : null,
+      !coDacDiem && dm ? h("p", { class: "khoi-mo-ta" }, "Chưa có đặc điểm dịch vụ nào đang dùng nên chưa đặt được luật theo đặc điểm.") : null,
       loai.khoi,
       phamVi.khoi,
       dichVu.khoi,
@@ -279,9 +283,9 @@ async function moThemLuat(): Promise<void> {
       dacDiem.khoi,
       giaTri.khoi,
       nhomTuyChon.khoi,
-      h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "lb-tu-ngay" }, "Từ ngày"), tuNgay),
-      h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "lb-den-ngay" }, "Đến ngày (để trống nếu chưa hẹn)"), denNgay, denPhu),
-      h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "lb-ghi-chu" }, "Ghi chú (tuỳ chọn)"), ghiChu),
+      truong("Từ ngày", tuNgay),
+      truong("Đến ngày (để trống nếu chưa hẹn)", denNgay, { goiY: denPhu }),
+      truong("Ghi chú (tuỳ chọn)", ghiChu),
       loi,
     ],
     foot: [huy, luu],

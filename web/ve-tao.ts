@@ -13,6 +13,7 @@ import { taoMaVeTourDao } from "../src/shared/ma-ve-tour-dao";
 import { NHOM_KHACH_VE, type NhomLo } from "../src/shared/ve-anh-tour-dao-bo-cuc";
 import { TOI_DA_BYTE_ANH, TOI_DA_VE_MOI_DOT } from "../src/shared/ve-nhap-lo";
 import { h, replaceChildren } from "./dom";
+import { thanhNut } from "./khung";
 import { docQrTuTep } from "./qr-doc-ve";
 import { veAnhTourDao } from "./ve-anh-tour-dao";
 import { chuanHoaSoHoTro, inSoHoTro, soDienSan } from "../src/shared/so-ho-tro";
@@ -51,13 +52,31 @@ async function taiDichVu(r: Api.CatalogPublicResponse): Promise<{ ds: CatalogSer
   }
 }
 
+/** Nút phụ ở đầu trang Kho vé mở / đóng một khối biểu mẫu đóng sẵn (khung gốc đợt D2, khuôn Danh sách): mở thì cuộn tới khối và đặt con trỏ vào ô đầu. */
+export function ganMoDongKhoi(nut: HTMLButtonElement, khoiEl: HTMLElement): void {
+  nut.setAttribute("aria-expanded", "false");
+  nut.setAttribute("aria-controls", khoiEl.id);
+  nut.addEventListener("click", () => {
+    const mo = khoiEl.hidden;
+    khoiEl.hidden = !mo;
+    nut.setAttribute("aria-expanded", String(mo));
+    if (mo) { khoiEl.scrollIntoView({ block: "nearest" }); khoiEl.querySelector<HTMLElement>("input, select, button")?.focus({ preventScroll: true }); }
+  });
+}
+/** «＋ Tạo vé» ở đầu trang Kho vé (chỉ người giữ ô ve.phat-hanh — nơi gọi quyết): mở khối «Tạo vé Tour Đảo» có nút «Tạo vé» của biểu mẫu dưới đây. */
+export function nutMoTaoVe(khoiEl: HTMLElement): HTMLButtonElement {
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "mo-tao-ve" }, "＋ Tạo vé");
+  ganMoDongKhoi(nut, khoiEl);
+  return nut;
+}
+
 export async function dungKhoiTaoVe(khung: HTMLElement, o: { danhMuc: Api.CatalogPublicResponse | null; loiDanhMuc: string | null; staffId: string; tranLo: () => number; hienOk: (cau: string | null) => void; sauKhiTao: () => Promise<void> }): Promise<void> {
   if (!o.danhMuc) { replaceChildren(khung, h("p", { class: "alert", role: "alert" }, o.loiDanhMuc ?? "Không tải được danh mục dịch vụ.")); return; }
   const danhMuc = o.danhMuc;
   let dv: { ds: CatalogServiceDto[]; daLoc: boolean };
   try { dv = await taiDichVu(danhMuc); } catch (err) { replaceChildren(khung, h("p", { class: "alert", role: "alert" }, lyDoLoi(err))); return; }
   if (dv.daLoc && dv.ds.length === 0) {
-    replaceChildren(khung, h("p", { class: "muted" }, "Chưa có dịch vụ nào vừa bật «Có vé» vừa chọn «Vé Tour Đảo» ở ô «Vé do ai phát». Quản trị đặt hai ô này ở màn Dịch vụ & giá."));
+    replaceChildren(khung, h("p", { class: "khoi-mo-ta" }, "Chưa có dịch vụ nào vừa bật «Có vé» vừa chọn «Vé Tour Đảo» ở ô «Vé do ai phát». Quản trị đặt hai ô này ở màn Dịch vụ & giá."));
     return;
   }
   let congTy: { name: string; hotline: string } | null = null;
@@ -94,11 +113,12 @@ export async function dungKhoiTaoVe(khung: HTMLElement, o: { danhMuc: Api.Catalo
   };
   void dienHotline(); // mở form: chưa chọn dịch vụ thì điền sẵn hotline công ty
   const loi = h("p", { class: "alert", role: "alert", hidden: true });
-  const trangThai = h("p", { class: "muted", role: "status", hidden: true });
+  const trangThai = h("p", { class: "khoi-mo-ta", role: "status", hidden: true });
   const khuMau = h("div", { "data-khoi": "ve-mau" });
-  const nutMau = h("button", { type: "button", class: "btn", "data-action": "xem-ve-mau" }, "Xem vé mẫu");
-  const nutTao = h("button", { type: "submit", class: "btn btn-primary", "data-action": "tao-ve" }, "Tạo vé");
-  const truong = (nhan: string, id: string, el: HTMLElement) => h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: id }, nhan), el);
+  const nutMau = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "xem-ve-mau" }, "Xem vé mẫu");
+  const nutTao = h("button", { type: "submit", class: "nut", "data-cap": "chinh", "data-action": "tao-ve" }, "Tạo vé");
+  // Trường của khung gốc (nhãn trên ô) trên lưới 12 cột: ô ngắn hai ô một hàng khi khối từ 560.
+  const truong = (nhan: string, id: string, el: HTMLElement, cot?: 6) => h("div", { class: "truong", "data-cot": cot }, h("label", { for: id }, nhan), el);
   const baoLoi = (cau: string): void => { loi.textContent = cau; loi.hidden = false; };
   const datBan = (ban: boolean): void => { nutTao.disabled = ban; nutMau.disabled = ban; };
 
@@ -131,7 +151,7 @@ export async function dungKhoiTaoVe(khung: HTMLElement, o: { danhMuc: Api.Catalo
       const anh = await veAnhTourDao(await noiDung(MA_MAU, SERI_MAU));
       replaceChildren(khuMau,
         h("img", { class: "ve-anh-xem ve-mau", src: URL.createObjectURL(anh), alt: "Vé mẫu" }),
-        h("p", { class: "muted" }, "Vé mẫu dùng mã giả và số sê-ri giả, không quét được và không gửi lên máy chủ. Vé thật có mã và số sê-ri riêng cho từng vé."));
+        h("p", { class: "khoi-mo-ta" }, "Vé mẫu dùng mã giả và số sê-ri giả, không quét được và không gửi lên máy chủ. Vé thật có mã và số sê-ri riêng cho từng vé."));
     } catch (err) {
       baoLoi(lyDoLoi(err));
     } finally {
@@ -139,15 +159,15 @@ export async function dungKhoiTaoVe(khung: HTMLElement, o: { danhMuc: Api.Catalo
     }
   });
 
-  const form = h("form", { id: "vt-form" },
-    dv.daLoc ? null : h("p", { class: "muted" }, "Danh sách gồm mọi dịch vụ vì tài khoản này không xem được ô «Vé do ai phát». Chọn đúng dịch vụ dùng vé Tour Đảo; chọn nhầm thì máy báo ngay sau khi tạo."),
-    h("div", { class: "lb-truong" }, h("span", { class: "nhan", id: "vt-dich-vu-nhan" }, "Dịch vụ"), chonDv), truong("Loại khách", "vt-nhom", chonNhom),
-    truong("Dùng từ ngày (chung cho cả lô)", "vt-tu-ngay", tuNgay), truong("Dùng đến ngày, in trên vé là hạn cuối", "vt-den-ngay", denNgay),
-    truong(`Số vé (mỗi lô tối đa ${o.tranLo()} vé)`, "vt-so-luong", soLuong),
-    truong("Tên tiếng Anh của dịch vụ (không bắt buộc, chỉ in lên vé, không lưu)", "vt-ten-en", tenEn),
-    truong("Hotline trên vé (điền sẵn theo dịch vụ, sửa được cho lô này)", "vt-hotline", hotline),
-    h("p", { class: "muted" }, "Máy tự vẽ từng vé với mã riêng, tự đọc lại mã trên ảnh rồi mới đưa vào kho. Bạn không thấy mã vé; khách nhận vé qua đơn như vé thường."),
-    loi, trangThai, khuMau, h("div", { class: "handler-actions" }, nutMau, nutTao));
+  const form = h("form", { id: "vt-form", class: "luoi" },
+    dv.daLoc ? null : h("p", { class: "khoi-mo-ta" }, "Danh sách gồm mọi dịch vụ vì tài khoản này không xem được ô «Vé do ai phát». Chọn đúng dịch vụ dùng vé Tour Đảo; chọn nhầm thì máy báo ngay sau khi tạo."),
+    h("div", { class: "truong" }, h("div", { class: "nhan", id: "vt-dich-vu-nhan" }, "Dịch vụ"), chonDv), truong("Loại khách", "vt-nhom", chonNhom, 6),
+    truong("Dùng từ ngày (chung cho cả lô)", "vt-tu-ngay", tuNgay, 6), truong("Dùng đến ngày, in trên vé là hạn cuối", "vt-den-ngay", denNgay, 6),
+    truong(`Số vé (mỗi lô tối đa ${o.tranLo()} vé)`, "vt-so-luong", soLuong, 6),
+    truong("Tên tiếng Anh của dịch vụ (không bắt buộc, chỉ in lên vé, không lưu)", "vt-ten-en", tenEn, 6),
+    truong("Hotline trên vé (điền sẵn theo dịch vụ, sửa được cho lô này)", "vt-hotline", hotline, 6),
+    h("p", { class: "khoi-mo-ta" }, "Máy tự vẽ từng vé với mã riêng, tự đọc lại mã trên ảnh rồi mới đưa vào kho. Bạn không thấy mã vé; khách nhận vé qua đơn như vé thường."),
+    loi, trangThai, khuMau, thanhNut(null, nutMau, nutTao));
 
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();

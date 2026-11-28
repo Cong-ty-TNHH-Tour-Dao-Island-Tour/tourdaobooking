@@ -29,8 +29,9 @@ import { createCatalogPicker } from "./catalog-picker";
 import { byId, h, replaceChildren } from "./dom";
 import { trangThaiHeThong } from "./trang-thai-he-thong";
 import { docQrTuTep } from "./qr-doc-ve";
+import { thanhNut } from "./khung";
 import { initShell, showError } from "./shell";
-import { dungKhoiTaoVe } from "./ve-tao";
+import { dungKhoiTaoVe, ganMoDongKhoi, nutMoTaoVe } from "./ve-tao";
 import { hopHuyCoLyDo, khoiTimVe, thanhTrang, veCuaLo, type VeTrongLo } from "./ve-kho-huy";
 
 type Nguon = "HANG_NGOAI" | "TOUR_DAO";
@@ -91,8 +92,17 @@ if (!nhapLo && !taoVe) {
   showError(errorEl, "Trang Vé điện tử chỉ Bán hàng, Kế toán, Quản lý bán hàng, Quản trị và Toàn quyền dùng được.");
 } else {
   noiDungEl.hidden = false;
-  khoiLoEl.hidden = !nhapLo;
-  khoiTaoEl.hidden = !taoVe;
+  // Khuôn Danh sách (ADR-0222, đợt D2): hai khối biểu mẫu (Nhập lô mới, Tạo vé Tour Đảo) đóng sẵn; nút phụ ở đầu trang mở / đóng từng khối theo quyền — vừa mở trang
+  // không có nút nền đặc nào của biểu mẫu. Người không có quyền nào trong hai thì không có nút (Bán hàng thường chỉ thấy «＋ Nhập lô vé»).
+  khoiLoEl.hidden = true;
+  khoiTaoEl.hidden = true;
+  const nutNhap = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "mo-nhap-lo" }, "＋ Nhập lô vé");
+  ganMoDongKhoi(nutNhap, khoiLoEl);
+  const moEl = byId("vk-mo");
+  replaceChildren(moEl,
+    nhapLo ? nutNhap : null,
+    taoVe ? nutMoTaoVe(khoiTaoEl) : null);
+  moEl.hidden = !nhapLo && !taoVe;
   let tranLo = TRAN_LO_MAC_DINH;
 
   // Danh mục dịch vụ: tải MỘT lần, song song với kho. Thanh lọc chỉ cần bảng mã → nhóm khi người dùng chọn một nhóm (hàng nhóm hiện sau khi danh mục về).
@@ -102,7 +112,7 @@ if (!nhapLo && !taoVe) {
   let khoDaTai: KhoDong[] | null = null;
   let daHuyDaTai: { hanLuuNgay: number; lo: LoDaHuy[] } | null = null;
   const thanhLoc = taoThanhLocDv({ onDoi: () => { if (khoDaTai?.length) veKho(khoDaTai); veLoDaHuy(); trangLo = 1; void taiCacLo(); } }); // kho rỗng: giữ câu «Kho chưa có vé nào…», không thành «không khớp bộ lọc»
-  const loiDanhMucEl = h("p", { class: "muted", hidden: true });
+  const loiDanhMucEl = h("p", { class: "o-phu", hidden: true });
   replaceChildren(locEl, thanhLoc.root, loiDanhMucEl);
   /** Nút nhóm: nhóm của danh mục; «Chưa phân loại» khi danh mục có dịch vụ không nhóm hoặc kho / lô đã huỷ có mã đã rời danh mục. */
   const capNhatHangNhom = (): void => {
@@ -115,10 +125,10 @@ if (!nhapLo && !taoVe) {
     const l = thanhLoc.giaTri();
     if (!dangLoc(l)) return null;
     const phan = [l.nhom ? `nhóm «${tenNhomLoc(l.nhom)}»` : "", l.tim.trim() ? `chữ «${l.tim.trim()}»` : ""].filter(Boolean);
-    return h("div", { "data-khoi": "dang-loc" }, h("p", { class: "muted" }, `Đang lọc theo ${phan.join(" và ")} (thanh lọc ở đầu trang).`), h("div", { class: "handler-actions" }, thanhLoc.nutXoaLoc()));
+    return h("div", { class: "hang", "data-khoi": "dang-loc" }, h("p", { class: "o-phu" }, `Đang lọc theo ${phan.join(" và ")} (thanh lọc ở đầu trang).`), thanhLoc.nutXoaLoc());
   };
   /** Khối lọc ra rỗng: câu báo (khác câu «chưa có gì» khi không lọc); nút «Xoá lọc» ở dòng «Đang lọc…» ngay trên. */
-  const rongDoLoc = (cau: string): HTMLElement => h("div", { "data-khoi": "rong-do-loc" }, h("p", { class: "muted", role: "status" }, cau));
+  const rongDoLoc = (cau: string): HTMLElement => h("div", { "data-khoi": "rong-do-loc" }, h("p", { class: "o-phu", role: "status" }, cau));
 
   // Bộ lọc «Số vé còn» (đặc tả 2026-11-20, H4): bốn nút theo số vé còn trống, lọc ngay trên dữ liệu đã tải; lựa chọn giữ qua các lần tải lại kho. Ô tìm riêng của H4 đã gộp vào
   // thanh lọc chung đầu trang (Việc 4): dòng phải khớp thanh lọc trước, bốn nút đếm trên phần còn lại.
@@ -137,11 +147,11 @@ if (!nhapLo && !taoVe) {
       }));
       const khop = locKhoVe(kho, locKho);
       replaceChildren(dsEl, khop.length === 0
-        ? (dangLoc(loc) ? rongDoLoc("Không có dòng nào khớp bộ lọc.") : h("p", { class: "muted", role: "status" }, "Không có dòng nào khớp bộ lọc."))
-        : h("ul", { class: "pay-list", "data-khoi": "ton-kho" }, ...khop.map((d) =>
-          h("li", { "data-ma": d.catalogCode },
+        ? (dangLoc(loc) ? rongDoLoc("Không có dòng nào khớp bộ lọc.") : h("p", { class: "o-phu", role: "status" }, "Không có dòng nào khớp bộ lọc."))
+        : h("div", { class: "ds-dong", "data-khoi": "ton-kho" }, ...khop.map((d) =>
+          h("div", { class: "dong", "data-ma": d.catalogCode }, h("div", { class: "dong-chu" },
             h("strong", null, `${d.tenDichVu ?? d.catalogCode} · ${NHAN_NHOM[d.nhomKhach] ?? d.nhomKhach} · ${NHAN_NGUON[d.nguon] ?? d.nguon}`),
-            h("p", { class: "muted" }, `Còn trống ${d.conTrong} · sắp hết hạn (7 ngày) ${d.sapHetHan} · đã giữ cho đơn ${d.daGiu} · đã giao ${d.daGiao}`)))));
+            h("span", { class: "o-phu" }, `Còn trống ${d.conTrong} · sắp hết hạn (7 ngày) ${d.sapHetHan} · đã giữ cho đơn ${d.daGiu} · đã giao ${d.daGiao}`))))));
     };
     replaceChildren(khoEl,
       dongDangLoc(),
@@ -152,13 +162,13 @@ if (!nhapLo && !taoVe) {
   }
 
   async function taiKho(): Promise<void> {
-    replaceChildren(khoEl, h("p", { class: "muted" }, "Đang tải…"));
+    replaceChildren(khoEl, h("p", { class: "o-phu" }, "Đang tải…"));
     try {
       const r = await api<{ tranLo: number; kho: KhoDong[] }>("/api/ve/kho");
       tranLo = r.tranLo;
       khoDaTai = r.kho;
       capNhatHangNhom();
-      if (r.kho.length === 0) { replaceChildren(khoEl, h("p", { class: "muted" }, nhapLo || taoVe ? "Kho chưa có vé nào. Nhập lô đầu tiên ở khối bên dưới." : "Kho chưa có vé nào.")); return; }
+      if (r.kho.length === 0) { replaceChildren(khoEl, h("p", { class: "o-phu" }, nhapLo || taoVe ? "Kho chưa có vé nào. Nhập lô đầu tiên ở khối bên dưới." : "Kho chưa có vé nào.")); return; }
       veKho(r.kho);
     } catch (err) {
       replaceChildren(khoEl, h("p", { class: "alert", role: "alert" }, lyDoLoi(err)));
@@ -175,17 +185,17 @@ if (!nhapLo && !taoVe) {
     };
     const baoLoi = (err: unknown): void => showError(errorEl, err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Không kết nối được máy chủ.");
     const nutXem = (): HTMLElement => {
-      const nut = h("button", { type: "button", class: "btn", "data-action": "xem-anh", "data-id": v.veId }, "Xem ảnh");
+      const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "xem-anh", "data-id": v.veId }, "Xem ảnh");
       nut.addEventListener("click", () => void hienAnh().catch(baoLoi));
       return nut;
     };
     const ghiChu = (t: VeDaHuy["trangThaiAnh"]): string => (t === "DA_NHAP_LAI" ? " · đã nhập lại vào kho nên không mở được ảnh cũ" : t === "HET_ANH" ? " · ảnh đã xoá" : t === "DA_MO" ? " · đã mở, vé bị khoá" : "");
     const moTa = (t: VeDaHuy["trangThaiAnh"]): string => `Vé số cuối ${v.duoiMa} · ${ngayDung(v.tuNgay, v.denNgay)}${ghiChu(t)}`;
-    const chu = h("p", { class: "muted" }, moTa(v.trangThaiAnh));
-    const khu = h("div", { class: "handler-actions" });
+    const chu = h("span", { class: "o-phu" }, moTa(v.trangThaiAnh));
+    const khu = h("div", { class: "hang" });
     if (v.trangThaiAnh === "DA_MO") replaceChildren(khu, nutXem());
     if (v.trangThaiAnh === "CHUA_MO") {
-      const nut = h("button", { type: "button", class: "btn", "data-action": "mo-anh", "data-id": v.veId }, "Mở ảnh");
+      const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "mo-anh", "data-id": v.veId }, "Mở ảnh");
       nut.addEventListener("click", async () => {
         const dongY = await hoiXacNhan({ tieuDe: "Mở ảnh vé này?", hauQua: "Vé đã mở sẽ bị khoá hẳn: không nhập lại vào kho để bán được nữa và không hoàn tác được. Lần mở được ghi vào nhật ký.", nhanNguyHiem: "Mở ảnh", opener: nut });
         if (!dongY) return;
@@ -203,27 +213,27 @@ if (!nhapLo && !taoVe) {
       });
       replaceChildren(khu, nut);
     }
-    return h("div", { "data-ve": v.trangThaiAnh }, chu, khu, khuAnh);
+    return h("div", { class: "dong", "data-ve": v.trangThaiAnh }, h("div", { class: "dong-chu" }, chu, khuAnh), khu);
   }
 
   /** Vẽ «Lô đã huỷ gần đây» từ dữ liệu đã tải, theo thanh lọc (tên dịch vụ, mã, tên in trên vé). */
   function veLoDaHuy(): void {
     const r = daHuyDaTai;
     if (!r) return;
-    if (r.lo.length === 0) { replaceChildren(daHuyEl, h("p", { class: "muted" }, `Không có lô nào được huỷ trong ${r.hanLuuNgay} ngày qua.`)); return; }
+    if (r.lo.length === 0) { replaceChildren(daHuyEl, h("p", { class: "o-phu" }, `Không có lô nào được huỷ trong ${r.hanLuuNgay} ngày qua.`)); return; }
     const loc = thanhLoc.giaTri();
     const khop = r.lo.filter((l) => khopBoLoc({ ma: l.catalogCode, chu: [l.tenDichVu, l.tenSanPham] }, loc, bang));
     replaceChildren(daHuyEl,
-      h("p", { class: "muted" }, `Các lô huỷ trong ${r.hanLuuNgay} ngày qua, để tra cứu. Mở ảnh một vé thì vé đó bị khoá, không nhập lại vào kho được nữa.`),
+      h("p", { class: "o-phu" }, `Các lô huỷ trong ${r.hanLuuNgay} ngày qua, để tra cứu. Mở ảnh một vé thì vé đó bị khoá, không nhập lại vào kho được nữa.`),
       dongDangLoc(),
       khop.length === 0 ? rongDoLoc("Không có lô đã huỷ nào khớp bộ lọc.") :
-        h("ul", { class: "pay-list", "data-khoi": "lo-da-huy" }, ...khop.map((l) =>
-          h("li", { "data-lo": l.loId, "data-ma": l.catalogCode },
+        h("div", { class: "ds-dong", "data-khoi": "lo-da-huy" }, ...khop.map((l) =>
+          h("div", { class: "dong", "data-lo": l.loId, "data-ma": l.catalogCode }, h("div", { class: "dong-chu" },
             h("strong", null, l.tenSanPham),
-            h("p", { class: "muted" }, `${l.tenDichVu ?? "Dịch vụ không còn trong danh mục"} · ${NHAN_NHOM[l.nhomKhach] ?? l.nhomKhach} · ${l.ve.length} vé`),
-            h("p", { class: "muted" }, `Huỷ lúc ${gioVn(l.huyLuc)} ngày ${ngayVn(l.huyLuc)} · người huỷ: ${l.huyBoi ?? "không rõ"}`),
+            h("span", { class: "o-phu" }, `${l.tenDichVu ?? "Dịch vụ không còn trong danh mục"} · ${NHAN_NHOM[l.nhomKhach] ?? l.nhomKhach} · ${l.ve.length} vé`),
+            h("span", { class: "o-phu" }, `Huỷ lúc ${gioVn(l.huyLuc)} ngày ${ngayVn(l.huyLuc)} · người huỷ: ${l.huyBoi ?? "không rõ"}`),
             h("details", { class: "px-hop" }, h("summary", null, `Xem ${l.ve.length} vé`),
-              ...l.ve.map(dongVeDaHuy))))));
+              h("div", { class: "ds-dong" }, ...l.ve.map(dongVeDaHuy))))))));
   }
 
   async function taiLoDaHuy(): Promise<void> {
@@ -300,12 +310,12 @@ if (!nhapLo && !taoVe) {
       const r = await api<{ lo: LoBoDuoc[]; trang: number; coTrangSau: boolean }>(`/api/ve/lo?${hoi.toString()}`);
       if (luot !== luotLo) return;
       if (r.lo.length === 0 && trangLo > 1) { trangLo -= 1; await taiCacLo(); return; } // trang cuối vừa hết lô (huỷ xong): lùi một trang
-      if (r.lo.length === 0) { if (dangLoc(loc)) replaceChildren(cacLoEl, dongDangLoc(), rongDoLoc("Không có lô nào khớp bộ lọc.")); else replaceChildren(cacLoEl, h("p", { class: "muted" }, "Không có lô nào.")); return; }
+      if (r.lo.length === 0) { if (dangLoc(loc)) replaceChildren(cacLoEl, dongDangLoc(), rongDoLoc("Không có lô nào khớp bộ lọc.")); else replaceChildren(cacLoEl, h("p", { class: "o-phu" }, "Không có lô nào.")); return; }
       const ttLo = thanhTrang(r.trang, r.coTrangSau, (t) => { trangLo = t; void taiCacLo(); });
-      replaceChildren(cacLoEl, dongDangLoc(), h("ul", { class: "pay-list", "data-khoi": "cac-lo" }, ...r.lo.map((l) => {
-        const moTa = h("p", { class: "muted" }, `${l.tenDichVu ?? "Dịch vụ không còn trong danh mục"} · ${NHAN_NHOM[l.nhomKhach] ?? l.nhomKhach} · ${NHAN_NGUON[l.nguon] ?? l.nguon} · ${l.trangThai === "PENDING" ? "đang dở" : "đã vào kho"}${l.daCap ? " · đã cấp cho đơn" : ""} · ${l.soVe} vé · tạo ${ngayVn(l.taoLuc)}`);
+      replaceChildren(cacLoEl, dongDangLoc(), h("div", { class: "ds-dong", "data-khoi": "cac-lo" }, ...r.lo.map((l) => {
+        const moTa = h("span", { class: "o-phu" }, `${l.tenDichVu ?? "Dịch vụ không còn trong danh mục"} · ${NHAN_NHOM[l.nhomKhach] ?? l.nhomKhach} · ${NHAN_NGUON[l.nguon] ?? l.nguon} · ${l.trangThai === "PENDING" ? "đang dở" : "đã vào kho"}${l.daCap ? " · đã cấp cho đơn" : ""} · ${l.soVe} vé · tạo ${ngayVn(l.taoLuc)}`);
         const khuVe = h("div", { "data-khoi": "ve-cua-lo", hidden: true });
-        const nutXem = h("button", { type: "button", class: "btn", "data-action": "xem-ve-lo", "data-id": l.loId, "aria-expanded": "false" }, "Xem vé");
+        const nutXem = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "xem-ve-lo", "data-id": l.loId, "aria-expanded": "false" }, "Xem vé");
         nutXem.addEventListener("click", async () => {
           if (!khuVe.hidden) { khuVe.hidden = true; nutXem.setAttribute("aria-expanded", "false"); return; }
           khuVe.hidden = false; nutXem.setAttribute("aria-expanded", "true");
@@ -314,11 +324,12 @@ if (!nhapLo && !taoVe) {
         const nut: HTMLElement[] = [];
         if (thaoTacLo(l.nguon)) nut.push(nutXem); // máy chủ chỉ trả danh sách vé cho người thao tác được lô
         if (huyLoDuoc(l)) {
-          const nutHuy = h("button", { type: "button", class: "btn", "data-action": "bo-lo", "data-id": l.loId }, "Huỷ lô");
+          const nutHuy = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "bo-lo", "data-id": l.loId }, "Huỷ lô");
           nutHuy.addEventListener("click", async () => { nutHuy.disabled = true; try { await huyLo(l, nutHuy); } finally { nutHuy.disabled = false; } });
           nut.push(nutHuy);
         }
-        return h("li", { "data-lo": l.loId, "data-ma": l.catalogCode }, h("strong", null, l.tenSanPham), moTa, h("div", { class: "handler-actions" }, ...nut), khuVe);
+        // Dòng lô: chữ (và danh sách vé khi mở «Xem vé») bên trái, nút của lô bên phải; không có nút thì không dựng hàng nút.
+        return h("div", { class: "dong", "data-lo": l.loId, "data-ma": l.catalogCode }, h("div", { class: "dong-chu" }, h("strong", null, l.tenSanPham), moTa, khuVe), nut.length > 0 ? h("div", { class: "hang" }, ...nut) : null);
       })), ...(ttLo ? [ttLo] : []));
     } catch (err) {
       if (luot !== luotLo) return;
@@ -342,18 +353,19 @@ if (!nhapLo && !taoVe) {
     const denNgay = h("input", { type: "date", class: "o", id: "vk-den-ngay", required: true });
     const tep = h("input", { type: "file", class: "o", id: "vk-tep", accept: "image/jpeg,image/png", multiple: true, required: true });
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const trangThai = h("p", { class: "muted", role: "status", hidden: true });
-    const nutGui = h("button", { type: "submit", class: "btn btn-primary", "data-action": "nhap-lo" }, "Nhập lô vé");
-    const truong = (nhan: string, id: string, o: HTMLElement) => h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: id }, nhan), o);
+    const trangThai = h("p", { class: "khoi-mo-ta", role: "status", hidden: true });
+    const nutGui = h("button", { type: "submit", class: "nut", "data-cap": "chinh", "data-action": "nhap-lo" }, "Nhập lô vé");
+    // Trường của khung gốc (nhãn trên ô) trên lưới 12 cột: ô ngắn hai ô một hàng khi khối từ 560.
+    const truong = (nhan: string, id: string, o: HTMLElement, cot?: 6) => h("div", { class: "truong", "data-cot": cot }, h("label", { for: id }, nhan), o);
     const baoLoi = (cau: string): void => { loi.textContent = cau; loi.hidden = false; };
 
-    const form = h("form", { id: "vk-form", novalidate: false },
+    const form = h("form", { id: "vk-form", class: "luoi", novalidate: false },
       loiDanhMuc ? h("p", { class: "alert", role: "alert" }, loiDanhMuc) : null,
-      h("div", { class: "lb-truong" }, h("span", { class: "nhan", id: "vk-dich-vu-nhan" }, "Dịch vụ"), chonDv), truong("Loại khách", "vk-nhom", chonNhom), truong("Tên sản phẩm in trên vé", "vk-ten-sp", tenSp),
-      truong("Dùng từ ngày (chung cho cả lô)", "vk-tu-ngay", tuNgay), truong("Dùng đến ngày (chung cho cả lô)", "vk-den-ngay", denNgay),
+      h("div", { class: "truong" }, h("div", { class: "nhan", id: "vk-dich-vu-nhan" }, "Dịch vụ"), chonDv), truong("Loại khách", "vk-nhom", chonNhom, 6), truong("Tên sản phẩm in trên vé", "vk-ten-sp", tenSp, 6),
+      truong("Dùng từ ngày (chung cho cả lô)", "vk-tu-ngay", tuNgay, 6), truong("Dùng đến ngày (chung cho cả lô)", "vk-den-ngay", denNgay, 6),
       truong(`Ảnh vé (JPG hoặc PNG, mỗi ảnh tối đa 3 MB, mỗi lô tối đa ${tranLo} ảnh)`, "vk-tep", tep),
-      h("p", { class: "muted" }, "Máy tự đọc mã QR trên từng ảnh để chống trùng, nhưng không đọc ngày hay loại vé. Mỗi lô chỉ chọn vé cùng một sản phẩm, cùng loại khách và cùng ngày dùng. Chọn «Mọi loại khách» khi vé dùng được cho cả người lớn, trẻ em và người cao tuổi."),
-      loi, trangThai, h("div", { class: "handler-actions" }, nutGui));
+      h("p", { class: "khoi-mo-ta" }, "Máy tự đọc mã QR trên từng ảnh để chống trùng, nhưng không đọc ngày hay loại vé. Mỗi lô chỉ chọn vé cùng một sản phẩm, cùng loại khách và cùng ngày dùng. Chọn «Mọi loại khách» khi vé dùng được cho cả người lớn, trẻ em và người cao tuổi."),
+      loi, trangThai, thanhNut(null, nutGui));
 
     tep.addEventListener("change", () => {
       const so = tep.files?.length ?? 0;

@@ -4,6 +4,7 @@ import { ngayDayDu, vnToday } from "../src/shared/vn-date";
 import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan } from "./bang-truot";
 import { h, replaceChildren } from "./dom";
+import { luoi, thanhNut } from "./khung";
 import { hienBaoNgan } from "./toast";
 
 const URL = "/api/pricing/chuong-trinh-phi-don";
@@ -33,7 +34,7 @@ export async function khoiChuongTrinhPhiDon(el: HTMLElement, dichVu: readonly { 
     const homNay = vnToday(new Date());
     const dong = r.chuongTrinh.map((c) => {
       const daKetThuc = c.ketThucLuc !== null;
-      const nut = h("button", { type: "button", class: "pill-btn", hidden: daKetThuc }, "Kết thúc");
+      const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", hidden: daKetThuc }, "Kết thúc");
       nut.addEventListener("click", async () => {
         const dongY = await hoiXacNhan({
           tieuDe: "Kết thúc chương trình miễn phí đưa đón?",
@@ -52,18 +53,20 @@ export async function khoiChuongTrinhPhiDon(el: HTMLElement, dichVu: readonly { 
           await ve();
         }
       });
-      return h("div", { class: "khoi dd-cot", "data-chuong-trinh": c.id },
-        h("div", null, h("strong", null, c.ten), daKetThuc ? h("span", { class: "muted" }, " · đã kết thúc") : null),
-        h("div", { class: "muted" }, `Ngày đi từ ${ngayDayDu(c.tuNgay)} đến ${ngayDayDu(c.denNgay)}${c.tuNgay > homNay ? " (chưa bắt đầu)" : ""} · ${c.gomXeRieng ? "gồm xe riêng" : "không gồm xe riêng"}`),
-        h("div", { class: "muted" }, nhanPhamVi(c)),
+      // Khuôn Thiết lập (ADR-0222, đợt D2): mỗi chương trình một dòng của khối (chữ bên trái, nút «Kết thúc» bên phải); chương trình đã kết thúc là dòng đã ngừng.
+      return h("div", { class: "dong", "data-chuong-trinh": c.id, "data-ngung": daKetThuc ? "" : undefined },
+        h("div", { class: "dong-chu" },
+        h("span", null, h("strong", null, c.ten), daKetThuc ? " · đã kết thúc" : null),
+        h("span", { class: "o-phu" }, `Ngày đi từ ${ngayDayDu(c.tuNgay)} đến ${ngayDayDu(c.denNgay)}${c.tuNgay > homNay ? " (chưa bắt đầu)" : ""} · ${c.gomXeRieng ? "gồm xe riêng" : "không gồm xe riêng"}`),
+        h("span", { class: "o-phu" }, nhanPhamVi(c))),
         nut);
     });
     replaceChildren(
       el,
-      h("h2", { id: "ctpd-heading" }, "Chương trình miễn phí đưa đón"),
-      h("p", { class: "muted" }, "Đơn chưa xác nhận có ngày đón nằm trong khoảng ngày đi của chương trình thì phí đưa đón là 0 đồng. Đơn đã xác nhận giữ số đã tính. Xe riêng chỉ được miễn khi tích «gồm xe riêng»."),
+      h("header", { class: "khoi-dau" }, h("h2", { id: "ctpd-heading" }, "Chương trình miễn phí đưa đón")),
+      h("p", { class: "khoi-mo-ta" }, "Đơn chưa xác nhận có ngày đón nằm trong khoảng ngày đi của chương trình thì phí đưa đón là 0 đồng. Đơn đã xác nhận giữ số đã tính. Xe riêng chỉ được miễn khi tích «gồm xe riêng»."),
       loi,
-      dong.length === 0 ? h("p", { class: "muted" }, "Chưa có chương trình nào.") : h("div", { class: "dd-cot" }, ...dong),
+      dong.length === 0 ? h("p", { class: "khoi-mo-ta" }, "Chưa có chương trình nào.") : h("div", { class: "ds-dong" }, ...dong),
       formTao(dichVu, baoLoi, ve),
     );
   };
@@ -81,26 +84,26 @@ function formTao(dichVu: readonly { code: string; name: string }[], baoLoi: (cau
 
   const chonDv = new Set<string>();
   const boLocDv = h("input", { class: "o", type: "search", id: "ctpd-loc-dv", placeholder: "Tìm dịch vụ", autocomplete: "off", "aria-label": "Tìm dịch vụ" });
-  const dsDv = h("div", { class: "dd-cot" });
+  const dsDv = h("div", { class: "nhom-chon" });
   const veDv = (): void => {
     const t = boLocDv.value.trim().toLowerCase();
     replaceChildren(dsDv, ...dichVu.filter((d) => !t || d.name.toLowerCase().includes(t) || d.code.toLowerCase().includes(t)).slice(0, 60).map((d) => {
       const cb = h("input", { type: "checkbox", checked: chonDv.has(d.code) });
       cb.addEventListener("change", () => (cb.checked ? chonDv.add(d.code) : chonDv.delete(d.code)));
-      return h("label", { class: "pd-o" }, cb, " ", d.name);
+      return h("label", null, cb, d.name);
     }));
   };
   boLocDv.addEventListener("input", veDv);
   veDv();
-  const khoiDv = h("div", { id: "ctpd-khoi-dv", hidden: true }, boLocDv, dsDv);
+  const khoiDv = h("div", { id: "ctpd-khoi-dv", class: "truong", hidden: true }, boLocDv, dsDv);
 
   const chonDt = new Map<string, string>();
   const oTimDt = h("input", { class: "o", type: "search", id: "ctpd-tim-dt", placeholder: "Gõ tên đối tác rồi chọn", autocomplete: "off", "aria-label": "Tìm đối tác" });
-  const goiYDt = h("div", { class: "dd-cot" });
-  const daChonDt = h("div", { class: "dd-cot", id: "ctpd-da-chon-dt" });
+  const goiYDt = h("div", { class: "hang" });
+  const daChonDt = h("div", { class: "hang", id: "ctpd-da-chon-dt" });
   const veDaChon = (): void => {
     replaceChildren(daChonDt, ...[...chonDt].map(([id, name]) => {
-      const bo = h("button", { type: "button", class: "pill-btn" }, `${name} ✕`);
+      const bo = h("button", { type: "button", class: "nut", "data-cap": "phu" }, `${name} ✕`);
       bo.addEventListener("click", () => { chonDt.delete(id); veDaChon(); });
       return bo;
     }));
@@ -114,7 +117,7 @@ function formTao(dichVu: readonly { code: string; name: string }[], baoLoi: (cau
       try {
         const rows = (await api<Api.PartyListResponse>(`/api/parties?limit=8&q=${encodeURIComponent(q)}`)).parties;
         replaceChildren(goiYDt, ...rows.map((p) => {
-          const nut = h("button", { type: "button", class: "pill-btn" }, p.displayName);
+          const nut = h("button", { type: "button", class: "nut", "data-cap": "phu" }, p.displayName);
           nut.addEventListener("click", () => { chonDt.set(p.id, p.displayName); veDaChon(); replaceChildren(goiYDt); oTimDt.value = ""; });
           return nut;
         }));
@@ -123,7 +126,7 @@ function formTao(dichVu: readonly { code: string; name: string }[], baoLoi: (cau
       }
     }, 250);
   });
-  const khoiDt = h("div", { id: "ctpd-khoi-dt", hidden: true }, oTimDt, goiYDt, daChonDt);
+  const khoiDt = h("div", { id: "ctpd-khoi-dt", class: "truong", hidden: true }, oTimDt, goiYDt, daChonDt);
 
   phamVi.addEventListener("change", () => {
     khoiDv.hidden = phamVi.value !== "SERVICES";
@@ -151,13 +154,16 @@ function formTao(dichVu: readonly { code: string; name: string }[], baoLoi: (cau
     }
   });
 
-  return h("div", { class: "khoi dd-cot", id: "ctpd-form" },
-    h("strong", null, "Tạo chương trình mới"),
-    h("label", { class: "pd-o" }, h("span", { class: "muted" }, "Tên chương trình"), ten),
-    h("label", { class: "pd-o" }, h("span", { class: "muted" }, "Áp cho"), phamVi),
-    khoiDv, khoiDt,
-    h("label", { class: "pd-o" }, h("span", { class: "muted" }, "Ngày đi từ"), tu),
-    h("label", { class: "pd-o" }, h("span", { class: "muted" }, "Ngày đi đến"), den),
-    h("label", { class: "pd-o" }, xeRieng, " Gồm xe riêng"),
-    luu);
+  // Biểu mẫu tạo là mục con cuối khối (khuôn Thiết lập): ô trên lưới 12 cột, nút «Tạo chương trình» (nút chính) ở thanh nút cuối mục.
+  const truong = (nhan: string, o: HTMLElement): HTMLElement => h("label", { class: "truong", "data-cot": 6 }, h("span", { class: "nhan" }, nhan), o);
+  return h("div", { class: "muc-con", id: "ctpd-form" },
+    h("h3", null, "Tạo chương trình mới"),
+    luoi(null,
+      truong("Tên chương trình", ten),
+      truong("Áp cho", phamVi),
+      khoiDv, khoiDt,
+      truong("Ngày đi từ", tu),
+      truong("Ngày đi đến", den),
+      h("div", { class: "nhom-chon" }, h("label", null, xeRieng, "Gồm xe riêng"))),
+    thanhNut(null, luu));
 }

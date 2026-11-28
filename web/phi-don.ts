@@ -10,6 +10,7 @@ import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan } from "./bang-truot";
 import { khoiChuongTrinhPhiDon } from "./chuong-trinh-phi-don";
 import { byId, h, replaceChildren } from "./dom";
+import { luoi, thanhNut } from "./khung";
 import { initShell, showError } from "./shell";
 import { hienBaoNgan } from "./toast";
 
@@ -82,11 +83,12 @@ async function ghi(nut: HTMLButtonElement, fn: () => Promise<void>): Promise<boo
   }
 }
 
-const o = (nhan: string, ...ruot: (HTMLElement | string)[]): HTMLElement => h("label", { class: "pd-o" }, h("span", { class: "muted" }, nhan), ...ruot);
+// Khuôn Thiết lập (ADR-0222, đợt D2): mỗi ô là một trường của khung (nhãn trên ô) trên lưới 12 cột; ô bọc trong nhãn nên không cần id.
+const o = (nhan: string, ...ruot: (HTMLElement | string)[]): HTMLElement => h("label", { class: "truong", "data-cot": 4 }, h("span", { class: "nhan" }, nhan), ...ruot);
 const chon = (tuyChon: [string, string][], dau?: string): HTMLSelectElement =>
-  h("select", null, ...(dau === undefined ? [] : [h("option", { value: "" }, dau)]), ...tuyChon.map(([v, t]) => h("option", { value: v }, t)));
+  h("select", { class: "o" }, ...(dau === undefined ? [] : [h("option", { value: "" }, dau)]), ...tuyChon.map(([v, t]) => h("option", { value: v }, t)));
 const nutPhu = (nhan: string, khiBam: () => void): HTMLButtonElement => {
-  const n = h("button", { type: "button", class: "pill-btn" }, nhan);
+  const n = h("button", { type: "button", class: "nut", "data-cap": "phu" }, nhan);
   n.addEventListener("click", khiBam);
   return n;
 };
@@ -100,8 +102,15 @@ function veTrangThai(): void {
   const nutTat = ngay === null ? null : nutPhu("Tắt phí đưa đón", () => void tat(nutTat!));
   // ADR-0218 Đ1.8: nhắc (không chặn) các dịch vụ có đưa đón mà Sheet chưa có giá gốc phí đưa đón.
   const nhac = dichVuChuaCoPhi.length === 0 ? null
-    : h("p", { class: "muted", id: "pd-chua-co-phi" }, `Các dịch vụ có đưa đón chưa có giá gốc phí đưa đón trên Sheet: ${dichVuChuaCoPhi.map((x) => x.name).join(", ")}.`);
-  replaceChildren(trangThaiEl, h("strong", null, dong), nhac, h("div", { class: "actions" }, nutDat, nutTat));
+    : h("p", { class: "khoi-mo-ta", id: "pd-chua-co-phi" }, `Các dịch vụ có đưa đón chưa có giá gốc phí đưa đón trên Sheet: ${dichVuChuaCoPhi.map((x) => x.name).join(", ")}.`);
+  // Câu trạng thái là tên khối; hai nút luôn ở đầu khối (câu nhắc dịch vụ chưa có giá gốc có thể rất dài, nút không bị đẩy xuống cuối). Biểu mẫu «Đặt ngày bắt đầu áp» mở vào chỗ #pd-form-ngay-ap trong khối.
+  replaceChildren(
+    trangThaiEl,
+    h("header", { class: "khoi-dau" }, h("h2", { id: "pd-trang-thai-ten" }, dong)),
+    h("div", { class: "khoi-viec", "data-cho": "dau" }, nutDat, nutTat),
+    nhac,
+    h("div", { id: "pd-form-ngay-ap" }),
+  );
 }
 
 async function tat(nutBam: HTMLButtonElement): Promise<void> {
@@ -129,11 +138,12 @@ function veThuTra(): void {
   const cap = chon(d.cap.map((x) => [x.code, x.name]), "Khách lẻ / chưa có cấp");
   const chieu = chon([["OUT", "Chiều đi"], ["RETURN", "Chiều về"]]);
   const xe = chon([["0", "Đi chung"], ["1", "Xe riêng"]]);
-  const soKhach = h("input", { type: "text", inputMode: "numeric", autocomplete: "off", value: "2" });
-  const ngay = h("input", { type: "date", value: homNay() });
-  const nut = h("button", { type: "button", class: "btn btn-primary" }, "Thử tra");
+  const soKhach = h("input", { class: "o", type: "text", inputMode: "numeric", autocomplete: "off", value: "2" });
+  const ngay = h("input", { class: "o", type: "date", value: homNay() });
+  // «Thử tra» là nút phụ: khối gập của luật cũ chỉ để tra lại; nút nền đặc của trang là «Tạo chương trình».
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thử tra");
   const kq = h("div", { class: "pd-kq", role: "status" });
-  const veKq = (): void => replaceChildren(kq, ...(ketQuaThuTra ?? []).map((c, i) => h("div", { class: i === 0 ? "pd-kq-chinh" : "muted" }, c)));
+  const veKq = (): void => replaceChildren(kq, ...(ketQuaThuTra ?? []).map((c, i) => h("div", { class: i === 0 ? "pd-kq-chinh" : "o-phu" }, c)));
   veKq();
   nut.addEventListener("click", async () => {
     const n = soTienDocDuoc(soKhach.value);
@@ -147,9 +157,9 @@ function veThuTra(): void {
   });
   replaceChildren(
     thuTraEl,
-    h("strong", null, "Thử tra"),
-    h("div", { class: "grid three" }, o("Khu vực đón", vung), o("Dịch vụ", dv), o("Cấp độ đại lý", cap), o("Chiều", chieu), o("Đi chung hay xe riêng", xe), o("Số khách", soKhach), o("Ngày", ngay)),
-    h("div", { class: "actions" }, nut),
+    h("h3", null, "Thử tra"),
+    luoi(null, o("Khu vực đón", vung), o("Dịch vụ", dv), o("Cấp độ đại lý", cap), o("Chiều", chieu), o("Đi chung hay xe riêng", xe), o("Số khách", soKhach), o("Ngày", ngay)),
+    thanhNut(null, nut),
     kq,
   );
 }
@@ -182,17 +192,16 @@ function veMuc(): void {
   const nhom = maVung.map((v) => ({ v, ds: d.muc.filter((m) => m.dieuKien.vung === v) })).filter((x) => x.ds.length > 0 || t.vung.has(x.v));
   const khoi = nhom.map(({ v, ds }) => {
     const ten1 = t.vung.get(v) ?? `${v} (đã ngưng)`;
-    if (ds.length === 0) return h("div", { class: "pd-vung" }, h("h3", null, ten1), h("p", { class: "muted" }, "Chưa có mức nào cho khu vực này."));
-    const hang = (m: Api.MucPhiDonDto) =>
-      h("tr", null, h("td", null, cauDieuKien(m, t)), h("td", null, cauTien(m)), h("td", null, cauKhoangNgay(m.tuNgay, m.denNgay)), h("td", { class: "muted" }, m.ghiChu ?? ""), h("td", { class: "row-actions" }, ...hanhDong(m)));
-    const the = (m: Api.MucPhiDonDto) => {
+    if (ds.length === 0) return h("div", { class: "pd-vung" }, h("h3", null, ten1), h("p", { class: "o-phu" }, "Chưa có mức nào cho khu vực này."));
+    // Mỗi mức một dòng (số tiền, điều kiện, hiệu lực, ghi chú; nút ở cuối dòng) — cùng một bố cục ở mọi bề rộng.
+    const dongMuc = (m: Api.MucPhiDonDto) => {
       const nutM = hanhDong(m);
-      return h("div", { class: "card card-col" }, h("div", null, h("strong", null, cauTien(m))), h("div", null, cauDieuKien(m, t)), h("div", { class: "muted" }, cauKhoangNgay(m.tuNgay, m.denNgay)),
-        m.ghiChu && h("div", { class: "muted" }, m.ghiChu), nutM.length > 0 && h("div", { class: "actions" }, ...nutM));
+      return h("div", { class: "dong", "data-ngung": m.denNgay !== null && m.denNgay < homNay() ? "" : undefined },
+        h("div", { class: "dong-chu" }, h("strong", null, cauTien(m)), h("span", null, cauDieuKien(m, t)), h("span", { class: "o-phu" }, cauKhoangNgay(m.tuNgay, m.denNgay)),
+          m.ghiChu ? h("span", { class: "o-phu" }, m.ghiChu) : null),
+        nutM.length > 0 ? h("div", { class: "hang" }, ...nutM) : null);
     };
-    return h("div", { class: "pd-vung" }, h("h3", null, ten1),
-      h("section", { class: "card table-wrap" }, h("table", { class: "items" }, h("thead", null, h("tr", null, h("th", null, "Điều kiện"), h("th", null, "Số tiền"), h("th", null, "Hiệu lực"), h("th", null, "Ghi chú"), h("th", null))), h("tbody", null, ...ds.map(hang)))),
-      h("div", { class: "card-list" }, ...ds.map(the)));
+    return h("div", { class: "pd-vung" }, h("h3", null, ten1), h("div", { class: "ds-dong" }, ...ds.map(dongMuc)));
   });
   replaceChildren(mucEl, ...khoi);
 }
@@ -202,24 +211,26 @@ type Che = { loai: "them" } | { loai: "doi"; m: Api.MucPhiDonDto } | { loai: "ke
 
 function dongForm(): void {
   replaceChildren(formEl);
+  const ngayAp = document.getElementById("pd-form-ngay-ap");
+  if (ngayAp) replaceChildren(ngayAp);
 }
 
 function khungNhap(tieuDe: string, ...ruot: (HTMLElement | false | null)[]): HTMLElement {
-  return h("div", { class: "card card-col pd-form", "data-testid": "pd-form-khung" }, h("strong", null, tieuDe), ...ruot);
+  return h("div", { class: "vung-phu pd-form", "data-testid": "pd-form-khung" }, h("h3", null, tieuDe), ...ruot);
 }
 
 function moForm(che: Che): void {
   showError(errorEl, null);
   const d = du!;
   const nhanLuu = che.loai === "ngayAp" ? "Lưu ngày bắt đầu áp" : che.loai === "ketThuc" ? "Lưu ngày kết thúc" : "Lưu mức phí";
-  const luu = h("button", { type: "button", class: "btn btn-primary btn-chinh" }, nhanLuu);
-  const dong = h("button", { type: "button", class: "btn" }, "Đóng");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, nhanLuu);
+  const dong = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Đóng");
   dong.addEventListener("click", dongForm);
-  const nutHang = h("div", { class: "actions" }, luu, dong);
+  const nutHang = thanhNut(null, luu, dong);
   let khung: HTMLElement;
 
   if (che.loai === "ngayAp") {
-    const ngay = h("input", { type: "date", value: d.batDauAp.ngay ?? homNay() });
+    const ngay = h("input", { class: "o", type: "date", value: d.batDauAp.ngay ?? homNay() });
     luu.addEventListener("click", async () => {
       if (!ngay.value) return hienLoi("Chọn ngày bắt đầu áp.");
       const ok = await ghi(luu, async () => {
@@ -230,11 +241,11 @@ function moForm(che: Che): void {
       });
       if (ok) hienBaoNgan("Đã đặt ngày bắt đầu áp phí đưa đón.");
     });
-    khung = khungNhap("Đặt ngày bắt đầu áp", h("p", { class: "muted" }, "Từ ngày này, Nền tảng tự tính phí cho mỗi lượt đón trên đơn từ giá gốc trên Sheet; lượt chưa có giá gốc thì đơn không xác nhận được (văn phòng bấm «Đổi phí» để đặt số). Không cần nhập bảng mức."), o("Ngày bắt đầu áp", ngay), nutHang);
+    khung = khungNhap("Đặt ngày bắt đầu áp", h("p", { class: "khoi-mo-ta" }, "Từ ngày này, Nền tảng tự tính phí cho mỗi lượt đón trên đơn từ giá gốc trên Sheet; lượt chưa có giá gốc thì đơn không xác nhận được (văn phòng bấm «Đổi phí» để đặt số). Không cần nhập bảng mức."), luoi(null, o("Ngày bắt đầu áp", ngay)), nutHang);
   } else if (che.loai === "ketThuc") {
     const m = che.m;
     // Mức chưa bắt đầu mà để «hôm nay» thì máy chủ luôn từ chối (ngày kết thúc trước ngày bắt đầu): mặc định lấy ngày lớn hơn.
-    const ngay = h("input", { type: "date", value: homNay() < m.tuNgay ? m.tuNgay : homNay() });
+    const ngay = h("input", { class: "o", type: "date", value: homNay() < m.tuNgay ? m.tuNgay : homNay() });
     luu.addEventListener("click", async () => {
       if (!ngay.value) return hienLoi("Chọn ngày kết thúc.");
       const ok = await ghi(luu, async () => {
@@ -245,7 +256,7 @@ function moForm(che: Che): void {
       });
       if (ok) hienBaoNgan("Đã kết thúc mức.");
     });
-    khung = khungNhap("Kết thúc mức", h("p", null, cauDieuKien(m, ten()), " · ", cauTien(m)), o("Ngày kết thúc (còn áp dụng đến hết ngày này)", ngay), nutHang);
+    khung = khungNhap("Kết thúc mức", h("p", null, cauDieuKien(m, ten()), " · ", cauTien(m)), luoi(null, o("Ngày kết thúc (còn áp dụng đến hết ngày này)", ngay)), nutHang);
   } else {
     const doi = che.loai === "doi" ? che.m : null;
     const vung = chon(d.vung.map((x) => [x.code, x.name]), "Chọn khu vực");
@@ -254,11 +265,11 @@ function moForm(che: Che): void {
     const dv = chon(d.dichVu.map((x) => [x.code, x.name]), "Không nêu dịch vụ");
     const nhom = chon(d.nhom.map((x) => [x.code, x.name]), "Không nêu nhóm");
     const chieu = chon([["OUT", "Chiều đi"], ["RETURN", "Chiều về"]], "Cả hai chiều");
-    const tien = h("input", { type: "text", inputMode: "numeric", autocomplete: "off", placeholder: "0 = miễn phí" });
-    const nhanTien = h("span", { class: "muted" }, "");
-    const tuNgay = h("input", { type: "date", value: doi ? addDays(homNay(), 1) : homNay() });
-    const denNgay = h("input", { type: "date", value: "" });
-    const ghiChu = h("input", { type: "text", maxLength: 200, autocomplete: "off" });
+    const tien = h("input", { class: "o", type: "text", inputMode: "numeric", autocomplete: "off", placeholder: "0 = miễn phí" });
+    const nhanTien = h("span", { class: "nhan" }, "");
+    const tuNgay = h("input", { class: "o", type: "date", value: doi ? addDays(homNay(), 1) : homNay() });
+    const denNgay = h("input", { class: "o", type: "date", value: "" });
+    const ghiChu = h("input", { class: "o", type: "text", maxLength: 200, autocomplete: "off" });
     const capNhatKieu = (): void => { nhanTien.textContent = kieu.value === "PER_TRIP" ? "Số tiền mỗi chuyến (đồng)" : "Số tiền mỗi khách (đồng)"; };
     kieu.addEventListener("change", capNhatKieu);
     // Dịch vụ HOẶC nhóm: chọn cái này thì khoá cái kia.
@@ -300,14 +311,16 @@ function moForm(che: Che): void {
     });
     khung = khungNhap(
       doi ? "Đổi mức" : "Thêm mức",
-      doi && h("p", { class: "muted" }, `Mức hiện tại: ${cauDieuKien(doi, ten())} · ${cauTien(doi)}. Mức cũ tự kết thúc vào ngày liền trước ngày bắt đầu của mức mới. Chỉ nhập số tiền mới và ngày bắt đầu.`),
-      h("div", { class: "grid three" },
+      doi && h("p", { class: "khoi-mo-ta" }, `Mức hiện tại: ${cauDieuKien(doi, ten())} · ${cauTien(doi)}. Mức cũ tự kết thúc vào ngày liền trước ngày bắt đầu của mức mới. Chỉ nhập số tiền mới và ngày bắt đầu.`),
+      luoi(null,
         o("Khu vực đón", vung), o("Đi chung hay xe riêng", kieu), o("Cấp độ đại lý", cap), o("Dịch vụ", dv), o("Nhóm dịch vụ", nhom), o("Chiều", chieu),
-        h("label", { class: "pd-o" }, nhanTien, tien), o("Từ ngày", tuNgay), o("Đến ngày (để trống nếu chưa có hạn)", denNgay), o("Ghi chú", ghiChu)),
+        h("label", { class: "truong", "data-cot": 4 }, nhanTien, tien), o("Từ ngày", tuNgay), o("Đến ngày (để trống nếu chưa có hạn)", denNgay), o("Ghi chú", ghiChu)),
       nutHang,
     );
   }
-  replaceChildren(formEl, khung);
+  // «Đặt ngày bắt đầu áp» mở ngay trong khối trạng thái (khối luật cũ đóng sẵn nên biểu mẫu đặt trong đó không thấy được); các biểu mẫu mức vẫn ở khối luật cũ.
+  dongForm();
+  replaceChildren(che.loai === "ngayAp" ? (document.getElementById("pd-form-ngay-ap") ?? formEl) : formEl, khung);
   khung.scrollIntoView({ block: "nearest" });
 }
 

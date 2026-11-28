@@ -82,12 +82,12 @@ export function taoCoVe(errorEl: HTMLElement, coQuyen: boolean, sauKhiDoi: () =>
         nut.disabled = false;
       }
     });
-    // Dùng lại khối của «Vé do ai phát» và cùng khuôn nhãn (.kv-ten + chữ phụ) với ba nhãn vé kia: không thêm luật bố cục riêng (ADR-0222 Đ7a).
+    // Dùng lại khối của «Vé do ai phát» và cùng khuôn nhãn (chữ thường + chữ phụ; khung gốc đợt D2 bỏ chữ đậm .kv-ten của nhãn ô) với ba nhãn vé kia: không thêm luật bố cục riêng (ADR-0222 Đ7a).
     // Chữ phụ để aria-hidden: tên ô cho trình đọc màn hình vẫn là «Hotline trên vé».
     return h(
       "div",
       { class: "kv-nguon-ve" },
-      h("label", { class: "kv-chu", for: id }, h("span", { class: "kv-ten" }, "Hotline trên vé"), h("span", { class: "hint", "aria-hidden": "true" }, dang ? NHAN_NGUON.SERVICE : "Hotline công ty")),
+      h("label", { class: "kv-chu", for: id }, h("span", null, "Hotline trên vé"), h("span", { class: "hint", "aria-hidden": "true" }, dang ? NHAN_NGUON.SERVICE : "Hotline công ty")),
       o,
       nut,
     );
@@ -125,8 +125,8 @@ export function taoCoVe(errorEl: HTMLElement, coQuyen: boolean, sauKhiDoi: () =>
     return h(
       "div",
       { class: "kv-nguon-ve" },
-      // ba nhãn «Cần kiểm vé», «Có vé», «Vé do ai phát» cùng một cỡ (.kv-ten), nguồn đặt ở chữ phụ bên dưới
-      h("div", { class: "kv-chu", "aria-hidden": "true" }, h("span", { class: "kv-ten" }, "Vé do ai phát"), h("span", { class: "hint" }, NHAN_NGUON[d?.theo ?? "CHUA_KHAI"])),
+      // ba nhãn «Cần kiểm vé», «Có vé», «Vé do ai phát» cùng một cỡ chữ thường (khung gốc đợt D2: bỏ chữ đậm .kv-ten — trần chữ đậm), nguồn đặt ở chữ phụ bên dưới
+      h("div", { class: "kv-chu", "aria-hidden": "true" }, h("span", null, "Vé do ai phát"), h("span", { class: "hint" }, NHAN_NGUON[d?.theo ?? "CHUA_KHAI"])),
       h("div", { class: "vc-seg", role: "radiogroup", "aria-label": `Vé do ai phát: ${ten}` }, ...lua),
     );
   };
@@ -147,7 +147,7 @@ export function taoCoVe(errorEl: HTMLElement, coQuyen: boolean, sauKhiDoi: () =>
       return h(
         "div",
         { class: "kv-o" },
-        h("div", { class: "kv-chu" }, h("span", { class: "kv-ten" }, "Có vé"), h("span", { class: "hint" }, NHAN_NGUON[d?.nguon ?? "CHUA_KHAI"])),
+        h("div", { class: "kv-chu" }, h("span", null, "Có vé"), h("span", { class: "hint" }, NHAN_NGUON[d?.nguon ?? "CHUA_KHAI"])),
         congTac(`Có vé: ${ten}`, bat, "co-ve", (nut) => void luuCoVe(nut, { pham: "SERVICE", ma, coVe: !bat }, bat ? `${ten}: không vé.` : `${ten}: có vé.`)),
         bat && oNguonVe(ma, ten), // ADR-0175 Đ1.2: dịch vụ «Không vé» thì ô này vô nghĩa nên ẩn
         bat && nguonVe.dichVu.find((x) => x.ma === ma)?.nguon === "TOUR_DAO" && oHotline(ma, ten), // ADR-0231: chỉ vé Tour Đảo in số lên vé

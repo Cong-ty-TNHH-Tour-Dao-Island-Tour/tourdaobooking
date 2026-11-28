@@ -4723,6 +4723,10 @@ body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] > .truong { flex: 1 1 va
 body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] > .truong > .o { width: 100%; min-width: 0; }
 body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] > .check { flex-basis: 100%; min-height: var(--kg-cao-o); margin: 0; }
 @container trang (min-width: 560px) { body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] > .check { flex-basis: auto; } }
+/* -- Đợt D2 (28/11/2026, BẢN NHÁP — chờ chủ duyệt bằng ảnh vì đổi cả trang đã duyệt): nút phụ, nút lối, nút không cấp viết chữ thường; chỉ nút chính
+   và nút nguy hiểm giữ chữ đậm (ADR-0234 nguyên tắc 1: một dòng một thứ đậm). Tiêu đề khối gập trong khối cũng chữ thường. -- */
+body[data-khung-goc] .nut:is([data-cap="phu"], [data-cap="loi"], :not([data-cap])):not([data-tong]) { font-weight: var(--fw-regular); }
+body[data-khung-goc] .khoi > .px-hop > summary { font-weight: var(--fw-regular); }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 
 /* ---------- Tạo / Sửa đơn — ruột trang theo ngôn ngữ thị giác (ADR-0234 nguyên tắc 1: một dòng một thứ đậm; khối một con số nổi). Chỉ đổi ĐỘ ĐẬM, khoanh trong
