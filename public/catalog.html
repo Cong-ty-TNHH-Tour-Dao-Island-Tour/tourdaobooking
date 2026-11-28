@@ -4,7 +4,7 @@
 <header id="topbar"></header>
 <div id="strips"></div>
 <main>
-  <!-- Khuôn Danh sách của khung gốc (ADR-0222; đợt D2): đầu trang (đoạn dẫn + tình trạng đồng bộ), khối «tự kiểm vé» (ô settings.ops), khối «Nhóm dịch vụ»,
+  <!-- Khuôn Danh sách của khung gốc (ADR-0222; đợt D2): đầu trang (đoạn dẫn + tình trạng đồng bộ), khối «tự kiểm vé» (ô settings.ops), [khối «Nhóm dịch vụ» dời xuống SAU bảng dịch vụ — người chấm D2: việc hằng ngày đứng trước],
        thanh lọc (ô tìm, ô lọc, nút chính «Đồng bộ ngay từ Google Sheet» ở mép phải — ô catalog.sync), thanh chọn nhiều, rồi MỘT khối bảng dịch vụ: khối từ 800 hiện bảng,
        hẹp hơn hiện danh sách dòng. Mỗi dòng có «Sửa chi tiết» và nút «⋯» (việc khác); Ghi đè giá, Đưa đón, đổi tên / thêm nhóm mở trong bảng trượt (web/catalog.ts).
        Quản lý bán hàng dùng màn hẹp #man-hep (web/catalog-kiem-ve.ts). -->
@@ -20,9 +20,8 @@
     </div>
   </div>
   <section id="kv-tu-kiem" class="kv-tu-kiem-the"></section>
-  <section id="nhom-dv" class="khoi" aria-labelledby="nhom-dv-tieu-de"><section class="trang-thai-xuong" data-loai="dang-tai" data-giu-cho aria-busy="true"><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span></section></section><!-- bước 1 khung chung (N10): khung chờ giữ chỗ viết sẵn trong HTML để có ngay ở lần vẽ đầu; web/catalog.ts thay bằng nhóm thật -->
   <div class="thanh-loc">
-    <input id="q" class="o" type="search" placeholder="Tìm theo mã hoặc tên dịch vụ…" autocomplete="off">
+    <input id="q" class="o" type="search" aria-label="Tìm theo mã hoặc tên dịch vụ" placeholder="Tìm theo mã hoặc tên dịch vụ…" autocomplete="off">
     <select id="filter" class="o" aria-label="Lọc">
       <option value="">Tất cả</option><option value="kiem-ve">Cần kiểm vé</option><option value="overridden">Đang ghi đè giá</option><option value="conflict">Sheet đã đổi giá (cần xem)</option><option value="hidden">Đã ngừng bán</option><option value="missing">Không còn trong Sheet</option>
     </select>
@@ -36,6 +35,7 @@
     </table>
     <div id="list-cards" class="ds-dong" data-thay-bang></div>
   </section>
+  <section id="nhom-dv" class="khoi" aria-labelledby="nhom-dv-tieu-de"><section class="trang-thai-xuong" data-loai="dang-tai" data-giu-cho aria-busy="true"><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span><span class="xuong" data-khuon="danh-sach"></span></section></section><!-- bước 1 khung chung (N10): khung chờ giữ chỗ viết sẵn trong HTML để có ngay ở lần vẽ đầu; web/catalog.ts thay bằng nhóm thật -->
   </div>
 </main>
 <script type="module" src="/js/catalog.js"></script>

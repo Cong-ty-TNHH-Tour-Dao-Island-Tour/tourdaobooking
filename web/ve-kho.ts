@@ -168,7 +168,7 @@ if (!nhapLo && !taoVe) {
       tranLo = r.tranLo;
       khoDaTai = r.kho;
       capNhatHangNhom();
-      if (r.kho.length === 0) { replaceChildren(khoEl, h("p", { class: "o-phu" }, nhapLo || taoVe ? "Kho chưa có vé nào. Nhập lô đầu tiên ở khối bên dưới." : "Kho chưa có vé nào.")); return; }
+      if (r.kho.length === 0) { replaceChildren(khoEl, h("p", { class: "o-phu" }, nhapLo ? "Kho chưa có vé nào. Bấm «Nhập lô vé» ở đầu trang để nhập lô đầu tiên." : taoVe ? "Kho chưa có vé nào. Bấm «Tạo vé» ở đầu trang để tạo vé đầu tiên." : "Kho chưa có vé nào.")); return; }
       veKho(r.kho);
     } catch (err) {
       replaceChildren(khoEl, h("p", { class: "alert", role: "alert" }, lyDoLoi(err)));
