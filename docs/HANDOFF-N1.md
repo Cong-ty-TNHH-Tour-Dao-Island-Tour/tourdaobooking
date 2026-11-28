@@ -2,7 +2,22 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.47 ĐÃ LÊN PRODUCTION (dải vàng «còn thiếu mức» ở trang Hoa hồng hiện đủ câu và danh sách vai trò trên điện thoại; chỉ dải nhắc đầu trang còn cắt hai dòng) — không migration — triển khai 2026-11-26 13:26 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.52 ĐÃ LÊN PRODUCTION (gộp ba lần nhập chưa triển khai: 3.50 ADR-0236 đặt cọc; 3.51 khung gốc đợt D3 — bảy trang Thiết lập; 3.52 khung gốc đợt D1 — sáu trang Người và tài khoản) — không migration — triển khai 2026-11-28 08:53 giờ Việt Nam
+
+Ghi bởi phiên thi công khung gốc D3 → F. Phiên này KHÔNG có khối «DÁN VÀO docs/HANDOFF-N1.md» (nằm ở ô Terminal của phiên điều phối); các dòng dưới lấy từ báo của phiên điều phối và từ lệnh chỉ đọc, dòng nào không kiểm được thì ghi rõ.
+
+- Ngày giờ: 2026-11-28 08:53 (giờ Việt Nam) — `wrangler deployments list`: Created 2026-11-28T01:53:22Z
+- Commit: 2cf905d6c Đợt D1: bài cột Cấp độ đại lý nhận thuộc tính bố cục mới (= origin/main lúc deploy)
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-11-28T01:12:13Z
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/46090952266
+- Migration đã áp: không có
+- Worker Version ID: c2a77b42-1699-499a-9667-a8204f6793f4
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT (theo phiên điều phối; số cảnh báo chưa ghi)
+- Phiên bản: 3.52; cổng phiên bản: ĐẠT (theo phiên điều phối)
+- Thời gian day-len / trien-khai: CHƯA GHI (không có đầu ra)
+- Kiểm sau triển khai (GET công khai, 28/11 ~09:05): `/api/auth/config` báo 3.52. Chế độ bảo trì vẫn BẬT (hẹn tắt 2026-11-29T03:52Z), không do lần này bật.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.47 ĐÃ LÊN PRODUCTION (dải vàng «còn thiếu mức» ở trang Hoa hồng hiện đủ câu và danh sách vai trò trên điện thoại; chỉ dải nhắc đầu trang còn cắt hai dòng) — không migration — triển khai 2026-11-26 13:26 giờ Việt Nam
 
 Ghi bởi phiên sửa dải Hoa hồng, chép từ đầu ra `npm run trien-khai` trong ô Terminal của chủ.
 
