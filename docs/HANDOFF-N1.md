@@ -4,17 +4,17 @@
 
 ## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.52 ĐÃ LÊN PRODUCTION (gộp ba lần nhập chưa triển khai: 3.50 ADR-0236 đặt cọc; 3.51 khung gốc đợt D3 — bảy trang Thiết lập; 3.52 khung gốc đợt D1 — sáu trang Người và tài khoản) — không migration — triển khai 2026-11-28 08:53 giờ Việt Nam
 
-Ghi bởi phiên thi công khung gốc D3 → F. Phiên này KHÔNG có khối «DÁN VÀO docs/HANDOFF-N1.md» (nằm ở ô Terminal của phiên điều phối); các dòng dưới lấy từ báo của phiên điều phối và từ lệnh chỉ đọc, dòng nào không kiểm được thì ghi rõ.
+Ghi bởi phiên thi công khung gốc D3 → F, từ khối «DÁN VÀO docs/HANDOFF-N1.md» trong ô Terminal của chủ (phiên điều phối chép lại nguyên văn) và lệnh chỉ đọc.
 
 - Ngày giờ: 2026-11-28 08:53 (giờ Việt Nam) — `wrangler deployments list`: Created 2026-11-28T01:53:22Z
 - Commit: 2cf905d6c Đợt D1: bài cột Cấp độ đại lý nhận thuộc tính bố cục mới (= origin/main lúc deploy)
-- Kiểm đủ bộ (GitHub): XANH lúc 2026-11-28T01:12:13Z
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-11-28T01:12:12Z
 - Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/46090952266
 - Migration đã áp: không có
 - Worker Version ID: c2a77b42-1699-499a-9667-a8204f6793f4
-- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT (theo phiên điều phối; số cảnh báo chưa ghi)
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT (khối kết quả không in số cảnh báo)
 - Phiên bản: 3.52; cổng phiên bản: ĐẠT (theo phiên điều phối)
-- Thời gian day-len / trien-khai: CHƯA GHI (không có đầu ra)
+- Thời gian (không tính lúc chờ chủ trả lời): day-len 11 phút 25 giây (chuẩn bị ở máy 0 phút 02 giây; chờ GitHub kiểm 11 phút 19 giây; so sánh và tóm tắt 0 phút 04 giây); trien-khai 0 phút 41 giây (cổng chỉ-đọc 0 phút 13 giây; build và đọc kết quả kiểm 0 phút 01 giây; migration 0 phút 00 giây; deploy 0 phút 25 giây; kiểm sau deploy 0 phút 02 giây); TỔNG 12 phút 06 giây. CẢNH BÁO: vượt mục tiêu khoảng 10 phút (ADR-0179 Đ1.1), không chặn.
 - Kiểm sau triển khai (GET công khai, 28/11 ~09:05): `/api/auth/config` báo 3.52. Chế độ bảo trì vẫn BẬT (hẹn tắt 2026-11-29T03:52Z), không do lần này bật.
 
 ## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.47 ĐÃ LÊN PRODUCTION (dải vàng «còn thiếu mức» ở trang Hoa hồng hiện đủ câu và danh sách vai trò trên điện thoại; chỉ dải nhắc đầu trang còn cắt hai dòng) — không migration — triển khai 2026-11-26 13:26 giờ Việt Nam
