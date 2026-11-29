@@ -47,6 +47,19 @@ Thứ tự làm: phần A trước (nhân viên đang gặp trên bản chạy t
 | B5 | Trợ năng và dọn dẹp: hai đầu cột rỗng ở Dịch vụ & giá có tên cho trình đọc màn hình; cột đầu bảng Đối chiếu vé là tiêu đề hàng; gỡ kiểu thừa | Máy kiểm trợ năng (axe) không báo ở hai trang; các bộ chọn ở phụ lục không còn | chưa làm |
 | B6 | Bấm thử mọi nút «Sửa» / «Lưu» vừa dời sang bảng trượt | Kịch bản Chrome đi qua: ghi đè giá, đưa đón, đổi tên nhóm, thêm nhóm, đặt ngày áp phí, cài đặt vé, tạo vé, huỷ vé; mỗi bước mở được bảng và lưu được trên máy thử | chưa làm |
 
+### Đề xuất thêm sau lượt rà ảnh D2 (chờ chủ đồng ý mới tính vào bảng)
+
+Lượt thứ tư cùng ngày: trợ lý đánh giá giao diện dựng bản thử từ `dc3e8197b`, chụp chín màn ở 390 và 1280 và bấm thử. B1, B2, B4 **đã được xác nhận bằng bấm thật** (Cài đặt vé: lỗi console «Cannot set property form … which has only a getter»; ô tìm mất tiêu điểm 5/5 lần gõ; ba bảng đóng xong tiêu điểm về thân trang). Ô ngày ở Ngừng bán theo ngày, Giá mùa vụ, Phí đưa đón, Luật bán, Đối chiếu vé đã đo, không bị bóp; việc A4 vì thế chỉ còn bộ lọc Đơn hàng và phép kiểm của máy. Ảnh: `~/tourdao-ra-soat-d2-2026-11-29/`.
+
+| # | Việc | Xong khi | Trạng thái |
+|---|---|---|---|
+| B7 | Giá mùa vụ ở 390: câu báo lỗi nhập nằm dưới vùng nhìn thấy của bảng, bấm xong tưởng không có gì xảy ra | Nhập phần trăm sai rồi bấm lưu ở 390: câu lỗi nằm trong vùng nhìn thấy. Chưa đối chiếu main; D2 không sửa tệp của bảng này nên nhiều khả năng lỗi có sẵn, khi đó làm ở phần A | đề xuất |
+| B8 | Luật bán, bảng «Thêm luật bán»: các trường dính sát nhau, gần như không có khoảng cách | Khoảng cách giữa các trường theo thang của khung, như bảng ở Cài đặt vé; ảnh 390 và 1280 | đề xuất |
+| B9 | Gom lỗi hình nhỏ của D2: khối gập luật cũ ở Phí đưa đón trông như ô nhập; đoạn mô tả dính nhãn ở «Đặt ngày bắt đầu áp»; mũi tên của «Chưa phân loại» rớt dòng (Quản lý bán hàng); dải trống dưới nút cuối của bảng «⋯»; nút «Xuống» mờ không nói vì sao; ô chọn tệp ở Nhập lô vé bị cắt chữ ở 390 | Trợ lý đánh giá giao diện chấm lại sáu điểm bằng ảnh, không còn điểm nào mức Vừa trở lên | đề xuất |
+| B10 | Bấm thử phần còn thiếu vì máy thử không có dữ liệu | Gieo luật bán, lô vé, mức phí rồi bấm: sửa luật bán và hai thẻ lọc còn lại; huỷ vé, huỷ lô; «Sửa» và thêm, sửa mức phí; «Lưu ngày bắt đầu áp»; «Lưu» ở Cài đặt vé sau khi B1 xong. Gộp được vào B6 | đề xuất |
+
+Hình D2 nhìn chung gọn hơn main: Dịch vụ & giá ở 390 cao 5.665 px (main 7.824), Kho vé 1.094 px (main 2.533). Luật «nút chữ thường» chỉ làm nút phụ nhạt đi một nấc ở Tạo đơn, Quản lý tài khoản, Đơn hàng, Lý do điều phối; không nút nào khó nhận ra là nút, yếu nhất là hai nút chữ không viền «Đặt lại PIN» và «Điền thông tin của tôi».
+
 ### Phần C: chờ chủ quyết rồi mới làm
 
 | # | Câu hỏi | Vì sao hỏi | Khuyến nghị | Trạng thái |
@@ -65,7 +78,9 @@ Câu chọn A/B cho nút «⋯» ở Dịch vụ & giá đã nằm trong sổ vi
 - Dịch vụ & giá: nút «Lưu ghi đè» và phím Enter ở ô tên nhóm không khoá khi đang gửi, bấm hai lần gửi hai lần (có từ trước D2; máy chủ ghi cùng giá trị).
 - Dịch vụ & giá: bấm «Đổi nhóm» trong bảng Ghi đè giá làm mất giá đang gõ dở.
 - Nhánh D2 mang theo một lần lưu sửa sổ bàn giao (`f2535799f`), dễ vướng khi nhập nếu phiên khác cũng ghi dòng trạng thái.
-- Luật mới của D2 «nút phụ và nút lối chữ thường trên mọi trang khuôn» lan tới các trang ngoài D2; chưa ai đo hình các trang đó.
+- Đặc điểm dịch vụ ở 390: hàng thẻ lọc cuộn ngang, thẻ đang chọn nằm ngoài khung nhìn lúc mới tải (có sẵn ở main).
+- Máy đo một màn đếm nút «⋯» là nút nền đặc và báo lớp phủ của bảng trượt là «bị đè»: hai chỗ báo nhầm của máy đo, chưa sửa.
+- Quản lý bán hàng ở Dịch vụ & giá, 390: «Ngừng bán» nay ba lần chạm (main hai lần), đổi lại mỗi dịch vụ thấp hơn khoảng 50 px. Ảnh minh hoạ cho câu chọn A/B của chủ nằm ở thư mục ảnh D2 (`p2-b21`, `p2-b22`).
 
 ## Ràng buộc
 
