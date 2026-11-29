@@ -3169,6 +3169,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dd-chang-so { font-size: var(--fs-label); font-weight: var(--fw-bold); color: var(--c-text); }
 .dd-bo-nut { margin-left: auto; white-space: nowrap; }
 .dd-luoi2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
+.dd-luoi2:not(:has(> :not([hidden]) ~ :not([hidden]))) > .o-noi { grid-column: 1 / -1; } /* chỉ còn một ô hiện (ô giờ đã thành nút giờ): ô đó rộng cả hàng — ô «Ngày đón» nửa hàng chỉ còn 127 px ở khổ 390, cắt chữ ngày */
 .dd-luoi-noi { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-dd-noi), 1fr)); gap: var(--s3); }
 .dd-luoi-phu { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-dd-phu), 1fr)); gap: var(--s3); }
 .dd-phi { display: grid; gap: var(--s2); align-content: start; } /* ADR-0218: số máy tính + nút «Đổi phí» + hai ô (số tiền, lý do) + câu lỗi của một lượt */
