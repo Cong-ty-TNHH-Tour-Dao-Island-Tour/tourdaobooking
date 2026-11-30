@@ -125,8 +125,11 @@ function showSecrets(title: string, rows: { name: string; phone: string; pin: st
   veKhoiBiMat(
     title,
     h("p", { class: "alert warn" }, "PIN chỉ hiển thị một lần duy nhất. Hãy gửi riêng cho từng người (không gửi vào nhóm chung); họ nên tự đổi PIN sau khi đăng nhập."),
-    // Mỗi người một nhóm ba dòng nhãn + giá trị (cùng khuôn «PIN mới» của web/sessions.ts): bảng ba cột cũ rộng 436 px, đẩy cột PIN ra ngoài màn 390.
-    h("div", { class: "ds-dong" }, ...rows.map((r) => h("div", { class: "dong" }, h("div", { class: "dong-chu" }, cap("Họ tên", r.name), cap("Số điện thoại (tên đăng nhập)", r.phone), cap("PIN", h("span", { class: "pin" }, r.pin)))))),
+    // Từ 900 px: bảng ba cột như trước. Hẹp hơn: mỗi người một nhóm ba dòng nhãn + giá trị (cùng khuôn «PIN mới» của web/sessions.ts) — bảng rộng 436 px
+    // đẩy cột PIN ra ngoài màn 390 (rà soát 29/11/2026). Cặp .table-wrap / .card-list: chỉ một bản hiện ở mỗi khổ, bản kia display:none.
+    h("div", { class: "table-wrap" }, h("table", { class: "bang" }, h("thead", null, h("tr", null, h("th", null, "Họ tên"), h("th", null, "Số điện thoại (tên đăng nhập)"), h("th", null, "PIN"))),
+      h("tbody", null, ...rows.map((r) => h("tr", null, h("td", null, r.name), h("td", null, r.phone), h("td", { class: "pin" }, r.pin)))))),
+    h("div", { class: "card-list" }, h("div", { class: "ds-dong" }, ...rows.map((r) => h("div", { class: "dong" }, h("div", { class: "dong-chu" }, cap("Họ tên", r.name), cap("Số điện thoại (tên đăng nhập)", r.phone), cap("PIN", h("span", { class: "pin" }, r.pin))))))),
     thanhNut(null, copy, close),
   );
 }

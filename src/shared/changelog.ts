@@ -17,6 +17,17 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Sửa giao diện sau rà soát 29/11 (kế hoạch docs/superpowers/plans/2026-11-29-sua-giao-dien-sau-ra-soat-danh-sach-viec.md, phần A: A1, A2, B7). Nhánh claude/sua-giao-dien-phan-a-2911. Không migration, không đổi quyền.
+    // Số 3.53 = ngay sau 3.52 của main; nhánh đợt D2 cũng đang giữ 3.53: nhánh nào nhập sau thì bước A.0 đặt lại số (3.54) và ngày.
+    version: "3.53",
+    date: "2026-11-30",
+    items: [
+      { kind: "sua", text: "Tạo đơn trên điện thoại: ô «Ngày đón» hiện đủ ngày; khi có cả ô giờ, hai ô xếp thành hai hàng." },
+      { kind: "sua", text: "Quản lý tài khoản trên điện thoại: mã PIN mới hiện đủ trong màn, không còn bị cắt ở mép phải." },
+      { kind: "sua", text: "Giá mùa vụ trên điện thoại: nhập sai thì bảng tự cuộn tới câu báo lỗi." },
+    ],
+  },
+  {
     // Đợt D1 khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 26/11 «D3 và D1 duyệt theo khuyến nghị»): 6 trang Người và tài khoản. Nhánh claude/khung-goc-dot-d1-b7cd70. Không migration, không đổi quyền.
     // Số 3.52 = sau 3.51 (đợt D3) nhập trước; bước A.0 đặt lại số và ngày nếu thứ tự nhập khác.
     version: "3.52",

@@ -62,6 +62,7 @@ export function taoGiaMuaVu(quyen: QuyenGiaMuaVu, sauKhiDoi: () => void): GiaMua
     const bao = (cau: string): void => {
       loi.textContent = cau;
       loi.hidden = false;
+      loi.scrollIntoView({ block: "nearest" }); // bảng dài hơn màn điện thoại: câu lỗi nằm dưới vùng nhìn thấy (đo 29/11/2026: 222 px dưới đáy ở khổ 390)
     };
     soTien.addEventListener("blur", () => {
       const n = parseMoney(soTien.value);
