@@ -84,6 +84,7 @@ export const BANG_CI = [
   { khoa: "ve-kho", trang: "/ve-kho", bo: "SUPER_ADMIN" },
   { khoa: "ve-doi-chieu", trang: "/ve-doi-chieu", bo: "SUPER_ADMIN" },
   { khoa: "ve-cai-dat", trang: "/ve-cai-dat", bo: "SUPER_ADMIN" },
+  { khoa: "cai-dat-lap-don", trang: "/cai-dat-lap-don", bo: "SUPER_ADMIN" },
 ];
 /** Bộ quyền chỉ dùng để GIEO (không có màn đo): Toàn quyền đánh cờ «cần xác nhận» cho một dịch vụ giả. */
 const BO_GIEO = ["SUPER_ADMIN"];

@@ -185,10 +185,10 @@ Mở [[Loại giấy tờ cá nhân]] (có cả [[Hạng giấy phép lái xe]])
 Mở [[Trợ lý Hỗ trợ]] ở nhóm THIẾT LẬP (điện thoại: trang **Tôi**). Bảy phần, lưu riêng, hiệu lực ngay: **Tình trạng** (bật / tắt, trần chi phí tháng, [[Thử khoá]]), **Ai được dùng**, **Bộ não** (lời nhắc, [[Lưu bộ não]], [[Dùng bản này]]), **Thử trước khi lưu**, **Lời dặn**, **Ngữ cảnh bổ sung** và **Lịch sử hỏi đáp** (không xoá được). Chữ tuỳ chỉnh không được có số điện thoại, email, số tiền.
 
 ### Dịch vụ nhập tay (chỉ Toàn quyền bật / tắt)
-Trang **Tôi**, khối **Dịch vụ nhập tay**: [[Bật dịch vụ nhập tay]] hoặc [[Tắt dịch vụ nhập tay]] (mặc định tắt). Khi bật, văn phòng thêm được dịch vụ gõ tay ở form lập đơn ([[+ Dịch vụ nhập tay]]); Đối tác thì không. Khi tắt, dịch vụ nhập tay đã có vẫn giữ, chỉ xem.
+Mở [[Cài đặt lập đơn]] ở nhóm THIẾT LẬP, khối **Dịch vụ nhập tay**: [[Bật dịch vụ nhập tay]] hoặc [[Tắt dịch vụ nhập tay]] (mặc định tắt). Khi bật, văn phòng thêm được dịch vụ gõ tay ở form lập đơn ([[+ Dịch vụ nhập tay]]); Đối tác thì không. Khi tắt, dịch vụ nhập tay đã có vẫn giữ, chỉ xem.
 
 ### Công tắc đơn đối tác (chỉ Toàn quyền)
-Trang **Tôi**: [[Bật đối tác không nhập tên, SĐT khách]]; [[Bật đối tác không nhập danh sách hành khách]]; [[Tắt đơn đối tác không cần đủ tên khách]] (đang bật); [[Bật đơn đối tác không cần giờ đón]].
+Trang [[Cài đặt lập đơn]]: [[Bật đối tác không nhập tên, SĐT khách]]; [[Bật đối tác không nhập danh sách hành khách]]; [[Tắt đơn đối tác không cần đủ tên khách]] (đang bật); [[Bật đơn đối tác không cần giờ đón]].
 
 ### Lý do điều phối
 Mở [[Lý do điều phối]]. Thêm: [[+ Thêm lý do]] ở nhóm cần, gõ lý do, [[Thêm]]. Sửa tên: [[Sửa]]. Không dùng nữa: [[Ngưng]]; dùng lại: [[Dùng lại]]. Lý do hệ thống tự dùng không ngưng được.`,

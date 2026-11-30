@@ -873,7 +873,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Đối tác không nhập tên, SĐT khách»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Đối tác không nhập tên, SĐT khách»",
     ten: "Bật đối tác không nhập tên, SĐT khách · Tắt đối tác không nhập tên, SĐT khách",
     thatSuLam: "Đổi công tắc chung (trước ADR-0228 tên là «Ẩn thông tin khách khi đối tác đặt vé»). Khi bật, form Tạo đơn của tài khoản Đối tác thuần không còn ô tên, số điện thoại khách: đơn ghi tên và số của chính đối tác. Danh sách hành khách có công tắc riêng. Đơn đã lập không đổi, đơn của Bán hàng không đổi, thông tin khách đã có không bị che đi.",
     hoiLai: "không",
@@ -888,7 +888,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Đối tác không nhập danh sách hành khách»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Đối tác không nhập danh sách hành khách»",
     ten: "Bật đối tác không nhập danh sách hành khách · Tắt đối tác không nhập danh sách hành khách",
     thatSuLam: "Đổi công tắc chung. Khi bật, form Tạo đơn của tài khoản Đối tác thuần không có khối Hành khách; máy chủ bỏ danh sách gửi lên. Văn phòng hoặc đối tác bổ sung tên sau khi đơn được xác nhận. Xe có cần đủ tên mới chạy hay không do công tắc «Đơn đối tác không cần đủ tên khách» quyết. Lúc phát hành công tắc mang đúng vị trí của công tắc tên, SĐT.",
     hoiLai: "không",
@@ -903,7 +903,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Đơn đối tác không cần đủ tên khách»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Đơn đối tác không cần đủ tên khách»",
     ten: "Bật đơn đối tác không cần đủ tên khách · Tắt đơn đối tác không cần đủ tên khách",
     thatSuLam: "Đổi công tắc chung. Khi bật, đơn do tài khoản Đối tác thuần lập lúc đó cho xe chạy được dù danh sách hành khách chưa đủ tên; chi tiết chuyến ghi «Không cần danh sách khách». Tắt thì đơn mới phải đủ tên khách trước khi xe chạy. Đổi công tắc không đổi đơn đã lập. Mặc định đang bật.",
     hoiLai: "không",
@@ -918,7 +918,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Bắt buộc giờ đón cho đơn đối tác»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Bắt buộc giờ đón cho đơn đối tác»",
     ten: "Tắt bắt buộc giờ đón · Bật bắt buộc giờ đón",
     thatSuLam: "Đổi công tắc chung. Khi tắt, đơn có đón của đối tác mà chưa có giờ đón vẫn qua văn phòng xét, nhưng văn phòng bấm «Còn vé, xác nhận đơn» được mà không phải ghi giờ; đơn hiện nhắc «Chưa chốt giờ» và chưa xếp xe được tới khi có giờ. Đơn đang chờ xét giữ nguyên như lúc gửi. Mặc định đang bật.",
     hoiLai: "không",
@@ -933,7 +933,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Đơn đối tác không cần giờ đón»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Đơn đối tác không cần giờ đón»",
     ten: "Bật đơn đối tác không cần giờ đón · Tắt đơn đối tác không cần giờ đón",
     thatSuLam: "Đổi công tắc chung. Khi bật, đơn có đón của đối tác mà chưa có giờ không phải chờ văn phòng xét chỉ vì thiếu giờ: dịch vụ không cần kiểm vé thì đơn xác nhận ngay khi đối tác bấm «Gửi đơn»; văn phòng chốt giờ sau bằng «Sửa đưa đón». Lượt đón đã sát hạn chốt vẫn chờ văn phòng. Xe chưa xếp được tới khi có giờ. Mặc định đang tắt.",
     hoiLai: "không",
@@ -948,7 +948,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › nhóm «Cài đặt lập đơn» › khối «Chặn đơn chưa có giờ đón khi sát ngày đón»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Chặn đơn chưa có giờ đón khi sát ngày đón»",
     ten: "Tắt chặn chưa có giờ đón · Bật chặn chưa có giờ đón",
     thatSuLam: "Đổi công tắc chung. Khi bật (mặc định), đơn có lượt đón chưa có giờ mà ngày đón đã sát hạn chốt (ví dụ đón hôm nay) thì không xác nhận được cho tới khi điền giờ đón. Khi tắt, đơn đó xác nhận được ngay; vé mở dù chưa có giờ và xe chưa xếp được cho tới khi văn phòng điền giờ đón. Áp mọi đơn, mọi người lập, ở cả ba nút xác nhận.",
     hoiLai: "không",
@@ -963,7 +963,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › nhóm «Cài đặt lập đơn» › khối «Ô khách đặt cọc cho đối tác»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Ô khách đặt cọc cho đối tác»",
     ten: "Tắt ô khách đặt cọc cho đối tác · Bật ô khách đặt cọc cho đối tác",
     thatSuLam: "Đổi công tắc chung, chỉ Toàn quyền bấm được. Khi bật (mặc định), form Tạo đơn của mọi tài khoản giữ quyền Đối tác có ô «Khách đặt cọc cho đối tác»; đơn xác nhận thì số đó thành khoản thu tiền mặt do đối tác giữ. Khi tắt, ô ẩn và máy chủ từ chối số đặt cọc mới của đối tác; đơn nháp đã ghi số trước đó vẫn giữ số và vẫn thành khoản thu khi xác nhận.",
     hoiLai: "không",
@@ -978,7 +978,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Đối tác không nhập nơi đón»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Đối tác không nhập nơi đón»",
     ten: "Bật đối tác không nhập nơi đón · Tắt đối tác không nhập nơi đón",
     thatSuLam: "Đổi công tắc chung. Khi bật, form Tạo đơn của mọi tài khoản giữ quyền Đối tác chỉ còn hai nút «Đón», «Không đón» và ô ghi chú đưa đón: đối tác không điền nơi đón. Văn phòng điền nơi đón ở bảng «Xác nhận đơn» lúc bấm «Còn vé, xác nhận đơn»; đơn còn lượt chưa có nơi đón thì không xác nhận được. Đơn của Bán hàng không đổi. Mặc định đang tắt.",
     hoiLai: "không",
@@ -1040,7 +1040,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Dịch vụ nhập tay»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Dịch vụ nhập tay»",
     ten: "Bật dịch vụ nhập tay · Tắt dịch vụ nhập tay",
     thatSuLam: "Đổi công tắc chung. Bật thì Bán hàng, Quản trị, Toàn quyền thêm được dịch vụ gõ tên và giá tay khi lập, sửa đơn nháp; Đối tác thì không bao giờ dùng được. Tắt thì dịch vụ nhập tay đã có trên đơn vẫn giữ, chỉ xem.",
     hoiLai: "không",
@@ -5064,7 +5064,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Cài đặt vận hành",
-    manHinh: "Tôi (trang cá nhân) › khối «Hiện riêng phí đưa đón trên biên nhận khách lẻ»",
+    manHinh: "Thiết lập › Cài đặt lập đơn › khối «Hiện riêng phí đưa đón trên biên nhận khách lẻ»",
     ten: "Gộp phí đưa đón vào giá · Hiện riêng phí đưa đón",
     thatSuLam: "Đổi công tắc chung: biên nhận gửi khách lẻ gộp phí vào giá dịch vụ (mặc định) hoặc in dòng «Phí đưa đón» riêng. Chỉ đổi cách in, tiền không đổi; áp cho mọi bản in sau khi đổi. Ở Đợt 1 biên nhận chưa đổi cách in.",
     hoiLai: "không",

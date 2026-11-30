@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Trang riêng «Cài đặt lập đơn» (đặc tả 2026-11-26 menu Thiết lập nhiều tầng, câu 3; chủ duyệt «Duyệt cả ba»). Nhánh claude/cai-dat-lap-don. Không migration, không đổi quyền.
+    // Số 3.56 = sau 3.55 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày.
+    version: "3.56",
+    date: "2026-11-30",
+    items: [
+      { kind: "doi", text: "Toàn quyền: các công tắc lập đơn chuyển từ trang Tôi sang trang riêng «Cài đặt lập đơn» ở nhóm Thiết lập › Hệ thống." },
+    ],
+  },
+  {
     // ADR-0237 (lệnh chủ 30/11, câu mặc định «a»): «Trả lúc check-in» theo nhóm / dịch vụ. Nhánh claude/tra-checkin-theo-dv. Migration 0194 (bảng chỉ thêm + trigger), hai ô quyền mới.
     // Số 3.55 = sau 3.54 (đợt D2) đã nhập; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày. SAU TRIỂN KHAI: bật các nhóm dùng tiền mặt trước khi xác nhận đơn (ADR-0237 Hệ quả).
     version: "3.55",

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Cài đặt lập đơn — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
+<body data-rong="vua" data-khung-goc="thiet-lap" data-khuon="bieu-mau" data-title="Cài đặt lập đơn" data-back="/account">
+<header id="topbar"></header>
+<div id="strips"></div>
+<main>
+  <!-- Cài đặt lập đơn (đặc tả 2026-11-26 menu Thiết lập nhiều tầng, câu 3; chủ duyệt «Duyệt cả ba»): mười một công tắc lập đơn của Toàn quyền, trước là nhóm «Cài đặt lập đơn»
+       ở trang Tôi (ADR-0227 Đ2). Nội dung, đường máy chủ và quyền giữ nguyên; web/cai-dat-lap-don.ts gắn từng thẻ. -->
+  <h1>Cài đặt lập đơn</h1>
+  <div class="dau-trang"><p class="doan-dan">Công tắc chung áp cho mọi đơn và mọi người lập.</p></div>
+  <div id="error" class="alert" role="alert" hidden></div>
+  <div id="cai-dat-lap-don" class="vung-ve">
+  <!-- Dịch vụ nhập tay (ADR-0061): web/nhap-tay-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/nhap-tay trả doiDuoc — ô settings.ops). -->
+  <section id="nhap-tay-cai-dat" class="khoi" aria-labelledby="nhap-tay-heading" hidden></section>
+  <!-- Ẩn thông tin khách khi đối tác đặt vé (ADR-0154 Đ2.1): web/an-khach-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/an-thong-tin-khach trả doiDuoc — ô settings.ops). -->
+  <section id="an-khach-cai-dat" class="khoi" aria-labelledby="an-khach-heading" hidden></section>
+  <!-- Đối tác không nhập danh sách hành khách (ADR-0228 Đ1): web/cong-tac-doi-tac-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/hanh-khach-doi-tac trả doiDuoc — ô settings.ops). -->
+  <section id="hanh-khach-dt-cai-dat" class="khoi" aria-labelledby="hanh-khach-dt-heading" hidden></section>
+  <!-- Đơn đối tác không cần đủ tên khách (ADR-0228 Đ2): web/cong-tac-doi-tac-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/mien-du-ten-doi-tac trả doiDuoc — ô settings.ops). -->
+  <section id="mien-du-ten-cai-dat" class="khoi" aria-labelledby="mien-du-ten-heading" hidden></section>
+  <!-- Bắt buộc giờ đón cho đơn đối tác (ADR-0193 mục 1): web/gio-don-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/bat-buoc-gio-don trả doiDuoc — ô settings.ops). -->
+  <section id="gio-don-cai-dat" class="khoi" aria-labelledby="gio-don-heading" hidden></section>
+  <!-- Đơn đối tác không cần giờ đón (ADR-0228 Đ3): web/cong-tac-doi-tac-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/khong-can-gio-don trả doiDuoc — ô settings.ops). -->
+  <section id="khong-can-gio-cai-dat" class="khoi" aria-labelledby="khong-can-gio-heading" hidden></section>
+  <!-- Hiện riêng phí đưa đón trên biên nhận khách lẻ (ADR-0218 Đ3.4): web/phi-don-bien-nhan-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/phi-don-bien-nhan trả doiDuoc — ô settings.ops). -->
+  <section id="phi-don-bien-nhan-cai-dat" class="khoi" aria-labelledby="phi-don-bien-nhan-heading" hidden></section>
+  <!-- Đối tác không nhập nơi đón (ADR-0221 Đ1): web/noi-don-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/noi-don-doi-tac trả doiDuoc — ô settings.ops). -->
+  <section id="noi-don-cai-dat" class="khoi" aria-labelledby="noi-don-heading" hidden></section>
+  <!-- Chặn đơn chưa có giờ đón khi sát ngày đón (ADR-0227 Đ1): web/chan-chua-gio-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/chan-chua-gio-sat-ngay trả doiDuoc — ô settings.ops). -->
+  <section id="chan-chua-gio-cai-dat" class="khoi" aria-labelledby="chan-chua-gio-heading" hidden></section>
+  <!-- Ô khách đặt cọc cho đối tác (ADR-0236 Đ2): web/o-dat-coc-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/o-dat-coc-doi-tac trả doiDuoc — ô settings.ops). -->
+  <section id="o-dat-coc-cai-dat" class="khoi" aria-labelledby="o-dat-coc-heading" hidden></section>
+  <!-- Ô bằng lái trên phiếu đăng ký (ADR-0236 Đ3): web/o-bang-lai-cai-dat.ts — chỉ đọc, khoá tới khi ADR-0212 Đ8 làm xong; chỉ Toàn quyền (ô settings.ops). -->
+  <section id="o-bang-lai-cai-dat" class="khoi" aria-labelledby="o-bang-lai-heading" hidden></section>
+  </div>
+</main>
+<script type="module" src="/js/cai-dat-lap-don.js"></script>
+</body></html>

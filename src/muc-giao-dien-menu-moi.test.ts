@@ -33,6 +33,8 @@ const TRANG_THANH_BEN_CU: readonly KhoaTrang[] = [
   "hanMucTraSau",
   // Đối chiếu vé (ADR-0175 §2.7, 9/11): cổng office + ô ve.doi-chieu.view (Kế toán, Quản trị, Toàn quyền, Quản lý bán hàng); lối vào ở THIẾT LẬP.
   "veDoiChieu",
+  // Cài đặt lập đơn (đặc tả 2026-11-26 menu Thiết lập, câu 3; 30/11): ô settings.ops, chỉ Toàn quyền — mười một công tắc lập đơn rời trang Tôi.
+  "caiDatLapDon",
 ];
 const holder = (permissions: readonly PermissionCode[]) => ({ id: "x", permissions });
 

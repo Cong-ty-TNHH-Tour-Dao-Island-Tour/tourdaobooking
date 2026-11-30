@@ -168,14 +168,14 @@ test("giao diện ẩn/hiện hỏi bảng quyền can(), không hỏi thẳng m
 
 // ADR-0154 Đ2.1 (kế hoạch lượt 2 Task 3.2): khối công tắc «Ẩn thông tin khách khi đối tác đặt vé» ở trang Tôi chỉ dành cho người giữ ô settings.ops (chỉ Toàn quyền) — trang chỉ GỌI
 // `ganCaiDatAnKhach` sau `can(staff, "settings.ops")` (Quản trị không thấy khối, không gọi route); máy chủ vẫn kiểm lại khi ghi (POST …/an-thong-tin-khach → 403).
-test("trang Tôi chỉ gọi ganCaiDatAnKhach sau can(staff, \"settings.ops\"), đúng một chỗ, vào khối #an-khach-cai-dat", () => {
-  const src = maskSource(readFileSync(join(ROOT, "web", "account.ts"), "utf8"), { strings: false, comments: true });
+test("trang Cài đặt lập đơn (trước ở trang Tôi; dời 30/11/2026) chỉ gọi ganCaiDatAnKhach sau can(staff, \"settings.ops\"), đúng một chỗ, vào khối #an-khach-cai-dat", () => {
+  const src = maskSource(readFileSync(join(ROOT, "web", "cai-dat-lap-don.ts"), "utf8"), { strings: false, comments: true });
   const goi = [...src.matchAll(/ganCaiDatAnKhach\(/g)];
-  assert.equal(goi.length, 1, "đúng MỘT lời gọi ganCaiDatAnKhach trong web/account.ts");
+  assert.equal(goi.length, 1, "đúng MỘT lời gọi ganCaiDatAnKhach trong web/cai-dat-lap-don.ts");
   assert.match(src, /if\s*\(\s*can\(\s*staff\s*,\s*"settings\.ops"\s*\)\s*\)\s*void\s+ganCaiDatAnKhach\(\s*byId\(\s*"an-khach-cai-dat"\s*\)\s*\)/, "lời gọi nằm ngay sau điều kiện can(staff, \"settings.ops\")");
   assert.match(src, /import\s*\{\s*ganCaiDatAnKhach\s*\}\s*from\s*"\.\/an-khach-cai-dat"/);
-  const html = readFileSync(join(ROOT, "public", "account.html"), "utf8");
-  assert.match(html, /<section id="an-khach-cai-dat" class="card" aria-labelledby="an-khach-heading" hidden><\/section>/, "khối ẩn sẵn, đúng tên");
-  assert.ok(html.indexOf('id="nhap-tay-cai-dat"') < html.indexOf('id="an-khach-cai-dat"') && html.indexOf('id="an-khach-cai-dat"') < html.indexOf('id="mfa"'), "đứng ngay sau «Dịch vụ nhập tay»");
+  const html = readFileSync(join(ROOT, "public", "cai-dat-lap-don.html"), "utf8");
+  assert.match(html, /<section id="an-khach-cai-dat" class="khoi" aria-labelledby="an-khach-heading" hidden><\/section>/, "khối ẩn sẵn, đúng tên");
+  assert.ok(html.indexOf('id="nhap-tay-cai-dat"') < html.indexOf('id="an-khach-cai-dat"') && html.indexOf('id="an-khach-cai-dat"') < html.indexOf('id="hanh-khach-dt-cai-dat"'), "đứng ngay sau «Dịch vụ nhập tay»");
 });
 
