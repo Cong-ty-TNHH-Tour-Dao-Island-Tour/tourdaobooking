@@ -36,7 +36,8 @@ if (!can(staff, "settings.ops")) {
     const moSua = (opener: HTMLElement): void => {
       const o = h("input", { type: "number", class: "o", id: "vcd-tran-lo", inputMode: "numeric", min: String(TRAN_LO_NHO_NHAT), max: String(TRAN_LO_LON_NHAT), step: "1", required: true, value: String(hienTai.tranLo) });
       const loi = h("p", { class: "alert", role: "alert", hidden: true });
-      const nut = h("button", { type: "submit", class: "nut", "data-cap": "chinh", "data-co": "lon", form: "vcd-form", "data-action": "luu-tran-lo" }, "Lưu");
+      const nut = h("button", { type: "submit", class: "nut", "data-cap": "chinh", "data-co": "lon", "data-action": "luu-tran-lo" }, "Lưu");
+      nut.setAttribute("form", "vcd-form"); // thuộc tính form của nút chỉ đọc: gán qua h() ném lỗi (kiểm độc lập D2), phải setAttribute như các trang khác
       const dong = h("button", { type: "button", class: "nut", "data-co": "lon" }, "Đóng");
       const form = h("form", { id: "vcd-form", class: "luoi", novalidate: true },
         truong("Số vé tối đa mỗi lô", o, { goiY: `Từ ${TRAN_LO_NHO_NHAT} đến ${TRAN_LO_LON_NHAT} vé. Số mới áp cho các lô nhập từ lúc này; vé đã nhập giữ nguyên.` }),
