@@ -30,13 +30,15 @@ WHEN OLD.valid_to IS NOT NULL OR NEW.valid_to IS NULL OR NEW.id IS NOT OLD.id OR
 BEGIN SELECT RAISE(ABORT, 'ord_append_only: dấu «Trả lúc check-in» theo dịch vụ chỉ được gỡ một lần'); END;
 
 -- (2) Lưới cuối ở câu xác nhận (draft → confirmed), cùng chỗ với `orders_checkin_payment_prepaid` (0187): đơn đang mang lựa chọn «Trả lúc check-in» (dòng hiệu lực bật của
--- `ord_checkin_payment`) mà có dòng dịch vụ không được cho (nhập tay, hoặc không có dấu cho) ⇒ chặn. Máy chủ kiểm trước (`checkinTheoDichVu`); trigger chỉ là lưới.
+-- `ord_checkin_payment`) mà có dòng dịch vụ DANH MỤC không được cho (không có dấu cho) ⇒ chặn. Dòng nhập tay (`catalog_code` NULL) không chặn (chủ 30/11: «đơn có dòng
+-- nhập tay vẫn được trả lúc checkin»). Máy chủ kiểm trước (`checkinTheoDichVuDuoc`); trigger chỉ là lưới.
 CREATE TRIGGER orders_checkin_service_allowed BEFORE UPDATE OF status ON orders
 WHEN OLD.status = 'draft' AND NEW.status = 'confirmed'
   AND (SELECT c.enabled FROM ord_checkin_payment c WHERE c.order_id = NEW.id ORDER BY c.valid_from_at DESC LIMIT 1) = 1
   AND EXISTS (
     SELECT 1 FROM order_service s
     WHERE s.order_id = NEW.id
+      AND s.catalog_code IS NOT NULL
       AND COALESCE(
         (SELECT r.allowed FROM ord_checkin_service_rule r WHERE r.valid_to IS NULL AND r.target_kind = 'SERVICE' AND r.target_code = s.catalog_code),
         (SELECT r.allowed FROM ord_checkin_service_rule r JOIN v_ctl_service_group g ON g.group_code = r.target_code

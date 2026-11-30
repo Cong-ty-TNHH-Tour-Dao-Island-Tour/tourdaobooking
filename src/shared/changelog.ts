@@ -23,7 +23,7 @@ export const CHANGELOG: readonly ReleaseNote[] = [
     date: "2026-11-30",
     items: [
       { kind: "moi", text: "Dịch vụ & giá: Quản trị, Quản lý bán hàng, Toàn quyền bật hoặc tắt «Trả lúc check-in» cho từng nhóm dịch vụ hay từng dịch vụ." },
-      { kind: "doi", text: "Tạo đơn: «Trả lúc check-in» chỉ chọn được khi mọi dịch vụ trong đơn đã được bật. Đơn có dịch vụ nhập tay không chọn được hình thức này." },
+      { kind: "doi", text: "Tạo đơn: «Trả lúc check-in» chỉ chọn được khi mọi dịch vụ trong danh mục của đơn đã được bật. Dòng dịch vụ nhập tay không ảnh hưởng." },
     ],
   },
   {

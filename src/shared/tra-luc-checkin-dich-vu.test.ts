@@ -27,14 +27,17 @@ test("dấu nhóm «không cho» bằng như không có dấu", () => {
   assert.equal(dichVuDuocCheckin({ ma: "TOUR4", nhom: "DAO" }, [G("DAO", false)]), false);
 });
 
-test("dòng nhập tay ⇒ không cho, dù có dấu trùng mã rỗng", () => {
-  assert.equal(dichVuDuocCheckin({ ma: null, nhom: "DAO" }, [G("DAO")]), false);
+test("dòng nhập tay không bị chặn (chủ 30/11: «đơn có dòng nhập tay vẫn được trả lúc checkin»), kể cả khi không có dấu nào", () => {
+  assert.equal(dichVuDuocCheckin({ ma: null, nhom: null }, []), true);
+  assert.equal(dichVuDuocCheckin({ ma: null, nhom: "DAO" }, [G("DAO", false)]), true);
 });
 
-test("đơn: rỗng ⇒ không; mọi dòng được ⇒ có; một dòng không ⇒ không; có dòng nhập tay ⇒ không", () => {
+test("đơn: rỗng ⇒ không; mọi dòng danh mục được ⇒ có; một dòng danh mục không ⇒ không; dòng nhập tay không đổi kết quả", () => {
   const dau = [G("DAO"), S("LAN", false)];
   assert.equal(checkinTheoDichVuDuoc([], dau), false);
   assert.equal(checkinTheoDichVuDuoc([{ ma: "TOUR4", nhom: "DAO" }, { ma: "TOUR2", nhom: "DAO" }], dau), true);
   assert.equal(checkinTheoDichVuDuoc([{ ma: "TOUR4", nhom: "DAO" }, { ma: "LAN", nhom: "DAO" }], dau), false);
-  assert.equal(checkinTheoDichVuDuoc([{ ma: "TOUR4", nhom: "DAO" }, { ma: null, nhom: null }], dau), false);
+  assert.equal(checkinTheoDichVuDuoc([{ ma: "TOUR4", nhom: "DAO" }, { ma: null, nhom: null }], dau), true);
+  assert.equal(checkinTheoDichVuDuoc([{ ma: "LAN", nhom: "DAO" }, { ma: null, nhom: null }], dau), false);
+  assert.equal(checkinTheoDichVuDuoc([{ ma: null, nhom: null }], []), true, "đơn chỉ dòng nhập tay ⇒ được, như trước ADR-0237");
 });

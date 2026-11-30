@@ -65,16 +65,19 @@ export interface DichVuXetCheckin { ma: string | null; nhom: string | null }
 
 export const CAU_CHECKIN_DICH_VU_KHONG_CHO = "Đơn có dịch vụ chưa được bật «Trả lúc check-in». Chọn Thanh toán ngay, hoặc nhờ Quản trị bật dịch vụ đó rồi lưu lại.";
 
-/** Một dịch vụ có được «Trả lúc check-in» không: dấu riêng thắng dấu nhóm; không dấu nào ⇒ không (ADR-0237 Đ1 mục 2, chủ chọn «a»). Dòng nhập tay ⇒ không. */
+/**
+ * Một dịch vụ có được «Trả lúc check-in» không: dấu riêng thắng dấu nhóm; không dấu nào ⇒ không (ADR-0237 Đ1 mục 2, chủ chọn «a»).
+ * Dòng nhập tay (không mã danh mục, không có chỗ đặt dấu) ⇒ KHÔNG chặn (chủ 30/11: «đơn có dòng nhập tay vẫn được trả lúc checkin»).
+ */
 export function dichVuDuocCheckin(d: DichVuXetCheckin, dau: readonly DauCheckin[]): boolean {
-  if (d.ma === null) return false;
+  if (d.ma === null) return true;
   const rieng = dau.find((x) => x.targetKind === "SERVICE" && x.targetCode === d.ma);
   if (rieng) return rieng.allowed;
   const nhom = d.nhom === null ? undefined : dau.find((x) => x.targetKind === "GROUP" && x.targetCode === d.nhom);
   return nhom?.allowed === true;
 }
 
-/** Đơn được chọn «Trả lúc check-in» khi có ít nhất một dòng và MỌI dòng được cho (ADR-0237 Đ1 mục 3). */
+/** Đơn được chọn «Trả lúc check-in» khi có ít nhất một dòng và MỌI dòng danh mục được cho; dòng nhập tay không chặn (ADR-0237 Đ1 mục 3). */
 export function checkinTheoDichVuDuoc(dong: readonly DichVuXetCheckin[], dau: readonly DauCheckin[]): boolean {
   return dong.length > 0 && dong.every((d) => dichVuDuocCheckin(d, dau));
 }

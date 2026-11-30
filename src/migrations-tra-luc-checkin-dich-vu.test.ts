@@ -73,13 +73,17 @@ test("xác nhận: dấu nhóm cho ⇒ qua; dấu riêng không cho thắng dấ
   xacNhan(db, "c");
 });
 
-test("xác nhận: một dòng nhóm khác chưa bật, hoặc một dòng nhập tay ⇒ chặn cả đơn", () => {
+test("xác nhận: một dòng nhóm khác chưa bật ⇒ chặn cả đơn; dòng nhập tay không chặn (chủ 30/11), đơn chỉ dòng nhập tay qua dù không dấu nào", () => {
   const db = open();
+  don(db, "chiTay", [null]);
+  xacNhan(db, "chiTay");
   dau(db, "GROUP", "DAO", 1);
   don(db, "a", ["TOUR4", "LAN"]);
   assert.throws(() => xacNhan(db, "a"), CHAN);
   don(db, "b", ["TOUR4", null]);
-  assert.throws(() => xacNhan(db, "b"), CHAN);
+  xacNhan(db, "b");
+  don(db, "c", ["LAN", null]);
+  assert.throws(() => xacNhan(db, "c"), CHAN);
 });
 
 test("đơn không chọn «Trả lúc check-in» không bị trigger đụng; dấu đã đóng không còn tính", () => {
