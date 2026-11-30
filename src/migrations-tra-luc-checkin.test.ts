@@ -21,11 +21,14 @@ function seed(db: DatabaseSync) {
   db.exec(`INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES ('pty-s1', 'PERSON', 'Nhân Viên', 1, '${AT}', '${AT}')`);
   db.exec(`INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES ('pty-s1', 'Nhân Viên', '${AT}', '${AT}')`);
   db.exec(`INSERT INTO staff (id, full_name, phone, pin_hash, role, active, created_at, party_id) VALUES ('s1', '', '0900000001', 'x', 'sales', 1, '${AT}', 'pty-s1')`);
+  // ADR-0237 (migration 0194): đơn «Trả lúc check-in» chỉ xác nhận được khi mọi dịch vụ được bật ⇒ đơn thử dùng dịch vụ danh mục `TOUR` có dấu riêng «cho».
+  db.exec(`INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('TOUR', 'Dịch vụ thử', 'perPax', 100000, 1, '${AT}', '${AT}')`);
+  db.exec(`INSERT INTO ord_checkin_service_rule (id, target_kind, target_code, allowed, valid_from, valid_to, created_at, created_by, updated_at, updated_by) VALUES ('r-tour', 'SERVICE', 'TOUR', 1, '${AT}', NULL, '${AT}', 's1', '${AT}', 's1')`);
 }
 function seedOrder(db: DatabaseSync, id: string, term: "PREPAID" | "CREDIT" = "PREPAID") {
   run(db, `INSERT INTO orders (id, order_code, staff_id, status, customer_name, customer_phone, subtotal, total, remaining_amount, payment_term, created_at, updated_at)
     VALUES (?, ?, 's1', 'draft', 'Khách Giả', '0900000009', 100000, 100000, 100000, ?, ?, ?)`, id, `TD-${id}`, term, AT, AT);
-  run(db, `INSERT INTO order_service (id, order_id, name, unit, pax_adult, depart_date) VALUES (?, ?, 'Tour', 'perPax', 1, '2026-12-10')`, `${id}-svc`, id);
+  run(db, `INSERT INTO order_service (id, order_id, catalog_code, name, unit, pax_adult, depart_date) VALUES (?, ?, 'TOUR', 'Tour', 'perPax', 1, '2026-12-10')`, `${id}-svc`, id);
   run(db, `INSERT INTO order_item (id, order_id, service_id, description, quantity, unit_price, line_total) VALUES (?, ?, ?, 'Người lớn', 1, 100000, 100000)`, `${id}-it`, id, `${id}-svc`);
 }
 let seq = 0;

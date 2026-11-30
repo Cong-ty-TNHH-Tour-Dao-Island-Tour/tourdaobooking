@@ -1,6 +1,6 @@
 # Đặc tả ngắn: «Trả lúc check-in» theo dịch vụ
 
-- Ngày: 2026-11-30. Trạng thái: **nháp, chờ chủ duyệt** (lần duyệt thứ nhất, ADR-0211).
+- Ngày: 2026-11-30. Trạng thái: chủ trả lời câu 1 «a» (30/11), coi là cho làm; duyệt cùng ADR-0237 khi nhập.
 - Lệnh của chủ (30/11, nguyên văn): «làm theo khuôn (theo cách của Trả sau theo dịch vụ), cấp cho Quản trị, quản lý bán hàng, Toàn quyền bật/tắt dịch vụ mà có thể cho đơn được trả lúc check-in».
 - Hiện trạng (bản 3.53, kiểm 30/11): «Trả lúc check-in» (ADR-0230 Đ2) chọn theo từng đơn ở khối «Thanh toán» của form Tạo đơn; văn phòng luôn chọn được, đơn Đối tác lập thì theo công tắc «Khách của đối tác trả cho Công ty». Không có cách giới hạn theo dịch vụ.
 - Khuôn chép theo: «Trả sau theo dịch vụ» (ADR-0178 Đ2, ADR-0230 Đ1; bảng `bil_service_credit_rule`, migration 0186; giao diện `web/catalog-tra-sau-dich-vu.ts`).
@@ -35,7 +35,9 @@
    - Khuyến nghị: **(A)**. Lời của bạn là «bật dịch vụ mà có thể cho đơn được trả lúc check-in», và cách này chặt hơn về tiền. Để không gián đoạn, bạn hoặc Quản trị bật các nhóm cần dùng ngay sau khi lên bản (danh sách nhóm sẽ đưa kèm lệnh triển khai).
 
 ## 6. Điều AI tự quyết (chủ bác được)
-- Bảng mới riêng (khuôn `bil_service_credit_rule`: chỉ thêm, đóng dòng, mỗi đích một dòng mở, cấm xoá), không nhét vào bảng Trả sau, vì hai luật khác người được sửa.
+- Chủ trả lời câu 1: **(A)**, chưa đặt dấu là không cho.
+- Bảng mới riêng `ord_checkin_service_rule` của `orders` (cùng module với lựa chọn «Trả lúc check-in»; khuôn `bil_service_credit_rule`: chỉ thêm, đóng dòng, mỗi đích một dòng mở, cấm xoá), không nhét vào bảng Trả sau, vì hai luật khác người được sửa.
+- Đơn có dòng dịch vụ nhập tay không chọn được «Trả lúc check-in» (trước đây đơn văn phòng chọn được). Phía an toàn về tiền.
 - Một đích có ba trạng thái: bật, tắt riêng, hoặc theo nhóm; dấu riêng của dịch vụ thắng dấu nhóm (như khuôn).
 - Kế toán được xem (như khuôn: Kế toán xem «Trả sau theo dịch vụ»).
 - Xét **mọi** dịch vụ trong đơn (không chỉ dịch vụ «Có vé» như Trả sau), vì tiền mặt thu cho cả đơn.
