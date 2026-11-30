@@ -969,9 +969,6 @@ button.xm-the { min-height: var(--tap-min); cursor: pointer; }
 /* trang "Tôi" */
 .narrow { max-width: var(--w-narrow); } /* thay cho style="max-width:420px" nội tuyến: mỗi style= nuôi thêm 'unsafe-inline' trong CSP (AUDIT-FINDINGS A14) */
 .account-layout { display: block; } /* Đợt C Task 2: bố cục 2 cột ở máy tính — mặc định xếp dọc, không đổi thứ tự DOM (sửa vòng 1: trước dùng div bọc account-main/account-side làm đảo thứ tự #maintenance trên điện thoại) */
-@media (max-width: 899px) {
-  #me, #links, #maintenance, #tro-ly-cai-dat, #passkeys, #pin-form { max-width: var(--w-narrow); } /* hẹp lại như .narrow trước đây; #myjobs KHÔNG bị giới hạn (sửa vòng 1: rule cũ lỡ áp cho cả #myjobs) */
-}
 @media (min-width: 900px) {
   .account-layout { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); align-items: start; }
   #me, #links, #passkeys, #pin-form { grid-column: 1; } /* Task 10: #passkeys thiếu ở đây thì #maintenance ẩn (đa số tài khoản không phải chủ) làm #passkeys tự trôi sang cột 2 giữa chừng (đo bằng CDP: left ~532px, không thẳng hàng cột nào) */
@@ -2656,9 +2653,6 @@ body:has(.buoc-thanh) .toast-vung { bottom: auto; top: calc(var(--toast-tren, va
 #vc-links { border: var(--bw-vc) solid var(--c-primary); }
 .vc-row-label { flex: 1; min-width: 0; }
 .vc-badge { flex: none; margin-right: var(--s2); padding: 1px var(--s2); font-size: var(--fs-badge); font-weight: var(--fw-heavy); color: var(--c-sand-text); background: var(--c-sand); border-radius: var(--radius-pill); }
-@media (max-width: 899px) {
-  #links-top, #vc-links, #my-docs, .account-layout > .vc-eyebrow { max-width: var(--w-narrow); }
-}
 @media (min-width: 900px) {
   #links-top, #vc-links, .account-layout > .vc-eyebrow { grid-column: 1; }
   #my-docs { grid-column: 1 / -1; max-width: var(--w-vc-mine); }
