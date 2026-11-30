@@ -13,8 +13,18 @@ const HDV = await session(ACCOUNTS.field);
 const SA = await session(ACCOUNTS.superAdmin);
 const hdvId = (await call(HDV, "GET", "/api/auth/me")).body.staff.id;
 
+// ---- 0) ADR-0237: chưa đặt dấu theo dịch vụ ⇒ không chọn được (409); Toàn quyền bật dấu riêng cho dịch vụ thử ZE1 qua route thật
+let r = await call(SALES, "POST", "/api/orders", orderInput({ customerName: `Khách Check-in chưa dấu ${tag}`, customerPhone: "0913571360", paymentTerm: "PREPAID", traLucCheckin: true }));
+if (r.status !== 409) {
+  // D1 local tạm dùng lại giữa các lần chạy có thể đã có dấu từ lần trước ⇒ chỉ kiểm khi chưa có dấu nào cho ZE1.
+  const coDau = (await call(SA, "GET", "/api/tra-luc-checkin/dich-vu")).body.dau.some((d) => d.targetKind === "SERVICE" && d.targetCode === "ZE1");
+  assert.ok(coDau, `chưa có dấu mà lập được đơn «Trả lúc check-in»: ${r.status} ${JSON.stringify(r.body)}`);
+} else assert.equal(r.body.error?.code, "tra_luc_checkin_dich_vu_khong_cho", JSON.stringify(r.body));
+r = await call(SA, "POST", "/api/tra-luc-checkin/dich-vu", { targetKind: "SERVICE", targetCode: "ZE1", allowed: true });
+assert.equal(r.status, 200, JSON.stringify(r.body));
+
 // ---- 1) văn phòng lập, xác nhận, giao HDV
-let r = await call(SALES, "POST", "/api/orders", orderInput({ customerName: `Khách Check-in ${tag}`, customerPhone: "0913571361", paymentTerm: "PREPAID", traLucCheckin: true }));
+r = await call(SALES, "POST", "/api/orders", orderInput({ customerName: `Khách Check-in ${tag}`, customerPhone: "0913571361", paymentTerm: "PREPAID", traLucCheckin: true }));
 assert.equal(r.status, 201, JSON.stringify(r.body));
 assert.deepEqual([r.body.order.paymentTerm, r.body.order.traLucCheckin], ["PREPAID", true]);
 const id = r.body.order.id;
