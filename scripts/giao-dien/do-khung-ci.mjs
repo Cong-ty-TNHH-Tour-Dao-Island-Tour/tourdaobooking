@@ -88,6 +88,7 @@ export const BANG_CI = [
   // của tổ chức gieo (ma "toChuc"). Đăng ký đối tác là trang của người CHƯA đăng nhập nhưng bố cục không đổi theo đăng nhập — đo bằng Toàn quyền (lệnh đo cần một tài khoản).
   // Giây ước cho chia mảnh ghi cùng lần ở thoi-gian-khung.json (bài học D2: thiếu giây ⇒ một mảnh dồn màn rồi treo).
   { khoa: "account", trang: "/account", bo: "SUPER_ADMIN" },
+  { khoa: "account-hdv", trang: "/account", bo: "FIELD" }, // khối «Việc của tôi» chỉ Hướng dẫn viên thấy — đo riêng (đợt E: Toàn quyền không lộ khối này)
   { khoa: "to-chuc", trang: "/to-chuc", bo: "PARTNER", ma: "toChuc" },
   { khoa: "dang-ky", trang: "/dang-ky", bo: "SUPER_ADMIN" },
   { khoa: "feedback", trang: "/feedback", bo: "SUPER_ADMIN" },
