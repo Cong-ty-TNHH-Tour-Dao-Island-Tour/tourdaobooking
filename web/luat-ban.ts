@@ -16,7 +16,7 @@ import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan, moBangTruot } from "./bang-truot";
 import { byId, h, replaceChildren } from "./dom";
 import { datChuThe, ganHinhThe, type HinhThe } from "./hinh-the-phu";
-import { truong } from "./khung";
+import { luoi, truong } from "./khung";
 import { initShell, showError } from "./shell";
 import { hienBaoNgan } from "./toast";
 import { trangThaiToanTrang } from "./trang-thai-he-thong";
@@ -273,7 +273,7 @@ async function moThemLuat(): Promise<void> {
   const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", id: "lb-luu" }, "Thêm luật");
   const bang = moBangTruot({
     title: "Thêm luật bán",
-    body: [
+    body: [luoi(null,
       cc.loi ? h("p", { class: "o-loi" }, `Chưa tải đủ danh sách để chọn: ${cc.loi}`) : null,
       !coDacDiem && dm ? h("p", { class: "khoi-mo-ta" }, "Chưa có đặc điểm dịch vụ nào đang dùng nên chưa đặt được luật theo đặc điểm.") : null,
       loai.khoi,
@@ -287,7 +287,7 @@ async function moThemLuat(): Promise<void> {
       truong("Đến ngày (để trống nếu chưa hẹn)", denNgay, { goiY: denPhu }),
       truong("Ghi chú (tuỳ chọn)", ghiChu),
       loi,
-    ],
+    )],
     foot: [huy, luu],
     opener: nutThemEl,
   });

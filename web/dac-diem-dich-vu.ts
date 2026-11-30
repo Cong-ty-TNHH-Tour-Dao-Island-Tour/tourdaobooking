@@ -10,7 +10,7 @@ import { can } from "../src/shared/permissions";
 import { homeRedirect } from "../src/shared/start-page";
 import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan, moBangTruot } from "./bang-truot";
-import { byId, h, replaceChildren } from "./dom";
+import { append, byId, h, replaceChildren } from "./dom";
 import { datChuThe, ganHinhThe, type HinhThe } from "./hinh-the-phu";
 import { luoi, truong } from "./khung";
 import { initShell, showError } from "./shell";
@@ -148,7 +148,10 @@ function veGan(): void {
   const giu = [...dauKhoi("Gắn cho dịch vụ"), h("div", { class: "thanh-loc" }, o)];
   o.addEventListener("input", () => {
     tim = o.value.trim().toLocaleLowerCase("vi");
-    replaceChildren(theEl("gan"), ...giu, ...khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
+    // Chỉ gỡ phần kết quả đứng sau thanh lọc: gỡ rồi gắn lại chính ô đang gõ thì trình duyệt bỏ tiêu điểm của nó.
+    const the = theEl("gan");
+    while (the.lastElementChild && !giu.includes(the.lastElementChild as HTMLElement)) the.lastElementChild.remove();
+    append(the, khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
   });
   replaceChildren(theEl("gan"), ...giu, ...khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
 }

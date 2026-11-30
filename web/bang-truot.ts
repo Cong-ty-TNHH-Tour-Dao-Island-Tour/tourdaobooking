@@ -4,6 +4,10 @@
 import { h, type Child } from "./dom";
 import { icon } from "./icons";
 
+/** Nút mở nằm trong một bảng đã đóng (việc trong bảng «⋯» của dòng) thì không còn trên trang: nơi dựng nó khai nút nhận tiêu điểm thay. */
+const nutThay = new WeakMap<HTMLElement, HTMLElement>();
+export const khaiNutThay = (nutMo: HTMLElement, thay: HTMLElement): void => void nutThay.set(nutMo, thay);
+
 export interface BangTruot {
   dialog: HTMLElement;
   body: HTMLElement;
@@ -58,7 +62,7 @@ export function moBangTruot(o: {
     for (const el of background) el.removeAttribute("inert");
     document.body.classList.remove("sheet-open");
     root.remove();
-    if (restoreFocus && o.opener?.isConnected) o.opener.focus();
+    if (restoreFocus) (o.opener?.isConnected ? o.opener : o.opener && nutThay.get(o.opener))?.focus();
     o.onClosed?.();
   }
   closeBtn.addEventListener("click", requestClose);
