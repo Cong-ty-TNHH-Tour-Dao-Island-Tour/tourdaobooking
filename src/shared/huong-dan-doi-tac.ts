@@ -39,9 +39,9 @@ Bấm [[Đơn hàng]] trên menu (máy tính) hoặc thanh tab (điện thoại)
 3. Bấm [[Đăng nhập]].
 
 Nên đổi mã PIN ngay lần đầu:
-1. Vào [[Tôi]], tìm phần [[Đổi mã PIN]].
+1. Vào [[Tôi]], ở phần [[Đổi mã PIN]] bấm [[Đổi PIN]].
 2. Gõ **PIN hiện tại**, **PIN mới (6 số)**, **Nhập lại PIN mới**.
-3. Bấm [[Đổi PIN]].
+3. Bấm [[Đổi PIN]] ở cuối bảng.
 
 Muốn đăng nhập nhanh bằng Face ID: vào [[Tôi]], phần **Đăng nhập bằng Face ID**, gõ lại PIN ở ô [[Nhập lại PIN để xác nhận]] rồi bấm [[Bật]]. Chỉ bật trên điện thoại riêng của bạn.
 

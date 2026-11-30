@@ -73,8 +73,8 @@ Khi đang mở Nền tảng, danh sách đơn tự cập nhật, không cần t�
       noiDung: `Mở bằng tab **Tôi** trên điện thoại, hoặc mục [[Của tôi]] trên máy tính. Trang có tên, số điện thoại, quyền của bạn, [[Giấy tờ của tôi]] (nếu công ty đã ghi), Face ID, thông báo và đổi PIN.
 
 ### Đổi PIN
-1. Mục [[Đổi mã PIN]]: gõ [[PIN hiện tại]], [[PIN mới (6 số)]], [[Nhập lại PIN mới]].
-2. Bấm [[Đổi PIN]]. Các máy khác đang đăng nhập tài khoản này bị đăng xuất.
+1. Mục [[Đổi mã PIN]]: bấm [[Đổi PIN]], gõ PIN hiện tại và PIN mới hai lần.
+2. Bấm [[Đổi PIN]] ở cuối bảng. Các máy khác đang đăng nhập tài khoản này bị đăng xuất.
 
 > Lưu ý: không dùng PIN dễ đoán như dãy số liền nhau hoặc sáu số giống nhau.
 

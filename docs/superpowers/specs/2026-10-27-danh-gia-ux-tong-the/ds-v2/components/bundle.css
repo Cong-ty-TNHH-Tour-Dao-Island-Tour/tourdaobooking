@@ -154,9 +154,9 @@ a.toast[data-tong], .toast-bam-duoc { pointer-events: auto; }
 .trang-thai-phu { color: var(--c-text-muted); }
 .trang-thai-xuong { display: flex; flex-direction: column; gap: var(--s2); }
 .tl-muc { display: flex; flex-direction: column; max-width: var(--w-thiet-lap-max); }
-.tl-muc > .dong, .tl-nhom > .dong { color: inherit; text-decoration: none; }
+.tl-muc > .dong { color: inherit; text-decoration: none; }
 /* Nhóm con của trang Thiết lập điện thoại: hiện sẵn, tiêu đề chữ nhỏ viết hoa (chủ chọn 26/11 «hiện sẵn có tiêu đề»). */
-.tl-nhom-ten { margin: var(--s5) var(--s4) var(--s2); font-size: var(--fs-badge); font-weight: var(--fw-heavy); letter-spacing: var(--ls-eyebrow); text-transform: uppercase; color: var(--c-text-muted); }
+
 .tl-muc-hinh { flex: none; display: flex; color: var(--c-text-muted); } /* Việc 16: hình bên trái mỗi dòng; chữ giãn hết chỗ còn lại để huy hiệu số nằm sát phải */
 .tl-muc-chu { flex: 1; min-width: 0; }
 
@@ -276,9 +276,9 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
 /* [10] Trang Tôi, máy tính: thẻ xếp kín hai cột kiểu cột báo (trước: lưới hai cột ép hàng ngang, để lại hố trống); hẹp hơn hai cột thì tự về một cột.
    Dòng «Đăng xuất» trong danh sách bị trùng với nút ở chân thanh bên — ẩn ở máy tính (điện thoại không có thanh bên nên giữ). */
 @media (min-width: 900px) {
-  .account-layout { display: block; columns: 2 var(--w-cot-bao); column-gap: var(--s4); }
-  .account-layout > * { break-inside: avoid; margin: 0 0 var(--s4); }
-  .account-layout > .vc-eyebrow { break-after: avoid; margin-bottom: var(--s2); }
+  
+  
+  
   body.has-sidebar #links > .row-link.danger { display: none; }
   #maintenance { column-span: all; } /* bản mẫu 2c (14/11/2026): mục bảo trì trải hết bề ngang hai cột — khung sửa bên trái, xem trước khung điện thoại bên phải */
 }
@@ -415,8 +415,8 @@ body.trang-chu #topbar button.bar-avatar { padding: 0; margin-right: 0; }
 .qv-ket-ct { margin: 0; font-size: var(--fs-step-5); }
 .qv-ket-nut { display: flex; flex-direction: column; gap: var(--s3); width: 100%; max-width: var(--w-narrow); margin-top: var(--s4); }
 /* Mục «Nút thanh dưới» ở trang Tôi (ADR-0187 Đ2.3, web/thanh-duoi-cai-dat.ts): chỉ điện thoại — máy tính không có thanh dưới nên ẩn ở ≥ 900. Chỉ token. */
-#thanh-duoi label.check { min-height: var(--h-control); }
-#thanh-duoi .td-nut { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+:is(#thanh-duoi, .thanh-duoi-chon) label.check { min-height: var(--h-control); }
+
 @media (min-width: 900px) { #thanh-duoi { display: none; } }
 
 /* ---------- Chi tiết dịch vụ (ADR-0201 Đ3): ảnh đại diện trong bảng «Chi tiết dịch vụ» — chỉ token. */
@@ -435,12 +435,12 @@ body.login-bao-tri:not(.login-mo-form) .login-dang-ky { display: none; }
 .dk-dau { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
 .dk-dau h1 { margin: 0; }
 .dk-logo { width: var(--logo-bar); height: var(--logo-bar); border-radius: var(--radius-pill); }
-.dk-buoc, .dk-tom-tat { display: grid; gap: var(--s3); margin-bottom: var(--s4); }
-.dk-buoc h2, .dk-tom-tat p { margin: 0; }
+.dk-tom-tat { display: grid; gap: var(--s3); margin-bottom: var(--s4); }
+.dk-tom-tat p { margin: 0; }
 .dk-o { display: grid; gap: var(--s1); color: var(--c-text); }
 .dk-o .o { margin-top: 0; }
-.dk-goi-y { font-size: var(--fs-label); }
-.dk-o[hidden], .dk-buoc[hidden] { display: none; }
+
+.dk-o[hidden] { display: none; }
 .xm-ly-do:has(input:disabled) { opacity: var(--hero-muted); } /* vai chưa đủ điều kiện mở: hiện mờ kèm lý do (đợt 2 Task 8) */
 .dk-hang-nut { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .dk-o-tep { display: grid; gap: var(--s1); padding: var(--s3); border: 1px solid var(--c-border); border-radius: var(--radius-sm); }
@@ -838,7 +838,24 @@ body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] > .check { flex-basis: 1
    và nút nguy hiểm giữ chữ đậm (ADR-0234 nguyên tắc 1: một dòng một thứ đậm). Tiêu đề khối gập trong khối cũng chữ thường. -- */
 body[data-khung-goc] .nut:is([data-cap="phu"], [data-cap="loi"], :not([data-cap])):not([data-tong]) { font-weight: var(--fw-regular); }
 body[data-khung-goc] .khoi > .px-hop > summary { font-weight: var(--fw-regular); }
+/* -- Khuôn Trang đọc (đợt E; chủ duyệt bằng ảnh 30/11/2026 «E duyệt theo khuyến nghị»): trang để đọc (Hướng dẫn, Nhật ký thay đổi). Bề rộng hẹp
+   (dòng chữ khoảng 70 ký tự). Đầu trang không có nút chính; việc phụ (nếu có) là nút phụ trong khối. Phần bài `.bai` (đoạn, danh sách, tiêu đề mục) đọc thoáng:
+   chữ cỡ giao diện, dòng 24, đoạn cách nhau s3, tiêu đề mục cách trên s5. Khối, dòng, huy hiệu dùng thành phần chung như mọi khuôn. -- */
+body[data-khung-goc="trang-doc"] .bai { font-size: var(--fs-ui); line-height: var(--lh-24); }
+body[data-khung-goc="trang-doc"] .bai > :is(p, ul, ol) { margin: 0 0 var(--s3); }
+body[data-khung-goc="trang-doc"] .bai > :is(h2, h3) { margin: var(--s5) 0 var(--s2); }
+body[data-khung-goc="trang-doc"] .bai > :first-child { margin-top: 0; }
+/* -- Đợt E (30/11/2026) — Nhật ký thay đổi: dòng mục có cột nhãn cố định (huy hiệu Mới / Đã sửa / Thay đổi), chữ thẳng một cột; Hướng dẫn: tên nút
+   trong khối «Nền tảng tự điền» được xuống dòng (360–380 thò ra khối); nút đầu trang đẩy mép phải. -- */
+body[data-khung-goc="trang-doc"] .ds-dong[data-cot-nhan] > .dong { display: grid; grid-template-columns: var(--kg-cot-ngan) minmax(0, 1fr); align-items: start; }
+body[data-khung-goc="trang-doc"] .hd-may .hd-nut { white-space: normal; }
+body[data-khung-goc] .dau-trang > .day-phai { margin-left: auto; }
+/* -- Đợt E (30/11/2026) — trang Tôi: mục con trong khối «Cài đặt lập đơn»; dòng gập trong khối đủ vùng chạm 44. -- */
+body[data-khung-goc] .muc-con > p { margin: 0; }
+body[data-khung-goc] .khoi summary { display: flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
+/* Trang Tôi (đợt E, 30/11/2026): liên kết «Chưa xác minh» ở khối Hồ sơ của tôi đủ vùng chạm 44 (luật riêng của trang, ngoài phần khung). */
+#ho-so-cua-toi a.dau-xm { min-height: var(--tap-min); }
 
 /* ---------- Tạo / Sửa đơn — ruột trang theo ngôn ngữ thị giác (ADR-0234 nguyên tắc 1: một dòng một thứ đậm; khối một con số nổi). Chỉ đổi ĐỘ ĐẬM, khoanh trong
    #order-form nên thành phần dùng chung ở màn khác không đổi. Còn đậm: tên khối, tên dịch vụ, tên hành khách, bước đang xem, lựa chọn đang chọn, số khách đã có tên, tổng tiền, chữ nút. */

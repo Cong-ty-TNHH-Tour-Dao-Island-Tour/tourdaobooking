@@ -17,6 +17,17 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Đợt E khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 30/11 «E duyệt theo khuyến nghị»): 8 trang Trợ giúp, Của tôi, Đối tác bên ngoài + Thiết lập; khuôn Trang đọc lần đầu;
+    // Hướng dẫn cùng bề rộng với Yêu cầu của tôi (phương án B). Nhánh claude/khung-goc-dot-e-b7cd70. Không migration, không đổi quyền. Số 3.56 = sau 3.55 (ADR-0237) đã ở bản chính.
+    version: "3.56",
+    date: "2026-11-30",
+    items: [
+      { kind: "doi", text: "Tôi, Hồ sơ tổ chức, Hướng dẫn, Yêu cầu của tôi, Nhật ký thay đổi, Đăng ký đối tác, Quét vé, Thiết lập theo khuôn chung." },
+      { kind: "doi", text: "Tôi: đổi mã PIN, nội dung màn bảo trì, nút thanh dưới hiện để xem, bấm «Đổi PIN» hoặc «Sửa» mới mở ô nhập." },
+      { kind: "doi", text: "Hỗ trợ: Hướng dẫn và Yêu cầu của tôi cùng một bề rộng, chuyển thẻ không còn nhảy." },
+    ],
+  },
+  {
     // ADR-0237 (lệnh chủ 30/11, câu mặc định «a»): «Trả lúc check-in» theo nhóm / dịch vụ. Nhánh claude/tra-checkin-theo-dv. Migration 0194 (bảng chỉ thêm + trigger), hai ô quyền mới.
     // Số 3.55 = sau 3.54 (đợt D2) đã nhập; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày. SAU TRIỂN KHAI: bật các nhóm dùng tiền mặt trước khi xác nhận đơn (ADR-0237 Hệ quả).
     version: "3.55",

@@ -23,7 +23,7 @@ export const KHUON = {
   "bieu-mau": { ten: "Biểu mẫu", rong: ["hep", "vua"], nutChinh: "thanh nút cuối biểu mẫu, «Lưu» bên phải, «Huỷ» cạnh nó, việc nguy hiểm tách sang trái; điện thoại dính đáy" },
   "thiet-lap": { ten: "Thiết lập", rong: ["vua"], nutChinh: "đầu khối, bên phải; «Sửa» ở cuối dòng" },
   "tong-quan": { ten: "Tổng quan", rong: ["rong"], nutChinh: "đầu trang, bên phải, tối đa một (chủ duyệt bằng ảnh đợt B 24/11/2026); vùng nội dung hẹp hơn 560 thì kín bề ngang, hàng riêng dưới đoạn dẫn" },
-  "trang-doc": { ten: "Trang đọc", rong: ["hep"], nutChinh: "chưa chốt bằng ảnh" },
+  "trang-doc": { ten: "Trang đọc", rong: ["hep"], nutChinh: "không có nút chính ở đầu trang; việc phụ (nếu có) là nút phụ trong khối (chủ duyệt bằng ảnh đợt E 30/11/2026)" },
   "trang-thai": { ten: "Trạng thái", rong: null, nutChinh: "chưa chốt bằng ảnh" },
 } as const satisfies Record<string, Khuon>;
 
@@ -57,6 +57,7 @@ export const SO_NGOAI_LE: readonly NgoaiLe[] = [
   { man: "Điều phối xe", trang: "/dieu-phoi", phan: "dòng thời gian", loai: "vung-tu-do", lyDo: "trục giờ và các chuyến xếp theo thời gian không dựng được bằng lưới cột", ngayDuyet: "2026-11-21", nguon: "ADR-0222 Đ5", tep: ["web/dieu-phoi.ts", "web/dieu-phoi-ui.ts"] },
   { man: "Ảnh vé", trang: null, phan: "ảnh vé gửi khách", loai: "vung-tu-do", lyDo: "ảnh do máy vẽ theo bố cục riêng của vé (ADR-0175), không phải trang", ngayDuyet: "2026-11-21", nguon: "ADR-0222 Đ5", tep: ["web/ve-anh-tour-dao.ts"] },
   { man: "Hoa hồng đối tác", trang: "/hoa-hong", phan: "bảng nhập mức cấp × dịch vụ", loai: "vung-tu-do", lyDo: "bảng cuộn cả ngang lẫn dọc trong khung riêng, cột Dịch vụ và hàng đầu dính, mỗi cấp một cột — không dựng được bằng bảng chung của khung", ngayDuyet: "2026-11-25", nguon: "trang ảnh đợt C, chủ dự án «Duyệt theo khuyến nghị»; sổ việc khung gốc mục «Đợt C»", tep: ["web/hoa-hong-cap.ts"] },
+  { man: "Hỗ trợ › Hướng dẫn", trang: "/huong-dan", phan: "bề rộng nội dung", loai: "muc-rong", lyDo: "Hướng dẫn và Yêu cầu của tôi là hai thẻ của cùng màn Hỗ trợ; theo khuôn, Hướng dẫn hẹp còn Yêu cầu rộng nên chuyển thẻ thì nội dung và nút «Gửi yêu cầu» nhảy ngang — khai rộng cho hai thẻ cùng một bề rộng", ngayDuyet: "2026-11-30", nguon: "trang ảnh đợt E (phương án B), chủ dự án «E duyệt theo khuyến nghị»; sổ việc khung gốc mục «Đợt E»", tep: [] },
   { man: "Giao diện", trang: "/giao-dien", phan: "ô xem trước bên phải", loai: "vung-tu-do", lyDo: "mẫu thu nhỏ vẽ lại nút, ô, bảng theo núm đang chỉnh để thấy ngay kết quả — phải giữ hình như trang thật, không dựng lại bằng khối của khung", ngayDuyet: "2026-11-26", nguon: "trang ảnh đợt D3, chủ dự án «D3 và D1 duyệt theo khuyến nghị»; sổ việc khung gốc mục «Đợt D3»", tep: ["web/giao-dien.ts"] },
   { man: "Quét vé", trang: "/quet-ve", phan: "khung ngắm của máy ảnh", loai: "vung-tu-do", lyDo: "khung hình máy ảnh chiếm màn hình theo tỉ lệ của nó", ngayDuyet: "2026-11-21", nguon: "ADR-0222 Đ5", tep: ["web/quet-ve.ts"] },
 ];
@@ -116,7 +117,5 @@ export function soatNgoaiLe(so: readonly NgoaiLe[], trangCo: readonly string[], 
 /** Trang CHƯA chuyển khuôn (tên tệp trong `public/`). Chỉ được bớt: chuyển xong một trang thì khai `data-khung-goc` ở `<body>` và gỡ tên khỏi đây.
  *  Trang mới không được thêm vào đây: phải khai khuôn ngay từ đầu (ADR-0222, «việc giao diện mới trong lúc chuyển phải dùng khung ngay»). */
 export const TRANG_CHUA_CHUYEN: readonly string[] = [
-  "404.html", "thiet-lap.html", "account.html", "dang-ky.html", "danh-muc-giay-to.html", "feedback.html",
-  "help.html", "home.html", "huong-dan.html", "index.html", "login.html", "ngoai-mang.html",
-  "quet-ve.html", "to-chuc.html",
+  "404.html", "danh-muc-giay-to.html", "home.html", "index.html", "login.html", "ngoai-mang.html",
 ];
