@@ -335,6 +335,12 @@
       "note": "hình thức «Trả lúc check-in» của đơn (ADR-0230 Đ2, migration 0187 phần B): bảng CHỈ THÊM (trigger cấm sửa, cấm xoá — không thuộc ngoại lệ XOA_CUNG_NHAP); chỉ chèn khi đơn còn nháp; enabled 0/1, dòng hiệu lực = valid_from_at lớn nhất (UNIQUE order_id + valid_from_at); không có dòng = không chọn. Dòng hiệu lực bật chỉ cho đơn payment_term PREPAID (máy chủ kiểm lúc lưu; trigger orders_checkin_payment_prepaid chặn ở câu xác nhận; bất biến R-CRD-7). Đơn mang hình thức này vẫn PREPAID; khoản khách trả phía Tour Đảo chỉ tiền mặt (trigger bil_receipt_checkin_cash_only)."
     },
     {
+      "name": "ord_checkin_service_rule",
+      "module": "orders",
+      "kind": "table",
+      "note": "dấu «Trả lúc check-in» theo nhóm / dịch vụ (ADR-0237, migration 0194; khuôn bil_service_credit_rule): target_kind GROUP | SERVICE, target_code, allowed 0/1; dòng mở = valid_to IS NULL, mỗi đích tối đa một dòng mở; đổi = đóng + chèn; gỡ = đóng (chỉ một lần, trigger); cấm xoá. Dịch vụ được cho ⇔ dấu riêng SERVICE = 1, hoặc không dấu riêng và dấu GROUP của nhóm hiện tại (v_ctl_service_group) = 1; không dấu ⇒ không cho. Đơn mang «Trả lúc check-in» cần mọi dòng được cho (máy chủ kiểm lúc lưu, xác nhận; trigger orders_checkin_service_allowed chặn ở câu xác nhận). Đặt / gỡ: Quản trị, Quản lý bán hàng, Toàn quyền."
+    },
+    {
       "name": "ord_confirm_request",
       "module": "orders",
       "kind": "table",

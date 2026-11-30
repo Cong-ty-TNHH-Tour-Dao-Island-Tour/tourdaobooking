@@ -133,6 +133,8 @@ export const TEN_THAO_TAC: Readonly<Record<OperationCode, TenLoiThuong>> = {
   "billing.partner_channel.write": { ten: "đổi công tắc «Khách của đối tác trả cho Công ty»", moTa: "Bật hoặc tắt công tắc chung cho cả Nền tảng: Bật thì khách của đối tác trả thẳng cho Công ty như trước, Tắt thì đơn lập sau đó do đối tác tự thu. Chỉ Toàn quyền đổi." },
   "billing.partner_channel.view": { ten: "xem công tắc «Khách của đối tác trả cho Công ty»", moTa: "Xem công tắc đang Bật hay Tắt, từ lúc nào và ai đã đổi." },
   "credit.service_rule.write": { ten: "đặt và gỡ Trả sau theo dịch vụ", moTa: "Đặt, đổi số giờ trả và ân hạn, hoặc gỡ dấu Trả sau theo dịch vụ cho một nhóm hay một dịch vụ. Chỉ Toàn quyền." },
+  "checkin.service_rule.write": { ten: "bật và tắt Trả lúc check-in theo dịch vụ", moTa: "Bật, tắt hoặc gỡ dấu «Trả lúc check-in» cho một nhóm hay một dịch vụ. Dịch vụ chưa được bật thì đơn không chọn được «Trả lúc check-in». Quản trị, Quản lý bán hàng, Toàn quyền." },
+  "checkin.service_rule.view": { ten: "xem Trả lúc check-in theo dịch vụ", moTa: "Xem nhóm và dịch vụ nào đang được bật hay tắt «Trả lúc check-in»." },
   "credit.service_rule.view": { ten: "xem Trả sau theo dịch vụ", moTa: "Xem nhóm và dịch vụ nào đang có dấu Trả sau theo dịch vụ, số giờ trả, ân hạn và cảnh báo nếu có." },
   "credit.due.extend": { ten: "ân hạn đơn trả sau", moTa: "Lùi hạn trả của một đơn trả sau đã xác nhận về sau, bắt buộc ghi lý do; không rút ngắn được." },
   "credit.own.view": { ten: "xem Trả sau của mình", moTa: "Đại lý xem hạn mức, số đang nợ, hạn mức khả dụng và từng đơn nợ kèm hạn trả của chính hồ sơ mình." },

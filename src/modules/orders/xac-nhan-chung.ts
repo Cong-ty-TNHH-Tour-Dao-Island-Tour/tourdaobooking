@@ -24,6 +24,7 @@ import { canhBaoMocCua } from "./dat-gap";
 import { coHienHanh, docChanChuaGioSatNgay, docKhongCanGioDon, nhomTheoMa, quyenMoCuaNguoiLap, tuXacNhanNoiBo, yeuCauMoCuaDon, type YeuCauRow } from "./xac-nhan-repo";
 import { diNhanhAViThieuGio } from "./gio-don-cai-dat";
 import { legDatGapByOrder } from "./chang-hanh-khach-repo";
+import { checkinDichVuChoPhep } from "./checkin-dich-vu-route";
 import { KHONG_COC, findOrder, getMeta, getStoredServices, type KemCoc } from "./repository";
 import { CAU_VUOT_TONG, vuotTong } from "../../shared/dat-coc-truoc";
 import type { CauCocXacNhan, VaoCauCoc } from "../../shared/dat-coc-kieu";
@@ -288,6 +289,8 @@ export async function kiemCongXacNhan(
   // Thứ tự (kế hoạch ADR-0185 K4): ADR-0168 ghi cổng này «ngay sau luật bán»; từ ADR-0185 cổng vai trò đối tác xen giữa, vì cổng này đọc bên đặt.
   const traSau = await traSauChoXacNhan({ ...i.traSau, nguoiGuiLaDoiTac: laDoiTacTraSau(actor) }, db, { order: { id: order.id, paymentTerm: order.paymentTerm, bookerPartyId: order.bookerPartyId, total: phiDon.totalMoi, maDichVu: order.services.map((s) => s.catalogCode ?? null) } });
   if ("loi" in traSau) return { loi: traSau.loi };
+  // ADR-0237 Đ3: đơn mang «Trả lúc check-in» ⇒ mọi dịch vụ phải đang được bật (dấu HÔM NAY) — MỘT chỗ cho `/status`, Gửi đơn, Còn vé; trigger `orders_checkin_service_allowed` là lưới.
+  if (order.traLucCheckin) { const chan = await checkinDichVuChoPhep(db, order.services.map((s) => s.catalogCode ?? null)); if (chan) return { loi: chan }; }
   // DK-T3-01 R2: xác nhận là bước phát phiếu gửi khách mang tên/MST công ty → tài khoản có quyền Đối tác HOẶC Thực tập (ADR-0100) chỉ xác nhận được đơn
   // mà MỌI dòng đúng giá danh mục (bắt cả đơn nháp CŨ lập trước bản vá, và dòng nhập tay cũ — không có giá danh mục). R3 (trần giảm giá ĐÃ LƯU) kiểm SAU khi tính bản chụp (Task 7).
   const giaLoi = viPhamGiaDanhMuc(actor, order.services.flatMap((s) => s.items));

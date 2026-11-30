@@ -1166,3 +1166,47 @@ export async function checkinDangLuu(db: D1Database, orderId: string): Promise<{
   const r = await db.prepare(CHECKIN_DRAFT_INFO).bind(orderId).first<{ dau: number | null; chon: number | null }>();
   return { daChon: r?.chon === 1, congTyThuLucLap: r?.dau === 0 ? 0 : r?.dau === 1 ? 1 : null };
 }
+
+// ---- Dấu «Trả lúc check-in» theo nhóm / dịch vụ (ADR-0237; migration 0194): bảng CHỈ THÊM `ord_checkin_service_rule`, dòng mở = `valid_to IS NULL`, mỗi đích MỘT dòng mở ----
+// Khuôn `billing/tra-sau-dich-vu-repo.ts`: đổi = đóng dòng mở theo id + chèn chỉ khi câu đóng đổi 1 dòng (`changes()`); đặt lần đầu = chèn thẳng (hai tab va chỉ mục ⇒ 409).
+export interface DauCheckinRow { id: string; target_kind: "GROUP" | "SERVICE"; target_code: string; allowed: number; valid_from: string }
+const CK_DAU_MO = defineSql(
+  "orders",
+  "checkin_service_rule_open",
+  `SELECT id, target_kind, target_code, allowed, valid_from FROM ord_checkin_service_rule WHERE valid_to IS NULL ORDER BY target_kind, target_code`,
+);
+export const dauCheckinDangMo = async (db: D1Database): Promise<DauCheckinRow[]> => (await db.prepare(CK_DAU_MO).all<DauCheckinRow>()).results;
+const CK_DAU_MO_CUA = defineSql(
+  "orders",
+  "checkin_service_rule_open_of",
+  `SELECT id, target_kind, target_code, allowed, valid_from FROM ord_checkin_service_rule WHERE target_kind = ?1 AND target_code = ?2 AND valid_to IS NULL`,
+);
+export const dauCheckinMoCua = async (db: D1Database, kind: "GROUP" | "SERVICE", code: string): Promise<DauCheckinRow | null> =>
+  (await db.prepare(CK_DAU_MO_CUA).bind(kind, code).first<DauCheckinRow>()) ?? null;
+const CK_DAU_DONG = defineSql(
+  "orders",
+  "checkin_service_rule_close",
+  `UPDATE ord_checkin_service_rule SET valid_to = ?2, updated_at = ?2, updated_by = ?3 WHERE id = ?1 AND valid_to IS NULL`,
+);
+export const dongDauCheckinStatement = (db: D1Database, id: string, at: string, by: string): D1PreparedStatement => db.prepare(CK_DAU_DONG).bind(id, at, by);
+const CK_DAU_THEM = defineSql(
+  "orders",
+  "checkin_service_rule_insert",
+  `INSERT INTO ord_checkin_service_rule (id, target_kind, target_code, allowed, valid_from, valid_to, created_at, created_by, updated_at, updated_by)
+   VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?5, ?6, ?5, ?6)`,
+);
+const CK_DAU_THEM_SAU_DONG = defineSql(
+  "orders",
+  "checkin_service_rule_insert_after_close",
+  `INSERT INTO ord_checkin_service_rule (id, target_kind, target_code, allowed, valid_from, valid_to, created_at, created_by, updated_at, updated_by)
+   SELECT ?1, ?2, ?3, ?4, ?5, NULL, ?5, ?6, ?5, ?6 WHERE changes() > 0`,
+);
+export type DauCheckinMoi = { kind: "GROUP" | "SERVICE"; code: string; allowed: boolean; at: string; by: string };
+export const themDauCheckinStatement = (db: D1Database, v: DauCheckinMoi, sauDong: boolean): D1PreparedStatement =>
+  db.prepare(sauDong ? CK_DAU_THEM_SAU_DONG : CK_DAU_THEM).bind(crypto.randomUUID(), v.kind, v.code, v.allowed ? 1 : 0, v.at, v.by);
+/** Nhóm hiện hành của mọi dịch vụ (view công bố của catalog — cùng view trigger `orders_checkin_service_allowed` đọc). */
+const CK_NHOM = defineSql("orders", "checkin_service_groups", `SELECT catalog_code, group_code FROM v_ctl_service_group`);
+export async function nhomHienHanhChoCheckin(db: D1Database): Promise<Map<string, string | null>> {
+  const r = (await db.prepare(CK_NHOM).all<{ catalog_code: string; group_code: string | null }>()).results;
+  return new Map(r.map((x) => [x.catalog_code, x.group_code]));
+}

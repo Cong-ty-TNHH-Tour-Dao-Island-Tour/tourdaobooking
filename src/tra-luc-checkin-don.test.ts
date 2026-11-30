@@ -15,6 +15,9 @@ type R = { status: number; text: string; json: any };
 function dung(): W {
   const w = setup();
   seedStaff(w.sqlite, { id: DT, phone: "0900000021", name: "Đối Tác Hưởng", perms: ["PARTNER"] });
+  // ADR-0237: «Trả lúc check-in» cần dịch vụ được bật (chưa đặt dấu là không cho) ⇒ bật riêng dịch vụ thử ZB1. Bài cổng theo dịch vụ ở tra-luc-checkin-dich-vu-don.test.ts.
+  w.sqlite.prepare("INSERT INTO ord_checkin_service_rule (id, target_kind, target_code, allowed, valid_from, created_at, updated_at) VALUES ('ck-zb1', 'SERVICE', 'ZB1', 1, ?, ?, ?)")
+    .run("2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
   return w;
 }
 const than = (o: Record<string, unknown> = {}) => ({ customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZB1", inDays(3))], ...o });
