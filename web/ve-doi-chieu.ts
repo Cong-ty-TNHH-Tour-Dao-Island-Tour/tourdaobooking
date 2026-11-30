@@ -20,16 +20,28 @@ const khachEl = byId("vdc-khach");
 const nguoiEl = byId("vdc-nguoi");
 const soVeEl = byId("vdc-so-ve");
 const khoiLuotEl = byId("vdc-khoi-luot");
-const luotEl = byId("vdc-luot");
+const luotEl = khoiLuotEl;
 
 const staff = await initShell();
 const lyDoLoi = (err: unknown): string => (err instanceof ApiError ? err.message : "Không kết nối được máy chủ.");
 
-/** Bảng nhiều cột: cột đầu chữ, các cột sau số (căn phải). */
-function bang(dau: string[], dong: (string | number)[][]): HTMLElement {
-  return h("table", { class: "items" },
-    h("thead", null, h("tr", null, ...dau.map((c, i) => h("th", { class: i === 0 ? "" : "num", scope: "col" }, c)))),
-    h("tbody", null, ...dong.map((d) => h("tr", null, ...d.map((c, i) => h(i === 0 ? "th" : "td", i === 0 ? { scope: "row" } : { class: "num" }, String(c)))))));
+/** Khuôn Danh sách (ADR-0222, đợt D2): thay phần thân của một khối bảng, giữ đầu khối và câu mô tả có sẵn trong HTML (con mang lớp khoi-dau / khoi-mo-ta). */
+function datThan(khoiEl: HTMLElement, ...con: (HTMLElement | null)[]): void {
+  const giu = [...khoiEl.children].filter((c) => c.classList.contains("khoi-dau") || (c.classList.contains("khoi-mo-ta") && !c.hasAttribute("data-than")));
+  replaceChildren(khoiEl, ...giu, ...con);
+}
+/** Câu ngắn trong thân khối bảng (trạng thái rỗng, ghi chú dưới bảng): đứng như câu mô tả của khối. */
+const cau = (chu: string): HTMLElement => h("p", { class: "khoi-mo-ta", "data-than": "" }, chu);
+
+/** Bảng nhiều cột: cột đầu chữ, các cột sau số (căn phải). Hơn hai cột thì kèm danh sách dòng thay bảng khi khối hẹp hơn 800 (khung tự chọn hiện cái nào). */
+function bang(dau: string[], dong: (string | number)[][]): HTMLElement[] {
+  const bangEl = h("table", { class: "bang" },
+    h("thead", null, h("tr", null, ...dau.map((c, i) => h("th", { scope: "col", "data-so": i === 0 ? undefined : "" }, c)))),
+    h("tbody", null, ...dong.map((d) => h("tr", null, ...d.map((c, i) => h("td", { "data-so": i === 0 ? undefined : "" }, String(c)))))));
+  if (dau.length <= 2) return [bangEl];
+  const ds = h("div", { class: "ds-dong", "data-thay-bang": "" }, ...dong.map((d) =>
+    h("div", { class: "dong" }, h("div", { class: "dong-chu" }, h("span", null, String(d[0])), h("span", { class: "o-phu" }, d.slice(1).map((c, i) => `${dau[i + 1]} ${c}`).join(" · "))))));
+  return [bangEl, ds];
 }
 
 if (!can(staff, "ve.doi-chieu.view")) {
@@ -43,7 +55,7 @@ if (!can(staff, "ve.doi-chieu.view")) {
     const ngay = ngayEl.value;
     if (!isISODate(ngay)) return;
     const lan = ++lanTai;
-    for (const el of [khachEl, nguoiEl]) replaceChildren(el, h("p", { class: "muted" }, "Đang tải…"));
+    for (const el of [khachEl, nguoiEl]) datThan(el, cau("Đang tải…"));
     errorEl.hidden = true;
     try {
       const [dc, nq] = await Promise.all([
@@ -51,22 +63,22 @@ if (!can(staff, "ve.doi-chieu.view")) {
         api<{ coTheBoLuot: boolean; dong: DongNguoi[] }>(`/api/ve/nguoi-quet?ngay=${encodeURIComponent(ngay)}`),
       ]);
       if (lan !== lanTai) return; // người dùng đã đổi ngày: bỏ kết quả cũ
-      replaceChildren(khachEl, dc.dong.length === 0
-        ? h("p", { class: "muted" }, "Ngày này không có dịch vụ nào dùng vé Tour Đảo.")
-        : bang(["Dịch vụ", "Khách theo đơn", "Đã dùng", "Chênh lệch"], dc.dong.map((d) => [d.dichVu, d.soKhachTheoDon, d.daDung, d.chenhLech])),
-      h("p", { class: "muted" }, "Chênh lệch = khách theo đơn trừ khách đã dùng. Dương là còn khách chưa quét; âm là quét nhiều hơn số khách của đơn."));
-      replaceChildren(nguoiEl, nq.dong.length === 0
-        ? h("p", { class: "muted" }, "Ngày này chưa có lượt quét nào.")
-        : bang(["Người quét", "Đã dùng", "Chỉ xem", "Từ chối", "Đã bỏ"], nq.dong.map((d) => [d.nguoi, d.daTinh, d.chiXem, d.tuChoi, d.daBo])));
+      datThan(khachEl, ...(dc.dong.length === 0
+        ? [cau("Ngày này không có dịch vụ nào dùng vé Tour Đảo.")]
+        : bang(["Dịch vụ", "Khách theo đơn", "Đã dùng", "Chênh lệch"], dc.dong.map((d) => [d.dichVu, d.soKhachTheoDon, d.daDung, d.chenhLech]))),
+      cau("Chênh lệch = khách theo đơn trừ khách đã dùng. Dương là còn khách chưa quét; âm là quét nhiều hơn số khách của đơn."));
+      datThan(nguoiEl, ...(nq.dong.length === 0
+        ? [cau("Ngày này chưa có lượt quét nào.")]
+        : bang(["Người quét", "Đã dùng", "Chỉ xem", "Từ chối", "Đã bỏ"], nq.dong.map((d) => [d.nguoi, d.daTinh, d.chiXem, d.tuChoi, d.daBo]))));
       khoiLuotEl.hidden = !nq.coTheBoLuot;
       if (nq.coTheBoLuot) await taiLuot(ngay, lan);
       const s = dc.soVe;
-      replaceChildren(soVeEl,
-        bang(["Vé Tour Đảo", "Số vé"], [["Đã tạo", s.daTao], ["Trong kho", s.trongKho], ["Đã cấp, chưa mở", s.daCapChuaMo], ["Đã mở, chưa dùng", s.daMoChuaDung], ["Đã dùng", s.daDung], ["Đã huỷ", s.daHuy]]),
-        h("p", { class: "muted" }, "Đã tạo bằng tổng năm dòng dưới. Vé đã mở rồi mà đơn bị huỷ tính vào «Đã huỷ». Số khách còn phải phục vụ là «Đã cấp, chưa mở» cộng «Đã mở, chưa dùng». Sổ này tính cả kho, không theo ngày."));
+      datThan(soVeEl,
+        ...bang(["Vé Tour Đảo", "Số vé"], [["Đã tạo", s.daTao], ["Trong kho", s.trongKho], ["Đã cấp, chưa mở", s.daCapChuaMo], ["Đã mở, chưa dùng", s.daMoChuaDung], ["Đã dùng", s.daDung], ["Đã huỷ", s.daHuy]]),
+        cau("Đã tạo bằng tổng năm dòng dưới. Vé đã mở rồi mà đơn bị huỷ tính vào «Đã huỷ». Số khách còn phải phục vụ là «Đã cấp, chưa mở» cộng «Đã mở, chưa dùng». Sổ này tính cả kho, không theo ngày."));
     } catch (err) {
       if (lan !== lanTai) return;
-      for (const el of [khachEl, nguoiEl]) replaceChildren(el);
+      for (const el of [khachEl, nguoiEl]) datThan(el);
       showError(errorEl, lyDoLoi(err));
     }
   }
@@ -76,12 +88,12 @@ if (!can(staff, "ve.doi-chieu.view")) {
   async function taiLuot(ngay: string, lan: number): Promise<void> {
     const r = await api<{ dong: DongLuot[] }>(`/api/ve/luot-quet?ngay=${encodeURIComponent(ngay)}`);
     if (lan !== lanTai) return;
-    if (r.dong.length === 0) { replaceChildren(luotEl, h("p", { class: "muted" }, "Ngày này không có lượt đã dùng nào.")); return; }
-    replaceChildren(luotEl, ...r.dong.map((l) => {
+    if (r.dong.length === 0) { datThan(luotEl, cau("Ngày này không có lượt đã dùng nào.")); return; }
+    datThan(luotEl, h("div", { class: "ds-dong" }, ...r.dong.map((l) => {
       const loi = h("p", { class: "alert", role: "alert", hidden: true });
       const o = h("input", { type: "text", class: "o", maxLength: 300, autocomplete: "off", "aria-label": "Lý do bỏ lượt quét" });
       const nutGui = h("button", { type: "submit", class: "nut", "data-cap": "phu" }, "Bỏ lượt quét");
-      const form = h("form", { class: "qv-bo-form", hidden: true }, o, nutGui, loi);
+      const form = h("form", { class: "hang", hidden: true }, o, nutGui, loi);
       const nutMo = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Bỏ lượt quét");
       nutMo.addEventListener("click", () => { form.hidden = !form.hidden; if (!form.hidden) o.focus(); });
       form.addEventListener("submit", async (e) => {
@@ -92,8 +104,9 @@ if (!can(staff, "ve.doi-chieu.view")) {
         try { await api(`/api/ve/quet/${encodeURIComponent(l.id)}/bo`, { method: "POST", body: { lyDo } }); await tai(); }
         catch (err) { loi.hidden = false; loi.textContent = lyDoLoi(err); nutGui.disabled = false; }
       });
-      return h("div", { class: "qv-luot" }, h("p", { class: "qv-luot-chu" }, `${gioVn(l.luc)} · ${l.dichVu} · số cuối ${l.soCuoi} · ${l.nguoi}`), h("div", { class: "qv-bo" }, nutMo, form));
-    }));
+      // Dòng: chữ lượt quét (và ô lý do khi mở) bên trái, nút «Bỏ lượt quét» bên phải.
+      return h("div", { class: "dong" }, h("div", { class: "dong-chu" }, h("span", null, `${gioVn(l.luc)} · ${l.dichVu} · số cuối ${l.soCuoi} · ${l.nguoi}`), form), nutMo);
+    })));
   }
   ngayEl.addEventListener("change", () => void tai());
   await tai();

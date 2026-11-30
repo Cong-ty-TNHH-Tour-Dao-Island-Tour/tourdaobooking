@@ -7,6 +7,7 @@
 import { ApiError, api } from "./api";
 import { moBangTruot } from "./bang-truot";
 import { h, replaceChildren } from "./dom";
+import { truong } from "./khung";
 import { icon } from "./icons";
 import { chuanHoaSoSeri } from "../src/shared/so-seri-ve";
 import { ngayNgan } from "../src/shared/vn-date";
@@ -21,11 +22,11 @@ const gioNgayVn = (iso: string): string => { const [n, g] = new Date(new Date(is
 /** Dòng «Trang N» và hai nút «Trang trước» / «Trang sau» (chia trang 50, chủ chốt 18/11). Không hiện khi chỉ có một trang. */
 export function thanhTrang(trang: number, coTrangSau: boolean, doi: (trangMoi: number) => void): HTMLElement | null {
   if (trang <= 1 && !coTrangSau) return null;
-  const truoc = h("button", { type: "button", class: "btn", "data-action": "trang-truoc", disabled: trang <= 1 }, "Trang trước");
-  const sau = h("button", { type: "button", class: "btn", "data-action": "trang-sau", disabled: !coTrangSau }, "Trang sau");
+  const truoc = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "trang-truoc", disabled: trang <= 1 }, "Trang trước");
+  const sau = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "trang-sau", disabled: !coTrangSau }, "Trang sau");
   truoc.addEventListener("click", () => doi(trang - 1));
   sau.addEventListener("click", () => doi(trang + 1));
-  return h("div", { class: "handler-actions", "data-khoi": "thanh-trang" }, truoc, h("span", { class: "muted", "aria-live": "polite" }, `Trang ${trang}`), sau);
+  return h("div", { class: "hang", "data-khoi": "thanh-trang" }, truoc, h("span", { class: "o-phu", "aria-live": "polite" }, `Trang ${trang}`), sau);
 }
 interface HuyVeRes { soSeri: string; trangThai: string; traSuat: boolean; veThay: "DA_CAP" | "THIEU" | null; canGuiLai: boolean }
 
@@ -38,8 +39,8 @@ const ngayDung = (tu: string, den: string): string => { const [a, b] = [tu, den]
 /** `xacNhan` (chủ chốt 18/11): thêm ô gõ (16px) — nút nguy hiểm chỉ bấm được khi `dung(giáTrịĐãGõ)`; `gui` nhận giá trị đã gõ. Máy chủ vẫn kiểm lại. */
 export function hopHuyCoLyDo(o: { tieuDe: string; hauQua: string[]; nhanNguyHiem: string; opener?: HTMLElement | null; xacNhan?: { nhan: string; dung: (go: string) => boolean }; gui: (lyDo: string, xacNhanGo: string) => Promise<void> }): Promise<boolean> {
   return new Promise((resolve) => {
-    const giu = h("button", { type: "button", class: "btn" }, "Quay lại");
-    const nguy = h("button", { type: "button", class: "btn btn-danger" }, o.nhanNguyHiem);
+    const giu = h("button", { type: "button", class: "nut", "data-co": "lon" }, "Quay lại");
+    const nguy = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem" }, o.nhanNguyHiem);
     const o_ = h("input", { type: "text", class: "o", id: "vk-ly-do-huy", maxLength: TOI_DA_LY_DO, autocomplete: "off", required: true });
     const xn = o.xacNhan ? h("input", { type: "text", class: "o", id: "vk-xac-nhan", maxLength: 12, autocomplete: "off", autocapitalize: "characters", spellcheck: false, required: true }) : null;
     if (xn) nguy.disabled = true;
@@ -50,8 +51,8 @@ export function hopHuyCoLyDo(o: { tieuDe: string; hauQua: string[]; nhanNguyHiem
       body: [
         h("div", { class: "sheet-canh-bao" }, icon("alertCircle", 24)),
         ...o.hauQua.map((c) => h("p", null, c)),
-        h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "vk-ly-do-huy" }, `Lý do huỷ (từ ${TOI_THIEU_LY_DO} đến ${TOI_DA_LY_DO} ký tự, không ghi số điện thoại)`), o_),
-        ...(xn && o.xacNhan ? [h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "vk-xac-nhan" }, o.xacNhan.nhan), xn)] : []),
+        truong(`Lý do huỷ (từ ${TOI_THIEU_LY_DO} đến ${TOI_DA_LY_DO} ký tự, không ghi số điện thoại)`, o_),
+        ...(xn && o.xacNhan ? [truong(o.xacNhan.nhan, xn)] : []),
         loi,
       ],
       foot: [giu, nguy],
@@ -115,16 +116,17 @@ export interface ChoDongVe {
   nguon?: string;
 }
 
-/** Một dòng vé: số sê-ri, tình trạng, hạn, mã đơn nếu có; nút «Huỷ vé» khi huỷ được. */
+/** Một dòng vé (khung gốc: `.dong` của danh sách dòng `.ds-dong`): số sê-ri, tình trạng, hạn, mã đơn nếu có ở phần chữ; nút «Huỷ vé» cuối dòng khi huỷ được. */
 export function dongVe(v: VeTrongLo, o: ChoDongVe): HTMLElement {
   const chiTiet = [v.nhan, ngayDung(v.tuNgay, v.denNgay), v.maDon ? `Đơn ${v.maDon}` : "", o.phu ?? ""].filter(Boolean).join(" · ");
-  const li = h("li", { "data-so-seri": v.soSeri, "data-tinh-trang": v.tinhTrang }, h("strong", null, v.soSeri), h("p", { class: "muted" }, chiTiet));
+  const chu = h("div", { class: "dong-chu" }, h("strong", null, v.soSeri), h("span", { class: "o-phu" }, chiTiet));
+  const li = h("div", { class: "dong", "data-so-seri": v.soSeri, "data-tinh-trang": v.tinhTrang, "data-ngung": v.tinhTrang === "DA_HUY" ? "" : undefined }, chu);
   if (v.tinhTrang === "DA_HUY" && v.huyLuc) {
-    li.append(h("p", { class: "muted", "data-khoi": "huy-ve-chi-tiet" }, `Đã huỷ lúc ${gioNgayVn(v.huyLuc)} · bởi ${v.huyBoi ?? "không rõ"}${v.lyDoHuy ? ` · lý do: ${v.lyDoHuy}` : ""}`));
-    if (v.nhapLai) li.append(h("p", { "data-khoi": "nhap-lai", "data-nhap-lai": v.nhapLai }, h("strong", null, NHAN_NHAP_LAI[v.nhapLai])));
+    chu.append(h("span", { class: "o-phu", "data-khoi": "huy-ve-chi-tiet" }, `Đã huỷ lúc ${gioNgayVn(v.huyLuc)} · bởi ${v.huyBoi ?? "không rõ"}${v.lyDoHuy ? ` · lý do: ${v.lyDoHuy}` : ""}`));
+    if (v.nhapLai) chu.append(h("span", { "data-khoi": "nhap-lai", "data-nhap-lai": v.nhapLai }, NHAN_NHAP_LAI[v.nhapLai]));
   }
   if (o.huyDuoc && v.tinhTrang !== "DA_HUY" && v.tinhTrang !== "DA_DUNG" && !(o.nguon === "HANG_NGOAI" && v.tinhTrang === "DA_GUI")) {
-    const nut = h("button", { type: "button", class: "btn", "data-action": "huy-ve", "data-so-seri": v.soSeri }, "Huỷ vé");
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "huy-ve", "data-so-seri": v.soSeri }, "Huỷ vé");
     nut.addEventListener("click", async () => {
       let r: HuyVeRes | null = null;
       const lenhId = crypto.randomUUID();
@@ -137,20 +139,20 @@ export function dongVe(v: VeTrongLo, o: ChoDongVe): HTMLElement {
       });
       if (dongY && r) { const c = cauSauHuyVe(v, r); await o.sauHuy(c.ok, c.guiLai); }
     });
-    li.append(h("div", { class: "handler-actions" }, nut));
+    li.append(nut);
   }
   return li;
 }
 
 /** Mở một trang (50 vé) của danh sách vé của một lô vào `khu`; có nút «Trang trước» / «Trang sau» khi lô nhiều hơn 50 vé. */
 export async function veCuaLo(khu: HTMLElement, loId: string, o: Omit<ChoDongVe, "phu">, trang = 1): Promise<VeTrongLo[]> {
-  replaceChildren(khu, h("p", { class: "muted" }, "Đang tải…"));
+  replaceChildren(khu, h("p", { class: "o-phu" }, "Đang tải…"));
   try {
     const r = await api<TrangVe>(`/api/ve/lo/${encodeURIComponent(loId)}/ve-trong-lo?trang=${trang}`);
-    if (r.ve.length === 0) replaceChildren(khu, h("p", { class: "muted" }, "Lô này chưa có vé nào trong kho."));
+    if (r.ve.length === 0) replaceChildren(khu, h("p", { class: "o-phu" }, "Lô này chưa có vé nào trong kho."));
     else {
       const tt = thanhTrang(r.trang, r.coTrangSau, (t) => { void veCuaLo(khu, loId, o, t); });
-      replaceChildren(khu, h("p", { class: "muted" }, `${r.tongVe} vé trong lô`), h("ul", { class: "pay-list", "data-khoi": "ve-trong-lo" }, ...r.ve.map((v) => dongVe(v, o))), ...(tt ? [tt] : []));
+      replaceChildren(khu, h("p", { class: "o-phu" }, `${r.tongVe} vé trong lô`), h("div", { class: "ds-dong", "data-khoi": "ve-trong-lo" }, ...r.ve.map((v) => dongVe(v, o))), ...(tt ? [tt] : []));
     }
     return r.ve;
   } catch (err) {
@@ -163,10 +165,11 @@ export async function veCuaLo(khu: HTMLElement, loId: string, o: Omit<ChoDongVe,
 export function khoiTimVe(huyDuocTheoNguon: (nguon: string) => boolean, sauHuy: (ok: string, guiLai: string | null) => Promise<void>): HTMLElement {
   const o_ = h("input", { type: "text", class: "o", id: "vk-tim-so-seri", maxLength: 20, autocomplete: "off", autocapitalize: "characters", spellcheck: false, placeholder: "VE_ABCDEFGH" });
   const loi = h("p", { class: "alert", role: "alert", hidden: true });
-  const kq = h("ul", { class: "pay-list", "data-khoi": "tim-ve" });
-  const nut = h("button", { type: "submit", class: "btn", "data-action": "tim-ve" }, "Tìm vé");
-  const form = h("form", { id: "vk-tim-form", novalidate: true },
-    h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "vk-tim-so-seri" }, "Số sê-ri của vé"), o_), loi, h("div", { class: "handler-actions" }, nut), kq);
+  const kq = h("div", { class: "ds-dong", "data-khoi": "tim-ve" });
+  const nut = h("button", { type: "submit", class: "nut", "data-cap": "phu", "data-action": "tim-ve" }, "Tìm vé");
+  // Ô tìm và nút «Tìm vé» cùng hàng (thanh lọc của khung: nút cao bằng ô); lỗi và kết quả dưới hàng.
+  const form = h("form", { id: "vk-tim-form", novalidate: true, class: "truong" },
+    h("label", { for: "vk-tim-so-seri" }, "Số sê-ri của vé"), h("div", { class: "thanh-loc" }, o_, nut), loi, kq);
   const tim = async (): Promise<void> => {
     loi.hidden = true; replaceChildren(kq);
     const so = chuanHoaSoSeri(o_.value);

@@ -426,7 +426,7 @@ Chữ ĐANG HIỆN là tên hiện hành; máy vẫn canh chữ đó. Khi chủ 
 | Tên vai trò (Bán hàng, Kế toán, Đối tác…) | `web/dung-thu-vai.ts`: ⟪v.nhan⟫ | Bản dùng thử | ADR-0223 Đ3.1 (chủ duyệt 22/11): câu hỏi «Bạn muốn dùng thử với vai trò nào?» theo kế hoạch 16 việc; mỗi nút mang đúng tên quyền trong bảng; AI đặt 2026-11-22, chờ chủ |
 | Khoá bản dùng thử / Mở bản dùng thử | `web/dung-thu-vai.ts`: không-chữ | Bản dùng thử | ADR-0223 Đ5 (chủ duyệt 22/11: khoá / mở ngay trên bản dùng thử); chữ nút AI đặt 2026-11-22, chờ chủ |
 
-## Việc quan trọng (408)
+## Việc quan trọng (409)
 
 ### Tách nhiệm vụ (tiền)
 
@@ -728,7 +728,7 @@ Chữ ĐANG HIỆN là tên hiện hành; máy vẫn canh chữ đó. Khi chủ 
 
 | Tên | Màn hình | Thật sự làm gì | Hỏi lại | Hoàn tác | Đường lệnh, nhật ký | Nơi đặt nút | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| **Lưu** | Cài đặt vé điện tử | Lưu «Số vé tối đa mỗi lô» (từ giới hạn nhỏ nhất đến lớn nhất). Số mới chỉ áp cho các lô nhập từ lúc đó, vé đã nhập giữ nguyên. | không | được: lưu lại số cũ | `/api/ve/cai-dat`<br>nhật ký `ve_doi_tran_lo` | `web/ve-cai-dat.ts`: Lưu | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
+| **Lưu** | Cài đặt vé điện tử | Lưu «Số vé tối đa mỗi lô» (từ giới hạn nhỏ nhất đến lớn nhất). Số mới chỉ áp cho các lô nhập từ lúc đó, vé đã nhập giữ nguyên. | không | được: lưu lại số cũ | `/api/ve/cai-dat`<br>nhật ký `ve_doi_tran_lo` | `web/ve-cai-dat.ts`: Lưu<br>`web/ve-cai-dat.ts`: Sửa | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
 
 ### Trang Tôi
 
@@ -1704,7 +1704,8 @@ Chữ ĐANG HIỆN là tên hiện hành; máy vẫn canh chữ đó. Khi chủ 
 | Tên | Màn hình | Thật sự làm gì | Hỏi lại | Hoàn tác | Đường lệnh, nhật ký | Nơi đặt nút | Trạng thái |
 |---|---|---|---|---|---|---|---|
 | **Chuyển N dịch vụ · Đổi nhóm** | Dịch vụ & giá › thanh chọn nhiều dịch vụ (nút «Chuyển N dịch vụ») · hộp sửa giá › phần Nhóm dịch vụ (nút «Đổi nhóm») | Đổi nhóm của một hay nhiều dịch vụ (tối đa số dịch vụ mỗi lần ghi ở màn hình). Nhóm quyết định luật bán theo vai trò, đặc điểm thừa hưởng và việc có đưa đón. Nếu việc đổi làm một vai trò thôi hoặc bắt đầu bị chặn thì hộp hỏi hiện câu cảnh báo trước khi ghi. | có: hộp «Vẫn chuyển / Không chuyển» khi có hệ quả; không hệ quả thì không hỏi | được: chuyển về nhóm cũ (mỗi dịch vụ có lịch sử nhóm) | `/api/catalog/group-assignments`<br>nhật ký `catalog_group_assigned` | `web/catalog.ts`: Tối đa ‹…› dịch vụ một lần / Chuyển ‹…› dịch vụ<br>`web/catalog.ts`: Vẫn chuyển<br>`web/catalog.ts`: Đổi nhóm | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
-| **Thêm nhóm** | Dịch vụ & giá › khối «Nhóm dịch vụ» | Tạo một nhóm dịch vụ mới đứng cuối danh sách. Nhóm không xoá được; muốn bỏ thì chuyển hết dịch vụ ra rồi Tắt nhóm (máy chủ chặn tắt khi nhóm còn dịch vụ). | không | một phần: không xoá được, chỉ Tắt khi nhóm trống | `/api/catalog/groups`<br>nhật ký `catalog_group_created` | `web/catalog.ts`: Thêm nhóm | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
+| **Thêm nhóm** | Dịch vụ & giá › khối «Nhóm dịch vụ» | Tạo một nhóm dịch vụ mới đứng cuối danh sách. Nhóm không xoá được; muốn bỏ thì chuyển hết dịch vụ ra rồi Tắt nhóm (máy chủ chặn tắt khi nhóm còn dịch vụ). | không | một phần: không xoá được, chỉ Tắt khi nhóm trống | `/api/catalog/groups`<br>nhật ký `catalog_group_created` | `web/catalog.ts`: Thêm nhóm<br>`web/catalog.ts`: Lưu nhóm | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
+| **Lưu** | Dịch vụ & giá › dòng nhóm › «Đổi tên» (bảng trượt) | Lưu tên mới của nhóm dịch vụ. Dịch vụ trong nhóm và đơn đã lập không đổi; nhật ký ghi tên cũ → tên mới. | không | được: đổi tên lại | `/api/catalog/groups/:x`<br>nhật ký `catalog_group_updated` | `web/catalog.ts`: Lưu | tên hiện tại, chủ chưa chọn riêng (khung gốc đợt D2 2026-11-28: chữ «Lưu» có sẵn, chỉ dời vào bảng trượt) |
 
 ### Giao diện công ty
 

@@ -8,7 +8,7 @@ export const HD_QUAN_LY_BAN_HANG: NhomHuongDan = {
   gioiThieu: "Bạn làm được mọi việc của Bán hàng (xem nhóm Bán hàng), thêm ba việc: chọn vé nào phải chờ kiểm vé, ngừng bán hoặc mở bán lại một dịch vụ, và lấy ngay bảng giá mới từ Google Sheet. Bạn không sửa giá, không sửa nhóm dịch vụ: các việc đó của Quản trị.",
   batDauNhanh: `1. Mở [[Dịch vụ & giá]].
 2. Gõ tên vé ở ô **Tìm vé**, ví dụ «buffet».
-3. Gạt công tắc **Cần kiểm vé** ở dòng vé đó, hoặc bấm [[Ngừng bán]] nếu tạm không bán dịch vụ này.`,
+3. Gạt công tắc **Cần kiểm vé** ở dòng vé đó, hoặc bấm nút **⋯** cuối dòng rồi chọn [[Ngừng bán]] nếu tạm không bán dịch vụ này.`,
   muc: [
     {
       tieuDe: "Menu của bạn",
@@ -27,8 +27,8 @@ Vé được bật phải chờ người kiểm vé báo còn vé rồi đơn m�
     {
       tieuDe: "Ngừng bán, mở bán lại",
       noiDung: `1. Vào [[Dịch vụ & giá]], tìm dịch vụ.
-2. Bấm [[Ngừng bán]]. Dòng đó hiện chữ **Đã ngừng bán**, và người lập đơn không chọn được dịch vụ này nữa.
-3. Khi bán lại được, bấm [[Mở bán lại]].`,
+2. Bấm nút **⋯** cuối dòng rồi chọn [[Ngừng bán]]. Dòng đó hiện chữ **Đã ngừng bán**, và người lập đơn không chọn được dịch vụ này nữa.
+3. Khi bán lại được, bấm **⋯** rồi chọn [[Mở bán lại]].`,
     },
     {
       tieuDe: "Lấy bảng giá mới từ Google Sheet",

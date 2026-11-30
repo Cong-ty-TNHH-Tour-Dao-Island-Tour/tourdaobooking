@@ -1352,6 +1352,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     maNhatKy: ["ve_doi_tran_lo"],
     noiDat: [
       { tep: "web/ve-cai-dat.ts", chu: "Lưu" },
+      { tep: "web/ve-cai-dat.ts", chu: "Sửa" }, // khung gốc đợt D2 (28/11/2026): «Sửa» ở đầu khối mở bảng trượt chứa ô số và nút «Lưu»
     ],
     trangThai: "ten-hien-tai",
     nguonTen: "rà soát 2026-11-04: tên đúng",
@@ -4811,9 +4812,25 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     maNhatKy: ["catalog_group_created"],
     noiDat: [
       { tep: "web/catalog.ts", chu: "Thêm nhóm" },
+      { tep: "web/catalog.ts", chu: "Lưu nhóm" }, // khung gốc đợt D2 (28/11/2026): «+ Thêm nhóm» mở bảng trượt, nút gửi trong bảng là «Lưu nhóm» (chữ có từ trước)
     ],
     trangThai: "ten-hien-tai",
     nguonTen: "rà soát 2026-11-04: tên đúng",
+  },
+  {
+    nhom: "Nhóm dịch vụ",
+    manHinh: "Dịch vụ & giá › dòng nhóm › «Đổi tên» (bảng trượt)",
+    ten: "Lưu",
+    thatSuLam: "Lưu tên mới của nhóm dịch vụ. Dịch vụ trong nhóm và đơn đã lập không đổi; nhật ký ghi tên cũ → tên mới.",
+    hoiLai: "không",
+    hoanTac: "được: đổi tên lại",
+    duongLenh: ["/api/catalog/groups/:x"],
+    maNhatKy: ["catalog_group_updated"],
+    noiDat: [
+      { tep: "web/catalog.ts", chu: "Lưu" }, // khung gốc đợt D2 (28/11/2026): nút «Đổi tên» (phụ) của dòng nhóm mở bảng trượt; trước đây sửa tên ngay trên dòng
+    ],
+    trangThai: "ten-hien-tai",
+    nguonTen: "khung gốc đợt D2 2026-11-28: chữ «Lưu» có sẵn, chỉ dời vào bảng trượt",
   },
   {
     nhom: "Giao diện công ty",

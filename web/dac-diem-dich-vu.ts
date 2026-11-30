@@ -10,8 +10,9 @@ import { can } from "../src/shared/permissions";
 import { homeRedirect } from "../src/shared/start-page";
 import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan, moBangTruot } from "./bang-truot";
-import { byId, h, replaceChildren } from "./dom";
+import { append, byId, h, replaceChildren } from "./dom";
 import { datChuThe, ganHinhThe, type HinhThe } from "./hinh-the-phu";
+import { luoi, truong } from "./khung";
 import { initShell, showError } from "./shell";
 import { hienBaoNgan } from "./toast";
 import { trangThaiToanTrang } from "./trang-thai-he-thong";
@@ -87,7 +88,7 @@ function oGan(dv: Api.DacDiemDichVuDto, a: Api.DacDiemDto, id: string): HTMLElem
   o.value = rieng ?? "";
   o.addEventListener("change", () => void luuGan(dv, a, rieng, o.value || null, o));
   const nguon = hl ? nhanNguon(hl.nguon) : "chưa khai";
-  return h("div", { class: "dd-o" }, o, h("span", { class: "hint" }, nguon));
+  return h("div", { class: "truong" }, o, h("span", { class: "truong-goi-y" }, nguon));
 }
 async function luuGan(dv: Api.DacDiemDichVuDto, a: Api.DacDiemDto, dangThay: string | null, giaTri: string | null, o: HTMLSelectElement): Promise<void> {
   const cau = canhBaoDoiGiaTri({ luat, truoc: [trangThaiTuMan(dm, dv.code)], sau: [trangThaiTuMan(dm, dv.code, { rieng: { [a.code]: giaTri } })] });
@@ -104,30 +105,37 @@ async function luuGan(dv: Api.DacDiemDichVuDto, a: Api.DacDiemDto, dangThay: str
   hienBaoNgan(`Đã lưu «${a.ten}» của «${dv.ten}».`);
   await napLai();
 }
+/** Đầu khối của một thẻ: tên thẻ (khối bảng không có đầu thì dòng đầu dính mép trên của khối). */
+const dauKhoi = (ten: string, viec?: HTMLElement): HTMLElement[] =>
+  [h("header", { class: "khoi-dau" }, h("h2", null, ten)), ...(viec ? [h("div", { class: "khoi-viec", "data-cho": "dau" }, viec)] : [])];
+/** Câu ngắn trong thân khối (mô tả, trạng thái rỗng). */
+const cau = (chu: string): HTMLElement => h("p", { class: "khoi-mo-ta" }, chu);
+
+/** Thân của ba thẻ gắn (khuôn Danh sách, ADR-0222 đợt D2): bảng dịch vụ × đặc điểm (khối từ 800) và danh sách dòng thay bảng (khối hẹp hơn), đều là con trực tiếp của khối. */
 function khoiGan(dsDv: Api.DacDiemDichVuDto[], the: The, rong: string): HTMLElement[] {
   const dd = ddDung();
-  if (dd.length === 0) return [h("p", { class: "rong" }, "Chưa có đặc điểm nào đang dùng.")];
+  if (dd.length === 0) return [cau("Chưa có đặc điểm nào đang dùng.")];
   const loc = tim ? dsDv.filter((d) => d.ten.toLocaleLowerCase("vi").includes(tim)) : dsDv;
-  if (loc.length === 0) return [h("p", { class: "rong" }, tim ? "Không có dịch vụ nào khớp ô tìm." : rong)];
+  if (loc.length === 0) return [cau(tim ? "Không có dịch vụ nào khớp ô tìm." : rong)];
   const bang = h(
-    "div",
-    { class: "table-wrap" },
-    h(
-      "table",
-      { class: "bang dd-bang" },
-      h("thead", null, h("tr", null, h("th", null, "Dịch vụ"), ...dd.map((a) => h("th", null, a.ten)))),
-      h("tbody", null, ...loc.map((dv) => h("tr", { "data-dich-vu": dv.code }, h("td", null, dv.ten), ...dd.map((a) => h("td", null, oGan(dv, a, `dd-${the}-b-${dv.code}-${a.code}`)))))),
-    ),
+    "table",
+    { class: "bang dd-bang" },
+    h("thead", null, h("tr", null, h("th", null, "Dịch vụ"), ...dd.map((a) => h("th", null, a.ten)))),
+    h("tbody", null, ...loc.map((dv) => h("tr", { "data-dich-vu": dv.code }, h("td", null, dv.ten), ...dd.map((a) => h("td", null, oGan(dv, a, `dd-${the}-b-${dv.code}-${a.code}`)))))),
   );
   const the_ = h(
     "div",
-    { class: "card-list" },
+    { class: "ds-dong", "data-thay-bang": "" },
     ...loc.map((dv) =>
       h(
-        "article",
-        { class: "the lb-dong", "data-dich-vu": dv.code },
-        h("strong", null, dv.ten),
-        ...dd.map((a) => h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: `dd-${the}-t-${dv.code}-${a.code}` }, a.ten), oGan(dv, a, `dd-${the}-t-${dv.code}-${a.code}`))),
+        "div",
+        { class: "dong", "data-dich-vu": dv.code },
+        h(
+          "div",
+          { class: "dong-chu" },
+          h("strong", null, dv.ten),
+          luoi(null, ...dd.map((a) => h("div", { class: "truong", "data-cot": 6 }, h("label", { for: `dd-${the}-t-${dv.code}-${a.code}` }, a.ten), oGan(dv, a, `dd-${the}-t-${dv.code}-${a.code}`)))),
+        ),
       ),
     ),
   );
@@ -135,13 +143,17 @@ function khoiGan(dsDv: Api.DacDiemDichVuDto[], the: The, rong: string): HTMLElem
 }
 function veGan(): void {
   const dangBan = dm.dichVu.filter((d) => d.dangBan).sort((x, y) => x.ten.localeCompare(y.ten, "vi"));
-  const o = h("input", { type: "search", class: "o", id: "dd-tim", value: tim, placeholder: "Gõ tên dịch vụ", autocomplete: "off" });
+  const o = h("input", { type: "search", class: "o", id: "dd-tim", value: tim, placeholder: "Gõ tên dịch vụ", autocomplete: "off", "aria-label": "Tìm dịch vụ" });
+  // Ô tìm đứng ở thanh lọc của khối; gõ chữ thì chỉ thay phần kết quả sau nó (ô tìm giữ nguyên, không mất con trỏ).
+  const giu = [...dauKhoi("Gắn cho dịch vụ"), h("div", { class: "thanh-loc" }, o)];
   o.addEventListener("input", () => {
     tim = o.value.trim().toLocaleLowerCase("vi");
-    replaceChildren(ketQua, ...khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
+    // Chỉ gỡ phần kết quả đứng sau thanh lọc: gỡ rồi gắn lại chính ô đang gõ thì trình duyệt bỏ tiêu điểm của nó.
+    const the = theEl("gan");
+    while (the.lastElementChild && !giu.includes(the.lastElementChild as HTMLElement)) the.lastElementChild.remove();
+    append(the, khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
   });
-  const ketQua = h("div", null, ...khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
-  replaceChildren(theEl("gan"), h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: "dd-tim" }, "Tìm dịch vụ"), o), ketQua);
+  replaceChildren(theEl("gan"), ...giu, ...khoiGan(dangBan, "gan", "Không có dịch vụ đang bán."));
 }
 function veChuaKhai(): void {
   const ma = new Set(ddDung().flatMap((a) => a.chuaKhai));
@@ -149,7 +161,8 @@ function veChuaKhai(): void {
   datChuThe(tabEl("chua-khai"), `Chưa khai (${ds.length})`);
   replaceChildren(
     theEl("chua-khai"),
-    h("p", { class: "hint" }, "Dịch vụ đang bán chưa có giá trị (riêng hay theo nhóm) cho ít nhất một đặc điểm đang dùng. Dịch vụ chưa khai không bị luật bán theo đặc điểm chặn."),
+    ...dauKhoi("Chưa khai"),
+    cau("Dịch vụ đang bán chưa có giá trị (riêng hay theo nhóm) cho ít nhất một đặc điểm đang dùng. Dịch vụ chưa khai không bị luật bán theo đặc điểm chặn."),
     ...khoiGan(ds, "chua-khai", "Mọi dịch vụ đang bán đã khai đủ."),
   );
 }
@@ -159,7 +172,8 @@ function veMoi(): void {
   datChuThe(tabEl("moi"), `Mới, đang theo nhóm (${ds.length})`);
   replaceChildren(
     theEl("moi"),
-    h("p", { class: "hint" }, "Dịch vụ mới trong 14 ngày đang lấy giá trị chung của nhóm — rà lại xem có đúng không."),
+    ...dauKhoi("Mới, đang theo nhóm"),
+    cau("Dịch vụ mới trong 14 ngày đang lấy giá trị chung của nhóm — rà lại xem có đúng không."),
     ...khoiGan(ds, "moi", "Không có dịch vụ mới nào đang theo nhóm."),
   );
 }
@@ -185,7 +199,7 @@ function veNhom(): void {
   const dd = ddDung();
   const ds = dm.nhom.filter((g) => g.dangDung).sort((x, y) => x.ten.localeCompare(y.ten, "vi"));
   if (dd.length === 0 || ds.length === 0) {
-    replaceChildren(theEl("nhom"), h("p", { class: "rong" }, dd.length === 0 ? "Chưa có đặc điểm nào đang dùng." : "Chưa có nhóm dịch vụ nào đang dùng."));
+    replaceChildren(theEl("nhom"), ...dauKhoi("Theo nhóm"), cau(dd.length === 0 ? "Chưa có đặc điểm nào đang dùng." : "Chưa có nhóm dịch vụ nào đang dùng."));
     return;
   }
   const oNhom = (g: Api.DacDiemNhomDto, a: Api.DacDiemDto): HTMLElement => {
@@ -202,8 +216,10 @@ function veNhom(): void {
   };
   replaceChildren(
     theEl("nhom"),
-    h("p", { class: "hint" }, "Giá trị chung của nhóm áp cho mọi dịch vụ trong nhóm chưa có giá trị riêng, kể cả dịch vụ mới vào nhóm sau này."),
-    h("div", { class: "card-list dd-nhom" }, ...ds.map((g) => h("article", { class: "the lb-dong", "data-nhom": g.code }, h("strong", null, g.ten), ...dd.map((a) => h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: `dd-nhom-${g.code}-${a.code}` }, a.ten), oNhom(g, a)))))),
+    ...dauKhoi("Theo nhóm"),
+    cau("Giá trị chung của nhóm áp cho mọi dịch vụ trong nhóm chưa có giá trị riêng, kể cả dịch vụ mới vào nhóm sau này."),
+    h("div", { class: "ds-dong" }, ...ds.map((g) => h("div", { class: "dong", "data-nhom": g.code }, h("div", { class: "dong-chu" }, h("strong", null, g.ten),
+      luoi(null, ...dd.map((a) => truong(a.ten, oNhom(g, a), { cot: 4 }))))))),
   );
 }
 
@@ -229,11 +245,11 @@ function moNhap(o: { tieuDe: string; nut: string; o: { id: string; nhan: string;
   };
   ois[0]!.addEventListener("input", capNhat);
   capNhat();
-  const huy = h("button", { type: "button", class: "nut" }, "Huỷ");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
   const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", id: "dd-luu" }, o.nut);
   const bang = moBangTruot({
     title: o.tieuDe,
-    body: [...o.o.map((x, i) => h("div", { class: "lb-truong" }, h("label", { class: "nhan", for: x.id }, x.nhan), ois[i]!)), canh, loi],
+    body: [...o.o.map((x, i) => truong(x.nhan, ois[i]!)), canh, loi],
     foot: [huy, luu],
     opener: o.opener,
   });
@@ -304,10 +320,11 @@ function nutViec(m: MucSua): HTMLElement {
   sua.addEventListener("click", () => moSua(m, sua));
   const bt = h("button", { type: "button", class: "nut", "data-viec": b.dangDung ? "tat" : "bat", "aria-label": `${b.dangDung ? "Tắt" : "Bật lại"} ${ten}` }, b.dangDung ? "Tắt" : "Bật lại");
   bt.addEventListener("click", () => void batTat(m, bt));
-  return h("div", { class: "lb-viec" }, sua, bt);
+  return h("div", { class: "hang" }, sua, bt);
 }
 function veDinhNghia(): void {
-  const them = h("button", { type: "button", class: "nut", "data-cap": "chinh", id: "dd-them-dac-diem" }, "＋ Thêm đặc điểm");
+  // «＋ Thêm đặc điểm»: nút phụ ở đầu khối (dấu ＋ — nút «thêm» của khối, không phải việc chính của trang).
+  const them = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "dd-them-dac-diem" }, "＋ Thêm đặc điểm");
   them.addEventListener("click", () =>
     moNhap({
       tieuDe: "Thêm đặc điểm",
@@ -328,12 +345,9 @@ function veDinhNghia(): void {
   const ds = [...dm.dacDiem].sort((x, y) => Number(y.dangDung) - Number(x.dangDung) || x.thuTu - y.thuTu);
   replaceChildren(
     theEl("dinh-nghia"),
-    h("div", { class: "lb-viec" }, them),
-    ds.length === 0 ? h("p", { class: "rong" }, "Chưa có đặc điểm nào.") : null,
-    h(
-      "div",
-      { class: "dd-dinh-nghia" },
-      ...ds.map((a) => {
+    ...dauKhoi("Định nghĩa", them),
+    ds.length === 0 ? cau("Chưa có đặc điểm nào.") : null,
+    ...ds.map((a) => {
         const themGt = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-viec": "them-gia-tri", "aria-label": `Thêm giá trị cho «${a.ten}»`, hidden: !a.dangDung }, "＋ Thêm giá trị");
         themGt.addEventListener("click", () =>
           moNhap({
@@ -351,22 +365,21 @@ function veDinhNghia(): void {
             },
           }),
         );
+        // Mỗi đặc điểm một mục con: tên + huy hiệu + nút của đặc điểm, rồi các giá trị (mỗi giá trị một dòng), cuối cùng «＋ Thêm giá trị».
         return h(
-          "article",
-          { class: "the lb-dong", "data-dac-diem": a.code },
-          h("div", { class: "lb-dong-dau" }, h("strong", null, a.ten), huyHieuDung(a.dangDung)),
-          nutViec({ la: "DAC_DIEM", dd: a }),
+          "div",
+          { class: "muc-con", "data-dac-diem": a.code, "data-ngung": a.dangDung ? undefined : "" },
+          h("div", { class: "dong" }, h("div", { class: "dong-chu" }, h("span", { class: "hang" }, h("h3", null, a.ten), huyHieuDung(a.dangDung))), nutViec({ la: "DAC_DIEM", dd: a })),
           h(
-            "ul",
-            { class: "dd-gia-tri" },
+            "div",
+            { class: "ds-dong" },
             ...[...a.giaTri].sort((x, y) => Number(y.dangDung) - Number(x.dangDung) || x.thuTu - y.thuTu).map((v) =>
-              h("li", { "data-gia-tri": v.code }, h("div", { class: "lb-dong-dau" }, h("span", null, v.ten), huyHieuDung(v.dangDung)), nutViec({ la: "GIA_TRI", dd: a, gt: v })),
+              h("div", { class: "dong", "data-gia-tri": v.code, "data-ngung": v.dangDung ? undefined : "" }, h("div", { class: "dong-chu" }, h("span", { class: "hang" }, h("span", null, v.ten), huyHieuDung(v.dangDung))), nutViec({ la: "GIA_TRI", dd: a, gt: v })),
             ),
           ),
-          themGt,
+          h("div", { class: "hang" }, themGt),
         );
       }),
-    ),
   );
 }
 

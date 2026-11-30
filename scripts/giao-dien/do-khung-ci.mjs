@@ -75,6 +75,15 @@ export const BANG_CI = [
   { khoa: "phieu-dang-ky", trang: "/phieu-dang-ky", bo: "SUPER_ADMIN" },
   { khoa: "audit", trang: "/audit", bo: "SUPER_ADMIN" },
   { khoa: "gui-thong-bao", trang: "/gui-thong-bao", bo: "SUPER_ADMIN" },
+  // Đợt D2 (28/11/2026): 7 trang Danh mục và vé, đo bằng Toàn quyền như D1. Vai hẹp hơn (Bán hàng ở Kho vé, Quản lý bán hàng ở Dịch vụ & giá) đo riêng
+  // bằng do-man.mjs trước khi gửi ảnh chủ (hồ sơ docs/evidence/2026-11-26-khung-goc-dot-d2/).
+  { khoa: "catalog", trang: "/catalog", bo: "SUPER_ADMIN" },
+  { khoa: "luat-ban", trang: "/luat-ban", bo: "SUPER_ADMIN" },
+  { khoa: "dac-diem-dich-vu", trang: "/dac-diem-dich-vu", bo: "SUPER_ADMIN" },
+  { khoa: "phi-don", trang: "/phi-don", bo: "SUPER_ADMIN" },
+  { khoa: "ve-kho", trang: "/ve-kho", bo: "SUPER_ADMIN" },
+  { khoa: "ve-doi-chieu", trang: "/ve-doi-chieu", bo: "SUPER_ADMIN" },
+  { khoa: "ve-cai-dat", trang: "/ve-cai-dat", bo: "SUPER_ADMIN" },
 ];
 /** Bộ quyền chỉ dùng để GIEO (không có màn đo): Toàn quyền đánh cờ «cần xác nhận» cho một dịch vụ giả. */
 const BO_GIEO = ["SUPER_ADMIN"];

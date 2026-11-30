@@ -24,21 +24,21 @@ import { taoTraSauDichVu, type TraSauDichVu } from "./catalog-tra-sau-dich-vu";
 import { taoTraLucCheckinDv, type TraLucCheckinDv } from "./catalog-tra-luc-checkin";
 import { taoNgungBanNgay, type NgungBanNgay } from "./ngung-ban-ngay";
 import { taoGiaMuaVu, type GiaMuaVu, type QuyenGiaMuaVu } from "./gia-mua-vu";
-import { dongBoTuSheet, taoKiemVe, veManHep } from "./catalog-kiem-ve";
+import { dongBoTuSheet, nutViecDong, taoKiemVe, veManHep } from "./catalog-kiem-ve";
+import { icon } from "./icons";
 import { initShell, showError } from "./shell";
-import { CHINH_SACH_DAY_DU, anPhanTu, taiChinhSach, type ChinhSachUi } from "./chinh-sach-giao-dien";
+import { CHINH_SACH_DAY_DU, taiChinhSach, type ChinhSachUi } from "./chinh-sach-giao-dien";
 
 const errorEl = byId("error");
 const noticeEl = byId("notice");
 const statusEl = byId("status");
 const listEl = byId("list");
 const listCardsEl = byId("list-cards");
-const editEl = byId("edit");
 const qEl = byId<HTMLInputElement>("q");
 const filterEl = byId<HTMLSelectElement>("filter");
 const pullBtn = byId<HTMLButtonElement>("pull");
 const nhomEl = byId("nhom-dv");
-/** ADR-0194 đợt 1: cột phụ (Nhóm, Đơn vị) Toàn quyền có thể ẩn — chỉ hiển thị, dữ liệu vẫn theo quyền xem; lỗi tải = mặc định đầy đủ. Tải TRƯỚC lần vẽ đầu. */
+/** ADR-0194 đợt 1: cột phụ (Nhóm, Đơn vị — khung gốc đợt D2: nay là dòng phụ dưới tên dịch vụ) Toàn quyền có thể ẩn — chỉ hiển thị, dữ liệu vẫn theo quyền xem; lỗi tải = mặc định đầy đủ. Tải TRƯỚC lần vẽ đầu. */
 let chinhSach: ChinhSachUi = CHINH_SACH_DAY_DU;
 const anCot = (truong: string): boolean => chinhSach.an("danh-sach-dich-vu", truong);
 const chonBarEl = byId("chon-bar");
@@ -87,8 +87,6 @@ let nhoms: Nhom[] = [];
 /** Số dịch vụ không có nhóm hiện hành — máy chủ đếm CẢ dịch vụ ẩn / đã rời Sheet (nợ N-2: nhãn phải nói rõ để không lệch chip ở form đơn). */
 let chuaPhanLoai = 0;
 let nhomLoi = "";
-let themNhomMo = false;
-let suaTenMa: string | null = null;
 /** Mã dịch vụ đang chọn để chuyển nhóm; `dangHien` = danh sách sau lọc của lần `render()` gần nhất (cho "Chọn tất cả đang hiện"). */
 const chon = new Set<string>();
 let dangHien: CatalogAdminItem[] = [];
@@ -146,8 +144,8 @@ function priceCell(it: CatalogAdminItem, code: PaxCode): HTMLElement {
   const eff = it.prices[code];
   const sheet = it.sheetPrices[code];
   const over = it.overridden.includes(code);
-  if (eff === null && !over) return h("td", { class: "price-cell muted" }, "—");
-  return h("td", { class: "price-cell" }, eff === null ? "—" : vnd(eff), over && h("span", { class: "mark", title: "Giá ghi đè bởi Admin" }, " ✎"), over && sheet !== eff && h("span", { class: "sheet" }, sheet === null ? "Sheet: —" : `Sheet: ${vnd(sheet)}`));
+  if (eff === null && !over) return h("td", { class: "price-cell muted", "data-so": "" }, "—");
+  return h("td", { class: "price-cell", "data-so": "" }, eff === null ? "—" : vnd(eff), over && h("span", { class: "mark", title: "Giá ghi đè bởi Admin" }, " ✎"), over && sheet !== eff && h("span", { class: "sheet" }, sheet === null ? "Sheet: —" : `Sheet: ${vnd(sheet)}`));
 }
 
 /**
@@ -155,15 +153,17 @@ function priceCell(it: CatalogAdminItem, code: PaxCode): HTMLElement {
  * «Vé do ai phát», «Hotline trên vé» của ADR-0231 khi là vé Tour Đảo) xếp NGANG trải từ cột Mã tới hết bảng, thay vì chồng trong cột «Dịch vụ» hẹp. Không có gì để hiện thì không có dòng.
  */
 function dongPhu(it: CatalogAdminItem): HTMLElement | null {
-  const nhan = [...traSauDv.nhanDichVu(it.code, it.groupCode), ...traLucCheckinDv.nhanDichVu(it.code, it.groupCode)];
+  // Khung gốc đợt D2: mọi huy hiệu (đưa đón, được đón không, trạng thái bán, trả sau) và câu «Sheet đã đổi giá» cũng xuống dòng phụ — huy hiệu không xuống dòng
+  // giữa chữ, đứng trong cột «Dịch vụ» thì kéo rộng cột đó và làm bảng tràn khối.
+  const nhan = [chipDuaDon(it), chipQuyTac(it), ...nhanBan(it), ...traSauDv.nhanDichVu(it.code, it.groupCode), ...traLucCheckinDv.nhanDichVu(it.code, it.groupCode)].filter((x): x is HTMLElement => !!x);
   const ve = [oKiemVe(it), coVe.oDichVu(it.code, tenCua(it))].filter((x): x is HTMLElement => x !== null);
-  if (nhan.length === 0 && ve.length === 0) return null;
-  const soCot = 9 - (anCot("groupCode") ? 1 : 0) - (anCot("unit") ? 1 : 0);
+  const lech = cauLechSheet(it);
+  if (nhan.length === 0 && ve.length === 0 && !lech) return null;
+  const soCot = 8; // Mã (kèm ô chọn), Dịch vụ, bốn cột giá, «Sửa chi tiết», «⋯» (Nhóm và Đơn vị nằm dưới tên dịch vụ — bảng mười cột tràn khối)
   return h(
     "tr",
-    { class: it.hidden || !it.inSheet ? "dv-phu row-off" : "dv-phu", "data-code-phu": it.code },
-    h("td", { class: "chon-td" }),
-    h("td", { colspan: soCot }, h("div", { class: "kv-ngang" }, ...nhan, ...ve)),
+    { class: "dv-phu", "data-ngung": it.hidden || !it.inSheet ? "" : undefined, "data-code-phu": it.code },
+    h("td", { colspan: soCot }, lech, (nhan.length > 0 || ve.length > 0) && h("div", { class: "kv-ngang" }, ...nhan, ...ve)),
   );
 }
 
@@ -175,43 +175,70 @@ function row(it: CatalogAdminItem): HTMLElement[] {
   return [chinh, phu];
 }
 
-function rowChinh(it: CatalogAdminItem): HTMLElement {
-  const btn = (label: string, onclick: (b: HTMLButtonElement) => void, cls = "btn btn-link") => {
-    const b = h("button", { type: "button", class: cls }, label) as HTMLButtonElement;
-    b.addEventListener("click", () => onclick(b));
+/** Gửi một lệnh sửa dịch vụ rồi thay dòng bằng bản máy chủ trả về (dùng chung cho dòng bảng và dòng danh sách). */
+async function update(path: string, init: { method: string; body?: unknown }): Promise<void> {
+  const r = await act(() => api<Api.CatalogItemResponse>(path, init));
+  if (r) {
+    items = items.map((x) => (x.code === r.item.code ? r.item : x));
+    render();
+  }
+}
+
+/** Huy hiệu trạng thái bán của một dịch vụ (ngừng bán, rời Sheet, đơn vị chưa hỗ trợ, ngừng bán theo ngày, giá mùa vụ). */
+function nhanBan(it: CatalogAdminItem): (HTMLElement | null | false)[] {
+  return [
+    it.hidden && h("span", { class: "huy-hieu", "data-tong": "xam" }, icon("ban", 14), "Đã ngừng bán"),
+    ...ngungNgay.nhanDichVu(it.code, it.groupCode),
+    ...giaMuaVu.nhanDichVu(it.code, it.groupCode),
+    !it.inSheet && h("span", { class: "huy-hieu", "data-tong": "cat" }, icon("alertCircle", 14), "Không còn trong Sheet"),
+    !it.supported && h("span", { class: "huy-hieu", "data-tong": "cat", title: "Chỉ nhập tay được" }, icon("alertCircle", 14), `Đơn vị ${it.unit} chưa hỗ trợ`),
+  ];
+}
+
+const cauLechSheet = (it: CatalogAdminItem): HTMLElement | null => {
+  if (it.conflicts.length === 0) return null;
+  const conflicts = it.conflicts.map((c) => `${PAX_LABEL[c.code].toLowerCase()}: Sheet ${c.base === null ? "—" : vnd(c.base)} → ${c.current === null ? "—" : vnd(c.current)}`).join("; ");
+  return h("div", { class: "alert warn" }, `Sheet đã đổi giá kể từ khi ghi đè — ${conflicts}. Giá đang bán vẫn là giá ghi đè.`);
+};
+
+/**
+ * Việc của một dòng dịch vụ (khung gốc, đợt D2): «Sửa chi tiết» (phụ) đứng trên dòng; các việc còn lại (Ghi đè giá, Đưa đón, Giữ / Bỏ ghi đè giá, Ngừng bán /
+ * Mở bán lại, Ngừng bán theo ngày, Trả sau theo dịch vụ, Giá mùa vụ) nằm trong bảng «⋯» — trước đây mỗi dòng có tới mười nút chữ đậm.
+ * Ở bảng, cột «Sửa chi tiết» chỉ hiện khi khối rộng từ 1.040 (cột phụ của khung): hẹp hơn, bảng tám cột tràn khối, nên «Sửa chi tiết» đứng đầu bảng «⋯».
+ */
+function viecDong(it: CatalogAdminItem, noi: "bang" | "the"): { sua: HTMLButtonElement; mo: HTMLButtonElement | null } {
+  const btn = (label: string, onclick: () => void, cap: "phu" | "loi" | "nguy-hiem" = "phu"): HTMLButtonElement => {
+    const b = h("button", { type: "button", class: "nut", "data-cap": cap }, label) as HTMLButtonElement;
+    b.addEventListener("click", onclick);
     return b;
   };
-  const update = async (path: string, init: { method: string; body?: unknown }) => {
-    const r = await act(() => api<Api.CatalogItemResponse>(path, init));
-    if (r) {
-      items = items.map((x) => (x.code === r.item.code ? r.item : x));
-      render();
-    }
-  };
-  const conflicts = it.conflicts.map((c) => `${PAX_LABEL[c.code].toLowerCase()}: Sheet ${c.base === null ? "—" : vnd(c.base)} → ${c.current === null ? "—" : vnd(c.current)}`).join("; ");
+  let mo: HTMLButtonElement | null = null;
+  const sua = btn("Sửa chi tiết", () => moChiTiet(it, sua));
+  mo = nutViecDong(tenCua(it), [
+    noi === "bang" && btn("Sửa chi tiết", () => moChiTiet(it, mo ?? sua)),
+    btn("Ghi đè giá", () => openEdit(it, mo)),
+    duocSuaDuaDon && nutDuaDon(btn("Đưa đón", () => moDuaDon(it, mo)), it.code, noi),
+    it.conflicts.length > 0 && btn("Giữ ghi đè", () => void update(`/api/catalog/${encodeURIComponent(it.code)}/ack`, { method: "POST" })),
+    it.overridden.length > 0 && btn("Bỏ ghi đè giá", async () => (await hoiXacNhan({ tieuDe: "Bỏ ghi đè giá", hauQua: CAU_HOI_BO_GHI_DE_GIA(it.code, it.hidden), nhanNguyHiem: "Bỏ ghi đè giá", opener: mo })) && update(`/api/catalog/${encodeURIComponent(it.code)}/override`, { method: "DELETE" }), "loi"),
+    btn(it.hidden ? "Mở bán lại" : "Ngừng bán", () => mo && void doiBan(it, mo, update), it.hidden ? "phu" : "nguy-hiem"),
+    ngungNgay.nut("SERVICE", it.code, tenCua(it), "nut"),
+    traSauDv.nut("SERVICE", it.code, tenCua(it), "nut"), traLucCheckinDv.nut("SERVICE", it.code, tenCua(it), "nut"),
+    giaMuaVu.nut("SERVICE", it.code, tenCua(it), "nut"),
+  ]);
+  return { sua, mo };
+}
+
+function rowChinh(it: CatalogAdminItem): HTMLElement {
+  const viec = viecDong(it, "bang");
+  const phu = [anCot("groupCode") ? null : tenNhomCua(it), anCot("unit") ? null : unitLabel(it.unit)].filter((x): x is string => x !== null).join(" · ");
   return h(
     "tr",
-    { class: it.hidden || !it.inSheet ? "row-off" : "", "data-code": it.code },
-    h("td", { class: "chon-td" }, oChon(it)),
-    h("td", null, it.code),
-    h("td", null, tenCua(it), dongTenSheet(it), chipDuaDon(it, "dd-chip-dong"), chipQuyTac(it), it.hidden && h("span", { class: "badge badge-cancelled" }, "Đã ngừng bán"), ...ngungNgay.nhanDichVu(it.code, it.groupCode), ...giaMuaVu.nhanDichVu(it.code, it.groupCode), !it.inSheet && h("span", { class: "badge badge-draft" }, "Không còn trong Sheet"), !it.supported && h("span", { class: "badge badge-draft", title: "Chỉ nhập tay được" }, `Đơn vị ${it.unit} chưa hỗ trợ`), it.conflicts.length > 0 && h("div", { class: "alert warn", style: "margin:6px 0 0" }, `Sheet đã đổi giá kể từ khi ghi đè — ${conflicts}. Giá đang bán vẫn là giá ghi đè.`)),
-    h("td", { class: "nhom-o", hidden: anCot("groupCode") }, tenNhomCua(it)),
-    h("td", { class: "muted", hidden: anCot("unit") }, unitLabel(it.unit)),
+    { "data-ngung": it.hidden || !it.inSheet ? "" : undefined, "data-code": it.code },
+    h("td", { "data-gon": "" }, h("div", { class: "kv-ngang" }, oChon(it), it.code)),
+    h("td", null, tenCua(it), dongTenSheet(it), phu && h("span", { class: "o-phu" }, phu)),
     ...PAX_ORDER.map((c) => priceCell(it, c)),
-    h(
-      "td",
-      { class: "row-actions" },
-      btn("Sửa chi tiết", (b) => moChiTiet(it, b)),
-      btn("Ghi đè giá", () => openEdit(it)),
-      duocSuaDuaDon && nutDuaDon(btn("Đưa đón", () => moDuaDon(it, nutDuaDonCua(it.code, "bang"))), it.code, "bang"),
-      it.conflicts.length > 0 && btn("Giữ ghi đè", () => update(`/api/catalog/${encodeURIComponent(it.code)}/ack`, { method: "POST" })),
-      it.overridden.length > 0 && btn("Bỏ ghi đè giá", async () => (await hoiXacNhan({ tieuDe: "Bỏ ghi đè giá", hauQua: CAU_HOI_BO_GHI_DE_GIA(it.code, it.hidden), nhanNguyHiem: "Bỏ ghi đè giá" })) && update(`/api/catalog/${encodeURIComponent(it.code)}/override`, { method: "DELETE" })),
-      btn(it.hidden ? "Mở bán lại" : "Ngừng bán", (nut) => void doiBan(it, nut, update), it.hidden ? "btn btn-link" : "btn btn-link danger"),
-      ngungNgay.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
-      traSauDv.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
-      traLucCheckinDv.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
-      giaMuaVu.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
-    ),
+    h("td", { "data-cot-phu": "" }, viec.sua),
+    h("td", { class: "row-actions" }, viec.mo),
   );
 }
 
@@ -222,44 +249,36 @@ function priceLine(it: CatalogAdminItem): string {
     .join(" · ") || "—";
 }
 
+/** Hàng huy hiệu (xuống dòng, cách đều); không có huy hiệu nào thì không có hàng. */
+const dongNhan = (ds: (HTMLElement | null | false)[]): HTMLElement | null => {
+  const co = ds.filter((x): x is HTMLElement => !!x);
+  return co.length ? h("div", { class: "kv-ngang" }, ...co) : null;
+};
+
+/** Dòng dịch vụ ở danh sách dòng (vùng khối hẹp hơn 800 — thay bảng). */
 function card(it: CatalogAdminItem): HTMLElement {
-  const btn = (label: string, onclick: (b: HTMLButtonElement) => void, danger = false) => {
-    const b = h("button", { type: "button", class: danger ? "pill-btn pill-btn-danger" : "pill-btn" }, label) as HTMLButtonElement;
-    b.addEventListener("click", () => onclick(b));
-    return b;
-  };
-  const update = async (path: string, init: { method: string; body?: unknown }) => {
-    const r = await act(() => api<Api.CatalogItemResponse>(path, init));
-    if (r) {
-      items = items.map((x) => (x.code === r.item.code ? r.item : x));
-      render();
-    }
-  };
-  const conflicts = it.conflicts.map((c) => `${PAX_LABEL[c.code].toLowerCase()}: Sheet ${c.base === null ? "—" : vnd(c.base)} → ${c.current === null ? "—" : vnd(c.current)}`).join("; ");
   return h(
     "div",
-    { class: it.hidden || !it.inSheet ? "card card-col row-off" : "card card-col", "data-code": it.code },
-    h("div", { class: "the-dau" }, oChon(it), h("span", { class: "muted" }, it.code, ...(anCot("unit") ? [] : [" · ", unitLabel(it.unit)]))),
-    h("div", { class: "dd-ten-dong" }, h("strong", null, tenCua(it)), dongTenSheet(it), chipDuaDon(it), chipQuyTac(it), it.hidden && h("span", { class: "badge badge-cancelled" }, " Đã ngừng bán"), ...ngungNgay.nhanDichVu(it.code, it.groupCode), ...giaMuaVu.nhanDichVu(it.code, it.groupCode), ...traSauDv.nhanDichVu(it.code, it.groupCode), ...traLucCheckinDv.nhanDichVu(it.code, it.groupCode), !it.inSheet && h("span", { class: "badge badge-draft" }, " Không còn trong Sheet"), !it.supported && h("span", { class: "badge badge-draft", title: "Chỉ nhập tay được" }, ` Đơn vị ${it.unit} chưa hỗ trợ`)),
-    h("div", { class: "nhom-o muted", hidden: anCot("groupCode") }, `Nhóm: ${tenNhomCua(it)}`),
-    h("div", { class: "kv-the" }, oKiemVe(it), coVe.oDichVu(it.code, tenCua(it))),
-    h("div", null, priceLine(it), it.overridden.length > 0 && h("span", { class: "mark", style: "color:var(--c-accent);font-weight:var(--fw-bold)", title: "Có giá ghi đè" }, " ✎")),
-    it.conflicts.length > 0 && h("div", { class: "alert warn" }, `Sheet đã đổi giá kể từ khi ghi đè — ${conflicts}. Giá đang bán vẫn là giá ghi đè.`),
+    { class: "dong", "data-ngung": it.hidden || !it.inSheet ? "" : undefined, "data-code": it.code },
     h(
       "div",
-      { style: "display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s1)" },
-      btn("Sửa chi tiết", (b) => moChiTiet(it, b)),
-      btn("Ghi đè giá", () => openEdit(it)),
-      duocSuaDuaDon && nutDuaDon(btn("Đưa đón", () => moDuaDon(it, nutDuaDonCua(it.code, "the"))), it.code, "the"),
-      it.conflicts.length > 0 && btn("Giữ ghi đè", () => update(`/api/catalog/${encodeURIComponent(it.code)}/ack`, { method: "POST" })),
-      it.overridden.length > 0 && btn("Bỏ ghi đè giá", async () => (await hoiXacNhan({ tieuDe: "Bỏ ghi đè giá", hauQua: CAU_HOI_BO_GHI_DE_GIA(it.code, it.hidden), nhanNguyHiem: "Bỏ ghi đè giá" })) && update(`/api/catalog/${encodeURIComponent(it.code)}/override`, { method: "DELETE" })),
-      btn(it.hidden ? "Mở bán lại" : "Ngừng bán", (nut) => void doiBan(it, nut, update), !it.hidden),
-      ngungNgay.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
-      traSauDv.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
-      traLucCheckinDv.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
-      giaMuaVu.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
+      { class: "dong-chu" },
+      h("span", { class: "o-phu" }, it.code, ...(anCot("unit") ? [] : [" · ", unitLabel(it.unit)]), ...(anCot("groupCode") ? [] : [" · ", `Nhóm: ${tenNhomCua(it)}`])),
+      h("strong", null, tenCua(it)),
+      dongTenSheet(it),
+      dongNhan([chipDuaDon(it), chipQuyTac(it), ...nhanBan(it), ...traSauDv.nhanDichVu(it.code, it.groupCode), ...traLucCheckinDv.nhanDichVu(it.code, it.groupCode)]),
+      h("span", { class: "dv-gia" }, priceLine(it), it.overridden.length > 0 && h("span", { class: "mark", title: "Có giá ghi đè" }, " ✎")),
+      cauLechSheet(it),
+      h("div", { class: "kv-the" }, oKiemVe(it), coVe.oDichVu(it.code, tenCua(it))),
     ),
+    viecDongThe(it),
   );
+}
+
+/** Hàng việc của dòng danh sách: ô chọn đứng đầu hàng (cùng hàng với «Sửa chi tiết» và «⋯», để dòng không tốn một hàng chỉ cho ô chọn). */
+function viecDongThe(it: CatalogAdminItem): HTMLElement {
+  const v = viecDong(it, "the");
+  return h("div", { class: "hh-viec" }, oChon(it), v.sua, v.mo);
 }
 
 function render(): void {
@@ -276,7 +295,7 @@ function render(): void {
     return true;
   });
   dangHien = shown;
-  replaceChildren(listEl, ...shown.flatMap(row), shown.length === 0 && h("tr", null, h("td", { colspan: 10, class: "empty" }, "Không có dịch vụ nào khớp.")));
+  replaceChildren(listEl, ...shown.flatMap(row), shown.length === 0 && h("tr", null, h("td", { colspan: 8, class: "empty" }, "Không có dịch vụ nào khớp.")));
   replaceChildren(listCardsEl, ...shown.map(card), shown.length === 0 && h("p", { class: "empty" }, "Không có dịch vụ nào khớp."));
   renderChon();
 }
@@ -313,7 +332,7 @@ function renderChon(): void {
   }
   const dich = h(
     "select",
-    { id: "chuyen-nhom" },
+    { id: "chuyen-nhom", class: "o" },
     h("option", { value: "" }, "Chọn nhóm…"),
     ...nhomDangDung().map((g) => h("option", { value: g.code }, g.name)),
     h("option", { value: CHUA }, CHUA_PHAN_LOAI_TEN),
@@ -326,9 +345,10 @@ function renderChon(): void {
     showError(loiEl, null);
   });
   const quaTran = n > LO_TOI_DA;
-  const nut = h("button", { id: "chuyen-nut", type: "button", class: "btn btn-primary btn-chinh", disabled: quaTran }, quaTran ? `Tối đa ${LO_TOI_DA} dịch vụ một lần` : `Chuyển ${n} dịch vụ`);
+  // Phụ, không phải nút nền đặc: nút chính duy nhất của trang là «Đồng bộ ngay từ Google Sheet» ở thanh lọc (trần một nút nền đặc, ADR-0234).
+  const nut = h("button", { id: "chuyen-nut", type: "button", class: "nut", "data-cap": "phu", disabled: quaTran }, quaTran ? `Tối đa ${LO_TOI_DA} dịch vụ một lần` : `Chuyển ${n} dịch vụ`);
   nut.addEventListener("click", () => void chuyenNhom(nut));
-  const bo = h("button", { id: "bo-chon", type: "button", class: "btn" }, "Bỏ chọn");
+  const bo = h("button", { id: "bo-chon", type: "button", class: "nut", "data-cap": "loi" }, "Bỏ chọn");
   bo.addEventListener("click", () => {
     chon.clear();
     chonLoi = "";
@@ -389,8 +409,8 @@ async function chuyenNhom(nut: HTMLButtonElement): Promise<void> {
 }
 
 // ---- Khối "Nhóm dịch vụ" ----
-function nutNhom(label: string, act: string, onclick: () => void, opts: { disabled?: boolean; aria?: string } = {}): HTMLButtonElement {
-  const b = h("button", { type: "button", class: "btn btn-link", "data-act": act, disabled: opts.disabled ?? false, "aria-label": opts.aria }, label);
+function nutNhom(label: string, act: string, onclick: () => void, opts: { disabled?: boolean; aria?: string; cap?: "phu" | "loi" } = {}): HTMLButtonElement {
+  const b = h("button", { type: "button", class: "nut", "data-cap": opts.cap, "data-act": act, disabled: opts.disabled ?? false, "aria-label": opts.aria }, label);
   b.addEventListener("click", () => {
     b.disabled = true; // chống bấm hai lần khi đang gửi; khối được dựng lại sau mỗi lần
     onclick();
@@ -398,56 +418,72 @@ function nutNhom(label: string, act: string, onclick: () => void, opts: { disabl
   return b;
 }
 
-/** Chữ đang gõ ở ô đổi tên / ô tên nhóm mới — giữ qua lần dựng lại khối sau lỗi 400/409 để người dùng không mất chữ đã gõ. */
-let banNhapTen = "";
-let banNhapMoi = "";
-
-function oTenNhom(attrs: Record<string, unknown>, value: string, luu: () => void, nhap: (v: string) => void): HTMLInputElement {
-  const o = h("input", { type: "text", maxLength: 40, autocomplete: "off", ...attrs });
-  o.value = value;
-  o.addEventListener("input", () => nhap(o.value));
-  o.addEventListener("keydown", (e) => {
+/**
+ * Bảng trượt một ô tên nhóm (khung gốc, đợt D2 — thay ô đổi tên / thêm nhóm nằm ngay trong khối, để nút «Lưu» nền đặc không đứng cạnh nút chính của trang).
+ * `gui` trả câu lỗi của máy chủ (400/409) hay `null` khi xong; lỗi thì bảng giữ nguyên chữ đã gõ và hiện câu lỗi.
+ */
+function moOTenNhom(o: { tieuDe: string; nhan: string; giaTri: string; nhanLuu: "Lưu" | "Lưu nhóm"; act: string; opener: HTMLElement; gui: (ten: string) => Promise<string | null> }): void {
+  const oTen = h("input", { type: "text", class: "o", id: "nhom-ten-moi", maxLength: 40, autocomplete: "off" }) as HTMLInputElement;
+  oTen.value = o.giaTri;
+  const loi = h("div", { id: "nhom-loi-bang", class: "alert", role: "alert", hidden: true });
+  const luu = o.nhanLuu === "Lưu"
+    ? (h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-act": o.act }, "Lưu") as HTMLButtonElement)
+    : (h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-act": o.act }, "Lưu nhóm") as HTMLButtonElement);
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-act": o.act === "luu-moi" ? "huy-moi" : "huy-ten" }, "Huỷ") as HTMLButtonElement;
+  const bang = moBangTruot({ title: o.tieuDe, opener: o.opener, body: [h("div", { class: "nhom-form" }, h("label", { for: "nhom-ten-moi" }, o.nhan), oTen, loi)], foot: [huy, luu] });
+  if (!bang) return;
+  const gui = async (): Promise<void> => {
+    luu.disabled = true;
+    bang.setBusy(true);
+    showError(loi, null);
+    const cau = await o.gui(oTen.value.trim());
+    bang.setBusy(false);
+    luu.disabled = false;
+    if (cau === null) bang.close(false);
+    else showError(loi, cau);
+  };
+  huy.addEventListener("click", () => bang.close());
+  luu.addEventListener("click", () => void gui());
+  oTen.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      luu();
+      void gui();
     }
   });
-  queueMicrotask(() => o.focus());
-  return o;
+  queueMicrotask(() => oTen.focus());
+}
+
+function moDoiTen(g: Nhom, opener: HTMLElement): void {
+  let dang = g;
+  moOTenNhom({
+    tieuDe: `Đổi tên nhóm ${g.name}`, nhan: `Tên mới cho nhóm ${g.name}`, giaTri: g.name, nhanLuu: "Lưu", act: "luu-ten", opener,
+    gui: async (name) => {
+      const xong = await patchNhom(dang, { name });
+      const cau = xong ? null : nhomLoi;
+      nhomLoi = "";
+      await load();
+      dang = nhoms.find((x) => x.code === dang.code) ?? dang; // 409: lần lưu sau mang mốc sửa mới
+      return cau;
+    },
+  });
 }
 
 function dongNhom(g: Nhom, i: number): HTMLElement {
-  if (suaTenMa === g.code) {
-    const luu = () =>
-      void doiNhom(g, { name: o.value.trim() }, () => {
-        suaTenMa = null;
-        banNhapTen = "";
-      });
-    const o = oTenNhom({ class: "nhom-ten-sua", "aria-label": `Tên mới cho nhóm ${g.name}` }, banNhapTen || g.name, luu, (v) => (banNhapTen = v));
-    const huy = () => {
-      suaTenMa = null;
-      banNhapTen = "";
-      renderNhom();
-    };
-    return h("li", { class: "nhom-dong", "data-nhom": g.code }, o, h("div", { class: "nhom-nut" }, nutNhom("Lưu", "luu-ten", luu), nutNhom("Huỷ", "huy-ten", huy)));
-  }
   const truoc = nhoms[i - 1];
   const sau = nhoms[i + 1];
-  const doiTen = () => {
-    suaTenMa = g.code;
-    banNhapTen = "";
+  const doiTen = nutNhom("Đổi tên", "doi-ten", () => {
     nhomLoi = "";
-    renderNhom();
-  };
+    doiTen.disabled = false;
+    moDoiTen(g, doiTen);
+  }, { aria: `Đổi tên nhóm ${g.name}`, cap: "phu" });
   return h(
     "li",
     { class: g.active ? "nhom-dong" : "nhom-dong nhom-tat", "data-nhom": g.code },
     h("span", { class: "nhom-ten" }, g.name),
     h("span", { class: "nhom-so" }, `${g.soDichVu} dịch vụ`),
-    !g.active && h("span", { class: "badge badge-cancelled" }, "Đã tắt"),
+    !g.active && h("span", { class: "huy-hieu", "data-tong": "xam" }, icon("ban", 14), "Đã tắt"),
     ...ngungNgay.nhanNhom(g.code),
-    ...traSauDv.nhanNhom(g.code),
-    ...traLucCheckinDv.nhanNhom(g.code),
+    ...traSauDv.nhanNhom(g.code), ...traLucCheckinDv.nhanNhom(g.code),
     ...giaMuaVu.nhanNhom(g.code),
     congTacDuaDon(g),
     h("div", { class: "nhom-dua-don" }, h("span", { class: "nhom-so" }, "Cần kiểm vé"), kiemVe.congTacNhom(g.code, g.name, caNhomCanKiem(g.code, kiemVe.dongCo())), h("span", { class: "nhom-so", "aria-hidden": "true" }, caNhomCanKiem(g.code, kiemVe.dongCo()) ? "Bật" : "Tắt")),
@@ -455,17 +491,18 @@ function dongNhom(g: Nhom, i: number): HTMLElement {
     coVe.oNguonVeNhom(g.code, g.name),
     h(
       "div",
-      { class: "nhom-nut" },
-      ngungNgay.nut("GROUP", g.code, g.name, "btn btn-link"),
-      traSauDv.nut("GROUP", g.code, g.name, "btn btn-link"),
-      traLucCheckinDv.nut("GROUP", g.code, g.name, "btn btn-link"),
-      giaMuaVu.nut("GROUP", g.code, g.name, "btn btn-link"),
-      nutNhom("Đổi tên", "doi-ten", doiTen, { aria: `Đổi tên nhóm ${g.name}` }),
-      nutNhom("Lên", "len", () => truoc && void doiCho(g, truoc), { disabled: !truoc, aria: `Đưa nhóm ${g.name} lên` }),
-      nutNhom("Xuống", "xuong", () => sau && void doiCho(g, sau), { disabled: !sau, aria: `Đưa nhóm ${g.name} xuống` }),
-      g.active
-        ? nutNhom("Tắt", "tat", () => void doiNhom(g, { active: false }), { aria: `Tắt nhóm ${g.name}` })
-        : nutNhom("Bật", "bat", () => void doiNhom(g, { active: true }), { aria: `Bật nhóm ${g.name}` }),
+      { class: "nhom-nut hh-viec" },
+      doiTen,
+      nutViecDong(g.name, [
+        ngungNgay.nut("GROUP", g.code, g.name, "nut"),
+        traSauDv.nut("GROUP", g.code, g.name, "nut"), traLucCheckinDv.nut("GROUP", g.code, g.name, "nut"),
+        giaMuaVu.nut("GROUP", g.code, g.name, "nut"),
+        nutNhom("Lên", "len", () => truoc && void doiCho(g, truoc), { disabled: !truoc, aria: `Đưa nhóm ${g.name} lên` }),
+        nutNhom("Xuống", "xuong", () => sau && void doiCho(g, sau), { disabled: !sau, aria: `Đưa nhóm ${g.name} xuống` }),
+        g.active
+          ? nutNhom("Tắt", "tat", () => void doiNhom(g, { active: false }), { aria: `Tắt nhóm ${g.name}` })
+          : nutNhom("Bật", "bat", () => void doiNhom(g, { active: true }), { aria: `Bật nhóm ${g.name}` }),
+      ]),
     ),
   );
 }
@@ -485,39 +522,19 @@ function congTacDuaDon(g: Nhom): HTMLElement {
 }
 
 function renderNhom(): void {
-  let them: HTMLElement;
-  if (themNhomMo) {
-    const luu = () => void themNhom(o.value.trim());
-    const o = oTenNhom({ id: "nhom-ten-moi" }, banNhapMoi, luu, (v) => (banNhapMoi = v));
-    const huy = () => {
-      themNhomMo = false;
-      banNhapMoi = "";
-      nhomLoi = "";
-      renderNhom();
-    };
-    them = h(
-      "div",
-      { class: "nhom-form" },
-      h("label", { for: "nhom-ten-moi" }, "Tên nhóm mới (tối đa 40 ký tự)"),
-      o,
-      h("div", { class: "nhom-nut" }, nutNhom("Lưu nhóm", "luu-moi", luu), nutNhom("Huỷ", "huy-moi", huy)),
-    );
-  } else {
-    them = h("button", { id: "nhom-them", type: "button", class: "btn" }, "Thêm nhóm");
-    them.addEventListener("click", () => {
-      themNhomMo = true;
-      nhomLoi = "";
-      renderNhom();
-    });
-  }
+  const them = h("button", { id: "nhom-them", type: "button", class: "nut", "data-cap": "phu" }, "+ Thêm nhóm") as HTMLButtonElement;
+  them.addEventListener("click", () => {
+    nhomLoi = "";
+    moOTenNhom({ tieuDe: "Thêm nhóm", nhan: "Tên nhóm mới (tối đa 40 ký tự)", giaTri: "", nhanLuu: "Lưu nhóm", act: "luu-moi", opener: them, gui: themNhom });
+  });
   replaceChildren(
     nhomEl,
-    h("h2", { id: "nhom-dv-tieu-de" }, "Nhóm dịch vụ"),
-    h("p", { class: "muted" }, "Nhóm giúp người lập đơn lọc nhanh dịch vụ. Nhóm không xoá được: không dùng nữa thì chuyển hết dịch vụ sang nhóm khác rồi tắt."),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "nhom-dv-tieu-de" }, "Nhóm dịch vụ")),
+    h("div", { class: "khoi-viec", "data-cho": "dau" }, them),
+    h("p", { class: "khoi-mo-ta" }, "Nhóm giúp người lập đơn lọc nhanh dịch vụ. Nhóm không xoá được: không dùng nữa thì chuyển hết dịch vụ sang nhóm khác rồi tắt."),
     h("div", { id: "nhom-loi", class: "alert", role: "alert", hidden: !nhomLoi }, nhomLoi),
     h("ul", { class: "nhom-ds" }, ...nhoms.map(dongNhom)),
-    h("p", { id: "nhom-chua", class: "muted" }, `Chưa phân loại (kể cả dịch vụ đã ngừng bán): ${chuaPhanLoai} dịch vụ`),
-    them,
+    h("p", { id: "nhom-chua", class: "khoi-mo-ta" }, `Chưa phân loại (kể cả dịch vụ đã ngừng bán): ${chuaPhanLoai} dịch vụ`),
   );
 }
 
@@ -536,16 +553,17 @@ function renderLoc(): void {
   filterEl.value = [...filterEl.options].some((o) => o.value === cu) ? cu : "";
 }
 
-async function themNhom(name: string): Promise<void> {
+/** Thêm nhóm: trả câu lỗi của máy chủ, hay `null` khi xong. Thành công hay không đều tải lại danh mục. */
+async function themNhom(name: string): Promise<string | null> {
+  let cau: string | null = null;
   try {
     await api<Api.CatalogGroupResponse>("/api/catalog/groups", { method: "POST", body: { name } });
-    themNhomMo = false;
-    banNhapMoi = "";
     nhomLoi = "";
   } catch (err) {
-    nhomLoi = loiChu(err);
+    cau = loiChu(err);
   }
   await load();
+  return cau;
 }
 
 /** PATCH một nhóm kèm mốc sửa gần nhất (khoá lạc quan). 409 / 400 → hiện đúng câu tiếng Việt của máy chủ. */
@@ -599,7 +617,7 @@ function khoiAnh(it: CatalogAdminItem, loi: HTMLElement): HTMLElement {
   const xem = h("img", { class: "ct-anh", alt: `Ảnh đại diện của ${tenCua(it)}`, hidden: !it.anh, ...(it.anh ? { src: it.anh } : {}) }) as HTMLImageElement;
   const trong = h("p", { class: "muted", hidden: !!it.anh }, "Chưa có ảnh đại diện.");
   const chon = h("input", { type: "file", accept: "image/jpeg,image/png,image/heic,image/heif,.heic,.heif", id: "ct-anh-tep" }) as HTMLInputElement;
-  const go = h("button", { type: "button", class: "btn btn-link danger", "data-action": "ct-go-anh", hidden: !it.anh }, "Gỡ ảnh") as HTMLButtonElement;
+  const go = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "ct-go-anh", hidden: !it.anh }, "Gỡ ảnh") as HTMLButtonElement;
   const gui = async (noiDung: string | null) => {
     loi.hidden = true;
     chon.disabled = go.disabled = true;
@@ -635,13 +653,13 @@ function khoiAnh(it: CatalogAdminItem, loi: HTMLElement): HTMLElement {
 }
 
 function moChiTiet(it: CatalogAdminItem, opener: HTMLElement): void {
-  const ten = h("input", { type: "text", autocomplete: "off", maxlength: String(TEN_TOI_DA), id: "ct-ten", placeholder: it.name }) as HTMLInputElement;
-  const moTa = h("textarea", { rows: 5, maxlength: String(MO_TA_TOI_DA), id: "ct-mo-ta" }) as HTMLTextAreaElement;
+  const ten = h("input", { type: "text", class: "o", autocomplete: "off", maxlength: String(TEN_TOI_DA), id: "ct-ten", placeholder: it.name }) as HTMLInputElement;
+  const moTa = h("textarea", { rows: 5, class: "o", "data-loai": "nhieu-dong", maxlength: String(MO_TA_TOI_DA), id: "ct-mo-ta" }) as HTMLTextAreaElement;
   ten.value = it.tenHienThi ?? "";
   moTa.value = it.moTa ?? "";
   const canhBao = h("p", { class: "alert warn", "data-khoi": "ct-sheet-doi", hidden: true });
   const loi = h("p", { class: "alert danger", role: "alert", hidden: true });
-  const luu = h("button", { type: "button", class: "btn btn-primary btn-chinh", "data-action": "ct-luu" }, "Lưu chi tiết") as HTMLButtonElement;
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "ct-luu" }, "Lưu chi tiết") as HTMLButtonElement;
   const giaDong = PAX_ORDER.filter((c) => it.prices[c] !== null).map((c) => h("li", null, `${PAX_LABEL[c]}: ${vnd(it.prices[c]!)}${it.overridden.includes(c) ? " (giá ghi đè)" : ""}`));
   const bang = moBangTruot({
     title: `Chi tiết dịch vụ: ${it.code}`,
@@ -697,17 +715,37 @@ function moChiTiet(it: CatalogAdminItem, opener: HTMLElement): void {
   });
 }
 
-function openEdit(it: CatalogAdminItem): void {
+/**
+ * Bảng trượt «Ghi đè giá» (khung gốc, đợt D2: trước đây là khung #edit nằm ngay trên trang — nút «Lưu ghi đè» nền đặc thành nút đặc thứ hai của trang).
+ * Cách tính thân gửi đi và lời gọi giữ nguyên; máy chủ tính giá. `loiDau`: câu lỗi hiện sẵn khi mở lại sau lần đổi nhóm không thành.
+ */
+function openEdit(it: CatalogAdminItem, opener: HTMLElement | null, loiDau?: string): void {
   const fields = new Map<PaxCode, HTMLInputElement>();
   for (const c of PAX_ORDER) {
-    const el = h("input", { type: "text", inputMode: "numeric", autocomplete: "off", placeholder: it.sheetPrices[c] === null ? "không có giá" : `Sheet: ${grouped(it.sheetPrices[c]!)}` });
+    const el = h("input", { type: "text", class: "o", inputMode: "numeric", autocomplete: "off", placeholder: it.sheetPrices[c] === null ? "không có giá" : `Sheet: ${grouped(it.sheetPrices[c]!)}` });
     el.value = it.prices[c] === null ? "" : grouped(it.prices[c]!);
     el.addEventListener("input", () => (el.value = el.value.trim() === "" ? "" : grouped(parseMoney(el.value))));
     fields.set(c, el);
   }
-  const save = h("button", { type: "button", class: "btn btn-primary btn-chinh" }, "Lưu ghi đè");
-  const close = h("button", { type: "button", class: "btn" }, "Đóng");
-  close.addEventListener("click", () => (editEl.hidden = true));
+  const save = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Lưu ghi đè");
+  const close = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Đóng");
+  const loi = h("div", { class: "alert", role: "alert", hidden: !loiDau }, loiDau ?? "");
+  const unit = it.supported ? null : h("p", { class: "muted" }, `Đơn vị "${it.unit}" chưa được hỗ trợ nên dịch vụ này chỉ nhập tay được trong đơn.`);
+  const nhomKhoi = h("div", { class: "nhom-sua" });
+  const bang = moBangTruot({
+    title: `Ghi đè giá: ${it.code} — ${tenCua(it)}`,
+    opener,
+    body: [
+      h("p", { class: "muted" }, "Giá ghi đè chỉ có hiệu lực trong hệ thống này (không ghi ngược vào Google Sheet) và không bị lần đồng bộ sau đè mất. Để trống hoặc nhập đúng giá Sheet để bỏ ghi đè loại đó."),
+      unit,
+      loi,
+      h("div", { class: "grid three" }, ...PAX_ORDER.map((c) => h("label", null, `${PAX_LABEL[c]} (₫)`, fields.get(c)!))),
+      nhomKhoi,
+    ],
+    foot: [close, save],
+  });
+  if (!bang) return;
+  close.addEventListener("click", () => bang.close());
   save.addEventListener("click", async () => {
     // Trống hoặc bằng giá Sheet → không ghi đè loại đó (nếu đang ghi đè thì bỏ); khác → ghi đè.
     const prices: Partial<Record<PaxCode, number | null>> = {};
@@ -721,46 +759,39 @@ function openEdit(it: CatalogAdminItem): void {
       } else if (value !== it.prices[c] || !overridden) prices[c] = value;
     }
     if (Object.keys(prices).length === 0) {
-      editEl.hidden = true;
+      bang.close();
       return;
     }
-    const r = await act(() => api<Api.CatalogItemResponse>(`/api/catalog/${encodeURIComponent(it.code)}`, { method: "PATCH", body: { prices } }));
-    if (r) {
+    showError(loi, null);
+    bang.setBusy(true);
+    try {
+      const r = await api<Api.CatalogItemResponse>(`/api/catalog/${encodeURIComponent(it.code)}`, { method: "PATCH", body: { prices } });
       items = items.map((x) => (x.code === r.item.code ? r.item : x));
-      editEl.hidden = true;
+      bang.setBusy(false);
+      bang.close();
       render();
+    } catch (err) {
+      bang.setBusy(false);
+      showError(loi, loiChu(err));
     }
   });
-  const unit = it.supported ? null : h("p", { class: "muted" }, `Đơn vị "${it.unit}" chưa được hỗ trợ nên dịch vụ này chỉ nhập tay được trong đơn.`);
-  const nhomKhoi = h("div", { class: "nhom-sua" });
-  replaceChildren(
-    editEl,
-    h("h2", null, `Ghi đè giá: ${it.code} — ${tenCua(it)}`),
-    h("p", { class: "muted" }, "Giá ghi đè chỉ có hiệu lực trong hệ thống này (không ghi ngược vào Google Sheet) và không bị lần đồng bộ sau đè mất. Để trống hoặc nhập đúng giá Sheet để bỏ ghi đè loại đó."),
-    unit,
-    h("div", { class: "grid three" }, ...PAX_ORDER.map((c) => h("label", null, `${PAX_LABEL[c]} (₫)`, fields.get(c)!))),
-    h("div", { class: "actions", style: "margin-top:12px" }, save, close),
-    nhomKhoi,
-  );
-  renderNhomSua(nhomKhoi, it);
-  editEl.hidden = false;
-  editEl.scrollIntoView({ block: "nearest" });
+  renderNhomSua(nhomKhoi, it, bang, opener);
 }
 
 /** Lượt mở hộp sửa gần nhất — phản hồi lịch sử của lượt cũ (mở nhanh dịch vụ khác) bị bỏ. */
 let luotSua = 0;
 
 /** Phần "Nhóm dịch vụ" của hộp sửa: ô chọn nhóm (nhóm đang dùng + "Chưa phân loại") + "Đổi nhóm", rồi lịch sử nhóm (mới nhất trước). */
-function renderNhomSua(khoi: HTMLElement, it: CatalogAdminItem): void {
+function renderNhomSua(khoi: HTMLElement, it: CatalogAdminItem, bang: NonNullable<ReturnType<typeof moBangTruot>>, opener: HTMLElement | null): void {
   const luot = ++luotSua;
   const chonNhom = h(
     "select",
-    { id: "sua-nhom" },
+    { id: "sua-nhom", class: "o" },
     ...nhoms.filter((g) => g.active || g.code === it.groupCode).map((g) => h("option", { value: g.code }, g.active ? g.name : `${g.name} (đã tắt)`)),
     h("option", { value: "" }, CHUA_PHAN_LOAI_TEN),
   );
   chonNhom.value = it.groupCode ?? "";
-  const luu = h("button", { id: "sua-nhom-luu", type: "button", class: "btn" }, "Đổi nhóm");
+  const luu = h("button", { id: "sua-nhom-luu", type: "button", class: "nut", "data-cap": "phu" }, "Đổi nhóm");
   const loi = h("div", { class: "alert", role: "alert", hidden: true });
   const ds = h("ul", { id: "nhom-lich-su", class: "history" });
   const trangThai = h("p", { class: "muted" }, "Đang tải lịch sử nhóm…");
@@ -769,20 +800,21 @@ function renderNhomSua(khoi: HTMLElement, it: CatalogAdminItem): void {
     if (moi === it.groupCode) return;
     luu.disabled = true;
     showError(loi, null);
-    if (!(await dongYDoiNhom([it.code], moi, luu, "Đổi nhóm dịch vụ này?"))) {
-      luu.disabled = false;
+    // Hộp hỏi lại không mở khi còn một bảng trượt đang mở: đóng bảng «Ghi đè giá», hỏi, gửi, rồi mở lại bảng với dữ liệu mới (giá đang gõ dở chưa lưu sẽ mất).
+    bang.close(false);
+    if (!(await dongYDoiNhom([it.code], moi, opener ?? luu, "Đổi nhóm dịch vụ này?"))) {
+      openEdit(it, opener);
       return;
     }
     try {
       await api<Api.CatalogGroupAssignResponse>("/api/catalog/group-assignments", { method: "PUT", body: { codes: [it.code], groupCode: moi } });
     } catch (err) {
-      showError(loi, loiChu(err));
-      luu.disabled = false;
+      openEdit(it, opener, loiChu(err));
       return;
     }
     await load();
     const sau = items.find((x) => x.code === it.code);
-    if (sau && luot === luotSua) renderNhomSua(khoi, sau);
+    if (sau && luot === luotSua) openEdit(sau, opener);
   });
   replaceChildren(
     khoi,
@@ -807,31 +839,28 @@ function renderNhomSua(khoi: HTMLElement, it: CatalogAdminItem): void {
   })();
 }
 
-// ---- Khung "Đưa đón" của một dịch vụ (bản vẽ M7). Máy tính (≥900px — cùng mốc bảng ↔ thẻ): khung ở đúng chỗ khung "Ghi đè giá" (#edit). Hẹp hơn: bảng trượt
-// dùng chung (web/bang-truot.ts). Mỗi lần lưu = MỘT BẢN ĐẦY ĐỦ (thân luôn mang đủ `mode`, `returnTimeHint`, `noiTraMacDinhId` — không dựa vào luật "khoá vắng =
+// ---- Khung "Đưa đón" của một dịch vụ (bản vẽ M7). Mọi bề rộng: bảng trượt dùng chung (web/bang-truot.ts); máy tính (≥900px) lịch sử dạng bảng, hẹp hơn dạng danh sách. Mỗi lần lưu = MỘT BẢN ĐẦY ĐỦ (thân luôn mang đủ `mode`, `returnTimeHint`, `noiTraMacDinhId` — không dựa vào luật "khoá vắng =
 // chép" của máy chủ dành cho màn cũ). Cột "Người đổi": `createdBy` (id tài khoản) ghép tên qua `GET /api/staff` như lịch sử nhóm (`tenNguoi`).
 const rong = (): boolean => window.matchMedia("(min-width: 900px)").matches;
 const THU_TU_CHE_DO: CheDoDuaDon[] = ["NONE", "ONE_WAY", "ROUND_TRIP"];
 
-/** Chip chế độ ở dòng / thẻ dịch vụ: Hai chiều, Một chiều (nền xanh nhạt) / Không đưa đón (xám). Chưa tải được mẫu → không chip. */
-function chipDuaDon(it: CatalogAdminItem, boc?: string): HTMLElement | null {
+/** Huy hiệu chế độ ở dòng dịch vụ: Hai chiều, Một chiều (nền xanh nhạt) / Không đưa đón (xám). Chưa tải được mẫu → không huy hiệu. */
+function chipDuaDon(it: CatalogAdminItem): HTMLElement | null {
   if (mauChang === null) return null;
   const mode = mauChang[it.code]?.mode;
-  const chip = h("span", { class: `chip ${mode && mode !== "NONE" ? "chip-unit" : "chip-muted"} dd-chip`, "data-dua-don-chip": it.code }, nhanCheDoCua(mode));
-  return boc ? h("div", { class: boc }, chip) : chip;
+  const chip = h("span", { class: "huy-hieu dd-chip", "data-tong": mode && mode !== "NONE" ? "bien" : "xam", "data-dua-don-chip": it.code }, icon("truck", 14), h("span", null, nhanCheDoCua(mode)));
+  return chip;
 }
 /** ADR-0149 Đ1: chip ô «Được đón không» khi dịch vụ KHÔNG theo nhóm — «Không đón» (xám) / «Luôn đón» (xanh nhạt). Theo nhóm → không chip. */
 function chipQuyTac(it: CatalogAdminItem): HTMLElement | null {
   if (it.transferRule === "GROUP") return null;
-  return h("span", { class: `badge ${it.transferRule === "NEVER" ? "badge-draft" : "badge-confirmed"}`, "data-quy-tac-chip": it.code }, it.transferRule === "NEVER" ? "Không đón" : "Luôn đón");
+  return h("span", { class: "huy-hieu", "data-tong": it.transferRule === "NEVER" ? "xam" : "la", "data-quy-tac-chip": it.code }, icon(it.transferRule === "NEVER" ? "ban" : "check", 14), it.transferRule === "NEVER" ? "Không đón" : "Luôn đón");
 }
 function nutDuaDon(b: HTMLButtonElement, code: string, noi: "bang" | "the"): HTMLButtonElement {
   b.dataset.duaDon = code;
   b.dataset.noi = noi;
   return b;
 }
-const nutDuaDonCua = (code: string, noi: "bang" | "the"): HTMLElement | null =>
-  [...document.querySelectorAll<HTMLElement>("[data-dua-don]")].find((x) => x.dataset.duaDon === code && x.dataset.noi === noi) ?? null;
 
 /** Điểm danh mục ĐANG DÙNG cho ô "Nơi trả gợi ý" ("Tên · loại" như bản vẽ) — tải một lần khi mở khung đầu tiên. */
 let diemTra: Promise<Api.LocationDto[]> | null = null;
@@ -874,7 +903,8 @@ function moDuaDon(it: CatalogAdminItem, opener: HTMLElement | null): void {
   const truongTra = h("div", { class: "dd-o" }, h("label", { for: oNoiTra.id }, "Nơi trả gợi ý"), oNoiTra, h("div", { id: `dd-tra-${luot}-goi-y`, class: "dd-goi-y" }, "Để trống nếu không gợi ý"), ghiNgung);
   const apDung = h("p", { class: "dd-ghi muted" }, "Áp dụng cho đơn lập từ bây giờ; đơn đã có không đổi.");
   const lichSuEl = h("div", { class: "dd-lich-su" }, h("p", { class: "muted" }, "Đang tải…"));
-  const luu = h("button", { type: "button", class: mayTinh ? "btn btn-primary btn-chinh" : "btn btn-primary btn-chinh dd-luu-day", "data-action": "dd-luu", disabled: true }, "Lưu thành bản mới");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "dd-luu", disabled: true }, "Lưu thành bản mới");
+  if (!mayTinh) luu.classList.add("dd-luu-day");
   function ve(): void {
     for (const [m, o] of radio) {
       o.checked = m === mode;
@@ -906,22 +936,12 @@ function moDuaDon(it: CatalogAdminItem, opener: HTMLElement | null): void {
   ];
   ve();
   luu.addEventListener("click", () => void guiLuu());
-  let bang: ReturnType<typeof moBangTruot> = null;
-  if (mayTinh) {
-    const dong = h("button", { type: "button", class: "btn", "data-action": "dd-dong" }, "Đóng");
-    dong.addEventListener("click", () => {
-      editEl.hidden = true;
-      opener?.focus();
-    });
-    replaceChildren(editEl, h("h2", null, `Đưa đón: ${it.code} — ${it.name}`), loi, ...noiDung, h("div", { class: "dd-hanh-dong" }, h("div", { class: "actions" }, luu, dong), apDung), xong, lichSuEl);
-    editEl.hidden = false;
-    editEl.scrollIntoView({ block: "nearest" });
-  } else {
-    bang = moBangTruot({ title: `Đưa đón: ${it.name}`, body: [loi, ...noiDung, apDung, xong, lichSuEl], foot: [luu], opener });
-    if (!bang) return;
-    bang.dialog.classList.add("dd-sheet");
-  }
-  const conMo = () => luot === luotDuaDon && (mayTinh ? !editEl.hidden : !!bang?.dialog.isConnected);
+  // Khung gốc (đợt D2): mọi bề rộng mở bảng trượt — khung #edit trên trang ở máy tính làm nút «Lưu thành bản mới» thành nút nền đặc thứ hai của trang.
+  const moRa = moBangTruot({ title: mayTinh ? `Đưa đón: ${it.code} — ${it.name}` : `Đưa đón: ${it.name}`, body: [loi, ...noiDung, apDung, xong, lichSuEl], foot: [luu], opener });
+  if (!moRa) return;
+  const bang = moRa;
+  bang.dialog.classList.add("dd-sheet");
+  const conMo = () => luot === luotDuaDon && bang.dialog.isConnected;
   async function guiLuu(): Promise<void> {
     showError(loi, null);
     xong.textContent = "";
@@ -932,7 +952,7 @@ function moDuaDon(it: CatalogAdminItem, opener: HTMLElement | null): void {
       noiTraMacDinhId: mode === "NONE" || oNoiTra.value === "" ? null : oNoiTra.value,
     };
     luu.disabled = true;
-    bang?.setBusy(true);
+    bang.setBusy(true);
     try {
       const r = await api<Api.MauChangLichSuResponse>(`/api/van-chuyen/mau-chang/${encodeURIComponent(it.code)}`, { method: "POST", body });
       capNhatMau(it.code, r);
@@ -942,7 +962,7 @@ function moDuaDon(it: CatalogAdminItem, opener: HTMLElement | null): void {
     } catch (err) {
       if (conMo()) showError(loi, loiChu(err));
     } finally {
-      bang?.setBusy(false);
+      bang.setBusy(false);
       luu.disabled = false;
     }
   }
@@ -1035,9 +1055,8 @@ function capNhatMau(code: string, r: Api.MauChangLichSuResponse): void {
   for (const chip of document.querySelectorAll<HTMLElement>("[data-dua-don-chip]")) {
     if (chip.dataset.duaDonChip !== code) continue;
     const mode = mauChang[code]?.mode;
-    chip.textContent = nhanCheDoCua(mode);
-    chip.classList.toggle("chip-unit", !!mode && mode !== "NONE");
-    chip.classList.toggle("chip-muted", !mode || mode === "NONE");
+    if (chip.lastElementChild) chip.lastElementChild.textContent = nhanCheDoCua(mode);
+    chip.dataset.tong = mode && mode !== "NONE" ? "bien" : "xam";
   }
 }
 
@@ -1072,6 +1091,7 @@ const staff = await initShell();
 if (!can(staff, "admin.manage")) {
   // ADR-0169 Đ4: Quản lý bán hàng dùng màn hẹp; còn lại máy chủ từ chối, trang báo lỗi.
   byId("man-du").hidden = true;
+  replaceChildren(nhomEl); // khung chờ viết sẵn trong HTML (aria-busy) nằm trong #man-du: gỡ đi để trang không «mãi đang tải» với màn hẹp (đo khung đợt D2)
   if (dungManHepDichVu(staff)) {
     await veManHep(byId("man-hep"), errorEl, can(staff, "catalog.sync") ? noticeEl : null, quyenGiaMuaVu(staff), {
       ngungBan: can(staff, "catalog.hidden.write"), kiemVe: can(staff, "catalog.confirm_flag.write"),
@@ -1080,6 +1100,9 @@ if (!can(staff, "admin.manage")) {
   } else showError(errorEl, "Tài khoản này không vào được trang này.");
 } else {
   pullBtn.hidden = !can(staff, "catalog.sync");
+  // Vỏ khối của khung (.khoi) chỉ gắn cho người giữ ô: vỏ khung luôn hiện, kể cả khi rỗng, nên viết sẵn trong HTML thì người không giữ ô thấy một hộp trống
+  // ở lần vẽ đầu rồi trang giật lên (N10). Chưa gắn thì `.kv-tu-kiem-the:empty` ẩn hộp; người giữ ô có chỗ giữ sẵn của tệp đầu trang (giu-cho-dai).
+  if (can(staff, "settings.ops")) byId("kv-tu-kiem").classList.add("khoi");
   // Bước 1 khung chung (N10): khối tự kiểm vé và khối nhóm dịch vụ về sau dữ liệu — giữ chỗ trước để danh sách bên dưới không bị đẩy.
   if (can(staff, "settings.ops")) replaceChildren(byId("kv-tu-kiem"), trangThaiHeThong("dang-tai", { khuon: "thiet-lap" }));
   nhoKhoi("kv-tu-kiem", can(staff, "settings.ops")); // lần mở sau tệp đầu trang giữ chỗ khối này từ lần vẽ đầu
@@ -1107,7 +1130,6 @@ if (!can(staff, "admin.manage")) {
     render();
   });
   chinhSach = await taiChinhSach();
-  for (const th of document.querySelectorAll<HTMLElement>("th[data-cot]")) anPhanTu(anCot(th.dataset.cot ?? ""), th);
   await Promise.all([kiemVe.tai(), coVe.tai(), ngungNgay.tai(), traSauDv.tai(), traLucCheckinDv.tai(), giaMuaVu.tai()]).catch((err) => fail(err));
   renderTuKiem();
   duocSuaDuaDon = can(staff, "admin.manage");

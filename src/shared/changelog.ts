@@ -18,12 +18,24 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // ADR-0237 (lệnh chủ 30/11, câu mặc định «a»): «Trả lúc check-in» theo nhóm / dịch vụ. Nhánh claude/tra-checkin-theo-dv. Migration 0194 (bảng chỉ thêm + trigger), hai ô quyền mới.
-    // Số 3.54 = sau 3.53 đang chạy; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày. SAU TRIỂN KHAI: bật các nhóm dùng tiền mặt trước khi xác nhận đơn (ADR-0237 Hệ quả).
-    version: "3.54",
+    // Số 3.55 = sau 3.54 (đợt D2) đã nhập; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày. SAU TRIỂN KHAI: bật các nhóm dùng tiền mặt trước khi xác nhận đơn (ADR-0237 Hệ quả).
+    version: "3.55",
     date: "2026-11-30",
     items: [
       { kind: "moi", text: "Dịch vụ & giá: Quản trị, Quản lý bán hàng, Toàn quyền bật hoặc tắt «Trả lúc check-in» cho từng nhóm dịch vụ hay từng dịch vụ." },
       { kind: "doi", text: "Tạo đơn: «Trả lúc check-in» chỉ chọn được khi mọi dịch vụ trong đơn đã được bật. Đơn có dịch vụ nhập tay không chọn được hình thức này." },
+    ],
+  },
+  {
+    // Đợt D2 khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 30/11 «D2 duyệt theo khuyến nghị»): 7 trang Danh mục và vé; luật khung nút phụ chữ thường. Nhánh claude/khung-goc-dot-d2-b7cd70.
+    // Không migration, không đổi quyền, không đổi cách tính tiền. Số 3.54 = sau 3.53 (sửa giao diện sau rà soát, phần A) nhập trước; bước A.0 đặt lại số và ngày nếu thứ tự nhập khác.
+    version: "3.54",
+    date: "2026-11-30",
+    items: [
+      { kind: "doi", text: "Dịch vụ & giá, Luật bán, Đặc điểm dịch vụ, Phí đưa đón, Kho vé, Đối chiếu vé, Cài đặt vé theo khuôn chung." },
+      { kind: "doi", text: "Dịch vụ & giá: việc của từng dịch vụ (Ghi đè giá, Ngừng bán…) nằm trong nút «⋯» cuối dòng; khối Nhóm dịch vụ xuống dưới danh sách." },
+      { kind: "doi", text: "Nút phụ trên các trang theo khuôn chung viết chữ thường, chỉ nút chính và nút nguy hiểm còn chữ đậm." },
+      { kind: "sua", text: "Phí đưa đón: bấm «Đặt ngày bắt đầu áp» nay hiện ngay ô chọn ngày." },
     ],
   },
   {
