@@ -24,7 +24,7 @@ export const CHANGELOG: readonly ReleaseNote[] = [
     items: [
       { kind: "doi", text: "Tôi, Hồ sơ tổ chức, Hướng dẫn, Yêu cầu của tôi, Nhật ký thay đổi, Đăng ký đối tác, Quét vé, Thiết lập theo khuôn chung." },
       { kind: "doi", text: "Tôi: đổi mã PIN, nội dung màn bảo trì, nút thanh dưới hiện để xem, bấm «Đổi PIN» hoặc «Sửa» mới mở ô nhập." },
-      { kind: "doi", text: "Hỗ trợ: Hướng dẫn và Yêu cầu của tôi cùng một bề rộng, chuyển thẻ không còn nhảy." },
+      { kind: "doi", text: "Hỗ trợ: Hướng dẫn và Yêu cầu của tôi cùng một bề rộng, chuyển thẻ trên máy tính không còn nhảy ngang." },
     ],
   },
   {
