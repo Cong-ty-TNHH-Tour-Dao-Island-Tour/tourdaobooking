@@ -38,6 +38,7 @@ import { coPhiDonKieuCu, coPhiDonTrongThan } from "./rules";
 import { CAU_DON_GIA_DOI_PHI, kiemDoiPhi } from "../../shared/phi-don-gia-goc";
 import { confirmGaps, confirmWindow } from "./service-rules";
 import { congCungMua, congLuatBan, congNgungBanNgay } from "./cong-ban";
+import { checkinDichVuChoPhep } from "./checkin-dich-vu-route";
 import { coChotGio, diNhanhAViThieuGio } from "./gio-don-cai-dat";
 /** ADR-0213 Đ8.1 (Task 12): đơn tư cách tổ chức — chỉ người quản lý có hiệu lực của tổ chức bấm «Gửi đơn». */
 const ORG_MANAGER_REQUIRED = (): Response => error(403, "org_manager_required", "Chỉ người quản lý tổ chức gửi được đơn này lên Tour Đảo.");
@@ -251,6 +252,8 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     const chanBan = await congLuatBan(env.DB, { bookerPartyId: order.bookerPartyId, dong: order.services });
     if (chanBan) return chanBan;
     { const ngung = await congNgungBanNgay(env.DB, order.services); if (ngung) return ngung; } // ADR-0220 Đ3 (Gửi xác nhận — chốt riêng, cửa này không qua kiemCongXacNhan)
+    // ADR-0237 Đ3 (Gửi xác nhận — chốt riêng): không mở yêu cầu cho đơn «Trả lúc check-in» mà dịch vụ chưa được bật (lúc xác nhận sẽ bị chặn).
+    if (order.traLucCheckin) { const chan = await checkinDichVuChoPhep(env.DB, order.services.map((s) => s.catalogCode ?? null)); if (chan) return chan; }
     const canXN = await tinhCanXacNhan(env.DB, order, moc, nowMs);
     if (!canXN.can) return error(409, "confirm_not_required", "Đơn này không cần xác nhận, hãy bấm Xác nhận đơn.");
     const tatDuaDon = await congNhomTatDuaDon(env.DB, order, "xac-nhan"); // ADR-0118 Đ3 (b): cửa này không qua kiemCongXacNhan — chốt riêng, TRƯỚC cổng chọn đón

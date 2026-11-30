@@ -321,6 +321,7 @@ test("ADR-0030 L1-12: MỌI ô của Đối tác (PARTNER) giữ nguyên — ghi
     "credit.limit.view": "none",
     "credit.service_rule.write": "none", // ADR-0230 Đ1 / ADR-0178 Đ3: dấu Trả sau theo dịch vụ chỉ Toàn quyền đặt
     "credit.service_rule.view": "none",
+    "checkin.service_rule.write": "none", "checkin.service_rule.view": "none", // ADR-0237 Đ2: dấu «Trả lúc check-in» theo dịch vụ — văn phòng, không Đối tác
     "credit.ceiling.write": "none", // ADR-0172: chỉ Toàn quyền
     "billing.partner_channel.write": "none", "billing.partner_channel.view": "none", // ADR-0178 Đ1 mục 1: công tắc kênh thu không phải việc của Đối tác
     "credit.due.extend": "none", // ADR-0173 Đ1 mục 3: Ân hạn là việc của Quản trị, Toàn quyền

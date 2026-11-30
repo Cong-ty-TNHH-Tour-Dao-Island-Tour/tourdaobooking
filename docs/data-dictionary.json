@@ -335,6 +335,12 @@
       "note": "hình thức «Trả lúc check-in» của đơn (ADR-0230 Đ2, migration 0187 phần B): bảng CHỈ THÊM (trigger cấm sửa, cấm xoá — không thuộc ngoại lệ XOA_CUNG_NHAP); chỉ chèn khi đơn còn nháp; enabled 0/1, dòng hiệu lực = valid_from_at lớn nhất (UNIQUE order_id + valid_from_at); không có dòng = không chọn. Dòng hiệu lực bật chỉ cho đơn payment_term PREPAID (máy chủ kiểm lúc lưu; trigger orders_checkin_payment_prepaid chặn ở câu xác nhận; bất biến R-CRD-7). Đơn mang hình thức này vẫn PREPAID; khoản khách trả phía Tour Đảo chỉ tiền mặt (trigger bil_receipt_checkin_cash_only)."
     },
     {
+      "name": "ord_checkin_service_rule",
+      "module": "orders",
+      "kind": "table",
+      "note": "dấu «Trả lúc check-in» theo nhóm / dịch vụ (ADR-0237, migration 0194; khuôn bil_service_credit_rule): target_kind GROUP | SERVICE, target_code, allowed 0/1; dòng mở = valid_to IS NULL, mỗi đích tối đa một dòng mở; đổi = đóng + chèn; gỡ = đóng (chỉ một lần, trigger); cấm xoá. Dịch vụ được cho ⇔ dấu riêng SERVICE = 1, hoặc không dấu riêng và dấu GROUP của nhóm hiện tại (v_ctl_service_group) = 1; không dấu ⇒ không cho. Đơn mang «Trả lúc check-in» cần mọi dòng danh mục được cho (dòng nhập tay không chặn — chủ 30/11) (máy chủ kiểm lúc lưu, xác nhận; trigger orders_checkin_service_allowed chặn ở câu xác nhận). Đặt / gỡ: Quản trị, Quản lý bán hàng, Toàn quyền."
+    },
+    {
       "name": "ord_confirm_request",
       "module": "orders",
       "kind": "table",
@@ -2279,6 +2285,7 @@
     "ctl_service_support_phone": { "id": "N1", "code": "N1", "phone": "N2", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ctl_service_ticket_source": { "id": "N1", "code": "N1", "source": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ctl_group_ticket_source": { "id": "N1", "group_code": "N1", "source": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
+    "ord_checkin_service_rule": { "id": "N1", "target_kind": "N1", "target_code": "N1", "allowed": "N1", "valid_from": "N1", "valid_to": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "bil_service_credit_rule": { "id": "N1", "target_kind": "N1", "target_code": "N1", "due_hours": "N1", "grace_hours": "N1", "valid_from": "N1", "valid_to": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ctl_service_ticket_flag": { "id": "N1","scope": "N1", "code": "N1", "has_ticket": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ord_service_confirm_flag": { "id": "N1", "scope": "N1", "code": "N1", "required": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },

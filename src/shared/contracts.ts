@@ -3800,6 +3800,10 @@ export interface KenhThuDoiTacDto { congTyThu: boolean; tuLuc: string | null; li
 export interface DauTraSauDichVuDto { targetKind: "GROUP" | "SERVICE"; targetCode: string; ten: string; gioTra: number; gioAnHan: number; tuLuc: string; canhBao: string | null }
 export interface DauTraSauDichVuResponse { dau: DauTraSauDichVuDto[] }
 /** Danh mục cho dấu «Trả sau theo dịch vụ» — gốc lắp ráp tiêm từ `catalog` (billing không import catalog). «Có vé», «Vé do ai phát» là giá trị ĐÃ GỘP. */
+/** `GET /api/tra-luc-checkin/dich-vu` (ADR-0237): dấu «Trả lúc check-in» đang mở. `allowed` = cho / không cho; `tuLuc` = lúc đặt. Bản `…/cho-form` chỉ mang ba khoá đầu. */
+export interface DauCheckinDichVuDto { targetKind: "GROUP" | "SERVICE"; targetCode: string; allowed: boolean; tuLuc?: string }
+export interface DauCheckinDichVuResponse { dau: DauCheckinDichVuDto[] }
+
 export interface DanhMucTraSauDichVu {
   dichVu: ReadonlyMap<string, { ten: string; nhom: string | null; coVe: boolean; nguonVe: "HANG_NGOAI" | "TOUR_DAO" }>;
   nhom: ReadonlyMap<string, { ten: string; dangBat: boolean }>;

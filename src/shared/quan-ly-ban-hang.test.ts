@@ -29,12 +29,14 @@ test("Đ1: vai sinh Bán hàng + Quản lý bán hàng; nội bộ; không quy�
 // ADR-0175 Đ1.3 (chủ duyệt 8/11): thêm ô `ve.phat-hanh` (tạo vé Tour Đảo).
 // ADR-0209 Đ2 (chủ duyệt 15/11): thêm `partner.signup_tier.write` (đặt cấp cho đối tác tự đăng ký; không tạo cấp, không sửa mức, không ghi tiền).
 // ADR-0186 (chủ duyệt 8/11): thêm ô thứ ba `catalog.sync` — «Đồng bộ ngay từ Google Sheet» chỉ lấy giá đang có ở Sheet về, không sửa giá trong Nền tảng.
-test("Đ1 + ADR-0186 + ADR-0209 + ADR-0219: cột mới có ba ô nghiệp vụ, ô partner.signup_tier.write (chọn cấp đang bật cho đối tác tự đăng ký) và các ô tự phục vụ; không ô đơn, tài khoản, sửa giá, ghi tiền nào", () => {
+test("Đ1 + ADR-0186 + ADR-0209 + ADR-0219 + ADR-0237: cột mới có ba ô nghiệp vụ, ô partner.signup_tier.write (chọn cấp đang bật cho đối tác tự đăng ký), hai ô dấu «Trả lúc check-in» theo dịch vụ (lệch có chủ ý ADR-0090, lệnh chủ 30/11) và các ô tự phục vụ; không ô đơn, tài khoản, sửa giá, ghi tiền nào", () => {
   const co = Object.entries(MATRIX).filter(([, r]) => r.SALES_MANAGER !== "none").map(([o]) => o).sort();
   assert.deepEqual(co, [
     "assistant.ask", "catalog.confirm_flag.write", "catalog.hidden.write",
     "catalog.seasonal.approve", "catalog.seasonal.write", // ADR-0229 Đ8 (chủ duyệt 2026-11-22): giá mùa vụ — «quyền tiền mềm», không vào O_GHI_TIEN; tự đặt không tự duyệt
-    "catalog.sync", "feedback.submit", "feedback.view", "me.favorites.write",
+    "catalog.sync",
+    "checkin.service_rule.view", "checkin.service_rule.write", // ADR-0237 Đ2 (lệnh chủ 2026-11-30): bật / tắt dấu «Trả lúc check-in» theo nhóm, dịch vụ — không ghi tiền, không sửa giá; lệch có chủ ý ADR-0090
+    "feedback.submit", "feedback.view", "me.favorites.write",
     "partner.org.manager.write", // ADR-0213 Đ6 (chủ duyệt 2026-11-16): giao, chuyển, gỡ người quản lý của tổ chức — không tiền, không tài khoản
     "partner.signup_tier.write", // ADR-0209 Đ2 (chủ duyệt 2026-11-15): ô đầu tiên của Quản lý bán hàng chạm điều khoản thương mại — chỉ chọn cấp đang bật cho đối tác tự đăng ký, không sửa mức
     "party.document.view", "party.erasure.request",

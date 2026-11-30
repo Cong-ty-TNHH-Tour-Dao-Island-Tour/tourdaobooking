@@ -56,3 +56,28 @@ export function checkinChiTienMat(i: { traLucCheckin: boolean; collectorRole: "C
 /** Dòng nhắc ở «Việc của tôi» của hướng dẫn viên: số lấy từ sổ tiền (`conLai`); chưa tải được ⇒ không số. */
 export const cauNhacCheckin = (conLai: number | null, dongTien: (n: number) => string): string =>
   conLai === null ? `${NHAN_TRA_LUC_CHECKIN} — cần thu tiền mặt` : conLai > 0 ? `${NHAN_TRA_LUC_CHECKIN} — cần thu ${dongTien(conLai)}` : `${NHAN_TRA_LUC_CHECKIN} — khách đã trả đủ`;
+
+// ---- «Trả lúc check-in» theo nhóm / dịch vụ (ADR-0237; migration 0194, bảng `ord_checkin_service_rule`). Cùng luật trigger `orders_checkin_service_allowed`. ----
+/** Một dấu đang mở: đích nhóm hoặc dịch vụ, cho (true) hay không cho (false). */
+export interface DauCheckin { targetKind: "GROUP" | "SERVICE"; targetCode: string; allowed: boolean }
+/** Một dòng dịch vụ của đơn: `ma` null = dòng nhập tay; `nhom` = nhóm hiện tại (null = Chưa phân loại). */
+export interface DichVuXetCheckin { ma: string | null; nhom: string | null }
+
+export const CAU_CHECKIN_DICH_VU_KHONG_CHO = "Đơn có dịch vụ chưa được bật «Trả lúc check-in». Chọn Thanh toán ngay, hoặc nhờ Quản trị bật dịch vụ đó rồi lưu lại.";
+
+/**
+ * Một dịch vụ có được «Trả lúc check-in» không: dấu riêng thắng dấu nhóm; không dấu nào ⇒ không (ADR-0237 Đ1 mục 2, chủ chọn «a»).
+ * Dòng nhập tay (không mã danh mục, không có chỗ đặt dấu) ⇒ KHÔNG chặn (chủ 30/11: «đơn có dòng nhập tay vẫn được trả lúc checkin»).
+ */
+export function dichVuDuocCheckin(d: DichVuXetCheckin, dau: readonly DauCheckin[]): boolean {
+  if (d.ma === null) return true;
+  const rieng = dau.find((x) => x.targetKind === "SERVICE" && x.targetCode === d.ma);
+  if (rieng) return rieng.allowed;
+  const nhom = d.nhom === null ? undefined : dau.find((x) => x.targetKind === "GROUP" && x.targetCode === d.nhom);
+  return nhom?.allowed === true;
+}
+
+/** Đơn được chọn «Trả lúc check-in» khi có ít nhất một dòng và MỌI dòng danh mục được cho; dòng nhập tay không chặn (ADR-0237 Đ1 mục 3). */
+export function checkinTheoDichVuDuoc(dong: readonly DichVuXetCheckin[], dau: readonly DauCheckin[]): boolean {
+  return dong.length > 0 && dong.every((d) => dichVuDuocCheckin(d, dau));
+}
