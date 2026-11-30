@@ -15,7 +15,7 @@ export async function ganCaiDatAnKhach(el: HTMLElement): Promise<void> {
   if (!s.doiDuoc) return;
   const ve = (s: Api.AnThongTinKhachResponse): void => {
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const nut = h("button", { class: "nut", "data-cap": s.bat ? undefined : "chinh", type: "button", id: "an-khach-doi" }, s.bat ? "Tắt đối tác không nhập tên, SĐT khách" : "Bật đối tác không nhập tên, SĐT khách");
+    const nut = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "an-khach-doi" }, s.bat ? "Tắt đối tác không nhập tên, SĐT khách" : "Bật đối tác không nhập tên, SĐT khách");
     nut.addEventListener("click", async () => {
       loi.hidden = true;
       nut.disabled = true;
@@ -34,7 +34,7 @@ export async function ganCaiDatAnKhach(el: HTMLElement): Promise<void> {
       h("p", { id: "an-khach-trang-thai" }, s.bat ? "Đang bật." : "Đang tắt."),
       h("p", { class: "muted" }, "Khi bật, đối tác lập đơn không nhập tên, số điện thoại khách: đơn ghi tên và số của chính đối tác. Danh sách hành khách có công tắc riêng ngay dưới."),
       loi,
-      nut,
+      h("div", { class: "thanh-nut" }, nut),
     );
   };
   ve(s);

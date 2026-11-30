@@ -8,7 +8,8 @@ import { coPhanTaiXe } from "../src/shared/start-page";
 import { trangToi, type MucHien } from "../src/shared/muc-giao-dien";
 import { canHuyDangKyCu } from "../src/shared/push-khoa";
 import { vnDateTimeText, vnLocalToIso } from "../src/shared/vn-date";
-import { hoiXacNhan } from "./bang-truot";
+import { hoiXacNhan, moBangTruot } from "./bang-truot";
+import { cap } from "./khung";
 import { byId, h, replaceChildren } from "./dom";
 import { initials } from "./format";
 import { helpHasNews, newDot } from "./help-seen";
@@ -37,6 +38,8 @@ import { ganKhoaDungThu } from "./dung-thu-vai";
 const errorEl = byId("error");
 const okEl = byId("ok");
 const form = byId<HTMLFormElement>("pin-form");
+/** Lỗi của biểu mẫu Đổi PIN: hiện ngay trong biểu mẫu (biểu mẫu nằm trong bảng trượt khi mở — dải lỗi đầu trang bị bảng che). */
+const pinLoiEl = byId("pin-loi");
 
 const staff = await initShell();
 replaceChildren(
@@ -49,6 +52,13 @@ replaceChildren(
   ),
 );
 const logoutBtn = h("button", { class: "row-link danger", type: "button" }, "Đăng xuất");
+// Nhóm «Cài đặt lập đơn» là một khối (khung gốc): hiện khi có ít nhất một mục con đang hiện (mục con tự hiện sau khi máy chủ trả `doiDuoc`).
+// Luật CSS cũ `.nhom-cai-dat:not(:has(…))` thua luật `display: grid` của khối khung, nên ẩn / hiện bằng thuộc tính `hidden` ở đây.
+{
+  const nhom = byId("cai-dat-lap-don");
+  const xet = (): void => { nhom.hidden = !nhom.querySelector(":scope > section:not([hidden])"); };
+  new MutationObserver(xet).observe(nhom, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+}
 logoutBtn.addEventListener("click", () => void logout());
 const feedbackBadgeEl = h("span", { class: "badge badge-cancelled", hidden: true });
 void feedbackBadge().then((n) => {
@@ -81,9 +91,8 @@ if (toi.vanChuyen) {
     });
   }
   byId("links").before(
-    h("section", { id: "links-top", class: "card list-card" }, ...lienKetDau),
-    h("div", { id: "vc-eyebrow", class: "vc-eyebrow" }, "VẬN CHUYỂN"),
-    h("section", { id: "vc-links", class: "card list-card", "aria-labelledby": "vc-eyebrow" }, ...toi.vanChuyen.map((m) => dongToi(m, true))),
+    h("section", { id: "links-top", class: "khoi", "aria-label": "Các trang" }, ...lienKetDau),
+    h("section", { id: "vc-links", class: "khoi", "aria-labelledby": "vc-eyebrow" }, h("header", { class: "khoi-dau" }, h("h2", { id: "vc-eyebrow" }, "VẬN CHUYỂN")), ...toi.vanChuyen.map((m) => dongToi(m, true))),
   );
   replaceChildren(byId("links"), ...lienKetSau);
 } else replaceChildren(byId("links"), ...lienKetDau, ...lienKetSau);
@@ -115,7 +124,7 @@ async function initGiayToCuaToi(): Promise<void> {
   byId("me").after(
     h(
       "section",
-      { id: "my-docs", class: "card vc-mydocs", "aria-labelledby": "my-docs-heading" },
+      { id: "my-docs", class: "khoi vc-mydocs", "data-kieu": "bang", "aria-labelledby": "my-docs-heading" },
       h("h2", { id: "my-docs-heading" }, "Giấy tờ của tôi"),
       h("div", { class: "vc-mydocs-head vc-th", "aria-hidden": "true" }, h("span", null, "LOẠI"), h("span", null, "SỐ"), h("span", null, "HẾT HẠN"), h("span", null, "CÒN")),
       ...(docs.length ? docs.map(dong) : [h("p", { class: "vc-empty-line" }, "Chưa có giấy tờ nào.")]),
@@ -128,20 +137,47 @@ void initGiayToCuaToi();
 void initHoSoCuaToi(staff, byId("ho-so-cua-toi"), (m) => showError(errorEl, m));
 void initTraSauCuaToi(staff, byId("tra-sau-cua-toi"));
 void initToChucCuaToi(staff, byId("to-chuc-cua-toi"));
+// ---- Đổi mã PIN (khung gốc đợt E): khối chỉ đọc + «Đổi PIN» mở bảng trượt. Bảng trượt mượn NGUYÊN biểu mẫu #pin-form của trang (giữ id ô, nút gửi,
+// trình xử lý gửi và lời gọi POST /api/account/change-pin y như cũ); đóng bảng thì trả biểu mẫu về chỗ giữ ẩn #pin-cho. Không có Face ID ở luồng này.
+const pinChoEl = byId("pin-cho");
+const pinMoBtn = byId<HTMLButtonElement>("pin-mo");
+let bangPin: ReturnType<typeof moBangTruot> = null;
+pinMoBtn.addEventListener("click", () => {
+  showError(pinLoiEl, null);
+  okEl.hidden = true;
+  bangPin = moBangTruot({
+    title: "Đổi mã PIN",
+    body: [form],
+    foot: [],
+    opener: pinMoBtn,
+    onClosed: () => {
+      form.reset();
+      showError(pinLoiEl, null);
+      pinChoEl.append(form);
+      bangPin = null;
+    },
+  });
+  if (bangPin) byId<HTMLInputElement>("current").focus();
+});
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  showError(errorEl, null);
+  showError(pinLoiEl, null);
   okEl.hidden = true;
   const currentPin = byId<HTMLInputElement>("current").value;
   const newPin = byId<HTMLInputElement>("new").value;
-  if (newPin !== byId<HTMLInputElement>("confirm").value) return showError(errorEl, "Hai lần nhập PIN mới không khớp.");
+  if (newPin !== byId<HTMLInputElement>("confirm").value) return showError(pinLoiEl, "Hai lần nhập PIN mới không khớp.");
+  bangPin?.setBusy(true);
   try {
     await api("/api/account/change-pin", { method: "POST", body: { currentPin, newPin } });
     form.reset();
+    bangPin?.setBusy(false);
+    bangPin?.close();
     okEl.hidden = false;
+    okEl.scrollIntoView({ block: "nearest" });
     void renderPasskeys({ afterPinChange: true });
   } catch (err) {
-    showError(errorEl, err instanceof ApiError ? err.message : "Không kết nối được máy chủ.");
+    bangPin?.setBusy(false);
+    showError(pinLoiEl, err instanceof ApiError ? err.message : "Không kết nối được máy chủ.");
   }
 });
 
@@ -155,7 +191,7 @@ function pinByPasskeySection(): HTMLElement {
   const newPin = h("input", { type: "password", inputmode: "numeric", pattern: "[0-9]{6}", maxlength: "6", autocomplete: "new-password" });
   const confirmPin = h("input", { type: "password", inputmode: "numeric", pattern: "[0-9]{6}", maxlength: "6", autocomplete: "new-password" });
   const msg = h("p", { class: "muted", role: "status" });
-  const go = h("button", { class: "btn btn-primary btn-chinh", type: "button" }, "Xác nhận bằng Face ID");
+  const go = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Xác nhận bằng Face ID");
   let challenge: { opts: Api.PasskeyRequestOptionsResponse["publicKey"]; at: number } | null = null;
   const CHALLENGE_TTL_MS = 4 * 60_000;
   async function fetchChallenge(): Promise<void> {
@@ -209,6 +245,16 @@ function pinByPasskeySection(): HTMLElement {
   return details;
 }
 
+/** Khung gốc (trần một nút nền đặc mỗi màn): luồng bật Face ID dùng chung với trang đăng nhập (web/passkey.ts, không sửa) dựng nút «Bật» / «Tiếp tục với Face ID»
+ *  nền đặc. Ở trang Tôi chỉ đổi DÁNG hai nút đó sang nút phụ — không đụng trình xử lý bấm (lời gọi navigator.credentials vẫn chạy thẳng trong lần chạm). */
+function nutKhongDac(goc: HTMLElement): HTMLElement {
+  for (const b of Array.from(goc.querySelectorAll<HTMLButtonElement>("button.btn-primary"))) {
+    b.className = "nut";
+    b.dataset.cap = "phu";
+  }
+  return goc;
+}
+
 async function renderPasskeys(opts?: { afterPinChange?: boolean }): Promise<void> {
   if (!passkeyEnabled) return;
   let list: Api.PasskeyDto[];
@@ -259,14 +305,14 @@ async function renderPasskeys(opts?: { afterPinChange?: boolean }): Promise<void
 
   replaceChildren(
     passkeysEl,
-    h("h2", { id: "passkeys-heading" }, "Đăng nhập bằng Face ID"),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "passkeys-heading" }, "Đăng nhập bằng Face ID")),
     opts?.afterPinChange && list.length > 0
       ? h("p", { class: "alert warn" }, "Face ID vẫn còn bật trên các máy dưới đây. Nếu nghi lộ PIN, bấm Gỡ tất cả.")
       : null,
     errorBox,
     list.length === 0 ? h("p", { class: "muted" }, "Chưa bật trên máy nào.") : h("div", { class: "passkey-list" }, ...rows),
     removeAllBtn,
-    platformAvailable ? h("div", null, h("h3", null, "Bật trên máy này"), enableFlow({ onDone: () => void renderPasskeys() })) : null,
+    platformAvailable ? h("div", null, h("h3", null, "Bật trên máy này"), nutKhongDac(enableFlow({ onDone: () => void renderPasskeys() }))) : null,
     list.length > 0 ? pinByPasskeySection() : null,
   );
   passkeysEl.hidden = false;
@@ -290,7 +336,7 @@ void initPasskeys();
 const pushEl = byId("push");
 
 function pushHeading(): HTMLElement {
-  return h("h2", { id: "push-heading" }, "Thông báo trên điện thoại");
+  return h("header", { class: "khoi-dau" }, h("h2", { id: "push-heading" }, "Thông báo trên điện thoại"));
 }
 
 /** Đã cài ra màn hình chính (chạy như app độc lập) — cách Safari/iOS báo (`navigator.standalone`) và cách chuẩn (`display-mode`). */
@@ -350,7 +396,7 @@ async function renderPush(): Promise<void> {
   // cần đăng ký lại phía máy chủ.
   if (sub && status.mayNay) {
     const errorBox = h("div", { class: "alert", role: "alert", hidden: true });
-    const offBtn = h("button", { class: "btn btn-link danger", type: "button" }, "Tắt");
+    const offBtn = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Tắt");
     offBtn.addEventListener("click", async () => {
       showError(errorBox, null);
       offBtn.disabled = true;
@@ -363,13 +409,13 @@ async function renderPush(): Promise<void> {
         offBtn.disabled = false;
       }
     });
-    replaceChildren(pushEl, pushHeading(), h("p", { class: "muted" }, "Đang bật trên máy này."), errorBox, offBtn);
+    replaceChildren(pushEl, pushHeading(), h("p", { class: "muted" }, "Đang bật trên máy này."), errorBox, h("div", { class: "thanh-nut" }, offBtn));
     pushEl.hidden = false;
     return;
   }
 
   const errorBox = h("div", { class: "alert", role: "alert", hidden: true });
-  const onBtn = h("button", { class: "btn btn-primary", type: "button" }, "Bật thông báo trên điện thoại");
+  const onBtn = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Bật thông báo trên điện thoại");
   onBtn.addEventListener("click", async () => {
     showError(errorBox, null);
     onBtn.disabled = true;
@@ -399,7 +445,7 @@ async function renderPush(): Promise<void> {
       onBtn.disabled = false;
     }
   });
-  replaceChildren(pushEl, pushHeading(), errorBox, onBtn);
+  replaceChildren(pushEl, pushHeading(), errorBox, h("div", { class: "thanh-nut" }, onBtn));
   pushEl.hidden = false;
 }
 void renderPush();
@@ -423,14 +469,14 @@ async function renderMySessions(): Promise<void> {
       h("div", { class: "muted" }, `Đăng nhập ${vnDateTimeText(s.createdAt)} · Hoạt động gần nhất ${vnDateTimeText(s.lastSeenAt)}`),
       h("div", null, h("span", { class: s.live ? "badge badge-confirmed" : "muted" }, s.statusLabel, !s.live && s.endedAt ? ` lúc ${vnDateTimeText(s.endedAt)}` : "")),
     );
-  const out = h("button", { id: "my-sessions-logout", class: "btn btn-link danger", type: "button" }, "Đăng xuất");
+  const out = h("button", { id: "my-sessions-logout", class: "nut", "data-cap": "nguy-hiem", type: "button" }, "Đăng xuất");
   out.addEventListener("click", () => void logout());
   replaceChildren(
     mySessionsEl,
-    h("h2", { id: "my-sessions-heading" }, "Máy đang đăng nhập của tôi"),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "my-sessions-heading" }, "Máy đang đăng nhập của tôi")),
     h("p", { class: "muted" }, "Tuỳ quyền, tài khoản chỉ đăng nhập trên một máy (do Toàn quyền đặt): đăng nhập máy mới thì máy cũ tự đăng xuất. Ứng dụng đã cài và Safari trên cùng một iPhone tính là hai máy."),
     list.length === 0 ? h("p", { class: "muted" }, "Chưa có máy nào đăng nhập.") : h("div", { class: "passkey-list" }, ...list.map(dong)),
-    out,
+    h("div", { class: "thanh-nut" }, out),
   );
   mySessionsEl.hidden = false;
 }
@@ -444,7 +490,7 @@ void renderMySessions();
 const mfaEl =
   document.getElementById("mfa") ??
   (() => {
-    const el = h("section", { id: "mfa", class: "card", "aria-labelledby": "mfa-heading", hidden: true });
+    const el = h("section", { id: "mfa", class: "khoi", "aria-labelledby": "mfa-heading", hidden: true });
     passkeysEl.before(el);
     return el;
   })();
@@ -714,7 +760,7 @@ async function renderMfa(): Promise<void> {
 
   replaceChildren(
     mfaEl,
-    h("h2", { id: "mfa-heading" }, "Bảo mật đăng nhập"),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "mfa-heading" }, "Bảo mật đăng nhập")),
     h("p", { class: "muted" }, `Bảo mật hai lớp: đăng nhập bằng PIN trên máy lạ, Nền tảng hỏi thêm mã 6 số từ ứng dụng xác thực trên điện thoại của bạn${emailDuoc ? " hoặc mã gửi qua email" : ""}. Kẻ biết PIN mà không có mã thì không vào được.`),
     !emailDuoc && h("p", { class: "muted" }, CAU_CHI_UNG_DUNG_XAC_THUC), // máy chủ không cho Email (Quản trị / Toàn quyền / Kế toán): nói rõ để khỏi tưởng là lỗi
     trangThai,
@@ -772,8 +818,9 @@ function renderMaintenance(status: Api.MaintenanceResponse): void {
       lock(false);
     }
   };
-  const button = (label: string, cls: string, onclick: () => void): HTMLButtonElement => {
-    const b = h("button", { class: cls, type: "button" }, label);
+  // Nút của khối dùng bộ thành phần v2: `cls` là «nut <cấp>» (phu · loi · nguy-hiem). Không nút nào ở đây nền đặc (trần một nút nền đặc mỗi màn — khung gốc).
+  const button = (label: string, cls: `nut ${"phu" | "loi" | "nguy-hiem"}`, onclick: () => void): HTMLButtonElement => {
+    const b = h("button", { class: "nut", "data-cap": cls.slice(4), type: "button" }, label);
     b.addEventListener("click", onclick);
     return b;
   };
@@ -794,21 +841,21 @@ function renderMaintenance(status: Api.MaintenanceResponse): void {
       h(
         "div",
         { class: "maint-actions" },
-        button("Đổi giờ dự kiến", "btn", () => {
+        button("Đổi giờ dự kiến", "nut phu", () => {
           const iso = chosen();
           if (iso) void send({ on: true, endsAt: iso });
         }),
-        button("Tắt chế độ bảo trì", "btn btn-primary btn-chinh", () => void send({ on: false })),
+        button("Tắt chế độ bảo trì", "nut phu", () => void send({ on: false })),
       ),
     );
   } else {
     // Bước 1: chọn giờ; bước 2: xác nhận (thay khối chọn giờ bằng lời cảnh báo).
     const setup = h("div", null, picker.el);
     const confirmBox = h("div", { hidden: true });
-    const startBtn = button("Bật chế độ bảo trì", "btn btn-primary btn-block", () => {
+    const startBtn = button("Bật chế độ bảo trì", "nut phu", () => {
       const iso = chosen();
       if (!iso) return;
-      const back = button("Quay lại", "btn", () => {
+      const back = button("Quay lại", "nut loi", () => {
         confirmBox.hidden = true;
         setup.hidden = false;
         startBtn.focus();
@@ -818,7 +865,7 @@ function renderMaintenance(status: Api.MaintenanceResponse): void {
         { class: "maint-confirm", role: "group", "aria-label": "Xác nhận bật chế độ bảo trì", tabindex: -1 },
         h("p", null, h("strong", null, "Mọi nhân viên khác sẽ bị chặn ngay, kể cả người đang mở Nền tảng. Chỉ bạn dùng được.")),
         h("p", null, `Dự kiến hoàn tất lúc ${vnDateTimeText(iso)}.`),
-        h("div", { class: "maint-actions" }, button("Xác nhận bật", "btn btn-primary btn-chinh", () => void send({ on: true, endsAt: iso })), back),
+        h("div", { class: "maint-actions" }, button("Xác nhận bật", "nut nguy-hiem", () => void send({ on: true, endsAt: iso })), back),
       );
       replaceChildren(confirmBox, panel);
       setup.hidden = true;
@@ -830,26 +877,44 @@ function renderMaintenance(status: Api.MaintenanceResponse): void {
   }
 
   // Bản mẫu 2c: nội dung màn bảo trì do Toàn quyền tự sửa (lưu riêng, không đổi bật/tắt). Bản xem trước khung điện thoại CHÍNH LÀ điều nhân viên thấy
-  // (kể cả SĐT), nên không còn câu «Nhân viên đang thấy: … (SĐT)» ở trên — trước đây SĐT hiện hai lần (chủ dự án 14/11/2026). Máy tính: xem trước là cột bên, dính khi cuộn.
-  const nd = dungSuaNoiDung(status.content, status.on ? status.endsAt : null);
+  // (kể cả SĐT), nên không còn câu «Nhân viên đang thấy: … (SĐT)» ở trên — trước đây SĐT hiện hai lần (chủ dự án 14/11/2026).
+  // Khung gốc đợt E: trên trang chỉ còn phần CHỈ ĐỌC (tiêu đề, lời nhắn, số hỗ trợ) + «Sửa»; biểu mẫu và bản xem trước (web/maint-noi-dung.ts, giữ
+  // nguyên — kể cả nút «Lưu nội dung» và lời gọi PUT /api/maintenance/content) mở trong bảng trượt. Đóng bảng thì đọc lại trạng thái để phần chỉ đọc theo kịp.
+  const nd = status.content;
+  const suaNoiDung = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "maint-nd-sua" }, "Sửa");
+  suaNoiDung.addEventListener("click", () => {
+    const sua = dungSuaNoiDung(status.content, status.on ? status.endsAt : null);
+    moBangTruot({
+      title: "Nội dung màn bảo trì",
+      body: [sua.form, sua.xem],
+      foot: [],
+      opener: suaNoiDung,
+      onClosed: () => {
+        void api<Api.MaintenanceResponse>("/api/maintenance").then((moi) => { if (moi.canToggle) renderMaintenance(moi); }, () => undefined);
+      },
+    });
+  });
   replaceChildren(
     maintenanceEl,
+    h("header", { class: "khoi-dau" }, h("h2", { id: "maintenance-heading" }, "Chế độ bảo trì")),
+    h("p", { class: "khoi-mo-ta" }, "Khi bật, mọi tài khoản không có quyền Toàn quyền bị chặn ngay (kể cả đang mở Nền tảng, kể cả Quản trị)."),
+    h(
+      "p",
+      { class: "maint-state" },
+      h("span", { class: "huy-hieu", "data-tong": status.on ? "cat" : "xam" }, icon(status.on ? "clock" : "check", 14), status.on ? "Đang bật" : "Đang tắt"),
+      status.on && status.endsAt && h("span", null, `Dự kiến hoàn tất lúc ${vnDateTimeText(status.endsAt)}`),
+    ),
+    errorBox,
+    body,
     h(
       "div",
-      { class: "maint-trai" },
-      h("h2", { id: "maintenance-heading" }, "Chế độ bảo trì"),
-      h("p", { class: "muted" }, "Khi bật, mọi tài khoản không có quyền Toàn quyền bị chặn ngay (kể cả đang mở Nền tảng, kể cả Quản trị)."),
-      h(
-        "p",
-        { class: "maint-state" },
-        h("span", { class: status.on ? "badge badge-draft" : "badge badge-cancelled" }, status.on ? "Đang bật" : "Đang tắt"),
-        status.on && status.endsAt && h("span", null, `Dự kiến hoàn tất lúc ${vnDateTimeText(status.endsAt)}`),
-      ),
-      errorBox,
-      body,
-      nd.form,
+      { class: "muc-con", id: "maint-nd-tom-tat", role: "group", "aria-labelledby": "maint-nd-tom-tat-h" },
+      h("h3", { id: "maint-nd-tom-tat-h" }, "Nội dung màn bảo trì"),
+      cap("Tiêu đề", nd.tieuDe || "—"),
+      cap("Lời nhắn chính", nd.loiNhan || "—"),
+      cap("Số điện thoại hỗ trợ", nd.sdt || "—"),
+      h("div", { class: "thanh-nut" }, suaNoiDung),
     ),
-    nd.xem,
   );
   maintenanceEl.hidden = false;
 }

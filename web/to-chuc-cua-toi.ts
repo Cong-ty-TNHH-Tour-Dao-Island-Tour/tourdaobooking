@@ -41,7 +41,7 @@ export async function initToChucCuaToi(staff: Staff, el: HTMLElement): Promise<v
   });
   replaceChildren(
     el,
-    h("h2", { id: "tc-cua-toi-heading" }, "Hồ sơ tổ chức"),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "tc-cua-toi-heading" }, "Hồ sơ tổ chức")),
     dsToChuc.length
       ? h("ul", null, ...dsToChuc.map((t) => t.loai === "MEMBER"
           ? h("li", { "data-thanh-vien-cua": t.partyId }, t.ten, " · Thành viên")
@@ -50,7 +50,7 @@ export async function initToChucCuaToi(staff: Staff, el: HTMLElement): Promise<v
     dsLoiMoi.length
       ? h("div", { id: "tc-loi-moi-cua-toi" }, h("h3", null, "Lời mời vào tổ chức"),
           h("ul", { class: "tc-lm-ds" }, ...dsLoiMoi.map((x) => {
-            const nut = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-nhan-loi-moi": x.id }, "Nhận") as HTMLButtonElement;
+            const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-nhan-loi-moi": x.id }, "Nhận") as HTMLButtonElement;
             nut.addEventListener("click", () => void nhan(nut, { loiMoiId: x.id }));
             return h("li", { class: "dong tc-dong" }, h("span", { class: "tc-dong-ten" }, x.toChuc.ten, " ", h("span", { class: "muted" }, `dùng được tới ${ngayDayDu(vnToday(new Date(x.hetHan)))}`)), nut);
           })))

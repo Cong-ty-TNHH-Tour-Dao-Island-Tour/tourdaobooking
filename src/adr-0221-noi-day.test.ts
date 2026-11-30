@@ -11,7 +11,7 @@ const tho = (tep: string): string => readFileSync(fileURLToPath(new URL(`../${te
 const doc = (tep: string): string => maskSource(tho(tep), { strings: false, comments: true });
 
 test("công tắc ở trang Tôi: khối riêng, chỉ dựng khi giữ ô settings.ops, đọc và ghi đúng route, chỉ hiện khi máy chủ trả doiDuoc", () => {
-  assert.match(tho("public/account.html"), /<section id="noi-don-cai-dat" class="card" aria-labelledby="noi-don-heading" hidden><\/section>/);
+  assert.match(tho("public/account.html"), /<section id="noi-don-cai-dat" class="muc-con" aria-labelledby="noi-don-heading" hidden><\/section>/);
   assert.match(doc("web/account.ts"), /if \(can\(staff, "settings\.ops"\)\) void ganCaiDatNoiDon\(byId\("noi-don-cai-dat"\)\);/);
   const ct = doc("web/noi-don-cai-dat.ts");
   assert.match(ct, /const URL = "\/api\/cai-dat\/noi-don-doi-tac";/);

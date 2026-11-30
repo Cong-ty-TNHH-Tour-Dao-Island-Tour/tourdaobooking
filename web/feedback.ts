@@ -2,6 +2,8 @@
 // thành viên nhóm (và Toàn quyền) có thẻ "Việc của nhóm" (lọc, nhận việc); Toàn quyền có thêm thẻ "Nhóm hỗ trợ". Luồng ở ho-tro-luong.ts, hộp gửi ở ho-tro-gui.ts.
 // Dữ liệu qua /api/feedback*. Chuỗi từ người dùng chỉ đi qua h()/textContent. Địa chỉ: /feedback (danh sách), ?id=<uuid> (luồng), ?new=1&from=<đường dẫn> (mở form).
 // Giao diện chỉ ẩn/hiện theo `teams` / `perms` máy chủ trả về; máy chủ (quyenPhieu) luôn kiểm lại.
+// Bố cục: khuôn Danh sách của khung gốc (ADR-0222, đợt E — bản nháp chờ chủ duyệt ảnh): nút chính «＋ Gửi yêu cầu» ở đầu trang mép phải, danh sách là một khối;
+// luồng đang mở là khối thứ hai bên phải ở máy tính, không mở luồng thì danh sách kín bề ngang (lớp is-mot-cot).
 import { can } from "../src/shared/permissions";
 import { cauTepLoi } from "../src/shared/tep-hien-thi";
 import { NHAN_TAB, NHAN_THE_HUONG_DAN, nhomHangDoi, tabHoTro, type TabHoTro } from "../src/shared/ve-ho-tro-hien-thi";
@@ -53,7 +55,7 @@ let queueTeam = hangDoiChon.find((x) => teams.mine.some((m) => m.teamId === x.id
 
 /** «Nhận việc»: nhận phiếu cho chính mình. 409 «Vừa có người nhận…» hiện ở dòng báo lỗi; thành công hay không đều gọi `after` để thấy trạng thái mới. */
 function nutNhanViec(t: Api.FeedbackTicketDto, nhan: string, after: () => void): HTMLButtonElement {
-  const b = h("button", { type: "button", class: "btn", "data-nhan-viec": t.id }, nhan);
+  const b = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-nhan-viec": t.id }, nhan);
   b.addEventListener("click", async () => {
     await act(() => api<Api.FeedbackDetailResponse>(`/api/feedback/${t.id}/claim`, { method: "POST" }), b);
     after();
@@ -104,7 +106,7 @@ function veThanhThe(): void {
   if (giuTieuDiem) byId(`ht-tab-${tab}`).focus();
   byId(`ht-tab-${tab}`).scrollIntoView({ block: "nearest", inline: "nearest" }); // 390px: thanh thẻ cuộn ngang — thẻ đang chọn không bị cắt
   byId("ht-hai-cot").setAttribute("aria-labelledby", `ht-tab-${tab}`);
-  byId("ht-gui").className = tab === "mine" ? "btn btn-primary" : "btn";
+  byId("ht-gui").dataset.cap = tab === "mine" ? "chinh" : "phu"; // như trước đợt E: chỉ thẻ «Yêu cầu của tôi» có nút nền đặc
 }
 
 async function napHuyHieu(): Promise<void> {
@@ -125,7 +127,7 @@ async function loadList(): Promise<void> {
   showError(errorEl, null);
   veThanhThe();
   const goc = byId("ht-danh-sach");
-  byId("ht-hai-cot").classList.toggle("is-mot-cot", tab === "teams");
+  byId("ht-hai-cot").classList.toggle("is-mot-cot", tab === "teams" || idDangMo === null); // không mở luồng: danh sách kín bề ngang
   if (tab === "teams") {
     dsDangDung = null;
     theDangDung = null;
@@ -185,13 +187,23 @@ function danhDauDangMo(id: string | null): void {
   for (const el of document.querySelectorAll<HTMLElement>(".ht-dong")) el.classList.toggle("is-dang-mo", id !== null && el.dataset.ticket === id);
 }
 
+// Điện thoại mở luồng = toàn màn: luật cũ `body.ht-luong-mo .ht-danh-sach { display: none }` thua luật hiện của khối (.khoi) trong phần khung (cùng độ nặng,
+// đứng sau), nên khối danh sách được ẩn bằng thuộc tính hidden khi cửa sổ hẹp hơn 900 (cùng mốc với luật cũ); đổi khổ thì tính lại.
+const HEP = window.matchMedia("(max-width: 899px)");
+function anDanhSachKhiHep(): void {
+  byId("ht-danh-sach").hidden = document.body.classList.contains("ht-luong-mo") && HEP.matches;
+}
+HEP.addEventListener("change", anDanhSachKhiHep);
+
 /** Hiện luồng của `id` (không đụng địa chỉ). Điện thoại: toàn màn và ẩn thanh tab. */
 function hienLuong(id: string, canhBao?: string | null): void {
   danhDauDangMo(id);
   document.body.classList.add("ht-luong-mo");
   datThanhTab(false);
+  anDanhSachKhiHep();
   const goc = byId("ht-luong");
   goc.hidden = false;
+  byId("ht-hai-cot").classList.toggle("is-mot-cot", tab === "teams");
   moLuong(goc, id, ngCanh, canhBao);
 }
 
@@ -203,7 +215,9 @@ function anLuong(): void {
   danhDauDangMo(null);
   document.body.classList.remove("ht-luong-mo");
   datThanhTab(true);
+  anDanhSachKhiHep();
   byId("ht-luong").hidden = true;
+  byId("ht-hai-cot").classList.add("is-mot-cot");
   replaceChildren(byId("ht-luong"));
 }
 

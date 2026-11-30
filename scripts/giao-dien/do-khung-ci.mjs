@@ -19,7 +19,7 @@ import { trangDoThieu } from "./cham-khung-goc.mjs";
 
 /**
  * Bảng màn của lượt kiểm: đường dẫn trang (không kèm ?id) → bộ quyền đăng nhập + loại mã bản ghi cần gắn (nếu trang cần).
- * `ma`: "don" = đơn đã xác nhận do Bán hàng lập; "nhap" = đơn nháp do Bán hàng lập; "xe" = xe do Quản trị thêm; "chuyen" = chuyến ngày mai của xe đó, tài xế là tài khoản Tài xế công ty thử. Khoá `khoa` trùng bảng màn của máy thử (docs/evidence/2026-11-21-khung-goc-thi-cong/bang-man.json).
+ * `ma`: "don" = đơn đã xác nhận do Bán hàng lập; "nhap" = đơn nháp do Bán hàng lập; "xe" = xe do Quản trị thêm; "chuyen" = chuyến ngày mai của xe đó, tài xế là tài khoản Tài xế công ty thử; "toChuc" = hồ sơ tổ chức (vai Công ty lữ hành) do Quản trị lập, người quản lý là tài khoản Đối tác thử. Khoá `khoa` trùng bảng màn của máy thử (docs/evidence/2026-11-21-khung-goc-thi-cong/bang-man.json).
  * `sauGieo`: màn đo ở lượt THỨ HAI, sau khi gieo dữ liệu riêng của nó (đơn đang chờ xác nhận) — để dữ liệu đó không lọt vào màn khác lúc đo (đơn chờ hiện cả ở Đơn hàng của
  * Bán hàng, làm phép đo chữ đậm của màn đó đổi theo dữ liệu, khung gốc đợt A 24/11/2026). Hai lượt gộp lại vẫn phải phủ mọi trang đã khai khuôn.
  */
@@ -84,6 +84,17 @@ export const BANG_CI = [
   { khoa: "ve-kho", trang: "/ve-kho", bo: "SUPER_ADMIN" },
   { khoa: "ve-doi-chieu", trang: "/ve-doi-chieu", bo: "SUPER_ADMIN" },
   { khoa: "ve-cai-dat", trang: "/ve-cai-dat", bo: "SUPER_ADMIN" },
+  // Đợt E (30/11/2026): Trợ giúp, Của tôi, Đối tác bên ngoài + Thiết lập (dời từ D3). Toàn quyền như D1, D2; Hồ sơ tổ chức đo bằng tài khoản Đối tác là người quản lý
+  // của tổ chức gieo (ma "toChuc"). Đăng ký đối tác là trang của người CHƯA đăng nhập nhưng bố cục không đổi theo đăng nhập — đo bằng Toàn quyền (lệnh đo cần một tài khoản).
+  // Giây ước cho chia mảnh ghi cùng lần ở thoi-gian-khung.json (bài học D2: thiếu giây ⇒ một mảnh dồn màn rồi treo).
+  { khoa: "account", trang: "/account", bo: "SUPER_ADMIN" },
+  { khoa: "to-chuc", trang: "/to-chuc", bo: "PARTNER", ma: "toChuc" },
+  { khoa: "dang-ky", trang: "/dang-ky", bo: "SUPER_ADMIN" },
+  { khoa: "feedback", trang: "/feedback", bo: "SUPER_ADMIN" },
+  { khoa: "huong-dan", trang: "/huong-dan", bo: "SUPER_ADMIN" },
+  { khoa: "help", trang: "/help", bo: "SUPER_ADMIN" },
+  { khoa: "quet-ve", trang: "/quet-ve", bo: "SUPER_ADMIN" },
+  { khoa: "thiet-lap", trang: "/thiet-lap", bo: "SUPER_ADMIN" },
 ];
 /** Bộ quyền chỉ dùng để GIEO (không có màn đo): Toàn quyền đánh cờ «cần xác nhận» cho một dịch vụ giả. */
 const BO_GIEO = ["SUPER_ADMIN"];
@@ -197,7 +208,7 @@ async function chay() {
 
     // ---- gieo thêm: một xe, một địa điểm (Quản trị) qua API thật
     const L = await import(pathToFileURL(join(process.cwd(), "tests", "e2e", "lib.mjs")).href);
-    const ma = { don: moi.id.donDaXacNhan[0] ?? null, nhap: moi.id.donNhap[0] ?? null, xe: null, chuyen: null };
+    const ma = { don: moi.id.donDaXacNhan[0] ?? null, nhap: moi.id.donNhap[0] ?? null, xe: null, chuyen: null, toChuc: null };
     if (moi.taiKhoan.ADMIN) {
       const ck = await L.session(moi.taiKhoan.ADMIN);
       const xe = await L.call(ck, "POST", "/api/van-chuyen/xe", { plateNumber: "79B-123.45", chassisNumber: "KHUNGDOCI0001", name: "Xe đo khung", passengerCapacity: 16 });
@@ -265,6 +276,22 @@ async function chay() {
         await thu("cấp riêng đối tác thử", await L.call(kt, "POST", `/api/pricing/ho-so/${dt}/muc-rieng`, { muc: cap["Đại lý vàng"], tuNgay: homNay }), [201]);
         await thu("hạn mức Trả sau đối tác thử", await L.call(tq, "POST", "/api/tra-sau/han-muc", { partyId: dt, hanMuc: 20_000_000, gioTra: 72, gioAnHan: 12, lyDo: "Đối tác đo khung, đặt đoàn đều" }), [201]);
       } else console.log("  ✗ gieo tiền — cấp riêng / hạn mức: thiếu hồ sơ đối tác thử hoặc cấp vàng");
+    }
+    // ---- gieo thêm: một hồ sơ tổ chức có NGƯỜI QUẢN LÝ là tài khoản Đối tác thử (khung gốc đợt E, 30/11/2026), để màn «Hồ sơ tổ chức» (/to-chuc, chỉ người quản lý
+    // có hiệu lực xem được) đo được khi có nội dung thay vì trạng thái 403. Cùng route văn phòng như kịch bản smoke docs/evidence/2026-11-16-dang-ky-to-chuc: Quản trị tạo
+    // hồ sơ tổ chức, gắn vai Công ty lữ hành (tổ chức phải mang vai đối tác mới giao người quản lý được), rồi giao người quản lý lần đầu. Gieo hỏng thì chỉ in lỗi:
+    // dòng `ma: "toChuc"` bị bỏ khỏi bảng màn và lệnh đo báo ĐO THIẾU (không bao giờ đạt giả).
+    if (moi.taiKhoan.ADMIN && moi.taiKhoan.PARTNER) {
+      try {
+        const ad = await L.session(moi.taiKhoan.ADMIN);
+        const nguoi = (await L.call(await L.session(moi.taiKhoan.PARTNER), "GET", "/api/auth/me")).body?.staff?.partyId ?? null;
+        const org = await L.call(ad, "POST", "/api/parties", { kind: "ORGANIZATION", displayName: "Khách sạn đo khung" });
+        const orgId = org.status === 201 ? org.body.party.id : null;
+        const vai = orgId ? await L.call(ad, "POST", `/api/parties/${orgId}/roles`, { roleTypeCode: "TRAVEL_AGENCY" }) : org;
+        const giao = vai.status === 201 && nguoi ? await L.call(ad, "POST", `/api/parties/${orgId}/to-chuc/nguoi-quan-ly`, { personPartyId: nguoi, lyDo: "GIAO_LAN_DAU", nguoiQuanLyHienTai: null }) : vai;
+        if (giao.status === 200) ma.toChuc = orgId;
+        else console.log(`  ✗ gieo tổ chức: ${nguoi ? `${giao.status} ${JSON.stringify(giao.body?.error ?? giao.body).slice(0, 300)}` : "không đọc được hồ sơ tài khoản Đối tác"}`);
+      } catch (e) { console.log(`  ✗ gieo tổ chức: ${String(e?.message ?? e).slice(0, 300)}`); }
     }
     // ---- gieo thêm (lượt hai): một đơn ĐANG CHỜ XÁC NHẬN (khung gốc đợt A), để màn «Đơn chờ xác nhận» được đo khi có danh sách, như người dùng thật thấy. Gieo hỏng thì trang
     // rỗng; lượt đó tính là KHÔNG CHẠY ĐƯỢC (mã 2) — không đo màn ở trạng thái rỗng rồi báo đạt (soát độc lập 24/11). Cùng cách kịch bản tests/e2e/gui-don.mjs:

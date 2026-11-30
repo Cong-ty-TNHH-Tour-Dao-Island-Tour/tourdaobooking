@@ -38,7 +38,7 @@ export async function ganCongTacDoiTac(el: HTMLElement, loai: keyof typeof DS): 
   if (!s.doiDuoc) return;
   const ve = (s: { bat: boolean }): void => {
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const thuoc = { class: "nut", "data-cap": s.bat ? undefined : "chinh", type: "button", id: `${c.khoa}-doi` };
+    const thuoc = { class: "nut", "data-cap": "phu", type: "button", id: `${c.khoa}-doi` };
     // Chữ nút viết thẳng (bài bảng tham chiếu đọc chữ nút ngay trong lời gọi `h("button", …)`).
     const nut = loai === "hanhKhach"
       ? h("button", thuoc, s.bat ? "Tắt đối tác không nhập danh sách hành khách" : "Bật đối tác không nhập danh sách hành khách")
@@ -56,7 +56,7 @@ export async function ganCongTacDoiTac(el: HTMLElement, loai: keyof typeof DS): 
         nut.disabled = false;
       }
     });
-    replaceChildren(el, h("h3", { id: `${c.khoa}-heading` }, c.ten), h("p", { id: `${c.khoa}-trang-thai` }, s.bat ? "Đang bật." : "Đang tắt."), h("p", { class: "muted" }, c.giaiThich), loi, nut);
+    replaceChildren(el, h("h3", { id: `${c.khoa}-heading` }, c.ten), h("p", { id: `${c.khoa}-trang-thai` }, s.bat ? "Đang bật." : "Đang tắt."), h("p", { class: "muted" }, c.giaiThich), loi, h("div", { class: "thanh-nut" }, nut));
   };
   ve(s);
   el.hidden = false;

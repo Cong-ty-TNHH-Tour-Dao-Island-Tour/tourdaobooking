@@ -16,7 +16,7 @@ export async function ganCaiDatChanChuaGio(el: HTMLElement): Promise<void> {
   if (!s.doiDuoc) return;
   const ve = (s: Api.ChanChuaGioSatNgayResponse): void => {
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const nut = h("button", { class: "nut", "data-cap": s.bat ? undefined : "chinh", type: "button", id: "chan-chua-gio-doi" }, s.bat ? "Tắt chặn chưa có giờ đón" : "Bật chặn chưa có giờ đón");
+    const nut = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "chan-chua-gio-doi" }, s.bat ? "Tắt chặn chưa có giờ đón" : "Bật chặn chưa có giờ đón");
     nut.addEventListener("click", async () => {
       loi.hidden = true;
       nut.disabled = true;
@@ -41,7 +41,7 @@ export async function ganCaiDatChanChuaGio(el: HTMLElement): Promise<void> {
           : "Đơn có lượt đón chưa có giờ được xác nhận dù đã sát ngày đón. Xe chưa xếp được cho tới khi văn phòng điền giờ đón.",
       ),
       loi,
-      nut,
+      h("div", { class: "thanh-nut" }, nut),
     );
   };
   ve(s);

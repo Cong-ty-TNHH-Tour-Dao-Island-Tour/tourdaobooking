@@ -1,68 +1,77 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Tôi — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
-<body data-rong="vua" data-title="Tôi">
+<body data-rong="vua" data-khung-goc="chi-tiet" data-title="Tôi">
 <header id="topbar"></header>
 <div id="strips"></div>
 <main>
   <h1>Tôi</h1>
   <div id="error" class="alert" role="alert" hidden></div>
   <div id="ok" class="alert ok" hidden>Đã đổi PIN. Các thiết bị khác đang đăng nhập bằng tài khoản này sẽ bị đăng xuất.</div>
-  <div class="account-layout">
-    <section id="me" class="card"></section>
+  <!-- Khuôn Chi tiết của khung gốc (ADR-0222, đợt E): vùng vẽ một cột, mỗi phần là một khối; nút nền đặc chỉ nằm trong khối (không có thanh việc của trang). -->
+  <div class="vung-ve">
+    <section id="me" class="khoi" aria-label="Tài khoản"></section>
     <!-- Việc của tôi (FIELD đang phụ trách — ADR-0014 điều 6/11): web/account.ts chỉ hiện cho tài khoản có quyền Thực hiện. -->
     <section id="myjobs" hidden></section>
     <!-- Hồ sơ của tôi (ADR-0124, lát H-3): web/ho-so-cua-toi.ts chỉ hiện cho tài khoản có hồ sơ và ô party.self.view (mọi tài khoản, kể cả Đối tác). -->
-    <section id="ho-so-cua-toi" class="card" aria-labelledby="hs-heading" hidden></section>
+    <section id="ho-so-cua-toi" class="khoi" aria-labelledby="hs-heading" hidden></section>
     <!-- Trả sau của tôi (ADR-0173 Đ3 mục 3): web/tra-sau-cua-toi.ts chỉ hiện cho tài khoản Đối tác đang bật Trả sau hoặc còn nợ. -->
-    <section id="tra-sau-cua-toi" class="card" aria-labelledby="ts-cua-toi-heading" hidden></section>
+    <section id="tra-sau-cua-toi" class="khoi" aria-labelledby="ts-cua-toi-heading" hidden></section>
     <!-- Hồ sơ tổ chức (ADR-0213 Đ6, Đ7.4): web/to-chuc-cua-toi.ts chỉ hiện cho tài khoản Đối tác — tổ chức mình quản lý / là thành viên, lời mời vào tổ chức và ô nhập mã (B2 Task 17). -->
-    <section id="to-chuc-cua-toi" class="card" aria-labelledby="tc-cua-toi-heading" hidden></section>
-    <section id="links" class="card list-card"></section>
-    <section id="thanh-duoi" class="card" aria-labelledby="thanh-duoi-heading" hidden></section>
+    <section id="to-chuc-cua-toi" class="khoi" aria-labelledby="tc-cua-toi-heading" hidden></section>
+    <section id="links" class="khoi" aria-label="Các trang"></section>
+    <section id="thanh-duoi" class="khoi" aria-labelledby="thanh-duoi-heading" hidden></section>
     <!-- Chế độ bảo trì: web/account.ts chỉ hiện cho tài khoản được phép bật/tắt (GET /api/maintenance trả canToggle). -->
-    <section id="maintenance" class="card" aria-labelledby="maintenance-heading" hidden></section>
+    <section id="maintenance" class="khoi" aria-labelledby="maintenance-heading" hidden></section>
     <!-- Nhóm «Cài đặt lập đơn» (ADR-0227, việc 7): gom các công tắc lập đơn của Toàn quyền; nhóm tự ẩn khi không thẻ con nào hiện (CSS `.nhom-cai-dat:not(:has(...))`). Thẻ con giữ nguyên id. -->
-    <div id="cai-dat-lap-don" class="nhom-cai-dat" role="group" aria-labelledby="cai-dat-lap-don-heading">
-    <h2 id="cai-dat-lap-don-heading">Cài đặt lập đơn</h2>
+    <div id="cai-dat-lap-don" class="khoi nhom-cai-dat" role="group" aria-labelledby="cai-dat-lap-don-heading" hidden>
+    <header class="khoi-dau"><h2 id="cai-dat-lap-don-heading">Cài đặt lập đơn</h2></header>
     <!-- Dịch vụ nhập tay (ADR-0061): web/nhap-tay-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/nhap-tay trả doiDuoc — ô settings.ops). -->
-    <section id="nhap-tay-cai-dat" class="card" aria-labelledby="nhap-tay-heading" hidden></section>
+    <section id="nhap-tay-cai-dat" class="muc-con" aria-labelledby="nhap-tay-heading" hidden></section>
     <!-- Ẩn thông tin khách khi đối tác đặt vé (ADR-0154 Đ2.1): web/an-khach-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/an-thong-tin-khach trả doiDuoc — ô settings.ops). -->
-    <section id="an-khach-cai-dat" class="card" aria-labelledby="an-khach-heading" hidden></section>
+    <section id="an-khach-cai-dat" class="muc-con" aria-labelledby="an-khach-heading" hidden></section>
     <!-- Đối tác không nhập danh sách hành khách (ADR-0228 Đ1): web/cong-tac-doi-tac-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/hanh-khach-doi-tac trả doiDuoc — ô settings.ops). -->
-    <section id="hanh-khach-dt-cai-dat" class="card" aria-labelledby="hanh-khach-dt-heading" hidden></section>
+    <section id="hanh-khach-dt-cai-dat" class="muc-con" aria-labelledby="hanh-khach-dt-heading" hidden></section>
     <!-- Đơn đối tác không cần đủ tên khách (ADR-0228 Đ2): web/cong-tac-doi-tac-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/mien-du-ten-doi-tac trả doiDuoc — ô settings.ops). -->
-    <section id="mien-du-ten-cai-dat" class="card" aria-labelledby="mien-du-ten-heading" hidden></section>
+    <section id="mien-du-ten-cai-dat" class="muc-con" aria-labelledby="mien-du-ten-heading" hidden></section>
     <!-- Bắt buộc giờ đón cho đơn đối tác (ADR-0193 mục 1): web/gio-don-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/bat-buoc-gio-don trả doiDuoc — ô settings.ops). -->
-    <section id="gio-don-cai-dat" class="card" aria-labelledby="gio-don-heading" hidden></section>
+    <section id="gio-don-cai-dat" class="muc-con" aria-labelledby="gio-don-heading" hidden></section>
     <!-- Đơn đối tác không cần giờ đón (ADR-0228 Đ3): web/cong-tac-doi-tac-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/khong-can-gio-don trả doiDuoc — ô settings.ops). -->
-    <section id="khong-can-gio-cai-dat" class="card" aria-labelledby="khong-can-gio-heading" hidden></section>
+    <section id="khong-can-gio-cai-dat" class="muc-con" aria-labelledby="khong-can-gio-heading" hidden></section>
     <!-- Hiện riêng phí đưa đón trên biên nhận khách lẻ (ADR-0218 Đ3.4): web/phi-don-bien-nhan-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/phi-don-bien-nhan trả doiDuoc — ô settings.ops). -->
-    <section id="phi-don-bien-nhan-cai-dat" class="card" aria-labelledby="phi-don-bien-nhan-heading" hidden></section>
+    <section id="phi-don-bien-nhan-cai-dat" class="muc-con" aria-labelledby="phi-don-bien-nhan-heading" hidden></section>
     <!-- Đối tác không nhập nơi đón (ADR-0221 Đ1): web/noi-don-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/noi-don-doi-tac trả doiDuoc — ô settings.ops). -->
-    <section id="noi-don-cai-dat" class="card" aria-labelledby="noi-don-heading" hidden></section>
+    <section id="noi-don-cai-dat" class="muc-con" aria-labelledby="noi-don-heading" hidden></section>
     <!-- Chặn đơn chưa có giờ đón khi sát ngày đón (ADR-0227 Đ1): web/chan-chua-gio-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/chan-chua-gio-sat-ngay trả doiDuoc — ô settings.ops). -->
-    <section id="chan-chua-gio-cai-dat" class="card" aria-labelledby="chan-chua-gio-heading" hidden></section>
+    <section id="chan-chua-gio-cai-dat" class="muc-con" aria-labelledby="chan-chua-gio-heading" hidden></section>
     <!-- Ô khách đặt cọc cho đối tác (ADR-0236 Đ2): web/o-dat-coc-cai-dat.ts chỉ hiện cho Toàn quyền (GET /api/cai-dat/o-dat-coc-doi-tac trả doiDuoc — ô settings.ops). -->
-    <section id="o-dat-coc-cai-dat" class="card" aria-labelledby="o-dat-coc-heading" hidden></section>
+    <section id="o-dat-coc-cai-dat" class="muc-con" aria-labelledby="o-dat-coc-heading" hidden></section>
     <!-- Ô bằng lái trên phiếu đăng ký (ADR-0236 Đ3): web/o-bang-lai-cai-dat.ts — chỉ đọc, khoá tới khi ADR-0212 Đ8 làm xong; chỉ Toàn quyền (ô settings.ops). -->
-    <section id="o-bang-lai-cai-dat" class="card" aria-labelledby="o-bang-lai-heading" hidden></section>
+    <section id="o-bang-lai-cai-dat" class="muc-con" aria-labelledby="o-bang-lai-heading" hidden></section>
     </div>
     <!-- Bảo mật đăng nhập (bảo mật hai lớp — ADR-0074 điều 5): web/account.ts hiện sau khi GET /api/account/mfa về; mọi tài khoản có phiên. -->
-    <section id="mfa" class="card" aria-labelledby="mfa-heading" hidden></section>
+    <section id="mfa" class="khoi" aria-labelledby="mfa-heading" hidden></section>
     <!-- Đăng nhập bằng Face ID (ADR-0016): web/account.ts chỉ hiện khi máy chủ bật (GET /api/auth/config → passkey). -->
-    <section id="passkeys" class="card" aria-labelledby="passkeys-heading" hidden></section>
+    <section id="passkeys" class="khoi" aria-labelledby="passkeys-heading" hidden></section>
     <!-- Thông báo màn hình khoá (ADR-0036): web/account.ts chỉ hiện khi máy chủ có khoá công khai VAPID (GET /api/account/thong-bao/may → khoa). -->
-    <section id="push" class="card" aria-labelledby="push-heading" hidden></section>
+    <section id="push" class="khoi" aria-labelledby="push-heading" hidden></section>
     <!-- Phiên đăng nhập của tôi (ADR-0075 điều 9): web/account.ts hiện sau khi GET /api/account/sessions về. -->
-    <section id="my-sessions" class="card" aria-labelledby="my-sessions-heading" hidden></section>
-    <form id="pin-form" class="card" autocomplete="off">
-      <h2>Đổi mã PIN</h2>
-      <label>PIN hiện tại<input id="current" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-      <label style="margin-top:12px">PIN mới (6 số)<input id="new" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-      <label style="margin-top:12px">Nhập lại PIN mới<input id="confirm" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-      <p class="muted">Không dùng PIN dễ đoán như 123456 hoặc 111111.</p>
-      <button class="btn btn-primary" type="submit">Đổi PIN</button>
-    </form>
+    <section id="my-sessions" class="khoi" aria-labelledby="my-sessions-heading" hidden></section>
+    <!-- Đổi mã PIN: khối chỉ đọc + nút «Đổi PIN» mở bảng trượt; web/account.ts dời NGUYÊN biểu mẫu #pin-form (giữ id ô, nút gửi và trình xử lý) vào bảng trượt khi mở, trả về chỗ cũ khi đóng. -->
+    <section id="pin-khoi" class="khoi" aria-labelledby="pin-heading">
+      <header class="khoi-dau"><h2 id="pin-heading">Mã PIN</h2></header>
+      <div class="khoi-viec"><button id="pin-mo" class="nut" data-cap="phu" type="button">Đổi PIN</button></div>
+      <p class="khoi-mo-ta">PIN 6 số dùng để đăng nhập. Đổi PIN thì các máy khác đang đăng nhập bằng tài khoản này sẽ bị đăng xuất.</p>
+      <div id="pin-cho" hidden>
+        <form id="pin-form" class="luoi" autocomplete="off">
+          <div class="truong"><label for="current">PIN hiện tại</label><input id="current" class="o" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+          <div class="truong"><label for="new">PIN mới (6 số)</label><input id="new" class="o" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+          <div class="truong"><label for="confirm">Nhập lại PIN mới</label><input id="confirm" class="o" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+          <p class="khoi-mo-ta">Không dùng PIN dễ đoán như 123456 hoặc 111111.</p>
+          <div id="pin-loi" class="alert" role="alert" hidden></div>
+          <div class="thanh-nut"><button class="nut" data-cap="phu" type="submit">Đổi PIN</button></div>
+        </form>
+      </div>
+    </section>
   </div>
 </main>
 <script type="module" src="/js/account.js"></script>

@@ -11,7 +11,7 @@ export function ganCaiDatOBangLai(el: HTMLElement): void {
     h("h3", { id: "o-bang-lai-heading" }, "Ô bằng lái trên phiếu đăng ký"),
     h("p", { id: "o-bang-lai-trang-thai" }, "Đang tắt."),
     h("p", { class: "muted", id: "o-bang-lai-ly-do" }, "Chưa bật được: phiếu đăng ký chưa có ô bằng lái và hạng. Ô này sẽ bật được khi phần đăng ký tài xế đối tác làm xong."),
-    h("button", { class: "nut", type: "button", id: "o-bang-lai-doi", disabled: true, "aria-describedby": "o-bang-lai-ly-do" }, "Bật ô bằng lái trên phiếu đăng ký"),
+    h("div", { class: "thanh-nut" }, h("button", { class: "nut", "data-cap": "phu", type: "button", id: "o-bang-lai-doi", disabled: true, "aria-describedby": "o-bang-lai-ly-do" }, "Bật ô bằng lái trên phiếu đăng ký")),
   );
   el.hidden = false;
 }

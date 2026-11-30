@@ -34,7 +34,7 @@ export async function initHoSoCuaToi(staff: Staff, khung: HTMLElement, baoLoi: (
   const co = new URLSearchParams(location.search).get("hoso") ?? "";
   replaceChildren(
     khung,
-    h("h2", { id: "hs-heading" }, "Hồ sơ của tôi"),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "hs-heading" }, "Hồ sơ của tôi")),
     Object.hasOwn(THONG_BAO, co) ? h("div", { class: "alert ok", role: "status" }, THONG_BAO[co]!) : null,
     ...khoiHoSo(d),
     ...khoiChinhSach(d, baoLoi),

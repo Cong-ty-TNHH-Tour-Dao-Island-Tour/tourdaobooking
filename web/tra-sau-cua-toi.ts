@@ -20,7 +20,7 @@ export async function initTraSauCuaToi(staff: Staff, el: HTMLElement): Promise<v
   const dong = dongTraSauCuaToi(r, laDoiTacTraSau(staff));
   replaceChildren(
     el,
-    h("h2", { id: "ts-cua-toi-heading" }, "Trả sau của tôi"),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "ts-cua-toi-heading" }, "Trả sau của tôi")),
     dong.dong1 !== null && h("p", null, dong.dong1),
     h("p", null, dong.dong2),
     r.don.length === 0

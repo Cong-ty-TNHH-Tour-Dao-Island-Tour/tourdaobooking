@@ -1,8 +1,10 @@
 // Trang mục lục «Thiết lập» (điện thoại, đợt 0 Task 5): mỗi dòng = một mục nhóm THIẾT LẬP mà bảng mục trả cho người này. Chỉ điều hướng, không gọi API riêng.
+// Khuôn Thiết lập của khung gốc (ADR-0222, đợt E): mỗi nhóm con một khối (`khoi` kiểu bảng, tên nhóm ở đầu khối), dòng bằng `dsDong`; các mục đứng phẳng liền nhau gom vào một khối không tên.
 import { khoiThietLap, moTrang, thanhBen } from "../src/shared/muc-giao-dien";
 import { homeRedirect } from "../src/shared/start-page";
 import { byId, h } from "./dom";
 import { icon, type IconName } from "./icons";
+import { dsDong, khoi } from "./khung";
 import { initShell, trinhBay } from "./shell";
 import { trangThaiToanTrang } from "./trang-thai-he-thong";
 
@@ -23,8 +25,16 @@ if (!moTrang("thietLap", staff)) {
     return a;
   };
   // Nhóm con hiện sẵn, có tiêu đề (đặc tả 2026-11-26-menu-thiet-lap-nhieu-tang, câu 2: chủ chọn «hiện sẵn»). Nhóm một mục và danh sách ≤ 5 mục hiện phẳng.
+  let phang: HTMLElement | null = null; // khối không tên đang gom các mục đứng phẳng liền nhau
+  let soNhom = 0;
   for (const k of khoiThietLap(muc)) {
-    if (!("muc" in k)) nav.append(dongMuc(k));
-    else nav.append(h("section", { class: "tl-nhom" }, h("h2", { class: "tl-nhom-ten" }, k.nhomGap.nhan), ...k.muc.map(dongMuc)));
+    if (!("muc" in k)) {
+      if (!phang) { phang = dsDong(null); nav.append(khoi({}, phang)); } // khối không đầu: vỏ thường (có đệm trên), khối kiểu bảng chỉ đệm dưới đầu khối
+      phang.append(dongMuc(k));
+    } else {
+      phang = null;
+      const idTieuDe = `tl-nhom-${++soNhom}`;
+      nav.append(khoi({ kieu: "bang", tieuDe: k.nhomGap.nhan, idTieuDe }, dsDong(null, ...k.muc.map(dongMuc))));
+    }
   }
 }

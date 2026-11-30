@@ -1,15 +1,19 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Hướng dẫn — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
-<body data-rong="vua" data-title="Hỗ trợ" data-back="/account">
+<body data-rong="hep" data-khung-goc="trang-doc" data-title="Hỗ trợ" data-back="/account">
 <header id="topbar"></header>
 <div id="strips"></div>
 <main data-ve-truoc-shell>
-  <div id="hd-dau">
-    <div class="ht-dau"><h1>Hỗ trợ</h1><span id="hd-gui-cho"></span></div>
+  <!-- Khuôn Trang đọc của khung gốc (ADR-0222; đợt E, bản nháp). Thẻ «Hướng dẫn» của màn Hỗ trợ: đầu trang (lối «Gửi yêu cầu» — nút phụ, mép phải, cùng chỗ với nút
+       ở thẻ «Yêu cầu của tôi»), thanh thẻ, rồi phần thân do web/huong-dan.ts vẽ: danh sách bài là các khối, một bài là MỘT khối với phần bài trong .bai.
+       #hd-dau và #hd-than không tham gia bố cục (con của chúng xếp như con của main). -->
+  <div id="hd-dau" class="vung-ve">
+    <h1>Hỗ trợ</h1>
+    <div class="dau-trang thanh-loc ht-dau"><span id="hd-gui-cho" class="day-phai"></span></div>
     <div id="hd-the" class="ht-tabs" role="tablist" aria-label="Hỗ trợ"></div>
   </div>
   <div id="error" class="alert" role="alert" hidden></div>
-  <div id="hd-than" class="hd-than" role="tabpanel" tabindex="-1">
+  <div id="hd-than" class="hd-than vung-ve" role="tabpanel" tabindex="-1">
     <span class="xuong" aria-label="Đang tải hướng dẫn"></span>
     <span class="xuong" data-khuon="so"></span>
     <span class="xuong"></span>

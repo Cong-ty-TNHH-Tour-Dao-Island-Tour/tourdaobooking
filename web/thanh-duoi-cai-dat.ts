@@ -2,6 +2,7 @@
 // không có thanh dưới). Ai thấy: ô me.favorites.write của bảng quyền và không đang «xem như vai trò khác»; danh sách chọn = `luaChonGhim` (CÙNG `ghimDuoc` với máy chủ).
 // Máy chủ kiểm lại khi ghi (PUT /api/account/thanh-duoi). Lưu xong tải lại trang để khung vẽ thanh dưới mới. Tách khỏi web/shell.ts để gói mọi trang không nặng thêm.
 import { ApiError, api, type Api } from "./api";
+import { moBangTruot } from "./bang-truot";
 import { h, replaceChildren } from "./dom";
 import { can, type PermissionHolder } from "../src/shared/permissions";
 import { GHIM_TOI_DA, ghimHieuLuc, luaChonGhim, thanhTab } from "../src/shared/muc-giao-dien";
@@ -41,13 +42,26 @@ export function ganNutThanhDuoi(el: HTMLElement, staff: PermissionHolder & { rea
   luu.addEventListener("click", () => void gui(luu, o.filter((x) => x.hop.checked).map((x) => x.hop.value)));
   const veMacDinh = daChon ? h("button", { class: "nut", "data-cap": "phu", type: "button", id: "thanh-duoi-mac-dinh" }, "Về mặc định") : null;
   veMacDinh?.addEventListener("click", () => void gui(veMacDinh, []));
+  // Khung gốc đợt E (trần một nút nền đặc mỗi màn): trên trang chỉ còn danh sách CHỈ ĐỌC các nút đang ghim + «Sửa»; ô chọn, «Lưu», «Về mặc định» (giữ nguyên id,
+  // trình xử lý và lời gọi PUT /api/account/thanh-duoi) mở trong bảng trượt. Lưu xong vẫn tải lại trang như cũ.
+  const nhanCua = new Map(luaChonGhim(staff).map((m) => [m.trang as string, m.nhan]));
+  const dangGhim = [...dangCo].map((k) => nhanCua.get(k)).filter((x): x is string => !!x);
+  const chon = h("div", { id: "thanh-duoi-chon", class: "thanh-duoi-chon" }, h("p", { class: "muted" }, `Chọn tối đa ${GHIM_TOI_DA} trang. Nút Tôi luôn có.`), ...o.map((x) => x.dong), loi);
+  const sua = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "thanh-duoi-sua" }, "Sửa");
+  sua.addEventListener("click", () => {
+    moBangTruot({ title: "Nút thanh dưới", body: [chon], foot: [luu, veMacDinh], opener: sua });
+  });
   replaceChildren(
     el,
-    h("h2", { id: "thanh-duoi-heading" }, "Nút thanh dưới"),
-    h("p", { class: "muted" }, `Chọn tối đa ${GHIM_TOI_DA} trang. Nút Tôi luôn có.`),
-    ...o.map((x) => x.dong),
-    loi,
-    h("div", { class: "td-nut" }, luu, veMacDinh),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "thanh-duoi-heading" }, "Nút thanh dưới")),
+    h("div", { class: "khoi-viec", "data-cho": "dau" }, sua),
+    h("p", { id: "thanh-duoi-dang-ghim" }, dangGhim.length ? `${daChon ? "Đang ghim" : "Đang dùng mặc định"}: ${dangGhim.join(", ")}, Tôi.` : "Chỉ có nút Tôi."),
+    h("p", { class: "khoi-mo-ta" }, `Chọn tối đa ${GHIM_TOI_DA} trang. Nút Tôi luôn có.`),
   );
-  el.hidden = false;
+  // Chỉ điện thoại (máy tính từ 900 không có thanh dưới). Luật CSS cũ `@media (min-width: 900px) { #thanh-duoi { display: none; } }` thua luật `display` của khối
+  // khung gốc, nên ẩn / hiện bằng thuộc tính `hidden` theo cùng mốc 900.
+  const mayTinh = matchMedia("(min-width: 900px)");
+  const theoKho = (): void => { el.hidden = mayTinh.matches; };
+  theoKho();
+  mayTinh.addEventListener("change", theoKho);
 }

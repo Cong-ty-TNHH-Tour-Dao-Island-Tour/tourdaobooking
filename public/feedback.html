@@ -1,17 +1,26 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Hỗ trợ — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
-<body data-rong="rong" data-title="Hỗ trợ" data-back="/account">
+<body data-rong="rong" data-khung-goc="danh-sach" data-title="Hỗ trợ" data-back="/account">
 <header id="topbar"></header>
 <div id="strips"></div>
 <main>
-  <div class="ht-dau"><h1>Hỗ trợ</h1><button id="ht-gui" class="btn btn-primary" type="button">＋ Gửi yêu cầu</button></div>
-  <p class="muted ht-gioi-thieu">Gửi báo lỗi, đề xuất hoặc câu hỏi tới đúng nhóm. Chúng tôi phản hồi ngay tại đây.</p>
+  <!-- Khuôn Danh sách của khung gốc (ADR-0222; đợt E, bản nháp). Thẻ «Yêu cầu của tôi» (và «Việc của nhóm», «Nhóm hỗ trợ») của màn Hỗ trợ: đầu trang (đoạn dẫn,
+       nút chính «＋ Gửi yêu cầu» mép phải), thanh thẻ, rồi MỘT khối danh sách (web/ho-tro-danh-sach.ts). Luồng một yêu cầu mở thành khối thứ hai bên phải ở máy
+       tính (cửa sổ từ 900), toàn màn ở điện thoại; khi không mở luồng thì danh sách kín bề ngang (lớp is-mot-cot, web/feedback.ts). -->
+  <h1>Hỗ trợ</h1>
+  <!-- Lớp bọc .ht-gioi-thieu (không có kiểu riêng ngoài luật ẩn) giữ để luật cũ «điện thoại mở luồng = toàn màn» (body.ht-luong-mo … display: none) vẫn ẩn được
+       đầu trang: luật hiện của .dau-trang trong phần khung đứng sau, cùng độ nặng. Khối danh sách thì web/feedback.ts tự ẩn (thuộc tính hidden) khi mở luồng ở điện thoại. -->
+  <div class="ht-gioi-thieu">
+    <div class="dau-trang thanh-loc">
+      <p class="doan-dan">Gửi báo lỗi, đề xuất hoặc câu hỏi tới đúng nhóm. Chúng tôi phản hồi ngay tại đây.</p>
+      <button id="ht-gui" class="nut day-phai" data-cap="chinh" type="button">＋ Gửi yêu cầu</button>
+    </div>
+  </div>
   <div id="error" class="alert" role="alert" hidden></div>
   <div id="ht-tabs" class="ht-tabs" role="tablist" aria-label="Hỗ trợ"></div>
-  <div id="ht-hai-cot" class="ht-hai-cot" role="tabpanel" tabindex="-1">
-    <section id="ht-danh-sach" class="card ht-danh-sach">
-    </section>
-    <section id="ht-luong" class="card ht-luong" hidden></section>
+  <div id="ht-hai-cot" class="ht-hai-cot is-mot-cot" role="tabpanel" tabindex="-1">
+    <section id="ht-danh-sach" class="khoi ht-danh-sach"></section>
+    <section id="ht-luong" class="khoi ht-luong" hidden></section>
   </div>
 </main>
 <script type="module" src="/js/feedback.js"></script>

@@ -1,6 +1,9 @@
 // Thẻ Hướng dẫn của Hỗ trợ (bản vẽ Hỗ trợ › Hướng dẫn 3/11/2026; đặc tả docs/superpowers/specs/2026-11-03-huong-dan-muc-rieng/DAC-TA.md). Địa chỉ: /huong-dan (danh sách),
 // ?bai=<id>[&doan=<khối>] (một bài), ?vai-tro=<mã quyền> (Quản trị xem bài của vai trò khác), ?the=1 (đừng tự chuyển sang «Yêu cầu của tôi»), ?from=<trang> (trang đi từ đâu, kèm vào yêu cầu).
 // Chữ nằm trong gói trang nên đọc và tìm được khi mất mạng; tìm chạy trên máy, chỉ trong bài người xem thấy. Giao diện chỉ ẩn/hiện: chữ hướng dẫn không nhạy cảm (luật 30/9).
+// Bố cục: khuôn Trang đọc của khung gốc (ADR-0222, đợt E — bản nháp chờ chủ duyệt ảnh). Danh sách: «Bắt đầu nhanh» và mỗi phần vai là một khối (web/khung.ts),
+// bài trong khối là danh sách dòng. Một bài: MỘT khối; phần bài (đoạn, danh sách, tiêu đề mục, bảng, khối «Nền tảng tự điền») nằm trong `.bai`, mục lục đứng cạnh
+// phần bài trong cùng khối (cửa sổ từ 900). Đợt E chỉ đổi bố cục: chữ bài, lời gọi máy chủ, ô tìm và lối gửi yêu cầu giữ nguyên.
 import { baiBatDau, danhSach, khucTo, moiBai, tachTuTim, timBai, trongDanhSach, vuaDoi, type BaiHien, type DanhSachHuongDan, type KetQuaBai, type NhomViec, type PhanVai } from "../src/shared/huong-dan-bai";
 import type { DoanChu, Khoi } from "../src/shared/huong-dan";
 import { can, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "../src/shared/permissions";
@@ -10,6 +13,7 @@ import { byId, h, replaceChildren, type Child } from "./dom";
 import { icon } from "./icons";
 import { APP_VERSION } from "./phien-ban";
 import { initShell } from "./shell";
+import { dsDong, khoi as khoiKhung, truong } from "./khung";
 
 const params = new URLSearchParams(location.search);
 const baiId = params.get("bai");
@@ -120,24 +124,24 @@ const hrefBai = (id: string): string => {
 };
 
 const dongBai = (b: BaiHien): HTMLElement => h("a", { class: "dong hd-dong", href: hrefBai(b.id), "data-bai": b.id },
-  h("span", { class: "hd-dong-chu" }, h("span", { class: "hd-dong-ten" }, b.tieuDe), b.phu && h("span", { class: "muted hd-dong-phu" }, b.phu)),
+  h("span", { class: "dong-chu" }, h("span", null, b.tieuDe), b.phu && h("span", { class: "o-phu" }, b.phu)),
   vuaDoi(b, APP_VERSION) && h("span", { class: "huy-hieu", "data-tong": "bien" }, icon("swap", 14), "Vừa đổi"),
   icon("next", 18));
 
-const nhomViec = (g: NhomViec): HTMLElement => h("div", { class: "hd-nhom-viec" }, h("h3", { class: "hd-nhom-ten" }, g.ten), h("div", { class: "the hd-the-ds" }, ...g.bai.map(dongBai)));
+/** Một nhóm việc: mục con của khối phần vai (tên nhóm, rồi danh sách dòng bài). */
+const nhomViec = (g: NhomViec): HTMLElement => h("div", { class: "muc-con" }, h("h3", null, g.ten), dsDong(null, ...g.bai.map(dongBai)));
 
 function batDauNhanh(p: PhanVai): HTMLElement {
   const buoc = p.batDauNhanh.khoi.find((k) => k.k === "dsSo");
   const muc = buoc && buoc.k === "dsSo" ? buoc.muc : [];
   const conNua = muc.length > 3 || p.batDauNhanh.khoi.length > 1;
-  return h("section", { class: "the hd-nhanh-the" },
-    h("h2", null, p.batDauNhanh.tieuDe),
-    h("p", { class: "muted" }, `Khoảng ${p.batDauNhanh.phut} phút · dành cho người mới vào`),
+  return khoiKhung({ tieuDe: p.batDauNhanh.tieuDe, idTieuDe: "hd-nhanh-ten", moTa: `Khoảng ${p.batDauNhanh.phut} phút · dành cho người mới vào` },
     h("ol", { class: "hd-buoc" }, ...muc.slice(0, 3).map((m) => h("li", null, h("div", null, ...chu(m))))),
-    conNua && h("a", { class: "nut", "data-cap": "loi", href: hrefBai(p.batDauNhanh.id) }, "Đọc hết phần này"));
+    conNua && h("div", { class: "hang" }, h("a", { class: "nut", "data-cap": "loi", href: hrefBai(p.batDauNhanh.id) }, "Đọc hết phần này")));
 }
 
-const phanVai = (p: PhanVai, tieuDe: string): HTMLElement => h("section", { class: "hd-phan" }, h("h2", { class: "hd-phan-ten" }, tieuDe), ...p.nhom.map(nhomViec));
+let soPhan = 0;
+const phanVai = (p: PhanVai, tieuDe: string): HTMLElement => khoiKhung({ tieuDe, idTieuDe: `hd-phan-${++soPhan}` }, ...p.nhom.map(nhomViec));
 
 const tenViec = (p: PhanVai): string => `Việc của ${p.tieuDe}`;
 
@@ -152,12 +156,13 @@ function ketQua(tim: string, d: DanhSachHuongDan): HTMLElement {
   }
   const soDoan = kq.reduce((a, r) => a + r.doan.length, 0);
   const thuoc = [...new Set(kq.map((r) => r.bai.thuoc))].join(" và ");
-  const moBai = (r: KetQuaBai): HTMLElement => h("section", { class: "the hd-the-ds hd-kq-bai" },
-    h("a", { class: "hd-kq-dau", href: hrefBai(r.bai.id) }, h("span", { class: "hd-dong-ten" }, ...chu([{ k: "chu", t: r.bai.tieuDe }], tu)), h("span", { class: "muted hd-dong-phu" }, [r.bai.thuoc, r.bai.phu].filter(Boolean).join(" · "))),
+  const moBai = (r: KetQuaBai): HTMLElement => khoiKhung({ thuoc: { class: "hd-kq-bai" } }, dsDong(null,
+    h("a", { class: "dong hd-dong", href: hrefBai(r.bai.id) },
+      h("span", { class: "dong-chu" }, h("span", { class: "hd-dong-ten" }, ...chu([{ k: "chu", t: r.bai.tieuDe }], tu)), h("span", { class: "o-phu" }, [r.bai.thuoc, r.bai.phu].filter(Boolean).join(" · "))), icon("next", 18)),
     ...r.doan.slice(0, 5).map((dk) => h("a", { class: "dong hd-dong", href: `${hrefBai(r.bai.id)}&doan=${dk.khoi}` },
-      h("span", { class: "hd-dong-chu" }, h("span", { class: "muted hd-dong-phu" }, dk.muc), h("span", null, ...chu(dk.doan, tu))), icon("next", 18))));
-  return h("div", { class: "hd-kq", "data-ket-qua": "co" },
-    h("p", { class: "muted", role: "status" }, `${soDoan} đoạn khớp trong ${kq.length} bài · bài của ${thuoc}`),
+      h("span", { class: "dong-chu" }, h("span", { class: "o-phu" }, dk.muc), h("span", null, ...chu(dk.doan, tu))), icon("next", 18)))));
+  return h("div", { class: "gop", "data-ket-qua": "co" },
+    h("p", { class: "doan-dan", role: "status" }, `${soDoan} đoạn khớp trong ${kq.length} bài · bài của ${thuoc}`),
     ...kq.slice(0, 20).map(moBai),
     camTrongDong("Không phải điều bạn cần?", { moTa: tim }));
 }
@@ -172,14 +177,14 @@ function veDanhSach(staff: Staff | null, perms: readonly PermissionCode[]): void
   const nhanTim = dangXem ? `Tìm trong bài của ${PERMISSION_LABEL[dangXem]}` : "Tìm cách làm";
   const oTim = h("input", { id: "hd-tim", class: "o", type: "search", placeholder: "Gõ việc cần làm hoặc tên nút", autocomplete: "off", enterkeyhint: "search" });
   const xoa = h("button", { type: "button", class: "nut hd-xoa-tim", "data-cap": "loi", hidden: true, id: "hd-xoa-tim" }, "Xoá chữ tìm");
-  const vung = h("div", { class: "hd-noi-dung-chinh" });
+  const vung = h("div", { class: "gop" });
 
   const veMacDinh = (): void => {
+    soPhan = 0;
     replaceChildren(vung,
       dau ? batDauNhanh(dau) : batDauNhanh(d.chung),
-      h("div", { class: "hd-hai-cot" },
-        ...d.vai.map((p) => phanVai(p, tenViec(p))),
-        phanVai(d.chung, "Phần chung")),
+      ...d.vai.map((p) => phanVai(p, tenViec(p))),
+      phanVai(d.chung, "Phần chung"),
       camTrongDong("Không thấy việc cần làm?", null));
   };
   let hen = 0;
@@ -192,18 +197,19 @@ function veDanhSach(staff: Staff | null, perms: readonly PermissionCode[]): void
   oTim.addEventListener("input", () => { window.clearTimeout(hen); hen = window.setTimeout(capNhat, 150); });
   xoa.addEventListener("click", () => { oTim.value = ""; capNhat(); oTim.focus(); });
 
-  const chonVai = duocXemVaiKhac ? h("label", { class: "hd-chon-vai" }, h("span", { class: "nhan" }, "Xem bài của vai trò"),
+  const chonVai = duocXemVaiKhac ? truong("Xem bài của vai trò",
     h("select", { id: "hd-vai", class: "o", onchange: (e: Event) => {
       const v = (e.target as HTMLSelectElement).value;
       location.assign(v ? `/huong-dan?the=1&vai-tro=${v}` : "/huong-dan?the=1");
     } }, h("option", { value: "" }, "Vai trò của bạn"), ...PERMISSION_CODES.map((q) => h("option", { value: q, selected: q === dangXem }, PERMISSION_LABEL[q])))) : null;
+  chonVai?.classList.add("hd-chon-vai");
   const daiVai = dangXem ? h("div", { class: "dai", "data-tong": "bien", role: "status" },
     h("span", { class: "hd-dai-chu" }, h("strong", null, `Đang xem bài của ${PERMISSION_LABEL[dangXem]}. `), `Người ${PERMISSION_LABEL[dangXem]} thấy đúng danh sách này. Mở một bài rồi gửi đường dẫn cho người mới để kèm.`),
     h("a", { class: "nut", "data-cap": "loi", href: "/huong-dan?the=1" }, "Về bài của tôi")) : null;
 
   replaceChildren(byId("hd-than"),
     chonVai, daiVai,
-    h("div", { class: "hd-tim" }, h("label", { class: "nhan", for: "hd-tim" }, nhanTim), oTim, xoa),
+    truong(nhanTim, oTim, { goiY: xoa }),
     vung);
   veMacDinh();
   if (window.matchMedia("(min-width: 900px)").matches && !chonVai) oTim.focus();
@@ -220,7 +226,7 @@ function khoiMayDien(b: BaiHien): HTMLElement | null {
   if (m.aiDung.length) hang("Ai dùng được", m.aiDung.join(" · "));
   if (m.gioiHan.length) hang("Giới hạn", h("ul", { class: "hd-ds" }, ...m.gioiHan.map((g) => h("li", null, g))));
   if (m.nut.length) hang("Nút trên màn", h("span", { class: "hd-nut-ds" }, ...m.nut.map((n) => h("span", { class: "hd-nut" }, n))));
-  return h("section", { id: "hd-may", class: "hd-may" },
+  return h("section", { id: "hd-may", class: "vung-phu hd-may" },
     h("div", { class: "hd-may-dau" }, icon("doc-check", 20), "Nền tảng tự điền — luôn đúng với bản đang chạy"),
     h("dl", { class: "hd-may-dl" }, ...dong),
     m.duong && h("a", { class: "nut", "data-cap": "phu", href: m.duong }, `Mở ${m.man}`, icon("next", 18)));
@@ -238,19 +244,23 @@ function veBai(b: BaiHien): void {
     may && h("a", { href: "#hd-may", "data-muc": "hd-may" }, "Nền tảng tự điền"),
     ...muc.map((m) => h("a", { href: `#d-${m.i}`, "data-muc": `d-${m.i}` }, m.ten)),
     h("a", { href: "#hd-vuong", "data-muc": "hd-vuong" }, "Vẫn vướng")) : null;
-  const bai = h("article", { class: "hd-bai" },
+  // MỘT khối cho cả bài: lối về, tên bài, ngày cập nhật, dải «vừa đổi»; rồi phần bài (.bai) và mục lục cạnh nhau; cuối khối là mục «Vẫn vướng».
+  const bai = khoiKhung({ the: "section", thuoc: { class: "hd-bai-khoi", "aria-labelledby": "hd-bai-ten" } },
     h("a", { class: "hd-ve", href: ve }, icon("back", 18), NHAN_THE_HUONG_DAN),
-    h("h1", { class: "hd-bai-ten" }, b.tieuDe),
+    h("h1", { class: "hd-bai-ten", id: "hd-bai-ten" }, b.tieuDe),
     b.capNhat && h("p", { class: "muted hd-cap-nhat" }, `Cập nhật theo bản ${b.capNhat.ban} · ngày ${ngayVn(b.capNhat.ngay)}`, doi && " ", doi && h("span", { class: "huy-hieu", "data-tong": "bien" }, icon("swap", 14), `Vừa đổi ở bản ${doi.ban}`)),
     doi && h("div", { class: "dai", "data-tong": "bien", role: "status" }, h("span", { class: "hd-dai-chu" }, h("strong", null, `Bài này vừa đổi ở bản ${doi.ban}. `), doi.cau), h("a", { class: "nut", "data-cap": "loi", href: "/help" }, "Xem nhật ký thay đổi")),
-    b.moDau && h("p", { class: "hd-mo-dau" }, b.moDau),
-    may,
-    ...b.khoi.map(khoi),
-    h("section", { id: "hd-vuong", class: "the hd-vuong" },
+    h("div", { class: "hd-bai-khung" },
+      h("article", { class: "bai" },
+        b.moDau && h("p", { class: "hd-mo-dau" }, b.moDau),
+        may,
+        ...b.khoi.map(khoi)),
+      toc),
+    h("div", { id: "hd-vuong", class: "muc-con hd-vuong" },
       h("h2", null, "Làm theo rồi vẫn không được?"),
       h("p", { class: "muted" }, `Gửi yêu cầu cho nhóm hỗ trợ. Tên bài «${b.tieuDe}» và bản ${APP_VERSION} được kèm sẵn, bạn chỉ cần kể điều đang gặp.`),
       h("div", { class: "hd-vuong-nut" }, theoMang(nutGui("chinh", "Gửi yêu cầu", { tieuDe: `Bài «${b.tieuDe}», bản ${APP_VERSION}` })), h("a", { class: "nut", "data-cap": "loi", href: ve }, icon("back", 18), "Về danh sách hướng dẫn"))));
-  replaceChildren(byId("hd-than"), h("div", { class: "hd-bai-khung" }, bai, toc));
+  replaceChildren(byId("hd-than"), bai);
 
   const doan = params.get("doan");
   if (doan) {

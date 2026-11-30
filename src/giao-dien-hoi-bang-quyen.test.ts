@@ -175,7 +175,7 @@ test("trang Tôi chỉ gọi ganCaiDatAnKhach sau can(staff, \"settings.ops\"), 
   assert.match(src, /if\s*\(\s*can\(\s*staff\s*,\s*"settings\.ops"\s*\)\s*\)\s*void\s+ganCaiDatAnKhach\(\s*byId\(\s*"an-khach-cai-dat"\s*\)\s*\)/, "lời gọi nằm ngay sau điều kiện can(staff, \"settings.ops\")");
   assert.match(src, /import\s*\{\s*ganCaiDatAnKhach\s*\}\s*from\s*"\.\/an-khach-cai-dat"/);
   const html = readFileSync(join(ROOT, "public", "account.html"), "utf8");
-  assert.match(html, /<section id="an-khach-cai-dat" class="card" aria-labelledby="an-khach-heading" hidden><\/section>/, "khối ẩn sẵn, đúng tên");
+  assert.match(html, /<section id="an-khach-cai-dat" class="muc-con" aria-labelledby="an-khach-heading" hidden><\/section>/, "khối ẩn sẵn, đúng tên");
   assert.ok(html.indexOf('id="nhap-tay-cai-dat"') < html.indexOf('id="an-khach-cai-dat"') && html.indexOf('id="an-khach-cai-dat"') < html.indexOf('id="mfa"'), "đứng ngay sau «Dịch vụ nhập tay»");
 });
 

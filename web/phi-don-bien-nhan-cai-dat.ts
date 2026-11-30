@@ -16,7 +16,7 @@ export async function ganCaiDatPhiDonBienNhan(el: HTMLElement): Promise<void> {
   if (!s.doiDuoc) return;
   const ve = (s: Api.PhiDonBienNhanResponse): void => {
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const nut = h("button", { class: "nut", "data-cap": s.hienRieng ? "phu" : "chinh", type: "button", id: "phi-don-bien-nhan-doi" }, s.hienRieng ? "Gộp phí đưa đón vào giá" : "Hiện riêng phí đưa đón");
+    const nut = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "phi-don-bien-nhan-doi" }, s.hienRieng ? "Gộp phí đưa đón vào giá" : "Hiện riêng phí đưa đón");
     nut.addEventListener("click", async () => {
       loi.hidden = true;
       nut.disabled = true;
@@ -35,7 +35,7 @@ export async function ganCaiDatPhiDonBienNhan(el: HTMLElement): Promise<void> {
       h("p", { id: "phi-don-bien-nhan-trang-thai" }, s.hienRieng ? "Đang hiện riêng: biên nhận khách lẻ có dòng «Phí đưa đón»." : "Đang gộp: phí đưa đón được cộng vào giá dịch vụ, biên nhận khách lẻ không in dòng «Phí đưa đón»."),
       h("p", { class: "muted" }, "Chỉ đổi cách in. Khách lẻ vẫn trả đủ phí, tổng tiền, tiền đã thu và còn lại không đổi. Áp cho mọi bản in sau khi đổi, kể cả đơn đã xác nhận."),
       loi,
-      nut,
+      h("div", { class: "thanh-nut" }, nut),
     );
   };
   ve(s);

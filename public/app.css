@@ -3900,13 +3900,13 @@ body[data-khung-goc] table.bang.hh-muc-cap thead th { white-space: normal; } /* 
 /* Ô tích mục «Nút thanh dưới» ở trang Tôi (ADR-0187 Đ2.3, web/thanh-duoi-cai-dat.ts; phần còn lại của mục ở cuối tệp). Đặt TRƯỚC «Thành phần chung v2» (phần đó chép sang bộ v2).
    Ô tích tự vẽ: chính ô là vùng chạm --tap-min × --tap-min (kịch bản Chrome đo phần tử input, không đo nhãn), hộp nhìn thấy cỡ --s5 ở giữa; lề âm cho hộp thẳng mép chữ.
    appearance: none làm luật `input {}` chung hiện ra nên trả hết đệm, viền, nền. Vòng focus dùng luật :focus-visible chung. Các màn khác dùng .o-tick không đổi. */
-#thanh-duoi label.check { padding: 0; }
-#thanh-duoi label.check > input.o-tick { -webkit-appearance: none; appearance: none; position: relative; flex: none; display: block; width: var(--tap-min); height: var(--tap-min); margin: 0 0 0 calc((var(--s5) - var(--tap-min)) / 2); padding: 0; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
-#thanh-duoi input.o-tick::before { content: ""; position: absolute; inset: calc((var(--tap-min) - var(--s5)) / 2); box-sizing: border-box; background: var(--c-surface); border: var(--bw-vc) solid var(--c-check-border); border-radius: var(--s1); }
-#thanh-duoi input.o-tick:checked::before { background: var(--c-primary); border-color: var(--c-primary); }
-#thanh-duoi input.o-tick:checked::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--s2); height: var(--s3); box-sizing: border-box; border: solid var(--c-on-dark); border-width: 0 var(--bw-vc) var(--bw-vc) 0; transform: translate(-50%, -60%) rotate(45deg); }
-#thanh-duoi input.o-tick:disabled { cursor: default; }
-#thanh-duoi input.o-tick:disabled::before { opacity: .45; }
+:is(#thanh-duoi, .thanh-duoi-chon) label.check { padding: 0; }
+:is(#thanh-duoi, .thanh-duoi-chon) label.check > input.o-tick { -webkit-appearance: none; appearance: none; position: relative; flex: none; display: block; width: var(--tap-min); height: var(--tap-min); margin: 0 0 0 calc((var(--s5) - var(--tap-min)) / 2); padding: 0; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+:is(#thanh-duoi, .thanh-duoi-chon) input.o-tick::before { content: ""; position: absolute; inset: calc((var(--tap-min) - var(--s5)) / 2); box-sizing: border-box; background: var(--c-surface); border: var(--bw-vc) solid var(--c-check-border); border-radius: var(--s1); }
+:is(#thanh-duoi, .thanh-duoi-chon) input.o-tick:checked::before { background: var(--c-primary); border-color: var(--c-primary); }
+:is(#thanh-duoi, .thanh-duoi-chon) input.o-tick:checked::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--s2); height: var(--s3); box-sizing: border-box; border: solid var(--c-on-dark); border-width: 0 var(--bw-vc) var(--bw-vc) 0; transform: translate(-50%, -60%) rotate(45deg); }
+:is(#thanh-duoi, .thanh-duoi-chon) input.o-tick:disabled { cursor: default; }
+:is(#thanh-duoi, .thanh-duoi-chon) input.o-tick:disabled::before { opacity: .45; }
 
 /* ---------- Thành phần chung v2 (đợt 0, đặc tả mục 8) ----------
    Một tên lớp gốc + biến thể bằng thuộc tính; chỉ token. Lớp cũ giữ nguyên. */
@@ -4285,7 +4285,7 @@ body.trang-chu #topbar button.bar-avatar { padding: 0; margin-right: 0; }
 .qv-ket-ct { margin: 0; font-size: var(--fs-step-5); }
 .qv-ket-nut { display: flex; flex-direction: column; gap: var(--s3); width: 100%; max-width: var(--w-narrow); margin-top: var(--s4); }
 /* Mục «Nút thanh dưới» ở trang Tôi (ADR-0187 Đ2.3, web/thanh-duoi-cai-dat.ts): chỉ điện thoại — máy tính không có thanh dưới nên ẩn ở ≥ 900. Chỉ token. */
-#thanh-duoi label.check { min-height: var(--h-control); }
+:is(#thanh-duoi, .thanh-duoi-chon) label.check { min-height: var(--h-control); }
 #thanh-duoi .td-nut { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 @media (min-width: 900px) { #thanh-duoi { display: none; } }
 
@@ -4715,6 +4715,15 @@ body[data-khung-goc="trang-doc"] .bai { font-size: var(--fs-ui); line-height: va
 body[data-khung-goc="trang-doc"] .bai > :is(p, ul, ol) { margin: 0 0 var(--s3); }
 body[data-khung-goc="trang-doc"] .bai > :is(h2, h3) { margin: var(--s5) 0 var(--s2); }
 body[data-khung-goc="trang-doc"] .bai > :first-child { margin-top: 0; }
+/* -- Đợt E (30/11/2026, BẢN NHÁP) — Nhật ký thay đổi: dòng mục có cột nhãn cố định (huy hiệu Mới / Đã sửa / Thay đổi), chữ thẳng một cột; Hướng dẫn: tên nút
+   trong khối «Nền tảng tự điền» được xuống dòng (360–380 thò ra khối); nút đầu trang đẩy mép phải. -- */
+body[data-khung-goc="trang-doc"] .ds-dong[data-cot-nhan] > .dong { display: grid; grid-template-columns: var(--kg-cot-ngan) minmax(0, 1fr); align-items: start; }
+body[data-khung-goc="trang-doc"] .hd-may .hd-nut { white-space: normal; }
+body[data-khung-goc] .dau-trang > .day-phai { margin-left: auto; }
+/* -- Đợt E (BẢN NHÁP) — trang Tôi: mục con trong khối «Cài đặt lập đơn»; dòng gập trong khối và liên kết xác minh đủ vùng chạm 44. -- */
+body[data-khung-goc] .muc-con > p { margin: 0; }
+body[data-khung-goc] .khoi summary { display: flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
+body[data-khung-goc] #ho-so-cua-toi a.dau-xm { min-height: var(--tap-min); }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 
 /* ---------- Tạo / Sửa đơn — ruột trang theo ngôn ngữ thị giác (ADR-0234 nguyên tắc 1: một dòng một thứ đậm; khối một con số nổi). Chỉ đổi ĐỘ ĐẬM, khoanh trong
