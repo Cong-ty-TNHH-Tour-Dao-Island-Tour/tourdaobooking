@@ -8,7 +8,7 @@ import { TEN_CHUA_PHAN_LOAI, cauHoiNgungBan, demKiemVe, locNhomKiemVe, moSanNhom
 import { ApiError, api, type Api } from "./api";
 import { taoNgungBanNgay } from "./ngung-ban-ngay";
 import { taoGiaMuaVu, type QuyenGiaMuaVu } from "./gia-mua-vu";
-import { hoiXacNhan, khaiNutThay, moBangTruot } from "./bang-truot";
+import { hoiXacNhan, moBangTruot } from "./bang-truot";
 import { nutViecKhac } from "./hoa-hong-menu";
 import { icon } from "./icons";
 import { h, replaceChildren } from "./dom";
@@ -22,7 +22,7 @@ const lyDo = (err: unknown): string => (err instanceof ApiError ? err.message : 
  * Nút «⋯» (việc khác) của một dòng ở màn Dịch vụ & giá (khung gốc, đợt D2): các việc ít dùng của dòng dồn vào một bảng trượt để dòng chỉ còn một nút chữ
  * (trần chữ đậm của khuôn Danh sách). `viec` là các nút đã gắn sẵn việc (nút ẩn hay `null` bị bỏ); không còn việc nào thì không có nút «⋯».
  * Bấm một việc: bảng đóng và trả tiêu điểm về nút «⋯» TRƯỚC (pha bắt sự kiện), rồi việc của nút mới chạy — vì `moBangTruot` / `hoiXacNhan` không mở khi còn một
- * bảng đang mở. Nút của tệp khác (Ngừng bán theo ngày, Giá mùa vụ, Trả sau theo dịch vụ) lấy chính nó làm nút mở, mà nút đó đã rời trang cùng bảng «⋯»: mỗi việc khai nút «⋯» nhận tiêu điểm thay (`khaiNutThay`).
+ * bảng đang mở. Nút của tệp khác (Ngừng bán theo ngày, Giá mùa vụ, Trả sau theo dịch vụ) lấy chính nó làm nút mở, mà nút đó đã rời trang cùng bảng «⋯»: `traTieuDiemVe` trả tiêu điểm về nút «⋯» khi bảng của việc đó đóng (làm ở đây, không ở bang-truot.ts — tệp đó nằm trong gói trang Đơn hàng có trần dung lượng).
  */
 export function nutViecDong(tenDong: string, viec: readonly (HTMLButtonElement | null | false | undefined)[]): HTMLButtonElement | null {
   const ds = viec.filter((b): b is HTMLButtonElement => !!b && !b.hidden);
@@ -36,8 +36,23 @@ export function nutViecDong(tenDong: string, viec: readonly (HTMLButtonElement |
     const bang = moBangTruot({ title: tenDong, body: [than], foot: [], opener: mo });
     if (bang) than.addEventListener("click", (e) => (e.target as Element).closest("button") && bang.close(), true);
   });
-  for (const b of ds) khaiNutThay(b, mo);
+  for (const b of ds) b.addEventListener("click", () => traTieuDiemVe(mo));
   return mo;
+}
+
+/** Sau khi một việc trong bảng «⋯» mở bảng trượt của nó (nút mở đã rời trang nên bảng đó không trả được tiêu điểm): chờ bảng ấy đóng hẳn rồi đưa tiêu điểm
+ *  về nút «⋯» của dòng, nếu tiêu điểm đang lạc (thân trang). Việc không mở bảng nào trong 10 giây thì thôi theo dõi. */
+function traTieuDiemVe(mo: HTMLElement): void {
+  let daMo = !!document.querySelector(".sheet-root");
+  const theo = new MutationObserver(() => {
+    const conBang = !!document.querySelector(".sheet-root");
+    if (conBang) { daMo = true; return; }
+    if (!daMo) return;
+    theo.disconnect();
+    if (mo.isConnected && (document.activeElement === document.body || document.activeElement === null)) mo.focus();
+  });
+  theo.observe(document.body, { childList: true });
+  setTimeout(() => { if (!daMo) theo.disconnect(); }, 10_000);
 }
 
 export interface KiemVe {
