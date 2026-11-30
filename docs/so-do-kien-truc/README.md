@@ -4,6 +4,7 @@
 > **Chuẩn trình bày:** mô hình C4 (mức 1 Bối cảnh → mức 2 Khối triển khai → mức 3 Thành phần) và khung arc42 rút gọn (bối cảnh, khối xây dựng, luồng chạy, triển khai, khía cạnh xuyên suốt, quyết định).
 > **Hiện trạng:** tài liệu này không ghi số bản và không tự kiểm production. Số bản của mã lấy từ mục đầu của `src/shared/changelog.ts`; bản đang chạy trên production lấy ở mục «TRẠNG THÁI TRIỂN KHAI» đầu `docs/HANDOFF-N1.md` và kiểm bằng `GET /api/auth/config`.
 > **Bản máy đọc:** [`kien-truc.json`](kien-truc.json) — mục đích, đối tượng dùng và giới hạn của từng phần máy chủ, kèm các khối ngoài. Bài `src/so-do-kien-truc.test.ts` ép tệp này khớp mã (đủ phần, đúng tiền tố bảng, đúng mã quyền, tệp trỏ tới có thật). Mối nối và tầng không chép vào đó: lấy ở `ALLOWED_EDGES`.
+> **Bản lời thường một trang** (cho người không làm kỹ thuật): [`docs/TOAN-CANH-2026-11-28.md`](../TOAN-CANH-2026-11-28.md) — hồ sơ có ngày, ảnh chụp 28/11/2026; khi lệch, tệp này và mã là bản đúng.
 > **Bản trực quan** (mở bằng trình duyệt): [`tong-the.html`](tong-the.html) — toàn hệ thống; [`van-chuyen.html`](van-chuyen.html) — phân hệ Vận chuyển. Cả hai là ảnh chụp theo bản 1.38 (30/9/2026), chưa vẽ lại; con số và trạng thái hiện hành lấy ở tệp này.
 
 ## Mục lục
