@@ -146,7 +146,7 @@ try {
   await p.ev("(document.querySelector('#add-khop label.check input').click(), true)");
   assert.equal(await p.ev("document.querySelector('#add-tao').disabled"), false, "C2. tick xong nút Tạo mở");
   await p.ev("(document.querySelector('#add-form').requestSubmit(), true)");
-  await p.waitFor("!document.querySelector('#secret').hidden && (!!document.querySelector('#secret td.pin') || !!document.querySelector('#secret .alert.warn'))", "C2. tạo xong, hiện PIN (hoặc câu chờ Quản trị cấp PIN — [trước D1] ADR-0191: tài khoản xem mọi khách do Nhân sự tạo không có PIN)", 8000);
+  await p.waitFor("!document.querySelector('#secret').hidden && (!!document.querySelector('#secret .pin') || !!document.querySelector('#secret .alert.warn'))", "C2. tạo xong, hiện PIN (hoặc câu chờ Quản trị cấp PIN — [trước D1] ADR-0191: tài khoản xem mọi khách do Nhân sự tạo không có PIN)", 8000);
   assert.deepEqual(p.consoleErrors, [], "C2. không lỗi JS");
   p.close();
   ok("C2. Nhân sự gõ SĐT của khách: chỉ câu 'đã có trong Danh bạ' (sau 409 vẫn đúng một lần), không tên, không danh sách, nút Tạo tắt; tick 'Vẫn tạo hồ sơ mới' → tạo được");
