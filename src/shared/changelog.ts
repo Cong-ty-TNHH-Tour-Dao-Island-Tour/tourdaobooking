@@ -22,9 +22,9 @@ export const CHANGELOG: readonly ReleaseNote[] = [
     version: "3.53",
     date: "2026-11-30",
     items: [
-      { kind: "sua", text: "Tạo đơn trên điện thoại: ô «Ngày đón» hiện đủ ngày; khi có cả ô giờ, hai ô xếp thành hai hàng." },
-      { kind: "sua", text: "Quản lý tài khoản trên điện thoại: mã PIN mới hiện đủ trong màn, không còn bị cắt ở mép phải." },
-      { kind: "sua", text: "Giá mùa vụ trên điện thoại: nhập sai thì bảng tự cuộn tới câu báo lỗi." },
+      { kind: "sua", text: "Tạo đơn, Sửa đưa đón: ô «Ngày đón» hiện đủ ngày; trên điện thoại, ô ngày và ô giờ xếp thành hai hàng." },
+      { kind: "doi", text: "Quản lý tài khoản: mã PIN mới hiện theo từng dòng Họ tên, Số điện thoại, PIN; trên điện thoại không còn bị cắt ở mép phải." },
+      { kind: "sua", text: "Giá mùa vụ: nhập sai thì bảng tự cuộn tới câu báo lỗi." },
     ],
   },
   {

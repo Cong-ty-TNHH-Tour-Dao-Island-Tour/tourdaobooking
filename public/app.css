@@ -3576,7 +3576,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .o-noi-khung.o-hien-goi-y > input::placeholder { color: var(--c-placeholder); opacity: 1; }
 .o-noi-khung.o-hien-goi-y > input:placeholder-shown:not(:focus) ~ .o-noi-chu { top: var(--s2); transform: none; font-size: var(--fs-step-2); font-weight: var(--fw-semibold); }
 .svc-than > label.o-noi { margin-top: var(--s3); } /* dòng «Ghi chú» gọn đứng ngay sau khối Đưa đón, thay chỗ khối «Thông tin chuyến» (cùng khoảng cách trên với `.trip`) */
-.dd-khac-ngay { align-self: start; justify-self: start; min-height: var(--h-field); padding: 0 var(--s2); } /* "Đón khác ngày" (đợt 1 #9): nằm cạnh ô giờ, ngang hàng với khung ô */
+.dd-khac-ngay { align-self: start; justify-self: start; min-height: var(--h-field); padding: 0 var(--s2); } /* "Đón khác ngày" (đợt 1 #9): cạnh ô giờ khi lưới .dd-luoi2 đủ chỗ hai cột, không thì xuống hàng riêng; ngang hàng với khung ô */
 /* «Chọn nhanh» nơi đưa đón (ADR-0118 Đ5): hàng nút điểm thường dùng dưới ô Nơi trả (chiều đi) / Nơi đón (chiều về); chỉ token. */
 .dd-nhanh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .dd-nhanh-nhan { font-size: var(--fs-label); color: var(--c-muted); }
