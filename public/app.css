@@ -4636,6 +4636,7 @@ body[data-khung-goc] .dai-so[data-o="dai"] { grid-template-columns: repeat(auto-
 body[data-khung-goc] .bang td[data-so] { white-space: nowrap; } /* tiền trong bảng viết đủ một dòng (không rớt «₫») */
 body[data-khung-goc] .khoi[data-kieu="bang"] > .thanh-loc { padding: 0 var(--kg-dem) var(--s3); }
 body[data-khung-goc] .cap > :last-child .nut { white-space: normal; text-align: left; } /* nút mở bảng đứng làm giá trị (ô «Cấp độ đại lý»): chữ dài xuống dòng trong nút, không thò ra khối */
+body[data-khung-goc="thiet-lap"] .khoi > .nut { white-space: normal; } /* nút công tắc đứng thẳng trong khối (trang «Cài đặt lập đơn»): chữ dài xuống dòng trong nút — «Bật đối tác không nhập danh sách hành khách» bị cắt ở 390, chấm 30/11 */
 body[data-khung-goc] .khoi-mo-ta + .muc-con { padding-top: var(--s2); }
 
 /* Huy hiệu và hộp cảnh báo thế hệ cũ (.chip, .vc-chip, .vc-alert) ở trang đã chuyển: chữ thường như .huy-hieu (ADR-0234 nguyên tắc 1 — trong một dòng chỉ một thứ đậm). Đợt B, 24/11/2026. */
