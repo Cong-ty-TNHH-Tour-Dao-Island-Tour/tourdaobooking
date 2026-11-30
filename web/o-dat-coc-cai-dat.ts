@@ -16,7 +16,7 @@ export async function ganCaiDatODatCoc(el: HTMLElement): Promise<void> {
   if (!s.doiDuoc) return;
   const ve = (s: Api.ODatCocDoiTacResponse): void => {
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const nut = h("button", { class: "nut", "data-cap": s.hien ? undefined : "chinh", type: "button", id: "o-dat-coc-doi" }, s.hien ? "Tắt ô khách đặt cọc cho đối tác" : "Bật ô khách đặt cọc cho đối tác");
+    const nut = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "o-dat-coc-doi" }, s.hien ? "Tắt ô khách đặt cọc cho đối tác" : "Bật ô khách đặt cọc cho đối tác");
     nut.addEventListener("click", async () => {
       loi.hidden = true;
       nut.disabled = true;
@@ -41,7 +41,7 @@ export async function ganCaiDatODatCoc(el: HTMLElement): Promise<void> {
           : "Đối tác không ghi được tiền cọc mới. Đơn nháp đã ghi trước đó vẫn giữ số và vẫn thành khoản thu khi xác nhận.",
       ),
       loi,
-      nut,
+      h("div", { class: "thanh-nut" }, nut),
     );
   };
   ve(s);

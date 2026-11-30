@@ -16,7 +16,7 @@ export async function ganCaiDatNoiDon(el: HTMLElement): Promise<void> {
   if (!s.doiDuoc) return;
   const ve = (s: Api.NoiDonDoiTacResponse): void => {
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
-    const nut = h("button", { class: "nut", "data-cap": s.bat ? undefined : "chinh", type: "button", id: "noi-don-doi" }, s.bat ? "Tắt đối tác không nhập nơi đón" : "Bật đối tác không nhập nơi đón");
+    const nut = h("button", { class: "nut", "data-cap": "phu", type: "button", id: "noi-don-doi" }, s.bat ? "Tắt đối tác không nhập nơi đón" : "Bật đối tác không nhập nơi đón");
     nut.addEventListener("click", async () => {
       loi.hidden = true;
       nut.disabled = true;
@@ -35,7 +35,7 @@ export async function ganCaiDatNoiDon(el: HTMLElement): Promise<void> {
       h("p", { id: "noi-don-trang-thai" }, s.bat ? "Đang bật." : "Đang tắt."),
       h("p", { class: "muted" }, "Khi bật, đối tác chọn «Đón» không phải điền nơi đón; văn phòng điền nơi đón lúc bấm «Còn vé, xác nhận đơn». Đơn chưa có nơi đón thì không xác nhận được."),
       loi,
-      nut,
+      h("div", { class: "thanh-nut" }, nut),
     );
   };
   ve(s);

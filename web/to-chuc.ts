@@ -8,6 +8,7 @@ import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan } from "./bang-truot";
 import { byId, h, replaceChildren } from "./dom";
 import { initShell, showError } from "./shell";
+import { trangThaiToanTrang } from "./trang-thai-he-thong";
 import { cauDangNo, cauDonNo, cauGio } from "../src/shared/han-muc-tra-sau-hien-thi";
 import { holdsPartner } from "../src/shared/permissions";
 import { dongTien } from "../src/shared/tra-sau";
@@ -56,7 +57,7 @@ function veThanhVien(t: Api.ToChucDto): void {
           if (!dongY) return;
           await lenh(nutChuyen, async () => { await api(`/api/to-chuc/${encodeURIComponent(id)}/yeu-cau-chuyen`, { method: "POST", body: { personPartyId: tv.partyId } }); return `Đã gửi yêu cầu chuyển quyền quản lý cho ${tv.ten}. Tour Đảo sẽ xử lý.`; });
         })());
-        const nutGo = h("button", { type: "button", class: "nut", "data-tong": "nguy-hiem", "data-go": tv.partyId }, "Gỡ thành viên") as HTMLButtonElement;
+        const nutGo = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-go": tv.partyId }, "Gỡ thành viên") as HTMLButtonElement;
         nutGo.addEventListener("click", () => void (async () => {
           const dongY = await hoiXacNhan({ tieuDe: "Gỡ thành viên", hauQua: `${tv.ten} sẽ không còn là thành viên của tổ chức và không đặt đơn thay mặt tổ chức được nữa.`, nhanNguyHiem: "Gỡ thành viên", nhanGiu: "Thôi", opener: nutGo });
           if (!dongY) return;
@@ -102,14 +103,14 @@ function veLoiMoi(t: Api.ToChucDto): void {
   })());
   const ds = t.loiMoi ?? [];
   replaceChildren(byId("tc-lm"),
-    h("label", { class: "dk-o" }, h("span", { class: "nhan" }, "Số điện thoại người được mời"), oSo),
-    h("p", { class: "muted", id: "tc-moi-goi-y" }, "Nền tảng tạo một mã dùng một lần, hạn 7 ngày. Bạn tự gửi mã cho người được mời; mã chỉ hiện một lần."),
-    nutTao,
+    h("div", { class: "truong" }, h("label", { for: "tc-moi-so" }, "Số điện thoại người được mời"), oSo,
+      h("div", { class: "truong-goi-y", id: "tc-moi-goi-y" }, "Nền tảng tạo một mã dùng một lần, hạn 7 ngày. Bạn tự gửi mã cho người được mời; mã chỉ hiện một lần.")),
+    h("div", { class: "thanh-nut" }, nutTao),
     h("h3", null, "Lời mời chưa dùng"),
     ds.length === 0
       ? h("p", { class: "muted", id: "tc-lm-rong" }, "Không có lời mời nào đang chờ.")
       : h("ul", { class: "tc-lm-ds" }, ...ds.map((lm) => {
-          const nutHuy = h("button", { type: "button", class: "nut", "data-tong": "nguy-hiem", "data-huy-loi-moi": lm.id }, "Huỷ lời mời") as HTMLButtonElement;
+          const nutHuy = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-huy-loi-moi": lm.id }, "Huỷ lời mời") as HTMLButtonElement;
           nutHuy.addEventListener("click", () => void (async () => {
             const dongY = await hoiXacNhan({ tieuDe: "Huỷ lời mời", hauQua: "Mã của lời mời này sẽ không dùng được nữa. Nếu người được mời đang chờ duyệt phiếu đăng ký, phiếu vẫn đi tiếp nhưng không vào tổ chức.", nhanNguyHiem: "Huỷ lời mời", nhanGiu: "Thôi", opener: nutHuy });
             if (!dongY) return;
@@ -137,7 +138,7 @@ function veCheDo(t: Api.ToChucDto): void {
   replaceChildren(byId("tc-cd"),
     h("fieldset", { class: "tc-che-do" }, h("legend", null, `Đang dùng: ${NHAN_CHE_DO_THANH_VIEN[hienTai]}`), ...chon.map((c) => c.nhan)),
     h("p", { class: "muted" }, "Soạn và gửi: thành viên bấm «Gửi người quản lý xác nhận», bạn nhận tin ở hộp thư rồi mở đơn để gửi lên Tour Đảo hoặc trả lại. Chỉ soạn: bạn tự mở nháp của thành viên. Đổi chế độ không đổi các nháp đang chờ."),
-    nutLuu);
+    h("div", { class: "thanh-nut" }, nutLuu));
 }
 
 /** «Nháp chờ» (ADR-0213 Đ8; Task 18 phần 1a): danh sách do máy chủ lọc theo chế độ — «Chỉ soạn»: mọi nháp của thành viên; «Soạn và gửi»: nháp đang gửi tới bạn. Mỗi dòng mở trang đơn. */
@@ -167,6 +168,8 @@ function veCongNo(r: Api.TraSauToChucDto | undefined): void {
       : h("ul", null, ...r.don.map((d) => h("li", { "data-trang-thai": d.trangThai }, h("a", { class: "ts-ma-don", href: `/order?id=${encodeURIComponent(d.orderId)}` }, d.maDon), ` · ${cauDonNo(d)}`))));
 }
 
+/** Lần nạp đầu đã xong chưa: trước đó, máy chủ từ chối (403) thì vẽ trạng thái toàn trang thay hộp lỗi đỏ (khung gốc đợt E); sau đó lỗi nạp lại vẫn hiện ở dải lỗi. */
+let daNap = false;
 async function nap(): Promise<boolean> {
   try {
     const [tc, cap, ts, nhapCho] = await Promise.all([
@@ -188,13 +191,20 @@ async function nap(): Promise<boolean> {
       h("p", { class: "muted" }, "Chỉ để xem. Cấp do Tour Đảo đặt."));
     veCongNo(ts?.toChuc.find((x) => x.partyId === id));
     khungEl.hidden = false;
+    daNap = true;
     return true;
   } catch (e) {
+    if (!daNap && e instanceof ApiError && e.status === 403) {
+      trangThaiToanTrang("403", { cau: "Chỉ người quản lý của tổ chức xem được màn này.", trangCha: VE_TOI });
+      return false;
+    }
     khungEl.hidden = true;
     hienLoi(e instanceof ApiError && e.status === 403 ? "Chỉ người quản lý của tổ chức xem được màn này." : lyDoLoi(e));
     return false;
   }
 }
 
-if (!holdsPartner(staff) || id === "") hienLoi("Màn này dành cho người quản lý của một tổ chức. Mở từ trang Tôi.");
+const VE_TOI = { nhan: "Tôi", href: "/account" };
+if (id === "") trangThaiToanTrang("thieu-ma", { doiTuong: "tổ chức", trangCha: VE_TOI });
+else if (!holdsPartner(staff)) trangThaiToanTrang("403", { cau: "Màn này dành cho người quản lý của một tổ chức. Mở từ trang Tôi.", trangCha: VE_TOI });
 else await nap();

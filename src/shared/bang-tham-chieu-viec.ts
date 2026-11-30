@@ -4061,6 +4061,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     maNhatKy: ["maintenance_changed"],
     noiDat: [
       { tep: "web/maint-noi-dung.ts", chu: "Lưu nội dung" },
+      { tep: "web/account.ts", chu: "Sửa" }, // khung gốc đợt E (30/11/2026): «Sửa» ở phần nội dung bảo trì chỉ đọc mở bảng trượt chứa biểu mẫu và «Lưu nội dung»
     ],
     trangThai: "cho-chon",
     nguonTen: "bản mẫu 2c (thư mục Bao Tri Mockup, 13/11/2026); chủ chưa chọn riêng tên nút",

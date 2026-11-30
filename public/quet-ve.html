@@ -1,42 +1,42 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Quét vé — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
-<body data-rong="hep" data-khuon="bieu-mau" data-title="Quét vé" data-back="/account">
+<body data-rong="hep" data-khung-goc="bieu-mau" data-khuon="bieu-mau" data-title="Quét vé" data-back="/account">
 <header id="topbar"></header>
 <div id="strips"></div>
 <main>
-  <!-- Quét vé Tour Đảo (ADR-0175 Đ3). Ô ve.quet.tinh hoặc ve.quet.xem. Đây là trang DUY NHẤT được mở camera (public/_headers, khối /quet-ve). web/quet-ve.ts dựng nội dung; mã vé chỉ ở bộ nhớ trang, không vào địa chỉ. -->
+  <!-- Quét vé Tour Đảo (ADR-0175 Đ3). Ô ve.quet.tinh hoặc ve.quet.xem. Đây là trang DUY NHẤT được mở camera (public/_headers, khối /quet-ve). web/quet-ve.ts dựng nội dung; mã vé chỉ ở bộ nhớ trang, không vào địa chỉ.
+       Khuôn Biểu mẫu của khung gốc (ADR-0222, đợt E; data-khuon="bieu-mau" là việc khác: trang không nhận dải nhắc bảo mật, web/dai.ts). Ba khối: Camera (khung ngắm là vùng tự do — sổ ngoại lệ
+       src/shared/khung-goc.ts), số sê-ri, lượt gần đây. Màn kết quả #qv-ket-qua phủ cả màn hình (position: fixed) nên đứng NGOÀI main: main của trang đã khai khuôn là vùng chứa, sẽ nhốt phần tử fixed trong nó. -->
   <h1>Quét vé</h1>
-  <p class="muted">Hướng camera vào mã trên vé của khách. Nếu camera không mở được, hãy chụp ảnh mã vé.</p>
+  <div class="dau-trang"><p class="doan-dan">Hướng camera vào mã trên vé của khách. Nếu camera không mở được, hãy chụp ảnh mã vé.</p></div>
   <div id="error" class="alert" role="alert" hidden></div>
-  <section id="qv-noi-dung" hidden>
-    <section class="card" aria-label="Camera">
-      <div class="qv-khung"><video id="qv-video" class="qv-video" playsinline muted></video></div>
-      <p id="qv-trang-thai" class="muted" role="status"></p>
+  <section id="qv-noi-dung" class="vung-ve" hidden>
+    <section class="khoi" aria-label="Camera">
+      <div class="vung-tu-do"><div class="qv-khung"><video id="qv-video" class="qv-video" playsinline muted></video></div></div>
+      <p id="qv-trang-thai" class="khoi-mo-ta" role="status"></p>
       <div id="qv-nhac" class="alert warn" aria-live="polite" hidden></div>
-      <div class="qv-nut">
+      <div class="thanh-nut">
         <button type="button" id="qv-bat" class="nut" data-cap="chinh" data-co="lon">Bật camera</button>
         <button type="button" id="qv-chup" class="nut" data-cap="phu" data-co="lon">Chụp ảnh mã vé</button>
         <input id="qv-anh" type="file" accept="image/*" capture="environment" class="qv-anh" tabindex="-1" aria-hidden="true">
       </div>
     </section>
-    <section class="card" aria-labelledby="qv-so-seri-tieu-de">
-      <h2 id="qv-so-seri-tieu-de">Vé không quét được?</h2>
-      <form id="qv-form-so-seri" class="qv-so-seri" novalidate>
-        <div class="lb-truong">
-          <label class="nhan" for="qv-so-seri">Số sê-ri in trên vé</label>
-          <input id="qv-so-seri" type="text" class="o" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="VE_ABCDEFGH" aria-describedby="qv-so-seri-loi">
-        </div>
-        <p id="qv-so-seri-loi" class="alert" role="alert" hidden></p>
-        <button type="submit" class="nut" data-cap="phu" data-co="lon">Tra số sê-ri</button>
-        <p class="muted">Số gõ tay phải được xác nhận lại trước khi cho khách đi, vì chưa quét mã trên vé.</p>
-      </form>
-    </section>
-    <section class="card" aria-labelledby="qv-gan-day-tieu-de">
-      <h2 id="qv-gan-day-tieu-de">Năm lượt quét gần nhất</h2>
+    <form id="qv-form-so-seri" class="khoi" novalidate aria-labelledby="qv-so-seri-tieu-de">
+      <header class="khoi-dau"><h2 id="qv-so-seri-tieu-de">Vé không quét được?</h2></header>
+      <div class="truong">
+        <label for="qv-so-seri">Số sê-ri in trên vé</label>
+        <input id="qv-so-seri" type="text" class="o" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="VE_ABCDEFGH" aria-describedby="qv-so-seri-loi qv-so-seri-goi-y">
+        <p id="qv-so-seri-loi" class="truong-loi" role="alert" hidden></p>
+        <div id="qv-so-seri-goi-y" class="truong-goi-y">Số gõ tay phải được xác nhận lại trước khi cho khách đi, vì chưa quét mã trên vé.</div>
+      </div>
+      <div class="thanh-nut"><button type="submit" class="nut" data-cap="phu" data-co="lon">Tra số sê-ri</button></div>
+    </form>
+    <section class="khoi" aria-labelledby="qv-gan-day-tieu-de">
+      <header class="khoi-dau"><h2 id="qv-gan-day-tieu-de">Năm lượt quét gần nhất</h2></header>
       <div id="qv-gan-day"></div>
     </section>
   </section>
-  <div id="qv-ket-qua" class="qv-ket-qua" role="alertdialog" aria-live="assertive" aria-modal="true" aria-label="Kết quả quét" hidden></div>
 </main>
+<div id="qv-ket-qua" class="qv-ket-qua" role="alertdialog" aria-live="assertive" aria-modal="true" aria-label="Kết quả quét" hidden></div>
 <script type="module" src="/js/quet-ve.js"></script>
 </body></html>

@@ -10,7 +10,6 @@
 //    lấy từ PHIÊN (`staff.fullName`, Task 1.6) — KHÔNG gọi `GET /api/dispatch/handlers`, và KHÔNG dùng tên phiên cho đơn ở hàng chờ (chưa ai phụ trách).
 // Bảng tin (`don-thay-doi`, `can-tai-lai`): tải lại CẢ hai khối — đây là cách hàng chờ tự cập nhật lặng lẽ khi người khác Nhận (chủ dự án chọn: không
 // thông báo nổi cho người không liên quan). Không dựng lại dưới tay người đang dùng: hoãn khi bảng sửa/huỷ đang mở hoặc đang Nhận, thử lại khi xong.
-import { APP_NAME } from "./phien-ban";
 import { handlerFailure, myJobActions, nhanChoNhan } from "../src/shared/handler-view";
 import { PAX_LABEL, type PaxCode } from "../src/shared/order-lines";
 import { LOI_409_KHONG_CU, banner, type Banner } from "../src/shared/order-errors";
@@ -381,14 +380,14 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
   const mineTile = h("a", { class: "hdv-tile hdv-tile-mine", href: "#cua-toi" }, h("span", null, "Đơn của tôi"), mineCount);
   const said = h("p", { class: "visually-hidden", role: "status" });
 
-  const poolHeading = h("h2", { id: "cho-nhan-h", tabindex: -1 }, "Đơn chờ nhận");
+  const poolHeading = h("h3", { id: "cho-nhan-h", tabindex: -1 }, "Đơn chờ nhận");
   const poolBanner = h("div", { class: "banner", role: "alert", hidden: true });
   const poolEmpty = h("p", { class: "hdv-empty", hidden: true }, "Không có đơn nào đang chờ nhận.");
   const poolError = h("p", { class: "hdv-empty", hidden: true }, "Chưa tải được đơn chờ nhận. Kiểm tra kết nối mạng rồi tải lại trang.");
-  const poolList = h("div", { class: "hdv-pool-list" });
+  const poolList = h("div", { class: "ds-dong hdv-pool-list" });
   const poolSec = h(
     "section",
-    { id: "cho-nhan", class: "hdv-sec", "aria-labelledby": "cho-nhan-h", hidden: !showPool },
+    { id: "cho-nhan", class: "muc-con hdv-sec", "aria-labelledby": "cho-nhan-h", hidden: !showPool },
     h("div", { class: "hdv-sec-head" }, poolHeading, h("p", { class: "hdv-sub" }, "Chưa có ai phụ trách · ngày đi gần nhất lên trước")),
     poolBanner,
     poolEmpty,
@@ -396,14 +395,14 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
     poolList,
   );
 
-  const mineHeading = h("h2", { id: "cua-toi-h", tabindex: -1 }, "Đơn của tôi");
+  const mineHeading = h("h3", { id: "cua-toi-h", tabindex: -1 }, "Đơn của tôi");
   const mineBanner = h("div", { class: "banner", role: "alert", hidden: true });
   const mineEmpty = h("p", { class: "hdv-empty", hidden: true }, "Bạn chưa được giao phụ trách đơn nào.");
   const mineError = h("p", { class: "hdv-empty", hidden: true }, "Chưa tải được đơn của bạn. Kiểm tra kết nối mạng rồi tải lại trang.");
-  const mineList = h("div", { class: "hdv-mine-list" });
+  const mineList = h("div", { class: "ds-dong hdv-mine-list" });
   const mineSec = h(
     "section",
-    { id: "cua-toi", class: "hdv-sec", "aria-labelledby": "cua-toi-h" },
+    { id: "cua-toi", class: "muc-con hdv-sec", "aria-labelledby": "cua-toi-h" },
     h("div", { class: "hdv-sec-head" }, mineHeading, h("p", { class: "hdv-sub" }, "Đơn bạn đang phụ trách")),
     mineBanner,
     mineEmpty,
@@ -411,17 +410,17 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
     mineList,
   );
 
-  el.classList.add("hdv");
+  // Khung gốc (ADR-0222, đợt E): #myjobs là MỘT khối của khuôn Chi tiết — đầu khối «Việc của tôi», mô tả là tên HDV (lấy từ phiên), hai phần con
+  // (chờ nhận / của tôi) là `.muc-con`, mỗi đơn là một dòng của `.ds-dong`. Bỏ dòng «<tên Nền tảng> · Việc của tôi» của bản thiết kế cũ (đã có thanh trên).
+  el.classList.add("khoi", "hdv"); // public/account.html đã khai sẵn; giữ để khối đúng khung dù chỗ gọi đổi
   replaceChildren(
     el,
-    h(
-      "div",
-      { class: "hdv-head" },
-      h("div", { class: "hdv-titles" }, h("div", { class: "hdv-eyebrow" }, `${APP_NAME} · Việc của tôi`), h("div", { class: "hdv-title" }, `HDV: ${staff.fullName}`)),
-      h("nav", { class: "hdv-nav", "aria-label": "Việc của tôi" }, poolTile, mineTile),
-    ),
+    h("header", { class: "khoi-dau" }, h("h2", { id: "myjobs-h" }, "Việc của tôi")),
+    h("p", { class: "khoi-mo-ta hdv-title" }, `HDV: ${staff.fullName}`),
+    h("nav", { class: "hdv-nav", "aria-label": "Việc của tôi" }, poolTile, mineTile),
     said,
-    h("div", { class: "hdv-cols" }, poolSec, mineSec),
+    poolSec,
+    mineSec,
   );
 
   let claiming = false;
@@ -438,12 +437,13 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
     return Number.isFinite(v) ? v + 50 : 350;
   };
   function poolCard(o: Api.PoolOrderDto, today: string): HTMLElement {
-    const btn = h("button", { type: "button", class: "btn btn-accent hdv-claim", disabled: claiming }, "Nhận");
+    // Cấp nút theo bảng động từ (src/shared/cap-nut.ts): «Nhận» là nút phụ — mỗi thẻ một nút, không nút nào nền đặc.
+    const btn = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "nhan", disabled: claiming }, "Nhận");
     claimButtons.add(btn);
     btn.addEventListener("click", () => void claim(o, btn));
     // ADR-0030 điều 3: đơn vừa được người phụ trách trước trả lại → «Chờ nhận · được trả lại» (cờ của máy chủ — không tên, không lý do).
     const card = h("article", { class: "hdv-card" }, cardTop(o.departDate, o.orderCode, today, { label: nhanChoNhan(o.traLai === true), className: "chip chip-warn hdv-chip" }), serviceRows(o.services), btn);
-    return h("div", { class: "hdv-collapse", "data-order-id": o.orderId }, h("div", { class: "hdv-collapse-inner" }, card));
+    return h("div", { class: "dong hdv-collapse", "data-order-id": o.orderId }, h("div", { class: "hdv-collapse-inner" }, card));
   }
   function renderPool(orders: Api.PoolOrderDto[]): void {
     poolCount.textContent = String(orders.length);
@@ -526,12 +526,12 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
     const canEdit = actions.editPax && a.services.some((s) => s.catalogCode !== null && s.editablePaxCodes.length > 0);
     const buttons: HTMLElement[] = [];
     if (canEdit) {
-      const b = h("button", { type: "button", class: "btn btn-primary hdv-act" }, "Sửa số khách");
+      const b = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "sua-so-khach" }, "Sửa số khách");
       b.addEventListener("click", () => openEditSheet(a, b, afterSheet, onSheetClosed));
       buttons.push(b);
     }
     if (refuse) {
-      const b = h("button", { type: "button", class: "btn hdv-act", "data-action": "tu-choi" }, "Từ chối đơn");
+      const b = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "tu-choi" }, "Từ chối đơn");
       b.addEventListener("click", () => {
         const mo = moHopTuChoi({
           orderId: a.orderId,
@@ -551,13 +551,13 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
     // Chủ dự án 2026-10-23 («duyệt, đổi thứ tự nút»): «Huỷ đơn» đứng CUỐI, sau «Xem đơn» — HDV muốn trả đơn thì gặp «Từ chối đơn» trước, khỏi bấm nhầm Huỷ.
     let huyDon: HTMLElement | null = null;
     if (actions.cancel) {
-      huyDon = h("button", { type: "button", class: "btn hdv-act hdv-act-cancel" }, "Huỷ đơn");
+      huyDon = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "huy-don" }, "Huỷ đơn");
       const b = huyDon;
       b.addEventListener("click", () => openCancelSheet(a, departDate, b, afterSheet, onSheetClosed));
     }
     return h(
       "article",
-      { class: "hdv-card", "data-order-id": a.orderId },
+      { class: "dong hdv-card", "data-order-id": a.orderId },
       cardTop(departDate, a.orderCode, today, { label: chip.label, className: CHIP_CLASS[chip.tone] }),
       h(
         "div",
@@ -581,7 +581,7 @@ export async function initViecCuaToi(el: HTMLElement, staff: Staff): Promise<voi
       a.status === "draft" ? h("p", { class: "hdv-note" }, "Đơn chưa xác nhận — chưa thể huỷ hay sửa số khách.") : null,
       // bản 1.39: "Xem đơn" mở trang đơn (hướng dẫn viên xem được đơn mình đang phụ trách — máy chủ quyết). Ghi tiền đã thu / bấm "Đã giao – đã thu đủ"
       // làm ở đó (mục Thanh toán — sổ tiền lượt 1).
-      h("div", { class: "hdv-actions" }, ...buttons, h("a", { class: "btn hdv-act hdv-xem", href: `/order?id=${encodeURIComponent(a.orderId)}` }, "Xem đơn"), huyDon),
+      h("div", { class: "thanh-nut hdv-actions" }, ...buttons, h("a", { class: "nut hdv-xem", "data-cap": "phu", href: `/order?id=${encodeURIComponent(a.orderId)}` }, "Xem đơn"), huyDon),
     );
   }
   async function loadMine(): Promise<boolean> {

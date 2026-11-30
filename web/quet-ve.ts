@@ -49,13 +49,16 @@ if (!can(staff, "ve.quet.tinh") && !can(staff, "ve.quet.xem")) {
   const baoTrangThai = (chu: string): void => { trangThaiEl.textContent = chu; };
 
   function veGanDay(): void {
+    // Khuôn Biểu mẫu (khung gốc, đợt E): lượt quét là các dòng của `ds-dong` (chữ bên trái, «Bỏ lượt quét» bên phải hoặc xuống dưới khi chật).
+    ganDayEl.classList.toggle("ds-dong", ganDay.length > 0);
     if (ganDay.length === 0) { replaceChildren(ganDayEl, h("p", { class: "muted" }, "Chưa quét vé nào trong lần mở trang này.")); return; }
     replaceChildren(ganDayEl, ...ganDay.map((l) => {
       const trongHan = !l.daBo && Date.now() - l.luc <= PHUT_TU_BO * 60_000;
       const gio = new Date(l.luc).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
-      const dong = h("div", { class: "qv-luot", "data-mau": l.mau },
-        h("p", { class: "qv-luot-chu" }, h("strong", null, `${CHU_LON[l.mau].dau} ${CHU_LON[l.mau].chu}`), ` · ${gio} · ${l.dichVu}${l.soVe}`, l.daBo ? " · đã bỏ" : ""),
-        h("p", { class: "muted" }, l.cau));
+      const dong = h("div", { class: "dong qv-luot", "data-mau": l.mau },
+        h("div", { class: "dong-chu" },
+          h("p", { class: "qv-luot-chu" }, h("strong", null, `${CHU_LON[l.mau].dau} ${CHU_LON[l.mau].chu}`), ` · ${gio} · ${l.dichVu}${l.soVe}`, l.daBo ? " · đã bỏ" : ""),
+          h("p", { class: "muted" }, l.cau)));
       if (trongHan) dong.append(khungBo(l));
       return dong;
     }));

@@ -2,7 +2,7 @@
 export interface DauVanBai { readonly neo: string; readonly chu: string; readonly ban: string; readonly ngay: string }
 export const DAU_VAN: Readonly<Record<string, DauVanBai>> = {
   "kho-ve": {"neo":"8081181b8ad6b5d7","chu":"a0baf9dac1815d05","ban":"3.53","ngay":"2026-11-30"},
-  "quet-ve": {"neo":"4f35180cc3cd9424","chu":"a44eef5edc87a346","ban":"3.41","ngay":"2026-11-23"},
+  "quet-ve": {"neo":"005472c6ff7776c7","chu":"a44eef5edc87a346","ban":"3.56","ngay":"2026-11-30"},
   "doi-chieu-ve": {"neo":"c036fa1f50697af6","chu":"80947f92445b6340","ban":"3.53","ngay":"2026-11-30"},
   "cai-dat-ve": {"neo":"6b10e333080611e0","chu":"93fdf8fe442c5d94","ban":"3.53","ngay":"2026-11-30"},
   "dich-vu-can-kiem-ve": {"neo":"54e26deafe08382e","chu":"b41fe0afa23fe41f","ban":"3.55","ngay":"2026-11-30"},

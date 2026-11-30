@@ -115,7 +115,8 @@ test("trang đọc / biểu mẫu / đăng nhập vẫn có trần hẹp riêng,
   assert.match(doc("public/order-form.html"), /<body[^>]*\sdata-rong="vua"/); // Lập đơn: mức «vừa» của lưới (đợt A khung gốc)
   assert.match(css, /main\.gd \{ max-width: var\(--w-main-hep\); \}/); // Giao diện
   assert.match(css, /\.narrow \{ max-width: var\(--w-narrow\); \}/); // thẻ hẹp (trang Tôi…)
-  assert.match(css, /#me, #links, #maintenance[^{]*\{ max-width: var\(--w-narrow\); \}/);
+  // Trang Tôi: từ khung gốc đợt E (30/11/2026) bề rộng do khuôn Chi tiết đặt (data-rong="vua"), luật cũ «#me, #links… max-width: --w-narrow» đã gỡ (làm khối lệch mép).
+  assert.match(doc("public/account.html"), /<body[^>]*\sdata-rong="vua"[^>]*\sdata-khung-goc="chi-tiet"|<body[^>]*\sdata-khung-goc="chi-tiet"[^>]*\sdata-rong="vua"/);
   assert.match(css, /body\.login-page main\.login \{[^}]*max-width: none;/); // đăng nhập có khuôn riêng, không dùng khung main
   assert.match(css, /--w-main-hep: 1280px;/);
 });

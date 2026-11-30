@@ -3,6 +3,7 @@
 // Không khung chung. Mọi lời gọi đi qua `api()` (web/api.ts) bọc trong `goiDk()` (đổi lỗi sang `Loi`); 401 của người đăng ký mang mã riêng nên không bị đưa về /login.
 // Cổng là cookie đăng ký (HttpOnly, máy chủ tự kiểm); trang không giữ dữ liệu khai ở đâu ngoài các ô đang mở (không localStorage). Ảnh thu nhỏ trên máy trước khi gửi (bỏ toạ độ chụp);
 // HEIC trình duyệt không mở được và PDF gửi nguyên (ADR-0208 Đ9). Trang KHÔNG xem lại được ảnh đã gửi (Đ3) — chỉ «Đã gửi» / «Chưa tải xong» theo ô. Chỉ dựng DOM bằng h().
+// Khuôn Biểu mẫu của khung gốc (ADR-0222, đợt E): mỗi phần của bước là một `khoi()`, ô bằng `truong()`; nút chính của bước đi vào thanh nút cuối biểu mẫu qua `datNutTrang()`.
 import type { PhieuDangKyDto } from "../src/shared/contracts";
 import { nhanLoaiTep } from "../src/shared/tep-dinh-kem";
 import { maBase64 } from "../src/shared/tep-hien-thi";
@@ -11,6 +12,7 @@ import { CAU_DONG_DANG_KY, CHU_DANG_KY, O_TEP_CUA_KHU, TIEU_DE_KHU_TO_CHUC, anhT
 import { CAU_TEP_WORD, O_TEP, giongTepWord, nhanOTep, oTheoVai, phanCuaO, type DongOTep } from "../src/shared/dang-ky-o-tep";
 import { ApiError, api } from "./api";
 import { byId, h, replaceChildren } from "./dom";
+import { khoi, luoi, thanhNut, truong } from "./khung";
 import { ACCEPT_ANH_PDF, thuNhoAnh } from "./thu-nho-anh";
 
 type CauHinh = {
@@ -102,7 +104,7 @@ function khungTurnstile(): { el: HTMLElement; token: () => string | null; datLai
 
 // ---- Ô nhập dùng chung ----
 function o(nhan: string, input: HTMLInputElement | HTMLSelectElement, goiY?: string): HTMLElement {
-  return h("label", { class: "dk-o" }, h("span", { class: "nhan" }, nhan), input, goiY ? h("span", { class: "muted dk-goi-y" }, goiY) : null);
+  return truong(nhan, input, goiY ? { goiY } : {});
 }
 const oGo = (id: string, type: string, extra: Record<string, unknown> = {}) => h("input", { id, type, class: "o", ...extra }) as HTMLInputElement;
 /** Gắn việc bấm cho một nút đã dựng (chữ nút viết thẳng ở chỗ dựng để bảng tham chiếu đối chiếu được). */
@@ -122,6 +124,33 @@ async function bamNutDk(n: HTMLButtonElement, viec: () => Promise<void>): Promis
     n.disabled = false;
   }
 }
+
+// ---- Thanh nút cuối biểu mẫu (khuôn Biểu mẫu): tệp kiểu quyết thanh nào hiện (#thanh-nut từ 560, #thanh-day hẹp hơn); các nút của bước đi theo thanh đang hiện ----
+const thanhNutEl = byId("thanh-nut");
+const thanhDayEl = byId("thanh-day");
+let nutTrang: HTMLElement[] = [];
+function datChoNutTrang(): void {
+  const dau = nutTrang[0];
+  if (!dau) return;
+  const hep = thanhDayEl.getClientRects().length > 0;
+  thanhDayEl.classList.toggle("dang-an", !hep);
+  const dich = hep ? thanhDayEl : thanhNutEl;
+  if (dau.parentElement === dich) return;
+  const tieuDiem = nutTrang.find((n) => n === document.activeElement);
+  dau.classList.toggle("day-phai", !hep); // cụm nút dồn sang phải: nút chính ở mép phải, nút lối (Quay lại) cạnh trái nó
+  dich.append(...nutTrang);
+  tieuDiem?.focus();
+}
+/** Đặt nút của bước đang mở vào thanh nút của trang (nút chính sau cùng). Không truyền nút ⇒ ẩn cả hai thanh (thanh dính đáy rỗng là một dải trắng). */
+function datNutTrang(...ds: HTMLElement[]): void {
+  nutTrang = ds;
+  replaceChildren(thanhNutEl);
+  replaceChildren(thanhDayEl);
+  thanhNutEl.hidden = ds.length === 0;
+  thanhDayEl.hidden = ds.length === 0;
+  datChoNutTrang();
+}
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(datChoNutTrang).observe(thanhDayEl);
 
 // ---- Bước 1: email ----
 function buocEmail(loiTruoc: string | null = null): void {
@@ -145,10 +174,9 @@ function buocEmail(loiTruoc: string | null = null): void {
   }));
   replaceChildren(goc,
     dong ? h("div", { class: "alert warn", id: "dk-dong", role: "status" }, h("p", null, CAU_DONG_DANG_KY), h("p", null, CHU_DANG_KY.dongVaoLai)) : null,
-    h("section", { class: "the dk-buoc" },
-      h("h2", null, dong ? CHU_DANG_KY.tieuDeVaoLai : CHU_DANG_KY.tieuDeEmail),
-      h("p", { class: "muted" }, CHU_DANG_KY.giaiThichEmail),
-      o("Email", email), ts.el, gui));
+    khoi({ tieuDe: dong ? CHU_DANG_KY.tieuDeVaoLai : CHU_DANG_KY.tieuDeEmail, idTieuDe: "dk-ten-email", moTa: CHU_DANG_KY.giaiThichEmail },
+      o("Email", email), ts.el));
+  datNutTrang(gui);
 }
 
 // ---- Bước 2: mã ----
@@ -160,9 +188,8 @@ function buocMa(): void {
     hienBao(null);
     await taiPhieu();
   }));
-  replaceChildren(goc, h("section", { class: "the dk-buoc" },
-    h("h2", null, CHU_DANG_KY.tieuDeMa), h("p", { class: "muted" }, `Mã đã gửi tới ${emailDaNhap}.`),
-    o("Mã 6 số", ma), h("div", { class: "dk-hang-nut" }, xn, nut(h("button", B("loi"), "Quay lại") as HTMLButtonElement, () => buocEmail()))));
+  replaceChildren(goc, khoi({ tieuDe: CHU_DANG_KY.tieuDeMa, idTieuDe: "dk-ten-ma", moTa: `Mã đã gửi tới ${emailDaNhap}.` }, o("Mã 6 số", ma)));
+  datNutTrang(nut(h("button", B("loi"), "Quay lại") as HTMLButtonElement, () => buocEmail()), xn);
 }
 
 // ---- Phiếu ----
@@ -173,7 +200,7 @@ async function taiPhieu(): Promise<void> {
 const ngayGio = (iso: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
 function dauPhieu(p: PhieuDangKyDto): HTMLElement {
-  return h("section", { class: "the dk-tom-tat", id: "dk-trang-thai" },
+  return khoi({ thuoc: { class: "dk-tom-tat", id: "dk-trang-thai" } },
     h("p", null, h("span", { class: "muted" }, "Mã phiếu: "), h("strong", null, p.maPhieu)),
     h("p", null, h("span", { class: "muted" }, "Trạng thái: "), h("span", { class: "huy-hieu", "data-tong": p.trangThai === "DA_DUYET" ? "la" : p.trangThai === "TU_CHOI" || p.trangThai === "HET_HAN" ? "do" : p.trangThai === "CAN_BO_SUNG" ? "cat" : "bien", id: "dk-nhan-trang-thai" }, p.nhanTrangThai)),
     p.loai ? h("p", null, h("span", { class: "muted" }, "Vai người dùng xin đăng ký: "), p.loai.ten) : null,
@@ -187,9 +214,10 @@ function vePhieu(p: PhieuDangKyDto): void {
   if (p.trangThai === "DA_DUYET") { veDatPin(p); return; }
   const rut = p.trangThai === "CHO_XAC_MINH" || p.trangThai === "CHO_DUYET" ? nutRut() : null;
   replaceChildren(goc, dauPhieu(p),
-    h("section", { class: "the" }, h("h2", null, "Ảnh và tệp đã gửi"), ...dongTep(p)),
-    p.trangThai === "CHO_XAC_MINH" || p.trangThai === "CHO_DUYET" ? h("p", { class: "muted" }, CHU_DANG_KY.choXuLy) : null,
+    khoi({ tieuDe: "Ảnh và tệp đã gửi", idTieuDe: "dk-ten-tep-da-gui" }, ...dongTep(p)),
+    p.trangThai === "CHO_XAC_MINH" || p.trangThai === "CHO_DUYET" ? h("p", { class: "doan-dan" }, CHU_DANG_KY.choXuLy) : null,
     rut);
+  datNutTrang();
 }
 // Hai ô căn cước luôn có dòng (như trước ADR-0233); ô khác chỉ khi có tệp.
 const dongTep = (p: PhieuDangKyDto) => [...new Set(["CCCD_MAT_TRUOC", "CCCD_MAT_SAU", ...p.tep.map((x) => x.o)])].map((ma) => {
@@ -200,8 +228,8 @@ function nutRut(): HTMLElement {
   const xacNhan = h("div", { class: "dk-hoi", hidden: true });
   const r = nut(h("button", B("phu", { id: "dk-rut" }), "Rút phiếu") as HTMLButtonElement, () => { xacNhan.hidden = false; });
   const co = nut(h("button", B("chinh", { "data-tong": "nguy-hiem", id: "dk-rut-chac" }), "Rút phiếu") as HTMLButtonElement, () => void bamNutDk(co, async () => { vePhieu(await goiDk<PhieuDangKyDto>("/api/dang-ky/phieu/rut", "POST", {})); hienBao(CHU_DANG_KY.daRut); }));
-  replaceChildren(xacNhan, h("p", null, CHU_DANG_KY.hoiRut), h("div", { class: "dk-hang-nut" }, co, nut(h("button", B("loi"), "Thôi") as HTMLButtonElement, () => { xacNhan.hidden = true; })));
-  return h("div", { class: "dk-rut-khoi" }, r, xacNhan);
+  replaceChildren(xacNhan, h("p", null, CHU_DANG_KY.hoiRut), thanhNut(null, co, nut(h("button", B("loi"), "Thôi") as HTMLButtonElement, () => { xacNhan.hidden = true; })));
+  return khoi({ thuoc: { class: "dk-rut-khoi" } }, h("div", null, r), xacNhan); // nút xác nhận (nền đỏ) nằm trong khối, không thành nút chính của trang
 }
 
 type VaiMo = { ma: string; ten: string };
@@ -285,7 +313,7 @@ function veBieuMau(p: PhieuDangKyDto): void {
   const oCaNhan = new Map(Object.keys(O_TEP).filter((ma) => phanCuaO(ma) === "CA_NHAN").map((ma) => [ma, oTep(ma, nhanOTep(ma), p, O_TEP[ma]!.tepKhac, O_TEP[ma]!.tepKhac)] as const)); // ô «Tệp khác»: tên đã là tiêu đề khu ⇒ chỉ giữ cho máy đọc màn hình
   const tepKhoi = h("div", { class: "dk-tep" });
   const tepKhacKhoi = h("div", { class: "dk-tep" });
-  const khuTepKhac = h("section", { class: "the dk-buoc", "data-khu": "tepKhac" }, h("h2", null, nhanOTep("TEP_KHAC")), h("p", { class: "muted" }, CHU_DANG_KY.giaiThichTepKhac), tepKhacKhoi);
+  const khuTepKhac = khoi({ tieuDe: nhanOTep("TEP_KHAC"), idTieuDe: "dk-ten-tep-khac", moTa: CHU_DANG_KY.giaiThichTepKhac, thuoc: { "data-khu": "tepKhac" } }, tepKhacKhoi);
   // Phần tổ chức (ADR-0212 Đ4): mọi khu dựng từ tệp ánh xạ; ô ảnh nằm ở khu của nó. «Tệp khác của tổ chức» ở khu riêng cuối phần (ADR-0233 Đ2).
   const anhToChuc = new Map<string, OTep>();
   const khuToChuc: HTMLElement[] = [];
@@ -293,11 +321,11 @@ function veBieuMau(p: PhieuDangKyDto): void {
     const maAnh = O_TEP_CUA_KHU[khu];
     const anh = maAnh ? oTep(maAnh, nhanOTep(maAnh), p, true) : null;
     if (anh && maAnh) anhToChuc.set(maAnh, anh);
-    khuToChuc.push(h("section", { class: "the dk-buoc", "data-khu": khu }, h("h2", null, TIEU_DE_KHU_TO_CHUC[khu]), ...dsO, maAnh === "GPKD" ? h("p", { class: "muted" }, CHU_DANG_KY.giaiThichAnhToChuc) : null, anh?.el ?? null));
+    khuToChuc.push(khoi({ tieuDe: TIEU_DE_KHU_TO_CHUC[khu], idTieuDe: `dk-ten-${khu}`, thuoc: { "data-khu": khu } }, ...dsO, maAnh === "GPKD" ? h("p", { class: "khoi-mo-ta" }, CHU_DANG_KY.giaiThichAnhToChuc) : null, anh?.el ?? null));
   }
   const anhKhacTC = oTep("TEP_KHAC_TO_CHUC", nhanOTep("TEP_KHAC_TO_CHUC"), p, true, true);
   anhToChuc.set("TEP_KHAC_TO_CHUC", anhKhacTC);
-  const khuTepKhacTC = h("section", { class: "the dk-buoc", "data-khu": "tepKhacToChuc" }, h("h2", null, nhanOTep("TEP_KHAC_TO_CHUC")), h("p", { class: "muted" }, CHU_DANG_KY.giaiThichTepKhac), anhKhacTC.el);
+  const khuTepKhacTC = khoi({ tieuDe: nhanOTep("TEP_KHAC_TO_CHUC"), idTieuDe: "dk-ten-tep-khac-to-chuc", moTa: CHU_DANG_KY.giaiThichTepKhac, thuoc: { "data-khu": "tepKhacToChuc" } }, anhKhacTC.el);
   // Trước khu «Xác nhận» (uỷ quyền) để xác nhận vẫn là bước cuối của phần tổ chức (người chấm giao diện 22/11, S4).
   const viTriXacNhan = khuToChuc.findIndex((el) => el.dataset.khu === "uyQuyen");
   khuToChuc.splice(viTriXacNhan < 0 ? khuToChuc.length : viTriXacNhan, 0, khuTepKhacTC);
@@ -322,8 +350,9 @@ function veBieuMau(p: PhieuDangKyDto): void {
   goc.addEventListener("input", () => {
     if (loiEl.textContent === CAU_CHON_VAI && oCuaKhu("CA_NHAN", "maVao").some((m) => oVao.get(m.khoa)?.value.trim())) hienLoi(null);
   });
-  const phanToChuc = h("div", { id: "dk-phan-to-chuc", hidden: !(congTac?.checked ?? false) },
-    h("section", { class: "the dk-buoc" }, o(CHU_DANG_KY.nhanVaiToChuc, chonVaiTc)), ...khuToChuc);
+  // Lớp bọc `gop` (khung): không tham gia bố cục, các khối bên trong xếp như khối của trang (cùng nhịp).
+  const phanToChuc = h("div", { id: "dk-phan-to-chuc", class: "gop", hidden: !(congTac?.checked ?? false) },
+    khoi({}, o(CHU_DANG_KY.nhanVaiToChuc, chonVaiTc)), ...khuToChuc);
   // Tắt công tắc khi còn ảnh tổ chức: hỏi một lần rồi gỡ ảnh (nếu không, máy chủ không cho gửi — `org_photo_without_org`).
   const hoiBo = h("div", { class: "dk-hoi", id: "dk-hoi-bo-to-chuc", hidden: true });
   const tatToChuc = () => { phanToChuc.hidden = true; hoiBo.hidden = true; luuVaiBaoLoi(); };
@@ -332,7 +361,7 @@ function veBieuMau(p: PhieuDangKyDto): void {
     if (congTac) congTac.checked = false;
     tatToChuc();
   }));
-  replaceChildren(hoiBo, h("p", null, CHU_DANG_KY.hoiBoToChuc), h("div", { class: "dk-hang-nut" }, goAnhVaBo,
+  replaceChildren(hoiBo, h("p", null, CHU_DANG_KY.hoiBoToChuc), thanhNut(null, goAnhVaBo,
     nut(h("button", B("loi"), CHU_DANG_KY.khoiPhucToChuc) as HTMLButtonElement, () => { hoiBo.hidden = true; })));
   congTac?.addEventListener("change", () => {
     hienLoi(null);
@@ -355,32 +384,26 @@ function veBieuMau(p: PhieuDangKyDto): void {
   }));
 
   replaceChildren(goc, dauPhieu(p),
-    h("section", { class: "the dk-buoc" },
-      h("h2", null, CHU_DANG_KY.tieuDeThongTin),
-      p.trangThai === "CAN_BO_SUNG" ? h("p", { class: "muted" }, CHU_DANG_KY.nhapLaiSo) : null,
+    khoi({ tieuDe: CHU_DANG_KY.tieuDeThongTin, idTieuDe: "dk-ten-thong-tin", moTa: p.trangThai === "CAN_BO_SUNG" ? CHU_DANG_KY.nhapLaiSo : undefined },
       o("Vai người dùng xin đăng ký", chonVai, khoaVai ? "Phiếu đã gửi một lần nên không đổi vai được." : undefined),
       ...khuO("thongTin")),
-    h("section", { class: "the dk-buoc", "data-khu": "maVao" },
-      h("h2", null, CHU_DANG_KY.tieuDeMaVao), h("p", { class: "muted" }, CHU_DANG_KY.giaiThichMaVao), ...khuO("maVao")),
-    h("section", { class: "the dk-buoc" },
-      h("h2", null, "Căn cước công dân"),
+    khoi({ tieuDe: CHU_DANG_KY.tieuDeMaVao, idTieuDe: "dk-ten-ma-vao", moTa: CHU_DANG_KY.giaiThichMaVao, thuoc: { "data-khu": "maVao" } }, ...khuO("maVao")),
+    khoi({ tieuDe: "Căn cước công dân", idTieuDe: "dk-ten-can-cuoc" },
       ...khuO("canCuoc"),
-      h("p", { class: "muted" }, CHU_DANG_KY.giaiThichAnh), tepKhoi),
+      h("p", { class: "khoi-mo-ta" }, CHU_DANG_KY.giaiThichAnh), tepKhoi),
     khuTepKhac,
     congTac
-      ? h("section", { class: "the dk-buoc" }, h("label", { class: "check" }, oCongTac, h("span", null, CHU_DANG_KY.congTacToChuc)), h("p", { class: "muted" }, CHU_DANG_KY.giaiThichToChuc), hoiBo)
+      ? khoi({}, h("label", { class: "check" }, oCongTac, h("span", null, CHU_DANG_KY.congTacToChuc)), h("p", { class: "khoi-mo-ta" }, CHU_DANG_KY.giaiThichToChuc), hoiBo)
       : (p.loaiToChuc !== null || anhToChucConLai(p.tep).length > 0
         // Công tắc ẩn (chính sách đã mất dấu tổ chức) mà phiếu còn ảnh tổ chức: vẫn cho bỏ ảnh, nếu không phiếu kẹt ở `org_photo_without_org`.
-        ? h("section", { class: "the dk-buoc", id: "dk-to-chuc-dong" }, h("p", { class: "alert warn", role: "status" }, CHU_DANG_KY.toChucDangDong),
+        ? khoi({ thuoc: { id: "dk-to-chuc-dong" } }, h("p", { class: "alert warn", role: "status" }, CHU_DANG_KY.toChucDangDong),
           ...anhToChucConLai(p.tep).map((ma) => oTep(ma, nhanOTep(ma), p, true).el))
         : null),
     phanToChuc,
-    h("section", { class: "the dk-buoc" },
-      h("h2", null, "Người giới thiệu"), ...khuO("gioiThieu")),
-    h("section", { class: "the dk-buoc" },
-      h("label", { class: "check" }, dongY, h("span", null, CHU_DANG_KY.dongY)), xemChinhSach, chinhSach,
-      h("div", { class: "dk-hang-nut" }, gui)),
+    khoi({ tieuDe: "Người giới thiệu", idTieuDe: "dk-ten-gioi-thieu" }, ...khuO("gioiThieu")),
+    khoi({}, h("label", { class: "check" }, dongY, h("span", null, CHU_DANG_KY.dongY)), h("div", null, xemChinhSach), chinhSach),
     p.phienBan > 0 || p.trangThai === "DANG_DIEN" ? nutRut() : null);
+  datNutTrang(gui);
 }
 
 type OTep = { el: HTMLElement; coTep: () => boolean; go: () => Promise<void>; datNgoai: (b: boolean) => void };
@@ -441,7 +464,7 @@ function veDatPin(p: PhieuDangKyDto): void {
   const ma = oGo("dk-ma-pin", "text", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6 });
   const pin = oGo("dk-pin", "password", { inputmode: "numeric", maxlength: 6, autocomplete: "new-password" });
   const pin2 = oGo("dk-pin-2", "password", { inputmode: "numeric", maxlength: 6, autocomplete: "new-password" });
-  const buoc2 = h("div", { class: "dk-buoc-con", hidden: true });
+  const buoc2 = luoi({ class: "dk-buoc-con", hidden: true });
   const xinMa = nut(h("button", B("phu", { id: "dk-gui-ma-pin" }), "Gửi mã") as HTMLButtonElement, () => void bamNutDk(xinMa, async () => {
     const e = email.value.trim();
     if (!e) { hienLoi("Hãy nhập email."); return; }
@@ -450,21 +473,21 @@ function veDatPin(p: PhieuDangKyDto): void {
     emailDaNhap = e;
     hienBao(CHU_DANG_KY.daGuiMa);
     buoc2.hidden = false;
+    datNutTrang(dat);
   }));
   const dat = nut(h("button", B("chinh", { id: "dk-dat-pin", "data-co": "lon" }), "Đặt PIN") as HTMLButtonElement, () => void bamNutDk(dat, async () => {
     if (pin.value !== pin2.value) { hienLoi("Hai lần nhập mã PIN chưa khớp."); return; }
     await goiDk("/api/dang-ky/phieu/dat-pin", "POST", { ma: ma.value.trim(), pin: pin.value });
     hienBao(null);
-    replaceChildren(goc, h("section", { class: "the dk-buoc", id: "dk-da-kich-hoat" },
-      h("h2", null, CHU_DANG_KY.daKichHoat), h("p", null, CHU_DANG_KY.moiDangNhap),
-      h("a", { class: "nut", "data-cap": "chinh", "data-co": "lon", href: "/login", id: "dk-sang-dang-nhap" }, "Đăng nhập")));
+    replaceChildren(goc, khoi({ tieuDe: CHU_DANG_KY.daKichHoat, idTieuDe: "dk-ten-da-kich-hoat", thuoc: { id: "dk-da-kich-hoat" } }, h("p", null, CHU_DANG_KY.moiDangNhap)));
+    datNutTrang(h("a", { class: "nut", "data-cap": "chinh", "data-co": "lon", href: "/login", id: "dk-sang-dang-nhap" }, "Đăng nhập"));
   }));
-  replaceChildren(buoc2, o("Mã 6 số", ma), o("Mã PIN 6 số", pin), o("Nhập lại mã PIN", pin2), dat);
+  replaceChildren(buoc2, o("Mã 6 số", ma), o("Mã PIN 6 số", pin), o("Nhập lại mã PIN", pin2));
   replaceChildren(goc, dauPhieu(p),
-    h("section", { class: "the dk-buoc" },
-      h("h2", null, CHU_DANG_KY.tieuDeDatPin), h("p", { class: "muted" }, CHU_DANG_KY.giaiThichDatPin),
-      p.hanLuc ? h("p", { class: "muted" }, `Hạn đặt mã PIN: ${ngayGio(p.hanLuc)}.`) : null,
-      o("Email", email), ts.el, xinMa, buoc2));
+    khoi({ tieuDe: CHU_DANG_KY.tieuDeDatPin, idTieuDe: "dk-ten-dat-pin", moTa: CHU_DANG_KY.giaiThichDatPin },
+      p.hanLuc ? h("p", { class: "khoi-mo-ta" }, `Hạn đặt mã PIN: ${ngayGio(p.hanLuc)}.`) : null,
+      o("Email", email), ts.el, h("div", null, xinMa), buoc2));
+  datNutTrang(); // «Đặt PIN» vào thanh nút khi đã gửi mã (bước con hiện ra)
 }
 
 // ---- Mở trang ----

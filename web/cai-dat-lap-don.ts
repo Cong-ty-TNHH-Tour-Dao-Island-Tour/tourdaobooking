@@ -19,6 +19,13 @@ const staff = await initShell();
 // Mỗi công tắc giữ nguyên dòng gắn như khi còn ở trang Tôi (điều kiện can(staff, "settings.ops") ngay trước lời gọi — các bài nối dây đọc khuôn này).
 if (!moTrang("caiDatLapDon", staff)) showError(byId("error"), "Trang này chỉ Toàn quyền dùng được.");
 
+// Khối gom (khung gốc, khuôn đợt E): hiện khi có ít nhất một mục con đang hiện (mục con tự hiện sau khi máy chủ trả `doiDuoc`) — người không phải Toàn quyền không thấy khối rỗng.
+{
+  const nhom = byId("cai-dat-lap-don");
+  const xet = (): void => { nhom.hidden = !nhom.querySelector(":scope > section:not([hidden])"); };
+  new MutationObserver(xet).observe(nhom, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+}
+
 // ---- Dịch vụ nhập tay (ADR-0061 điều 6): công tắc bật / tắt — chỉ Toàn quyền (ô settings.ops; máy chủ kiểm lại) ----
 if (can(staff, "settings.ops")) void ganCaiDatNhapTay(byId("nhap-tay-cai-dat"));
 
