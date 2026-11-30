@@ -12,6 +12,7 @@ Bản chép giữ TÊN tệp cũ vì bảng «sửa tệp nào → chạy kịch
 | `gio-don-smoke.mjs` | `docs/evidence/2026-11-10-dot-5b-gio-don/kich-ban/` | Tôi — Cài đặt lập đơn (Bắt buộc giờ đón) |
 | `tu-khai-smoke.mjs` | `docs/evidence/2026-10-17-tu-khai/kich-ban/` | Tôi — Hồ sơ của tôi (tự khai) |
 | `xoa-an-danh-smoke.mjs` | `docs/evidence/2026-10-17-xoa-an-danh/kich-ban/` | Tôi — Hồ sơ của tôi (xoá ẩn danh) |
+| `hdv-viec-cua-toi-smoke.mjs` | `docs/evidence/2026-09-27-tu-choi-huy-hdv/kich-ban/` | Tôi — Việc của tôi (hướng dẫn viên) |
 | `ho-tro-smoke.mjs` | `docs/evidence/2026-10-27-ho-tro-thiet-ke-lai/kich-ban/` | Hỗ trợ — Yêu cầu của tôi, Việc của nhóm |
 | `huong-dan-smoke.mjs` | `docs/evidence/2026-11-03-huong-dan/kich-ban/` | Hướng dẫn, Nhật ký thay đổi |
 | `dang-ky-smoke.mjs` | `docs/evidence/2026-11-15-dang-ky/kich-ban/` | Đăng ký đối tác |
@@ -46,17 +47,19 @@ Dòng `[trước E]` trong bản chép: chỗ đổi để bước chạy tới 
 - axe bỏ qua thanh trên `#topbar`: nút ảnh đại diện `.bar-avatar` có `aria-label` khác chữ hiện (`label-content-name-mismatch`, serious) ở MỌI trang có thanh trên, kể cả trang không thuộc E (đã ghi ở đợt D1). Ở bản gốc, lỗi này làm các bước 390 có thanh trên đỏ rồi đổ dây chuyền (dang-ky, dang-ky-to-chuc, to-chuc-b2, hai-lop-email, gio-don, tu-khai, giay-to).
 - ADR-0185: tài khoản Đối tác thử phải kèm `vai` (tu-khai, xoa-an-danh, giay-to-cua-toi dừng ngay lúc dựng máy thử). LC-1: tài khoản lai Tài xế + Đối tác không còn gieo được — giay-to-cua-toi bỏ bước 4b.
 - ho-tro-smoke: nút «Chuyển» đổi tên «Chuyển nhóm» ở 1c1e71603 (5/11).
+- hdv-viec-cua-toi-smoke: xác nhận đơn trước rồi mới ghi lần thu (ADR-0135 Đ7, 6dde77775 ngày 26/10 — nháp không ghi thu được; bản gốc dừng lúc dựng dữ liệu với 409 `order_draft_no_payment`).
 
 ## Kết quả chạy 30/11/2026 (máy thử riêng của kịch bản, AXE_JS đặt, mã ở 4e0749801 sau `npm run build:web`)
 
 Bản chép:
 - `dot-c-smoke`: **4/4 phần đạt** (Đăng nhập 1280 + 390; Tôi 1280 + 390: vùng vẽ một cột, thứ tự khối, Đổi PIN qua bảng trượt kèm lỗi «không khớp» trong bảng, Sửa nội dung bảo trì qua bảng trượt, axe trang và bảng). Bản gốc dừng ngay ở `.account-layout` (do E).
-- `v1-bao-tri`: **22/22 bước đạt** (bản gốc 13/22: 9 đỏ — bước đồng hồ xem trước và mọi bước sửa nội dung do E, ba bước Tự tắt / Chủ tắt / Nhật ký đổ theo dây chuyền; chạy lại bản chép thì đạt hết).
+- `v1-bao-tri`: **22/22 bước đạt**. Bản gốc 13/22: 9 đỏ — bước đồng hồ xem trước và các bước sửa nội dung màn bảo trì (cùng hai bước đọc nội dung đã lưu đứng sau) do E; ba bước Tự tắt / Chủ tắt / Nhật ký đỏ ở lượt đầu, bản chép chạy lại thì đạt — chưa rõ đổ dây chuyền hay chập chờn (chạy hai kịch bản cùng lúc).
 - `hai-lop-email`: **14/14 bước đạt**.
 - `giay-to-cua-toi-smoke`: **4/4 bước đạt** (đã bỏ 4b, xem trên).
 - `thanh-duoi-smoke`: **5/5 bước đạt**.
 - `gio-don-smoke`: **5/5 bước đạt**.
 - `tu-khai-smoke`: **6/6 bước đạt**; `xoa-an-danh-smoke`: **18/18 bước đạt**.
+- `hdv-viec-cua-toi-smoke`: chạy hết, 3/10 đạt (5 bảng Sửa số khách máy tính, 7 Sửa số khách điện thoại, 9 Huỷ lý do «Khác»); 7 bước đỏ không do E — đỏ ở dữ liệu máy chủ (ô «Chờ nhận» = 0 thay vì 3, «HDV khác nhận» trả 404 `not_found`, số đơn «Đơn của tôi» lệch), mà đợt E chỉ đổi `web/`, `public/`. Chưa rõ nguyên nhân phía máy chủ. Vì vậy khối «Việc của tôi» ở bố cục mới CHƯA được kiểm bằng kịch bản (bước 1 «khối trải hết bề ngang» không chạy tới) — xem ghi nhận dưới.
 - `ho-tro-smoke`: **mọi bước đạt ở 390 và 1280** (T1, T2, 1–9, 6b; 12 bước mỗi khổ). Bản gốc đỏ bước 3 ở bộ chọn nút lọc (do E) và bước 6 ở nút «Chuyển nhóm» (không do E).
 - `huong-dan-smoke`: **8/8 bước đạt**.
 - `dang-ky-smoke`: **18/18 bước đạt**; `dang-ky-to-chuc-smoke`: **10/10 bước đạt**.
@@ -83,5 +86,6 @@ Không chạy được, không do E:
 - `hdv-viec-cua-toi-smoke`: dừng lúc dựng dữ liệu — `POST /api/orders/:id/payments` trả 409.
 
 Ghi nhận (chỉ báo, không sửa mã):
-- Trang Tôi của Toàn quyền có hai nút nền đặc đang hiện: «Đăng phiên bản mới» (khối Hồ sơ của tôi, `web/ho-so-cua-toi.ts`) và «Bật ứng dụng xác thực» (khối Bảo mật đăng nhập, `web/account.ts`). Đợt E không đổi hai nút này; chú thích của E ghi «trần một nút nền đặc mỗi màn». `dot-c-smoke` chỉ đòi các khối E dựng lại không có nút nền đặc và in danh sách ra để soát.
+- Có thể là lỗi của đợt E (chỉ báo): trang Tôi của Toàn quyền còn hai nút nền đặc cùng hiện — «Đăng phiên bản mới» (khối Hồ sơ của tôi, `web/ho-so-cua-toi.ts`) và «Bật ứng dụng xác thực» (khối Bảo mật đăng nhập, `web/account.ts`, nền đặc khi chưa bật yếu tố nào). Đợt E ghi «trần một nút nền đặc mỗi màn» và đã đổi các nút Face ID, thông báo, bảo trì, máy đang đăng nhập, Cài đặt lập đơn sang nút phụ, nhưng chưa áp trần đó cho hai nút này. `dot-c-smoke` chỉ đòi các khối E dựng lại không có nút nền đặc và in danh sách ra để soát.
+- Có thể là lỗi của đợt E (chỉ báo, chưa kiểm bằng trình duyệt): `public/account.html` của E cho mọi phần của vùng vẽ lớp `.khoi`, trừ `<section id="myjobs" hidden>` («Việc của tôi» của hướng dẫn viên); `web/viec-cua-toi.ts` cũng không thêm lớp này. Luật cũ `#myjobs { grid-column: 1 / -1 }` thuộc bố cục hai cột đã bỏ.
 - color-contrast ở bảng trượt / luồng Hỗ trợ đỏ giả một lần khi đo lúc bảng đang mở dần (`ho-tro-smoke` bước 3 lần đầu đỏ ở `.btn-primary`, lần sau đạt); `dot-c-smoke` chờ hết hiệu ứng và chỉ quét `.sheet`.
