@@ -589,12 +589,16 @@ test("I-3 (K7c): sửa khoản khai cùng số, cùng người thu: dấu đư�
 test("I-3: chỉ sửa ngày hoặc hình thức: dấu giữ nguyên, sổ vẫn đúng một khoản sống; vé vẫn đợi nộp", async () => {
   const w = dung();
   const o = await moDon(w, PARTNER, 600000);
-  const ngay = await sua(w, o.id, khoanThu(w, o.id)[0].id, { soTien: 600000, hinhThuc: "CASH", nguoiThu: NGUOI_CU, ngayPhatSinh: inDays(-1) });
-  assert.equal(ngay.status, 201, ngay.text);
+  // Ngày 1 đầu tháng: tháng đang mở chỉ có hôm nay (lùi về tháng trước hay tới ngày mai đều bị chặn 400), không có ngày nào khác để sửa — bỏ nửa «sửa ngày», giữ nửa «sửa hình thức».
   let song = khoanSong(w, o.id);
-  assert.equal(song.length, 1);
-  assert.equal(song[0].note, "Khách đặt cọc trước");
-  assert.equal(song[0].occurred_date, inDays(-1));
+  if (!inDays(0).endsWith("-01")) {
+    const ngay = await sua(w, o.id, khoanThu(w, o.id)[0].id, { soTien: 600000, hinhThuc: "CASH", nguoiThu: NGUOI_CU, ngayPhatSinh: inDays(-1) });
+    assert.equal(ngay.status, 201, ngay.text);
+    song = khoanSong(w, o.id);
+    assert.equal(song.length, 1);
+    assert.equal(song[0].note, "Khách đặt cọc trước");
+    assert.equal(song[0].occurred_date, inDays(-1));
+  }
   const ht = await sua(w, o.id, song[0].id, { soTien: 600000, hinhThuc: "BANK_TRANSFER", nguoiThu: NGUOI_CU });
   assert.equal(ht.status, 201, ht.text);
   song = khoanSong(w, o.id);
