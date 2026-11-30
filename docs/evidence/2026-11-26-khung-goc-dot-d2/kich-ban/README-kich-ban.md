@@ -68,8 +68,12 @@ Chạy nguyên bản gốc, không cần chép:
 
 - `quet-ve-treo-smoke` (`docs/evidence/2026-11-21-quet-ve-treo/kich-ban/`): 9/9 đạt (Quét vé không đổi ở D2; chạy vì cùng nhóm vé).
 
+Chưa rõ nguyên nhân, chưa kiểm:
+- `ql-dong-bo-smoke` (`docs/evidence/2026-11-08-tac-nhan-dong-bo/kich-ban/`): bước 1, 2 khổ 390 đạt (nút «Đồng bộ ngay từ Google Sheet» `[data-action=dong-bo]` ở màn hẹp còn đúng sau D2); bước 3 (bấm đồng bộ, đọc Google Sheet thật) treo quá giới hạn chờ 90 giây của chính nó — một lời gọi vào trang không trả về, không chỉ là chậm mạng (máy có mạng tới Google). Bước 3–4 khổ 390 và cả khổ 1040 chưa chạy; chưa biết có do D2 không.
+
+Không có kịch bản Chrome nào mở màn Đối chiếu vé (`/ve-doi-chieu`, D2 có đổi).
+
 Không chạy được, không do D2, chưa chép:
-- `ql-dong-bo-smoke` (`docs/evidence/2026-11-08-tac-nhan-dong-bo/kich-ban/`): bước 1, 2 khổ 390 đạt (nút «Đồng bộ ngay từ Google Sheet» `[data-action=dong-bo]` ở màn hẹp còn đúng sau D2); bước 3 cần mạng tới Google Sheet thật và treo trên máy chạy (đã dừng tiến trình), chưa kiểm phần còn lại.
 - `kiem-ve-smoke` (`docs/evidence/2026-11-04-dich-vu-kiem-ve/kich-ban/`): trang `/dich-vu-kiem-ve` đã gỡ từ trước (404); `ql-ban-hang-smoke` thay nó (ghi ở đầu bản gốc của `ql-ban-hang-smoke`).
 
 Không có kịch bản Chrome nào bấm khối «Chương trình miễn phí» (`web/chuong-trinh-phi-don.ts`, nút «Tạo chương trình») của màn Phí đưa đón.
