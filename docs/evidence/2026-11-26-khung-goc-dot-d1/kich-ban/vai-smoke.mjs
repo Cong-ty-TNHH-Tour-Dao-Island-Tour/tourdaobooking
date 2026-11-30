@@ -148,8 +148,8 @@ try {
   await p.ev(setInput("document.querySelector('#add-name')", "Thực Tập Chrome"));
   await p.ev(setInput("document.querySelector('#add-phone')", INTERN_PHONE));
   await guiThem(p);
-  await p.waitFor(`!document.querySelector('#secret').hidden && !!document.querySelector('#secret td.pin')`, "hiện PIN tài khoản mới");
-  const internPin = await p.ev(`document.querySelector('#secret td.pin').textContent.trim()`);
+  await p.waitFor(`!document.querySelector('#secret').hidden && !!document.querySelector('#secret .pin')`, "hiện PIN tài khoản mới");
+  const internPin = await p.ev(`document.querySelector('#secret .pin').textContent.trim()`);
 
   // ---- C2 (Ruling R26). Hồ sơ có sẵn đang giữ vai Hướng dẫn viên nội bộ (dữ liệu cũ — chèn thẳng vào D1 tạm): bấm "Dùng hồ sơ có sẵn" thì vai đó được
   // chọn sẵn, vai người dùng đã tích (Nhân viên kinh doanh) vẫn giữ; lưu được và danh sách hiện đủ hai vai. (Trước ADR-0090 dùng vai Kế toán — nay Nhân sự

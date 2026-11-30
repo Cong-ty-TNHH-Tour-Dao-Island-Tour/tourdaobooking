@@ -457,7 +457,7 @@ export function taoKhoiDuaDon(o: KhoiDuaDonOptions): KhoiDuaDon {
         h("p", { class: "dd-luu-y" }, kg.luuY),
       );
     }
-    // Form Tạo đơn: "Ngày đón" ẩn khi chặng cùng ngày đi (máy chủ tự điền khi trống); lối nhỏ "Đón khác ngày" nằm cạnh ô giờ để mở ô.
+    // Form Tạo đơn: "Ngày đón" ẩn khi chặng cùng ngày đi (máy chủ tự điền khi trống); lối nhỏ "Đón khác ngày" (cạnh ô giờ khi lưới đủ chỗ, xem `.dd-luoi2`) để mở ô.
     const nutKhacNgay = nn ? h("button", { type: "button", class: "btn btn-link dd-khac-ngay", "data-action": "don-khac-ngay" }, "Đón khác ngày") : null;
     nutKhacNgay?.addEventListener("click", () => {
       moNgay.add(l.key);

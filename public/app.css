@@ -3165,7 +3165,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dd-chang-dau, .dg-chang-dau { display: flex; align-items: center; gap: var(--s2); }
 .dd-chang-so { font-size: var(--fs-label); font-weight: var(--fw-bold); color: var(--c-text); }
 .dd-bo-nut { margin-left: auto; white-space: nowrap; }
-.dd-luoi2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
+.dd-luoi2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-dd-noi), 1fr)); gap: var(--s3); } /* ô Ngày đón và ô giờ cạnh nhau khi đủ chỗ cho cả hai, không thì mỗi ô một hàng; còn một ô thì ô đó rộng cả hàng (auto-fit gộp cột trống). Cột tối thiểu dùng chung với ô Nơi đón / Nơi trả: ô ngày của trình duyệt cần 171 px (đo trên Chrome; Safari iPhone chưa đo). Trước đây hai cột cố định: ô Ngày đón chỉ còn 127 px ở khổ 390, cắt chữ ngày (rà soát 29/11/2026) */
 .dd-luoi-noi { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-dd-noi), 1fr)); gap: var(--s3); }
 .dd-luoi-phu { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-dd-phu), 1fr)); gap: var(--s3); }
 .dd-phi { display: grid; gap: var(--s2); align-content: start; } /* ADR-0218: số máy tính + nút «Đổi phí» + hai ô (số tiền, lý do) + câu lỗi của một lượt */
@@ -3573,7 +3573,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .o-noi-khung.o-hien-goi-y > input::placeholder { color: var(--c-placeholder); opacity: 1; }
 .o-noi-khung.o-hien-goi-y > input:placeholder-shown:not(:focus) ~ .o-noi-chu { top: var(--s2); transform: none; font-size: var(--fs-step-2); font-weight: var(--fw-semibold); }
 .svc-than > label.o-noi { margin-top: var(--s3); } /* dòng «Ghi chú» gọn đứng ngay sau khối Đưa đón, thay chỗ khối «Thông tin chuyến» (cùng khoảng cách trên với `.trip`) */
-.dd-khac-ngay { align-self: start; justify-self: start; min-height: var(--h-field); padding: 0 var(--s2); } /* "Đón khác ngày" (đợt 1 #9): nằm cạnh ô giờ, ngang hàng với khung ô */
+.dd-khac-ngay { align-self: start; justify-self: start; min-height: var(--h-field); padding: 0 var(--s2); } /* "Đón khác ngày" (đợt 1 #9): cạnh ô giờ khi lưới .dd-luoi2 đủ chỗ hai cột, không thì xuống hàng riêng; ngang hàng với khung ô */
 /* «Chọn nhanh» nơi đưa đón (ADR-0118 Đ5): hàng nút điểm thường dùng dưới ô Nơi trả (chiều đi) / Nơi đón (chiều về); chỉ token. */
 .dd-nhanh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .dd-nhanh-nhan { font-size: var(--fs-label); color: var(--c-muted); }

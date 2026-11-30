@@ -18,14 +18,25 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // Đợt D2 khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 30/11 «D2 duyệt theo khuyến nghị»): 7 trang Danh mục và vé; luật khung nút phụ chữ thường. Nhánh claude/khung-goc-dot-d2-b7cd70.
-    // Không migration, không đổi quyền, không đổi cách tính tiền. Số 3.53 = sau 3.52 (đợt D1) đã lên production 28/11; bước A.0 đặt lại số và ngày nếu thứ tự nhập khác.
-    version: "3.53",
+    // Không migration, không đổi quyền, không đổi cách tính tiền. Số 3.54 = sau 3.53 (sửa giao diện sau rà soát, phần A) nhập trước; bước A.0 đặt lại số và ngày nếu thứ tự nhập khác.
+    version: "3.54",
     date: "2026-11-30",
     items: [
       { kind: "doi", text: "Dịch vụ & giá, Luật bán, Đặc điểm dịch vụ, Phí đưa đón, Kho vé, Đối chiếu vé, Cài đặt vé theo khuôn chung." },
       { kind: "doi", text: "Dịch vụ & giá: việc của từng dịch vụ (Ghi đè giá, Ngừng bán…) nằm trong nút «⋯» cuối dòng; khối Nhóm dịch vụ xuống dưới danh sách." },
       { kind: "doi", text: "Nút phụ trên các trang theo khuôn chung viết chữ thường, chỉ nút chính và nút nguy hiểm còn chữ đậm." },
       { kind: "sua", text: "Phí đưa đón: bấm «Đặt ngày bắt đầu áp» nay hiện ngay ô chọn ngày." },
+    ],
+  },
+  {
+    // Sửa giao diện sau rà soát 29/11 (kế hoạch docs/superpowers/plans/2026-11-29-sua-giao-dien-sau-ra-soat-danh-sach-viec.md, phần A: A1, A2, B7). Nhánh claude/sua-giao-dien-phan-a-2911. Không migration, không đổi quyền.
+    // Số 3.53 = ngay sau 3.52 của main; nhánh đợt D2 cũng đang giữ 3.53: nhánh nào nhập sau thì bước A.0 đặt lại số (3.54) và ngày.
+    version: "3.53",
+    date: "2026-11-30",
+    items: [
+      { kind: "sua", text: "Tạo đơn, Sửa đưa đón: ô «Ngày đón» hiện đủ ngày; trên điện thoại, ô ngày và ô giờ xếp thành hai hàng." },
+      { kind: "doi", text: "Quản lý tài khoản: mã PIN mới hiện theo từng dòng Họ tên, Số điện thoại, PIN; trên điện thoại không còn bị cắt ở mép phải." },
+      { kind: "sua", text: "Giá mùa vụ: nhập sai thì bảng tự cuộn tới câu báo lỗi." },
     ],
   },
   {

@@ -26,6 +26,7 @@ AXE_JS=$PWD/node_modules/axe-core/axe.min.js CHROME_BIN=docs/evidence/2026-09-20
 | Quản lý tài khoản | khối `#add-card` chứa `#add-form`, nút `#add-form button[type=submit]` | nút `#add-card` mở bảng trượt chứa `#add-form`; nút gửi `#add-tao` (ngoài form, thuộc tính `form=`). Bảng đóng thì biểu mẫu rời trang theo bảng — bước sau phải mở lại |
 | Quản lý tài khoản | hộp sửa `#edit` (`h2`), hộp tắt hai lớp trong `#edit` | bảng trượt `.sheet` (`.sheet-title`), `#mfa-reset-confirm` trong `.sheet` |
 | Quản lý tài khoản | thẻ Hàng chờ xác minh `.btn.xm-tab` | `.vien` (giữ `#xm-tab-cho`, `#xm-tab-xong`) |
+| Quản lý tài khoản | ô PIN `#secret td.pin` | `#secret .pin` — khối «PIN mới» xếp dọc thay bảng (sửa giao diện 30/11/2026, kế hoạch 2026-11-29 việc A2) |
 | Danh bạ | dòng vai `#detail table.items tr`, dòng ngừng `.row-off` | `#detail .dong`, dòng ngừng `[data-ngung]` |
 | Danh bạ | ô chọn công việc: `h3.nextElementSibling.nextElementSibling` | `h3.closest('.khoi').querySelector('select')` |
 | Danh bạ | lưới `.grid`, nhãn bọc ô `label > select` | `.luoi`, `.truong > label[for]` + ô |
@@ -42,3 +43,10 @@ Dòng `[trước D1]` trong bản chép: chỗ đổi để bước chạy tới
 - `hai-lop`: 7/9 đạt, gồm bước 6 (Quản lý tài khoản 1280: nhãn «Hai lớp», nút theo cờ máy chủ, bảng trượt xác nhận → tắt, axe). Đỏ không do D1: bước 1 (không thấy dải nhắc `#mfa-strip` ở Trang chủ — `web/` không còn id này từ đợt 0, lần lưu af3381b72 «dải trên trang một chủ sở hữu») và bước 2 (axe ở trang Tôi: `.bar-avatar` của thanh trên).
 - `t2b-danh-ba-smoke`: **3/3 phần đạt** (A Quản trị, A2 Giới tính 1040 + 390, B Toàn quyền đổi công ty chủ 1040 + 390).
 - `xac-minh-smoke` (bản gốc `docs/evidence/2026-10-17-xac-minh/kich-ban/`, duy nhất chạm thẻ «Đang chờ / Đã xử lý» của Hàng chờ xác minh mà D1 đổi sang chip `.vien`): CHƯA chạy được — dừng ngay lúc dựng máy thử (`vc-lib.mjs`: tài khoản Đối tác thử thiếu `vai`, ADR-0185), trước mọi bước giao diện; không do D1, chưa chép.
+
+## Kết quả chạy 30/11/2026 (kế hoạch 2026-11-29 việc A7; nhánh `claude/sua-giao-dien-phan-a-2911`, sau lần lưu f1b5f03c4; AXE_JS đặt)
+
+- `passkey-smoke`: 9/9 bước đạt.
+- `vai-smoke`: lượt đầu đỏ ở bước «hiện PIN tài khoản mới» vì kịch bản đọc `#secret td.pin`, mà khối PIN mới nay xếp dọc (việc A2). Đổi bộ chọn thành `#secret .pin` (bảng đổi bộ chọn ở trên), chạy lại: 10/10 phần đạt, kể cả Thực tập sinh đăng nhập bằng PIN đọc từ khối mới.
+- `quyen-thieu-quan-tri-smoke`: 18 đạt, 2 đỏ — đúng hai bước đỏ không do D1 đã ghi ngày 27/11 (thanh bên của tài khoản chỉ Nhân sự; câu từ chối ở /catalog). Chạy lại sau khi đổi bộ chọn PIN: cùng kết quả.
+- `hai-lop`: 7/9 đạt — hai bước đỏ trùng ngày 27/11 (bước 1 dải nhắc `#mfa-strip`; bước 2 axe ở `.bar-avatar`).
