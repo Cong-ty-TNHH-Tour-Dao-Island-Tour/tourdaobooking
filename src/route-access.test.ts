@@ -957,5 +957,5 @@ test("mức truy cập của 560 route hiện có khớp ảnh chụp đã duy�
   // ADR-0236 (26/11/2026): + GET (orders), POST (admin) /api/cai-dat/o-dat-coc-doi-tac = 608.
   // ADR-0237 (30/11/2026): + GET (office), GET …/cho-form (orders), POST (office), POST …/go (office) /api/tra-luc-checkin/dich-vu = 612.
   assert.equal(actual.length, 612, "số route thực tế lệch 612 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
-  assert.equal(SNAPSHOT.length, 612,"SNAPSHOT phải có đúng 608 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
+  assert.equal(SNAPSHOT.length, 612,"SNAPSHOT phải có đúng 612 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
 });

@@ -237,7 +237,7 @@ export async function veManHep(
         : h(
             "div",
             { class: "kv-dong kv-ca-nhom" },
-            h("div", { class: "kv-chu" }, h("span", { class: "kv-ten" }, quyenMan.kiemVe ? "Cả nhóm cần kiểm vé" : "Cả nhóm"), quyenMan.kiemVe && h("span", { class: "hint" }, "Vé đã đặt riêng không đổi theo nhóm."), ...ngungNgay.nhanNhom(n.ma), ...giaMuaVu.nhanNhom(n.ma)),
+            h("div", { class: "kv-chu" }, h("span", { class: "kv-ten" }, quyenMan.kiemVe ? "Cả nhóm cần kiểm vé" : "Cả nhóm"), quyenMan.kiemVe && h("span", { class: "hint" }, "Vé đã đặt riêng không đổi theo nhóm."), ...ngungNgay.nhanNhom(n.ma), ...giaMuaVu.nhanNhom(n.ma), ...checkin.nhanNhom(n.ma)),
             quyenMan.kiemVe && kv.congTacNhom(n.ma, n.ten, n.caNhomCan),
             nutViecDong(n.ten, [ngungNgay.nut("GROUP", n.ma, n.ten, "nut"), giaMuaVu.nut("GROUP", n.ma, n.ten, "nut"), checkin.nut("GROUP", n.ma, n.ten, "nut")]),
           ),

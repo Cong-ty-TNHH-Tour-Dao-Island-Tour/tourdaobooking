@@ -11,8 +11,8 @@
 | 3 | Hai ô quyền `checkin.service_rule.write` / `.view` | `src/shared/permissions.test.ts` ghim từng ô | xong |
 | 4 | Route `/api/tra-luc-checkin/dich-vu*` (orders), cổng lập đơn, lưu nháp, `kiemCongXacNhan`, Gửi xác nhận | `src/tra-luc-checkin-dich-vu-don.test.ts` xanh; bài 0230 cũ (`src/tra-luc-checkin-don.test.ts`) đỏ trước khi bật dấu ZB1, xanh sau | xong |
 | 5 | Giao diện: nút ở Dịch vụ & giá (màn đầy đủ, màn hẹp), form Tạo đơn | typecheck 0 lỗi; bảng tham chiếu xanh | xong; kịch bản Chrome chưa chạy |
-| 6 | Từ điển dữ liệu, nhãn nhật ký, Kernel 18 dòng 4 và 10, nhật ký thay đổi 3.54, mục lục ADR | bài liên quan xanh | xong |
-| 7 | Bộ kiểm đầy đủ, e2e, người kiểm độc lập | `npm test`, `npm run test:e2e` xanh; báo cáo kiểm độc lập | đang chờ (lệnh nhập đợt D2 của chủ đang chạy) |
+| 6 | Từ điển dữ liệu, nhãn nhật ký, Kernel 18 dòng 4 và 10, nhật ký thay đổi 3.55 (đợt D2 nhập trước giữ 3.54), mục lục ADR | bài liên quan xanh | xong |
+| 7 | Bộ kiểm đầy đủ, e2e, người kiểm độc lập | `npm test`, `npm run test:e2e -- tra-luc-checkin` xanh; báo cáo kiểm độc lập | e2e 4/4 xanh; kiểm độc lập «Có sau khi sửa» — đã sửa; `npm test` chỉ còn đỏ bài trần gói (chờ chủ) |
 
 ## Còn chờ chủ
 - Nới trần gói trang Đơn hàng 109 byte (hai ô quyền mới trong bảng quyền dùng chung; `src/goi-trang-nhe.test.ts` đang đỏ, chưa nới).

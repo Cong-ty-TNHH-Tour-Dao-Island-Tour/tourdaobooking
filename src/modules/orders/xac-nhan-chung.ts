@@ -6,6 +6,7 @@ import { chupDon, docBangChoChup, laNguoiHuong, soKhachTinhHoaHong, type BanChup
 import type { ChuaGioSatNgayBody, PickupPlaceRequiredBody, DongBoChuyenDto, IncompleteTripBody, LyDoCanXacNhan, OrderDetailDto, OrderStatus, PaxCounts, ShortNoticeRequiredBody, StaffProfile, XacNhanTrenDonDto } from "../../shared/contracts";
 import { can, chiGiaDanhMuc, holdsIntern, holdsPartner, passesAdminGate } from "../../shared/permissions";
 import { error, json } from "../../shared/http";
+import { CAU_CHECKIN_DICH_VU_KHONG_CHO } from "../../shared/tra-luc-checkin";
 import { vnToday } from "../../shared/vn-date";
 import { maskLongDigits } from "../../shared/text-guards";
 import { PAX_LABEL, parseUnit } from "../../shared/order-lines";
@@ -393,6 +394,8 @@ export function dichLoiXacNhan(e: unknown): Response | null {
   if (/\bperiod_closed:/.test(loi)) return error(409, "period_closed", "Tháng này đã khoá sổ nên chưa ghi được khoản khách đặt cọc cho đối tác — báo Kế toán.");
   if (/\bterms_(rule|term)_stale:/.test(loi)) return error(409, "bang_muc_doi", "Bảng mức vừa đổi — thử lại");
   if (/\bterms_service_mismatch:/.test(loi)) return STALE();
+  // ADR-0237 Đ3: dấu «Trả lúc check-in» bị tắt đúng giữa lúc kiểm và lô xác nhận — trigger `orders_checkin_service_allowed` huỷ cả lô, đơn ở lại nháp.
+  if (/\bcheckin_service_not_allowed:/.test(loi)) return error(409, "tra_luc_checkin_dich_vu_khong_cho", CAU_CHECKIN_DICH_VU_KHONG_CHO);
   return null;
 }
 

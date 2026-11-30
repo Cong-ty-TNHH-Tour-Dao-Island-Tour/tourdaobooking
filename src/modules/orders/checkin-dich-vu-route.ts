@@ -68,7 +68,7 @@ export const checkinDichVuRoutes = () => [
     if (!cu || (cu.allowed === 1) !== allowed) {
       const at = new Date().toISOString();
       const v = { kind: t.loai, code: t.ma, allowed, at, by: staff.id };
-      const nk = auditStatement(env.DB, { staffId: staff.id, action: "checkin_service_rule_set", at, targetType: "ledger", targetId: `${t.loai}:${t.ma}`, detail: `${t.loai} ${t.ma}: ${allowed ? "cho" : "không cho"}` }, "changes() > 0");
+      const nk = auditStatement(env.DB, { staffId: staff.id, action: "checkin_service_rule_set", at, targetType: "ledger", targetId: `${t.loai}:${t.ma}`, detail: `${t.loai} ${t.ma}: ${cu ? (cu.allowed === 1 ? "cho" : "không cho") : "chưa có dấu"} → ${allowed ? "cho" : "không cho"}` }, "changes() > 0");
       // Đổi: đóng theo id → chèn chỉ khi câu đóng đổi 1 dòng → nhật ký chỉ khi đã chèn. Đặt lần đầu: chèn thẳng (hai tab cùng đặt lần đầu va chỉ mục một dòng mở).
       const lo = cu ? [dongDauCheckinStatement(env.DB, cu.id, at, staff.id), themDauCheckinStatement(env.DB, v, true), nk] : [themDauCheckinStatement(env.DB, v, false), nk];
       try {
@@ -90,7 +90,7 @@ export const checkinDichVuRoutes = () => [
     const at = new Date().toISOString();
     const [dong] = await env.DB.batch([
       dongDauCheckinStatement(env.DB, cu.id, at, staff.id),
-      auditStatement(env.DB, { staffId: staff.id, action: "checkin_service_rule_removed", at, targetType: "ledger", targetId: `${t.loai}:${t.ma}`, detail: `${t.loai} ${t.ma}` }, "changes() > 0"),
+      auditStatement(env.DB, { staffId: staff.id, action: "checkin_service_rule_removed", at, targetType: "ledger", targetId: `${t.loai}:${t.ma}`, detail: `${t.loai} ${t.ma}: ${cu.allowed === 1 ? "cho" : "không cho"} → gỡ dấu` }, "changes() > 0"),
     ]);
     if ((dong?.meta?.changes ?? 0) === 0) return STALE();
     return json(await docDanhSach(env.DB));

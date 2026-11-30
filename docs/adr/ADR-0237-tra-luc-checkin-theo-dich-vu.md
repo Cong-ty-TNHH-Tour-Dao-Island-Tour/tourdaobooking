@@ -18,7 +18,9 @@
 
 ## Đ2 — Ai đổi được
 - Ô `checkin.service_rule.write`: Quản trị, Quản lý bán hàng, Toàn quyền. Ô `checkin.service_rule.view`: thêm Kế toán. Tài khoản giữ quyền Đối tác không vào (khuôn Trả sau).
-- Mỗi lần đặt, đổi, gỡ ghi nhật ký (`checkin_service_rule_set`, `checkin_service_rule_removed`): ai, lúc nào, đích nào, cho hay không.
+- Mỗi lần đặt, đổi, gỡ ghi nhật ký (`checkin_service_rule_set`, `checkin_service_rule_removed`): ai, lúc nào, đích nào, trước và sau (vd «cho → không cho», «chưa có dấu → cho», «cho → gỡ dấu»).
+- Thêm hai ô quyền làm gói trang Đơn hàng vượt trần 109 byte (`src/goi-trang-nhe.test.ts`) — **chờ chủ duyệt nới**, như các lần ADR-0229, ADR-0232.
+- Bản gọn `…/cho-form` cho mọi người lập đơn (cả Đối tác, Thực tập) thấy loại đích, mã, cho / không — chính sách nội bộ, không tên, không người đặt, không mốc giờ.
 
 ## Đ3 — Kiểm ở đâu
 - Máy chủ: lập đơn, lưu nháp, mọi cửa xác nhận qua `kiemCongXacNhan` (`/status`, Gửi đơn, Còn vé) và Gửi xác nhận. Không đủ ⇒ 409 `tra_luc_checkin_dich_vu_khong_cho`, đơn không đổi.

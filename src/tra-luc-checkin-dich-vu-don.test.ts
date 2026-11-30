@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { seedStaff } from "../tests/audit/harness.mjs";
-import { A, ACC, ADM, PARTNER, SUP, inDays, setup, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { A, ACC, ADM, PARTNER, SUP, datCo, inDays, setup, svc } from "../tests/audit/xac-nhan-khung.mjs";
 
 const SM = "12121212-1212-4121-8121-121212121212"; // Quản lý bán hàng (luôn kèm Bán hàng)
 const AT = "2026-01-01T00:00:00.000Z";
@@ -55,14 +55,14 @@ test("đặt, đổi, gửi lại y nguyên, gỡ: nhật ký chỉ loại đíc
   assert.equal((await dat(w, ADM, { targetKind: "SERVICE", targetCode: "ZB1", allowed: true })).status, 200); // y nguyên ⇒ không ghi
   assert.equal((await dat(w, SM, { targetKind: "SERVICE", targetCode: "ZB1", allowed: false })).status, 200);
   assert.deepEqual(nhatKy(w, "checkin_service_rule_set").map((x: any) => [x.staff_id, x.target_id, x.detail]), [
-    [ADM, "SERVICE:ZB1", "SERVICE ZB1: cho"],
-    [SM, "SERVICE:ZB1", "SERVICE ZB1: không cho"],
+    [ADM, "SERVICE:ZB1", "SERVICE ZB1: chưa có dấu → cho"],
+    [SM, "SERVICE:ZB1", "SERVICE ZB1: cho → không cho"],
   ]);
   assert.equal(w.q("SELECT count(*) AS n FROM ord_checkin_service_rule WHERE target_code = 'ZB1'")[0].n, 2);
   assert.deepEqual(dongMo(w), [{ k: "SERVICE", c: "ZB1", a: 0 }]);
   assert.equal((await go(w, SUP, { targetKind: "SERVICE", targetCode: "ZB1" })).status, 200);
   assert.deepEqual(dongMo(w), []);
-  assert.equal(nhatKy(w, "checkin_service_rule_removed").length, 1);
+  assert.deepEqual(nhatKy(w, "checkin_service_rule_removed").map((x: any) => x.detail), ["SERVICE ZB1: không cho → gỡ dấu"]);
   assert.equal((await go(w, SUP, { targetKind: "SERVICE", targetCode: "ZB1" })).status, 404);
   assert.equal((await dat(w, ADM, { targetKind: "SERVICE", targetCode: "KHONG-CO", allowed: true })).status, 400);
   assert.equal((await dat(w, ADM, { targetKind: "GROUP", targetCode: "NDAO" })).status, 400, "thiếu allowed");
@@ -96,9 +96,35 @@ test("đơn nháp đã chọn khi còn được, sau đó dịch vụ bị tắt
   assert.equal(xn.status, 409, xn.text);
   assert.equal(xn.json?.error?.code, "tra_luc_checkin_dich_vu_khong_cho");
   assert.equal(w.q("SELECT status FROM orders WHERE id = ?", id)[0].status, "draft");
-  // Đổi về Thanh toán ngay thường thì lưu được dù dịch vụ đang tắt.
+  // Bật lại ⇒ xác nhận được, đơn giữ «Trả lúc check-in».
+  assert.equal((await dat(w, SM, { targetKind: "SERVICE", targetCode: "ZB1", allowed: true })).status, 200);
+  const xn2 = await w.xacNhanDon(id, A);
+  assert.equal(xn2.status, 200, xn2.text);
+  assert.equal(w.q("SELECT status FROM orders WHERE id = ?", id)[0].status, "confirmed");
+});
+
+test("đơn nháp đang chọn, dịch vụ bị tắt ⇒ đổi về Thanh toán ngay thường thì lưu được", async () => {
+  const w = dung();
+  assert.equal((await dat(w, ADM, { targetKind: "SERVICE", targetCode: "ZB1", allowed: true })).status, 200);
+  const id = (await lap(w, A, { traLucCheckin: true })).json.order.id;
+  assert.equal((await dat(w, ADM, { targetKind: "SERVICE", targetCode: "ZB1", allowed: false })).status, 200);
+  const d = (await w.call("GET", `/api/orders/${id}`, { as: A })).json.order;
   const veThuong = await w.call("PUT", `/api/orders/${id}`, { as: A, body: than({ expectedUpdatedAt: d.updatedAt, traLucCheckin: false }) });
   assert.equal(veThuong.status, 200, veThuong.text);
+});
+
+test("Gửi xác nhận (cửa không qua kiemCongXacNhan): dịch vụ chưa được bật ⇒ 409, không mở yêu cầu; bật lại ⇒ 201", async () => {
+  const w = dung();
+  datCo(w, "SERVICE", "ZB1", true); // ZB1 «cần xác nhận» ⇒ đơn đi đường Gửi xác nhận
+  assert.equal((await dat(w, ADM, { targetKind: "GROUP", targetCode: "NDAO", allowed: true })).status, 200);
+  const id = (await lap(w, A, { traLucCheckin: true })).json.order.id;
+  assert.equal((await dat(w, ADM, { targetKind: "SERVICE", targetCode: "ZB1", allowed: false })).status, 200);
+  const r = await w.call("POST", `/api/orders/${id}/gui-xac-nhan`, { as: A, body: {} });
+  assert.deepEqual([r.status, ma(r)], [409, "tra_luc_checkin_dich_vu_khong_cho"], r.text);
+  assert.equal(w.q("SELECT count(*) AS n FROM ord_confirm_request WHERE order_id = ?", id)[0].n, 0);
+  assert.equal((await go(w, ADM, { targetKind: "SERVICE", targetCode: "ZB1" })).status, 200); // về theo nhóm (cho)
+  const r2 = await w.call("POST", `/api/orders/${id}/gui-xac-nhan`, { as: A, body: {} });
+  assert.equal(r2.status, 201, r2.text);
 });
 
 test("lưới cuối: trigger chặn câu xác nhận chạy tay khi dịch vụ chưa được bật", async () => {

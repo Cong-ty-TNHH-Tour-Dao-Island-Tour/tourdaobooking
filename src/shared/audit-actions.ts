@@ -204,7 +204,7 @@ export const AUDIT_ACTIONS = {
   service_credit_rule_set: { label: "Đặt Trả sau theo dịch vụ", group: "ledger" },
   service_credit_rule_removed: { label: "Gỡ Trả sau theo dịch vụ", group: "ledger" },
   // ADR-0237 Đ2: Quản trị, Quản lý bán hàng, Toàn quyền đặt / đổi / gỡ dấu «Trả lúc check-in» theo nhóm / dịch vụ (POST /api/tra-luc-checkin/dich-vu, …/go) — `target_type = 'ledger'`,
-  // `target_id` = «<GROUP|SERVICE>:<mã>»; `detail` chỉ loại đích, mã, cho / không cho: «SERVICE LAN: không cho» / «GROUP DAO: cho». Không tên, SĐT, email, MST.
+  // `target_id` = «<GROUP|SERVICE>:<mã>»; `detail` chỉ loại đích, mã, trước → sau: «SERVICE LAN: cho → không cho» / «GROUP DAO: chưa có dấu → cho» / «GROUP DAO: cho → gỡ dấu». Không tên, SĐT, email, MST.
   checkin_service_rule_set: { label: "Đặt Trả lúc check-in theo dịch vụ", group: "ledger" },
   checkin_service_rule_removed: { label: "Gỡ Trả lúc check-in theo dịch vụ", group: "ledger" },
   credit_ceiling_set: { label: "Đặt mức tối đa Quản trị được cấp", group: "ledger" },
