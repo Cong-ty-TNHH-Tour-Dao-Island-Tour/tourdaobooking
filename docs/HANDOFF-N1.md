@@ -2,7 +2,23 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.52 ĐÃ LÊN PRODUCTION (gộp ba lần nhập chưa triển khai: 3.50 ADR-0236 đặt cọc; 3.51 khung gốc đợt D3 — bảy trang Thiết lập; 3.52 khung gốc đợt D1 — sáu trang Người và tài khoản) — không migration — triển khai 2026-11-28 08:53 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.54 ĐÃ LÊN PRODUCTION (khung gốc đợt D2 — bảy trang Danh mục và vé theo khuôn chung; nút phụ chữ thường trên mọi trang khuôn; Phí đưa đón «Đặt ngày bắt đầu áp» hiện ô chọn ngày; Cài đặt vé «Sửa» mở bảng) — không migration — triển khai 2026-11-30 18:20 giờ Việt Nam
+
+Ghi bởi phiên thi công khung gốc D3 → F, chép từ khối «DÁN VÀO» trong ô Terminal của chủ. Bản 3.53 (sửa giao diện sau rà soát, phần A) đã lên trước đó cùng ngày; mục của nó do phiên rà soát ghi.
+
+- Ngày giờ: 2026-11-30 18:20 (giờ Việt Nam)
+- Commit: 2e951e8dd Sổ việc khung gốc: ghi lần day-len D2 đỏ ở mảnh đo 4 và cách sửa bảng giây
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-11-30T11:16:44Z (có đổi quy trình kiểm — lý do bên dưới)
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/46404820566
+- Đổi quy trình kiểm — lý do của chủ: Điền giây đo cho các trang mới để chia bốn mảnh kiểm cho đều, không bỏ bài kiểm nào (tệp điều khiển việc kiểm đổi: scripts/giao-dien/thoi-gian-khung.json)
+- Migration đã áp: không có
+- Worker Version ID: 5a4a7624-8feb-4922-aaa2-3c0281bab4ac
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT (3 cảnh báo)
+- Phiên bản: 3.54; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: day-len 19 phút 27 giây (chờ GitHub kiểm 19 phút 22 giây); trien-khai 0 phút 54 giây; TỔNG 20 phút 21 giây — vượt mục tiêu ~10 phút (ADR-0179 Đ1.1, không chặn). Lần day-len đầu (lượt 46390603557) đỏ ở mảnh đo khung 4 vì bảng giây thiếu 30 màn mới (sửa 63b4adfb9).
+- Kiểm sau triển khai (GET công khai, 30/11 ~18:25): `/api/auth/config` báo 3.54.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.52 ĐÃ LÊN PRODUCTION (gộp ba lần nhập chưa triển khai: 3.50 ADR-0236 đặt cọc; 3.51 khung gốc đợt D3 — bảy trang Thiết lập; 3.52 khung gốc đợt D1 — sáu trang Người và tài khoản) — không migration — triển khai 2026-11-28 08:53 giờ Việt Nam
 
 Ghi bởi phiên thi công khung gốc D3 → F, từ khối «DÁN VÀO docs/HANDOFF-N1.md» trong ô Terminal của chủ (phiên điều phối chép lại nguyên văn) và lệnh chỉ đọc.
 
