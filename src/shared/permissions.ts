@@ -222,8 +222,9 @@ export const MATRIX = {
   "credit.service_rule.view": KE_TOAN_QUAN_TRI,
   // ADR-0237 Đ2 (lệnh chủ 30/11): dấu «Trả lúc check-in» theo nhóm / dịch vụ — bật / tắt: Quản trị, Quản lý bán hàng, Toàn quyền (LỆCH CÓ CHỦ Ý khuôn quyền tiền ADR-0090,
   // chủ đã nghe và vẫn chọn); xem: thêm Kế toán. Route: /api/tra-luc-checkin/dich-vu* (module orders).
-  "checkin.service_rule.write": row("none", "none", "any", "none", "none", "any", "none", "none", "none", "none", "any"),
-  "checkin.service_rule.view": row("none", "any", "any", "none", "none", "any", "none", "none", "none", "none", "any"),
+  // Viết bằng hằng chung (giá trị y như row(…, "any") ở cột Quản lý bán hàng) để gói Đơn hàng không vượt trần (src/goi-trang-nhe.test.ts); bài ghim từng ô canh.
+  "checkin.service_rule.write": { ...quanTri(), SALES_MANAGER: "any" },
+  "checkin.service_rule.view": { ...KE_TOAN_QUAN_TRI, SALES_MANAGER: "any" },
   // ADR-0173 Đ1 mục 3: lùi hạn trả của MỘT đơn Trả sau đã xác nhận (bắt buộc lý do) — Quản trị, Toàn quyền.
   "credit.due.extend": quanTri(),
   // ADR-0173 Đ3 mục 3: đại lý xem Trả sau của CHÍNH hồ sơ mình (hạn mức, đang nợ, còn được dùng, từng đơn nợ) — Đối tác phạm vi `own`; hồ sơ lấy từ phiên, không nhận từ trình duyệt.

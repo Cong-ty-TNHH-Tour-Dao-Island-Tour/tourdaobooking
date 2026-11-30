@@ -21,6 +21,7 @@ import { maBase64 } from "../src/shared/tep-hien-thi";
 import { thuNhoAnh } from "./thu-nho-anh";
 import { taoCoVe, type CoVe } from "./catalog-co-ve";
 import { taoTraSauDichVu, type TraSauDichVu } from "./catalog-tra-sau-dich-vu";
+import { taoTraLucCheckinDv, type TraLucCheckinDv } from "./catalog-tra-luc-checkin";
 import { taoNgungBanNgay, type NgungBanNgay } from "./ngung-ban-ngay";
 import { taoGiaMuaVu, type GiaMuaVu, type QuyenGiaMuaVu } from "./gia-mua-vu";
 import { dongBoTuSheet, taoKiemVe, veManHep } from "./catalog-kiem-ve";
@@ -51,6 +52,7 @@ const kiemVe = taoKiemVe(errorEl, () => {
 let coVe: CoVe;
 /** Dấu «Trả sau theo dịch vụ» (ADR-0230 Đ1): gán sau khi có `staff` như `coVe`. */
 let traSauDv: TraSauDichVu;
+let traLucCheckinDv: TraLucCheckinDv; // ADR-0237
 /** «Ngừng bán theo ngày» (ADR-0220 Đ5): gán sau khi có `staff` như `coVe`. */
 let ngungNgay: NgungBanNgay;
 /** «Giá mùa vụ» (ADR-0229 Đ9): gán sau khi có `staff` như `ngungNgay`. */
@@ -153,7 +155,7 @@ function priceCell(it: CatalogAdminItem, code: PaxCode): HTMLElement {
  * «Vé do ai phát», «Hotline trên vé» của ADR-0231 khi là vé Tour Đảo) xếp NGANG trải từ cột Mã tới hết bảng, thay vì chồng trong cột «Dịch vụ» hẹp. Không có gì để hiện thì không có dòng.
  */
 function dongPhu(it: CatalogAdminItem): HTMLElement | null {
-  const nhan = traSauDv.nhanDichVu(it.code, it.groupCode);
+  const nhan = [...traSauDv.nhanDichVu(it.code, it.groupCode), ...traLucCheckinDv.nhanDichVu(it.code, it.groupCode)];
   const ve = [oKiemVe(it), coVe.oDichVu(it.code, tenCua(it))].filter((x): x is HTMLElement => x !== null);
   if (nhan.length === 0 && ve.length === 0) return null;
   const soCot = 9 - (anCot("groupCode") ? 1 : 0) - (anCot("unit") ? 1 : 0);
@@ -207,6 +209,7 @@ function rowChinh(it: CatalogAdminItem): HTMLElement {
       btn(it.hidden ? "Mở bán lại" : "Ngừng bán", (nut) => void doiBan(it, nut, update), it.hidden ? "btn btn-link" : "btn btn-link danger"),
       ngungNgay.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
       traSauDv.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
+      traLucCheckinDv.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
       giaMuaVu.nut("SERVICE", it.code, tenCua(it), "btn btn-link"),
     ),
   );
@@ -237,7 +240,7 @@ function card(it: CatalogAdminItem): HTMLElement {
     "div",
     { class: it.hidden || !it.inSheet ? "card card-col row-off" : "card card-col", "data-code": it.code },
     h("div", { class: "the-dau" }, oChon(it), h("span", { class: "muted" }, it.code, ...(anCot("unit") ? [] : [" · ", unitLabel(it.unit)]))),
-    h("div", { class: "dd-ten-dong" }, h("strong", null, tenCua(it)), dongTenSheet(it), chipDuaDon(it), chipQuyTac(it), it.hidden && h("span", { class: "badge badge-cancelled" }, " Đã ngừng bán"), ...ngungNgay.nhanDichVu(it.code, it.groupCode), ...giaMuaVu.nhanDichVu(it.code, it.groupCode), ...traSauDv.nhanDichVu(it.code, it.groupCode), !it.inSheet && h("span", { class: "badge badge-draft" }, " Không còn trong Sheet"), !it.supported && h("span", { class: "badge badge-draft", title: "Chỉ nhập tay được" }, ` Đơn vị ${it.unit} chưa hỗ trợ`)),
+    h("div", { class: "dd-ten-dong" }, h("strong", null, tenCua(it)), dongTenSheet(it), chipDuaDon(it), chipQuyTac(it), it.hidden && h("span", { class: "badge badge-cancelled" }, " Đã ngừng bán"), ...ngungNgay.nhanDichVu(it.code, it.groupCode), ...giaMuaVu.nhanDichVu(it.code, it.groupCode), ...traSauDv.nhanDichVu(it.code, it.groupCode), ...traLucCheckinDv.nhanDichVu(it.code, it.groupCode), !it.inSheet && h("span", { class: "badge badge-draft" }, " Không còn trong Sheet"), !it.supported && h("span", { class: "badge badge-draft", title: "Chỉ nhập tay được" }, ` Đơn vị ${it.unit} chưa hỗ trợ`)),
     h("div", { class: "nhom-o muted", hidden: anCot("groupCode") }, `Nhóm: ${tenNhomCua(it)}`),
     h("div", { class: "kv-the" }, oKiemVe(it), coVe.oDichVu(it.code, tenCua(it))),
     h("div", null, priceLine(it), it.overridden.length > 0 && h("span", { class: "mark", style: "color:var(--c-accent);font-weight:var(--fw-bold)", title: "Có giá ghi đè" }, " ✎")),
@@ -253,6 +256,7 @@ function card(it: CatalogAdminItem): HTMLElement {
       btn(it.hidden ? "Mở bán lại" : "Ngừng bán", (nut) => void doiBan(it, nut, update), !it.hidden),
       ngungNgay.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
       traSauDv.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
+      traLucCheckinDv.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
       giaMuaVu.nut("SERVICE", it.code, tenCua(it), "pill-btn"),
     ),
   );
@@ -443,6 +447,7 @@ function dongNhom(g: Nhom, i: number): HTMLElement {
     !g.active && h("span", { class: "badge badge-cancelled" }, "Đã tắt"),
     ...ngungNgay.nhanNhom(g.code),
     ...traSauDv.nhanNhom(g.code),
+    ...traLucCheckinDv.nhanNhom(g.code),
     ...giaMuaVu.nhanNhom(g.code),
     congTacDuaDon(g),
     h("div", { class: "nhom-dua-don" }, h("span", { class: "nhom-so" }, "Cần kiểm vé"), kiemVe.congTacNhom(g.code, g.name, caNhomCanKiem(g.code, kiemVe.dongCo())), h("span", { class: "nhom-so", "aria-hidden": "true" }, caNhomCanKiem(g.code, kiemVe.dongCo()) ? "Bật" : "Tắt")),
@@ -453,6 +458,7 @@ function dongNhom(g: Nhom, i: number): HTMLElement {
       { class: "nhom-nut" },
       ngungNgay.nut("GROUP", g.code, g.name, "btn btn-link"),
       traSauDv.nut("GROUP", g.code, g.name, "btn btn-link"),
+      traLucCheckinDv.nut("GROUP", g.code, g.name, "btn btn-link"),
       giaMuaVu.nut("GROUP", g.code, g.name, "btn btn-link"),
       nutNhom("Đổi tên", "doi-ten", doiTen, { aria: `Đổi tên nhóm ${g.name}` }),
       nutNhom("Lên", "len", () => truoc && void doiCho(g, truoc), { disabled: !truoc, aria: `Đưa nhóm ${g.name} lên` }),
@@ -1069,6 +1075,7 @@ if (!can(staff, "admin.manage")) {
   if (dungManHepDichVu(staff)) {
     await veManHep(byId("man-hep"), errorEl, can(staff, "catalog.sync") ? noticeEl : null, quyenGiaMuaVu(staff), {
       ngungBan: can(staff, "catalog.hidden.write"), kiemVe: can(staff, "catalog.confirm_flag.write"),
+      checkinXem: can(staff, "checkin.service_rule.view") && !holdsPartner(staff), checkinSua: can(staff, "checkin.service_rule.write") && !holdsPartner(staff),
     });
   } else showError(errorEl, "Tài khoản này không vào được trang này.");
 } else {
@@ -1086,6 +1093,11 @@ if (!can(staff, "admin.manage")) {
     renderNhom();
     render();
   });
+  // ADR-0237: dấu «Trả lúc check-in» theo nhóm / dịch vụ — xem: Kế toán, Quản trị, Quản lý bán hàng, Toàn quyền; bật / tắt: Quản trị, Quản lý bán hàng, Toàn quyền.
+  traLucCheckinDv = taoTraLucCheckinDv(errorEl, can(staff, "checkin.service_rule.view") && !holdsPartner(staff), can(staff, "checkin.service_rule.write") && !holdsPartner(staff), () => {
+    renderNhom();
+    render();
+  });
   ngungNgay = taoNgungBanNgay(can(staff, "catalog.hidden.write"), () => {
     renderNhom();
     render();
@@ -1096,7 +1108,7 @@ if (!can(staff, "admin.manage")) {
   });
   chinhSach = await taiChinhSach();
   for (const th of document.querySelectorAll<HTMLElement>("th[data-cot]")) anPhanTu(anCot(th.dataset.cot ?? ""), th);
-  await Promise.all([kiemVe.tai(), coVe.tai(), ngungNgay.tai(), traSauDv.tai(), giaMuaVu.tai()]).catch((err) => fail(err));
+  await Promise.all([kiemVe.tai(), coVe.tai(), ngungNgay.tai(), traSauDv.tai(), traLucCheckinDv.tai(), giaMuaVu.tai()]).catch((err) => fail(err));
   renderTuKiem();
   duocSuaDuaDon = can(staff, "admin.manage");
   tenNguoi = api<Api.StaffListResponse>("/api/staff")

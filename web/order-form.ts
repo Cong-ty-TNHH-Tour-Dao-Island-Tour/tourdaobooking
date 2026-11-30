@@ -50,7 +50,7 @@ import { cheDoTuCach, laTuCachThanhVien, nhanMucTuCach, tuCachBanDau, type TuCac
 import { byId, h, replaceChildren } from "./dom";
 import { grouped, parseMoney, vnd } from "./format";
 import { CAU_COC_TRA_SAU, CAU_VUOT_TONG, conPhaiTra, vuotTong } from "../src/shared/dat-coc-truoc";
-import { CAU_CHECKIN_VE_TRA_TRUOC, CAU_TRA_LUC_CHECKIN_FORM, NHAN_TRA_LUC_CHECKIN, traLucCheckinDuocChon } from "../src/shared/tra-luc-checkin";
+import { CAU_CHECKIN_VE_TRA_TRUOC, CAU_TRA_LUC_CHECKIN_FORM, NHAN_TRA_LUC_CHECKIN, checkinTheoDichVuDuoc, traLucCheckinDuocChon, type DauCheckin } from "../src/shared/tra-luc-checkin";
 import { cauChonTraSau, duocChonSanTraSau, duongConDuocDung, hinhThucDuocNhan, quyetHinhThuc, trangThaiTuConDuocDung, type TrangThaiTraSau } from "../src/shared/han-muc-tra-sau-hien-thi";
 import { NHAN_HINH_THUC, laDoiTacTraSau } from "../src/shared/tra-sau";
 import { suKienVeDon } from "./lam-moi-logic";
@@ -1481,7 +1481,11 @@ khoiTraSau.querySelector(`[data-nhan-hinh-thuc="TRA_LUC_CHECKIN"]`)!.textContent
 // «Trả lúc check-in» (ADR-0230 Đ2) là đơn Thanh toán ngay kèm một lựa chọn: ô thứ ba gửi paymentTerm PREPAID + traLucCheckin true.
 const hinhThucChon = (): "PREPAID" | "CREDIT" => (oHinhThuc("CREDIT").checked ? "CREDIT" : "PREPAID");
 /** Lựa chọn «Trả lúc check-in» có hiện không — cùng luật thuần máy chủ dùng (`traLucCheckinDuocChon`), tính lại ở mỗi lần `napTraSau`. Văn phòng: luôn. */
-let checkinDuoc = !laDoiTacTraSau(staff);
+let checkinDuoc = false; // ADR-0237: chưa tải dấu theo dịch vụ ⇒ chưa hiện (máy chủ cũng từ chối khi dịch vụ chưa được bật)
+/** ADR-0237: dấu «Trả lúc check-in» theo nhóm / dịch vụ — tải MỘT lần (`…/cho-form`, không cần bên đặt); lỗi ⇒ rỗng (không hiện lựa chọn — phía an toàn). */
+let dauCheckin: Promise<DauCheckin[]> | null = null;
+const taiDauCheckin = (): Promise<DauCheckin[]> =>
+  (dauCheckin ??= api<Api.DauCheckinDichVuResponse>("/api/tra-luc-checkin/dich-vu/cho-form").then((r) => r.dau, () => { dauCheckin = null; return []; }));
 /** Đơn (nháp đã nạp, hoặc người dùng) muốn «Trả lúc check-in» — tách khỏi ô đang hiện như `hinhThucMuon`. */
 let checkinMuon = false;
 const checkinChon = (): boolean => checkinDuoc && oHinhThuc("TRA_LUC_CHECKIN").checked;
@@ -1557,6 +1561,12 @@ async function napTraSau(): Promise<void> {
   traSauHien = c.hien;
   // ADR-0230 Đ2 mục 3: «Trả lúc check-in» theo cùng luật máy chủ — văn phòng luôn; Đối tác khi công tắc Bật và luật ADR-0224 còn nhận «Thanh toán ngay».
   checkinDuoc = traLucCheckinDuocChon({ laDoiTac, congTyThu, chonDuoc: luat?.chonDuoc ?? ["PREPAID", "CREDIT"] });
+  // ADR-0237 Đ3: thêm luật theo dịch vụ — CÙNG hàm thuần máy chủ dùng; nhóm lấy từ danh mục của form (nhóm tắt ⇒ null ⇒ không theo nhóm: form chặt hơn máy chủ, không lỏng hơn).
+  if (checkinDuoc) {
+    const dau = await taiDauCheckin();
+    if (luot !== traSauLuot) return;
+    checkinDuoc = checkinTheoDichVuDuoc(ma.map((m) => ({ ma: m, nhom: m === null ? null : (danhMucGoc.find((c) => c.code === m)?.groupCode ?? null) })), dau);
+  }
   const coKhoi = c.hien || checkinDuoc;
   khoiTraSau.hidden = !coKhoi;
   byId("hinh-thuc-cho").hidden = !formGon || !coKhoi; // H1: thẻ chứa ở cột phải chỉ hiện khi form Đối tác có lựa chọn hình thức
