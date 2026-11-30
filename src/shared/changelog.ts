@@ -17,6 +17,18 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Đợt D2 khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 30/11 «D2 duyệt theo khuyến nghị»): 7 trang Danh mục và vé; luật khung nút phụ chữ thường. Nhánh claude/khung-goc-dot-d2-b7cd70.
+    // Không migration, không đổi quyền, không đổi cách tính tiền. Số 3.53 = sau 3.52 (đợt D1) đã lên production 28/11; bước A.0 đặt lại số và ngày nếu thứ tự nhập khác.
+    version: "3.53",
+    date: "2026-11-30",
+    items: [
+      { kind: "doi", text: "Dịch vụ & giá, Luật bán, Đặc điểm dịch vụ, Phí đưa đón, Kho vé, Đối chiếu vé, Cài đặt vé theo khuôn chung." },
+      { kind: "doi", text: "Dịch vụ & giá: việc của từng dịch vụ (Ghi đè giá, Ngừng bán…) nằm trong nút «⋯» cuối dòng; khối Nhóm dịch vụ xuống dưới danh sách." },
+      { kind: "doi", text: "Nút phụ trên các trang theo khuôn chung viết chữ thường, chỉ nút chính và nút nguy hiểm còn chữ đậm." },
+      { kind: "sua", text: "Phí đưa đón: bấm «Đặt ngày bắt đầu áp» nay hiện ngay ô chọn ngày." },
+    ],
+  },
+  {
     // Đợt D1 khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 26/11 «D3 và D1 duyệt theo khuyến nghị»): 6 trang Người và tài khoản. Nhánh claude/khung-goc-dot-d1-b7cd70. Không migration, không đổi quyền.
     // Số 3.52 = sau 3.51 (đợt D3) nhập trước; bước A.0 đặt lại số và ngày nếu thứ tự nhập khác.
     version: "3.52",
