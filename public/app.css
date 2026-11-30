@@ -4708,6 +4708,13 @@ body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] > .check { flex-basis: 1
    và nút nguy hiểm giữ chữ đậm (ADR-0234 nguyên tắc 1: một dòng một thứ đậm). Tiêu đề khối gập trong khối cũng chữ thường. -- */
 body[data-khung-goc] .nut:is([data-cap="phu"], [data-cap="loi"], :not([data-cap])):not([data-tong]) { font-weight: var(--fw-regular); }
 body[data-khung-goc] .khoi > .px-hop > summary { font-weight: var(--fw-regular); }
+/* -- Khuôn Trang đọc (đợt E, 30/11/2026; BẢN NHÁP — chờ chủ duyệt bằng ảnh, lần đầu dùng khuôn): trang để đọc (Hướng dẫn, Nhật ký thay đổi). Bề rộng hẹp
+   (dòng chữ khoảng 70 ký tự). Đầu trang không có nút chính; việc phụ (nếu có) là nút phụ trong khối. Phần bài `.bai` (đoạn, danh sách, tiêu đề mục) đọc thoáng:
+   chữ cỡ giao diện, dòng 24, đoạn cách nhau s3, tiêu đề mục cách trên s5. Khối, dòng, huy hiệu dùng thành phần chung như mọi khuôn. -- */
+body[data-khung-goc="trang-doc"] .bai { font-size: var(--fs-ui); line-height: var(--lh-24); }
+body[data-khung-goc="trang-doc"] .bai > :is(p, ul, ol) { margin: 0 0 var(--s3); }
+body[data-khung-goc="trang-doc"] .bai > :is(h2, h3) { margin: var(--s5) 0 var(--s2); }
+body[data-khung-goc="trang-doc"] .bai > :first-child { margin-top: 0; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 
 /* ---------- Tạo / Sửa đơn — ruột trang theo ngôn ngữ thị giác (ADR-0234 nguyên tắc 1: một dòng một thứ đậm; khối một con số nổi). Chỉ đổi ĐỘ ĐẬM, khoanh trong

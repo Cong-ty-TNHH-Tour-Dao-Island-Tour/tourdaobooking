@@ -1,0 +1,17 @@
+{
+  "ghiChu": "Màn của đợt E khung gốc (7 trang Trợ giúp, Của tôi, Đối tác bên ngoài + trang Thiết lập dời từ D3), số màn giữ theo bảng 20/11. Thêm 157: Toàn quyền mở Thiết lập; 163: Toàn quyền mở trang Tôi (hai công tắc đặt cọc, chế độ bảo trì).",
+  "man": [
+    { "so": 79, "bo": "SALES", "trang": "/account", "ho": "E" },
+    { "so": 75, "bo": "PARTNER", "trang": "/account", "ho": "E" },
+    { "so": 163, "bo": "SUPER_ADMIN", "trang": "/account", "ho": "E" },
+    { "so": 76, "bo": "PARTNER", "trang": "/to-chuc?id=ad64b510-e362-4af0-b31c-4dca2bc7574f", "ho": "E" },
+    { "so": 78, "bo": "KHACH", "trang": "/dang-ky", "ho": "E" },
+    { "so": 81, "bo": "SALES", "trang": "/feedback", "ho": "E" },
+    { "so": 77, "bo": "PARTNER", "trang": "/huong-dan", "ho": "E" },
+    { "so": 80, "bo": "SALES", "trang": "/huong-dan", "ho": "E" },
+    { "so": 82, "bo": "SALES", "trang": "/help", "ho": "E" },
+    { "so": 71, "bo": "FIELD", "trang": "/quet-ve", "ho": "E" },
+    { "so": 57, "bo": "ADMIN", "trang": "/thiet-lap", "ho": "E" },
+    { "so": 157, "bo": "SUPER_ADMIN", "trang": "/thiet-lap", "ho": "E" }
+  ]
+}
