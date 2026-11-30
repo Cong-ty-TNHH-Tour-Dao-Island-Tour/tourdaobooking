@@ -357,7 +357,6 @@
   --h-goi-y-noi: 264px;        /* Tạo đơn thiết kế lại 18/10/2026 (việc 7): chiều cao tối đa danh sách gợi ý dưới ô Nơi đón / Nơi trả, cuộn bên trong — ~5,5 dòng 44px (dòng thứ sáu lộ một nửa: còn cuộn) */
   --h-loi-luu: 168px;          /* Tạo đơn thiết kế lại 18/10/2026 (việc 8): chiều cao tối đa khung lỗi lưu ngay trên nút Lưu (trong thanh dính cuối trang ở điện thoại) — tiêu đề + ~4 dòng lỗi, dài hơn thì cuộn bên trong */
   --w-dd-phu: 170px;           /* cột tối thiểu ô Số hiệu chuyến bay / Số người chiều về */
-  --w-dd-ngay: 176px;          /* cột tối thiểu ô Ngày đón / Giờ đón: ô ngày của trình duyệt cần 171 px để hiện đủ «dd/mm/yyyy» (đo trên Chrome 29/11/2026; Safari iPhone chưa đo) */
   --w-hk-so: 28px;             /* bảng hành khách máy tính: cột # */
   --w-hk-nam: 112px;           /* cột Năm sinh */
   --w-hk-loai: 176px;          /* cột Loại khách */
@@ -3169,7 +3168,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dd-chang-dau, .dg-chang-dau { display: flex; align-items: center; gap: var(--s2); }
 .dd-chang-so { font-size: var(--fs-label); font-weight: var(--fw-bold); color: var(--c-text); }
 .dd-bo-nut { margin-left: auto; white-space: nowrap; }
-.dd-luoi2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-dd-ngay), 1fr)); gap: var(--s3); } /* ô Ngày đón và ô giờ cạnh nhau khi đủ chỗ cho cả hai, không thì mỗi ô một hàng; còn một ô thì ô đó rộng cả hàng (auto-fit gộp cột trống). Trước đây hai cột cố định: ô Ngày đón chỉ còn 127 px ở khổ 390, cắt chữ ngày (rà soát 29/11/2026) */
+.dd-luoi2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-dd-noi), 1fr)); gap: var(--s3); } /* ô Ngày đón và ô giờ cạnh nhau khi đủ chỗ cho cả hai, không thì mỗi ô một hàng; còn một ô thì ô đó rộng cả hàng (auto-fit gộp cột trống). Cột tối thiểu dùng chung với ô Nơi đón / Nơi trả: ô ngày của trình duyệt cần 171 px (đo trên Chrome; Safari iPhone chưa đo). Trước đây hai cột cố định: ô Ngày đón chỉ còn 127 px ở khổ 390, cắt chữ ngày (rà soát 29/11/2026) */
 .dd-luoi-noi { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-dd-noi), 1fr)); gap: var(--s3); }
 .dd-luoi-phu { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-dd-phu), 1fr)); gap: var(--s3); }
 .dd-phi { display: grid; gap: var(--s2); align-content: start; } /* ADR-0218: số máy tính + nút «Đổi phí» + hai ô (số tiền, lý do) + câu lỗi của một lượt */
