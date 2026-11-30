@@ -17,6 +17,16 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // ADR-0237 (lệnh chủ 30/11, câu mặc định «a»): «Trả lúc check-in» theo nhóm / dịch vụ. Nhánh claude/tra-checkin-theo-dv. Migration 0194 (bảng chỉ thêm + trigger), hai ô quyền mới.
+    // Số 3.54 = sau 3.53 đang chạy; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày. SAU TRIỂN KHAI: bật các nhóm dùng tiền mặt trước khi xác nhận đơn (ADR-0237 Hệ quả).
+    version: "3.54",
+    date: "2026-11-30",
+    items: [
+      { kind: "moi", text: "Dịch vụ & giá: Quản trị, Quản lý bán hàng, Toàn quyền bật hoặc tắt «Trả lúc check-in» cho từng nhóm dịch vụ hay từng dịch vụ." },
+      { kind: "doi", text: "Tạo đơn: «Trả lúc check-in» chỉ chọn được khi mọi dịch vụ trong đơn đã được bật. Đơn có dịch vụ nhập tay không chọn được hình thức này." },
+    ],
+  },
+  {
     // Sửa giao diện sau rà soát 29/11 (kế hoạch docs/superpowers/plans/2026-11-29-sua-giao-dien-sau-ra-soat-danh-sach-viec.md, phần A: A1, A2, B7). Nhánh claude/sua-giao-dien-phan-a-2911. Không migration, không đổi quyền.
     // Số 3.53 = ngay sau 3.52 của main; nhánh đợt D2 cũng đang giữ 3.53: nhánh nào nhập sau thì bước A.0 đặt lại số (3.54) và ngày.
     version: "3.53",
