@@ -9,7 +9,8 @@
 --   (1) BEFORE INSERT trên MỌI bảng có cột trỏ đơn (order_id, target_order_id) — trigger <bảng>_khong_ghi_don_da_xoa đọc view công bố v_ord_order_trash
 --       (module chủ của bảng có cạnh tới orders ở ALLOWED_EDGES); riêng fbk_ticket đọc v_ord_order_state.is_trashed (hàng rào ADR-0127).
 --       Bài src/migrations-thung-rac-don.test.ts quét lược đồ: bảng mới có cột trỏ đơn mà thiếu trigger ⇒ đỏ.
---   (2) BEFORE UPDATE trên orders (orders_trash_frozen_update): chặn MỌI câu sửa đơn đã xoá, trừ đúng hình gộp hồ sơ (miễn theo cột — xem khảo sát dưới).
+--   (2) BEFORE UPDATE trên orders (orders_trash_frozen_update, orders_trash_frozen_booker): chặn MỌI câu sửa đơn đã xoá, trừ đúng hình gộp hồ sơ (miễn theo CỘT
+--       trong vế SET — xem khảo sát dưới và chú thích ngay trên hai trigger).
 --       Không chặn UPDATE ở bảng con (dọn dẹp của chuyến đã chạy, sổ tiền vẫn cần). Lô sửa bảng con nào dùng câu đẩy updated_at của orders làm khoá lạc quan
 --       (order_touch, order_touch_draft…) thì vẫn bị chặn ở câu đó; câu sửa bảng con chạy riêng không qua khoá ấy thì CSDL không chặn — máy chủ chặn (Task 4).
 --   (3) Ba bảng vận chuyển trỏ đơn GIÁN TIẾP (vc_trip_allocation.leg_id, vc_trip_manifest.allocation_id / passenger_row_id, vc_leg_appt_ack.leg_id): trigger MỚI
@@ -27,13 +28,27 @@
 --   cọc VÀO đơn đã xoá là khoản thu mới của khách); chuyển cọc RA khỏi đơn đã xoá sang đơn còn sống và dòng huỷ duyệt (target NULL) đi qua.
 --   Chặn hẳn: bil_credit_reminder (tin nhắc hạn Trả sau — ADR-0164 Đ3 tác vụ lịch không nói về đơn đã xoá).
 --
+-- BẢNG TRỎ ĐƠN Ở TẦNG HAI (không có cột trỏ đơn, trỏ một dòng đã gắn đơn) — không đặt trigger riêng, lý do từng nhóm:
+--   vdt_delivery.allocation_id (giao vé), vc_trip_event.allocation_id (sự kiện của suất): chỉ ghi khi vé đã cấp / suất đang mở; điều kiện xoá của Task 3 (không còn
+--     vé đã cấp chưa đóng, không còn khách trên chuyến chưa kết thúc) cấm hai thứ đó trên đơn đã xoá ⇒ chỉ tới được khi đua giữa lúc kiểm và lúc ghi. Điều chỉnh
+--     chuyến đã chạy có mở suất sửa (alloc_dieu_chinh_insert) thì vấp trigger vc_trip_allocation_khong_ghi_don_da_xoa cùng lô.
+--   ord_service_terms_pax.terms_id: chèn cùng lô, sau bản chụp ord_service_terms, gác bằng WHERE changes() > 0 ⇒ bản chụp bị chặn thì dòng con không ghi.
+--   Bảng con của fbk_ticket (fbk_message, fbk_ticket_event, fbk_ticket_read): trao đổi trên phiếu đã có — phiếu mới gắn đơn đã xoá đã bị chặn ở fbk_ticket.
+--   bil_receipt_recon, bil_receipt_bank_txn, bil_receipt_proof, bil_remittance_proof, bil_remittance_bank_txn: đối chiếu / chứng từ của khoản thu, khoản nộp đã có
+--     — lệnh sổ ADR-0165 Đ3 chạy tiếp (khoản thu MỚI của khách đã bị chặn ở bil_payment_receipt).
+--
 -- KHẢO SÁT LỆNH GHI CHẠM NHIỀU ĐƠN / CHẠM ĐƠN TỪ VIỆC KHÁC (Bước 3) — câu → quyết định:
---   orders/nguoi-dat-gop-repo.ts doi_nguoi_dat_gop (gộp hồ sơ ADR-0068: UPDATE orders SET booker_party_id, updated_at của MỌI đơn chưa giao của hồ sơ phụ) → MIỄN THEO CỘT:
---     orders_trash_frozen_update cho qua câu đổi bên đặt sang giá trị KHÁC (không NULL) mà mọi cột khác trừ updated_at giữ nguyên — đơn đã xoá cũng trỏ sang hồ sơ còn lại.
---     Câu chỉ đẩy updated_at (order_touch, order_touch_draft, khoá lạc quan của lô sửa bảng con) KHÔNG được miễn.
+--   orders/nguoi-dat-gop-repo.ts doi_nguoi_dat_gop (gộp hồ sơ ADR-0068: UPDATE orders SET booker_party_id, updated_at của MỌI đơn chưa giao của hồ sơ phụ) → MIỄN THEO
+--     CỘT trong vế SET: SET chỉ gồm booker_party_id, updated_at và bên đặt đổi sang giá trị KHÁC, không NULL ⇒ qua — đơn đã xoá cũng trỏ sang hồ sơ còn lại.
+--     Câu chỉ đẩy updated_at (order_touch, order_touch_draft, khoá lạc quan của lô sửa bảng con) KHÔNG được miễn. Không dùng «hồ sơ phụ đã gộp vào hồ sơ chính»
+--     làm dấu: parties chưa công bố merged_into_id qua view nào, và câu đổi đơn đứng TRƯỚC câu lật trong lô (lính gác «A còn đang dùng»).
+--   «Đổi bên đặt» (repository.ts changeBooker: SET customer_name, customer_phone, booker_party_id, updated_at, acting_*, partner_cash_only) → CHẶN, kể cả khi tên /
+--     SĐT / tư cách gửi lại không đổi (vòng sửa 1 — trước đó miễn theo GIÁ TRỊ đã để lọt câu này).
 --   Mọi câu UPDATE orders khác đều theo MỘT đơn và là thao tác trên đơn → CHẶN: sửa nháp / sửa chuyến (repository.ts), xác nhận (order_confirm), huỷ (huy_don),
 --     Đã giao / Hoàn thành (dat_giao, hoan_thanh — billing ghép vào lô, phiếu DELIVERED / COMPLETED cùng lô nên cũng không ghi), chụp hạn Trả sau (tra-sau-cong.ts),
 --     lùi hạn Trả sau (order_credit_extend), chụp bù (thuong-mai-repo.ts), lời mời Bán hàng (order_sales_invitee_write). Không lệnh nào thuộc danh sách ADR-0165 Đ3.
+--   Khoản nộp đại lý KÈM «Khách đã trả bạn X ₫» (billing/khoan-nop.ts ghiKhoanNop, X > 0): lô có một khoản thu MỚI của khách ⇒ CẢ lô bị chặn trên đơn đã xoá (đúng —
+--     khoản thu mới); khoản nộp không kèm (X = 0) đi qua (bil_agent_remittance được miễn).
 --   Câu chèn hàng loạt nhiều đơn trong MỘT câu: không có (đã quét mọi INSERT … SELECT vào bảng có cột trỏ đơn: dispatch, billing, ve-dien-tu, anh-ban-giao, feedback,
 --     orders, van-chuyen — đều theo một đơn / một suất mỗi câu). Vòng lặp nhiều đơn, mỗi đơn một lô, sẽ VẤP trigger nếu nguồn đọc chưa lọc (đọc lọc là việc Task 4–6):
 --     Cron nhắc hạn Trả sau (billing/tra-sau-nhac.ts, đọc v_ord_don_tra_sau KHÔNG lọc — chờ chủ C2) → lô của đơn đã xoá ném lỗi, dừng cả lượt (Task 5 phải lọc);
@@ -88,23 +103,24 @@ WHEN OLD.restored_at IS NOT NULL
   OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
 BEGIN SELECT RAISE(ABORT, 'da_xoa: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
 
--- Đơn đã xoá: chặn mọi câu sửa, trừ đúng hình gộp hồ sơ (đổi bên đặt sang giá trị khác, không NULL; mọi cột khác trừ updated_at giữ nguyên).
--- Thêm cột vào orders thì PHẢI tạo lại trigger này liệt kê cột đó (bài cotLotThungRac của src/migrations-thung-rac-don.test.ts bắt).
-CREATE TRIGGER orders_trash_frozen_update BEFORE UPDATE ON orders
+-- Đơn đã xoá: chặn mọi câu sửa, trừ đúng hình gộp hồ sơ. Miễn theo CỘT TRONG VẾ SET (UPDATE OF), không theo giá trị: câu «Đổi bên đặt» (changeBooker) gửi lại
+-- tên / SĐT / tư cách tổ chức KHÔNG đổi vẫn có các cột đó trong SET nên vẫn bị chặn (vòng sửa 1 của người soát). Hai trigger:
+--   orders_trash_frozen_update — câu nào có trong SET bất kỳ cột nào ngoài booker_party_id, updated_at ⇒ chặn (kể cả khi giá trị không đổi).
+--   orders_trash_frozen_booker — mọi câu còn lại (SET chỉ gồm booker_party_id và / hoặc updated_at) ⇒ chặn, trừ khi bên đặt đổi sang giá trị KHÁC, không NULL.
+-- Chỉ câu gộp hồ sơ (orders/nguoi-dat-gop-repo.ts) có vế SET đúng hình đó — bài «chỉ câu gộp hồ sơ…» của src/migrations-thung-rac-don.test.ts quét mã và ghim.
+-- Thêm cột vào orders thì PHẢI tạo lại orders_trash_frozen_update liệt kê cột đó (bài cotLotThungRac bắt).
+CREATE TRIGGER orders_trash_frozen_update BEFORE UPDATE OF
+    id, order_code, staff_id, status, customer_name, customer_phone, customer_email, customer_note, subtotal, discount, total,
+    deposit_amount, deposit_method, remaining_amount, payment_note, created_at, confirmed_at, delivered_at, delivered_by, completed_at, completed_by,
+    manifest_exempt, declared_deposit, sales_invitee_party_id, payment_term, credit_due_date, credit_due_at, credit_grace_until,
+    company_collects_snapshot, acting_party_id, acting_link_kind, partner_cash_only, credit_basis
+  ON orders
 WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.id)
-  AND NOT (NEW.booker_party_id IS NOT NULL AND NEW.booker_party_id IS NOT OLD.booker_party_id
-    AND NEW.id IS OLD.id AND NEW.order_code IS OLD.order_code AND NEW.staff_id IS OLD.staff_id AND NEW.status IS OLD.status
-    AND NEW.customer_name IS OLD.customer_name AND NEW.customer_phone IS OLD.customer_phone AND NEW.customer_email IS OLD.customer_email
-    AND NEW.customer_note IS OLD.customer_note AND NEW.subtotal IS OLD.subtotal AND NEW.discount IS OLD.discount AND NEW.total IS OLD.total
-    AND NEW.deposit_amount IS OLD.deposit_amount AND NEW.deposit_method IS OLD.deposit_method AND NEW.remaining_amount IS OLD.remaining_amount
-    AND NEW.payment_note IS OLD.payment_note AND NEW.created_at IS OLD.created_at AND NEW.confirmed_at IS OLD.confirmed_at
-    AND NEW.delivered_at IS OLD.delivered_at AND NEW.delivered_by IS OLD.delivered_by AND NEW.completed_at IS OLD.completed_at AND NEW.completed_by IS OLD.completed_by
-    AND NEW.manifest_exempt IS OLD.manifest_exempt AND NEW.declared_deposit IS OLD.declared_deposit AND NEW.sales_invitee_party_id IS OLD.sales_invitee_party_id
-    AND NEW.payment_term IS OLD.payment_term AND NEW.credit_due_date IS OLD.credit_due_date
-    AND NEW.credit_due_at IS OLD.credit_due_at AND NEW.credit_grace_until IS OLD.credit_grace_until
-    AND NEW.company_collects_snapshot IS OLD.company_collects_snapshot
-    AND NEW.acting_party_id IS OLD.acting_party_id AND NEW.acting_link_kind IS OLD.acting_link_kind
-    AND NEW.partner_cash_only IS OLD.partner_cash_only AND NEW.credit_basis IS OLD.credit_basis)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER orders_trash_frozen_booker BEFORE UPDATE ON orders
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.id)
+  AND NOT (NEW.booker_party_id IS NOT NULL AND NEW.booker_party_id IS NOT OLD.booker_party_id)
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
 -- (1) Bảng của orders.

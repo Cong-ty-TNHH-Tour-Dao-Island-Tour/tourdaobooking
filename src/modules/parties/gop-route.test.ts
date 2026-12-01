@@ -132,6 +132,20 @@ test("G7 + Review Focus 2: đơn nháp / đã xác nhận chưa giao đổi ngư
   assert.equal(w.sqlite.prepare("UPDATE orders SET customer_name = 'Ghi đè' WHERE id = ? AND updated_at = ?").run(ids[0], cu).changes, 0, "lần lưu mang mốc cũ bị chặn");
 });
 
+test("ADR-0238 (Thùng rác, migration 0196): hồ sơ phụ có đơn đã xác nhận trong Thùng rác → gộp qua route 200, đơn đó trỏ B (cả lô gộp đi qua trigger khoá Thùng rác); đơn vẫn khoá", async () => {
+  const w = nen();
+  const A = await taoA(w);
+  const B = await taoB(w);
+  const id = "00000000-0000-4000-8000-00000000d0a1";
+  donCua(w, id, A, "confirmed");
+  w.sqlite.prepare(`INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+    VALUES ('tr-gop', ?, ?, ?, 'Đơn thử nhập trùng', ?, ?, ?, ?)`).run(id, AT, SUP, AT, SUP, AT, SUP);
+  const r = await gop(w, ADM, A, B.partyId);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(w.q("SELECT booker_party_id b FROM orders WHERE id = ?", id)[0].b, B.partyId);
+  assert.throws(() => w.sqlite.prepare("UPDATE orders SET payment_note = 'x' WHERE id = ?").run(id), /da_xoa:/);
+});
+
 test("G9: đúng HAI dòng party_merged (A và B), chỉ tên + số dòng — không SĐT, không email (A có liên hệ email)", async () => {
   const w = nen();
   const A = await taoA(w);

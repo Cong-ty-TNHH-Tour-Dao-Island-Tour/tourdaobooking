@@ -1760,7 +1760,14 @@
         "is_trashed"
       ]
     },
-    { "name": "v_ord_order_trash", "module": "orders", "columns": ["order_id", "deleted_at"] },
+    {
+      "name": "v_ord_order_trash",
+      "module": "orders",
+      "columns": [
+        "order_id",
+        "deleted_at"
+      ]
+    },
     {
       "name": "v_ord_kenh_thu",
       "module": "orders",

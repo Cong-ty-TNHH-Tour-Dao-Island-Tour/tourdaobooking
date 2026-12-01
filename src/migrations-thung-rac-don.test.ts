@@ -6,7 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts — hàm gieo DÙNG CHUNG mốc giờ hẹn (ADR-0051, 0043: suất khách đòi chặng có mốc)
 import { gieoMocXep } from "../tests/audit/gieo-vc.mjs";
@@ -204,7 +206,7 @@ test("đúng MỘT tệp *_thung_rac_don.sql, số 0196; bảng, chỉ mục duy
   assert.ok(ten("view").includes("v_ord_order_trash"));
   const ix = one<{ sql: string }>(db, "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ord_order_trash' AND sql LIKE '%UNIQUE%'");
   assert.match(ix.sql, /WHERE\s+restored_at\s+IS\s+NULL/i);
-  for (const t of ["ord_order_trash_no_delete", "ord_order_trash_restore_once", "orders_trash_frozen_update", "vc_trip_allocation_khong_ghi_don_da_xoa",
+  for (const t of ["ord_order_trash_no_delete", "ord_order_trash_restore_once", "orders_trash_frozen_update", "orders_trash_frozen_booker", "vc_trip_allocation_khong_ghi_don_da_xoa",
     "vc_trip_manifest_khong_ghi_don_da_xoa", "vc_leg_appt_ack_khong_ghi_don_da_xoa", "fbk_ticket_khong_ghi_don_da_xoa"]) assert.ok(ten("trigger").includes(t), `thiếu trigger ${t}`);
   // Hàng rào ADR-0127: trigger của feedback chỉ đọc view v_ord_order_state (một trong ba view được phép), không đọc v_ord_order_trash.
   const fbk = one<{ sql: string }>(db, "SELECT sql FROM sqlite_master WHERE name = 'fbk_ticket_khong_ghi_don_da_xoa'").sql.replace(/'[^']*'/g, "''");
@@ -263,10 +265,11 @@ test("đơn trong Thùng rác: chèn order_service, UPDATE orders → da_xoa; đ
   assert.deepEqual(db.prepare("SELECT order_id FROM v_ord_order_trash").all(), []);
 });
 
-/** Cột của `orders` LỌT khoá Thùng rác: đổi riêng cột đó (kèm hình gộp hồ sơ: đổi bên đặt + giờ sửa) trên đơn đã xoá mà không bị `da_xoa:`. Khuôn `cotLotKhoa`. */
+/** Cột của `orders` LỌT khoá Thùng rác: đổi riêng cột đó (kèm hình gộp hồ sơ: đổi bên đặt + giờ sửa) trên đơn đã xoá mà không bị `da_xoa:` — tức cột vắng khỏi
+ * `UPDATE OF` của orders_trash_frozen_update. Khuôn `cotLotKhoa`. */
 function cotLotThungRac(db: Db, orderId: string, benMoi: string): string[] {
   // Đo RIÊNG trigger Thùng rác: gỡ mọi trigger khác của orders trong CSDL thử (khoá tiền 0081, khoá Đã giao… báo lỗi riêng).
-  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'orders' AND name <> 'orders_trash_frozen_update'").all() as { name: string }[]) {
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'orders' AND name NOT LIKE 'orders\\_trash\\_frozen\\_%' ESCAPE '\\'").all() as { name: string }[]) {
     db.exec(`DROP TRIGGER "${t.name}"`);
   }
   const cols = (db.prepare("PRAGMA table_info(orders)").all() as { name: string }[]).map((c) => c.name);
@@ -507,4 +510,58 @@ test("cọc: chuyển cọc RA khỏi đơn huỷ trong Thùng rác sang đơn c
   chan(() => duyetChuyen(nguonSong, dichXoa), "duyệt chuyển cọc vào đơn đã xoá");
   khoiPhuc(db, trDich);
   duyetChuyen(nguonSong, dichXoa);
+});
+
+// ---- Phân biệt gộp hồ sơ với «Đổi bên đặt» (vòng sửa 1 của người soát Task 2, IMPORTANT 1) ----------------------------------------------------------
+// Miễn của gộp hồ sơ dựa vào DANH SÁCH CỘT trong SET (trigger `UPDATE OF`), không chỉ giá trị: câu «Đổi bên đặt» (changeBooker) gửi lại tên / SĐT / tư cách tổ chức
+// không đổi vẫn có các cột đó trong SET ⇒ bị chặn. Bài dưới lấy NGUYÊN câu từ src/modules/orders/repository.ts (đổi câu ở đó thì bài tự theo).
+const SRC = fileURLToPath(new URL("./", import.meta.url));
+function cauDoiBenDat(): string {
+  const ma = readFileSync(join(SRC, "modules/orders/repository.ts"), "utf8");
+  const benDat = /const BOOKER_VALUE = `([\s\S]*?)`;/.exec(ma)?.[1];
+  const cau = /`(UPDATE orders SET customer_name = \?, customer_phone = \?, booker_party_id = \$\{BOOKER_VALUE\}[\s\S]*?)`/.exec(ma)?.[1];
+  assert.ok(benDat && cau, "không tìm thấy câu «Đổi bên đặt» (changeBooker) ở orders/repository.ts — đổi khuôn tìm của bài này");
+  return cau.replaceAll("${BOOKER_VALUE}", benDat);
+}
+
+test("«Đổi bên đặt» (nguyên câu changeBooker, tên / SĐT / tư cách giữ nguyên) trên đơn trong Thùng rác → da_xoa; đơn còn sống → được", () => {
+  const db = openDb();
+  const sql = cauDoiBenDat();
+  const a = hoSo(db, "PERSON", "Bên đặt A");
+  const b = hoSo(db, "PERSON", "Bên đặt B");
+  const doi = (o: string) => {
+    const r = one<{ customer_name: string; customer_phone: string; updated_at: string }>(db, "SELECT customer_name, customer_phone, updated_at FROM orders WHERE id = ?", o);
+    // Thứ tự tham số đúng .bind(...) của changeBooker: tên, SĐT, bên đặt (BOOKER_VALUE), giờ sửa, xoá tư cách ×2, bên đặt (partner_cash_only), đơn, mốc cũ, bên đặt ×2.
+    return run(db, sql, r.customer_name, r.customer_phone, b, AT2, 0, 0, b, o, r.updated_at, b, b);
+  };
+  const song = donNhap(db);
+  const xoa = donNhap(db);
+  for (const o of [song, xoa]) run(db, "UPDATE orders SET booker_party_id = ? WHERE id = ?", a, o);
+  thungRac(db, xoa);
+  assert.equal(doi(song).changes, 1);
+  chan(() => doi(xoa), "«Đổi bên đặt» trên đơn đã xoá (giá trị tên / SĐT không đổi) phải bị chặn");
+  assert.equal(one<{ b: string }>(db, "SELECT booker_party_id b FROM orders WHERE id = ?", xoa).b, a);
+});
+
+/** Cột trong vế SET của mọi câu `UPDATE orders SET … WHERE` ở mã máy chủ (không gồm bài). Cắt ở WHERE đầu tiên: câu con trong SET làm danh sách NGẮN đi ⇒ bài báo nhầm, không lọt. */
+function cauSuaOrders(): { tep: string; cot: string[] }[] {
+  const out: { tep: string; cot: string[] }[] = [];
+  const di = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? di(join(d, f)) : [join(d, f)]));
+  for (const f of di(SRC).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
+    const ma = readFileSync(f, "utf8");
+    for (const m of ma.matchAll(/UPDATE\s+orders\s+SET\s+([\s\S]*?)\s+WHERE\b/g)) {
+      out.push({ tep: f.slice(SRC.length), cot: [...new Set([...`,${m[1]}`.matchAll(/,\s*(\w+)\s*=/g)].map((x) => x[1]!))] });
+    }
+  }
+  return out;
+}
+test("chỉ câu gộp hồ sơ (orders/nguoi-dat-gop-repo.ts) có vế SET gồm bên đặt và không cột nào khác ngoài giờ sửa — hình được miễn của orders_trash_frozen_*", () => {
+  const cau = cauSuaOrders();
+  assert.ok(cau.length >= 15, `chống bài rỗng: phải thấy ≥ 15 câu UPDATE orders, thấy ${cau.length}`);
+  // Tự kiểm bộ tách cột trên câu «Đổi bên đặt» (cột đứng sau CASE … END vẫn phải thấy).
+  const doiBen = cau.find((c) => c.cot.includes("acting_party_id") && c.cot.includes("booker_party_id"));
+  assert.deepEqual(doiBen?.cot, ["customer_name", "customer_phone", "booker_party_id", "updated_at", "acting_party_id", "acting_link_kind", "partner_cash_only"]);
+  const hinhMien = cau.filter((c) => c.cot.includes("booker_party_id") && c.cot.every((x) => x === "booker_party_id" || x === "updated_at"));
+  assert.deepEqual(hinhMien.map((c) => c.tep), ["modules/orders/nguoi-dat-gop-repo.ts"],
+    "câu mới chỉ đổi bên đặt (+ giờ sửa) sẽ lọt qua khoá Thùng rác như gộp hồ sơ — thêm cột khác vào SET, hoặc trình người điều phối");
 });
