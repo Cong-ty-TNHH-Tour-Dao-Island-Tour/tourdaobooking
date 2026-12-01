@@ -26,7 +26,7 @@ function lech(): string[] {
   for (const tep of readdirSync(thu).filter((t) => t.endsWith(".ts")).sort()) {
     for (const { thamSo, chu } of nutTrongMa(readFileSync(new URL(tep, thu), "utf8"))) {
       const dung = capTheoChu(chu);
-      if (!dung || /"data-tong":\s*"(san-ho|nguy-hiem)"/.test(thamSo)) continue; // nút san hô và nút chốt đỏ đặc của khung hỏi lại không theo bảng (đợt G2 1/12/2026, chờ chủ duyệt)
+      if (!dung || /"data-tong":\s*"(san-ho|nguy-hiem)"/.test(thamSo)) continue; // nút san hô và nút chốt cuối đỏ đặc của khung hỏi lại không theo bảng (chủ dự án duyệt 1/12/2026, «Duyệt cả bốn», đợt G2 điều 1)
       const cap = /"data-cap":\s*"([a-z-]+)"/.exec(thamSo)?.[1] ?? "(không cấp)";
       if (cap !== dung) ra.push(`${tep}: «${chu}» là ${cap}, bảng là ${dung}`);
     }
