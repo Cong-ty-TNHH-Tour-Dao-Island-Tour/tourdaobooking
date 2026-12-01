@@ -41,9 +41,11 @@
 - Ước tính GitHub (từ `scripts/thoi-gian-test.json` + `bangChia`): hiện mỗi phần npm test ~595 giây tệp, tệp dài nhất `muc-hien-mo-duoc-1` 193,6 giây; gấp đôi tập quyền thì tệp đó ~387 giây ⇒ phần 1 ~6,5 phút.
 - e2e chạy được không cần `.dev.vars` (thử `pwa`: 4/4 xanh, 190 giây).
 - Trần gói sau Task 1: `web/orders.ts` 119.968 byte / `TRAN_ORDERS` 119.868 (+100).
+- Task 4 — bài quét đường đọc (1/12, Mac, tải 3,7–4,2): hai tệp `src/thung-rac-quet-duong-doc-{1,2}.test.ts` 4,6 / 4,6 giây (238 route × 12 ghế × 4 lượt, mỗi phần tự gieo); bài canh `src/thung-rac-luu-sau-khi-xoa.test.ts` 0,31 giây. Đo cùng lúc `src/tai-xe-cong.test.ts` 1,44 giây ↔ 5,9 giây GitHub (tỉ lệ 4,1; tệp nhỏ `cong-no-dai-ly` cho tỉ lệ 6,15 ⇒ trần ~28 giây mỗi tệp) ⇒ ghi `scripts/thoi-gian-test.json` 19 / 19 / 1,5 giây. `bangChia` sau khi thêm: mỗi phần npm test ~664 giây tệp (trước 657,7), ~3 tệp song song ⇒ ~221 giây; tệp dài nhất vẫn `muc-hien-mo-duoc-1` 150 giây. Dưới 6 phút, không đổi `SO_PHAN` (= 2).
 
 ## Mang sang task sau
 
 - Task 5: Cron nhắc hạn Trả sau phải bỏ qua đơn đã xoá trước khi ghi tin (trigger chặn `bil_credit_reminder`).
 - Task 6: lọc `donXacNhanTheoMa` và `lichChungChang` của `orders`.
+- Task 5, Task 6: danh sách route còn lộ là `CHUA_LOC_DON` ở `tests/audit/thung-rac-quet-khung.mjs` (chỉ co lại); phân loại ngoại lệ có chủ ý (sổ, Trả sau C2, chuyến đã kết thúc) ở `NGOAI_LE_CO_CHU_Y` cùng tệp — phân loại chuyến và `GET /api/tra-sau/han-muc/:partyId/don` là tạm, task đó quyết.
 - Task 8 / đợt sửa cuối (điểm nhỏ người soát Task 1): `tro-ly/index.ts` ô «vai giả định» nhận `DATA_TRASH` (dùng `MA_VAI`); `scripts/staff-lib.mjs` gọi `quyenXoaThieuGocProblem`; `docs/SYSTEM-DESIGN.md` §5 («10 quyền», dòng 0195/0196); tên đã bỏ «Dọn dữ liệu», «Được xoá» vào `chuDaLoai` — chủ quyết; bài cấp/gỡ ca Nhân sự gỡ kiểm câu; dòng sổ hàng rào cho luật cấp mã và luật kéo theo.

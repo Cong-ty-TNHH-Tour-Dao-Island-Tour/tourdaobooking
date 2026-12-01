@@ -4,6 +4,7 @@ import { defineSql } from "../../shared/sql-registry.ts";
 import type { HoiDaChup } from "../../shared/router.ts";
 import type { DongGhiChup, TermRowDb } from "./thuong-mai.ts";
 import { dongPhiTienNhieuDon, type FeeMoneyRow } from "./chang-hanh-khach-repo.ts";
+import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo.ts";
 
 const COT = `id, order_id, order_service_id, beneficiary_party_id, commission_status, missing_reason, commission_kind, commission_rate_bp, commission_per_pax, commission_rule_id,
   supply_status, seller_party_id, supplier_party_id, cost_rate_bp, supply_term_id, source, reason, supersedes_id, captured_date, created_at, created_by, updated_at, updated_by`;
@@ -36,7 +37,7 @@ const CHO_CHUP_BU = defineSql("orders", "terms_backfill_pending",
        AND EXISTS (SELECT 1 FROM v_pty_open_role vr JOIN v_pty_role_type rt ON rt.code = vr.role_type_code WHERE vr.party_id = o.booker_party_id
          AND (vr.role_type_code IN (SELECT role_type_code FROM v_prc_beneficiary_role) OR vr.role_group = 'EXTERNAL' OR rt.is_partner_label = 1))) AS ben_dat_doi_tac
    FROM orders o LEFT JOIN v_pty_party_label b ON b.id = o.booker_party_id
-   WHERE o.status = 'confirmed' AND o.delivered_at IS NULL AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = o.id)
+   WHERE o.status = 'confirmed' AND o.delivered_at IS NULL AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = o.id) AND ${DIEU_KIEN_DON_CON_SONG("o")}
    ORDER BY COALESCE(o.confirmed_at, o.created_at), o.order_code`);
 const HIEN_HANH = defineSql("orders", "terms_current",
   `SELECT t.id, t.order_service_id, t.beneficiary_party_id, t.commission_status, t.missing_reason, t.commission_kind, t.commission_rate_bp, t.commission_per_pax, t.commission_rule_id,

@@ -6,6 +6,7 @@
 // của đơn), rồi nhật ký `changes() > 0` mang id riêng, rồi các câu `_guarded` đứng SAU chỉ chạy khi dòng nhật ký của CHÍNH lô này đã ghi (`EXISTS (SELECT 1 FROM
 // audit_log WHERE id = ?)` — khuôn `wonGuard`). Không bao giờ so `updated_at` để suy ra ai thắng.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo.ts";
 
 // ---- Đọc yêu cầu ----------------------------------------------------------------------------------------------------------------------------------
 
@@ -43,7 +44,7 @@ const YC_MO_TAT_CA = defineSql(
   "orders",
   "confirm_request_open_all",
   `SELECT r.id, r.order_id, r.submitted_at, r.submitted_by, r.deadline_at, r.pickup_time_required, r.transfer_fee_missing FROM ord_confirm_request r JOIN orders o ON o.id = r.order_id
-   WHERE r.decided_at IS NULL AND o.status = 'draft' ORDER BY r.submitted_at, r.id`,
+   WHERE r.decided_at IS NULL AND o.status = 'draft' AND ${DIEU_KIEN_DON_CON_SONG("o")} ORDER BY r.submitted_at, r.id`,
 );
 export const yeuCauMoTatCa = async (db: D1Database): Promise<YeuCauRow[]> => (await db.prepare(YC_MO_TAT_CA).all<YeuCauRow>()).results;
 
@@ -481,11 +482,11 @@ const UNG_VIEN_THE = defineSql(
   "orders",
   "order_sales_card_candidates",
   `SELECT o.id AS id, o.order_code AS order_code, o.staff_id AS staff_id, o.confirmed_at AS ghi_nhan_luc, 0 AS cho_xac_nhan
-     FROM orders o WHERE o.status = 'confirmed' AND o.delivered_at IS NULL AND o.completed_at IS NULL AND o.confirmed_at >= ?1
+     FROM orders o WHERE o.status = 'confirmed' AND o.delivered_at IS NULL AND o.completed_at IS NULL AND o.confirmed_at >= ?1 AND ${DIEU_KIEN_DON_CON_SONG("o")}
    UNION ALL
    SELECT o.id, o.order_code, o.staff_id, r.submitted_at, 1
      FROM ord_confirm_request r JOIN orders o ON o.id = r.order_id
-    WHERE r.decided_at IS NULL AND o.status = 'draft' AND r.submitted_at >= ?1
+    WHERE r.decided_at IS NULL AND o.status = 'draft' AND r.submitted_at >= ?1 AND ${DIEU_KIEN_DON_CON_SONG("o")}
    ORDER BY 4, 1`,
 );
 export const ungVienTheBanHang = async (db: D1Database, mocPhatHanh: string): Promise<UngVienTheBanHang[]> => (await db.prepare(UNG_VIEN_THE).bind(mocPhatHanh).all<UngVienTheBanHang>()).results;

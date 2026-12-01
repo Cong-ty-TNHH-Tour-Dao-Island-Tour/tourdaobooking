@@ -78,7 +78,7 @@ import type { ChanKhaiLai } from "../../shared/dat-coc-kieu";
 import { CAN_YEU_CAU, GIA_DANH_MUC, MOC_CHUA_CO, NOT_ACTING_FOR_ORG, RACED, chanGhiNhap, conThayMatToChuc, quyenGhiNhap, STALE, BAN_CU, TRANSFER_DISABLED, TRANSFER_FEE_NOT_ALLOWED, TRAN_GIAM_GIA, catChoXetDuyet, chanChuaGioSatNgay, chanDoanXacNhan, changDangLuu, chayLoNoiChuyen, cocChoXacNhan, dichLoiXacNhan, kemChupXacNhan, khoaKhiCho, kiemCongXacNhan, laThuaChotPhiDon, nguoiLapLaNguoiBam, tienChoHoaHong, tinhCanXacNhan, xacNhanTrenDon, type KetQuaLenhDon } from "./xac-nhan-chung";
 import { PHAI_GUI_DON, phaiGuiDon, xacNhanRoutes } from "./xac-nhan-route";
 import { thanhVienRoutes } from "./thanh-vien-route";
-import { thungRacRoutes } from "./thung-rac-route";
+import { thungRacRoutes, xetDonDaXoa } from "./thung-rac-route";
 import { congCungMua, congLuatBan, congNgungBanNgay } from "./cong-ban";
 import { congDoiBenDatTraSau, congHuyTraSau, congSuaTangTraSau, congTraSauKhiLuu, dichLoiLoHuy, dichLoiTraSau, VE_CHUA_SOAN_DUOC, type HamNoTraSau, type HamTraSau, type NguoiGuiTraSau } from "./tra-sau-cong";
 import { thanLapDonKhiAn, thanNhapKhiAn, type AnKhach } from "./an-thong-tin-khach";
@@ -1577,6 +1577,10 @@ export const ordersModule: AppModule = {
       const scopeXem = { ownerId: order.staffId, assigned, quanLyBenDat };
       const choXem = tuChoiXem(staff, order, can(staff, "order.view", scopeXem), FORBIDDEN, { dangCho, xetDuyetDuoc, quanLyBenDat, ngoaiLeToChuc });
       if (choXem) return choXem.status === 403 && (await donThanhVienCungToChuc(env.DB, staff, order.id, tuCachCuaToi)) ? NOT_FOUND() : choXem; // Q3 (chủ 17/11)
+      // ADR-0238 Đ1: đơn ở Thùng rác — SAU mọi cổng xem ở trên; người khác 410 không nội dung, Toàn quyền mở được kèm `daXoa: true`.
+      const xoa = await xetDonDaXoa(env.DB, staff, order.id);
+      if ("chan" in xoa) return xoa.chan;
+      const dauXoa = xoa.daXoa ? { daXoa: true as const } : {};
       // Task 3.5: trạng thái bước xác nhận theo người xem (đơn nháp) — giao diện chỉ ẩn/hiện theo khối này.
       const xacNhan = await xacNhanTrenDon(env.DB, { staff, order, moc, nowMs: Date.now(), banHang });
       // ADR-0136 Đ6 — NHÁNH RIÊNG cho người xét duyệt KHÔNG phải người lập đọc đơn ĐANG CHỜ: bỏ qua cổng `money.view` / `contact.view` (HDV chưa phụ trách vẫn mở được), KHÔNG dùng DTO hẹp của Đối tác (kể cả
@@ -1584,6 +1588,7 @@ export const ordersModule: AppModule = {
       if (dangCho && xetDuyetDuoc) {
         return json({
           order: catChoXetDuyet(order, { cheGhiChu: await nguoiLapGiuDoiTac(env.DB, order.staffId) }), history: [], canModify: false, mocToiThieuPhut: moc?.phut ?? null, suaSoKhach: null, canhBaoKhuyenMai: null, lichSuSoKhach: null, canhBaoGiamGia: null, xacNhan, laBanHangPhuTrach: false,
+          ...dauXoa,
         } satisfies OrderDetailResponse);
       }
       // ADR-0019 điều 2: chi tiết đơn trả tiền và liên hệ khách — hỏi hai ô với phạm vi CỦA ĐƠN NÀY; sai thì 403 (không cắt bớt trường).
@@ -1637,6 +1642,7 @@ export const ordersModule: AppModule = {
         ...(holdsPartner(staff) ? await coVeDaMoTrenDon(veDaMoCuaDon, order.id) : {}), // ADR-0170 Đ3: chỉ để giao diện ẩn nút Huỷ (không đọc được ⇒ bỏ khoá, nút còn và máy chủ nói «chưa kiểm tra được»); máy chủ vẫn chặn ở hai đường huỷ
         // ADR-0142: Bán hàng người lập đã mời — CHỈ người lập đơn nháp thấy (tên + mã tài khoản để chọn lại), và chỉ khi người đó còn mời được.
         ...(order.status === "draft" && order.staffId === staff.id ? { banHangMoi: await banHangMoiCuaNhap(env.DB, banHang, order.id) } : {}),
+        ...dauXoa,
       } satisfies OrderDetailResponse);
     }),
 
@@ -2045,6 +2051,7 @@ export const ordersModule: AppModule = {
       const choXem = tuChoiXem(staff, meta, can(staff, "order.view", scopeXem), FORBIDDEN, { dangCho, xetDuyetDuoc: false, quanLyBenDat });
       if (choXem) return choXem.status === 403 && (await donThanhVienCungToChuc(env.DB, staff, id, tuCachCuaToi)) ? NOT_FOUND() : choXem; // Q3 (chủ 17/11)
       if (!can(staff, "contact.view", scopeXem)) return FORBIDDEN_VIEW();
+      { const xoa = await xetDonDaXoa(env.DB, staff, id); if ("chan" in xoa) return xoa.chan; } // ADR-0238 Đ1: đơn ở Thùng rác — sau mọi cổng xem (Toàn quyền vẫn mở được)
       return json((await passengerList(env.DB, id)) satisfies PassengerListResponse);
     }),
 
@@ -2419,6 +2426,7 @@ export const ordersModule: AppModule = {
       if (!phan) return NOT_FOUND();
       const che = cheDoThuongMai({ ...dauVao, nguoiHuong: phan.chup.map((c) => c.beneficiaryPartyId) });
       if (che !== "doiTac" && che !== "vanPhong") return NOT_FOUND();
+      { const xoa = await xetDonDaXoa(env.DB, staff, id); if ("chan" in xoa) return xoa.chan; } // ADR-0238 Đ1: đơn ở Thùng rác — sau mọi cổng xem (Toàn quyền vẫn mở được)
       return json(dungThuongMai({ laDoiTac: che === "doiTac", xemNguoiBan: can(staff, "supply.terms.view"), ...phan }) satisfies ThuongMaiResponse);
     }),
 

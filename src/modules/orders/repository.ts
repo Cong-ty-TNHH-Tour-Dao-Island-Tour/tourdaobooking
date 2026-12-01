@@ -26,6 +26,7 @@ import { orderCodePrefix, type OrderStatus, type ValidOrder } from "./rules";
 import { cauHuyCoLyDo } from "./huy-don-repo";
 import { nhanLyDoHuy, nhanNhomHuy, type LyDoHuy } from "../../shared/ly-do-huy";
 import { donDangChoXacNhan } from "./xac-nhan-repo";
+import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo";
 import { confirmWindow, summarizeDeviations, type StoredService, type ValidService, type ValidTrip } from "./service-rules";
 import type { QuaCongDoiBen, QuaCongHuy, QuaCongSuaTang } from "./tra-sau-cong";
 
@@ -595,6 +596,8 @@ function dieuKienDanhSach(opts: ListOrdersOpts): { whereSql: string; binds: (str
   const binds: (string | number)[] = [];
   const scope: string[] = [];
   const ql = opts.quanLy !== null && opts.quanLy.toChuc.length > 0 ? opts.quanLy : null;
+  // ADR-0238 Đ1 (ADR-0164 Đ3): đơn ở Thùng rác rời danh sách, tìm kiếm, bộ lọc của MỌI người — kể cả Toàn quyền (Toàn quyền thấy nó ở trang «Thùng rác»). AND với mọi phạm vi bên dưới.
+  where.push(DIEU_KIEN_DON_CON_SONG("o"));
   // ADR-0135 Đ1: đơn nháp là vùng riêng của người lập — điều kiện này AND với mọi phạm vi và bộ lọc bên dưới. Ngoại lệ có tên DUY NHẤT (ADR-0213 Đ5): nháp ĐANG CHỜ văn phòng của
   // tổ chức người xem quản lý (`nhapDangCho` — route tính bằng câu của xac-nhan-repo, đã lọc bên đặt).
   if (ql) {
@@ -695,7 +698,7 @@ export async function listPoolSources(db: D1Database, today: string): Promise<Po
   const { results: orderRows } = await db
     .prepare(
       `SELECT o.id, o.order_code, o.status FROM orders o
-       WHERE o.status = 'confirmed'
+       WHERE o.status = 'confirmed' AND ${DIEU_KIEN_DON_CON_SONG("o")}
          AND (EXISTS (SELECT 1 FROM order_service s WHERE s.order_id = o.id AND s.depart_date >= ?)
               OR NOT EXISTS (SELECT 1 FROM order_service s WHERE s.order_id = o.id AND s.depart_date IS NOT NULL AND s.depart_date <> ''))`,
     )
@@ -768,7 +771,7 @@ async function chuyenDonTrongNgay(db: D1Database, ngay: string): Promise<OrderSu
     .prepare(
       `SELECT os.id, os.order_id, os.depart_date, os.sort_order FROM orders o
        JOIN order_service os ON os.order_id = o.id
-       WHERE o.status = 'confirmed'
+       WHERE o.status = 'confirmed' AND ${DIEU_KIEN_DON_CON_SONG("o")}
          AND os.depart_date = ?1
          AND NOT EXISTS (SELECT 1 FROM order_service x WHERE x.order_id = o.id AND x.depart_date IS NOT NULL AND x.depart_date < ?1)`,
     )
@@ -803,9 +806,12 @@ async function chuyenDonTrongNgay(db: D1Database, ngay: string): Promise<OrderSu
   ).map((s) => ({ ...s, trip: todayTripById.get(s.id) ?? s.trip }));
 }
 
-/** Số đơn nháp CỦA NGƯỜI GỌI (ADR-0135 Đ3: nháp là vùng riêng — không đếm nháp của người khác) — MỘT câu; dùng chung cho Bảng điều khiển và huy hiệu thanh bên (`GET /api/orders/dem-nhap`). */
+/**
+ * Số đơn nháp CỦA NGƯỜI GỌI (ADR-0135 Đ3: nháp là vùng riêng — không đếm nháp của người khác) — MỘT câu; dùng chung cho Bảng điều khiển và huy hiệu thanh bên (`GET /api/orders/dem-nhap`).
+ * Không đếm nháp ở Thùng rác (ADR-0238 Đ1).
+ */
 export async function countDrafts(db: D1Database, staffId: string): Promise<number> {
-  const row = await db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status = 'draft' AND staff_id = ?1`).bind(staffId).first<{ n: number }>();
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE o.status = 'draft' AND o.staff_id = ?1 AND ${DIEU_KIEN_DON_CON_SONG("o")}`).bind(staffId).first<{ n: number }>();
   return row?.n ?? 0;
 }
 
@@ -845,7 +851,8 @@ export async function getDashboard(
   //    hạn đã có ở khối 2 (`getLatestAdjustments` nhận mọi đơn đã xác nhận). Hôm nay vài trăm đơn; khi số đơn chưa huỷ vượt vài nghìn thì phải xem lại.
   //    Đo 2026-09-27 trên node:sqlite (CHƯA đo trên D1): 2 000 đơn → chuỗi JSON 78 001 byte, cả hàm ~5 ms; 50 000 đơn → 1 950 001 byte — sát giới hạn
   //    2 MB/chuỗi của D1 (tài liệu Cloudflare; tài liệu không nói rõ giới hạn đó có áp cho tham số ràng buộc hay không).
-  const { results: openRows } = await db.prepare(`SELECT id FROM orders WHERE status = 'confirmed'`).all<{ id: string }>();
+  // ADR-0238 Đ1: đơn ở Thùng rác không tính vào «Chưa phụ trách» lẫn «Doanh thu của tôi» (ADR-0165 Đ2: số tính từ đơn thì lọc).
+  const { results: openRows } = await db.prepare(`SELECT o.id FROM orders o WHERE o.status = 'confirmed' AND ${DIEU_KIEN_DON_CON_SONG("o")}`).all<{ id: string }>();
   const withHandler = await ordersWithHandler(openRows.map((r) => r.id));
   const unassignedCount = openRows.filter((r) => !withHandler.has(r.id)).length;
 
@@ -855,7 +862,7 @@ export async function getDashboard(
   const weekFromIso = vnLocalToIso(`${weekFrom}T00:00`)!;
   const weekToIsoExclusive = vnLocalToIso(`${addDays(weekTo, 1)}T00:00`)!;
   const { results: weekRows } = await db
-    .prepare(`SELECT id, discount, total, created_at FROM orders WHERE status = 'confirmed' AND staff_id = ?1 AND created_at >= ?2 AND created_at < ?3`)
+    .prepare(`SELECT o.id, o.discount, o.total, o.created_at FROM orders o WHERE o.status = 'confirmed' AND o.staff_id = ?1 AND o.created_at >= ?2 AND o.created_at < ?3 AND ${DIEU_KIEN_DON_CON_SONG("o")}`)
     .bind(staffId, weekFromIso, weekToIsoExclusive)
     .all<{ id: string; discount: number; total: number; created_at: string }>();
   const latestWeek = await getLatestAdjustments(db, weekRows.map((r) => r.id));

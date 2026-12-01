@@ -6,16 +6,26 @@
 import { auditStatement } from "../audit";
 import type { LenhThungRacInput, ThungRacDonResponse } from "../../shared/contracts";
 import { UUID_RE, error, json, readJson } from "../../shared/http";
-import { can } from "../../shared/permissions";
+import { can, type PermissionHolder } from "../../shared/permissions";
 import { CAU_TU_CHOI_XOA, quyenXoaDon } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, MA_DA_XOA, kiemLyDoXoa } from "../../shared/thung-rac";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoXoa } from "../../shared/thung-rac";
 import { cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, laVaDongMoThungRac } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
 const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
 const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác.");
 const CHUA_KIEM_DUOC = () => error(503, "unavailable", "Chưa kiểm được khách trên chuyến và vé đã cấp của đơn. Thử lại sau ít phút.");
+/**
+ * ĐƯỜNG DẪN CHI TIẾT của đơn ở Thùng rác (ADR-0238 Đ1; kế hoạch Phần 1 Task 4) — route đọc theo mã đơn gọi SAU mọi cổng xem của chính nó (người không được xem đơn vẫn nhận 403 / 404 như
+ * cũ, nháp của người khác vẫn 404 — ADR-0135 Đ2 — nên không ai dò được đơn nào đã xoá). Không ở Thùng rác ⇒ `{ daXoa: false }`. Ở Thùng rác: Toàn quyền (ô `data.restore`, không viết cứng mã
+ * quyền) ⇒ `{ daXoa: true }` — mở thẳng được, DTO kèm `daXoa: true`; người khác ⇒ `{ chan }` = 410 «Dữ liệu này đã bị xoá», không nội dung.
+ */
+export async function xetDonDaXoa(db: D1Database, staff: PermissionHolder, orderId: string): Promise<{ chan: Response } | { daXoa: boolean }> {
+  if (!(await donTrongThungRac(db, orderId))) return { daXoa: false };
+  return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
+}
+
 const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
 
 export const thungRacRoutes = () => [

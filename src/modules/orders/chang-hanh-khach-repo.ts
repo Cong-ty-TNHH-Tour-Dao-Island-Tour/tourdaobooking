@@ -15,6 +15,7 @@
 // ngoại lệ có tên cho đúng tệp này, ĐÃ DUYỆT 2026-09-29 (lần 5) ở đề xuất luật mục 7).
 import { defineSql } from "../../shared/sql-registry.ts";
 import { CON_MO } from "./xac-nhan-repo.ts";
+import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo.ts";
 
 // ---- Số khách hiệu lực (ADR-0047 A3) -----------------------------------------------------------------------------------------------------------
 
@@ -839,7 +840,7 @@ export const slotPolicyInsert = (db: D1Database, id: string, slotsJson: string, 
   db.prepare(SLOT_POLICY_INSERT).bind(id, slotsJson, note, at, actorId);
 
 // ---- Người đã lập đơn (ADR-0067 — bộ lọc danh sách đơn, ô "Người lập") ------------------------------------------------------------------------------
-// Mọi người đã lập ít nhất một đơn (mọi trạng thái, kể cả nháp / huỷ), gồm người đã nghỉ và tài khoản Đối tác (chủ 30/9: "Hiện, không đánh dấu";
+// Mọi người đã lập ít nhất một đơn (mọi trạng thái, kể cả nháp / huỷ — trừ đơn ở Thùng rác, ADR-0238 Đ1: ô «gần nhất» không tính đơn đã xoá), gồm người đã nghỉ và tài khoản Đối tác (chủ 30/9: "Hiện, không đánh dấu";
 // "Chung, không nhãn"). Tên qua view công bố `v_stf_staff_label` (như "Người lập: …" của thẻ đơn); KHÔNG đọc cột `active` của view (không lộ ai đã
 // nghỉ). Xếp theo đơn gần nhất (mới trước) rồi theo tên. Quét cả bảng `orders` (GROUP BY) — nơi gọi chỉ gọi MỘT lần khi mở bảng lọc. Nơi gọi PHẢI
 // hỏi quyền "xem mọi đơn" trước (route `GET /api/orders/nguoi-lap`).
@@ -847,6 +848,7 @@ const NGUOI_DA_LAP_DON = defineSql(
   "orders",
   "nguoi_da_lap_don",
   `SELECT o.staff_id AS id, s.label AS ten, MAX(o.created_at) AS gan_nhat FROM orders o JOIN v_stf_staff_label s ON s.id = o.staff_id
+   WHERE ${DIEU_KIEN_DON_CON_SONG("o")}
    GROUP BY o.staff_id, s.label ORDER BY gan_nhat DESC, s.label`,
 );
 export interface NguoiDaLapDonRow {
@@ -1091,7 +1093,7 @@ const NHAP_THANH_VIEN_CUA_TO_CHUC = defineSql(
           EXISTS (SELECT 1 FROM ord_member_submit m WHERE m.order_id = o.id AND m.status = 'MO') AS cho_quan_ly,
           EXISTS (SELECT 1 FROM ord_confirm_request r WHERE r.order_id = o.id AND r.decided_at IS NULL) AS cho_van_phong
    FROM orders o JOIN v_stf_staff_label sl ON sl.id = o.staff_id
-   WHERE o.status = 'draft' AND o.acting_link_kind = 'MEMBER' AND o.acting_party_id = ?1 AND o.booker_party_id = ?1 AND o.staff_id <> ?2
+   WHERE o.status = 'draft' AND o.acting_link_kind = 'MEMBER' AND o.acting_party_id = ?1 AND o.booker_party_id = ?1 AND o.staff_id <> ?2 AND ${DIEU_KIEN_DON_CON_SONG("o")}
    ORDER BY o.created_at DESC`,
 );
 export interface NhapThanhVienRow { id: string; order_code: string; created_at: string; nguoi_lap: string; ngay_di: string | null; cho_quan_ly: number; cho_van_phong: number }
