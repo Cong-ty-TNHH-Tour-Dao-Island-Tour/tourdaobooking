@@ -17,11 +17,13 @@ export const LOI_MANG = "Chưa gửi được — kiểm tra mạng rồi bấm 
 
 /**
  * Nút chính ở chân hộp trượt Vận chuyển — bộ thành phần chung `.nut`, cỡ lớn (`data-co="lon"`, ADR-0234; bảng động từ → cấp ở src/shared/cap-nut.ts):
- * «chinh» xanh đặc; «san-ho» nút chốt san hô (cho xe chạy, kết thúc chuyến, gửi đề nghị); «nguy-hiem» viền đỏ (huỷ, rút, kết thúc gián đoạn).
+ * «chinh» xanh đặc; «san-ho» nút chốt san hô (cho xe chạy, kết thúc chuyến, gửi đề nghị); «nguy-hiem» đỏ ĐẶC (`data-tong`, không phải `data-cap` viền đỏ):
+ * hộp trượt ở đây là hộp xác nhận việc huỷ / rút / kết thúc gián đoạn — src/shared/cap-nut.ts: «nền đặc đỏ chỉ trong hộp xác nhận» (trợ lý chấm G3: viền đỏ thì
+ * nút việc chính không nổi hơn «Đóng»).
  */
 export type KieuNutChinh = "chinh" | "san-ho" | "nguy-hiem";
 export function thuocNutChinh(k: KieuNutChinh): Record<string, string> {
-  return k === "san-ho" ? { class: "nut", "data-co": "lon", "data-tong": "san-ho" } : { class: "nut", "data-co": "lon", "data-cap": k };
+  return k === "chinh" ? { class: "nut", "data-co": "lon", "data-cap": "chinh" } : { class: "nut", "data-co": "lon", "data-tong": k };
 }
 
 /** Chip nhãn (tone của src/shared/dieu-phoi-man.ts). */
@@ -171,7 +173,7 @@ export function moPhaLe(o: { lyDo: readonly LyDoDangDungDto[]; tomTat: Child[]; 
 export function moHuyChuyen(o: { ma: string; soKhach: number; lyDo: readonly LyDoDangDungDto[]; opener?: HTMLElement | null; onXacNhan: (code: string) => Promise<void> }): void {
   let code: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "nguy-hiem", disabled: true, "data-action": "huy-gui" }, "Huỷ chuyến");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "huy-gui" }, "Huỷ chuyến");
   const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const nhom = nhomChon("dp-huy-label", "Lý do huỷ", o.lyDo.filter((l) => l.nhom === "HUY_CHUYEN").map((l) => ({ code: l.code, nhan: l.nhan })), (c) => {
     code = c;

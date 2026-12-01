@@ -817,7 +817,7 @@ function moGianDoan(opener: HTMLElement): void {
   const conTren = chiSuatKhach(r.suat).filter((s) => s.trangThai === "BOARDED").length;
   const chuaDon = chiSuatKhach(r.suat).filter((s) => s.trangThai === "WAITING").length;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "nguy-hiem", disabled: true, "data-action": "gian-doan-gui" }, "Kết thúc gián đoạn");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "gian-doan-gui" }, "Kết thúc gián đoạn");
   const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const bang = moBangTruot({
     title: "Kết thúc gián đoạn",
@@ -903,7 +903,7 @@ function moTuChoi(opener: HTMLElement): void {
   const c = r.chuyen;
   let lyDo: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "nguy-hiem", disabled: true, "data-action": "tu-choi-gui" }, "Xác nhận từ chối");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "tu-choi-gui" }, "Xác nhận từ chối");
   const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const bang = moBangTruot({
     title: "Từ chối chuyến",

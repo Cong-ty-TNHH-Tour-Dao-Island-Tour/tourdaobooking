@@ -504,7 +504,7 @@ function moThuHoi(opener: HTMLButtonElement): void {
   const c = r.chuyen;
   let code: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const gui = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "nguy-hiem", disabled: true, "data-action": "thu-hoi-gui" }, "Thu hồi lệnh cho xe chạy") as HTMLButtonElement;
+  const gui = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "thu-hoi-gui" }, "Thu hồi lệnh cho xe chạy") as HTMLButtonElement;
   const quay = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Quay lại");
   const bang = moBangTruot({
     title: `Thu hồi lệnh cho xe chạy ${c.ma}`,
@@ -1061,7 +1061,7 @@ function moBaoHuy(k: KhachChoDong, opener: HTMLButtonElement): void {
   const r = duLieu!;
   let code: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const gui = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "nguy-hiem", disabled: true, "data-action": "bao-huy-gui" }, "Báo huỷ") as HTMLButtonElement;
+  const gui = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "bao-huy-gui" }, "Báo huỷ") as HTMLButtonElement;
   const quay = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Quay lại");
   const bang = moBangTruot({
     title: "Báo huỷ một suất",
