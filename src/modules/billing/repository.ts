@@ -7,6 +7,7 @@
 // CHỈ-THÊM: không câu UPDATE/DELETE nào trên bảng bil_ (trigger cấm). Mỗi câu ghi có LÍNH GÁC trong câu (EXISTS …) để câu sau chỉ áp khi câu trước đã áp —
 // bên thua đua không để lại dòng nào (kế hoạch §3.3).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Đọc
@@ -590,13 +591,17 @@ export const BANG_TIEN_CUA_DON: readonly (readonly [bang: string, cot: string])[
   ["bil_posting", "order_id"],
   ["bil_soat_tu_ghi", "order_id"],
 ];
-const DON_DA_CO_DONG_TIEN = defineSql(
-  "billing",
-  "don_da_co_dong_tien",
-  `SELECT (${BANG_TIEN_CUA_DON.map(([bang, cot]) => `EXISTS (SELECT 1 FROM ${bang} WHERE ${cot} = ?1)`).join("\n     OR ")}) AS co`,
-);
+const DK_DON_CO_DONG_TIEN = `(${BANG_TIEN_CUA_DON.map(([bang, cot]) => `EXISTS (SELECT 1 FROM ${bang} WHERE ${cot} = ?1)`).join("\n     OR ")})`;
+const DON_DA_CO_DONG_TIEN = defineSql("billing", "don_da_co_dong_tien", `SELECT ${DK_DON_CO_DONG_TIEN} AS co`);
 /** Đơn đã từng có dòng tiền chưa. Không đọc được dòng kết quả ⇒ `true` (từ chối kín: chỉ Toàn quyền xoá). */
 export async function donDaCoDongTien(db: D1Database, orderId: string): Promise<boolean> {
   const r = await db.prepare(DON_DA_CO_DONG_TIEN).bind(orderId).first<{ co: number }>();
   return r ? r.co !== 0 : true;
 }
+/**
+ * ADR-0238 Đ4 (vòng sửa 1 của người soát Task 3, I-1; đóng rủi ro M19 của kế hoạch): câu gác CHƯA CHẠY của lô Xoá đơn — CÙNG điều kiện với `donDaCoDongTien`; đơn đã có dòng tiền thì
+ * `json_extract` với đường dẫn hỏng ném lỗi mang dấu `DAU_CHAN_XOA.tien` ⇒ cả lô lui (khoản thu chen giữa lúc đọc và lúc ghi vẫn bị chặn). Route chỉ thêm câu này khi luật «đơn có tiền chỉ
+ * Toàn quyền» áp cho người gọi. Gốc lắp ráp tiêm thành `ctx.cauChanDonCoTien` (khuôn `cauChanDuoiSoDaDung`).
+ */
+const CHAN_XOA_DON_CO_TIEN = defineSql("billing", "chan_xoa_don_co_tien", `SELECT json_extract('{}', '${DAU_CHAN_XOA.tien}') WHERE ${DK_DON_CO_DONG_TIEN}`);
+export const cauChanXoaDonCoTien = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(CHAN_XOA_DON_CO_TIEN).bind(orderId);

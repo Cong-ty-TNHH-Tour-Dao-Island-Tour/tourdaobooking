@@ -28,8 +28,8 @@ const LY_DO = "Nhập trùng đơn, đơn thật đã lập lại";
  * Thế giới thử: nhân viên mẫu của tests/audit/xac-nhan-khung.mjs (cùng mã, cùng hai dịch vụ ZA1 «Có vé», ZB1) — TRỪ tài khoản lai kiểu cũ (Bán hàng + Đối tác, không vai trò đối tác):
  * dữ liệu đó tự nó là một vi phạm mức fail của R-LC-1c, mà tiêu chí 7 đòi 0 vi phạm fail trước khi xoá. Thêm bốn tài khoản của Thùng rác.
  */
-function setup() {
-  const w = world();
+function setup(tuyChon: Record<string, unknown> = {}) {
+  const w = world(tuyChon);
   seedStaff(w.sqlite, { id: A, phone: "0900000001", name: "An", perms: ["SALES"] });
   seedStaff(w.sqlite, { id: B, phone: "0900000002", name: "Bình", perms: ["SALES"] });
   seedStaff(w.sqlite, { id: ADM, phone: "0900000003", name: "Quản trị", perms: ["ADMIN"] });
@@ -255,22 +255,42 @@ test("tiêu chí 5: Toàn quyền GET /api/orders/thung-rac → 200 có đơn v�
   assert.ok(!nk[0]!.detail.includes("Khách Thử") && !nk[0]!.detail.includes("0912345678"), "không tên, không SĐT khách");
 });
 
-test("Trọng tâm 5: đơn có ngày đi đã qua và dịch vụ đã ngừng bán → khôi phục 200; mọi dòng orders, order_service, order_item giống hệt trước khi xoá", async () => {
+/**
+ * Mọi (bảng, cột trỏ đơn) của lược đồ thật — `order_id`, `target_order_id`, mọi `*_order_id` (cùng khuôn src/migrations-thung-rac-don.test.ts) — TRỪ `ord_order_trash` (chính lệnh Xoá /
+ * Khôi phục) và `audit_log` (nhật ký của lệnh). Vòng sửa 1 (m2): ảnh chụp «y nguyên» phủ mọi bảng như thế, không chỉ ba bảng.
+ */
+function bangTroDon(w: W): [string, string][] {
+  const ra: [string, string][] = [];
+  for (const { name } of w.q("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name") as { name: string }[]) {
+    if (name === "ord_order_trash" || name === "audit_log") continue;
+    for (const c of w.q(`PRAGMA table_info(${name})`) as { name: string }[]) if (/(^|_)order_id$/.test(c.name)) ra.push([name, c.name]);
+  }
+  return ra;
+}
+/** Ảnh chụp mọi dòng trỏ đơn `id` (dòng xếp theo nội dung — bảng không rowid vẫn so được). */
+function chupDon(w: W, id: string, bang: [string, string][]): Record<string, unknown[]> {
+  const xep = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).sort();
+  return Object.fromEntries([["orders.id", xep(w.q("SELECT * FROM orders WHERE id = ?", id))], ...bang.map(([t, c]) => [`${t}.${c}`, xep(w.q(`SELECT * FROM ${t} WHERE ${c} = ?`, id))])]);
+}
+
+test("Trọng tâm 5: đơn có ngày đi đã qua và dịch vụ đã ngừng bán → khôi phục 200; MỌI dòng của mọi bảng trỏ đơn (orders, dịch vụ, dòng tiền, chặng, hành khách, bản chụp…) giống hệt trước khi xoá", async () => {
   const w = setup();
-  const d = await donXacNhan(w, A);
+  const ngay = inDays(3);
+  const d = await lap(w, A, [svc("ZB1", ngay, [leg(ngay, "09:00")])], { passengers: [{ fullName: "Hành Khách Thử", birthYear: 1990, paxCode: "adult" }] });
+  assert.equal((await w.xacNhanDon(d.id, A)).status, 200);
   w.sqlite.prepare("UPDATE order_service SET depart_date = '2026-01-05' WHERE order_id = ?").run(d.id);
   w.sqlite.prepare("INSERT INTO catalog_override (code, hidden, updated_at) VALUES ('ZB1', 1, ?)").run(new Date().toISOString());
-  const chup = () => ({
-    orders: w.q("SELECT * FROM orders WHERE id = ?", d.id),
-    dichVu: w.q("SELECT * FROM order_service WHERE order_id = ? ORDER BY id", d.id),
-    dong: w.q("SELECT * FROM order_item WHERE order_id = ? ORDER BY id", d.id),
-  });
-  const truoc = chup();
+  const bang = bangTroDon(w);
+  assert.ok(bang.length >= 20, `chống bài rỗng: ${bang.length} bảng trỏ đơn`);
+  const truoc = chupDon(w, d.id, bang);
+  for (const k of ["orders.id", "order_service.order_id", "order_item.order_id", "ord_transfer_leg.order_id", "ord_passenger.order_id", "ord_service_terms.order_id"]) {
+    assert.ok((truoc[k]?.length ?? 0) > 0, `ảnh chụp không rỗng ở ${k}`);
+  }
   assert.equal((await xoa(w, QT, d.id)).status, 200);
-  assert.deepEqual(chup(), truoc, "xoá không sửa dòng nào");
+  assert.deepEqual(chupDon(w, d.id, bang), truoc, "xoá không sửa dòng nào");
   const k = await khoiPhuc(w, SUP, d.id);
   assert.equal(k.status, 200, k.text);
-  assert.deepEqual(chup(), truoc, "khôi phục: y nguyên");
+  assert.deepEqual(chupDon(w, d.id, bang), truoc, "khôi phục: y nguyên");
   assert.equal(soDongMo(w, d.id), 0);
   assert.equal(dem(w, "SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_by = ?", d.id, SUP), 1);
 });
@@ -350,4 +370,112 @@ test("router dịch lỗi «da_xoa:» của trigger 0196 thành 410 câu đã ch
   assert.equal(r.status, 410, r.text);
   assert.deepEqual(r.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
   assert.equal(dem(w, "SELECT count(*) AS n FROM bil_payment_receipt WHERE order_id = ?", d.id), truoc, "cả lô đã huỷ");
+});
+
+// ---- Vòng sửa 1 (I-1): đóng cửa sổ giữa lúc KIỂM (khách trên chuyến, vé đã cấp, tiền) và lúc GHI dòng Thùng rác ------------------------------------------------------------
+// Khung thử `chenTruocLo`: chạy một thay đổi NGAY TRƯỚC lô Xoá (sau mọi câu đọc của route) — giả một lệnh khác vừa ghi xong. Câu gác CHƯA CHẠY của module chủ (van-chuyen, ve-dien-tu,
+// billing, orders) đứng TRƯỚC câu chèn Thùng rác trong CÙNG lô ⇒ cả lô lui, không dòng Thùng rác, không nhật ký.
+const laLoXoa = (stmts: { sql: string }[]) => stmts.some((x) => /INSERT INTO ord_order_trash/.test(x.sql));
+const khongGhiGi = (w: W, id: string) => {
+  assert.equal(dem(w, "SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ?", id), 0, "không dòng Thùng rác");
+  assert.equal(soNhatKy(w, id, "order_trashed"), 0, "không nhật ký");
+};
+
+test("đua (I-1): khách được xếp lên chuyến chưa chạy GIỮA lúc kiểm và lúc ghi → 409 don_con_khach_tren_chuyen «Còn 1 …», cả lô lui", async () => {
+  const w = setup();
+  const ngay = inDays(3);
+  const d = await donXacNhan(w, A, [svc("ZB1", ngay, [leg(ngay, "09:00")])]);
+  const legId = (w.q("SELECT id FROM ord_transfer_leg WHERE order_id = ? AND closed_at IS NULL", d.id)[0] as { id: string }).id;
+  const c = chuyenChuaChay(w, ngay);
+  gieoMocXep(w.sqlite, legId, { ngay });
+  w.chenTruocLo(laLoXoa, () => {
+    const at = new Date().toISOString();
+    w.sqlite.prepare(`INSERT INTO vc_trip_allocation (id, trip_id, kind, leg_id, passenger_key, board_stop_id, alight_stop_id, status, valid_from_at, created_at, updated_at)
+       VALUES (?, ?, 'PASSENGER', ?, NULL, ?, ?, 'WAITING', ?, ?, ?)`).run(crypto.randomUUID(), c.id, legId, c.di, c.tra, at, at, at);
+  });
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "don_con_khach_tren_chuyen");
+  assert.equal(r.json.error.message, "Còn 1 khách trên chuyến chưa chạy xong.");
+  khongGhiGi(w, d.id);
+});
+
+test("đua (I-1): vé được cấp GIỮA lúc kiểm và lúc ghi → 409 don_con_ve_mo «Còn 1 …», cả lô lui", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  const dv = (w.q("SELECT id FROM order_service WHERE order_id = ?", d.id)[0] as { id: string }).id;
+  w.chenTruocLo(laLoXoa, () => {
+    const at = new Date().toISOString();
+    w.sqlite.prepare("INSERT INTO vdt_batch (id, catalog_code, pax_group, printed_name, status, created_at, updated_at) VALUES ('lo-dua', 'ZB1', 'ADULT', 'Vé thử', 'ACTIVE', ?, ?)").run(at, at);
+    w.sqlite.prepare(`INSERT INTO vdt_ticket (id, batch_id, ticket_code, valid_from, valid_to, storage_key, content_kind, byte_size, content_hash, stored_at, status, created_at, updated_at)
+       VALUES ('ve-dua', 'lo-dua', 'BI.MAT.DUA', '2026-01-01', '2099-12-31', 'k', 'image/png', 10, 'h', ?, 'AVAILABLE', ?, ?)`).run(at, at, at);
+    w.sqlite.prepare("UPDATE vdt_ticket SET status = 'ALLOCATED' WHERE id = 've-dua'").run();
+    w.sqlite.prepare(`INSERT INTO vdt_allocation (id, ticket_id, order_id, order_service_id, pax_group, slot_no, allocated_at, created_at, updated_at) VALUES ('pb-dua', 've-dua', ?, ?, 'ADULT', 1, ?, ?, ?)`)
+      .run(d.id, dv, at, at, at);
+  });
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "don_con_ve_mo");
+  assert.equal(r.json.error.message, "Còn 1 vé đã cấp chưa đóng.");
+  khongGhiGi(w, d.id);
+});
+
+test("đua (I-1, đóng rủi ro M19): khoản thu được ghi GIỮA lúc kiểm và lúc ghi → người có mã (không Toàn quyền) nhận 403 don_co_tien, cả lô lui; Toàn quyền thì vẫn xoá được (luật tiền không áp)", async () => {
+  const w = setup();
+  const thuChen = (id: string) => async () => {
+    const r = await w.call("POST", `/api/orders/${id}/payments`, { as: ACC, body: { soTien: 150000, hinhThuc: "CASH", nguoiThu: "cong_ty" } });
+    assert.equal(r.status, 201, r.text);
+  };
+  const d = await donXacNhan(w, A);
+  w.chenTruocLo(laLoXoa, thuChen(d.id));
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 403, r.text);
+  assert.equal(ma(r), "don_co_tien");
+  assert.equal(r.json.error.message, CAU_TU_CHOI_XOA.don_co_tien);
+  khongGhiGi(w, d.id);
+  assert.equal(dem(w, "SELECT count(*) AS n FROM bil_payment_receipt WHERE order_id = ?", d.id), 1, "khoản thu chen vào vẫn còn");
+
+  const d2 = await donXacNhan(w, A);
+  w.chenTruocLo(laLoXoa, thuChen(d2.id));
+  const tq = await xoa(w, SUP, d2.id);
+  assert.equal(tq.status, 200, `Toàn quyền: ${tq.text}`);
+  assert.equal(soDongMo(w, d2.id), 1);
+});
+
+test("đua (I-1): lời khai đặt cọc được ghi GIỮA lúc kiểm và lúc ghi (câu gác của chính orders) → 403 don_co_tien, cả lô lui", async () => {
+  const w = setup();
+  const d = await lap(w, QT, [svc("ZB1", inDays(3))]);
+  w.chenTruocLo(laLoXoa, () => { w.sqlite.prepare("UPDATE orders SET declared_deposit = 100000 WHERE id = ?").run(d.id); });
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 403, r.text);
+  assert.equal(ma(r), "don_co_tien");
+  khongGhiGi(w, d.id);
+});
+
+// ---- Vòng sửa 1 (m1): hàm tiêm NÉM LỖI ⇒ từ chối kín, không dòng Thùng rác --------------------------------------------------------------------------------------------
+// Khung thử `world({ tiemNemLoi: "<tên>" })` làm hỏng ĐÚNG MỘT hàm tiêm của lệnh Xoá (danh sách cho phép ở tests/audit/harness.mjs — chỉ khung thử dựng ứng dụng ghi đè, bài A19 kiến trúc).
+test("m1: hàm «đơn đã có tiền» ném lỗi → người có mã nhận 403 don_co_tien (coi như có tiền); khách / vé ném lỗi, hoặc câu gác không dựng được → 503 unavailable; không dòng Thùng rác", async () => {
+  for (const [ten, status, code] of [
+    ["donDaCoTien", 403, "don_co_tien"],
+    ["donConKhachTrenChuyenMo", 503, "unavailable"],
+    ["donConVeMo", 503, "unavailable"],
+    ["cauChanKhachTrenChuyen", 503, "unavailable"],
+    ["cauChanVeMo", 503, "unavailable"],
+    ["cauChanDonCoTien", 503, "unavailable"],
+  ] as const) {
+    const w = setup({ tiemNemLoi: ten });
+    const d = await donXacNhan(w, A);
+    const r = await xoa(w, QT, d.id);
+    assert.equal(r.status, status, `${ten}: ${r.text}`);
+    assert.equal(ma(r), code, ten);
+    khongGhiGi(w, d.id);
+  }
+  // Toàn quyền: luật tiền không áp ⇒ không cần câu gác tiền — câu gác tiền hỏng không chặn Toàn quyền; câu gác khách hỏng vẫn chặn.
+  const w1 = setup({ tiemNemLoi: "cauChanDonCoTien" });
+  const d1 = await donXacNhan(w1, A);
+  assert.equal((await xoa(w1, SUP, d1.id)).status, 200);
+  const w2 = setup({ tiemNemLoi: "cauChanKhachTrenChuyen" });
+  const d2 = await donXacNhan(w2, A);
+  assert.equal((await xoa(w2, SUP, d2.id)).status, 503);
+  assert.throws(() => setup({ tiemNemLoi: "mocToiThieu" }), /chỉ được làm hỏng/, "khung thử không cho làm hỏng hàm tiêm khác");
 });

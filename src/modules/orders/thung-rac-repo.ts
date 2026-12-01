@@ -7,6 +7,7 @@
 // Không lô nào ở đây sửa `orders` hay chèn bảng bị trigger `*_khong_ghi_don_da_xoa` canh: lô xoá chèn dòng Thùng rác SAU mọi câu như thế (hôm nay không có câu nào), lô khôi phục
 // sửa dòng Thùng rác TRƯỚC mọi câu như thế — đơn ra khỏi Thùng rác y nguyên (Trọng tâm soát 5: không đổi cả `orders.updated_at`).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
 
 const BIET_DANH = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /**
@@ -96,6 +97,17 @@ const KHOI_PHUC = defineSql(
 );
 export const cauKhoiPhucThungRac = (db: D1Database, v: { orderId: string; at: string; by: string; lyDo: string }): D1PreparedStatement =>
   db.prepare(KHOI_PHUC).bind(v.orderId, v.at, v.by, v.lyDo);
+
+/**
+ * Câu gác CHƯA CHẠY của lô Xoá (vòng sửa 1, I-1 — cùng khuôn câu gác của billing / van-chuyen / ve-dien-tu): lời khai đặt cọc của đơn > 0 (đọc thận trọng «khoản cọc» — ADR-0238 Đ4)
+ * ⇒ `json_extract` với đường dẫn hỏng ném lỗi mang dấu `DAU_CHAN_XOA.tien` ⇒ cả lô lui. Route chỉ thêm câu này khi luật «đơn có tiền chỉ Toàn quyền» áp cho người gọi.
+ */
+const CHAN_LOI_KHAI_COC = defineSql(
+  "orders",
+  "thung_rac_chan_loi_khai_coc",
+  `SELECT json_extract('{}', '${DAU_CHAN_XOA.tien}') WHERE (SELECT o.declared_deposit FROM orders o WHERE o.id = ?1) > 0`,
+);
+export const cauChanLoiKhaiCoc = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(CHAN_LOI_KHAI_COC).bind(orderId);
 
 /** Lỗi va chỉ mục «một dòng mở mỗi đơn» (hai lệnh Xoá cùng lúc). Lỗi khác ⇒ false, để không nuốt lỗi thật. */
 export const laVaDongMoThungRac = (e: unknown): boolean => /UNIQUE constraint failed: ord_order_trash\.order_id/.test(e instanceof Error ? e.message : String(e));

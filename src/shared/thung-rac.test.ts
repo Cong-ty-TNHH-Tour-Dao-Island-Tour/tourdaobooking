@@ -34,3 +34,13 @@ test("MỘT hàm thuần với Kho vé: kiemLyDoXoa chặn ĐÚNG khi chuaMaHoac
     assert.equal(kiemLyDoXoa(v) === CAU_LY_DO_CO_SO, chuaMaHoacSdt(v.trim()), v);
   }
 });
+
+test("kiemLyDoXoa (vòng sửa 1, m3): lý do chứa địa chỉ email → câu lỗi; chữ có «@» mà không phải email → hợp lệ; câu lỗi nói «chỉ ghi bằng lời» (m4)", () => {
+  for (const v of ["Khách gửi an.nguyen@gmail.com xin huỷ", "email: khach+1@tourdao.vn", "x@y.co"]) assert.equal(kiemLyDoXoa(v), CAU_LY_DO_CO_SO, v);
+  assert.equal(kiemLyDoXoa("Khách @ quầy xin huỷ"), null);
+  assert.match(CAU_LY_DO_CO_SO, /email/);
+  assert.match(CAU_LY_DO_CO_SO, /chỉ ghi bằng lời\.$/);
+  assert.doesNotMatch(CAU_LY_DO_CO_SO, /chữ thường/);
+  // Kho vé KHÔNG đổi: hàm dùng chung vẫn không coi email là mã / số điện thoại.
+  assert.equal(chuaMaHoacSdt("Khách gửi an.nguyen@gmail.com xin huỷ"), false);
+});

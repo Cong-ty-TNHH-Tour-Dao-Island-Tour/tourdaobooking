@@ -7,15 +7,18 @@ import { auditStatement } from "../audit";
 import type { LenhThungRacInput, ThungRacDonResponse } from "../../shared/contracts";
 import { UUID_RE, error, json, readJson } from "../../shared/http";
 import { can, type PermissionHolder } from "../../shared/permissions";
-import { CAU_TU_CHOI_XOA, quyenXoaDon } from "../../shared/quyen-xoa";
+import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoXoa } from "../../shared/thung-rac";
-import { cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, laVaDongMoThungRac } from "./thung-rac-repo";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoXoa, loaiChanXoa } from "../../shared/thung-rac";
+import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, laVaDongMoThungRac } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
 const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
 const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác.");
-const CHUA_KIEM_DUOC = () => error(503, "unavailable", "Chưa kiểm được khách trên chuyến và vé đã cấp của đơn. Thử lại sau ít phút.");
+const CHUA_KIEM_DUOC = () => error(503, "unavailable", "Chưa kiểm được khách trên chuyến, vé đã cấp và tiền của đơn. Thử lại sau ít phút.");
+const CON_KHACH = (n: number | null) =>
+  error(409, "don_con_khach_tren_chuyen", n !== null && n > 0 ? `Còn ${n} khách trên chuyến chưa chạy xong.` : "Vừa có khách được xếp lên chuyến chưa chạy xong của đơn này. Tải lại rồi thử lại.");
+const CON_VE = (n: number | null) => error(409, "don_con_ve_mo", n !== null && n > 0 ? `Còn ${n} vé đã cấp chưa đóng.` : "Vừa có vé được cấp cho đơn này. Tải lại rồi thử lại.");
 /**
  * ĐƯỜNG DẪN CHI TIẾT của đơn ở Thùng rác (ADR-0238 Đ1; kế hoạch Phần 1 Task 4) — route đọc theo mã đơn gọi SAU mọi cổng xem của chính nó (người không được xem đơn vẫn nhận 403 / 404 như
  * cũ, nháp của người khác vẫn 404 — ADR-0135 Đ2 — nên không ai dò được đơn nào đã xoá). Không ở Thùng rác ⇒ `{ daXoa: false }`. Ở Thùng rác: Toàn quyền (ô `data.restore`, không viết cứng mã
@@ -37,8 +40,8 @@ export const thungRacRoutes = () => [
   }),
 
   // XOÁ (Đ1, Đ3, Đ4): thứ tự mã CỐ ĐỊNH — 403 thiếu mã (trước mọi câu đọc) → 404 (mã sai / không có đơn / nháp của người khác) → 403 phạm vi / đơn có tiền (quyenXoaDon)
-  // → 400 lý do → 409 đã ở Thùng rác → 503 không kiểm được → 409 còn khách trên chuyến chưa kết thúc → 409 còn vé đã cấp chưa đóng → lô ghi.
-  route("POST", "/api/orders/:id/xoa", "office", async ({ env, request, params, staff, isAssigned, donDaCoTien, donConKhachTrenChuyenMo, donConVeMo }) => {
+  // → 400 lý do → 409 đã ở Thùng rác → 503 không kiểm được → 409 còn khách trên chuyến chưa kết thúc → 409 còn vé đã cấp chưa đóng → lô ghi (câu gác → chèn → nhật ký).
+  route("POST", "/api/orders/:id/xoa", "office", async ({ env, request, params, staff, isAssigned, donDaCoTien, donConKhachTrenChuyenMo, donConVeMo, cauChanKhachTrenChuyen, cauChanVeMo, cauChanDonCoTien }) => {
     if (!can(staff, "data.trash")) return error(403, "khong_co_quyen_xoa", CAU_TU_CHOI_XOA.khong_co_quyen_xoa);
     const id = params.id!;
     if (!UUID_RE.test(id)) return KHONG_THAY();
@@ -58,18 +61,28 @@ export const thungRacRoutes = () => [
     // ADR-0164 Đ2 (giữ nguyên ở ADR-0238; chủ chọn C3 — hiểu HẸP): không còn khách trên chuyến chưa kết thúc, không còn vé đã cấp chưa đóng. Nói rõ còn vướng gì.
     const [khach, ve] = await Promise.all([donConKhachTrenChuyenMo(id), donConVeMo(id)]);
     if (khach === null || ve === null) return CHUA_KIEM_DUOC();
-    if (khach > 0) return error(409, "don_con_khach_tren_chuyen", `Còn ${khach} khách trên chuyến chưa chạy xong.`);
-    if (ve > 0) return error(409, "don_con_ve_mo", `Còn ${ve} vé đã cấp chưa đóng.`);
-    // Đua giữa lúc đọc «chưa có tiền» và lúc ghi (M19): rủi ro chấp nhận ở quy mô hiện tại (orders không được nhắc bảng bil_ trong câu chèn) — sổ nhật ký thi công.
+    if (khach > 0) return CON_KHACH(khach);
+    if (ve > 0) return CON_VE(ve);
+    // Vòng sửa 1 (I-1; đóng rủi ro M19): CÂU GÁC CHƯA CHẠY của module chủ, CÙNG điều kiện với các câu đọc trên, đứng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô — lệnh khác xếp khách,
+    // cấp vé, ghi tiền / lời khai đặt cọc chen giữa lúc đọc và lúc ghi thì cả lô lui. Hai câu gác tiền chỉ khi luật «đơn có tiền chỉ Toàn quyền» áp cho người gọi (cùng hàm với quyenXoaDon).
+    const luatTien = luatDonCoTienApCho(staff);
+    const gac = [cauChanKhachTrenChuyen(id), cauChanVeMo(id), ...(luatTien ? [cauChanDonCoTien(id), cauChanLoiKhaiCoc(env.DB, id)] : [])];
+    const cauGac = gac.filter((c): c is D1PreparedStatement => c !== null);
+    if (cauGac.length !== gac.length) return CHUA_KIEM_DUOC(); // thiếu một câu gác ⇒ không chạy lô (không mở lại cửa sổ đua)
     const at = new Date().toISOString();
     try {
       const kq = await env.DB.batch([
+        ...cauGac,
         cauChenThungRac(env.DB, { id: crypto.randomUUID(), orderId: id, at, by: staff.id, lyDo }),
         auditStatement(env.DB, { staffId: staff.id, action: "order_trashed", at, orderId: id, targetType: "order", targetId: id, detail: `${don.order_code} · ${lyDo}` }, "changes() > 0"),
       ]);
-      if ((kq[0]?.meta?.changes ?? 0) === 0) return DA_XOA(); // người khác vừa xoá (lính gác trong câu)
+      if ((kq[cauGac.length]?.meta?.changes ?? 0) === 0) return DA_XOA(); // người khác vừa xoá (lính gác trong câu chèn)
     } catch (e) {
       if (laVaDongMoThungRac(e)) return DA_XOA(); // hai lệnh Xoá cùng lúc: chỉ mục «một dòng mở mỗi đơn»
+      const chan = loaiChanXoa(e);
+      if (chan === "tien") return error(403, "don_co_tien", CAU_TU_CHOI_XOA.don_co_tien);
+      if (chan === "khach") return CON_KHACH(await donConKhachTrenChuyenMo(id)); // đọc lại để nói đúng số
+      if (chan === "ve") return CON_VE(await donConVeMo(id));
       throw e;
     }
     return json({ ok: true });

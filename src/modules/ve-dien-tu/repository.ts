@@ -1,6 +1,7 @@
 // SQL của kho vé điện tử (`vdt_*`, migration 0131, ADR-0153 Đ1 — đã duyệt 31/10). Câu tĩnh qua defineSql (module nghiêm).
 // Mã vé, nội dung QR, khoá kho KHÔNG bao giờ vào nhật ký / phản hồi ghi / câu lỗi: hàm đọc ở đây không có bản trả mã vé thô ra ngoài module.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
 import type { NguonVe } from "../../shared/nguon-ve.ts";
 
 const DEM_VE_THEO_TRANG_THAI = defineSql("ve-dien-tu", "dem_ve_theo_trang_thai", "SELECT status, count(*) AS so FROM vdt_ticket GROUP BY status");
@@ -468,9 +469,14 @@ const DA_BAO_THIEU = defineSql(
 /** Đơn đã có tin «thiếu vé» của nguồn này từ mốc `tu` (đọc view công bố của audit — chống lặp tin, vòng sửa 1 I-2). */
 export const daBaoThieuVeGanDay = async (db: D1Database, orderId: string, nguon: string, tu: string): Promise<boolean> =>
   (await db.prepare(DA_BAO_THIEU).bind(orderId, nguon, tu).first<{ co: number }>()) !== null;
-const GIU_CUA_DON = defineSql("ve-dien-tu", "giu_cua_don", "SELECT count(*) AS n FROM vdt_allocation WHERE order_id = ?1 AND released_at IS NULL");
+const DK_GIU_CUA_DON = "FROM vdt_allocation WHERE order_id = ?1 AND released_at IS NULL";
+const GIU_CUA_DON = defineSql("ve-dien-tu", "giu_cua_don", `SELECT count(*) AS n ${DK_GIU_CUA_DON}`);
 /** Số phân bổ đơn đang giữ (đếm trước / sau một lần cấp bù để biết đơn có được cấp thêm không). */
 export const demGiuCuaDon = async (db: D1Database, orderId: string): Promise<number> => (await db.prepare(GIU_CUA_DON).bind(orderId).first<{ n: number }>())?.n ?? 0;
+// ADR-0238 (vòng sửa 1 của người soát Task 3, I-1): câu gác CHƯA CHẠY của lô Xoá đơn — CÙNG điều kiện với `demGiuCuaDon` («vé đã cấp chưa đóng»); còn phân bổ đang giữ thì `json_extract` với
+// đường dẫn hỏng ném lỗi mang dấu `DAU_CHAN_XOA.ve` ⇒ cả lô Xoá lui (cấp vé chen giữa lúc đọc và lúc ghi vẫn bị chặn). Khuôn `CHAN_DUOI_SO_DA_DUNG`.
+const CHAN_XOA_VE_DA_CAP = defineSql("ve-dien-tu", "chan_xoa_ve_da_cap", `SELECT json_extract('{}', '${DAU_CHAN_XOA.ve}') WHERE EXISTS (SELECT 1 ${DK_GIU_CUA_DON})`);
+export const cauChanXoaVeDaCap = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(CHAN_XOA_VE_DA_CAP).bind(orderId);
 const TRANG_THAI_DON = defineSql("ve-dien-tu", "trang_thai_don", "SELECT status FROM v_ord_order_state WHERE id = ?1");
 /** Trạng thái đơn (view công bố của orders); null = không có đơn. */
 const VE_DA_MO = defineSql("ve-dien-tu", "ve_da_mo_cua_don", "SELECT 1 AS co FROM vdt_allocation WHERE order_id = ?1 AND revealed_at IS NOT NULL LIMIT 1");

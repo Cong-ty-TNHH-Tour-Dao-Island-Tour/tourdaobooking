@@ -17,6 +17,12 @@ export const CAU_TU_CHOI_XOA: Readonly<Record<MaTuChoiXoa, string>> = {
 };
 
 /**
+ * Đ4: luật «đơn đã có tiền chỉ Toàn quyền xoá» ÁP cho người này (không có ô `data.restore`). MỘT định nghĩa cho `quyenXoaDon` và cho route Xoá (thêm câu gác tiền vào lô đúng khi luật áp —
+ * vòng sửa 1, I-1, đóng rủi ro M19).
+ */
+export const luatDonCoTienApCho = (who: PermissionHolder): boolean => !can(who, "data.restore");
+
+/**
  * Người gọi có được đưa đơn vào Thùng rác không. `ownerId` = người lập (`orders.staff_id`); `assigned` = đang là người phụ trách đơn (`ctx.isAssigned` — Bán hàng phụ trách KHÔNG tính:
  * ô `order.modify` không thuộc danh sách trắng ADR-0142); `coTien` = đơn đã từng có dòng tiền (billing) hoặc lời khai đặt cọc > 0 — đọc lỗi thì route truyền `true` (từ chối kín).
  * Thứ tự xét CỐ ĐỊNH: `data.trash` → `order.modify` đúng phạm vi → `coTien && !data.restore`.
@@ -24,6 +30,6 @@ export const CAU_TU_CHOI_XOA: Readonly<Record<MaTuChoiXoa, string>> = {
 export function quyenXoaDon(who: PermissionHolder, don: { ownerId: string; assigned: boolean; coTien: boolean }): KetQuaQuyenXoa {
   if (!can(who, "data.trash")) return { duoc: false, ma: "khong_co_quyen_xoa" };
   if (!can(who, "order.modify", { ownerId: don.ownerId, assigned: don.assigned })) return { duoc: false, ma: "ngoai_pham_vi" };
-  if (don.coTien && !can(who, "data.restore")) return { duoc: false, ma: "don_co_tien" };
+  if (don.coTien && luatDonCoTienApCho(who)) return { duoc: false, ma: "don_co_tien" };
   return { duoc: true };
 }

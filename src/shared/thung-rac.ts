@@ -2,7 +2,7 @@
 // «Xoá» = đặt bản ghi vào Thùng rác (không dòng nghiệp vụ nào bị xoá hay sửa — HC 5.5); chỉ Toàn quyền thấy ở trang «Thùng rác» và «Khôi phục».
 // Trigger của CSDL báo «da_xoa: …» khi có lệnh ghi vào bản ghi đã xoá (migration 0196); router (src/shared/router.ts) dịch thành HTTP_DA_XOA + CAU_DA_XOA.
 // Import kèm đuôi .ts (chạy trực tiếp bằng `node --test`). Test cạnh tệp: thung-rac.test.ts.
-import { chuaMaHoacSdt } from "./text-guards.ts";
+import { EMAIL_TRONG_CHU, chuaMaHoacSdt } from "./text-guards.ts";
 
 /** Mã lỗi máy (không bao giờ hiện cho người dùng): bản ghi đã ở Thùng rác. */
 export const MA_DA_XOA = "da_xoa";
@@ -15,8 +15,9 @@ export const CAU_DA_XOA = "Dữ liệu này đã bị xoá";
 export const LY_DO_MIN = 3;
 export const LY_DO_MAX = 300;
 export const CAU_LY_DO_DO_DAI = `Hãy ghi lý do (từ ${LY_DO_MIN} đến ${LY_DO_MAX} ký tự).`;
-/** Lý do vào nhật ký chỉ-thêm (HC 5.12, 5.20): không được mang số điện thoại, mã vé, dãy số dài — chặn hẳn, không che rồi ghi. */
-export const CAU_LY_DO_CO_SO = "Lý do không được chứa số điện thoại, mã vé hay dãy số dài — chỉ ghi chữ thường.";
+/** Lý do vào nhật ký chỉ-thêm (HC 5.12, 5.20): không được mang số điện thoại, email, mã vé, dãy số dài — chặn hẳn, không che rồi ghi. */
+export const CAU_LY_DO_CO_SO = "Lý do không được chứa số điện thoại, email, mã vé hay dãy số dài — chỉ ghi bằng lời.";
+const CO_EMAIL = new RegExp(EMAIL_TRONG_CHU.source); // không cờ `g`: không giữ `lastIndex` giữa hai lần gọi
 
 /**
  * Kiểm lý do Xoá / Khôi phục: câu lỗi tiếng Việt, hoặc `null` khi hợp lệ. Dùng CHUNG một hàm thuần với lý do huỷ vé của Kho vé (`chuaMaHoacSdt`, src/shared/text-guards.ts —
@@ -25,6 +26,25 @@ export const CAU_LY_DO_CO_SO = "Lý do không được chứa số điện tho�
 export function kiemLyDoXoa(lyDo: unknown): string | null {
   const chu = typeof lyDo === "string" ? lyDo.trim() : "";
   if (chu.length < LY_DO_MIN || chu.length > LY_DO_MAX) return CAU_LY_DO_DO_DAI;
-  if (chuaMaHoacSdt(chu)) return CAU_LY_DO_CO_SO;
+  // Vòng sửa 1 (m3): thêm chặn email ở ĐÂY, không ở `chuaMaHoacSdt` — Kho vé giữ nguyên hành vi.
+  if (chuaMaHoacSdt(chu) || CO_EMAIL.test(chu)) return CAU_LY_DO_CO_SO;
+  return null;
+}
+
+/**
+ * CÂU GÁC CỦA LÔ XOÁ (vòng sửa 1 của người soát, I-1; khuôn `cauChanDuoiSoDaDung` của Kho vé): module chủ dữ liệu (van-chuyen, ve-dien-tu, billing, orders) công bố một câu CHƯA CHẠY
+ * `SELECT json_extract('{}', '<dấu>') WHERE <cùng điều kiện với câu đọc trước>` — điều kiện đúng thì `json_extract` với đường dẫn hỏng NÉM LỖI ⇒ cả lô Xoá lui. Câu gác đứng TRƯỚC câu chèn
+ * dòng Thùng rác trong CÙNG lô: lệnh khác xếp khách / cấp vé / ghi tiền chen vào giữa lúc đọc và lúc ghi vẫn bị chặn. Dấu là MỘT nguồn cho bên dựng câu và bên dịch lỗi (route Xoá của orders).
+ */
+export const DAU_CHAN_XOA = {
+  khach: "chan_xoa_khach_tren_chuyen",
+  ve: "chan_xoa_ve_da_cap",
+  tien: "chan_xoa_don_co_tien",
+} as const;
+export type LoaiChanXoa = keyof typeof DAU_CHAN_XOA;
+/** Lỗi của lô Xoá do câu gác nào ném (đọc dấu trong lời báo của CSDL); lỗi khác ⇒ `null` (nơi gọi ném tiếp, không nuốt lỗi thật). */
+export function loaiChanXoa(e: unknown): LoaiChanXoa | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  for (const k of Object.keys(DAU_CHAN_XOA) as LoaiChanXoa[]) if (msg.includes(DAU_CHAN_XOA[k])) return k;
   return null;
 }

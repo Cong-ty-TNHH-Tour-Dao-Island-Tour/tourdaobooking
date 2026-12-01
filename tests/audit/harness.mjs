@@ -325,6 +325,8 @@ export function khoR2Gia() {
  * - `khongTiemAnDanhPhien: true` — ADR-0126 đ8 (lát H-5 Gói 2): bỏ hàm tiêm câu ẩn danh sổ phiên của auth ⇒ route Thực hiện phiếu xoá của chủ có tài khoản PHẢI trả 503 `erasure_unavailable`,
  *   không thực hiện thiếu phần sổ phiên. Cùng khuôn `khongTiemNhan` (bỏ đúng MỘT hàm tiêm, không nới luật nào).
  * - `khongTiemTraSauCuaDon: true` — bỏ ĐÚNG MỘT hàm tiêm «nợ của một đơn Trả sau» (kế hoạch 2026-11-05 Task 3): cổng sửa tăng / huỷ / đổi bên đặt phải trả 503, không đoán.
+ * - `tiemNemLoi: "<tên>"` — ADR-0238 (Task 3 vòng sửa 1, m1): ĐÚNG MỘT hàm tiêm của lệnh Xoá đơn NÉM LỖI (đọc hỏng / dựng câu gác hỏng) — route phải từ chối kín (403 don_co_tien hoặc 503),
+ *   không ghi dòng Thùng rác. Chỉ tên trong `TIEM_NEM_LOI_DUOC_PHEP`; tên khác ⇒ ném lỗi (không thay luật nào, chỉ làm hàm hỏng).
  * - `khongDongBoChuyen: true` — ADR-0104 Đ2 (kế hoạch N9 "đổi cách dựng, không nới luật"): bỏ hàm tiêm máy đồng bộ chuyến ⇒ router dùng `dongBoDiThang` (lô = câu
  *   đơn, phản hồi `capNhatTay`). CHỈ cho bài cần TRẠNG THÁI GIỮ (suất của đơn huỷ / khách đã đổi còn trên chuyến) để kiểm lý do giữ hay nút tay — bài đó vẫn phải
  *   thấy lý do giữ.
@@ -335,6 +337,7 @@ export function khoR2Gia() {
  *   người khác vừa đổi chuyến / đơn giữa lúc đọc và lúc ghi). Không thay luật nào.
  */
 const GHI_DE_DUOC_PHEP = ["dongBangTin", "baoThayDoiChuyen"]; // baoThayDoiChuyen: CHỈ để bài NHÌN lời gọi hàm tiêm (ADR-0052 D6.3) — không nới luật nghiệp vụ
+const TIEM_NEM_LOI_DUOC_PHEP = ["donDaCoTien", "donConKhachTrenChuyenMo", "donConVeMo", "cauChanKhachTrenChuyen", "cauChanVeMo", "cauChanDonCoTien"]; // ADR-0238 Task 3 vòng sửa 1 (m1)
 export function world(tuyChon = {}) {
   if (tuyChon.ghiDe !== undefined) {
     const la = Object.keys(tuyChon.ghiDe).filter((k) => !GHI_DE_DUOC_PHEP.includes(k));
@@ -384,6 +387,10 @@ export function world(tuyChon = {}) {
     });
   } else if (tuyChon.khongTiemTraSau) {
     ungDung = app.taoAppChoKhungThu({ kiemTraSau: undefined }); // ADR-0168: gốc lắp ráp không tiêm cổng hạn mức ⇒ đơn Trả sau bị chặn 503
+  } else if (tuyChon.tiemNemLoi !== undefined) {
+    const ten = tuyChon.tiemNemLoi;
+    if (!TIEM_NEM_LOI_DUOC_PHEP.includes(ten)) throw new Error(`world({ tiemNemLoi }): chỉ được làm hỏng ${TIEM_NEM_LOI_DUOC_PHEP.join(", ")} — không phải ${ten}`);
+    ungDung = app.taoAppChoKhungThu({ [ten]: () => { throw new Error("tiem_nem_loi_gia"); } });
   } else if (tuyChon.khongTiemTraSauCuaDon) {
     ungDung = app.taoAppChoKhungThu({ traSauCuaDon: undefined }); // Kế hoạch Trả sau 2026-11-05 Task 3: không đọc được nợ của đơn ⇒ cổng sửa tăng / huỷ / đổi bên đặt chặn 503
   } else if (tuyChon.kenhThuGia) {

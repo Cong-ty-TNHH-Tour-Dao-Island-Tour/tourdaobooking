@@ -45,6 +45,8 @@ export const veHangNgoaiDaMoCuaDon = async (db: D1Database, orderId: string): Pr
  * `ctx.donConVeMo` của lệnh Xoá đơn. Luật kiểm dữ liệu R-ORD-XOA-2 (Task 8) phải dùng ĐÚNG định nghĩa này. Lỗi đọc thì NÉM — router đổi thành `null` (lệnh Xoá chặn 503).
  */
 export const veDaCapChuaDongCuaDon = (db: D1Database, orderId: string): Promise<number> => demGiuCuaDon(db, orderId);
+/** ADR-0238 (vòng sửa 1, I-1): câu gác CHƯA CHẠY cùng định nghĩa, gốc lắp ráp tiêm `ctx.cauChanVeMo` — route Xoá của orders đặt nó TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô. */
+export { cauChanXoaVeDaCap } from "./repository.ts";
 
 /** ADR-0175 Đ3 mục 3: số khách đã dùng vé theo dòng dịch vụ của đơn (lượt quét DA_TINH chưa bỏ) — chặn sửa số khách xuống dưới số này. Không đọc được ⇒ `null` (bên gọi chặn, không đoán «chưa dùng»). */
 export const soVeDaDungTheoDichVu = async (db: D1Database, orderId: string): Promise<Map<string, number> | null> => {

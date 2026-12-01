@@ -269,8 +269,8 @@ export { viecXeCuaNguoi } from "./chuyen-repo";
 export { chuyenChoTinTheoId, suKienTheoYeuCau } from "./chuyen-repo";
 /** ADR-0104 Đ2.1 — máy đồng bộ chuyến theo đơn: CHỈ gốc lắp ráp gọi (`ctx.dongBoChuyen`; bài siết ở src/architecture.test.ts). */
 export { dongBoChuyenChoDon } from "./dong-bo-don";
-/** HÀM CÔNG BỐ (ADR-0238, ADR-0164 Đ2): số khách đang trên chuyến chưa kết thúc của một đơn — CHỈ gốc lắp ráp gọi (`ctx.donConKhachTrenChuyenMo` của lệnh Xoá đơn). */
-export { soKhachTrenChuyenChuaXong } from "./chuyen-repo";
+/** HÀM CÔNG BỐ (ADR-0238, ADR-0164 Đ2): số khách đang trên chuyến chưa kết thúc của một đơn, và câu gác CHƯA CHẠY cùng điều kiện cho lô Xoá — CHỈ gốc lắp ráp gọi (`ctx.donConKhachTrenChuyenMo`, `ctx.cauChanKhachTrenChuyen`). */
+export { cauChanXoaKhachTrenChuyen, soKhachTrenChuyenChuaXong } from "./chuyen-repo";
 
 // ---- Chính sách điều phối, điều kiện xuất bến, hạng bằng, danh mục lý do (ADR-0049 D2; kế hoạch mục 1.7 route 9–18, Task A7) ------------------------------
 // Chính sách / điều kiện / hạng bằng: dòng có ngày hiệu lực, CHỈ THÊM, `valid_from_at` = lúc ghi (I28). Hai lần ghi cùng mili-giây vấp khoá duy nhất → 409

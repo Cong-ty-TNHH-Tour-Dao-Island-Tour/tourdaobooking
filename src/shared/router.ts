@@ -422,6 +422,14 @@ export interface Ctx<A extends Access = Access> {
   donDaCoTien: (orderId: string) => Promise<boolean | null>;
   donConKhachTrenChuyenMo: (orderId: string) => Promise<number | null>;
   donConVeMo: (orderId: string) => Promise<number | null>;
+  /**
+   * CÂU GÁC CỦA LÔ XOÁ (vòng sửa 1 của người soát Task 3, I-1 — khuôn `cauChanDuoiSoDaDung`): câu CHƯA CHẠY do module chủ dựng (van-chuyen, ve-dien-tu, billing), CÙNG điều kiện với ba câu
+   * hỏi trên; route đặt chúng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô ⇒ lệnh khác chen giữa lúc đọc và lúc ghi vẫn bị chặn (lời báo mang dấu `DAU_CHAN_XOA`). `null` = không tiêm /
+   * dựng câu lỗi ⇒ route chặn 503 (không chạy lô thiếu câu gác).
+   */
+  cauChanKhachTrenChuyen: (orderId: string) => D1PreparedStatement | null;
+  cauChanVeMo: (orderId: string) => D1PreparedStatement | null;
+  cauChanDonCoTien: (orderId: string) => D1PreparedStatement | null;
   /** ADR-0175 Đ3 mục 3: số khách đã dùng vé (lượt quét DA_TINH chưa bỏ) theo id dòng dịch vụ của đơn — chặn sửa số khách xuống dưới số này. Không tiêm ⇒ bảng rỗng (khung thử không có kho vé); `null` = đã tiêm mà không đọc được ⇒ route chặn 503. */
   soVeDaDungTheoDichVu: (orderId: string) => Promise<Map<string, number> | null>;
   /** Câu gác CHƯA CHẠY nối vào lô sửa số khách: có lượt quét DA_TINH chen vào làm số đã dùng của dòng dịch vụ vượt số khách mới ⇒ cả lô lui (409 `duoi_so_ve_da_dung`). Không tiêm ⇒ `null` (không câu gác). */
@@ -669,6 +677,10 @@ export interface AppOptions {
     /** ADR-0164 Đ2 (ADR-0238). BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     donConKhachTrenChuyenMo: (env: Env, orderId: string) => Promise<number>;
     donConVeMo: (env: Env, orderId: string) => Promise<number>;
+    /** Vòng sửa 1 (I-1): câu gác CHƯA CHẠY của lô Xoá. BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu / billing); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
+    cauChanKhachTrenChuyen: (env: Env, orderId: string) => D1PreparedStatement;
+    cauChanVeMo: (env: Env, orderId: string) => D1PreparedStatement;
+    cauChanDonCoTien: (env: Env, orderId: string) => D1PreparedStatement;
     /** ADR-0175 Đ3 mục 3: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
     soVeDaDungTheoDichVu: (env: Env, orderId: string) => Promise<Map<string, number> | null>;
     /** Đi đôi với `soVeDaDungTheoDichVu`: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
@@ -703,6 +715,16 @@ export interface AppOptions {
      */
     lanGui: LanGuiNoi;
   };
+}
+
+/** Dựng một câu gác CHƯA CHẠY do gốc lắp ráp tiêm (lô Xoá — ADR-0238): thiếu tiêm hoặc ném lỗi ⇒ `null` (route chặn). Log chỉ tên việc và tên lỗi, không dữ liệu. */
+function dungCauGac(viec: string, dung: () => D1PreparedStatement | undefined): D1PreparedStatement | null {
+  try {
+    return dung() ?? null;
+  } catch (e) {
+    console.error(JSON.stringify({ level: "error", event: "cau_gac_xoa_loi", viec, name: e instanceof Error ? e.name : "loi" }));
+    return null;
+  }
 }
 
 /** Log lỗi phát tin (DP-3): KHÔNG ghi SĐT/email/tên/nội dung lỗi — chỉ mã lỗi (`name`) và việc nào (`bao` báo thay đổi đơn, `bao_chuyen` báo thay đổi chuyến, `dong` đóng kết nối). */
@@ -949,6 +971,10 @@ export function createApp(opts: AppOptions) {
         if (typeof opts.injected.donConVeMo !== "function") return null;
         try { return await opts.injected.donConVeMo(envH, id); } catch (e) { console.error("don_con_ve_mo_loi", e instanceof Error ? e.name : "loi"); return null; }
       },
+      // Vòng sửa 1 (I-1): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn `cauChanDuoiSoDaDung`). Thiếu tiêm / ném lỗi ⇒ null.
+      cauChanKhachTrenChuyen: (id) => dungCauGac("chan_khach", () => opts.injected.cauChanKhachTrenChuyen?.(envH, id)),
+      cauChanVeMo: (id) => dungCauGac("chan_ve", () => opts.injected.cauChanVeMo?.(envH, id)),
+      cauChanDonCoTien: (id) => dungCauGac("chan_tien", () => opts.injected.cauChanDonCoTien?.(envH, id)),
       donChoQuet: async (orderId, serviceId, staffId) => {
         if (!who || who.id !== staffId || typeof opts.injected.donChoQuet !== "function") return null;
         try { return await opts.injected.donChoQuet(envH, who, orderId, serviceId); } catch { return null; }

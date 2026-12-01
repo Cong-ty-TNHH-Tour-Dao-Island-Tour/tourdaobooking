@@ -9,6 +9,7 @@
 //   (trigger sức chứa theo dòng — kế hoạch mục 4 điểm 3). Không câu DELETE nào (không xoá cứng).
 import { sapTheoThuTuLoai } from "../../shared/cho-chay-thieu-giay.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
 import type { ChuyenChoTin, HoiChuyenChoTin } from "../../shared/tin-chuyen.ts";
 
 // ---- Đọc -------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1144,17 +1145,24 @@ const XE_CUA_DON = defineSql(
  * kể cả suất chưa có tên) trên chuyến PLANNED / RUNNING, theo MỌI chặng của đơn (kể cả chặng đã đóng — thận trọng). CHỈ gốc lắp ráp gọi qua hàm công bố
  * `soKhachTrenChuyenChuaXong` (tiêm `ctx.donConKhachTrenChuyenMo` cho lệnh Xoá đơn). Luật kiểm dữ liệu R-ORD-XOA-1 (Task 8) phải dùng ĐÚNG định nghĩa này.
  */
-const KHACH_TREN_CHUYEN_CHUA_XONG = defineSql(
-  "van-chuyen",
-  "khach_tren_chuyen_chua_xong",
-  `SELECT count(*) AS n FROM v_ord_leg_key k
+const DK_KHACH_TREN_CHUYEN_CHUA_XONG = `FROM v_ord_leg_key k
    JOIN vc_trip_allocation a ON a.leg_id = k.id AND a.kind = 'PASSENGER' AND a.valid_to_at IS NULL
    JOIN vc_trip t ON t.id = a.trip_id AND t.status IN ('PLANNED', 'RUNNING')
-   WHERE k.order_id = ?1`,
-);
+   WHERE k.order_id = ?1`;
+const KHACH_TREN_CHUYEN_CHUA_XONG = defineSql("van-chuyen", "khach_tren_chuyen_chua_xong", `SELECT count(*) AS n ${DK_KHACH_TREN_CHUYEN_CHUA_XONG}`);
 export async function soKhachTrenChuyenChuaXong(db: D1Database, orderId: string): Promise<number> {
   return (await db.prepare(KHACH_TREN_CHUYEN_CHUA_XONG).bind(orderId).first<{ n: number }>())?.n ?? 0;
 }
+/**
+ * Câu gác CHƯA CHẠY của lô Xoá đơn (ADR-0238; vòng sửa 1 của người soát Task 3, I-1 — khuôn `cauChanDuoiSoDaDung` của Kho vé): CÙNG điều kiện với câu đếm trên; còn suất khách mở trên chuyến chưa
+ * kết thúc thì `json_extract` với đường dẫn hỏng ném lỗi mang dấu `DAU_CHAN_XOA.khach` ⇒ cả lô Xoá lui (xếp khách chen giữa lúc đọc và lúc ghi vẫn bị chặn). CHỈ gốc lắp ráp gọi.
+ */
+const CHAN_XOA_KHACH_TREN_CHUYEN = defineSql(
+  "van-chuyen",
+  "chan_xoa_khach_tren_chuyen",
+  `SELECT json_extract('{}', '${DAU_CHAN_XOA.khach}') WHERE EXISTS (SELECT 1 ${DK_KHACH_TREN_CHUYEN_CHUA_XONG})`,
+);
+export const cauChanXoaKhachTrenChuyen = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(CHAN_XOA_KHACH_TREN_CHUYEN).bind(orderId);
 export async function donTonTai(db: D1Database, orderId: string): Promise<{ status: "draft" | "confirmed" | "cancelled"; ownerId: string } | null> {
   const r = await db.prepare(DON_TON_TAI).bind(orderId).first<{ status: "draft" | "confirmed" | "cancelled"; owner_id: string }>();
   return r ? { status: r.status, ownerId: r.owner_id } : null;
