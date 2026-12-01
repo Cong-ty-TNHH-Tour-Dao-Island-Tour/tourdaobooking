@@ -1416,7 +1416,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đối tác không nhập nơi đón",
-    giaiNghia: "Công tắc của Toàn quyền ở trang Tôi. Khi bật, tài khoản giữ quyền Đối tác chọn «Đón» là xong, không điền nơi đón; văn phòng điền nơi đón lúc «Còn vé». Mặc định tắt.",
+    giaiNghia: "Công tắc của Toàn quyền ở trang Cài đặt lập đơn (Thiết lập › Hệ thống). Khi bật, tài khoản giữ quyền Đối tác chọn «Đón» là xong, không điền nơi đón; văn phòng điền nơi đón lúc «Còn vé». Mặc định tắt.",
     khacVoi: "Khác «Bắt buộc giờ đón cho đơn đối tác»: công tắc đó nói về giờ đón, công tắc này nói về nơi đón.",
     chuDaLoai: [],
     maNoiBo: ["ord_partner_pickup_place_policy", "khong_nhap", "apChoToi", "pickup_place_policy_changed", "duaDonAnHetLuot", "dd-an-het-luot"],
@@ -1425,7 +1425,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đối tác không nhập tên, SĐT khách",
-    giaiNghia: "Công tắc của Toàn quyền ở trang Tôi. Khi bật, tài khoản Đối tác thuần lập đơn không nhập tên, số điện thoại khách; đơn ghi tên và số của chính đối tác.",
+    giaiNghia: "Công tắc của Toàn quyền ở trang Cài đặt lập đơn (Thiết lập › Hệ thống). Khi bật, tài khoản Đối tác thuần lập đơn không nhập tên, số điện thoại khách; đơn ghi tên và số của chính đối tác.",
     khacVoi: "Khác «Đối tác không nhập danh sách hành khách»: công tắc đó nói về danh sách người đi, công tắc này nói về người liên hệ của đơn.",
     chuDaLoai: [],
     maNoiBo: ["ord_partner_customer_policy", "hide_customer_info", "anKhach", "apCongTacAnKhach", "partner_customer_policy_changed"],
@@ -1434,7 +1434,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đối tác không nhập danh sách hành khách",
-    giaiNghia: "Công tắc của Toàn quyền ở trang Tôi. Khi bật, tài khoản Đối tác thuần lập đơn không thấy khối Hành khách; văn phòng hoặc đối tác bổ sung tên sau khi đơn được xác nhận.",
+    giaiNghia: "Công tắc của Toàn quyền ở trang Cài đặt lập đơn (Thiết lập › Hệ thống). Khi bật, tài khoản Đối tác thuần lập đơn không thấy khối Hành khách; văn phòng hoặc đối tác bổ sung tên sau khi đơn được xác nhận.",
     khacVoi: "Khác «Đối tác không nhập tên, SĐT khách» (người liên hệ của đơn) và «Đơn đối tác không cần đủ tên khách» (xe có chạy được khi thiếu tên không).",
     chuDaLoai: [],
     maNoiBo: ["ord_partner_passenger_policy", "khong_nhap", "anDs", "partner_passenger_policy_changed"],
@@ -1443,7 +1443,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đơn đối tác không cần đủ tên khách",
-    giaiNghia: "Công tắc của Toàn quyền ở trang Tôi. Khi bật, đơn do tài khoản Đối tác thuần lập lúc đó cho xe chạy được dù danh sách hành khách chưa đủ tên; chi tiết chuyến ghi «Không cần danh sách khách». Mặc định bật.",
+    giaiNghia: "Công tắc của Toàn quyền ở trang Cài đặt lập đơn (Thiết lập › Hệ thống). Khi bật, đơn do tài khoản Đối tác thuần lập lúc đó cho xe chạy được dù danh sách hành khách chưa đủ tên; chi tiết chuyến ghi «Không cần danh sách khách». Mặc định bật.",
     khacVoi: "Khác «Đối tác không nhập danh sách hành khách»: công tắc đó ẩn khối nhập, công tắc này quyết xe có chạy được khi thiếu tên.",
     chuDaLoai: [],
     maNoiBo: ["ord_partner_manifest_exempt_policy", "mien", "manifest_exempt", "manifestExempt", "partner_manifest_exempt_policy_changed"],
@@ -1452,7 +1452,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đơn đối tác không cần giờ đón",
-    giaiNghia: "Công tắc của Toàn quyền ở trang Tôi. Khi bật, đơn có đón của đối tác mà chưa có giờ không phải chờ văn phòng xét chỉ vì thiếu giờ; văn phòng chốt giờ sau. Lượt đón đã sát hạn chốt vẫn chờ văn phòng. Mặc định tắt.",
+    giaiNghia: "Công tắc của Toàn quyền ở trang Cài đặt lập đơn (Thiết lập › Hệ thống). Khi bật, đơn có đón của đối tác mà chưa có giờ không phải chờ văn phòng xét chỉ vì thiếu giờ; văn phòng chốt giờ sau. Lượt đón đã sát hạn chốt vẫn chờ văn phòng. Mặc định tắt.",
     khacVoi: "Khác «Bắt buộc giờ đón cho đơn đối tác»: công tắc đó quyết văn phòng có phải ghi giờ lúc «Còn vé» không khi đơn đang chờ; công tắc này quyết đơn có phải chờ văn phòng vì thiếu giờ không.",
     chuDaLoai: [],
     maNoiBo: ["ord_partner_pickup_time_optional_policy", "khong_can", "diNhanhAViThieuGio", "pickup_time_optional_policy_changed"],
