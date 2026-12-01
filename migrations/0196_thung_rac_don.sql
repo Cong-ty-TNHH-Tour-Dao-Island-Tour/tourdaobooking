@@ -22,10 +22,13 @@
 --       bấm; Cron (src/index.ts `scheduled`) không sửa bảng nào trong số đó — bài «khảo sát câu sửa bảng con» của src/migrations-thung-rac-don.test.ts ghim danh sách câu.
 --       KHÔNG đặt trigger UPDATE (lý do từng nhóm; lớp chặn của chúng là cổng máy chủ `chanGhiDonDaXoa` + bài quét route ghi CONG_DON_DA_XOA của src/route-write-guard.test.ts):
 --         bil_payment_receipt, bil_deposit_approval, bil_credit_reminder — sổ tiền (ADR-0165 Đ3: mọi lệnh sổ tiền vẫn chạy trên đơn đã xoá, trừ ghi khoản thu mới — đã chặn ở INSERT);
---         vdt_allocation, vdt_guest_link, vdt_scan — vé thuộc sổ vé (ADR-0164 Đ2): thu hồi vé, đóng đường dẫn khách, bỏ lượt quét vẫn chạy;
+--         vdt_allocation, vdt_guest_link, vdt_scan — vé thuộc sổ vé (ADR-0164 Đ2): lệnh trên VÉ vẫn chạy (huỷ vé theo số sê-ri, mở lại vé của lô đã huỷ, bỏ lượt
+--           quét); lệnh gắn đơn (cấp, giao, tạo / thu hồi đường dẫn cho khách) đi qua cổng máy chủ;
 --         abg_photo — ảnh bàn giao còn việc ẩn và gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8);
 --         fbk_ticket — phiếu hỗ trợ thuộc người gửi: nhận, chuyển, đóng phiếu đã có vẫn chạy;
---         vc_trip_allocation, vc_trip_manifest, vc_leg_appt_ack — vận chuyển còn dọn chuyến đã chạy (ADR-0164 Đ3: chuyến đã kết thúc giữ số khách và chi phí).
+--         vc_trip_allocation, vc_trip_manifest, vc_leg_appt_ack — một chuyến chở khách của nhiều đơn: trigger sửa ở đây làm đổ cả lô lệnh CẢ CHUYẾN (ADR-0164 Đ3
+--           giữ chuyến đã kết thúc); đơn đã xoá không còn khách trên chuyến chưa kết thúc (điều kiện Xoá + câu gác) nên lệnh cả chuyến không với tới; lệnh gắn suất /
+--           chặng của đơn (xếp, điều chỉnh, tiến độ từng suất, gọi báo khách) đi qua cổng máy chủ.
 --   (3) Ba bảng vận chuyển trỏ đơn GIÁN TIẾP (vc_trip_allocation.leg_id, vc_trip_manifest.allocation_id / passenger_row_id, vc_leg_appt_ack.leg_id): trigger MỚI
 --       vc_*_khong_ghi_don_da_xoa chỉ đọc v_ord_leg_key, v_ord_passenger_row, v_ord_order_flag (cột is_trashed). Không tạo lại trigger cũ của 0042 / 0043, vì một trigger gộp
 --       điều kiện chỉ báo được lời cũ (lc09_leg:) chứ không ra «da_xoa: ». Trigger cũ vc_leg_appt_ack_active bỏ qua dòng XEP nên không gắn điều kiện vào đó được.
