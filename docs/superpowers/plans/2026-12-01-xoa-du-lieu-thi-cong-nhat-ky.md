@@ -13,8 +13,12 @@
 | 1b | Chia bài «mọi tổ hợp quyền» 4 → 8 tệp (C1) | **xong** `82d2ac861`, `ba4237c59`, `f721cf2a8`, soát duyệt: đường nặng `GET /api/staff` cắt lát theo tập; tệp dài nhất ~150 giây GitHub; vẫn 20 việc |
 | 2 | Thùng rác của đơn ở cơ sở dữ liệu (bảng, view, trigger) | **xong** `7f84bcf1f`, `06aefbe24`, `63f61c004` (vòng sửa: «Đổi bên đặt» lọt — tách trigger theo cột), soát duyệt |
 | 3 | Lệnh «Xoá» / «Khôi phục» đơn ở máy chủ | **xong** `1f0e2a2f4`, `17567cd70` (vòng sửa: câu gác khách / vé / tiền trong cùng lô Xoá), soát duyệt |
-| 4 | Bài quét đường đọc; lọc 12 route của module đơn | thi công `f19b77fc9`, vòng sửa `249419828` (danh sách `CHUA_NHAY`); đang soát lại |
-| 5–8 | Lọc tiền / vận chuyển / vé, giao diện, hàng rào | chưa làm |
+| 4 | Bài quét đường đọc; lọc 12 route của module đơn | **xong** `f19b77fc9`, `249419828`, `75e2eea0a`, `6314b8839` (vòng sửa 1–3: `CHUA_NHAY`, cổng đủ danh sách, nguồn dữ liệu đơn tính từ lược đồ), soát duyệt |
+| 5 | Lọc đơn đã xoá ở tiền, biên nhận, phụ trách, hỗ trợ, thông báo | **xong** `888fb5a46`, `5b28ef63b`, `bccfe7469`, `9a39f5ab7`, `7cabef8b7` (vòng sửa: tài khoản lai, mọi lệnh sổ), soát duyệt |
+| 6 | Lọc ở vận chuyển, vé, ảnh bàn giao | **xong** `c05c3919c`, `4a7ef426f`, `7e650ee4a` (vòng sửa: xếp chặng của đơn đã xoá trả 410, vé về kho, số chuyến), soát duyệt; `CHUA_LOC_DON` rỗng |
+| 7 | Giao diện «Xoá», «Thùng rác», «Khôi phục» | **xong** `c792301e5`, `bd365bca0`, `bb28385b1`, `4fdc89a38` (vòng sửa: biểu mẫu sửa của đơn đã xoá, Phần đối tác chỉ đọc), soát duyệt; Chrome 7/7 |
+| 5b | Thi hành lời chủ C7, C8 | **xong** `3750dc0a2`, `a25919425`, `48a9c7b06`, `8146bed14` (vòng sửa: «Thay lần thu» không làm tăng tiền thu), soát duyệt; `CHUA_NHAY` rỗng |
+| 8 | Hàng rào, bất biến, tài liệu, kiểm toàn bộ | thi công `ca1bc9358` (ba luật `R-ORD-XOA-1..3`, điểm nhỏ đã hoãn), lần lưu tài liệu + sổ hàng rào, lần lưu số đo; chờ người kiểm độc lập và người đánh giá giao diện |
 
 ## Lời chủ dự án
 
@@ -51,6 +55,8 @@
 - Task 4 — bài quét đường đọc (1/12, Mac, tải 3,7–4,2): hai tệp `src/thung-rac-quet-duong-doc-{1,2}.test.ts` 4,6 / 4,6 giây (238 route × 12 ghế × 4 lượt, mỗi phần tự gieo); bài canh `src/thung-rac-luu-sau-khi-xoa.test.ts` 0,31 giây. Đo cùng lúc `src/tai-xe-cong.test.ts` 1,44 giây ↔ 5,9 giây GitHub (tỉ lệ 4,1; tệp nhỏ `cong-no-dai-ly` cho tỉ lệ 6,15 ⇒ trần ~28 giây mỗi tệp) ⇒ ghi `scripts/thoi-gian-test.json` 19 / 19 / 1,5 giây. `bangChia` sau khi thêm: mỗi phần npm test ~664 giây tệp (trước 657,7), ~3 tệp song song ⇒ ~221 giây; tệp dài nhất vẫn `muc-hien-mo-duoc-1` 150 giây. Dưới 6 phút, không đổi `SO_PHAN` (= 2). Vòng sửa 1 (thêm đơn X7, hai biến thể `?ngay=` cho vé): đo lúc máy tải ~18–21, hai tệp quét 16,8 / 23,1 giây, cùng lúc `tai-xe-cong` 4,6 / 6,8 giây (tỉ lệ quét ÷ tai-xe-cong 3,4–3,7) ⇒ ~22 giây GitHub mỗi tệp, ghi 22 / 22; `bangChia` ~665 giây tệp mỗi phần ⇒ ~222 giây.
 
 ## Mang sang task sau
+
+> Mọi mục dưới đây đã làm ở Task 5–8 (bảng việc ở trên); giữ lại làm hồ sơ. Việc còn mở sau Task 8: mục «Còn chờ chủ» của kế hoạch (con số trần gói trang Đơn hàng — C5; phát hành trước hay sau diễn tập khôi phục — HC-5.19), hai tên đã bỏ «Dọn dữ liệu», «Được xoá» chưa vào `chuDaLoai` (chủ quyết).
 
 - Task 5: Cron nhắc hạn Trả sau phải bỏ qua đơn đã xoá trước khi ghi tin (trigger chặn `bil_credit_reminder`).
 - Task 6: lọc `donXacNhanTheoMa` và `lichChungChang` của `orders`.
