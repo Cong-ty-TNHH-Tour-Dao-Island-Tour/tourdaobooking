@@ -181,6 +181,7 @@ const DUOC_MA_AN = [
 /** Logo / "/" đưa tới trang đầu không vào được — tập được miễn, kèm lý do (chờ chủ). */
 const CHO_CHU_TRANG_DAU = new Map([
   [0, "Tài khoản không còn quyền nào: homeRedirect giữ ở Trang chủ, GET /api/orders/dashboard 403 (trang báo lỗi). Chờ chủ: trang riêng cho tài khoản rỗng quyền hay giữ."],
+  [1 << (PERMISSION_CODES.length - 1), "Chỉ có mã «Quyền xoá» (DATA_TRASH, ADR-0238 Đ2) mà không kèm mã vai nào: tập này không thể tồn tại thật (mã luôn đi kèm một mã vai, chỉ Toàn quyền cấp) nhưng bài đếm mọi tập con; homeRedirect giữ ở Trang chủ, đường gọi chính 403 như tập 0. Chờ chủ: giữ miễn hay chặn tập này ở bài."],
 ]);
 
 /**
@@ -220,19 +221,30 @@ export const GIA_GOI = {
 };
 const GIA_MAC_DINH = 1_500;
 const giaGoi = (g) => GIA_GOI[g] ?? GIA_MAC_DINH;
-/** Chia tham lam tất định: đường đắt trước (cùng giá thì theo chữ), mỗi đường vào phần đang nhẹ nhất (cùng nặng thì phần số nhỏ). */
+/**
+ * Đường NẶNG (giá > nửa phần trung bình) không đi nguyên một phần mà bị CẮT LÁT theo tập: phần `p` gọi nó chỉ với các tập `m` có `m % SO_PHAN === p`
+ * (mỗi cặp (đường, tập) đúng một phần gọi — bài [tĩnh] chia đường gọi canh). Lý do (ADR-0238, 4096 tập): `GET /api/staff` trả cả 4096 tài khoản mỗi lần gọi,
+ * giá ~ số tập², một mình nó làm tệp 1 dài ~400 giây dù chia bao nhiêu phần theo đường.
+ */
+const TONG_GIA = GOI_TAT_CA.reduce((a, g) => a + giaGoi(g), 0);
+export const DUONG_CAT = new Set(GOI_TAT_CA.filter((g) => giaGoi(g) > TONG_GIA / SO_PHAN / 2));
+/** Chia tham lam tất định các đường NHẸ (nguyên đường): đường đắt trước (cùng giá thì theo chữ), mỗi đường vào phần đang nhẹ nhất (cùng nặng thì phần số nhỏ); mỗi phần khởi đầu với 1/SO_PHAN giá của các đường cắt lát. */
 const CHIA = (() => {
-  const tai = Array(SO_PHAN).fill(0);
+  const lat = [...DUONG_CAT].reduce((a, g) => a + giaGoi(g), 0) / SO_PHAN;
+  const tai = Array(SO_PHAN).fill(lat);
   const phan = Array.from({ length: SO_PHAN }, () => []);
-  for (const g of [...GOI_TAT_CA].sort((a, b) => giaGoi(b) - giaGoi(a) || (a < b ? -1 : a > b ? 1 : 0))) {
+  for (const g of [...GOI_TAT_CA].filter((x) => !DUONG_CAT.has(x)).sort((a, b) => giaGoi(b) - giaGoi(a) || (a < b ? -1 : a > b ? 1 : 0))) {
     let p = 0;
     for (let i = 1; i < SO_PHAN; i++) if (tai[i] < tai[p]) p = i;
     phan[p].push(g);
     tai[p] += giaGoi(g);
   }
-  return phan.map((x) => x.sort());
+  return phan.map((x, i) => [...x, ...DUONG_CAT].sort());
 })();
+/** Các đường phần `phan` gọi (đường cắt lát có mặt ở MỌI phần). */
 export const goiCuaPhan = (phan) => CHIA[phan] ?? [];
+/** Các tập phần `phan` gọi đường `g`: đủ SO_TAP tập với đường nguyên, một lát với đường cắt lát. */
+export const tapCuaGoi = (g, phan) => (DUONG_CAT.has(g) ? TAP.filter((m) => m % SO_PHAN === phan) : TAP);
 const goiCua = (k) => (typeof GOI_CHINH[k] === "string" ? GOI_CHINH[k] : null);
 
 /**
@@ -280,28 +292,31 @@ export async function kiemPhan(phan) {
   const MA = new Map();
   const quyenThat = [];
   for (const g of goiPhan) {
-    const ds = [];
-    for (const m of TAP) {
+    const ds = Array(SO_TAP).fill(undefined);
+    for (const m of tapCuaGoi(g, phan)) {
       const r = await w.call("GET", g.slice("GET ".length), { headers: { cookie: cookie[m] } });
-      ds.push(r.status);
+      ds[m] = r.status;
       if (g === "GET /api/auth/me") quyenThat[m] = [...(r.json?.staff?.permissions ?? [])].sort();
     }
     MA.set(g, ds);
   }
   const gioGoi = Date.now() - batDau;
+  const soCap = goiPhan.reduce((a, g) => a + tapCuaGoi(g, phan).length, 0);
 
   const laDuoc = (g, ma) => (ma >= 200 && ma < 300 ? true : ma === 401 || ma === 403 || (ma === 404 && TU_CHOI_BANG_404.has(g)) ? false : null);
   /** Đường gọi chính của trang `k` với tập `m`: true / false / null (mã lạ). Gọi chỉ với trang có đường gọi thuộc phần này. */
-  const goiDuoc = (k, m) => laDuoc(goiCua(k), MA.get(goiCua(k))[m]);
+  const goiDuoc = (k, m) => (MA.get(goiCua(k))[m] === undefined ? undefined : laDuoc(goiCua(k), MA.get(goiCua(k))[m]));
+  /** Các tập mà đường gọi chính của trang `k` được gọi Ở PHẦN NÀY (cắt lát: một lát; các phần khác lo phần còn lại). */
+  const tapCuaTrang = (k) => tapCuaGoi(goiCua(k), phan);
   /** Trang `k` VÀO ĐƯỢC với tập `m`: máy chủ cho gọi đường chính VÀ trang không tự chặn ở trình duyệt. */
   const vaoDuoc = (k, m) => goiDuoc(k, m) === true && moTrang(k, nguoi(m));
   const thuocPhan = (k) => goiPhan.includes(goiCua(k));
   const nhan = `[phần ${phan + 1}/${SO_PHAN}]`;
 
-  test(`${nhan} khung thử: bỏ đúng trigger ${TRIGGER_BO}; ${SO_TAP} tài khoản đăng nhập được (gọi ${goiPhan.length} đường × ${SO_TAP} tập: ${gioGoi} ms)`, () => {
+  test(`${nhan} khung thử: bỏ đúng trigger ${TRIGGER_BO}; ${SO_TAP} tài khoản đăng nhập được (gọi ${goiPhan.length} đường, ${soCap} cặp (đường, tập) trên ${SO_TAP} tập: ${gioGoi} ms)`, () => {
     assert.ok(coTrigger, `không thấy trigger ${TRIGGER_BO} trong CSDL thử — đổi tên? sửa bài cho đúng (đừng bỏ trigger khác)`);
     assert.ok(goiPhan.length > 0, "phần này không có đường gọi nào — SO_PHAN lớn hơn số đường?");
-    for (const [g, ds] of MA) assert.ok(ds.some((x) => x !== 401), `${g}: mọi tập đều 401 — phiên của khung thử hỏng`);
+    for (const [g, ds] of MA) assert.ok(ds.some((x) => x !== undefined && x !== 401), `${g}: mọi tập đều 401 — phiên của khung thử hỏng`);
     assert.ok(
       [...MA.values()].some((ds) => ds.some((x) => x >= 200 && x < 300) && ds.some((x) => x === 403)),
       "phần này không có đường nào vừa mở vừa bị từ chối (403) tuỳ tập — khung thử không phân quyền? (bài (1) của phần thành rỗng nghĩa; nếu chỉ do cách chia, đổi SO_PHAN)",
@@ -321,7 +336,7 @@ export async function kiemPhan(phan) {
     const la = [];
     for (const [g, ds] of MA) {
       const dem = new Map();
-      for (const ma of ds) if (laDuoc(g, ma) === null) dem.set(ma, (dem.get(ma) ?? 0) + 1);
+      for (const ma of ds) if (ma !== undefined && laDuoc(g, ma) === null) dem.set(ma, (dem.get(ma) ?? 0) + 1);
       for (const [ma, n] of dem) la.push(`${g} → ${ma} (${n} tập)`);
     }
     assert.deepEqual(la, []);
@@ -340,13 +355,15 @@ export async function kiemPhan(phan) {
       const loi = [];
       for (const { trang: k, nhan: chu } of dongPhan) {
         const dongAn = DUOC_MA_AN.filter((d) => d.trang === k && d.noi.includes(noi));
-        const that = TAP.filter((m) => vaoDuoc(k, m) && !HIEN[noi][m].has(k));
-        const ghi = TAP.filter((m) => dongAn.some((d) => d.khi(nguoi(m))));
+        const lat = tapCuaTrang(k);
+        const that = lat.filter((m) => vaoDuoc(k, m) && !HIEN[noi][m].has(k));
+        const ghi = lat.filter((m) => dongAn.some((d) => d.khi(nguoi(m))));
         const thieu = that.filter((m) => !ghi.includes(m));
         const thua = ghi.filter((m) => !that.includes(m));
         if (thieu.length) loi.push(`"${chu}" (${k}): được mà ẩn CHƯA GHI ở ${thieu.length} tập, vd ${ten(thieu[0])} — ghi vào DUOC_MA_AN kèm lý do (không tự hiện thêm)`);
         if (thua.length) loi.push(`"${chu}" (${k}): DUOC_MA_AN ghi ${thua.length} tập không thật sự "được mà ẩn", vd ${ten(thua[0])} — thu hẹp dòng`);
-        for (const d of dongAn) if (!that.some((m) => d.khi(nguoi(m)))) loi.push(`"${chu}" (${k}): dòng DUOC_MA_AN thừa (không góp tập nào): ${d.lyDo.slice(0, 80)}…`);
+        // Đường cắt lát: một phần chỉ thấy một lát nên «dòng thừa» đo tĩnh (không tập nào của bảng khớp `khi`); tập khớp mà không thật sự «được mà ẩn» thì phần giữ tập đó đã báo ở `thua`.
+        for (const d of dongAn) if (lat.length === SO_TAP ? !that.some((m) => d.khi(nguoi(m))) : !TAP.some((m) => d.khi(nguoi(m)))) loi.push(`"${chu}" (${k}): dòng DUOC_MA_AN thừa (không góp tập nào): ${d.lyDo.slice(0, 80)}…`);
       }
       assert.deepEqual(loi, []);
     });
@@ -361,7 +378,7 @@ export async function kiemPhan(phan) {
         if (phan === 0) loi.push(`trang đầu ${dich} không có trong TRANG — ${ten(m)}`);
         continue;
       }
-      if (!thuocPhan(k)) continue;
+      if (!thuocPhan(k) || goiDuoc(k, m) === undefined) continue;
       const duoc = vaoDuoc(k, m);
       if (!duoc && !CHO_CHU_TRANG_DAU.has(m)) loi.push(`trang đầu ${dich} không vào được — ${ten(m)}`);
       if (duoc && CHO_CHU_TRANG_DAU.has(m)) loi.push(`CHO_CHU_TRANG_DAU thừa: ${ten(m)} nay vào được trang đầu`);
@@ -376,14 +393,32 @@ export async function kiemPhan(phan) {
 // Kiểm tĩnh (không gọi máy chủ) — chạy MỘT lần, ở phần 1.
 
 function kiemTinh() {
-  test(`[tĩnh] chia đường gọi: HỢP ${SO_PHAN} phần = toàn bộ ${GOI_TAT_CA.length} đường, không trùng, không phần rỗng`, () => {
+  test(`[tĩnh] chia đường gọi: mọi cặp (đường, tập) trong ${GOI_TAT_CA.length} đường × ${SO_TAP} tập được ĐÚNG MỘT trong ${SO_PHAN} phần gọi, không phần rỗng`, () => {
+    const dem = new Map();
+    for (let i = 0; i < SO_PHAN; i++) {
+      for (const g of goiCuaPhan(i)) for (const m of tapCuaGoi(g, i)) dem.set(`${g}|${m}`, (dem.get(`${g}|${m}`) ?? 0) + 1);
+    }
+    const thieu = [];
+    const lap = [];
+    for (const g of GOI_TAT_CA) {
+      for (const m of TAP) {
+        const n = dem.get(`${g}|${m}`) ?? 0;
+        if (n === 0) thieu.push(`${g}|${m}`);
+        if (n > 1) lap.push(`${g}|${m}×${n}`);
+      }
+    }
+    assert.deepEqual(thieu.slice(0, 10), [], `${thieu.length} cặp (đường, tập) bị bỏ sót — không phần nào gọi`);
+    assert.deepEqual(lap.slice(0, 10), [], `${lap.length} cặp (đường, tập) bị gọi nhiều lần giữa các phần`);
+    assert.equal(dem.size, GOI_TAT_CA.length * SO_TAP, "có cặp lạ ngoài (đường, tập) của bảng");
     const phan = Array.from({ length: SO_PHAN }, (_, i) => goiCuaPhan(i));
-    assert.deepEqual(phan.flat().sort(), [...GOI_TAT_CA].sort(), "đường gọi bị bỏ sót hoặc lặp giữa các phần");
-    assert.equal(new Set(phan.flat()).size, phan.flat().length, "một đường gọi nằm ở hai phần");
+    assert.deepEqual([...new Set(phan.flat())].sort(), [...GOI_TAT_CA].sort(), "đường gọi bị bỏ sót giữa các phần");
+    for (const g of GOI_TAT_CA.filter((x) => !DUONG_CAT.has(x))) assert.equal(phan.filter((p) => p.includes(g)).length, 1, `đường nguyên ${g} không nằm đúng một phần`);
+    for (const g of DUONG_CAT) assert.equal(phan.filter((p) => p.includes(g)).length, SO_PHAN, `đường cắt lát ${g} phải có mặt ở mọi phần`);
     assert.ok(phan.every((p) => p.length > 0), "có phần không có đường gọi nào");
+    assert.ok(DUONG_CAT.has("GET /api/staff"), "GET /api/staff (nặng nhất) phải được cắt lát");
     assert.ok(
-      GOI_TAT_CA.includes("GET /api/auth/me"),
-      "không trang nào còn dùng GET /api/auth/me làm đường gọi chính ⇒ kiểm 'tài khoản thử mang đúng tập quyền' (bài khung thử của phần chứa đường đó) mất — thêm khẳng định thay thế",
+      GOI_TAT_CA.includes("GET /api/auth/me") && !DUONG_CAT.has("GET /api/auth/me"),
+      "GET /api/auth/me phải còn làm đường gọi chính và đi NGUYÊN một phần ⇒ kiểm 'tài khoản thử mang đúng tập quyền' (bài khung thử của phần chứa đường đó) — thêm khẳng định thay thế",
     );
   });
 
