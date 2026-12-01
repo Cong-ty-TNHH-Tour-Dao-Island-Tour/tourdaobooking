@@ -56,7 +56,7 @@ function oNhap(n: Num): HTMLElement {
     ...[400, 500, 600, 700].filter((d) => d >= n.min! && d <= n.max!).map((d) => h("option", { value: String(d), selected: String(d) === giaTri(n.khoa) }, String(d))));
   else input = h("input", { id, type: "number", inputmode: "numeric", min: String(n.min), max: String(n.max), step: "1", value: giaTri(n.khoa),
     oninput: (e: Event) => doi((e.target as HTMLInputElement).value) });
-  const veMacDinh = h("button", { type: "button", class: "btn-link", hidden: true, onclick: () => { delete dangSua[n.khoa]; dungForm(); capNhat(); } }, "Về mặc định"); // lối chữ nhỏ trong dòng núm (giữ dáng cũ; bảng động từ xếp «Về» là nút phụ — nút viền to trong mỗi dòng làm khối nặng)
+  const veMacDinh = h("button", { type: "button", class: "nut", "data-cap": "loi", hidden: true, onclick: () => { delete dangSua[n.khoa]; dungForm(); capNhat(); } }, "Về mặc định"); // lối chữ nhỏ trong dòng núm (giữ dáng cũ; bảng động từ xếp «Về» là nút phụ — nút viền to trong mỗi dòng làm khối nặng)
   const loi = h("p", { class: "gd-loi", role: "alert", hidden: true });
   const hang = h("div", { class: "gd-dong" },
     h("label", { for: id }, n.nhan, n.loai === "co" && h("span", { class: "muted" }, ` (${n.min}–${n.max}px)`)),
@@ -116,9 +116,9 @@ function dungXemTruoc(): void {
     h("p", null, "Chữ nội dung: Chị Nguyễn Thu Hà · Tour 4 đảo · 6 khách."),
     h("p", { class: "muted" }, "Chữ phụ: Đón tại khách sạn lúc 07:30."),
     theDonMau(),
-    // Thị giác 1.70: "Lưu" = nút lưu / xác nhận chính đặc màu (núm "Nền/Chữ nút lưu, xác nhận"); "Nút phụ" = .btn-primary nhạt (núm "Màu chính nhạt").
-    h("div", { class: "gd-xem-nut" }, h("button", { type: "button", class: "btn btn-primary btn-chinh" }, "Lưu"), h("button", { type: "button", class: "btn btn-primary" }, "Nút phụ"),
-      h("button", { type: "button", class: "btn" }, "Nút viền"), h("button", { type: "button", class: "btn btn-accent" }, "Xác nhận đơn")));
+    // Thị giác 1.70: "Lưu" = nút lưu / xác nhận chính đặc màu (núm "Nền/Chữ nút lưu, xác nhận"); "Nút phụ" = .nut[data-cap="phu"] nhạt (núm "Màu chính nhạt").
+    h("div", { class: "gd-xem-nut" }, h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Lưu"), h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Nút phụ"),
+      h("button", { type: "button", class: "nut" }, "Nút viền"), h("button", { type: "button", class: "nut", "data-tong": "san-ho" }, "Xác nhận đơn")));
 }
 
 async function napLai(): Promise<void> {

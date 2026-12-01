@@ -4,11 +4,9 @@
 import { NHAN_TRANG_THAI, nhanHieuLuc, nhanNutLichSu, trangThaiDong, type TrangThaiDong } from "../src/shared/hoa-hong-hien-thi";
 import { h } from "./dom";
 
-/** Đang áp: xanh; sắp áp: nháp; đã ngừng, đã huỷ: xám. `khung` (trang theo khung gốc, ADR-0222): huy hiệu chung `.huy-hieu[data-tong]`; mặc định giữ hình cũ (Danh bạ). */
-export const huyHieuTrangThai = (tt: TrangThaiDong, khung = false): HTMLElement =>
-  khung
-    ? h("span", { class: "huy-hieu", "data-tong": tt === "DANG_AP" ? "la" : tt === "SAP_AP" ? "cat" : "xam" }, NHAN_TRANG_THAI[tt])
-    : h("span", { class: tt === "DANG_AP" ? "badge badge-confirmed" : tt === "SAP_AP" ? "badge badge-draft" : "badge badge-cancelled" }, NHAN_TRANG_THAI[tt]);
+/** Đang áp: xanh; sắp áp: nháp; đã ngừng, đã huỷ: xám. Mọi trang dùng huy hiệu chung `.huy-hieu[data-tong]` (gỡ lớp cũ, đợt G1 01/12/2026); tham số thứ hai giữ cho nơi gọi cũ, không còn tác dụng. `khung` của `khoiLichSuGan` chỉ còn quyết chữ đậm của tên dòng. */
+export const huyHieuTrangThai = (tt: TrangThaiDong, _khung = false): HTMLElement =>
+  h("span", { class: "huy-hieu", "data-tong": tt === "DANG_AP" ? "la" : tt === "SAP_AP" ? "cat" : "xam" }, NHAN_TRANG_THAI[tt]);
 
 /**
  * Nút bật «Xem lịch sử (n)» + danh sách ẩn các lần đã ngừng / đã huỷ (`ds` = phần `lichSu` của `chiaLanGan`). `id` = mã danh sách (duy nhất trên trang, cho `aria-controls`);
@@ -30,7 +28,7 @@ export function khoiLichSuGan<T extends { id: string; tuNgay: string; denNgay: s
       ),
     ),
   );
-  const nut = h("button", { type: "button", class: khung ? "nut" : "btn", "data-cap": khung ? "loi" : undefined, "aria-expanded": "false", "aria-controls": id }, nhanNutLichSu(ds.length, false));
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "loi", "aria-expanded": "false", "aria-controls": id }, nhanNutLichSu(ds.length, false));
   nut.addEventListener("click", () => {
     const mo = nut.getAttribute("aria-expanded") !== "true";
     ul.hidden = !mo;

@@ -507,7 +507,7 @@ export async function initShell(): Promise<Staff> {
           location.assign(`${m.href}?q=${encodeURIComponent((e.target as HTMLInputElement).value.trim())}`);
         });
         nodes.push(search);
-      } else nodes.push(h("a", { class: "btn btn-accent topbar-new", href: m.href }, m.nhan));
+      } else nodes.push(h("a", { class: "nut topbar-new", "data-tong": "san-ho", href: m.href }, m.nhan));
     }
     if (tam) for (const el of nodes) el.dataset.khungTam = "1";
     append(byId("topbar"), nodes);

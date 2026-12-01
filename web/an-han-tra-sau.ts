@@ -34,7 +34,7 @@ function moBangAnHan(orderId: string, hanTra: string, opener: HTMLElement, napLa
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
   const oHan = h("input", { id: "an-han-moi", class: "vc-input", type: "datetime-local", value: giaTriOGioVn(hanTra), min: giaTriOGioVn(hanTra) });
   const oLyDo = h("input", { id: "an-han-ly-do", class: "vc-input", type: "text", autocomplete: "off", maxLength: 200, required: true });
-  const luu = h("button", { type: "button", class: "btn btn-primary btn-block", "data-action": "luu-an-han" }, "Ân hạn");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-rong": "day", "data-action": "luu-an-han" }, "Ân hạn");
   const bang = moBangTruot({
     title: "Ân hạn: lùi hạn trả của đơn",
     body: [
