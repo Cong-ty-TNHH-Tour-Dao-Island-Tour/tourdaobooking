@@ -87,8 +87,8 @@ export function openBookerSheet(o: BookerSheetOptions, opener: HTMLElement): voi
   } else picker.set(o.order.bookerPartyId, o.order.bookerName);
 
   const bannerEl = h("div", { class: "banner", role: "alert", hidden: true });
-  const saveBtn = h("button", { type: "button", class: "btn btn-primary btn-block" }, "Lưu khách");
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
+  const saveBtn = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-rong": "day" }, "Lưu khách");
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
   const scrim = h("div", { class: "sheet-scrim" });
 
   const dialog = h(

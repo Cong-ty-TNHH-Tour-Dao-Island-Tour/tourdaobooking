@@ -42,7 +42,7 @@ export function taoKhungDatGap(o: { onDuyet: (than: { lyDo: LyDoDatGap; ghiChu: 
   const ghiChu = h("input", { id: `${id}-ghi-chu`, class: "vc-input", type: "text", maxLength: GHI_CHU_DAT_GAP_TOI_DA, autocomplete: "off", "data-dg": "ghi-chu" });
   ghiChu.addEventListener("input", () => (demEl.textContent = `${ghiChu.value.length}/${GHI_CHU_DAT_GAP_TOI_DA}`));
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const duyet = h("button", { type: "button", class: o.nutDuyetPhu ? "vc-btn vc-btn-line" : "vc-btn btn btn-primary", "data-action": "duyet-dat-gap" }, "Ghi đặt gấp");
+  const duyet = h("button", { type: "button", class: o.nutDuyetPhu ? "vc-btn vc-btn-line" : "nut", "data-cap": o.nutDuyetPhu ? null : "chinh", "data-action": "duyet-dat-gap" }, "Ghi đặt gấp");
   const dongNut = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary", "data-action": "dong-dat-gap" }, "Đóng");
   const root = h(
     "div",

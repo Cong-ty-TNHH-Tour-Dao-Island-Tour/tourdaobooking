@@ -65,7 +65,7 @@ export function taoKhoiHanhKhach(o: KhoiHanhKhachOptions): KhoiHanhKhach {
     const loai = h("select", { id: id("loai"), "data-o": `${r.key}:loai` }, ...LUA_CHON_LOAI.map((x) => h("option", { value: x.value }, x.label)));
     loai.value = r.loai;
     loai.addEventListener("change", () => sua(i, { loai: loai.value as DongKhach["loai"] }));
-    const xoa = h("button", { type: "button", class: "btn-link hk-xoa", "data-action": bangMo ? "huy-nguoi" : "xoa-khach" }, "Bỏ khỏi danh sách");
+    const xoa = h("button", { type: "button", class: "nut hk-xoa", "data-cap": "loi", "data-action": bangMo ? "huy-nguoi" : "xoa-khach" }, "Bỏ khỏi danh sách");
     xoa.addEventListener("click", () => {
       if (bangMo && r.personKey) {
         hoiHuy = r.key;
@@ -76,13 +76,13 @@ export function taoKhoiHanhKhach(o: KhoiHanhKhachOptions): KhoiHanhKhach {
     refs[i] = { ten, nam, loi };
     let hoi: HTMLElement | null = null;
     if (hoiHuy === r.key) {
-      const chac = h("button", { type: "button", class: "btn btn-danger", "data-action": "xac-nhan-huy" }, "Bỏ khỏi danh sách");
+      const chac = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", "data-action": "xac-nhan-huy" }, "Bỏ khỏi danh sách");
       chac.addEventListener("click", () => {
         hoiHuy = null;
         if (r.personKey) daHuy.push(r.personKey);
         doi(rows.filter((_, j) => j !== i), true);
       });
-      const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+      const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
       thoi.addEventListener("click", () => {
         hoiHuy = null;
         build();

@@ -292,7 +292,7 @@ export function taoKhoiDuaDon(o: KhoiDuaDonOptions): KhoiDuaDon {
       });
       return h("label", { class: st.lyDo === ma ? "dd-radio dd-radio-chon" : "dd-radio" }, r, h("span", { class: "dd-radio-vong", "aria-hidden": "true" }), h("span", null, nhan));
     });
-    const bo = h("button", { type: "button", class: "btn btn-danger", "data-action": "xac-nhan-bo" }, "Bỏ lượt");
+    const bo = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", "data-action": "xac-nhan-bo" }, "Bỏ lượt");
     bo.addEventListener("click", () => {
       if (st.lyDo === "") {
         boMo.set(l.key, { lyDo: "", loi: true });
@@ -302,7 +302,7 @@ export function taoKhoiDuaDon(o: KhoiDuaDonOptions): KhoiDuaDon {
       boXong.push({ leg: l, lyDo: st.lyDo });
       commit(legs.filter((_, j) => j !== i), true);
     });
-    const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+    const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
     thoi.addEventListener("click", () => {
       boMo.delete(l.key);
       build();
@@ -355,7 +355,7 @@ export function taoKhoiDuaDon(o: KhoiDuaDonOptions): KhoiDuaDon {
     const nn = o.che === "form";
     const id = (f: string) => `${o.ma}-${l.key}-${f}`;
     const g = goiYChang(l, o.ngayDi());
-    const boBtn = h("button", { type: "button", class: "btn-link dd-bo-nut", "data-action": "bo-chang" }, "Bỏ lượt");
+    const boBtn = h("button", { type: "button", class: "nut dd-bo-nut", "data-cap": "loi", "data-action": "bo-chang" }, "Bỏ lượt");
     boBtn.addEventListener("click", () => {
       if (o.che === "bang" && l.id !== null) {
         boMo.set(l.key, { lyDo: "", loi: false });
@@ -458,7 +458,7 @@ export function taoKhoiDuaDon(o: KhoiDuaDonOptions): KhoiDuaDon {
       );
     }
     // Form Tạo đơn: "Ngày đón" ẩn khi chặng cùng ngày đi (máy chủ tự điền khi trống); lối nhỏ "Đón khác ngày" (cạnh ô giờ khi lưới đủ chỗ, xem `.dd-luoi2`) để mở ô.
-    const nutKhacNgay = nn ? h("button", { type: "button", class: "btn btn-link dd-khac-ngay", "data-action": "don-khac-ngay" }, "Đón khác ngày") : null;
+    const nutKhacNgay = nn ? h("button", { type: "button", class: "nut dd-khac-ngay", "data-cap": "loi", "data-action": "don-khac-ngay" }, "Đón khác ngày") : null;
     nutKhacNgay?.addEventListener("click", () => {
       moNgay.add(l.key);
       capNhatNgay(ngayEl, nutKhacNgay, l);

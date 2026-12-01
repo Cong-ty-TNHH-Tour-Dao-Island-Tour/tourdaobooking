@@ -301,7 +301,7 @@ export function createCatalogPicker(o: { onPick: (item: CatalogServiceDto) => vo
   /** «Chọn một»: chạm dòng → khung thu lại thành MỘT dòng tên dịch vụ kèm nút «Đổi»; form nhận dịch vụ qua `onPick`. */
   function chonDichVu(c: CatalogServiceDto): void {
     daChon = c;
-    const doi = h("button", { type: "button", class: "btn btn-link", "data-action": "doi-dich-vu" }, "Đổi");
+    const doi = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "doi-dich-vu" }, "Đổi");
     doi.addEventListener("click", () => {
       boChon();
       o.onDoi?.();

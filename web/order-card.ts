@@ -29,6 +29,7 @@ import { h, replaceChildren, type Child } from "./dom";
 import { dateTime, ngayNganHomNay, paxCounts, paxCountsShort, trangThaiHienThi, vnd, vndShort } from "./format";
 import { icon } from "./icons";
 import { o as vungO } from "./khung";
+import { huyHieuTrangThai } from "./huy-hieu-don";
 import { type PaxCounts } from "../src/shared/order-lines";
 import { NHAN_DA_NHAP } from "../src/shared/nhap-ke-toan";
 import { VUNG_O_DON } from "../src/shared/bang-don";
@@ -116,7 +117,7 @@ export function orderCard(o: OrderCardData, opts: OrderCardOptions = {}): OrderC
     h("span", { class: "order-row-name", ...vungO(VUNG_O_DON.ten) }, o.customerName),
     (() => {
       const tt = trangThaiHienThi(o);
-      return h("span", { class: `badge badge-${tt.khoa}`, ...vungO(VUNG_O_DON.trangThai) }, tt.nhan);
+      return huyHieuTrangThai(tt, vungO(VUNG_O_DON.trangThai));
     })(),
   );
 

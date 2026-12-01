@@ -768,7 +768,7 @@ textarea { min-height: 72px; resize: vertical; }
 .order-row-index { flex: none; color: var(--c-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .order-row-when { flex: none; font-weight: var(--fw-semibold); white-space: nowrap; }
 .order-row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.order-row-top .badge { flex: none; }
+.order-row-top :is(.badge, .huy-hieu) { flex: none; }
 /* Dòng 2 KHÔNG được xuống hàng (đúng 2 dòng là ràng buộc cứng theo chủ dự án, khác quyết định "cho phép xuống
    hàng ở khổ hẹp" của đặc tả gốc 2026-09-23 — đã bị thay ở vòng sửa này). SĐT và "Còn thu" không được co (giữ đủ
    số/chữ); số khách (`.order-row-pax`) là phần được phép co/cắt bằng "…" trước, vì đã có trong dòng 2 lẫn không có
@@ -1629,7 +1629,7 @@ body.sheet-open { overflow: hidden; }
 .sheet-root.open .sheet { transform: none; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3) var(--s2) var(--s4); border-bottom: 1px solid var(--c-border); }
 .sheet-title { margin: 0; font-size: var(--fs-title); }
-.sheet-close { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; }
+.sheet-close, .nut.sheet-close { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; }
 .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s4); }
 .sheet-warn { display: flex; align-items: flex-start; gap: var(--s2); margin: 0 0 var(--s4); padding: var(--s3); font-size: var(--fs-label); font-weight: var(--fw-semibold); color: var(--c-sand-text); background: var(--c-sand-soft); border: 1px solid var(--c-sand-border); border-radius: var(--radius-sm); }
 .sheet-svc, .sheet-date { margin-bottom: var(--s5); }
@@ -3469,7 +3469,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dqdt-chon-ai { display: flex; gap: var(--s2); } /* công tắc "Đơn của: Khách lẻ | Qua đối tác" của form Tạo đơn: hai nút chia đều rộng hết khối, dùng lại .loc-nut (bật = aria-pressed) */
 .dqdt-chon-ai .loc-nut { flex: 1 1 0; min-width: 0; min-height: var(--tap-min); border-radius: var(--radius-sm); }
 .dqdt-chon-xanh { justify-content: space-between; flex-wrap: nowrap; padding: var(--s1) var(--s3); background: var(--c-primary-soft); border-radius: var(--radius-sm); } /* dòng đối tác đã chọn: nền xanh nhạt + liên kết "Đổi" */
-.dqdt-chon-xanh .btn-link { flex: none; color: var(--c-primary); }
+.dqdt-chon-xanh :is(.btn-link, .nut) { flex: none; color: var(--c-primary); }
 .khach-ngay p { margin: var(--s1) 0 0; }
 #use-partner-bao a { white-space: nowrap; } /* Việc 3: lối «Mở hồ sơ ở Danh bạ» / «Thêm số ở Danh bạ» không gãy giữa chữ */
 .buoc[data-an-khach] > :not(.khach-ngay) { display: none; } /* ADR-0154 Đ2.2: công tắc «Ẩn thông tin khách» áp cho đối tác — chỉ còn dòng «Ngày khởi hành» của khối Khách */
@@ -3478,7 +3478,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dqdt-chon-ten { overflow-wrap: anywhere; }
 .dqdt-ket-qua { display: flex; flex-direction: column; gap: var(--s2); }
 .dqdt-ket-qua p { margin: 0; }
-.dqdt-dong { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: var(--row-h); text-align: left; }
+.dqdt-dong, .nut.dqdt-dong { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: var(--row-h); text-align: left; }
 .dqdt-ten { min-width: 0; overflow-wrap: anywhere; font-weight: var(--fw-semibold); }
 .dqdt-chi-doc { margin: var(--s3) 0; }
 .pdt-nguoi-huong { margin: 0 0 var(--s2); font-weight: var(--fw-semibold); }
@@ -3543,7 +3543,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .o-noi-khung.o-hien-goi-y > input::placeholder { color: var(--c-placeholder); opacity: 1; }
 .o-noi-khung.o-hien-goi-y > input:placeholder-shown:not(:focus) ~ .o-noi-chu { top: var(--s2); transform: none; font-size: var(--fs-step-2); font-weight: var(--fw-semibold); }
 .svc-than > label.o-noi { margin-top: var(--s3); } /* dòng «Ghi chú» gọn đứng ngay sau khối Đưa đón, thay chỗ khối «Thông tin chuyến» (cùng khoảng cách trên với `.trip`) */
-.dd-khac-ngay { align-self: start; justify-self: start; min-height: var(--h-field); padding: 0 var(--s2); } /* "Đón khác ngày" (đợt 1 #9): cạnh ô giờ khi lưới .dd-luoi2 đủ chỗ hai cột, không thì xuống hàng riêng; ngang hàng với khung ô */
+.dd-khac-ngay, .nut.dd-khac-ngay { align-self: start; justify-self: start; min-height: var(--h-field); padding: 0 var(--s2); } /* "Đón khác ngày" (đợt 1 #9): cạnh ô giờ khi lưới .dd-luoi2 đủ chỗ hai cột, không thì xuống hàng riêng; ngang hàng với khung ô */
 /* «Chọn nhanh» nơi đưa đón (ADR-0118 Đ5): hàng nút điểm thường dùng dưới ô Nơi trả (chiều đi) / Nơi đón (chiều về); chỉ token. */
 .dd-nhanh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .dd-nhanh-nhan { font-size: var(--fs-label); color: var(--c-muted); }
@@ -3575,7 +3575,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
   :root { --dinh-form: calc(var(--bar-h) + env(safe-area-inset-top) + var(--h-buoc-thanh) + var(--s2)); }
   :root:has(.buoc-thanh) { scroll-padding-top: var(--dinh-form); } /* chỉ điện thoại: ở máy tính scroll-padding làm scrollIntoView({block:"center"}) khi Lưu lỗi lệch xuống và nút Lưu tràn khung 1040×768 (chon-hdv-lap-don-smoke bước 10); ở đó scroll-margin của từng ô là đủ */
 }
-.gap-nut { justify-content: flex-start; text-align: left; min-height: var(--tap-min); padding: 0 var(--s2); text-decoration: none; color: var(--c-primary); }
+.gap-nut, .nut.gap-nut { justify-content: flex-start; text-align: left; min-height: var(--tap-min); padding: 0 var(--s2); text-decoration: none; color: var(--c-primary); }
 .gap-nut::before { content: "+"; margin-right: var(--s2); font-weight: var(--fw-heavy); }
 .gap-nut[aria-expanded="true"]::before { content: "−"; }
 .dd-chang-khung { display: flex; flex-direction: column; gap: var(--s2); }
@@ -3871,6 +3871,7 @@ body[data-khung-goc] table.bang.hh-muc-cap thead th { white-space: normal; } /* 
 .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
 .nut:focus-visible { outline: var(--focus-ring) solid var(--c-focus); outline-offset: var(--vanh-cach); }
 .nut[disabled], .nut[data-ban="true"] { opacity: .5; cursor: not-allowed; }
+.nut[data-rong="day"] { display: flex; width: 100%; } /* thay .btn-block (gỡ lớp cũ, đợt G2 1/12/2026) */
 @media (hover: hover) {
   .nut[data-cap="chinh"]:not([disabled]):hover { background: var(--c-btn-primary-hover-bg); }
   .nut[data-cap="phu"]:not([disabled]):hover, .nut[data-cap="loi"]:not([disabled]):hover { background: var(--c-soft-hover); }
@@ -4075,7 +4076,7 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
 .order-row-top { display: contents; }
 .order-row-index { grid-column: 1; grid-row: 1; }
 .order-row-when { grid-column: 2; grid-row: 1; }
-.order-row-top .badge { grid-column: 3; grid-row: 1; justify-self: end; }
+.order-row-top :is(.badge, .huy-hieu) { grid-column: 3; grid-row: 1; justify-self: end; }
 .order-row-name { grid-column: 1 / -1; grid-row: 2; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; font-weight: var(--fw-bold); }
 .order-card-line2 { grid-column: 1 / -1; flex-wrap: wrap; overflow: visible; }
 .order-row-pax { flex: none; overflow: visible; }

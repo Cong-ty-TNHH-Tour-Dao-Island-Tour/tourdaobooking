@@ -323,7 +323,7 @@ interface LuotPhiConVe { /** Lượt đang mang số văn phòng đã đổi (ng
 function taoOPhiConVe(t: LuotPhiConVe): OPhiConVe {
   const id = `cx-phi-${t.legId}`;
   const loi = h("p", { class: "cx-loi", id: `${id}-loi`, role: "alert", hidden: true });
-  const nut = h("button", { type: "button", class: "btn", id, "data-o-phi": "nut-doi" }, NHAN_NUT_DOI_PHI) as HTMLButtonElement;
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", id, "data-o-phi": "nut-doi" }, NHAN_NUT_DOI_PHI) as HTMLButtonElement;
   const gia = h("input", { type: "text", inputMode: "numeric", maxLength: 13, autocomplete: "off", class: "vc-input", id: `${id}-gia`, placeholder: "VD: 70.000", "aria-describedby": loi.id, "data-o-phi": "don-gia" }) as HTMLInputElement;
   const lyDo = h("input", { type: "text", maxLength: 300, autocomplete: "off", class: "vc-input", id: `${id}-ly-do`, "aria-describedby": loi.id, "data-o-phi": "ly-do" }) as HTMLInputElement;
   const oGia = h("label", { class: "cx-truong", for: gia.id }, h("span", { class: "cx-nhan" }, nhanODonGia(t.xeRieng)), gia);
@@ -332,7 +332,7 @@ function taoOPhiConVe(t: LuotPhiConVe): OPhiConVe {
   nhom.hidden = true;
   let doi = false;
   let bo = false;
-  const nutBo = h("button", { type: "button", class: "btn", "data-o-phi": "nut-bo", "aria-pressed": "false" }, NHAN_NUT_BO_DOI_PHI) as HTMLButtonElement;
+  const nutBo = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-o-phi": "nut-bo", "aria-pressed": "false" }, NHAN_NUT_BO_DOI_PHI) as HTMLButtonElement;
   nutBo.hidden = !t.daDoi;
   const oHienTai = (): DoiPhiO => ({ doi, donGia: gia.value, lyDo: lyDo.value });
   const datLoi = (cau: string | null): void => {
@@ -460,7 +460,7 @@ export function bangXacNhanDon(c: BoiCanhXacNhan, order: Order, y: Api.YeuCauXac
   const hangPhi = oPhi.length > 0
     ? h("div", { class: "cx-gio", "data-khoi": "phi-don-con-ve" }, ...oPhi.map((x) => x.el))
     : doiTacXet && thieuPhi.length > 0 ? h("p", { class: "muted", "data-khoi": "phi-don-con-ve" }, CAU_VAN_PHONG_DOI_PHI_DON) : null;
-  const nutConVe = h("button", { type: "button", class: "btn btn-accent", "data-action": "quyet-dinh-con-ve" }, NHAN_KET_QUA.CON_VE);
+  const nutConVe = h("button", { type: "button", class: "nut", "data-tong": "san-ho", "data-action": "quyet-dinh-con-ve" }, NHAN_KET_QUA.CON_VE);
   // Tài khoản lai Đối tác + Bán hàng trên đơn còn lượt thiếu phí: không chọn được phí (máy chủ 400) nên Còn vé chắc chắn 409 ⇒ khoá nút, câu nhắc ngay trên giải thích; Hết vé, Huỷ vẫn dùng được.
   const khoaConVe = doiTacXet && thieuPhi.length > 0;
   nutConVe.disabled = khoaConVe;
@@ -519,7 +519,7 @@ export function bangXacNhanDon(c: BoiCanhXacNhan, order: Order, y: Api.YeuCauXac
   });
 
   // ---- Hết vé ----
-  const nutHetVe = h("button", { type: "button", class: "btn", "data-action": "quyet-dinh-het-ve" }, NHAN_KET_QUA.HET_VE);
+  const nutHetVe = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "quyet-dinh-het-ve" }, NHAN_KET_QUA.HET_VE);
   nutHetVe.addEventListener("click", async () => {
     if (!(await hoiXacNhan({ tieuDe: NHAN_KET_QUA.HET_VE, hauQua: "Báo hết vé? Đơn sẽ được huỷ với lý do «hết chỗ».", nhanNguyHiem: NHAN_KET_QUA.HET_VE, opener: nutHetVe }))) return;
     nutHetVe.disabled = true;
@@ -529,12 +529,12 @@ export function bangXacNhanDon(c: BoiCanhXacNhan, order: Order, y: Api.YeuCauXac
 
   // ---- Huỷ kèm lý do (cùng danh sách lý do với hộp Huỷ đơn) ----
   const hopHuy = h("div", { class: "cx-huy" });
-  const nutMoHuy = h("button", { type: "button", class: "btn btn-danger", "data-action": "quyet-dinh-huy" }, NHAN_KET_QUA.HUY);
+  const nutMoHuy = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "quyet-dinh-huy" }, NHAN_KET_QUA.HUY);
   nutMoHuy.addEventListener("click", () => {
     let chon: string | null = null;
     const ghiChu = h("input", { type: "text", maxlength: GHI_CHU_HUY_TOI_DA, autocomplete: "off", placeholder: "Ghi rõ lý do (không nhập số điện thoại)", "aria-label": "Lý do khác", hidden: true }) as HTMLInputElement;
-    const xacNhan = h("button", { type: "submit", class: "btn btn-danger", disabled: true }, "Huỷ đơn");
-    const khong = h("button", { type: "button", class: "btn" }, "Không huỷ");
+    const xacNhan = h("button", { type: "submit", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true }, "Huỷ đơn");
+    const khong = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Không huỷ");
     const capNhat = (): void => { xacNhan.disabled = chon === null || (chon === "OTHER" && ghiChu.value.trim() === ""); };
     const lua = luaChonLyDo({ coTheChonCongTy: can(c.staff, "order.cancel.classify") }).map((l) => {
       const input = h("input", { type: "radio", name: "cx-huy-ly-do", value: l.ma });

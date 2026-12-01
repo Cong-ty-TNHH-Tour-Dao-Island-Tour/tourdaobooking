@@ -85,7 +85,7 @@ export async function initPhanDoiTac(host: HTMLElement, v: PhanDoiTacVao): Promi
   // ---- dạng văn phòng ----
   function dongVanPhong(d: Api.ThuongMaiDongVanPhong, coNut: boolean, daChup: boolean): HTMLElement {
     const canh = canhBaoThieuMuc(d.thieu, daChup);
-    const nut = coNut ? h("button", { type: "button", class: "btn pdt-nut", "data-action": "ghi-tay", "data-service-id": d.serviceId }, "Ghi mức tay") : null;
+    const nut = coNut ? h("button", { type: "button", class: "nut pdt-nut", "data-cap": "phu", "data-action": "ghi-tay", "data-service-id": d.serviceId }, "Ghi mức tay") : null;
     nut?.addEventListener("click", () => void moGhiTay(d, nut));
     return h(
       "article",
@@ -132,7 +132,7 @@ export async function initPhanDoiTac(host: HTMLElement, v: PhanDoiTacVao): Promi
 
   // ---- «Chụp bù» (ADR-0079 điều 7 b2; Task 6): đơn xác nhận trước khi có bảng mức — chụp mức của NGÀY XÁC NHẬN, cùng hàm với lúc Xác nhận. Thiếu mức ⇒ 409 nêu dịch vụ, không ghi gì.
   function khoiChupBu(): HTMLElement {
-    const nut = h("button", { type: "button", class: "btn btn-primary", "data-action": "chup-bu" }, "Chụp bù");
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "chup-bu" }, "Chụp bù");
     const loi = h("p", { class: "alert", role: "alert", hidden: true });
     nut.addEventListener("click", async () => {
       nut.disabled = true;
@@ -266,7 +266,7 @@ export async function initPhanDoiTac(host: HTMLElement, v: PhanDoiTacVao): Promi
       }
     };
 
-    const nutGui = h("button", { type: "button", class: "btn btn-primary btn-block", "data-action": "ghi-tay-gui" }, "Ghi mức");
+    const nutGui = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-rong": "day", "data-action": "ghi-tay-gui" }, "Ghi mức");
     const bang = moBangTruot({
       title: "Ghi mức tay",
       opener,

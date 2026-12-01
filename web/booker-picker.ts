@@ -53,7 +53,7 @@ export function createBookerPicker(o: BookerPickerOptions): BookerPicker {
   const root = h("div", { class: "booker" }, status, matches);
 
   const linkButton = (label: string, onClick: () => void): HTMLButtonElement => {
-    const b = h("button", { type: "button", class: "btn btn-link" }, label);
+    const b = h("button", { type: "button", class: "nut", "data-cap": "loi" }, label);
     b.addEventListener("click", onClick);
     return b;
   };
@@ -70,7 +70,7 @@ export function createBookerPicker(o: BookerPickerOptions): BookerPicker {
   }
 
   const newButton = (): HTMLButtonElement => {
-    const b = h("button", { type: "button", class: "btn" }, "Tạo hồ sơ mới");
+    const b = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Tạo hồ sơ mới");
     b.addEventListener("click", () => {
       if (!o.name.value.trim()) {
         replaceChildren(matches, h("p", { class: "field-error" }, "Nhập tên khách trước khi tạo hồ sơ."));
