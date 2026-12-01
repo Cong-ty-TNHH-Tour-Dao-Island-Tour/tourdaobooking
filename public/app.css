@@ -1820,7 +1820,8 @@ body.login-page main.login { display: flex; flex-direction: column; flex: 1; min
 .login-passkey-btn svg { flex: none; }
 .login-hint { margin: 0; text-align: center; }
 .login-invite { width: 100%; margin: var(--s5) 0 0; border: 1px solid var(--c-border); }
-.login-invite .nut { width: 100%; margin-top: var(--s3); } /* gỡ lớp cũ G4: nút Face ID / «Để sau» của lời mời dùng .nut */
+.login-invite .nut { flex: 1 1 0; margin-top: var(--s3); } /* gỡ lớp cũ G4: «Bật» / «Để sau» của lời mời (.nut) chia đều một hàng như .actions .btn cũ */
+@media (max-width: 640px) { .login-invite .actions > .nut:first-child { flex-grow: 1.5; } } /* «Bật» rộng hơn «Để sau» như .actions .btn-primary cũ */
 /* Đang bảo trì (bản mẫu 2a trên trang đăng nhập, chủ dự án 14/11/2026): nền xám như lớp phủ thật, thẻ bảo trì thay logo + tiêu đề (thẻ đã có cả hai), cột nở bằng thẻ; ô đăng nhập ngay dưới. */
 body.login-page.login-bao-tri { background: var(--c-maint-bg); }
 body.login-bao-tri .login-col { max-width: var(--w-maint); }
@@ -1882,6 +1883,8 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .lbl-full { display: none; }
   .lbl-short { display: inline; }
 }
+.huy-hieu.lbl-short { display: none; } /* gỡ lớp cũ G4: «Đủ tiền» của điện thoại là .huy-hieu (khai sau, cùng độ ưu tiên) — giữ ẩn ở máy tính */
+@media (max-width: 640px) { .huy-hieu.lbl-short { display: inline-flex; } }
 /* Đợt E Phần B: biểu tượng trang trí đi kèm chữ (nhãn ô số liệu, tiêu đề khối, dòng SĐT…) — luôn `aria-hidden`,
    không đứng một mình. `svg` không co nhỏ hơn kích thước thật đã đặt ở lời gọi `icon()` khi nằm trong hàng flex hẹp. */
 .icon-label { display: inline-flex; align-items: center; gap: var(--s1); }
