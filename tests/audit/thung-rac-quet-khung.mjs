@@ -169,7 +169,11 @@ export const KHAC_HOP_LE = {};
  * Số GIỮ NGUYÊN khi xoá (chủ chọn C2: nợ / hạn mức Trả sau vẫn tính đơn đã xoá; ADR-0165 Đ2: số của sổ không đổi): mọi (biến thể, ghế) của route này phải S2 == S1 (đã chuẩn hoá).
  * Khác `soDuocDoi` của ngoại lệ (nghĩa: «được khác lượt TRƯỚC KHI GIEO» — vì sổ giữ tiền của đơn đã xoá): đây là phép so riêng, chặn việc lọc quá tay ở billing.
  */
-export const SO_GIU_NGUYEN = ["GET /api/tra-sau/han-muc", "GET /api/tra-sau/han-muc/:partyId", "GET /api/tra-sau/con-duoc-dung", "GET /api/ledger"];
+export const SO_GIU_NGUYEN = [
+  "GET /api/tra-sau/han-muc", "GET /api/tra-sau/han-muc/:partyId", "GET /api/tra-sau/con-duoc-dung", "GET /api/ledger",
+  // Task 6 (ADR-0164 Đ3 «chuyến đã kết thúc giữ số khách và chi phí»): bàn xe, danh sách chuyến của tài xế — không tên, không mã đơn — y nguyên khi xoá đơn có khách trên chuyến.
+  "GET /api/van-chuyen/ban-xe", "GET /api/van-chuyen/cuoc-cua-toi",
+];
 
 /**
  * DANH SÁCH rời đi, SỐ ở lại (chủ chọn C2 cho Trả sau): route có `soDuocDoi` (tổng nợ được khác lượt trước khi gieo) nên phép (b) không bắt được một DÒNG còn sót chỉ mang số tiền
@@ -179,8 +183,8 @@ export const SO_GIU_NGUYEN = ["GET /api/tra-sau/han-muc", "GET /api/tra-sau/han-
 export const DANH_SACH_ROI_DI = {
   "GET /api/tra-sau/cua-toi": (j) => [j.don, ...(j.toChuc ?? []).map((t) => t.don)],
   "GET /api/tra-sau/han-muc/:partyId/don": (j) => [j.don],
-  // Task 6 (thu hẹp ngoại lệ lịch): chặng (gồm chặng X7 chưa lên chuyến) và nháp chờ đặt gấp của đơn đã xoá rời lịch — chỉ phần chuyến được khác lượt trước khi gieo.
-  "GET /api/van-chuyen/lich": (j) => [j.chang, j.nhapChoDatGap],
+  // Task 6 (thu hẹp ngoại lệ lịch): chặng (gồm chặng X7 chưa lên chuyến), số nháp có chặng (X4) và nháp chờ đặt gấp của đơn đã xoá rời lịch — chỉ phần chuyến được khác lượt trước khi gieo.
+  "GET /api/van-chuyen/lich": (j) => [j.chang, j.nhapChoDatGap, j.soNhap],
   // Task 6: số khách theo đơn đã xác nhận (X7 có dịch vụ vé Tour Đảo ZV2) rời màn đối chiếu; năm ô «sổ vé» được khác (SO_VE).
   "GET /api/ve/doi-chieu": (j) => [j.dong],
 };
@@ -794,7 +798,8 @@ export async function gieoDonSeXoa(w, f) {
   const x2 = await donNhap(w, "Zq7 Hai");
   const x3 = await donChoNhan(w, "Zq7 Ba");
   Object.assign(x3, await gieoAnhBienLai(w, x3));
-  const x4 = await donNhap(w, "Zq7 Bốn", CHU, { bookerPartyId: TO_CHUC });
+  // Task 6: nháp chờ văn phòng CÓ chặng đón ngày đi ⇒ lịch điều phối đếm nháp (`soNhap`, `leg_lich_chung_nhap`) — phải rời lịch khi xoá.
+  const x4 = await donNhap(w, "Zq7 Bốn", CHU, { bookerPartyId: TO_CHUC, services: [dvDanhMuc(NGAY, [changDi(NGAY, "11:00")])] });
   choVanPhong(w, x4.id);
   const x5 = await donNhap(w, "Zq7 Năm", THANH_VIEN, { tuCach: TO_CHUC, paymentTerm: "CREDIT" });
   chac(await goi(w, "POST", `/api/orders/${x5.id}/gui-quan-ly`, THANH_VIEN, {}), [200, 201], "thành viên gửi người quản lý");
