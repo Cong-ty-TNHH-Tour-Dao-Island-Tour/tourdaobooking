@@ -15,6 +15,15 @@ import { icon } from "./icons";
 
 export const LOI_MANG = "Chưa gửi được — kiểm tra mạng rồi bấm lại.";
 
+/**
+ * Nút chính ở chân hộp trượt Vận chuyển — bộ thành phần chung `.nut`, cỡ lớn (`data-co="lon"`, ADR-0234; bảng động từ → cấp ở src/shared/cap-nut.ts):
+ * «chinh» xanh đặc; «san-ho» nút chốt san hô (cho xe chạy, kết thúc chuyến, gửi đề nghị); «nguy-hiem» viền đỏ (huỷ, rút, kết thúc gián đoạn).
+ */
+export type KieuNutChinh = "chinh" | "san-ho" | "nguy-hiem";
+export function thuocNutChinh(k: KieuNutChinh): Record<string, string> {
+  return k === "san-ho" ? { class: "nut", "data-co": "lon", "data-tong": "san-ho" } : { class: "nut", "data-co": "lon", "data-cap": k };
+}
+
 /** Chip nhãn (tone của src/shared/dieu-phoi-man.ts). */
 export function chip(nhan: string, tone: Tone | "navy"): HTMLElement {
   return h("span", { class: `chip dp-chip-${tone}` }, nhan);
@@ -69,7 +78,7 @@ export function docLoiLenh(e: unknown): LoiLenh {
 
 /** Dải báo (khuôn `.banner` sẵn có). `taiLai` → nút "Tải lại". */
 export function dai(tone: "danger" | "warning" | "info" | "ok", tieuDe: string, dong: readonly string[] = [], taiLai?: () => void, them: Child[] = []): HTMLElement {
-  const nut = taiLai ? h("button", { type: "button", class: "btn", "data-action": "tai-lai" }, "Tải lại") : null;
+  const nut = taiLai ? h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "tai-lai" }, "Tải lại") : null;
   nut?.addEventListener("click", taiLai!);
   return h(
     "div",
@@ -120,8 +129,8 @@ export function moPhaLe(o: { lyDo: readonly LyDoDangDungDto[]; tomTat: Child[]; 
   const chu = HOP_VUOT[o.lop];
   let code: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "vc-btn btn btn-accent", disabled: true, "data-action": "pha-le-gui" }, o.nutChinh);
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Đóng");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "san-ho", disabled: true, "data-action": "pha-le-gui" }, o.nutChinh);
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const goiY = h("div", { class: "dp-note" }, "Chọn một lý do để tiếp tục.");
   const nhom = nhomChon("dp-pha-le-label", chu.nhanLyDo, o.lyDo.filter((l) => l.nhom === "PHA_LE").map((l) => ({ code: l.code, nhan: l.nhan })), (c) => {
     code = c;
@@ -162,8 +171,8 @@ export function moPhaLe(o: { lyDo: readonly LyDoDangDungDto[]; tomTat: Child[]; 
 export function moHuyChuyen(o: { ma: string; soKhach: number; lyDo: readonly LyDoDangDungDto[]; opener?: HTMLElement | null; onXacNhan: (code: string) => Promise<void> }): void {
   let code: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "vc-btn vc-btn-danger", disabled: true, "data-action": "huy-gui" }, "Huỷ chuyến");
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Đóng");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "nguy-hiem", disabled: true, "data-action": "huy-gui" }, "Huỷ chuyến");
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const nhom = nhomChon("dp-huy-label", "Lý do huỷ", o.lyDo.filter((l) => l.nhom === "HUY_CHUYEN").map((l) => ({ code: l.code, nhan: l.nhan })), (c) => {
     code = c;
     chinh.disabled = false;

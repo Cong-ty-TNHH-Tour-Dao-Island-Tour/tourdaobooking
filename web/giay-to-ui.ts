@@ -165,7 +165,7 @@ export function moFormGiayTo(o: {
   };
 
   const nhan = o.kind === "renew" ? "Lưu gia hạn" : o.kind === "fix" ? "Lưu sửa sai" : "Thêm giấy tờ";
-  const nut = h("button", { id: "gt-submit", type: "button", class: "vc-btn btn btn-primary vc-submit", disabled: o.kind === "fix" }, nhan);
+  const nut = h("button", { id: "gt-submit", type: "button", class: "nut", "data-co": "lon", "data-cap": "chinh", disabled: o.kind === "fix" }, nhan);
 
   const dau: Child[] = [];
   if (o.kind === "renew" && doc) {
@@ -309,8 +309,8 @@ export function taoBoCheSo(khu: HTMLElement): BoCheSo {
 export function moXacNhanXemSo(o: { opener: HTMLElement; tieuDe: string; soChe: string; xem: () => Promise<string>; khiCo: (so: string) => void }): void {
   const giay = Math.round(thoiGianHienSo() / 1000);
   const errEl = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const huy = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Huỷ");
-  const xem = h("button", { type: "button", class: "vc-btn btn btn-primary" }, "Xem đủ số");
+  const huy = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "loi" }, "Huỷ");
+  const xem = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "chinh" }, "Xem đủ số");
   const bang = moBangTruot({
     title: "Xem đủ số?",
     body: [

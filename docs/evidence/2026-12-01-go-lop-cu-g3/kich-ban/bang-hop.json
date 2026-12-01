@@ -1,0 +1,102 @@
+{
+ "ghiChu": "Màn của đợt G3 gỡ lớp kiểu cũ (1/12/2026): mỗi màn mở một hộp trượt của họ Vận chuyển (chỉ bấm nút mở hộp, không gửi). Chuyến chưa chạy 4d6060c7; chuyến đang chạy ngày 13/11: CX-1311-02 (2f85bc5c, tài xế công ty) và CX-1311-03 (3ade1e17, xe thuê, tài xế đối tác) — đồng hồ trang đặt về 13/11 10:00. Không bấm «Đã tới» của màn tài xế: nút đó GỬI NGAY (không mở hộp) — lần chụp thử đầu đã ghi một mốc vào kho thử, kho được chép lại từ bản gốc. Màn g1, g4, g8 chọn lý do đầu tiên để thấy nút chính lúc bấm được.",
+ "man": [
+  {
+   "so": "g1",
+   "ten": "chuyen-huy-chuyen",
+   "bo": "ADMIN",
+   "trang": "/chuyen?id=4d6060c7-83ef-454b-8395-b3ad5f7cbe76",
+   "bam": [
+    "[data-action=huy-chuyen]"
+   ],
+   "chon": [
+    "input[type=radio]"
+   ]
+  },
+  {
+   "so": "g2",
+   "ten": "chuyen-doi-xe",
+   "bo": "ADMIN",
+   "trang": "/chuyen?id=4d6060c7-83ef-454b-8395-b3ad5f7cbe76",
+   "bam": [
+    "[data-action=doi]"
+   ]
+  },
+  {
+   "so": "g3",
+   "ten": "chuyen-da-toi-bam-thay",
+   "bo": "ADMIN",
+   "trang": "/chuyen?id=2f85bc5c-37c8-4ca3-8fe0-c08ba1c8e82b",
+   "gio": "2026-11-13T10:00:00+07:00",
+   "bam": [
+    "[data-action=da-toi]"
+   ]
+  },
+  {
+   "so": "g4",
+   "ten": "chuyen-gian-doan",
+   "bo": "ADMIN",
+   "trang": "/chuyen?id=2f85bc5c-37c8-4ca3-8fe0-c08ba1c8e82b",
+   "gio": "2026-11-13T10:00:00+07:00",
+   "bam": [
+    "[data-action=ket-thuc-gian-doan]"
+   ],
+   "chon": [
+    "input[type=radio]"
+   ]
+  },
+  {
+   "so": "g5",
+   "ten": "chuyen-cuu-ho",
+   "bo": "ADMIN",
+   "trang": "/chuyen?id=2f85bc5c-37c8-4ca3-8fe0-c08ba1c8e82b",
+   "gio": "2026-11-13T10:00:00+07:00",
+   "bam": [
+    "[data-action=gui-de-nghi-cuu-ho]"
+   ]
+  },
+  {
+   "so": "g6",
+   "ten": "cuoc-cty-chuyen-khach",
+   "bo": "DRIVER",
+   "trang": "/cuoc-chuyen?id=2f85bc5c-37c8-4ca3-8fe0-c08ba1c8e82b",
+   "gio": "2026-11-13T10:00:00+07:00",
+   "bam": [
+    "[data-action=chuyen-khach-xe-khac]"
+   ]
+  },
+  {
+   "so": "g8",
+   "ten": "cuoc-dt-gian-doan",
+   "bo": "DRIVER_PARTNER",
+   "trang": "/cuoc-chuyen?id=3ade1e17-447e-49d8-8234-2e407a6e1470",
+   "gio": "2026-11-13T10:00:00+07:00",
+   "bam": [
+    "[data-action=ket-thuc-gian-doan]"
+   ],
+   "chon": [
+    "input[type=radio]"
+   ]
+  },
+  {
+   "so": "g9",
+   "ten": "xe-them-giay-to",
+   "bo": "ADMIN",
+   "trang": "/xe-chi-tiet?id=b297adae-d7e8-46f9-a84a-c616b73bb58a",
+   "bam": [
+    "chu:Thêm giấy tờ"
+   ],
+   "cuonCuoi": true
+  },
+  {
+   "so": "g10",
+   "ten": "xe-gia-han",
+   "bo": "ADMIN",
+   "trang": "/xe-chi-tiet?id=b297adae-d7e8-46f9-a84a-c616b73bb58a",
+   "bam": [
+    "chu:Gia hạn"
+   ],
+   "cuonCuoi": true
+  }
+ ]
+}
