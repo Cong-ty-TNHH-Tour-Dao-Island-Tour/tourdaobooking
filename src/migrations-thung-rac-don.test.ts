@@ -54,8 +54,11 @@ const MIEN_CHAN_DON_DA_XOA: Record<string, string> = {
     "phiếu sổ của quyết toán, xác nhận công ty đã nhận, bên kia đã nhận, hoàn, đảo, điều chỉnh, phân định — ADR-0165 Đ3; phiếu Đã giao / Hoàn thành vẫn bị chặn vì đi cùng lô với câu UPDATE orders (trigger orders_trash_frozen_update)",
   "bil_deposit_approval.order_id": "các lệnh cọc của chính đơn (duyệt hoàn, duyệt chuyển, huỷ duyệt — ADR-0089) — ADR-0165 Đ3 «cọc»; chiều ĐÍCH target_order_id thì bị chặn",
   "bil_outside_refund.order_id": "hoàn khách ngoài hệ thống: ghi, xác nhận, từ chối (ADR-0089) — ADR-0165 Đ3 «hoàn khách», «cọc»",
-  "fbk_ticket.order_id":
-    "CHỜ QUYẾT (Task 2 báo NEEDS_CONTEXT): hàng rào ADR-0127 chỉ cho feedback đọc ba view v_ord_order_owner / v_ord_order_label / v_ord_order_state — trigger trên fbk_ticket đọc v_ord_order_trash là nới hàng rào, cần chủ duyệt; trong lúc chờ, máy chủ chặn gắn đơn đã xoá vào phiếu (Task 5, hàm tiêm ở gốc lắp ráp)",
+  // Phán quyết của người điều phối 2026-12-01 (Task 2, mục 2): hai bảng kiểm soát sổ trên tiền ĐÃ CÓ, không phải khoản thu mới của khách.
+  "bil_accounting_entry.order_id":
+    "đánh dấu / bỏ dấu đã nhập phần mềm kế toán cho tiền đã có của đơn (ADR-0060) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy … trừ ghi khoản thu mới của khách», Đ2 «bảng kiểm khoá tháng … không đổi»: chặn thì kẹt khoá tháng vì một đơn Toàn quyền đã xoá",
+  "bil_soat_tu_ghi.order_id":
+    "Kế toán soát dòng tiền tự ghi trên đơn mình lập (ADR-0187 Đ3) — kiểm soát sổ trên tiền đã có, không phải khoản thu mới; ADR-0165 Đ2 «khoản chờ xác nhận … giữ nguyên»",
 };
 
 /** Cột trỏ đơn: `order_id`, `target_order_id` và mọi cột `*_order_id` sau này. */
@@ -202,7 +205,10 @@ test("đúng MỘT tệp *_thung_rac_don.sql, số 0196; bảng, chỉ mục duy
   const ix = one<{ sql: string }>(db, "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ord_order_trash' AND sql LIKE '%UNIQUE%'");
   assert.match(ix.sql, /WHERE\s+restored_at\s+IS\s+NULL/i);
   for (const t of ["ord_order_trash_no_delete", "ord_order_trash_restore_once", "orders_trash_frozen_update", "vc_trip_allocation_khong_ghi_don_da_xoa",
-    "vc_trip_manifest_khong_ghi_don_da_xoa", "vc_leg_appt_ack_khong_ghi_don_da_xoa"]) assert.ok(ten("trigger").includes(t), `thiếu trigger ${t}`);
+    "vc_trip_manifest_khong_ghi_don_da_xoa", "vc_leg_appt_ack_khong_ghi_don_da_xoa", "fbk_ticket_khong_ghi_don_da_xoa"]) assert.ok(ten("trigger").includes(t), `thiếu trigger ${t}`);
+  // Hàng rào ADR-0127: trigger của feedback chỉ đọc view v_ord_order_state (một trong ba view được phép), không đọc v_ord_order_trash.
+  const fbk = one<{ sql: string }>(db, "SELECT sql FROM sqlite_master WHERE name = 'fbk_ticket_khong_ghi_don_da_xoa'").sql.replace(/'[^']*'/g, "''");
+  assert.deepEqual([...new Set([...fbk.matchAll(/\bv_ord_\w+/g)].map((m) => m[0]))], ["v_ord_order_state"]);
   // Không lách: không trigger nào của 0196 chứa CASE (bẫy bộ đọc của D1).
   const sql = readFileSync(new URL("0196_thung_rac_don.sql", DIR), "utf8");
   assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /\bCASE\b/i);
@@ -227,7 +233,8 @@ test("mọi bảng có cột trỏ đơn đều có trigger chặn ghi hoặc n�
     const than = sql.replace(/'[^']*'/g, "''");
     if (!new RegExp(`BEFORE\\s+INSERT\\s+ON\\s+${b}\\b`, "i").test(sql)) thieu.push(`${k}: trigger phải là BEFORE INSERT ON ${b}`);
     if (!new RegExp(`\\bNEW\\.${c}\\b`).test(than)) thieu.push(`${k}: thân trigger không xét NEW.${c}`);
-    if (!/\bv_ord_order_trash\b/.test(than)) thieu.push(`${k}: thân trigger phải đọc view công bố v_ord_order_trash`);
+    // v_ord_order_trash, hoặc cột is_trashed của view công bố mà module đó ĐƯỢC đọc (feedback: v_ord_order_state — hàng rào ADR-0127).
+    if (!/\bv_ord_order_trash\b/.test(than) && !/\bis_trashed\s*=\s*1\b/.test(than)) thieu.push(`${k}: thân trigger phải đọc v_ord_order_trash hoặc cột is_trashed`);
     if (!/RAISE\s*\(\s*ABORT\s*,\s*'da_xoa: /.test(sql)) thieu.push(`${k}: lời báo phải mở đầu bằng 'da_xoa: '`);
   }
   assert.deepEqual(thieu, [], "bảng có cột trỏ đơn phải có trigger <bảng>_khong_ghi_don_da_xoa (ADR-0164 Đ4) hoặc vào MIEN_CHAN_DON_DA_XOA kèm lý do");
@@ -406,13 +413,98 @@ test("ord_order_trash_restore_once phủ MỌI cột không thuộc nhóm khôi 
   assert.deepEqual(lotCot(), ["cot_them_sau"]);
 });
 
-test("v_ord_order_flag giữ id, is_confirmed, is_cancelled và thêm is_trashed; v_ord_order_trash chỉ dòng mở", () => {
+test("v_ord_order_flag giữ id, is_confirmed, is_cancelled và thêm is_trashed; v_ord_order_state giữ bốn cột cũ và thêm is_trashed (không lọc dòng); v_ord_order_trash chỉ dòng mở", () => {
   const db = openDb();
   assert.deepEqual((db.prepare("PRAGMA table_info(v_ord_order_flag)").all() as { name: string }[]).map((c) => c.name), ["id", "is_confirmed", "is_cancelled", "is_trashed"]);
+  assert.deepEqual((db.prepare("PRAGMA table_info(v_ord_order_state)").all() as { name: string }[]).map((c) => c.name), ["id", "status", "delivered_at", "completed_at", "is_trashed"]);
+  {
+    // ADR-0164 Đ4: view trạng thái KHÔNG lọc — đơn đã xoá vẫn có dòng (lệnh sổ tiền tra đơn qua đây).
+    const o = donNhap(db);
+    thungRac(db, o);
+    assert.deepEqual({ ...(db.prepare("SELECT * FROM v_ord_order_state WHERE id = ?").get(o) as object) }, { id: o, status: "draft", delivered_at: null, completed_at: null, is_trashed: 1 });
+  }
   assert.deepEqual((db.prepare("PRAGMA table_info(v_ord_order_trash)").all() as { name: string }[]).map((c) => c.name), ["order_id", "deleted_at"]);
   const o = donNhap(db);
   const tr = thungRac(db, o);
   assert.deepEqual({ ...(db.prepare("SELECT * FROM v_ord_order_flag WHERE id = ?").get(o) as object) }, { id: o, is_confirmed: 0, is_cancelled: 0, is_trashed: 1 });
   khoiPhuc(db, tr);
   assert.deepEqual({ ...(db.prepare("SELECT * FROM v_ord_order_flag WHERE id = ?").get(o) as object) }, { id: o, is_confirmed: 0, is_cancelled: 0, is_trashed: 0 });
+});
+
+test("phiếu hỗ trợ gắn đơn trong Thùng rác → da_xoa (trigger đọc v_ord_order_state.is_trashed — hàng rào ADR-0127); đơn còn sống, phiếu không gắn đơn, sau khôi phục → được", () => {
+  const db = openDb();
+  const song = donNhap(db);
+  const xoa = donNhap(db);
+  const tr = thungRac(db, xoa);
+  let seq = 0;
+  const phieu = (o: string | null) =>
+    run(db, `INSERT INTO fbk_ticket (id, seq, kind_code, status_code, title, submitter_id, client_request_id, last_activity_at, created_at, updated_at, order_id, order_code)
+      VALUES (?, ?, 'QUESTION', 'NEW', 'Hỏi về đơn', 's-gui', ?, ?, ?, ?, ?, ?)`, nid("fb"), ++seq, randomUUID(), AT, AT, AT, o, o === null ? null : `TD-${o}`);
+  phieu(song);
+  phieu(null);
+  chan(() => phieu(xoa), "phiếu hỗ trợ gắn đơn đã xoá");
+  khoiPhuc(db, tr);
+  phieu(xoa);
+});
+
+test("kiểm soát sổ trên tiền đã có vẫn chạy với đơn trong Thùng rác: đánh dấu đã nhập phần mềm kế toán, Kế toán soát dòng tự ghi (phán quyết điều phối, ADR-0165 Đ2–Đ3)", () => {
+  const db = openDb();
+  const nv = nhanVien(db);
+  const kt = nhanVien(db);
+  const xoa = donXacNhanTho(db, nv.id);
+  run(db, `INSERT INTO audit_log (id, order_id, staff_id, action, target_type, target_id, detail, created_at, tu_ghi_don_minh_lap) VALUES ('au-tu-ghi', ?, ?, 'payment_recorded', 'order', ?, NULL, ?, 1)`,
+    xoa, nv.id, xoa, AT);
+  thungRac(db, xoa);
+  run(db, `INSERT INTO bil_accounting_entry (id, order_id, entered, invoice_number, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 1, 'HD-0001', NULL, ?, ?, ?, ?)`,
+    nid("ae"), xoa, AT, kt.id, AT, kt.id);
+  run(db, `INSERT INTO bil_accounting_entry (id, order_id, entered, invoice_number, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 0, NULL, 'Nhập nhầm số hoá đơn', ?, ?, ?, ?)`,
+    nid("ae"), xoa, AT2, kt.id, AT2, kt.id);
+  run(db, `INSERT INTO bil_soat_tu_ghi (audit_id, order_id, soat_boi, soat_luc, created_at, created_by, updated_at, updated_by) VALUES ('au-tu-ghi', ?, ?, ?, ?, ?, ?, ?)`,
+    xoa, kt.id, AT, AT, kt.id, AT, kt.id);
+  assert.equal(one<{ n: number }>(db, "SELECT count(*) n FROM bil_accounting_entry WHERE order_id = ?", xoa).n, 2);
+  assert.equal(one<{ n: number }>(db, "SELECT count(*) n FROM bil_soat_tu_ghi WHERE order_id = ?", xoa).n, 1);
+});
+
+test("cọc: chuyển cọc RA khỏi đơn huỷ trong Thùng rác sang đơn còn sống → được (lệnh cọc, ADR-0165 Đ3); duyệt chuyển cọc VÀO đơn trong Thùng rác → da_xoa", () => {
+  const db = openDb();
+  const nv = nhanVien(db);
+  const owner = congTyChu(db);
+  /** Lần thu / chi do công ty giữ (vai COMPANY, người thu = công ty chủ) — khuôn src/migrations-billing-coc.test.ts. */
+  const tien = (r: { order: string; amount: number; kind?: "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND"; by: string; approval?: string; transferOf?: string }) => {
+    const id = nid("r");
+    run(db, `INSERT INTO bil_payment_receipt (id, order_id, kind_code, amount, collector_party_id, collector_role_code, method_code, collected_for_party_id, stage_code,
+      occurred_date, reverses_id, note, created_at, created_by, updated_at, updated_by, approval_id, transfer_of_id)
+      VALUES (?, ?, ?, ?, ?, 'COMPANY', 'CASH', ?, 'PREPAID', '2026-11-30', NULL, NULL, ?, ?, ?, ?, ?, ?)`,
+      id, r.order, r.kind ?? "CUSTOMER_PAYMENT", r.amount, owner, owner, AT, r.by, AT, r.by, r.approval ?? null, r.transferOf ?? null);
+    return id;
+  };
+  const donHuyCoCoc = (): string => {
+    const o = donXacNhanTho(db, nv.id);
+    tien({ order: o, amount: 400_000, by: "kt" });
+    run(db, `INSERT INTO ord_cancel_reason (id, order_id, reason_code, group_code, note, cancelled_date, reclassifies_id, legacy, created_at, created_by, updated_at, updated_by)
+      VALUES (?, ?, 'X', 'CONG_TY_HUY', NULL, '2026-11-30', NULL, 0, ?, 'kt', ?, 'kt')`, nid("ly"), o, AT, AT);
+    run(db, "UPDATE orders SET status = 'cancelled', updated_at = ? WHERE id = ?", AT2, o);
+    return o;
+  };
+  const duyetChuyen = (nguon: string, dich: string) => {
+    const id = nid("dy");
+    run(db, `INSERT INTO bil_deposit_approval (id, order_id, kind_code, amount, target_order_id, reason, approved_date, voids_id, created_at, created_by, updated_at, updated_by)
+      VALUES (?, ?, 'TRANSFER', 400000, ?, 'Khách đổi sang tour khác', '2026-11-30', NULL, ?, 'qt', ?, 'qt')`, id, nguon, dich, AT, AT);
+    return id;
+  };
+  const songNhan = donXacNhanTho(db, nv.id);
+  // Chuyển RA: nguồn là đơn huỷ đã vào Thùng rác, đích còn sống ⇒ duyệt, chi (trả lại khách), thu ở đơn nhận đều được.
+  const nguonXoa = donHuyCoCoc();
+  thungRac(db, nguonXoa);
+  const d = duyetChuyen(nguonXoa, songNhan);
+  const ra = tien({ order: nguonXoa, amount: 400_000, kind: "CUSTOMER_REFUND", by: "kt", approval: d });
+  tien({ order: songNhan, amount: 400_000, by: "kt", transferOf: ra });
+  assert.deepEqual({ ...(db.prepare("SELECT da_chuyen, con_giu FROM v_bil_coc_don WHERE order_id = ?").get(nguonXoa) as object) }, { da_chuyen: 400_000, con_giu: 0 });
+  // Chuyển VÀO: đích là đơn trong Thùng rác ⇒ chặn ngay ở khoản duyệt (đơn đích còn hiệu lực theo luật cọc, chỉ khác ở Thùng rác).
+  const nguonSong = donHuyCoCoc();
+  const dichXoa = donXacNhanTho(db, nv.id);
+  const trDich = thungRac(db, dichXoa);
+  chan(() => duyetChuyen(nguonSong, dichXoa), "duyệt chuyển cọc vào đơn đã xoá");
+  khoiPhuc(db, trDich);
+  duyetChuyen(nguonSong, dichXoa);
 });

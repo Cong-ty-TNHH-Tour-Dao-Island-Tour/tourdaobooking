@@ -1,12 +1,14 @@
 -- Migration 0196 — Thùng rác của đơn ở cơ sở dữ liệu (ADR-0238 Đ1, chủ duyệt 2026-12-01; phần giữ nguyên của ADR-0164 Đ2–Đ4; ADR-0165 Đ3). Kế hoạch
 -- docs/superpowers/plans/2026-12-01-xoa-du-lieu-dot-1-adr-0238.md, Task 2. Xây trên lỗ đang hở HC-5.19 — chủ cho phép (docs/quyen-hoan.json, khoá xay_tren_cho_phep_adr_0238).
--- CHỈ THÊM: bảng ord_order_trash, chỉ mục, view v_ord_order_trash, trigger. TẠO LẠI (giữ tên, giữ ba cột cũ đúng thứ tự) view v_ord_order_flag, thêm cột is_trashed
--- cho trigger của van-chuyen (view này đã nằm trong VIEW_CHO_TRIGGER_VC của src/architecture.test.ts — không nới hàng rào). KHÔNG thêm cột vào orders, không sửa dòng nào.
+-- CHỈ THÊM: bảng ord_order_trash, chỉ mục, view v_ord_order_trash, trigger. TẠO LẠI (giữ tên, giữ các cột cũ đúng thứ tự, KHÔNG lọc dòng) hai view, thêm cột is_trashed:
+-- v_ord_order_flag cho trigger của van-chuyen (đã nằm trong VIEW_CHO_TRIGGER_VC của src/architecture.test.ts) và v_ord_order_state cho trigger của feedback (một trong
+-- ba view ADR-0127 cho feedback đọc — phán quyết điều phối 2026-12-01). Không nới hàng rào nào. KHÔNG thêm cột vào orders, không sửa dòng nào.
 -- «Xoá» = có một dòng MỞ (restored_at NULL) ở ord_order_trash. Không dòng nghiệp vụ nào bị xoá hay sửa (HC 5.5). Lịch sử xoá / khôi phục giữ mãi (không xoá, khôi phục một lần).
 --
 -- CHẶN GHI (ADR-0164 Đ4): mọi lời báo mở đầu «da_xoa: » (máy chủ dịch ra 410 — Task 3).
 --   (1) BEFORE INSERT trên MỌI bảng có cột trỏ đơn (order_id, target_order_id) — trigger <bảng>_khong_ghi_don_da_xoa đọc view công bố v_ord_order_trash
---       (module chủ của bảng có cạnh tới orders ở ALLOWED_EDGES). Bài src/migrations-thung-rac-don.test.ts quét lược đồ: bảng mới có cột trỏ đơn mà thiếu trigger ⇒ đỏ.
+--       (module chủ của bảng có cạnh tới orders ở ALLOWED_EDGES); riêng fbk_ticket đọc v_ord_order_state.is_trashed (hàng rào ADR-0127).
+--       Bài src/migrations-thung-rac-don.test.ts quét lược đồ: bảng mới có cột trỏ đơn mà thiếu trigger ⇒ đỏ.
 --   (2) BEFORE UPDATE trên orders (orders_trash_frozen_update): chặn MỌI câu sửa đơn đã xoá, trừ đúng hình gộp hồ sơ (miễn theo cột — xem khảo sát dưới).
 --       Không chặn UPDATE ở bảng con (dọn dẹp của chuyến đã chạy, sổ tiền vẫn cần). Lô sửa bảng con nào dùng câu đẩy updated_at của orders làm khoá lạc quan
 --       (order_touch, order_touch_draft…) thì vẫn bị chặn ở câu đó; câu sửa bảng con chạy riêng không qua khoá ấy thì CSDL không chặn — máy chủ chặn (Task 4).
@@ -17,13 +19,13 @@
 -- MIỄN (ADR-0164 Đ4: nhật ký, chính lệnh Xoá / Khôi phục, các lệnh sổ tiền ADR-0165 Đ3 — nộp, quyết toán, hoàn khách, đảo, điều chỉnh, xác nhận công ty đã nhận,
 -- phân định, các lệnh cọc). Luật: một bảng.cột được miễn khi và chỉ khi một lệnh trong danh sách đó THẬT SỰ chèn vào nó. Danh sách và lý do ở MIEN_CHAN_DON_DA_XOA
 -- của bài kiểm: audit_log.order_id, ord_order_trash.order_id, bil_adjustment_request.order_id, bil_agent_remittance.order_id, bil_attribution.order_id,
--- bil_debt_line.order_id, bil_posting.order_id, bil_deposit_approval.order_id, bil_outside_refund.order_id; fbk_ticket.order_id CHỜ QUYẾT (hàng rào ADR-0127 chỉ cho
--- feedback đọc ba view của đơn — trigger đọc view thứ tư là nới hàng rào, cần chủ duyệt).
+-- bil_debt_line.order_id, bil_posting.order_id, bil_deposit_approval.order_id, bil_outside_refund.order_id; và (phán quyết điều phối 2026-12-01 — kiểm soát sổ trên
+-- tiền ĐÃ CÓ, không phải khoản thu mới; chặn thì kẹt khoá tháng — ADR-0165 Đ2, Đ3) bil_accounting_entry.order_id (đã nhập phần mềm kế toán), bil_soat_tu_ghi.order_id
+-- (soát tự ghi).
 --   Chặn MỘT PHẦN: bil_payment_receipt chỉ chặn khoản thu MỚI của khách (kind_code = 'CUSTOMER_PAYMENT' AND reverses_id IS NULL — khuôn 0079, 0088); trả lại khách
 --   (CUSTOMER_REFUND) và dòng đảo (chép kind_code gốc, đặt reverses_id — câu receipt_reversal) đi qua. bil_deposit_approval chặn chiều ĐÍCH target_order_id (chuyển
---   cọc VÀO đơn đã xoá là khoản thu mới của khách); dòng huỷ duyệt có target NULL nên đi qua.
---   Chặn hẳn (không lệnh nào của danh sách miễn chèn vào): bil_accounting_entry (đánh dấu đã nhập phần mềm kế toán), bil_soat_tu_ghi (soát tự ghi), bil_credit_reminder
---   (tin nhắc hạn Trả sau — ADR-0164 Đ3 tác vụ lịch không nói về đơn đã xoá).
+--   cọc VÀO đơn đã xoá là khoản thu mới của khách); chuyển cọc RA khỏi đơn đã xoá sang đơn còn sống và dòng huỷ duyệt (target NULL) đi qua.
+--   Chặn hẳn: bil_credit_reminder (tin nhắc hạn Trả sau — ADR-0164 Đ3 tác vụ lịch không nói về đơn đã xoá).
 --
 -- KHẢO SÁT LỆNH GHI CHẠM NHIỀU ĐƠN / CHẠM ĐƠN TỪ VIỆC KHÁC (Bước 3) — câu → quyết định:
 --   orders/nguoi-dat-gop-repo.ts doi_nguoi_dat_gop (gộp hồ sơ ADR-0068: UPDATE orders SET booker_party_id, updated_at của MỌI đơn chưa giao của hồ sơ phụ) → MIỄN THEO CỘT:
@@ -65,6 +67,13 @@ CREATE VIEW v_ord_order_trash AS
 DROP VIEW v_ord_order_flag;
 CREATE VIEW v_ord_order_flag AS
   SELECT o.id AS id, o.status = 'confirmed' AS is_confirmed, o.status = 'cancelled' AS is_cancelled,
+         EXISTS (SELECT 1 FROM ord_order_trash t WHERE t.order_id = o.id AND t.restored_at IS NULL) AS is_trashed
+  FROM orders o;
+
+-- Tạo lại v_ord_order_state: bốn cột cũ giữ nguyên tên, nghĩa, thứ tự; thêm is_trashed. KHÔNG lọc dòng (ADR-0164 Đ4 — lệnh sổ tiền tra đơn qua view này).
+DROP VIEW v_ord_order_state;
+CREATE VIEW v_ord_order_state AS
+  SELECT o.id AS id, o.status AS status, o.delivered_at AS delivered_at, o.completed_at AS completed_at,
          EXISTS (SELECT 1 FROM ord_order_trash t WHERE t.order_id = o.id AND t.restored_at IS NULL) AS is_trashed
   FROM orders o;
 
@@ -170,14 +179,6 @@ CREATE TRIGGER bil_deposit_approval_khong_ghi_don_da_xoa BEFORE INSERT ON bil_de
 WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.target_order_id)
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
-CREATE TRIGGER bil_accounting_entry_khong_ghi_don_da_xoa BEFORE INSERT ON bil_accounting_entry
-WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
-BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
-
-CREATE TRIGGER bil_soat_tu_ghi_khong_ghi_don_da_xoa BEFORE INSERT ON bil_soat_tu_ghi
-WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
-BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
-
 CREATE TRIGGER bil_credit_reminder_khong_ghi_don_da_xoa BEFORE INSERT ON bil_credit_reminder
 WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
@@ -197,6 +198,11 @@ BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
 CREATE TRIGGER abg_photo_khong_ghi_don_da_xoa BEFORE INSERT ON abg_photo
 WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (1) Bảng của feedback: cạnh feedback → orders CHỈ đọc ba view (ADR-0127) ⇒ đọc cột is_trashed của v_ord_order_state. Phiếu không gắn đơn (order_id NULL) đi qua.
+CREATE TRIGGER fbk_ticket_khong_ghi_don_da_xoa BEFORE INSERT ON fbk_ticket
+WHEN EXISTS (SELECT 1 FROM v_ord_order_state s WHERE s.id = NEW.order_id AND s.is_trashed = 1)
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
 -- (3) Vận chuyển: chỉ đọc bảng vc_ và view đã liệt kê ở VIEW_CHO_TRIGGER_VC (cột is_trashed của v_ord_order_flag).
