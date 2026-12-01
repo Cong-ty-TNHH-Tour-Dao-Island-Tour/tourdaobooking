@@ -1,4 +1,5 @@
 // BẢN CHÉP đợt G1 gỡ lớp cũ (01/12/2026) từ docs/evidence/2026-10-02-giao-dien/kich-ban/ (hồ sơ có ngày, không sửa). Đổi bộ chọn nút «Về mặc định»: .btn-link → .nut[data-cap="loi"]. Bước 2 (`.order-card .badge`) thuộc thẻ đơn của G2 (web/order-card.ts), giữ nguyên. Luôn đặt OUT ra ngoài kho.
+// [trước G1] nhóm núm không còn là <fieldset> từ đợt D3 khung gốc (cb258c5a8, mỗi nhóm một khối `khoi()`): chờ `#gd-form > .khoi` thay `#gd-form fieldset` (ba chỗ).
 // Kịch bản Chrome — màn "Giao diện" (ADR-0087, Task 5): chỉ Toàn quyền (ô settings.ops) chỉnh được; xem trước NGAY trên trang; "Áp dụng cho mọi người" lưu cho cả công ty.
 //   1. Bán hàng: thanh bên KHÔNG có "Giao diện"; mở thẳng /giao-dien → câu "Chỉ người phụ trách hệ thống…", không có ô chỉnh.
 //   2. Toàn quyền (1040): thanh bên có "Giao diện"; 4 nhóm; "Áp dụng" khoá khi chưa đổi.
@@ -65,7 +66,7 @@ try {
   // ---- 2. Toàn quyền
   p = await env.as(ACCOUNTS.chu, "/giao-dien", DESK);
   await khungThat(p, DESK);
-  await p.waitFor("document.querySelectorAll('#gd-form fieldset').length === 4", "2. bốn nhóm");
+  await p.waitFor("document.querySelectorAll('#gd-form > .khoi').length === 4", "2. bốn nhóm");
   assert.ok((await muc(p)).includes("Giao diện"), "2. thanh bên có Giao diện");
   assert.equal(await apDungDuoc(p), false, "2. 'Áp dụng' khoá khi chưa đổi");
   assert.equal(await p.ev("document.getElementById('gd-bo').disabled"), true, "2. 'Bỏ thay đổi' khoá khi chưa đổi");
@@ -86,7 +87,7 @@ try {
   // ---- 3. xem trước ngay + lỗi tương phản. Thanh trên thật dùng --c-bar-bg ở MỌI khổ (kể cả máy tính có thanh bên); đo ở 1040, khổ 390 ở bước 5b.
   p = await env.as(ACCOUNTS.chu, "/giao-dien", DESK);
   await khungThat(p, DESK);
-  await p.waitFor("document.querySelectorAll('#gd-form fieldset').length === 4", "3. bốn nhóm");
+  await p.waitFor("document.querySelectorAll('#gd-form > .khoi').length === 4", "3. bốn nhóm");
   await p.ev("(() => { window.__o = document.getElementById('gd-nen-thanh-tren'); return true; })()");
   await doiMau(p, "nen-thanh-tren", "#0c4a6e");
   assert.equal(await bar(p), "rgb(12, 74, 110)", "3. thanh trên đổi NGAY (xem trước)");
@@ -158,7 +159,7 @@ try {
 
   // ---- 7. về mặc định toàn bộ
   p = await env.as(ACCOUNTS.chu, "/giao-dien", DESK);
-  await p.waitFor("document.querySelectorAll('#gd-form fieldset').length === 4 && document.getElementById('gd-nen-thanh-tren').value === '#0c4a6e'", "7. nạp bản đã lưu");
+  await p.waitFor("document.querySelectorAll('#gd-form > .khoi').length === 4 && document.getElementById('gd-nen-thanh-tren').value === '#0c4a6e'", "7. nạp bản đã lưu");
   await p.ev("document.getElementById('gd-mac-dinh').click()");
   assert.equal(await bar(p), macDinhBar, "7. xem trước về mặc định ngay");
   assert.equal(await apDungDuoc(p), true, "7. 'Áp dụng' mở (khác bản đã lưu)");
@@ -171,7 +172,7 @@ try {
 
   // ---- 8. 390
   p = await env.as(ACCOUNTS.chu, "/giao-dien", MOB);
-  await p.waitFor("document.querySelectorAll('#gd-form fieldset').length === 4", "8. bốn nhóm");
+  await p.waitFor("document.querySelectorAll('#gd-form > .khoi').length === 4", "8. bốn nhóm");
   const m = await p.ev("({ rong: document.documentElement.scrollWidth, nho: [...document.querySelectorAll('#gd-form input:not([type=color]), #gd-form select')].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id) })");
   assert.ok(m.rong <= 390, `8. tràn ngang: scrollWidth ${m.rong}`);
   assert.deepEqual(m.nho, [], `8. ô gõ dưới 16px: ${JSON.stringify(m.nho)}`);
