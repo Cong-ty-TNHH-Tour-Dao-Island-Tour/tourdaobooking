@@ -203,7 +203,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đơn đã xoá",
-    giaiNghia: "Chữ thay tên đơn ở hai chỗ có chủ ý còn giữ dòng của đơn đã xoá: Sổ công nợ (cùng các hàng chờ của sổ, phân định, khoá sổ tháng) và chuyến xe đã kết thúc. Nhân viên nội bộ thấy kèm mã đơn; Đối tác, tài xế không thấy mã. Dòng này không mở được đơn.",
+    giaiNghia: "Chữ thay tên đơn ở hai chỗ có chủ ý còn giữ dòng của đơn đã xoá: Sổ công nợ (cùng các hàng chờ của sổ, phân định, khoá sổ tháng) và chuyến xe đã kết thúc. Ở Sổ công nợ, nhân viên nội bộ thấy kèm mã đơn, tài khoản Đối tác không thấy mã. Ở chuyến đã kết thúc chỉ có chữ «Đơn đã xoá», không mã đơn, với mọi người (ADR-0238 Đ1). Dòng này không mở được đơn.",
     khacVoi: "",
     chuDaLoai: [],
     maNoiBo: ["CHU_DON_DA_XOA", "nhanDon", "chuMaDon"],
