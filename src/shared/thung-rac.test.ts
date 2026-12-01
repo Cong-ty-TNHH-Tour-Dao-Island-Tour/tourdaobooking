@@ -1,7 +1,7 @@
 // ADR-0238 Đ1, Đ6 (kế hoạch 2026-12-01 Task 3): hằng chung của Thùng rác và luật kiểm lý do Xoá / Khôi phục — dùng CHUNG một hàm thuần với lý do huỷ vé của Kho vé.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_DA_XOA, CAU_LY_DO_CO_SO, CAU_LY_DO_DO_DAI, CHU_DON_DA_XOA, HTTP_DA_XOA, LY_DO_MAX, LY_DO_MIN, MA_DA_XOA, chuMaDon, kiemLyDoXoa } from "./thung-rac.ts";
+import { CAU_DA_XOA, CAU_LY_DO_CO_SO, CAU_LY_DO_DO_DAI, CHU_DON_DA_XOA, HTTP_DA_XOA, LY_DO_MAX, LY_DO_MIN, MA_DA_XOA, chuMaDon, kiemLyDoXoa, maHoacNhanDaXoa } from "./thung-rac.ts";
 import { chuaMaHoacSdt } from "./text-guards.ts";
 
 test("hằng chung: mã da_xoa, HTTP 410, câu đã chốt «Dữ liệu này đã bị xoá», lý do 3–300 ký tự", () => {
@@ -50,4 +50,10 @@ test("chuMaDon (Task 7): đơn ở Thùng rác ⇒ «mã · Đơn đã xoá» kh
   for (const maDon of ["", null, undefined]) assert.equal(chuMaDon({ maDon, nhanDon: CHU_DON_DA_XOA }), "Đơn đã xoá", String(maDon));
   assert.equal(chuMaDon({ maDon: "TD-2612-0001" }), "TD-2612-0001");
   for (const maDon of ["", null, undefined]) assert.equal(chuMaDon({ maDon }), "—", String(maDon));
+});
+
+test("maHoacNhanDaXoa (A4 đợt sửa cuối): đơn ở Thùng rác thay mã bằng «Đơn đã xoá» (một lần), giữ thứ tự; đơn còn sống giữ mã; rỗng ⇒ rỗng", () => {
+  assert.deepEqual(maHoacNhanDaXoa([]), []);
+  assert.deepEqual(maHoacNhanDaXoa([{ ma: "TD-1", daXoa: false }, { ma: "TD-2", daXoa: true }, { ma: "TD-3", daXoa: false }, { ma: "TD-4", daXoa: true }]), ["TD-1", CHU_DON_DA_XOA, "TD-3"]);
+  assert.deepEqual(maHoacNhanDaXoa([{ ma: "TD-2", daXoa: true }]), [CHU_DON_DA_XOA], "chỉ đơn đã xoá: danh sách vẫn không rỗng (việc chặn giữ nguyên)");
 });

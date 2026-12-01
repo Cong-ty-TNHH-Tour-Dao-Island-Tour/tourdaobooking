@@ -39,7 +39,8 @@ import {
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
 } from "./modules/parties";
 import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
-import { demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, ngayChupGanNhat, ordersModule } from "./modules/orders";
+import { demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
+import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { accountOfParty, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh } from "./modules/staff";
 import { dayGoCua, dayGoCuaDoi, dongChuyenTheoId, tatMayCuaCacPhienStatement, tatMayCuaPhienStatement, tatMayStatement, tatMayTruPhienStatement, thongbaoModule } from "./modules/thongbao";
 import { troLyModule } from "./modules/tro-ly";
@@ -503,7 +504,12 @@ const APP_OPTIONS: AppOptions = {
       },
       // ADR-0168 Đ2 mục 6: orders liệt kê đơn của hồ sơ, billing cho biết đơn nào Trả sau còn nợ — gốc lắp ráp ghép (hai module không import nhau).
       donNguoiDat: (partyId) => donCuaNguoiDat(env.DB, partyId),
-      conNoTraSau: async (partyId) => (await noCuaBenDat(env.DB, partyId)).don.map((d) => d.maDon),
+      // A4 (đợt sửa cuối 02/12; ADR-0238 Đ1): nợ Trả sau vẫn tính đơn đã xoá (chủ C2) nên vẫn chặn gộp, nhưng mã đơn đã xoá thay bằng «Đơn đã xoá» trong câu chặn.
+      conNoTraSau: async (partyId) => {
+        const don = (await noCuaBenDat(env.DB, partyId)).don;
+        const song = await locDonConSong(env.DB, don.map((d) => d.orderId));
+        return maHoacNhanDaXoa(don.map((d) => ({ ma: d.maDon, daXoa: !song.has(d.orderId) })));
+      },
       // ADR-0188 mục 4(a): hồ sơ phụ có đơn Trả sau đã xác nhận (kể cả hết nợ) ⇒ route gộp hỏi cổng hạn mức của hồ sơ chính.
       donTraSauDaXacNhan: (partyId) => maDonTraSauDaXacNhan(env.DB, partyId),
       // ADR-0181 Đ2 (b): gỡ vai được hưởng cuối cùng (parties, accounts) đóng hạn mức Trả sau trong cùng lô — billing dựng câu, hai module kia không ghi bảng bil_.

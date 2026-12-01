@@ -21,6 +21,15 @@ export const CHU_DON_DA_XOA = "Đơn đã xoá";
  * Hai cách máy chủ báo «không có mã» (`""` ở vài DTO, `null` ở DTO khác) đều đi qua đây.
  */
 export const chuMaDon = (d: { maDon?: string | null; nhanDon?: string }): string => (d.nhanDon ? (d.maDon ? `${d.maDon} · ${d.nhanDon}` : d.nhanDon) : d.maDon || "—");
+/**
+ * Mã đơn để HIỆN ở chỗ KHÔNG phải Sổ công nợ (câu chặn / câu lỗi của gộp hồ sơ — A4 của đợt sửa cuối 02/12): đơn ở Thùng rác thay mã bằng `CHU_DON_DA_XOA` (ADR-0238 Đ1: chỉ Sổ công nợ
+ * cho nhân viên nội bộ thấy mã đơn đã xoá), nhãn hiện một lần, giữ thứ tự. Danh sách không rỗng vẫn không rỗng ⇒ việc chặn không đổi.
+ */
+export function maHoacNhanDaXoa(ds: readonly { ma: string; daXoa: boolean }[]): string[] {
+  const ra: string[] = [];
+  for (const d of ds) if (!d.daXoa || !ra.includes(CHU_DON_DA_XOA)) ra.push(d.daXoa ? CHU_DON_DA_XOA : d.ma);
+  return ra;
+}
 
 /** Độ dài lý do Xoá / Khôi phục, tính sau khi cắt khoảng trắng hai đầu. */
 export const LY_DO_MIN = 3;

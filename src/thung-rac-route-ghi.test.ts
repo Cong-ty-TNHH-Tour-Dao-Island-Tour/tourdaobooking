@@ -158,3 +158,101 @@ test("lệnh miễn vẫn chạy trên đơn ở Thùng rác: Khôi phục (Toà
   assert.equal(lai.status, 200, lai.text);
 });
 
+// ---- Gộp hồ sơ (lệnh miễn có tên — ADR-0068; trigger orders_trash_frozen_* miễn theo cột) và A4 của đợt sửa cuối: câu chặn / câu lỗi của gộp không nêu mã đơn đã xoá ------------------
+// ADR-0238 Đ1: chỉ Sổ công nợ (và trang Thùng rác của Toàn quyền) thấy mã đơn đã xoá ⇒ ở màn gộp hồ sơ (Quản trị) mã đơn đã xoá thay bằng «Đơn đã xoá», việc chặn gộp giữ nguyên.
+const TEN_GOP = "Nguyễn Gộp Thử";
+async function haiHoSo(w: W): Promise<{ phu: string; chinh: string }> {
+  const tao = async (so: string | null) => {
+    const r = await w.call("POST", "/api/parties", { as: ADM, body: { kind: "PERSON", fullName: TEN_GOP, contacts: so ? [{ kind: "PHONE", value: so }] : [] } });
+    assert.equal(r.status, 201, r.text);
+    return r.json.party.id as string;
+  };
+  return { phu: await tao("0912000777"), chinh: await tao(null) };
+}
+/** Đặt bên đặt (và tuỳ chọn làm lệch số tiền — dữ liệu CŨ có trên bản thật) TRƯỚC khi xoá: gỡ tạm mọi trigger của `orders` chỉ trong CSDL thử, rồi dựng lại nguyên văn. */
+function datBenDat(w: W, orderId: string, party: string, lech: "tong" | "coc-cu" | null): void {
+  const trg = w.q("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'orders'") as { name: string; sql: string }[];
+  for (const t of trg) w.sqlite.exec(`DROP TRIGGER "${t.name}"`);
+  w.sqlite.prepare("UPDATE orders SET booker_party_id = ? WHERE id = ?").run(party, orderId);
+  if (lech === "tong") w.sqlite.prepare("UPDATE orders SET total = total + 1 WHERE id = ?").run(orderId); // lệch total ≠ subtotal − discount (kế hoạch gộp đọc được)
+  if (lech === "coc-cu") w.sqlite.prepare("UPDATE orders SET remaining_amount = 5 WHERE id = ?").run(orderId); // lệch ở cột cọc cũ (kế hoạch không đọc — trigger huỷ lô)
+  for (const t of trg) w.sqlite.exec(t.sql);
+}
+const xoaDon = async (w: W, id: string) => assert.equal((await w.call("POST", `/api/orders/${id}/xoa`, { as: SUP, body: { lyDo: "Nhập trùng đơn, đơn thật đã lập lại" } })).status, 200);
+
+test("A4: xem trước gộp hồ sơ — đơn ĐÃ XOÁ lệch số tiền vẫn chặn gộp nhưng câu chặn ghi «Đơn đã xoá», không mã đơn; đơn còn sống lệch tiền vẫn nêu mã", async () => {
+  const w = setup();
+  const { phu, chinh } = await haiHoSo(w);
+  const x = await donDay(w);
+  const y = await donDay(w);
+  datBenDat(w, x.id, phu, "tong");
+  datBenDat(w, y.id, phu, "tong");
+  await xoaDon(w, x.id);
+  const r = await w.call("POST", `/api/parties/${phu}/merge/preview`, { as: ADM, body: { intoPartyId: chinh } });
+  assert.equal(r.status, 200, r.text);
+  const chan = (r.json.chan as { code: string; message: string }[]).find((c) => c.code === "merge_order_invalid");
+  assert.ok(chan, `vẫn chặn gộp: ${r.text}`);
+  assert.ok(!r.text.includes(x.code) && !r.text.includes(x.id), `lộ mã đơn đã xoá: ${chan!.message}`);
+  assert.match(chan!.message, /Đơn đã xoá/);
+  assert.match(chan!.message, new RegExp(y.code), "đơn còn sống vẫn nêu mã");
+});
+
+test("A4: lô gộp đổ vì đơn ĐÃ XOÁ lệch ở cột cọc cũ (merge_order_invalid của câu lỗi lô) — câu lỗi không nêu mã đơn đã xoá; hồ sơ, đơn không đổi", async () => {
+  const w = setup();
+  const { phu, chinh } = await haiHoSo(w);
+  const x = await donDay(w);
+  datBenDat(w, x.id, phu, "coc-cu");
+  await xoaDon(w, x.id);
+  const truoc = chup(w, x.id);
+  const r = await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: chinh, xacNhan: TEN_GOP } });
+  assert.equal(r.status, 409, r.text);
+  assert.equal(r.json.error.code, "merge_order_invalid");
+  assert.ok(!r.text.includes(x.code) && !r.text.includes(x.id), `lộ mã đơn đã xoá: ${r.text}`);
+  assert.deepEqual(chup(w, x.id), truoc);
+});
+
+test("gộp hồ sơ (lệnh miễn) qua route thật: hồ sơ phụ là bên đặt của đơn ĐÃ XOÁ có dịch vụ, chặng, hành khách, phụ trách — gộp chạy, đơn đổi bên đặt, mọi dòng con y nguyên", async () => {
+  const w = setup();
+  const { phu, chinh } = await haiHoSo(w);
+  const x = await donDay(w);
+  datBenDat(w, x.id, phu, null);
+  await xoaDon(w, x.id);
+  const truoc = chup(w, x.id);
+  const r = await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: chinh, xacNhan: TEN_GOP } });
+  assert.equal(r.status, 200, r.text);
+  const sau = chup(w, x.id);
+  assert.equal((sau.orders[0] as { booker_party_id: string }).booker_party_id, chinh, "đơn đã xoá trỏ sang hồ sơ còn lại");
+  for (const k of Object.keys(truoc).filter((k) => k !== "orders" && k !== "audit_log.order_id")) assert.deepEqual(sau[k], truoc[k], `${k}: gộp hồ sơ không chạm dòng con`);
+  const { booker_party_id: _b1, updated_at: _u1, ...donTruoc } = truoc.orders[0] as Record<string, unknown>;
+  const { booker_party_id: _b2, updated_at: _u2, ...donSau } = sau.orders[0] as Record<string, unknown>;
+  assert.deepEqual(donSau, donTruoc, "gộp chỉ đổi bên đặt và giờ sửa của đơn đã xoá");
+});
+
+test("A4: xem trước / lệnh gộp hồ sơ — đơn Trả sau ĐÃ XOÁ còn nợ vẫn chặn gộp (chủ C2: nợ vẫn tính) nhưng câu chặn ghi «Đơn đã xoá», không mã đơn", async () => {
+  const w = setup();
+  const B2 = await w.call("POST", "/api/staff", { as: SUP, body: { fullName: "Hồ Sơ Chính", phone: "0900000066", roles: ["SALES_STAFF"], taoHoSoMoi: true } });
+  assert.equal(B2.status, 201, B2.text);
+  const chinh = B2.json.staff.partyId as string;
+  const P = await w.call("POST", "/api/parties", { as: ADM, body: { kind: "PERSON", fullName: TEN_GOP, contacts: [{ kind: "PHONE", value: "0912000222" }] } });
+  assert.equal(P.status, 201, P.text);
+  const phu = P.json.party.id as string;
+  const AT0 = "2026-01-01T00:00:00.000Z";
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES ('r-gop', ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(phu, AT0, AT0);
+  assert.equal((await w.call("POST", "/api/tra-sau/han-muc", { as: SUP, body: { partyId: phu, hanMuc: 1_000_000, gioTra: 168, gioAnHan: 0, lyDo: "thử" } })).status, 201);
+  const r = await w.call("POST", "/api/orders", { as: A, body: { customerName: `Khách ${DAU}`, customerPhone: "0912345678", bookerPartyId: phu, paymentTerm: "CREDIT", services: [svc("ZB1", inDays(3))] } });
+  assert.equal(r.status, 201, r.text);
+  const id = r.json.order.id as string;
+  assert.equal((await w.call("POST", `/api/orders/${id}/status`, { as: A, body: { status: "confirmed" } })).status, 200);
+  const code = String(one(w, "SELECT order_code c FROM orders WHERE id = ?", id).c);
+  w.sqlite.prepare("UPDATE pty_party_role SET valid_to_date = '2026-06-01' WHERE id = 'r-gop'").run(); // khuôn src/tra-sau-duong-ghi.test.ts: chỉ còn lý do «còn nợ Trả sau»
+  await xoaDon(w, id);
+  const xem = await w.call("POST", `/api/parties/${phu}/merge/preview`, { as: ADM, body: { intoPartyId: chinh } });
+  assert.equal(xem.status, 200, xem.text);
+  const chan = (xem.json.chan as { code: string; message: string }[]).find((c) => c.code === "merge_credit_debt");
+  assert.ok(chan, `vẫn chặn gộp vì nợ Trả sau: ${xem.text}`);
+  assert.ok(!xem.text.includes(code) && !xem.text.includes(id), `lộ mã đơn đã xoá: ${chan!.message}`);
+  assert.match(chan!.message, /Đơn đã xoá/);
+  const gop = await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: chinh, xacNhan: TEN_GOP } });
+  assert.equal(gop.status, 409, gop.text);
+  assert.ok(!gop.text.includes(code), `lộ mã đơn đã xoá: ${gop.text}`);
+});

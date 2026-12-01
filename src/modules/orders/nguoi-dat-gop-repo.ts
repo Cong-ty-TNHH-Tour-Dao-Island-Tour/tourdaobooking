@@ -3,6 +3,8 @@
 // đọc hồ sơ CHỈ qua view công bố v_pty_party_label. Import đuôi .ts, không import module khác.
 import type { DonCuaNguoiDatTom } from "../../shared/router.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { maHoacNhanDaXoa } from "../../shared/thung-rac.ts";
+import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo.ts";
 
 /** Phần điều kiện tiền của trigger orders_money_update (0007) mà bề mặt mới được đọc: đơn thoả điều kiện này thì MỌI câu UPDATE lên nó bị CSDL từ chối.
  * Cố ý chép một PHẦN điều kiện của trigger: sửa một nơi thì sửa nơi kia. KHÔNG đọc ba cột cọc cũ (deposit_amount / deposit_method / remaining_amount) — bài NT-R9
@@ -11,7 +13,7 @@ const LECH_TIEN = `(o.subtotal < 0 OR o.discount < 0 OR o.total IS NOT o.subtota
 const DON_CUA_NGUOI_DAT = defineSql(
   "orders",
   "don_cua_nguoi_dat",
-  `SELECT o.order_code, o.status, o.delivered_at, ${LECH_TIEN} AS lech FROM orders o WHERE o.booker_party_id = ?1 ORDER BY o.order_code`,
+  `SELECT o.order_code, o.status, o.delivered_at, ${LECH_TIEN} AS lech, NOT ${DIEU_KIEN_DON_CON_SONG("o")} AS da_xoa FROM orders o WHERE o.booker_party_id = ?1 ORDER BY o.order_code`,
 );
 // ?1 người đặt cũ (A), ?2 người đặt mới (B), ?3 mốc lô (ISO UTC). updated_at tăng NGHIÊM NGẶT (khuôn nextStamp của repository.ts): mốc lô nếu lớn hơn, không
 // thì mốc cũ + 1 mili-giây. Lính gác: A còn đang dùng (lô thua cuộc đua gộp — A đã bị lật — thì không chạm đơn nào), B là cá nhân đang dùng.
@@ -27,15 +29,16 @@ const DOI_NGUOI_DAT = defineSql(
 
 // Kiểu DonCuaNguoiDatTom khai MỘT lần ở src/shared/router.ts (shared không được import module).
 export async function donCuaNguoiDat(db: D1Database, partyId: string): Promise<DonCuaNguoiDatTom> {
-  const { results } = await db.prepare(DON_CUA_NGUOI_DAT).bind(partyId).all<{ order_code: string; status: string; delivered_at: string | null; lech: number }>();
+  const { results } = await db.prepare(DON_CUA_NGUOI_DAT).bind(partyId).all<{ order_code: string; status: string; delivered_at: string | null; lech: number; da_xoa: number }>();
   const seDoi = results.filter((r) => r.status !== "cancelled" && r.delivered_at === null);
   return {
     doi: seDoi.length,
     giuDaGiao: results.filter((r) => r.delivered_at !== null).length,
     giuDaHuy: results.filter((r) => r.status === "cancelled").length,
     // ADR-0135 Đ1: đơn NHÁP chỉ được ĐẾM (`doi`), mã đơn nháp không ra khỏi hàm — người gộp hồ sơ thường không phải người lập (bài nhap-rieng-tu.test.ts).
-    lechTien: seDoi.filter((r) => r.lech === 1 && r.status !== "draft").map((r) => r.order_code),
-    maDoi: seDoi.filter((r) => r.status !== "draft").map((r) => r.order_code),
+    // A4 (đợt sửa cuối 02/12; ADR-0238 Đ1): mã đơn ở Thùng rác không ra khỏi hàm — thay bằng «Đơn đã xoá»; việc chặn gộp giữ nguyên (đơn vẫn được đếm, vẫn đổi bên đặt khi gộp).
+    lechTien: maHoacNhanDaXoa(seDoi.filter((r) => r.lech === 1 && r.status !== "draft").map((r) => ({ ma: r.order_code, daXoa: r.da_xoa === 1 }))),
+    maDoi: maHoacNhanDaXoa(seDoi.filter((r) => r.status !== "draft").map((r) => ({ ma: r.order_code, daXoa: r.da_xoa === 1 }))),
   };
 }
 // ADR-0155 C3: đơn NHÁP đứng tên hồ sơ (kể cả nháp chờ xác nhận = nháp có yêu cầu xác nhận còn mở). Nháp là riêng tư (ADR-0135 Đ1, Đ2): mã đơn CHỈ trả cho đơn đang chờ
