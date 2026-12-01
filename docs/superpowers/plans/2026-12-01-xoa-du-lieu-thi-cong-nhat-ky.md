@@ -1,0 +1,49 @@
+# Nhật ký thi công — nút «Xoá» và «Thùng rác», Phần 1 (ADR-0238)
+
+> Tài liệu sống của việc này (P19): trạng thái ghi ở đây, không ở trí nhớ phiên. Phiên làm vai **điều phối thi công**; mỗi task do trợ lý thi công riêng, soát bởi trợ lý khác; nghiệm thu cuối do người kiểm độc lập chỉ đọc (N8).
+> Kế hoạch: `2026-12-01-xoa-du-lieu-dot-1-adr-0238.md`. Đặc tả: ADR-0238 (accepted 1/12) + phần giữ nguyên của ADR-0164, ADR-0165. Nhánh `claude/serene-wilbur-77ba2b`. Không nhập bản chính, không triển khai.
+> Xây trên lỗ đang hở HC-5.19 — chủ cho phép xây 1/12 (`docs/quyen-hoan.json`, khoá `xay_tren_cho_phep_adr_0238`).
+
+## Bảng việc
+
+| Task | Việc | Trạng thái |
+|---|---|---|
+| 0 | Người kiểm độc lập soát kế hoạch trước thi công | **xong** 1/12: 5 Nghiêm trọng, 13 Quan trọng, 19 Nhỏ; kế hoạch sửa ở `9acdabbec` |
+| 1 | Mã quyền «Quyền xoá» (`DATA_TRASH`), luật cấp / gỡ, luật kéo theo | **xong** `d5330fdc7`, soát duyệt; còn đỏ đúng một bài: trần gói trang Đơn hàng (+100 byte, C5) |
+| 1b | Chia bài «mọi tổ hợp quyền» 4 → 8 tệp (C1) | chưa làm |
+| 2 | Thùng rác của đơn ở cơ sở dữ liệu (bảng, view, trigger) | thi công xong `7f84bcf1f` + `06aefbe24`; đang soát |
+| 3–8 | Lệnh xoá / khôi phục, bài quét, lọc, giao diện, hàng rào | chưa làm |
+
+## Lời chủ dự án
+
+- 1/12, qua phiên gốc, nguyên văn «ok, tiếp tục đi» — làm tiếp kế hoạch sau khi soát.
+- 1/12, qua phiên gốc, nguyên văn «theo khuyến nghị cả năm» — trả lời năm câu:
+  - **C1** (thời gian lượt kiểm GitHub, ước tính ~6,5 phút nếu giữ cách chia): chia bài «mọi tổ hợp quyền» từ 4 thành 8 tệp, vẫn 20 việc trên GitHub.
+  - **C2** (Trả sau): số nợ và hạn mức Trả sau vẫn tính đơn đã xoá; chỉ ẩn đơn khỏi danh sách.
+  - **C3** (luật kiểm dữ liệu ADR-0164 Đ4): hiểu HẸP — chỉ cấm khách trên chuyến chưa chạy và vé chưa đóng; dòng phụ trách giữ nguyên.
+  - **C4** (chữ hai câu lỗi cấp Quyền xoá): giữ «Toàn quyền»; câu «Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá.» đã chốt.
+  - **C5** (trần gói trang Đơn hàng vượt +100 byte sau Task 1): đo con số cuối sau Task 7 rồi trình **một lần** nâng trần đúng bằng số đó. Chỉ duyệt cách làm, **chưa duyệt con số** — không tự nâng trần.
+
+## Ruling của người điều phối (đảo ngược được)
+
+- **Chặn xếp khách đơn đã xoá lên xe** trong hàng rào có sẵn: thêm cột `is_trashed` vào `v_ord_order_flag` (đã thuộc `VIEW_CHO_TRIGGER_VC`); không nới hàng rào. Task 2 làm bằng ba trigger `vc_*_khong_ghi_don_da_xoa` mới (báo `da_xoa:`) thay vì tạo lại trigger LC-09 — chấp nhận.
+- **Phiếu hỗ trợ gắn đơn đã xoá** (`fbk_ticket`): thêm cột `is_trashed` vào `v_ord_order_state` (một trong ba view ADR-0127 cho `feedback`) + trigger; không nới hàng rào ADR-0127.
+- **Miễn chặn** `bil_accounting_entry` (đánh dấu đã nhập phần mềm kế toán) và `bil_soat_tu_ghi` (soát dòng tự ghi): ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy … trừ ghi khoản thu mới của khách», Đ2 «bảng kiểm khoá tháng không đổi».
+- **Giữ chặn**: tin nhắc hạn Trả sau, nửa thu mới của «Thay lần thu», chuyển cọc VÀO đơn đã xoá, «Hoàn thành», lùi hạn Trả sau (đều là thao tác trên đơn hoặc khoản thu mới).
+- **Trần gói**: Task 1 lưu với đúng một bài đỏ (trần gói) — điều kiện dừng chỉ chặn phát hành, không chặn task máy chủ (`CLAUDE.md` §3).
+- **«Quyền xoá» không phải vai**: hằng `MA_VAI`; trợ lý, hiển thị trường, nhóm nhận thông báo, «Xem như» bỏ qua `DATA_TRASH`; dòng `tl_vai` vẫn gieo bật như `0140`.
+- **Đổi chữ cho chủ xem**: hai câu «chỉ dùng ứng dụng xác thực» thêm «và người giữ Quyền xoá» (chỉ dùng tên đã chốt).
+- **Đua đọc «chưa có tiền» → ghi dòng thùng rác** (cửa sổ vài mili giây): rủi ro chấp nhận ở quy mô ~30 nhân viên.
+
+## Số đo
+
+- `npm test` trên máy này trước Task 1 (1/12 ~13:00): 1.466 giây, thoát 1 chỉ vì `src/muc-hien-mo-duoc-1.test.ts` quá giờ 600 giây — máy đang tải ~204 trên 10 lõi do phiên khác; **không phải lỗi**. Số này không dùng để ước tính GitHub.
+- Ước tính GitHub (từ `scripts/thoi-gian-test.json` + `bangChia`): hiện mỗi phần npm test ~595 giây tệp, tệp dài nhất `muc-hien-mo-duoc-1` 193,6 giây; gấp đôi tập quyền thì tệp đó ~387 giây ⇒ phần 1 ~6,5 phút.
+- e2e chạy được không cần `.dev.vars` (thử `pwa`: 4/4 xanh, 190 giây).
+- Trần gói sau Task 1: `web/orders.ts` 119.968 byte / `TRAN_ORDERS` 119.868 (+100).
+
+## Mang sang task sau
+
+- Task 5: Cron nhắc hạn Trả sau phải bỏ qua đơn đã xoá trước khi ghi tin (trigger chặn `bil_credit_reminder`).
+- Task 6: lọc `donXacNhanTheoMa` và `lichChungChang` của `orders`.
+- Task 8 / đợt sửa cuối (điểm nhỏ người soát Task 1): `tro-ly/index.ts` ô «vai giả định» nhận `DATA_TRASH` (dùng `MA_VAI`); `scripts/staff-lib.mjs` gọi `quyenXoaThieuGocProblem`; `docs/SYSTEM-DESIGN.md` §5 («10 quyền», dòng 0195/0196); tên đã bỏ «Dọn dữ liệu», «Được xoá» vào `chuDaLoai` — chủ quyết; bài cấp/gỡ ca Nhân sự gỡ kiểm câu; dòng sổ hàng rào cho luật cấp mã và luật kéo theo.
