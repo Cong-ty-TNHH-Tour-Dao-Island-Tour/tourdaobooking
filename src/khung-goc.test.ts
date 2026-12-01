@@ -33,7 +33,7 @@ const homNay = new Date().toISOString().slice(0, 10);
  *  Sau đợt E (8 trang Trợ giúp, Của tôi, Đối tác bên ngoài + Thiết lập), 30/11/2026: 2068 · 118 · 13 · 63 · 6 (gỡ 50 luật kiểu cũ, bỏ 10 bộ chọn chết).
  *  Sau đợt F (Trang chủ, Đăng nhập, Không có trang, Ngoài mạng + 2 trang chuyển hướng), 1/12/2026: 2055 · 118 · 13 · 61 · 0 (luật riêng đo lại — đợt E đã còn 2055;
  *  HTML Trang chủ và Đăng nhập đổi lớp cũ sang tên riêng của trang gắn vào cùng luật, hình không đổi; hết trang chưa chuyển). */
-const TRAN = { luatBoCucRieng: 2055, tokenBeRongRieng: 118, mocLe: 13, tepLopCu: 61 }; // trần «trang chưa chuyển» = 0 vĩnh viễn: danh sách đã bỏ (1/12/2026)
+const TRAN = { luatBoCucRieng: 2052, tokenBeRongRieng: 118, mocLe: 13, tepLopCu: 47 }; // trần «trang chưa chuyển» = 0 vĩnh viễn: danh sách đã bỏ (1/12/2026); G4 gỡ lớp cũ 14 tệp (1/12/2026)
 
 
 // ---------- (1) Phần khung của tệp kiểu ----------
