@@ -28,16 +28,16 @@
         </div>
         <!-- Khung của widget Cloudflare Turnstile (không có trong bản thiết kế — lớp bảo mật đang chạy thật, giữ): web/login.ts chỉ hiện và dựng khi máy chủ báo có khoá (GET /api/auth/config). -->
         <div id="turnstile-widget" class="login-turnstile" hidden></div>
-        <button id="turnstile-retry" class="btn login-retry" type="button" hidden>Thử lại</button>
+        <button id="turnstile-retry" class="dn-nut login-retry" type="button" hidden>Thử lại</button>
         <div class="login-actions">
-          <button id="submit" class="btn btn-primary login-submit" type="submit"><span class="login-spinner" aria-hidden="true"></span><span id="submit-label">Đăng nhập</span></button>
+          <button id="submit" class="dn-nut login-submit" type="submit"><span class="login-spinner" aria-hidden="true"></span><span id="submit-label">Đăng nhập</span></button>
           <!-- Nút sinh trắc học CHỈ có biểu tượng (ADR-0016): web/login.ts chỉ bỏ `hidden` khi GET /api/auth/config báo passkey = true và trình duyệt hỗ trợ. -->
-          <button id="passkey-login" class="btn login-passkey-btn" type="button" aria-label="Đăng nhập bằng Face ID / vân tay" title="Đăng nhập bằng Face ID / vân tay" hidden></button>
+          <button id="passkey-login" class="dn-nut login-passkey-btn" type="button" aria-label="Đăng nhập bằng Face ID / vân tay" title="Đăng nhập bằng Face ID / vân tay" hidden></button>
         </div>
         <p id="passkey-hint" class="muted login-hint" role="status" hidden></p>
       </form>
       <!-- Lời mời bật Face ID sau khi đăng nhập bằng PIN thành công (A-2: đặt NGOÀI form vì showInvite ẩn chính form login-form). -->
-      <section id="passkey-invite" class="card login-invite" hidden></section>
+      <section id="passkey-invite" class="dn-the login-invite" hidden></section>
       <!-- Lối vào đăng ký đối tác (ADR-0206 Đ14; PHU-LUC lượt A «Đăng ký làm đối tác»): LUÔN hiện; công tắc đóng thì trang /dang-ky tự nói «tạm ngừng nhận đăng ký mới». -->
       <p class="login-dang-ky"><a id="lien-ket-dang-ky" href="/dang-ky">Đăng ký làm đối tác</a></p>
       <div id="support" class="login-support"><span>Hỗ trợ kỹ thuật</span><a href="tel:0989929373">0989 929 373</a></div>

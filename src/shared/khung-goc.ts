@@ -13,7 +13,7 @@ export interface Khuon {
   readonly ten: string;
   /** Mức bề rộng `data-rong` khuôn này được khai, theo bảng 15/11; `null` = không ràng mức (trang trạng thái tự căn giữa một khối). */
   readonly rong: readonly MucRong[] | null;
-  /** Chỗ đặt nút chính. Bốn khuôn đầu chủ đã duyệt bằng ảnh 21/11, Tổng quan ngày 24/11 (đợt B); hai khuôn còn lại mới ở mức sơ đồ, trình ảnh khi tới lượt họ màn đó. */
+  /** Chỗ đặt nút chính. Bốn khuôn đầu chủ đã duyệt bằng ảnh 21/11, Tổng quan ngày 24/11 (đợt B), Trang đọc 30/11 (đợt E), Trạng thái 1/12 (đợt F) — đủ bảy khuôn. */
   readonly nutChinh: string;
 }
 
@@ -24,7 +24,7 @@ export const KHUON = {
   "thiet-lap": { ten: "Thiết lập", rong: ["vua"], nutChinh: "đầu khối, bên phải; «Sửa» ở cuối dòng" },
   "tong-quan": { ten: "Tổng quan", rong: ["rong"], nutChinh: "đầu trang, bên phải, tối đa một (chủ duyệt bằng ảnh đợt B 24/11/2026); vùng nội dung hẹp hơn 560 thì kín bề ngang, hàng riêng dưới đoạn dẫn" },
   "trang-doc": { ten: "Trang đọc", rong: ["hep"], nutChinh: "không có nút chính ở đầu trang; việc phụ (nếu có) là nút phụ trong khối (chủ duyệt bằng ảnh đợt E 30/11/2026)" },
-  "trang-thai": { ten: "Trạng thái", rong: null, nutChinh: "chưa chốt bằng ảnh" },
+  "trang-thai": { ten: "Trạng thái", rong: null, nutChinh: "một cột giữa trang: vòng hình, câu chính, câu phụ, tối đa một nút chính ngay dưới; không có nút ở đầu trang (chủ duyệt bằng ảnh đợt F 1/12/2026)" },
 } as const satisfies Record<string, Khuon>;
 
 export type MaKhuon = keyof typeof KHUON;
@@ -114,8 +114,10 @@ export function soatNgoaiLe(so: readonly NgoaiLe[], trangCo: readonly string[], 
   return loi;
 }
 
+/** Trang chỉ chuyển hướng (thẻ meta refresh, không có script, không có giao diện): vẫn khai khuôn Trạng thái nhưng không có gì để đo — lệnh đo khung và lượt
+ *  kiểm GitHub bỏ qua; bài `src/do-khung-ci.test.ts` soát chúng thật chỉ chuyển hướng (đợt F, 1/12/2026). */
+export const TRANG_CHI_CHUYEN_HUONG: readonly string[] = ["danh-muc-giay-to.html", "home.html"];
+
 /** Trang CHƯA chuyển khuôn (tên tệp trong `public/`). Chỉ được bớt: chuyển xong một trang thì khai `data-khung-goc` ở `<body>` và gỡ tên khỏi đây.
  *  Trang mới không được thêm vào đây: phải khai khuôn ngay từ đầu (ADR-0222, «việc giao diện mới trong lúc chuyển phải dùng khung ngay»). */
-export const TRANG_CHUA_CHUYEN: readonly string[] = [
-  "404.html", "danh-muc-giay-to.html", "home.html", "index.html", "login.html", "ngoai-mang.html",
-];
+export const TRANG_CHUA_CHUYEN: readonly string[] = [];

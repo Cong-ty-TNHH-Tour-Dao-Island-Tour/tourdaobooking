@@ -14,7 +14,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { docThanTrang, duongCuaTrang } from "../../src/shared/khung-goc.ts";
+import { TRANG_CHI_CHUYEN_HUONG, docThanTrang, duongCuaTrang } from "../../src/shared/khung-goc.ts";
 import { trangDoThieu } from "./cham-khung-goc.mjs";
 
 /**
@@ -96,6 +96,13 @@ export const BANG_CI = [
   { khoa: "help", trang: "/help", bo: "SUPER_ADMIN" },
   { khoa: "quet-ve", trang: "/quet-ve", bo: "SUPER_ADMIN" },
   { khoa: "thiet-lap", trang: "/thiet-lap", bo: "SUPER_ADMIN" },
+  // Đợt F (1/12/2026): Trang chủ và Đăng nhập — main là vùng tự do (sổ ngoại lệ), đo khung ngoài; Không có trang, Ngoài mạng — khuôn Trạng thái.
+  // «KHACH» = người chưa đăng nhập (không dựng tài khoản, không gắn cookie). Hai trang chỉ chuyển hướng (home, danh-muc-giay-to) không có giao diện: không đo,
+  // bài src/do-khung-ci.test.ts kê riêng và soát chúng thật chỉ chuyển hướng.
+  { khoa: "trang-chu", trang: "/", bo: "SALES" },
+  { khoa: "dang-nhap", trang: "/login", bo: "KHACH" },
+  { khoa: "khong-co-trang", trang: "/404", bo: "SALES" },
+  { khoa: "ngoai-mang", trang: "/ngoai-mang", bo: "SALES" },
 ];
 /** Bộ quyền chỉ dùng để GIEO (không có màn đo): Toàn quyền đánh cờ «cần xác nhận» cho một dịch vụ giả. */
 const BO_GIEO = ["SUPER_ADMIN"];
@@ -202,7 +209,7 @@ async function chay() {
     // MỌI mảnh dựng ĐỦ tài khoản của cả BANG_CI (+ bộ chỉ dùng để gieo), không chỉ bộ của màn mình: việc gieo cần tài khoản khác màn (chuyến cần Tài xế, đơn chờ
     // xác nhận cần Bán hàng + Toàn quyền, đơn mẫu cần Bán hàng) — thiếu thì màn bị bỏ hoặc đo trên trang thưa hơn bản một máy (đo thử 25/11: mảnh 4/4 chỉ có
     // ADMIN, DRIVER_PARTNER, SUPER_ADMIN ⇒ bỏ /chuyen-sua «thiếu mã chuyen», lượt gieo đơn chờ hỏng). Nhờ vậy mỗi màn đo trên CÙNG dữ liệu dù rơi vào mảnh nào.
-    const cacBo = [...new Set([...BANG_CI.map((d) => d.bo), ...BO_GIEO])];
+    const cacBo = [...new Set([...BANG_CI.map((d) => d.bo).filter((b) => b !== "KHACH"), ...BO_GIEO])];
     moi = await dungMoiTruong({ bo: cacBo, hanPhut });
     console.log(`▶ Máy thử tạm: ${moi.base}; tài khoản: ${moi.boChayDuoc.join(", ")}; lỗi gieo đơn: ${moi.loiGieo.length}`);
     for (const l of moi.loiGieo) console.log(`  ✗ gieo ${l.viec}: ${l.status ?? ""} ${l.loi}`);
@@ -340,7 +347,7 @@ async function chay() {
         giayMan: giayTungMan(kqLuot.flatMap((l) => l.ketQua ?? [])),
         loi: g.maThoat === 0 ? null : g.maThoat === 1 ? `${g.khongDat} ô không đạt` : g.thieuKhoa.length ? `mảnh ${manh}/${soManh} đo thiếu màn: ${g.thieuKhoa.join(", ")}` : "lệnh đo không chạy được" };
     } else {
-      const daChuyen = readdirSync("public").filter((t) => t.endsWith(".html")).filter((t) => docThanTrang(readFileSync(join("public", t), "utf8")).khuon !== null).map(duongCuaTrang);
+      const daChuyen = readdirSync("public").filter((t) => t.endsWith(".html") && !TRANG_CHI_CHUYEN_HUONG.includes(t)).filter((t) => docThanTrang(readFileSync(join("public", t), "utf8")).khuon !== null).map(duongCuaTrang);
       const { maThoat, soO, khongDat, doThieu } = gopLuot(kqLuot, daChuyen);
       ketLuan = { ok: maThoat === 0, maThoat, buoc, soMan: bangMan.length, soO, khongDat, doThieu, loi: maThoat === 0 ? null : maThoat === 1 ? `${khongDat} ô không đạt` : doThieu.length ? `đo thiếu: ${doThieu.join(", ")}` : "lệnh đo không chạy được" };
     }

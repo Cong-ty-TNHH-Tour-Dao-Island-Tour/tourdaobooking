@@ -22,7 +22,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ALL, chiaNhom } from "../tests/e2e/danh-sach.mjs";
 import { BANG_CI, chiaManh } from "./giao-dien/do-khung-ci.mjs";
-import { docThanTrang, duongCuaTrang } from "../src/shared/khung-goc.ts";
+import { TRANG_CHI_CHUYEN_HUONG, docThanTrang, duongCuaTrang } from "../src/shared/khung-goc.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const TEP_DO_GIO = "src/claude-guard-thoi-gian.test.ts";
@@ -317,7 +317,7 @@ export function gomKetQua(bang, baoCao, toanBo) {
 /** Đường dẫn mọi trang đã khai khuôn khung gốc (`data-khung-goc`) của commit đang có — cùng cách do-khung-ci.mjs tính, để máy gom kiểm hợp các mảnh đo. */
 export function trangDaKhaiKhuon(root = ROOT) {
   const thu = join(root, "public");
-  return readdirSync(thu).filter((t) => t.endsWith(".html")).filter((t) => docThanTrang(readFileSync(join(thu, t), "utf8")).khuon !== null).map(duongCuaTrang).sort();
+  return readdirSync(thu).filter((t) => t.endsWith(".html") && !TRANG_CHI_CHUYEN_HUONG.includes(t)).filter((t) => docThanTrang(readFileSync(join(thu, t), "utf8")).khuon !== null).map(duongCuaTrang).sort();
 }
 
 /** Tệp mà đồng hồ tường hơn tổng giây các bài từ 15 giây (tiến trình con treo sau bài cuối), nặng nhất trước — in ở bước gom để biết tệp nào làm chậm phần. */

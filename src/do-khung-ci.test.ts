@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { docThanTrang, duongCuaTrang } from "./shared/khung-goc.ts";
+import { TRANG_CHI_CHUYEN_HUONG, docThanTrang, duongCuaTrang } from "./shared/khung-goc.ts";
 
 type Dong = { khoa: string; trang: string; bo: string; ma?: string; sauGieo?: boolean };
 const ci = (await import(new URL("../scripts/giao-dien/do-khung-ci.mjs", import.meta.url).href)) as {
@@ -19,12 +19,18 @@ const ci = (await import(new URL("../scripts/giao-dien/do-khung-ci.mjs", import.
 const { BO_QUYEN } = (await import(new URL("../scripts/giao-dien/moi-truong.mjs", import.meta.url).href)) as { BO_QUYEN: Record<string, string[]> };
 
 test("BANG_CI phủ đúng mọi trang đã khai khuôn khung gốc (thêm màn mới sang khung thì thêm dòng ở scripts/giao-dien/do-khung-ci.mjs)", () => {
-  const daChuyen = readdirSync("public").filter((t) => t.endsWith(".html")).filter((t) => docThanTrang(readFileSync(`public/${t}`, "utf8")).khuon !== null).map(duongCuaTrang).sort();
+  // Trang chỉ chuyển hướng (thẻ meta refresh, không có script): không có giao diện để đo. Danh sách TRANG_CHI_CHUYEN_HUONG ở src/shared/khung-goc.ts; soát chúng thật chỉ chuyển hướng (đợt F, 1/12/2026).
+  for (const t of TRANG_CHI_CHUYEN_HUONG) {
+    const html = readFileSync(`public/${t}`, "utf8");
+    assert.match(html, /<meta http-equiv="refresh" content="0; url=\/[^"]*">/, `${t}: không còn là trang chỉ chuyển hướng — thêm dòng BANG_CI và gỡ khỏi TRANG_CHI_CHUYEN_HUONG`);
+    assert.doesNotMatch(html, /<script\b/, `${t}: có script — không còn là trang chỉ chuyển hướng`);
+  }
+  const daChuyen = readdirSync("public").filter((t) => t.endsWith(".html") && !TRANG_CHI_CHUYEN_HUONG.includes(t)).filter((t) => docThanTrang(readFileSync(`public/${t}`, "utf8")).khuon !== null).map(duongCuaTrang).sort();
   const coDong = [...new Set(ci.BANG_CI.map((d) => d.trang))].sort();
   assert.deepEqual(coDong.filter((t) => !daChuyen.includes(t)), [], "BANG_CI có trang chưa khai khuôn (lệnh đo sẽ dừng)");
   assert.deepEqual(daChuyen.filter((t) => !coDong.includes(t)), [], "trang đã khai khuôn mà BANG_CI chưa có dòng: lượt kiểm sẽ ĐỎ vì đo thiếu");
   for (const d of ci.BANG_CI) {
-    assert.ok(BO_QUYEN[d.bo], `${d.khoa}: bộ quyền ${d.bo} không có trong moi-truong.mjs`);
+    assert.ok(BO_QUYEN[d.bo] || (d.bo === "KHACH" && d.trang === "/login"), `${d.khoa}: bộ quyền ${d.bo} không có trong moi-truong.mjs (KHACH — chưa đăng nhập — chỉ cho trang Đăng nhập)`);
     assert.ok(d.ma === undefined || ["don", "nhap", "xe", "chuyen", "toChuc"].includes(d.ma), `${d.khoa}: loại mã ${d.ma} chưa được gieo`);
   }
   assert.equal(new Set(ci.BANG_CI.map((d) => d.khoa)).size, ci.BANG_CI.length, "khoá màn trùng");

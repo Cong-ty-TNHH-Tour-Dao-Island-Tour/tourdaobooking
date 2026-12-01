@@ -1,9 +1,21 @@
 {
-  "ghiChu": "Màn của đợt F khung gốc, số màn giữ theo bảng 20/11. Thêm 165: Bán hàng mở Nhật ký (chỉ Quản trị, Toàn quyền) (trạng thái 403 — khuôn Trạng thái, viền khi chọn bằng phím dính mép ghi từ đợt D3). Hai trang chuyển hướng (home.html, danh-muc-giay-to.html) không có giao diện nên không chụp.",
+  "ghiChu": "Màn của đợt F khung gốc, số màn giữ theo bảng 20/11. Thêm 165: Bán hàng mở Nhật ký (chỉ Quản trị, Toàn quyền) (trạng thái 403 — khuôn Trạng thái, viền khi chọn bằng phím dính mép ghi từ đợt D3). Hai trang chuyển hướng (home.html, danh-muc-giay-to.html) không có giao diện nên không chụp. Thêm 3, 5: Trang chủ của Kế toán và Toàn quyền (khối Chờ đối chiếu, Thu trước của đơn huỷ — thẻ và huy hiệu đổi tên lớp ở đợt F).",
   "man": [
     {
       "so": 1,
       "bo": "SALES",
+      "trang": "/",
+      "ho": "F"
+    },
+    {
+      "so": 3,
+      "bo": "ACCOUNTING",
+      "trang": "/",
+      "ho": "F"
+    },
+    {
+      "so": 5,
+      "bo": "SUPER_ADMIN",
       "trang": "/",
       "ho": "F"
     },

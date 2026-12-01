@@ -20,7 +20,8 @@ export const DIEU_DO = ["tràn ngang", "chữ bị bóp", "khối lệch mép", 
  * Chi tiết 58 %, Biểu mẫu 53 %, Thiết lập 28 %; lượt kiểm GitHub (`do-khung-ci.mjs`: dữ liệu tự gieo, bộ núm mặc định) Danh sách 44 %, Biểu mẫu 57 %, hai khuôn kia
  * không vượt. Nút nền đặc 1; tiền lệch màu 0; khối có bóng 0. Khuôn chưa có màn mẫu dùng mức cao nhất. Bài `src/khung-do.test.ts` khoá: trần không cao hơn lúc lập.
  */
-export const TRAN_THI_GIAC = { tiLeDam: { "danh-sach": 0.44, "chi-tiet": 0.58, "bieu-mau": 0.57, "thiet-lap": 0.28, "tong-quan": 0.44 }, nutDac: 1, tienLech: 0, bongKhoi: 0 };
+// "trang-thai" (đợt F, 1/12/2026): trạng thái cả trang chỉ hai đến bốn đoạn chữ, câu chính và chữ nút đậm theo hình chủ duyệt — tỉ lệ không mang nghĩa, trần 1.
+export const TRAN_THI_GIAC = { tiLeDam: { "danh-sach": 0.44, "chi-tiet": 0.58, "bieu-mau": 0.57, "thiet-lap": 0.28, "tong-quan": 0.44, "trang-thai": 1 }, nutDac: 1, tienLech: 0, bongKhoi: 0 };
 /** Trần chữ đậm của một khuôn (khuôn chưa có màn mẫu: mức cao nhất của bảng). */
 export const tranDam = (tran, khuon) => tran.tiLeDam[khuon] ?? Math.max(...Object.values(tran.tiLeDam));
 
@@ -33,7 +34,8 @@ export const tranDam = (tran, khuon) => tran.tiLeDam[khuon] ?? Math.max(...Objec
  * - vo: các kiểu vỏ khối khác nhau (đệm, bo góc, bóng); khối bảng không đệm ghi «bang»;
  * - nhip: các khoảng cách dọc giữa những phần tử con đang hiện của vùng nội dung;
  * - coDinh: số phần tử `position: fixed` đang hiện trong vùng nội dung;
- * - loiNut: các câu mô tả nút chính đứng sai chỗ của khuôn.
+ * - loiNut: các câu mô tả nút chính đứng sai chỗ của khuôn;
+ * - soTrangThai: số khối trạng thái cả trang (`.trang-thai` con trực tiếp của main) đang hiện; tuDoChinh: main là vùng tự do (Trang chủ, Đăng nhập).
  * Phần nằm trong `.vung-tu-do` (ngoại lệ có tên trong sổ) không bị đo bóp chữ, thò ra ngoài hay vỏ khối.
  */
 export const DO_TRONG_TRANG = String.raw`(() => {
@@ -59,7 +61,7 @@ export const DO_TRONG_TRANG = String.raw`(() => {
   const loiNut = []; const loi = (c) => { if (!loiNut.includes(c)) loiNut.push(c); };
   const ds = (sel, goc) => [...(goc || main).querySelectorAll(sel)].filter(hien);
   const CHINH = '.nut[data-cap="chinh"], .nut[data-tong="san-ho"]';
-  const chinhTrang = ds(CHINH).filter((e) => !e.closest(".khoi"));
+  const chinhTrang = ds(CHINH).filter((e) => !e.closest(".khoi") && !tuDo(e));
   const mepTrong = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { trai: r.left + parseFloat(s.paddingLeft), phai: r.right - parseFloat(s.paddingRight), tren: r.top, duoi: r.bottom }; };
   const dayHien = ds(".thanh-day")[0] || null;
   const soatDay = () => { if (chinhTrang.length && (!dayHien || !chinhTrang.every((e) => dayHien.contains(e)))) loi("vùng nội dung hẹp hơn 560: nút chính của trang không nằm trong thanh dính đáy"); if (dayHien) { const b = dayHien.getBoundingClientRect().bottom; if (b > innerHeight + 1) loi("thanh dính đáy nằm ngoài màn hình"); else if (document.documentElement.scrollHeight > innerHeight + 1 && Math.abs(b - innerHeight) > 1) loi("thanh dính đáy không nằm sát đáy màn hình"); } };
@@ -99,7 +101,7 @@ export const DO_TRONG_TRANG = String.raw`(() => {
   for (const e of main.querySelectorAll("*")) { if (!hien(e) || tuDo(e)) continue; const t = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""); if (!/\d[\d.,]*\s?(₫|đ)(?![\p{L}])/u.test(t)) continue; const c = getComputedStyle(e).color; if (!mauTien.has(c)) { tienLech++; if (vdTien.length < 3) vdTien.push(t.trim().slice(0, 16) + " " + c); } }
   const coMo = (bs) => bs !== "none" && bs.split(/,(?![^(]*\))/).some((p) => !/inset/.test(p) && (p.replace(/rgba?\([^)]*\)/g, "").match(/-?[\d.]+px/g) || []).map(parseFloat)[2] > 0);
   const bongKhoi = [...main.querySelectorAll("*")].filter((e) => hien(e) && !tuDo(e) && !/^(sticky|fixed)$/.test(getComputedStyle(e).position) && !e.closest('.thanh-day, .thanh-nut[data-kieu="trang"], [role=dialog], [role=menu]') && coMo(getComputedStyle(e).boxShadow)).length;
-  return { khuon, tiLeDam: tongChu ? Math.round((chuDam / tongChu) * 100) / 100 : 0, nutDac, tienLech, vdTien, bongKhoi, noiDung: Math.round(rongTrang), tranNgang: document.documentElement.scrollWidth > innerWidth + 1, bop, vd, lech, tho, vdTho, vo, nhip: [...nhip].sort((a, b) => a - b), soKhoi: khoi.length, coDinh, loiNut };
+  return { khuon, tiLeDam: tongChu ? Math.round((chuDam / tongChu) * 100) / 100 : 0, nutDac, tienLech, vdTien, bongKhoi, noiDung: Math.round(rongTrang), tranNgang: document.documentElement.scrollWidth > innerWidth + 1, bop, vd, lech, tho, vdTho, vo, nhip: [...nhip].sort((a, b) => a - b), soKhoi: khoi.length, coDinh, loiNut, soTrangThai: [...main.children].filter((e) => e.classList.contains("trang-thai") && hien(e)).length, tuDoChinh: main.classList.contains("vung-tu-do") };
 })()`;
 
 /** Chấm một ô đo: trả các câu lỗi (mảng rỗng = đạt). `khuonKhai` là khuôn khai ở tệp HTML của trang. */
@@ -107,7 +109,9 @@ export function chamO(o, khuonKhai, tran = TRAN_THI_GIAC) {
   const loi = [];
   if (o.loi) return [`không đo được: ${o.loi}`];
   if (o.khuon !== khuonKhai) loi.push(`trang đang chạy khai khuôn «${o.khuon ?? "(không)"}», tệp HTML khai «${khuonKhai}»: máy thử đang chạy bản cũ?`);
-  if (o.soKhoi === 0) loi.push("không thấy khối nào của khung: trang chưa dựng xong lúc đo, hoặc chưa dựng bằng khung");
+  // Khuôn Trạng thái không có khối: đúng MỘT khối trạng thái cả trang. main là vùng tự do (sổ ngoại lệ): không đòi khối.
+  if (khuonKhai === "trang-thai" && !o.tuDoChinh) { if (o.soTrangThai !== 1) loi.push(`khuôn Trạng thái cần đúng một khối trạng thái giữa trang, đang có ${o.soTrangThai ?? 0}`); }
+  else if (o.soKhoi === 0 && !o.tuDoChinh) loi.push("không thấy khối nào của khung: trang chưa dựng xong lúc đo, hoặc chưa dựng bằng khung");
   if (o.tranNgang) loi.push("tràn ngang");
   if (o.bop) loi.push(`chữ bị bóp ${o.bop} đoạn (${(o.vd ?? []).join(" | ")})`);
   if (o.lech) loi.push(`khối lệch mép vùng nội dung: ${o.lech}`);

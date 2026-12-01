@@ -34,6 +34,12 @@ test("không bao giờ ghi là đạt khi không đo được, khi máy thử ch
   assert.deepEqual(chamO({ loi: "hết giờ" }, "chi-tiet"), ["không đo được: hết giờ"]);
   assert.match(chamO({ ...sach, khuon: null }, "chi-tiet").join(" | "), /máy thử đang chạy bản cũ/);
   assert.match(chamO({ ...sach, soKhoi: 0 }, "chi-tiet").join(" | "), /không thấy khối nào của khung/);
+  // Khuôn Trạng thái (đợt F, chủ duyệt ảnh 1/12/2026): trạng thái cả trang không có khối — đạt khi main có đúng MỘT .trang-thai; thiếu hay thừa thì đỏ.
+  assert.deepEqual(chamO({ ...sach, khuon: "trang-thai", soKhoi: 0, soTrangThai: 1, vo: [], tiLeDam: 0.67 }, "trang-thai"), []);
+  assert.match(chamO({ ...sach, khuon: "trang-thai", soKhoi: 0, soTrangThai: 0, vo: [] }, "trang-thai").join(" | "), /khuôn Trạng thái cần đúng một khối trạng thái/);
+  assert.match(chamO({ ...sach, khuon: "chi-tiet", soKhoi: 0, soTrangThai: 1 }, "chi-tiet").join(" | "), /không thấy khối nào của khung/, "khuôn khác vẫn cần khối");
+  // main là vùng tự do (Trang chủ, Đăng nhập — sổ ngoại lệ): không đòi khối; mọi phép đo trong main đã bỏ qua vùng tự do.
+  assert.deepEqual(chamO({ ...sach, khuon: "tong-quan", soKhoi: 0, tuDoChinh: true, vo: [], tiLeDam: 0 }, "tong-quan"), []);
   assert.match(chamO({ ...sach, tiLeDam: undefined }, "chi-tiet").join(" | "), /không đo được bốn phép đo ngôn ngữ thị giác/);
 });
 
@@ -58,7 +64,9 @@ test("đoạn đo trong trang là một biểu thức hợp lệ, đọc khuôn 
 
 test("trần bốn phép đo ngôn ngữ thị giác (ADR-0234 Đ5b) chỉ được hạ: không cao hơn lúc lập 24/11/2026", () => {
   // Khuôn Tổng quan thêm ngày 24/11/2026 (đợt B khung gốc): trần lập bằng số đo của bốn màn Tổng quan, mức cao hơn của máy thử và lượt kiểm GitHub.
-  const LUC_LAP = { tiLeDam: { "danh-sach": 0.44, "chi-tiet": 0.58, "bieu-mau": 0.57, "thiet-lap": 0.28, "tong-quan": 0.44 }, nutDac: 1, tienLech: 0, bongKhoi: 0 };
+  // Khuôn Trạng thái thêm ngày 1/12/2026 (đợt F): trạng thái cả trang chỉ có hai đến bốn đoạn chữ (câu chính và chữ nút đậm theo hình chủ duyệt) nên tỉ lệ chữ đậm không
+  // mang nghĩa — trần 1 (không giới hạn); cái canh là đúng một khối trạng thái và tối đa một nút nền đặc.
+  const LUC_LAP = { tiLeDam: { "danh-sach": 0.44, "chi-tiet": 0.58, "bieu-mau": 0.57, "thiet-lap": 0.28, "tong-quan": 0.44, "trang-thai": 1 }, nutDac: 1, tienLech: 0, bongKhoi: 0 };
   for (const [k, v] of Object.entries(TRAN_THI_GIAC.tiLeDam)) assert.ok(v <= (LUC_LAP.tiLeDam as Record<string, number>)[k]!, `trần chữ đậm khuôn ${k} nâng lên ${v}`);
   assert.deepEqual(Object.keys(TRAN_THI_GIAC.tiLeDam).sort(), Object.keys(LUC_LAP.tiLeDam).sort(), "không bỏ khuôn khỏi bảng trần (bỏ là nới về mức cao nhất)");
   for (const k of ["nutDac", "tienLech", "bongKhoi"] as const) assert.ok(TRAN_THI_GIAC[k] <= LUC_LAP[k], `trần ${k} nâng lên ${TRAN_THI_GIAC[k]}`);

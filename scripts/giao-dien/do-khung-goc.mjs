@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { KHUON, TRANG_CHUA_CHUYEN, docThanTrang, duongCuaTrang } from "../../src/shared/khung-goc.ts";
+import { KHUON, TRANG_CHI_CHUYEN_HUONG, TRANG_CHUA_CHUYEN, docThanTrang, duongCuaTrang } from "../../src/shared/khung-goc.ts";
 import { DO_TRONG_TRANG, chamO, dayBeRong, trangDoThieu } from "./cham-khung-goc.mjs";
 import { demTepKieu, lopCuTrongHtml, lopCuTrongTs } from "./dem-khung-goc.mjs";
 
@@ -22,7 +22,7 @@ const nha = (p) => resolve(p.replace(/^~/, homedir()));
 const dung = (cau) => { console.error(cau); process.exit(2); };
 
 const trang = readdirSync("public").filter((t) => t.endsWith(".html")).sort().map((ten) => ({ ten, ...docThanTrang(readFileSync(join("public", ten), "utf8")), html: readFileSync(join("public", ten), "utf8") }));
-const daChuyen = trang.filter((t) => t.khuon !== null);
+const daChuyen = trang.filter((t) => t.khuon !== null && !TRANG_CHI_CHUYEN_HUONG.includes(t.ten));
 
 if (co("--dem")) {
   const so = demTepKieu(readFileSync("public/app.css", "utf8"));
@@ -55,7 +55,8 @@ const laMan = bang.filter((m) => !khuonCua.has(m.trang.split("?")[0]));
 if (laMan.length) dung(`Bảng màn có trang chưa khai khuôn: ${laMan.map((m) => m.trang).join(", ")}. Lệnh này chỉ đo màn đã chuyển.`);
 const thieu = trangDoThieu([...khuonCua.keys()], bang);
 const dsTk = Object.fromEntries(JSON.parse(readFileSync(nha(tepTk), "utf8")).taiKhoan.map((t) => [t.khoa, t]));
-const thieuTk = [...new Set(bang.map((m) => m.tk))].filter((k) => !dsTk[k]);
+// tk "KHACH" (đợt F): người chưa đăng nhập — trang Đăng nhập; không cần tài khoản, không gắn cookie.
+const thieuTk = [...new Set(bang.map((m) => m.tk))].filter((k) => k !== "KHACH" && !dsTk[k]);
 if (thieuTk.length) dung(`Tệp tài khoản thiếu: ${thieuTk.join(", ")}.`);
 const beRong = dayBeRong(Number(lay("--tu", "360")), Number(lay("--den", "1920")), Number(lay("--buoc", "20")));
 
@@ -89,7 +90,7 @@ const oCua = new Map();
 const chrome = await moChrome();
 try {
   const cookieCua = {};
-  for (const tk of [...new Set(bang.map((m) => m.tk))]) cookieCua[tk] = await dangNhap(base, dsTk[tk].sdt, dsTk[tk].pin);
+  for (const tk of [...new Set(bang.map((m) => m.tk))]) if (tk !== "KHACH") cookieCua[tk] = await dangNhap(base, dsTk[tk].sdt, dsTk[tk].pin);
   let tiep = 0;
   const tho = async () => {
     const nganCua = {};
@@ -103,7 +104,7 @@ try {
           await nganCua[m.tk].s("Page.addScriptToEvaluateOnNewDocument", { source: DEM_FETCH });
           // DK_CHAM_CPU=N (chẩn đoán): làm chậm CPU của thẻ N lần — tái hiện trên Mac máy GitHub bận (đo trang dở chỉ lộ khi máy chậm).
           if (Number(process.env.DK_CHAM_CPU) > 1) await nganCua[m.tk].s("Emulation.setCPUThrottlingRate", { rate: Number(process.env.DK_CHAM_CPU) });
-          await nganCua[m.tk].cookie(cookieCua[m.tk], base);
+          if (cookieCua[m.tk]) await nganCua[m.tk].cookie(cookieCua[m.tk], base);
         }
         const ngan = nganCua[m.tk];
         const khuon = khuonCua.get(m.trang.split("?")[0]);
