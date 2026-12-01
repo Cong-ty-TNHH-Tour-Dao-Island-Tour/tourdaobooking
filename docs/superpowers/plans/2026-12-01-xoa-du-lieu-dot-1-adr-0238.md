@@ -1,0 +1,251 @@
+# Kế hoạch thi công: nút «Xoá» và «Thùng rác», Phần 1 — nền chung và đơn hàng (ADR-0238)
+
+> **Cho người (AI) thi công:** BẮT BUỘC dùng `superpowers:subagent-driven-development` (khuyến nghị) hoặc `superpowers:executing-plans` để làm từng task. Mỗi bước có ô `- [ ]` để đánh dấu.
+
+**Mục tiêu:** Toàn quyền cấp «Quyền xoá» cho từng người; người được cấp xoá được đơn chưa có tiền trong phạm vi mình quản lý; đơn đã xoá biến khỏi mọi đường đọc của mọi vai, chỉ Toàn quyền thấy ở «Thùng rác» và «Khôi phục».
+
+**Kiến trúc:** Trạng thái đã xoá của đơn nằm ở một bảng riêng của module `orders` (`ord_order_trash`, không thêm cột vào `orders`), công bố qua view `v_ord_order_trash`. Trigger chặn ghi vào đơn đã xoá ở cơ sở dữ liệu. Quyền xoá là một hàm thuần trong `src/shared/` hỏi bảng quyền hai lần. Một bài quét gọi mọi route đọc theo từng vai và đỏ khi lộ đơn đã xoá; danh sách «chưa lọc» chỉ được co lại.
+
+**Công nghệ:** TypeScript, Cloudflare Worker, D1 (SQLite), `node --test`, khung thử `tests/audit/harness.mjs`, giao diện thuần `web/*.ts`.
+
+**Đặc tả:** `docs/adr/ADR-0238-nguoi-duoc-cap-quyen-xoa-du-lieu-vao-cho-chi-toan-quyen-thay.md` (accepted 2026-12-01), cùng phần giữ nguyên của `docs/adr/ADR-0164-*.md` (Đ2–Đ5) và `docs/adr/ADR-0165-*.md` (Đ1–Đ4). Người thi công đọc cả ba.
+
+**Phạm vi:** Phần 1 = nền chung (mã quyền, hàm quyền, khung Thùng rác, bài quét) + nhóm **đơn hàng**. Kiểm kê ngày 1/12 đếm được khoảng 50 route đọc của đơn, 41 của hồ sơ, 21 của tài khoản, 46 của cấu hình và 55 view, nên mỗi nhóm còn lại có **kế hoạch riêng** (mục «Phần 2, Phần 3» cuối tệp). Phần 1 tự chạy được: sau Phần 1, xoá và khôi phục đơn dùng thật được.
+
+## Ràng buộc chung
+
+- Chữ: giao diện, câu lỗi, nhật ký, commit **tiếng Việt có dấu**; không lộ mã thô (`da_xoa`, `DATA_TRASH`) cho người dùng.
+- Tên đã chốt (chủ 2026-12-01): nút «Xoá», trang «Thùng rác», nút «Khôi phục», mã quyền «Quyền xoá», chữ thay tên «Đơn đã xoá», câu «Dữ liệu này đã bị xoá». Chữ hộp xác nhận: khai «chờ chọn».
+- Mã máy: quyền `DATA_TRASH`; ô `data.trash`, `data.restore`; mã lỗi `da_xoa` (HTTP 410), `don_co_tien`, `ngoai_pham_vi`, `khong_co_quyen_xoa` (403), `don_con_khach_tren_chuyen`, `don_con_ve_mo` (409); hành động nhật ký `order_trashed` «Xoá đơn», `order_restored` «Khôi phục đơn».
+- Không xoá cứng, không sửa dòng có sẵn (HC 5.5). Migration chỉ thêm tệp mới; số kế tiếp hôm 1/12 là **0195** (kiểm lại mọi nhánh trước khi đặt — `CLAUDE.md` §10).
+- Nhật ký không mang SĐT, email, MST, tên khách (HC 5.12, 5.20); chỉ mã đơn, lý do.
+- Module `orders` là LEGACY: SQL mới chỉ ở tệp nửa nghiêm (`defineSql` + EXPLAIN). Không viết tên bảng `ord_*` thô vào `orders/repository.ts`; câu cũ ở đó cần lọc thì ghép đoạn điều kiện lấy từ tệp nửa nghiêm (Task 4).
+- Mỗi task: bài đỏ trước, xanh sau; `npm run typecheck` 0 lỗi; chỉ chạy bài của task. Toàn bộ `npm test`, `npm run test:e2e`, kịch bản Chrome chạy **một lần ở Task 8**.
+- Không `git push`, không gộp `main`, không deploy (`CLAUDE.md` §8). Việc lớn: người kiểm độc lập chỉ đọc sau Task 8.
+- Trần gói trang Đơn hàng (`src/goi-trang-nhe.test.ts`, `TRAN_ORDERS`) **không tự nới**: đỏ thì dừng, ghi số byte vượt, chờ chủ duyệt.
+
+## Trọng tâm soát (năm ca đặc tả ngầm đòi mà dễ sót)
+
+1. **Đơn bị xoá khi người khác đang mở form sửa / bảng sửa chuyến** → lần lưu kế tiếp nhận 410 «Dữ liệu này đã bị xoá», không phải 500, không lưu một phần. Bài ở Task 4.
+2. **Hai lệnh cùng lúc** (hai người cùng xoá; xoá chen giữa khôi phục) → luôn đúng một dòng thùng rác đang mở; người thua nhận 409 `da_xoa`. Bài ở Task 2 và Task 3.
+3. **Đường dẫn vé, biên nhận đã gửi khách** của đơn đã xoá → trang 410 dễ hiểu, không lộ tên khách, không 500. Bài ở Task 6.
+4. **Đối tác là người quản lý tổ chức**: đơn đã xoá biến khỏi màn tổ chức, «Trả sau của tôi», số nợ trang chủ. Bài quét Task 4 phải gieo tư cách tổ chức cho ghế Đối tác.
+5. **Khôi phục khi ngày đi đã qua hoặc dịch vụ đã ngừng bán** → vẫn khôi phục được, đơn y nguyên (bản chụp giá, trạng thái). Bài ở Task 3.
+
+## Quyết định của người lập kế hoạch (chủ chưa nói, đảo ngược được, ghi để soát)
+
+- **Bảng riêng, không thêm cột vào `orders`:** trigger `orders_delivered_lock` liệt kê mọi cột của `orders` (bản mới nhất ở `migrations/0187_*`), thêm cột buộc tạo lại trigger; bảng riêng còn giữ được lịch sử xoá / khôi phục.
+- **«Đơn đã có tiền»** = có ít nhất một dòng ở `bil_payment_receipt`, `bil_deposit_approval`, `bil_outside_refund`, `bil_debt_line`, `bil_posting` hoặc `ord_checkin_payment` gắn đơn (kể cả dòng đã huỷ, đã đảo), **hoặc** `orders.declared_deposit > 0`. Không tính `order_money_adjustment` (đổi giá, không phải tiền đi lại). Lỗi tra cứu → coi như có tiền (từ chối kín).
+- **Trả sau:** nợ và hạn mức Trả sau tính từ đơn (`v_ord_don_tra_sau`) nên **lọc** đơn đã xoá, theo luật «số tính từ đơn thì lọc, số tính từ sổ thì giữ» (ADR-0165 Đ2). Tin nhắc hạn Trả sau bỏ qua đơn đã xoá (ADR-0164 Đ3: tác vụ lịch).
+- **Trigger chặn ghi** áp cho câu `INSERT` vào mọi bảng có cột trỏ đơn và câu `UPDATE` trên `orders`; không chặn `UPDATE` ở bảng con (dọn dẹp của chuyến đã chạy vẫn cần).
+- **Toàn quyền mở thẳng đường dẫn** đơn đã xoá thì thấy đủ nội dung, DTO có thêm `daXoa: true`; danh sách thường của Toàn quyền vẫn **không** có đơn đã xoá (ADR-0238 Đ1). «Là Toàn quyền» xét bằng `can(who, "data.restore")`, không viết cứng mã quyền.
+
+---
+
+### Task 1: Mã quyền «Quyền xoá» và luật cấp / gỡ
+
+**Tệp:**
+- Sửa: `src/shared/permissions.ts` (`PERMISSION_CODES` thêm `"DATA_TRASH"` ở CUỐI; `PERMISSION_LABEL`; `row()` thêm tham số thứ 12 mặc định `"none"`; hai hàng `"data.trash"`, `"data.restore"`)
+- Sửa: `src/shared/roles.ts` (`highPermissionProblem`, `roleAssignmentProblem` cả hai nhánh, luật kéo theo)
+- Sửa: `src/modules/auth/mfa-rules.ts` (`allowedFactors`), `scripts/audit-checks.mjs` (danh sách của `R-AUT-MFA-4`; luật mới `R-STF-XOA-1`)
+- Sửa: `src/shared/xem-nhu-vai.ts` (`VAI_CHON_DUOC` bỏ `DATA_TRASH`), `web/role-picker.ts` (ô `DATA_TRASH` chỉ hiện cho Toàn quyền, như ô Toàn quyền)
+- Tạo: `migrations/0195_quyen_xoa.sql` (một dòng `stf_permission_type` `sort_order` 12 nhãn «Quyền xoá»; một dòng `tl_vai` ở trạng thái tắt; **không** chạm `pty_role_type`; **không** sửa `CHECK` của `aut_session.acting_role`)
+- Sửa: `src/shared/bang-tham-chieu-khai-niem.ts` (khái niệm «Quyền xoá», `maNoiBo: ["DATA_TRASH"]`, `trangThai: "da-chot"`, `chuChon: "2026-12-01 (ADR-0238)"`)
+- Sửa các bài đếm cứng số mã (danh sách ở mục «Ghi chú Task 1»), `docs/CHANGE-GUIDE.md` công thức e (2^12 = 4096), con số trong `src/modules/parties/CLAUDE.md` (chỉ số đếm — `CLAUDE.md` §3 cho phép)
+- Bài: `src/shared/roles.test.ts`, `src/shared/permissions.test.ts`, `src/modules/auth/mfa-rules.test.ts`, `src/audit-invariants.test.ts`, `src/quyen-xoa-cap-go.test.ts` (mới, chạy route thật qua harness)
+
+**Giao diện:**
+- Tạo ra: `TOAN_QUYEN_GRANTED: readonly PermissionCode[] = ["DATA_TRASH"]`; `GOC_CUA_QUYEN_XOA: readonly PermissionCode[] = ["ADMIN", "ACCOUNTING", "SALES_MANAGER"]`; `quyenXoaThieuGocProblem(perms: readonly PermissionCode[]): RoleProblem | null` (ở `roles.ts`); hằng câu `CAU_QUYEN_XOA_CHI_TOAN_QUYEN = "Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá."`, `CAU_QUYEN_XOA_THIEU_GOC = "Quyền xoá chỉ cấp cho người có quyền Quản trị, Kế toán hoặc Quản lý bán hàng. Nhờ Toàn quyền gỡ Quyền xoá trước khi bỏ các quyền đó."`
+
+- [ ] **Bước 1: Viết bài đỏ** ở `roles.test.ts`, mỗi ca một `test(...)`:
+  - `roleAssignmentProblem` với `actorLaQuanTri: true`, `next.adds` có `DATA_TRASH` → `{ forbidden: true, message: CAU_QUYEN_XOA_CHI_TOAN_QUYEN }`; cùng ca với dòng chỉnh tay «ngủ» (vai đã sinh `ADMIN`, `adds: ["DATA_TRASH"]` bị luật kéo theo cho qua) → vẫn 403.
+  - Nhân sự (`actorLaQuanTri: false`, không Toàn quyền) thêm hoặc bớt `DATA_TRASH` → 403 cùng câu.
+  - `highPermissionProblem(false, ["SALES"], ["SALES","DATA_TRASH"], true)` → 403 cùng câu.
+  - Toàn quyền cấp cho tài khoản chỉ có `SALES` → `{ forbidden: false, message: CAU_QUYEN_XOA_THIEU_GOC }`; cấp cho `ACCOUNTING` → `null`.
+  - Quản trị đổi vai làm tài khoản `["SALES","SALES_MANAGER","DATA_TRASH"]` mất `SALES_MANAGER` → `{ forbidden: false, message: CAU_QUYEN_XOA_THIEU_GOC }` (từ chối, KHÔNG gỡ ngầm).
+  - `canManageAccount(["ADMIN"], ["SALES","SALES_MANAGER","DATA_TRASH"])` → `true`.
+  - `mfa-rules.test.ts`: `allowedFactors(["SALES","SALES_MANAGER","DATA_TRASH"])` → `["TOTP"]`.
+  - `permissions.test.ts`: hàng `data.trash` = `DATA_TRASH` và `SUPER_ADMIN` `any`, mọi cột khác `none`; `data.restore` = chỉ `SUPER_ADMIN`.
+  - `audit-invariants.test.ts`: `R-STF-XOA-1` xanh với dữ liệu khoẻ, đỏ khi có tài khoản giữ `DATA_TRASH` (dòng `stf_permission` mở) mà không có `ADMIN`/`ACCOUNTING`/`SALES_MANAGER` mở; `R-AUT-MFA-4` đỏ khi tài khoản giữ `DATA_TRASH` còn yếu tố EMAIL sống.
+  - `src/quyen-xoa-cap-go.test.ts` (harness): Quản trị gọi `PUT /api/staff/:id/roles` thêm `DATA_TRASH` → 403; Toàn quyền gọi `PUT /api/staff/:id/permissions` thêm `DATA_TRASH` cho tài khoản chỉ có quyền `SALES` → 400 với đúng câu `CAU_QUYEN_XOA_THIEU_GOC` (route này chỉ nhận tài khoản **chưa có vai**, nên gieo tài khoản không vai, không thì 400 đến từ luật khác); Toàn quyền cấp cho một Quản lý bán hàng đang có yếu tố EMAIL → 200, sau đó EMAIL đã kết thúc và mọi `aut_session` của người đó đã đóng (hành vi có sẵn của `haiLopSauDoiQuyen`).
+- [ ] **Bước 2: Chạy, thấy đỏ.** `node --test src/shared/roles.test.ts src/shared/permissions.test.ts src/modules/auth/mfa-rules.test.ts src/quyen-xoa-cap-go.test.ts` → FAIL (mã chưa có).
+- [ ] **Bước 3: Làm.** Thêm mã, hai hàng, hai danh sách và hàm ở trên. Gắn `quyenXoaThieuGocProblem` vào `roleAssignmentProblem` (sau khi tính quyền hiệu lực, trước `highPermissionProblem`) và vào route `PUT /api/staff/:id/permissions`, `POST /api/staff`. Nhánh Quản trị: so dòng chỉnh tay `TOAN_QUYEN_GRANTED` như biến `tayToanQuyen`; nhánh còn lại: theo phép so của `QUAN_TRI_GRANTED`. Migration 0195; `R-AUT-MFA-4` thêm `'DATA_TRASH'`; `R-STF-XOA-1` mới (`level: "fail"`).
+- [ ] **Bước 4: Sửa các bài đếm cứng** (Ghi chú Task 1), sinh lại bản chụp `node scripts/chup-muc-giao-dien.mjs --ghi src/muc-giao-dien-hien-trang.json`, chạy `npm run tham-chieu`.
+- [ ] **Bước 5: Chạy lại** các bài ở Bước 2 cùng `src/bang-tham-chieu.test.ts src/roles-schema.test.ts src/migrations-tro-ly-bang-dieu-khien.test.ts src/goi-trang-nhe.test.ts src/audit-invariants.test.ts` và các bài ở Ghi chú Task 1 → PASS. `goi-trang-nhe` đỏ vì trần gói → **dừng, báo số byte, chờ chủ**.
+- [ ] **Bước 6: Đo giờ.** Số tập con quyền tăng gấp đôi (2048 → 4096): đo thời gian `npm test` trước và sau Task 1 trên cùng máy, ghi vào sổ nhật ký thi công. Lượt kiểm GitHub mà chủ đã chốt là khoảng 5 phút; nếu ước tính vượt 6 phút → dừng, báo con số, chờ chủ (như trần gói).
+- [ ] **Bước 7: Lưu** `git commit` — «Quyền xoá (ADR-0238 Đ2): mã quyền chỉ Toàn quyền cấp, luật kéo theo, chỉ ứng dụng xác thực».
+
+**Ghi chú Task 1 — bài đếm cứng phải sửa** (kiểm kê 1/12; tìm lại bằng `grep -rn "PERMISSION_CODES.length\|2048\|mười một quyền\|11 mã quyền" src tests scripts`): `src/bang-tham-chieu.test.ts` (bài «mười một quyền» → mười hai), `src/shared/tin-chuyen.test.ts` (`2048` → `4096`), `src/shared/han-muc-tu-choi.test.ts`, `src/migrations-tro-ly-bang-dieu-khien.test.ts`, `src/roles-schema.test.ts`, các bài «tập con quyền» ở `src/` và `src/shared/` (danh sách đầy đủ trong commit thêm `SALES_MANAGER` — `git show 5f504c335 --stat`), `tests/audit/muc-hien-mo-duoc-khung.mjs`. Mã mới **không** vào «Xem như vai trò khác» (đề xuất ADR-0238 «Việc kèm»): đưa vào thì phải dựng lại bảng `aut_session`.
+
+---
+
+### Task 2: Thùng rác của đơn ở cơ sở dữ liệu
+
+**Tệp:**
+- Tạo: `migrations/0196_thung_rac_don.sql`
+- Sửa: `docs/data-dictionary.json` (bảng, view, `hangDuLieu` từng cột) rồi `npm run dict`
+- Bài: `src/migrations-thung-rac-don.test.ts` (mới)
+
+**Giao diện:**
+- Tạo ra: bảng `ord_order_trash(id TEXT PK, order_id TEXT NOT NULL REFERENCES orders(id), deleted_at TEXT NOT NULL, deleted_by TEXT NOT NULL, reason TEXT NOT NULL, restored_at TEXT, restored_by TEXT, restore_reason TEXT)`; chỉ mục duy nhất một phần `ON ord_order_trash(order_id) WHERE restored_at IS NULL`; view `v_ord_order_trash(order_id, deleted_at)` = các dòng `restored_at IS NULL`.
+- Trigger, mã lỗi đều mở đầu bằng `da_xoa:`:
+  - `ord_order_trash_no_delete`; `ord_order_trash_restore_once` (chỉ cho `UPDATE` đặt `restored_at`, `restored_by`, `restore_reason` từ NULL một lần; cột khác không đổi);
+  - `orders_trash_frozen_update` (`BEFORE UPDATE ON orders` khi đơn có dòng mở trong `v_ord_order_trash`);
+  - `<bảng>_khong_ghi_don_da_xoa` (`BEFORE INSERT`) cho **mọi** bảng có cột `order_id` hoặc `target_order_id`, trừ danh sách miễn ở bài kiểm. Trigger của module khác đọc `v_ord_order_trash` (module đó phải có cạnh tới `orders` — `src/architecture.test.ts` `ALLOWED_EDGES`).
+- Miễn có tên, ghi lý do ngay trong bài: `audit_log` (nhật ký), `ord_order_trash` (chính lệnh), các bảng sổ tiền mà ADR-0165 Đ3 cho chạy tiếp (nộp, quyết toán, hoàn khách, đảo, điều chỉnh, xác nhận công ty đã nhận, phân định, cọc). Riêng `bil_payment_receipt`: chặn **chỉ** dòng khoản thu của khách (đọc cột loại dòng để phân biệt với `CUSTOMER_REFUND`).
+
+- [ ] **Bước 1: Viết bài đỏ** `src/migrations-thung-rac-don.test.ts` trên lược đồ dựng từ mọi migration:
+  - `test("mọi bảng có cột trỏ đơn đều có trigger chặn ghi hoặc nằm trong danh sách miễn có lý do")`: quét `sqlite_master` / `pragma_table_info`, so với `MIEN_CHAN_DON_DA_XOA: Record<string, string>`; mục miễn không còn bảng thật → đỏ («miễn thừa»).
+  - Đơn có dòng thùng rác mở: chèn `order_service` → lỗi chứa `da_xoa:`; `UPDATE orders SET payment_note = 'x'` → `da_xoa:`; chèn khoản thu khách vào `bil_payment_receipt` → `da_xoa:`; chèn dòng trả lại khách → được.
+  - Chèn dòng thùng rác mở thứ hai cho cùng đơn → lỗi ràng buộc duy nhất; `DELETE FROM ord_order_trash` → `da_xoa:`; đặt `restored_at` lần hai → `da_xoa:`.
+  - Sau khi đặt `restored_at`: `UPDATE orders` và chèn `order_service` lại được.
+- [ ] **Bước 2: Chạy** `node --test src/migrations-thung-rac-don.test.ts` → FAIL.
+- [ ] **Bước 3: Dò mọi lệnh ghi chạm nhiều đơn hoặc chạm đơn từ việc khác.** Tìm mọi câu `UPDATE orders` và mọi câu `INSERT` hàng loạt vào bảng có cột trỏ đơn (`grep -rn "UPDATE orders" src/modules`, cùng các câu ghi theo bên đặt, theo tổ chức, theo chuyến). Với từng câu, quyết một trong hai và ghi vào chú thích migration: **miễn theo cột** (`UPDATE OF …` của trigger không gồm cột đó) hoặc **câu tự bỏ đơn đã xoá**. Đã biết hai chỗ: các lệnh sổ tiền ADR-0165 Đ3, và **gộp hồ sơ** (ADR-0068) — `orders/nguoi-dat-gop-repo.ts` đổi `booker_party_id` của mọi đơn của hồ sơ phụ trong một câu. Gộp hồ sơ phải **miễn theo cột** `booker_party_id` (đơn đã xoá cũng phải trỏ sang hồ sơ còn lại, không thì khôi phục xong đơn trỏ vào hồ sơ đã gộp). Thêm bài đỏ: gộp hai hồ sơ khi hồ sơ phụ có một đơn trong thùng rác → gộp thành công, đơn đó trỏ sang hồ sơ còn lại.
+- [ ] **Bước 4: Viết migration 0196** đúng khuôn trigger có sẵn (`BEFORE … WHEN … BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;`, không viết `CASE … END)` trong thân trigger), theo kết quả Bước 3.
+- [ ] **Bước 5: Chạy lại** bài Bước 2 cùng `src/architecture.test.ts src/hang-du-lieu.test.ts src/migrations-orders-da-giao.test.ts` và bài sẵn có của gộp hồ sơ (`grep -l "gop" src/*.test.ts src/modules/parties/*.test.ts`) → PASS.
+- [ ] **Bước 6: Lưu** — «Thùng rác của đơn ở cơ sở dữ liệu (ADR-0238, ADR-0164 Đ4): bảng riêng, trigger chặn ghi».
+
+---
+
+### Task 3: Lệnh «Xoá» và «Khôi phục» đơn ở máy chủ
+
+**Tệp:**
+- Tạo: `src/shared/quyen-xoa.ts` + `src/shared/quyen-xoa.test.ts`; `src/shared/thung-rac.ts` (hằng chung)
+- Tạo: `src/modules/orders/thung-rac-repo.ts` (nửa nghiêm — thêm vào `NUA_NGHIEM` của `src/architecture.test.ts`), `src/modules/orders/thung-rac-route.ts`
+- Sửa: `src/route-write-guard.test.ts` (`GUARDS` thêm `quyenXoaDon`, `hoiBang: true`), `src/route-access.test.ts` (`SNAPSHOT`), `src/shared/audit-actions.ts` (+ xếp loại ở `src/shared/lich-su-doi-tac.ts` là ẨN và `src/shared/lich-su-noi-bo.ts`)
+- Sửa: `src/modules/billing/index.ts` (xuất `donDaCoDongTien`), `src/shared/router.ts` (kiểu `ctx` + bảng dịch lỗi: `da_xoa:` → 410), `src/index.ts` (tiêm `ctx.donDaCoTien`, `ctx.donConKhachTrenChuyenMo`, `ctx.donConVeMo`)
+- Bài: `src/thung-rac-don.test.ts` (harness)
+
+**Giao diện:**
+- `src/shared/thung-rac.ts`: `MA_DA_XOA = "da_xoa"`, `HTTP_DA_XOA = 410`, `CAU_DA_XOA = "Dữ liệu này đã bị xoá"`, `LY_DO_MIN = 3`, `LY_DO_MAX = 300`.
+- `src/shared/quyen-xoa.ts`: `type KetQuaQuyenXoa = { duoc: true } | { duoc: false; ma: "khong_co_quyen_xoa" | "ngoai_pham_vi" | "don_co_tien" }`; `quyenXoaDon(who: PermissionHolder, don: { ownerId: string; assigned: boolean; coTien: boolean }): KetQuaQuyenXoa`. Thứ tự xét: `can(who, "data.trash")` → `can(who, "order.modify", { ownerId, assigned })` → `coTien && !can(who, "data.restore")`.
+- `billing`: `donDaCoDongTien(db: D1Database, orderId: string): Promise<boolean>` — chỉ đọc các bảng `bil_*` của chính billing; gốc lắp ráp tiêm thành `ctx.donDaCoTien`. Route xoá của `orders` hỏi `ctx.donDaCoTien` rồi **tự** xét `ord_checkin_payment` và `orders.declared_deposit > 0` trong `thung-rac-repo.ts`; một trong hai đúng, hoặc `ctx.donDaCoTien` lỗi / vắng → `coTien = true`.
+- `orders` xuất qua `index.ts`: `donTrongThungRac(db, orderId): Promise<boolean>`; `locDonConSong(db, orderIds: readonly string[]): Promise<Set<string>>` (trả các mã **không** trong thùng rác); `DIEU_KIEN_DON_CON_SONG(bietDanh: string): string` (đoạn `NOT EXISTS (SELECT 1 FROM ord_order_trash …)` để ghép vào câu cũ).
+- Route (cổng `office`, mặc định từ chối trong thân):
+  - `POST /api/orders/:id/xoa` thân `{ lyDo }` → 200 `{ ok: true }`; lỗi 400 `ly_do`, 403 theo `KetQuaQuyenXoa.ma`, 409 `don_con_khach_tren_chuyen` («Còn N khách trên chuyến chưa chạy xong»), 409 `don_con_ve_mo` («Còn N vé đã cấp chưa đóng»), 409 `da_xoa` (đã ở thùng rác).
+  - `POST /api/orders/:id/khoi-phuc` thân `{ lyDo }` → 200; 403 nếu không có `data.restore`; 409 nếu không ở thùng rác.
+  - `GET /api/orders/thung-rac` (chỉ `data.restore`) → `{ don: [{ id, maDon, tenHienThi, nguoiXoa, xoaLuc, lyDo }] }`.
+- Lô ghi xoá: chèn `ord_order_trash` với điều kiện không có dòng mở → `auditStatement(…, "changes() > 0")` hành động `order_trashed`, `detail` = lý do. Lô khôi phục tương tự với `order_restored`.
+
+- [ ] **Bước 1: Viết bài đỏ** `quyen-xoa.test.ts`: Quản trị có mã + đơn không tiền → `duoc`; Quản trị không mã → `khong_co_quyen_xoa`; Kế toán có mã → `ngoai_pham_vi`; Quản lý bán hàng có mã, đơn người khác không được giao → `ngoai_pham_vi`, đơn của mình → `duoc`; đơn có tiền với người có mã → `don_co_tien`; Toàn quyền + đơn có tiền → `duoc`.
+- [ ] **Bước 2: Viết bài đỏ** `thung-rac-don.test.ts` (harness, theo khuôn `src/dang-nhap-tai-khoan-chua-kich-hoat.test.ts`):
+  - tiêu chí 1, 6, 12 của ADR-0238 (403 đúng mã cho từng ca; người xoá gọi khôi phục → 403);
+  - đơn có khách trên chuyến chưa kết thúc → 409 `don_con_khach_tren_chuyen`; đơn có vé đã cấp chưa đóng → 409 `don_con_ve_mo`;
+  - xoá hai lần liên tiếp → lần hai 409 `da_xoa`, chỉ một dòng mở;
+  - Toàn quyền gọi `GET /api/orders/thung-rac` → 200 và có đơn vừa xoá (chắc router không bắt nhầm «thung-rac» làm `:id` của `GET /api/orders/:id`);
+  - nhật ký có `order_trashed` với mã đơn và lý do, không có tên hay SĐT khách;
+  - Trọng tâm soát 5: đơn có ngày đi đã qua và dịch vụ đã ngừng bán → khôi phục 200; mọi dòng `orders`, `order_service`, `order_item` giống hệt trước khi xoá.
+  - Tiêu chí 7: chạy mọi luật của `scripts/audit-checks.mjs` trên cơ sở dữ liệu của harness (khuôn `violations(db, check)` ở `src/audit-invariants.test.ts`) trước khi xoá, sau khi xoá, sau khi khôi phục → 0 vi phạm cả ba lần, kể cả với đơn có tiền do Toàn quyền xoá.
+- [ ] **Bước 3: Chạy** `node --test src/shared/quyen-xoa.test.ts src/thung-rac-don.test.ts` → FAIL.
+- [ ] **Bước 4: Làm** hằng, hàm, ba hàm tiêm, repo nửa nghiêm, ba route, hai hành động nhật ký, dòng dịch `da_xoa:` → 410 trong khối bắt lỗi của router (cạnh nhánh `order_delivered`).
+- [ ] **Bước 5: Chạy lại** cùng `src/route-write-guard.test.ts src/permission-enforcement.test.ts src/route-access.test.ts src/architecture.test.ts src/shared/audit-actions.test.ts` và `npm run typecheck` → PASS.
+- [ ] **Bước 6: Lưu** — «Lệnh Xoá và Khôi phục đơn (ADR-0238 Đ3, Đ4, Đ6)».
+
+---
+
+### Task 4: Bài quét đường đọc và lọc trong module đơn
+
+**Tệp:**
+- Tạo: `src/thung-rac-quet-duong-doc.test.ts` (harness)
+- Sửa: `src/modules/orders/repository.ts`, các tệp nửa nghiêm của `orders`, `src/modules/orders/index.ts`, `src/modules/orders/xac-nhan-route.ts` (11 route của module `orders`: `/api/orders`, `/api/orders/:id`, `/dashboard`, `/dem-nhap`, `/pool`, `/cho-chup-bu`, `/:id/passengers`, `/:id/thuong-mai`, `/api/to-chuc/:id/nhap-thanh-vien`, `/cho-xac-nhan`, `/chua-co-ban-hang`)
+
+**Giao diện:**
+- Bài quét lấy danh sách route thật như `src/route-access.test.ts` làm; với mỗi route GET (và `POST /api/ledger/balances`, `POST /api/ve/quet` — chỉ đọc), mỗi ghế vai trong `GHE = ["SALES chủ đơn", "SALES_MANAGER", "ACCOUNTING", "ADMIN", "FIELD được giao", "PARTNER bên đặt + người quản lý tổ chức", "DRIVER của chuyến", "DRIVER_PARTNER", "HR", "INTERN"]`, thay tham số `:id`, `:orderId` bằng mã đơn đã xoá, tham số khác bằng mã gieo sẵn; route danh sách gọi thêm `?q=<mã đơn>`. Đỏ khi thân trả về chứa **dấu vết** của đơn đã xoá: mã đơn, `id`, tên khách «Khách Thử Xoá Zq7», tên dịch vụ riêng của đơn đó.
+- `NGOAI_LE_CO_CHU_Y: Record<string, { lyDo: string; dauVetDuocPhep: ("maDon" | "id")[] }>`: các route `/api/ledger*` và Sổ cọc (ADR-0165 Đ3), chi tiết chuyến đã kết thúc (ADR-0164 Đ3), `/api/audit` (chỉ Toàn quyền). Route ngoại lệ **vẫn bị quét**, chỉ với tập dấu vết hẹp hơn: tên khách, tên dịch vụ riêng **không bao giờ** được hiện; mã đơn và `id` chỉ được hiện cho ghế nội bộ, **không** cho ghế Đối tác và Tài xế đối tác; thân trả về phải chứa chữ «Đơn đã xoá» ở chỗ tên.
+- `CHUA_LOC_DON: readonly string[]` — route còn lộ, **chỉ được co lại**: route có tên trong danh sách mà không còn lộ → đỏ («chưa lọc thừa»). Hết Task 6, danh sách phải rỗng.
+- Ghế `SUPER_ADMIN`: danh sách và số đếm không chứa đơn đã xoá; `GET /api/orders/:id` trả 200 kèm `daXoa: true`.
+
+- [ ] **Bước 1: Viết bài quét**, gieo hai đơn (một đã xoá, một đối chứng còn sống), chạy, chép mọi route lộ vào `CHUA_LOC_DON`, thấy xanh; thêm `test("đối chứng: đơn còn sống hiện ở /api/orders")` để chắc bài quét đọc đúng. Trọng tâm soát 4: đơn đã xoá có bên đặt là tổ chức mà ghế Đối tác đang là người quản lý, kèm điều khoản Trả sau, để các route tổ chức và Trả sau được quét thật.
+- [ ] **Bước 2: Viết bài đỏ** cho Trọng tâm soát 1: đơn bị xoá giữa lúc đọc và lúc lưu → `PUT /api/orders/:id` (nháp), `PUT /api/orders/:id/trip` → 410 `da_xoa`, dòng đơn không đổi.
+- [ ] **Bước 3: Lọc 11 route của module `orders`**: câu danh sách / đếm ghép `DIEU_KIEN_DON_CON_SONG("o")`; route chi tiết theo mã: `donTrongThungRac` đúng và không có `data.restore` → 410 `{ error: { code: "da_xoa", message: CAU_DA_XOA } }`. Bỏ 11 route khỏi `CHUA_LOC_DON`.
+- [ ] **Bước 4: Chạy** `node --test src/thung-rac-quet-duong-doc.test.ts src/thung-rac-don.test.ts` và các bài sẵn có của `orders` (`node --test src/modules/orders/`) → PASS.
+- [ ] **Bước 5: Đo giờ bài quét** (khoảng 600 route × 10 ghế). Ghi số giây vào sổ nhật ký thi công. Bài quét làm lượt kiểm GitHub ước tính vượt 6 phút → dừng, báo con số, chờ chủ; cách giảm có thể là chỉ quét route có tham số đơn hoặc route danh sách, nhưng phải được duyệt vì làm hẹp hàng rào.
+- [ ] **Bước 6: Lưu** — «Bài quét đường đọc của đơn đã xoá; lọc 11 route của module đơn».
+
+---
+
+### Task 5: Lọc ở tiền, biên nhận, phụ trách, hỗ trợ, thông báo
+
+**Tệp:** `src/modules/billing/*` (route 17–22 và 46–50 của kiểm kê: khoản thu, biên lai, nhập kế toán, số nợ nhiều đơn, tổng chưa thu, Trả sau; cùng `tra-sau-repo.ts` cho Cron nhắc hạn), `src/modules/receipt/index.ts` (biên nhận, QR, phiếu công nợ đại lý), `src/modules/dispatch/*` (route 12–16), `src/modules/feedback/*` (`/api/feedback/my-orders` và mã đơn gắn phiếu), `src/modules/thongbao/*`, `src/modules/bangtin/*`, `src/index.ts` (`baoThayDoi`)
+
+**Giao diện:**
+- Dùng `v_ord_order_trash` trong SQL của module có cạnh tới `orders`, hoặc `locDonConSong` / `donTrongThungRac` từ `orders/index.ts`. Không thêm view mới.
+- Sổ công nợ và các hàng chờ của sổ: giữ dòng, thay tên bằng «Đơn đã xoá»; ghế Đối tác không nhận mã đơn lẫn `id` đơn (ADR-0165 Đ3).
+- Biên nhận, QR, phiếu công nợ đại lý của đơn đã xoá → 410.
+
+- [ ] **Bước 1:** chạy bài quét, chọn các route của nhóm này còn trong `CHUA_LOC_DON` — đó là bài đỏ. Thêm bài riêng: Cron nhắc hạn Trả sau không ghi tin cho đơn đã xoá; «Bảng tin» không phát sự kiện của đơn đã xoá.
+- [ ] **Bước 2:** lọc từng route; bỏ khỏi `CHUA_LOC_DON`.
+- [ ] **Bước 3:** chạy `node --test src/thung-rac-quet-duong-doc.test.ts` và bài sẵn có của `billing`, `receipt`, `dispatch`, `feedback`, `thongbao` → PASS. Thêm bài cho tiêu chí 1–7 của ADR-0165 với đơn có tiền do Toàn quyền xoá: số dòng mọi bảng `bil_*` và số dư `v_bil_party_balance` giống hệt trước và sau khi xoá; Kế toán nộp, quyết toán, đảo được dòng của đơn đó; «Doanh thu của tôi» giảm đúng giá trị đơn; ghế Đối tác thấy «Đơn đã xoá» mà không nhận mã đơn; đơn huỷ còn giữ cọc vẫn hiện ở Sổ cọc.
+- [ ] **Bước 4: Lưu** — «Lọc đơn đã xoá ở tiền, biên nhận, phụ trách, hỗ trợ, thông báo».
+
+---
+
+### Task 6: Lọc ở vận chuyển, vé, ảnh bàn giao
+
+**Tệp:** `src/modules/van-chuyen/*` (route 34–44: lịch, chi tiết chuyến, cứu hộ, xe nhận, màn Tài xế, nhắc gọi khách, đề nghị), `src/modules/ve-dien-tu/*` (route 29–33, trang công khai `GET /ve/:token` và ảnh vé khách, `POST /api/ve/quet`), `src/modules/anh-ban-giao/*` (route 26–28)
+
+**Giao diện:**
+- Chuyến **đã kết thúc**: giữ số khách và chi phí; tên, SĐT hành khách của đơn đã xoá thay bằng «Đơn đã xoá» (ADR-0164 Đ3). Chuyến chưa kết thúc không thể có khách của đơn đã xoá (điều kiện xoá ở Task 3).
+- `GET /ve/:token`, `GET /api/ve-khach/:token/anh/:slot` của đơn đã xoá → trang 410 có `CAU_DA_XOA`, không tên khách, không tên dịch vụ.
+- `POST /api/ve/quet` vé của đơn đã xoá → 410, không trả mã đơn.
+
+- [ ] **Bước 1:** bài đỏ = các route nhóm này còn trong `CHUA_LOC_DON`, cộng bài Trọng tâm soát 3 (trang vé công khai 410, thân không chứa tên khách, mã 410 chứ không 500).
+- [ ] **Bước 2:** lọc; bỏ khỏi `CHUA_LOC_DON`; thêm `test("CHUA_LOC_DON rỗng")`.
+- [ ] **Bước 3:** chạy bài quét và bài sẵn có của `van-chuyen`, `ve-dien-tu`, `anh-ban-giao` → PASS.
+- [ ] **Bước 4: Lưu** — «Lọc đơn đã xoá ở vận chuyển, vé, ảnh bàn giao; danh sách chưa lọc của đơn rỗng».
+
+---
+
+### Task 7: Giao diện — nút «Xoá», trang «Thùng rác», «Khôi phục»
+
+**Tệp:**
+- Tạo: `web/hop-ly-do.ts` (`hopCoLyDo({ tieuDe, hauQua: string[], nhanNguyHiem, nhanLyDo, gui: (lyDo) => Promise<string | null> }): void` — rút từ `hopHuyCoLyDo` ở `web/ve-kho-huy.ts`, nơi đó gọi lại hàm mới; id ô sinh theo `nhanLyDo`)
+- Tạo: `web/thung-rac.ts`, `public/thung-rac.html`; sửa `package.json` (`build:web`), `scripts/giao-dien/do-khung-ci.mjs` (thêm `{ khoa: "thung-rac", trang: "/thung-rac", bo: "SUPER_ADMIN" }`) **và** `scripts/giao-dien/thoi-gian-khung.json` (số giây ước của màn mới, đo như «cai-dat-lap-don»; thiếu số giây thì một mảnh đo trên GitHub dồn màn và treo), `src/shared/sw-policy.ts` (`PAGES`, `PRECACHE`), `src/shared/muc-giao-dien.ts` (`thungRac: { duong: "/thung-rac", hien: ve("data.restore"), moTrang: ve("data.restore") }`, thanh bên nhóm `TL_HT`), `src/shared/muc-giao-dien-goi.ts`, `src/shared/so-do-trang.ts`
+- Sửa: `web/order.ts` (nút «Xoá» hiện khi `quyenXoaDon` cho phép — đơn có tiền thì nút vẫn hiện cho người có mã nhưng hộp báo «chỉ Toàn quyền xoá»; dải «Đơn này đang ở Thùng rác» + nút «Khôi phục» cho Toàn quyền; nhận 410 → `trangThaiToanTrang` loại mới `"da-xoa"` ở `web/trang-thai-he-thong.ts`)
+- Sửa: `src/shared/bang-tham-chieu-khai-niem.ts`, `src/shared/bang-tham-chieu-viec.ts` (sáu tên «đã chốt»; dòng nút «Xoá», «Khôi phục» với `noiDat`; chữ hộp xác nhận «chờ chọn»), rồi `npm run tham-chieu`
+- Bài: `src/thung-rac-giao-dien.test.ts` (mục menu chỉ hiện cho ô `data.restore`; trang có trong `PAGES` và `build:web`), các bài menu theo «Ghi chú Task 1»
+
+**Nội dung trang «Thùng rác»:** bảng đơn đã xoá (mã, tên hiển thị, ai xoá, lúc nào, lý do, nút «Khôi phục» mở `hopCoLyDo`); khối «Người giữ Quyền xoá» đọc `GET /api/staff`, lọc theo `DATA_TRASH`, mỗi dòng có liên kết mở màn sửa tài khoản có sẵn (không lệnh ghi mới). Hộp xác nhận nút «Xoá» nói hai điều: Toàn quyền khôi phục được; đường dẫn biên nhận, vé, mã QR đã gửi khách sẽ hết hiệu lực.
+
+- [ ] **Bước 1: Viết bài đỏ** `src/thung-rac-giao-dien.test.ts` + chạy → FAIL.
+- [ ] **Bước 2: Làm** theo `web/CLAUDE.md` (dựng bằng `h()`, không `innerHTML`, giá trị CSS qua token, ô gõ 16px).
+- [ ] **Bước 3: Chạy** `npm run build:web` rồi `node --test src/thung-rac-giao-dien.test.ts src/bang-tham-chieu.test.ts src/goi-trang-nhe.test.ts src/shared/sw-policy.test.ts src/menu-thiet-lap-nhieu-tang.test.ts src/muc-giao-dien-menu-moi.test.ts src/giao-dien-hoi-bang-quyen.test.ts` → PASS (trần gói đỏ → dừng, chờ chủ).
+- [ ] **Bước 4: Viết kịch bản Chrome** `docs/evidence/2026-12-01-thung-rac/kich-ban/thung-rac-smoke.mjs` (theo khuôn `docs/KICH-BAN-CHROME.md`): Quản trị được cấp mã xoá một đơn nháp → đơn biến khỏi «Đơn hàng»; Toàn quyền mở «Thùng rác» → thấy đơn, khôi phục → đơn hiện lại. Trang của tài khoản nào thì mở SAU CÙNG (chung kho cookie).
+- [ ] **Bước 5: Lưu** — «Giao diện Xoá, Thùng rác, Khôi phục cho đơn (ADR-0238 Đ6, Tên gọi)».
+
+---
+
+### Task 8: Hàng rào, bất biến, tài liệu, kiểm toàn bộ
+
+**Tệp:** `scripts/audit-checks.mjs` + `src/audit-invariants.test.ts` (`R-ORD-XOA-1`: đơn trong thùng rác còn hành khách trên chuyến chưa kết thúc; `R-ORD-XOA-2`: còn vé đã cấp chưa đóng; `R-ORD-XOA-3`: một đơn có hơn một dòng thùng rác mở); `docs/SO-HANG-RAO.md`; `docs/kernel-18.md` (cột chi tiết dòng 4, 5, 12); `docs/SYSTEM-DESIGN.md` (§6 luồng, §7 route, §8 quyền); `docs/CHANGE-GUIDE.md` (công thức mới: «đưa một loại bản ghi vào Thùng rác» — bảng trash riêng, trigger, bài quét, `CHUA_LOC_*`); `docs/adr/README.md` (dòng 0164, 0165, 0166 trỏ sang 0238 — tệp luật, sửa bằng công cụ sửa tệp, gom một lần ghi); `docs/superpowers/plans/2026-12-01-xoa-du-lieu-thi-cong-nhat-ky.md` (sổ ruling, nợ)
+
+- [ ] **Bước 1: Viết ba luật bất biến**, mỗi luật một ca xanh và một ca đỏ trong `audit-invariants.test.ts`.
+- [ ] **Bước 2: Quan sát chặn thật** (P16) cho bốn hàng rào và ghi ngày vào `docs/SO-HANG-RAO.md`: (a) gỡ một trigger `_khong_ghi_don_da_xoa` → `migrations-thung-rac-don.test.ts` đỏ → hoàn nguyên; (b) bỏ lọc một route → bài quét đỏ → hoàn nguyên; (c) gỡ lời gọi `quyenXoaDon` khỏi route xoá → `route-write-guard.test.ts` đỏ → hoàn nguyên; (d) cho Quản trị cấp `DATA_TRASH` → `roles.test.ts` đỏ → hoàn nguyên.
+- [ ] **Bước 3: Chạy một lần** `npm run typecheck`, `npm test`, `npm run test:e2e` (tắt mọi `wrangler dev` mồ côi trước), kịch bản Chrome ở Task 7 và các dòng của `docs/KICH-BAN-CHROME.md` cho `web/role-picker.ts`, `web/staff.ts`, `web/order.ts`. Ghi số liệu vào sổ nhật ký thi công.
+- [ ] **Bước 4: Gọi người kiểm độc lập chỉ đọc** (`nguoi-kiem-doc-lap`) và người đánh giá giao diện (`nguoi-danh-gia-giao-dien`, ảnh khổ 390 và 1280) — người thi công không tự nghiệm thu (N8). Sửa phát hiện, lưu.
+- [ ] **Bước 5: Lưu** — «Đợt 1 Phần 1: hàng rào, bất biến, tài liệu (ADR-0238)». Trình chủ ảnh thật và báo cáo bốn mục; hỏi chủ **phát hành trước hay sau diễn tập khôi phục** (khoá `xay_tren_cho_phep_adr_0238` ghi «chưa nói»).
+
+---
+
+## Phần 2, Phần 3 — kế hoạch riêng, lập sau khi Phần 1 nhập bản chính
+
+Mỗi phần dùng lại khung của Phần 1 (`quyen-xoa.ts`, `thung-rac.ts`, `hopCoLyDo`, trang «Thùng rác», bài quét với danh sách `CHUA_LOC_*` riêng). Kiểm kê lại đường đọc lúc lập kế hoạch, vì mã đổi từng ngày. Bẫy đã thấy ngày 1/12:
+
+**Phần 2 — hồ sơ và tài khoản** (~41 + ~21 route đọc; 17 view `v_pty_*`, 5 view `v_stf_*`)
+- `v_stf_staff_label` và các view `v_dsp_*` đọc thẳng `pty_party`: tên hồ sơ đã xoá vẫn lộ qua nhãn tài khoản nếu không xử lý.
+- Bảng `staff` không có trigger, và `src/migrations-n1.test.ts` cấm trigger tên `staff_%` / `stf_%`: đặt tên trigger khác.
+- **Chưa có** hàm «Toàn quyền cuối cùng» (chỉ có «quản trị viên cuối cùng», tính theo `ADMIN`); phải dựng.
+- Xoá tài khoản = ngưng (đường `staff_suspended` có sẵn: đóng phiên, thu hồi máy tin) + dòng thùng rác; đăng nhập (7 route công khai và `currentStaff`) phải từ chối.
+- Hồ sơ công ty chủ: chặn có sẵn qua `v_pty_owner_company`; phiếu xoá dữ liệu cá nhân (HC 5.24) vẫn phải tới được hồ sơ đã xoá.
+- Tra trùng (`/api/parties/lookup`, `/duplicates`, gợi ý của phiếu đăng ký) không thấy hồ sơ đã xoá → có thể tạo trùng (ADR-0164 «Hệ quả»).
+
+**Phần 3 — cấu hình** (~24 route dịch vụ, ~22 route loại / cấp / mức)
+- Dịch vụ là `catalog_item` (không phải `ctl_*`); `catalog_override` **bị xoá cứng** mỗi lần lưu (`saveOverride`) — không đặt dấu xoá ở đó; bảng thùng rác mới đặt trong tệp nửa nghiêm của `catalog`. Đồng bộ Sheet luôn đặt `in_sheet = 1` cho dòng còn trên Sheet → dấu xoá phải tách khỏi `in_sheet` (ADR-0238 Đ7). `getEffectiveServices` là điểm nghẽn của 12 route chỉ mang tên dịch vụ.
+- Loại đối tác là `pty_role_type` (module `parties` sở hữu, `pricing` chỉ gọi hàm); cấp là `prc_rate_tier` (không có view công bố); mức hoa hồng `prc_commission_rule` đã có «huỷ» (`voided_at`) — kế hoạch Phần 3 phải nói «Xoá» mức khác «huỷ» thế nào.
+- `GET /api/dang-ky/cau-hinh` (công khai) trả tên loại đối tác cho người ngoài: loại đã xoá phải biến khỏi đó.
+
+## Còn chờ chủ
+
+- **Trần gói trang Đơn hàng:** mã quyền mới, hai ô, mục menu «Thùng rác» làm gói lớn lên; bài trần đỏ thì người thi công dừng và trình số byte.
+- **Thời gian lượt kiểm GitHub:** bài tập con quyền gấp đôi và bài quét đường đọc; ước tính vượt 6 phút thì dừng và trình con số (Task 1 Bước 6, Task 4 Bước 5).
+- **Phát hành trước hay sau diễn tập khôi phục** (HC-5.19): hỏi lúc phát hành.
