@@ -154,7 +154,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
     const nutTu = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "px-tu-choi" }, "Từ chối") as HTMLButtonElement;
     const xacNhanTh = h("div", { class: "xm-xac-nhan", id: "px-xac-nhan-thuc-hien", hidden: true },
       h("p", null, "Thực hiện xoá? Việc này không hoàn tác được."),
-      h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "px-xac-nhan-thuc-hien-nut", onclick: () => void xongLenh(async () => {
+      h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", id: "px-xac-nhan-thuc-hien-nut", onclick: () => void xongLenh(async () => {
         const r = await api<Api.PhieuXoaThucHienResponse>(`/api/parties/phieu-xoa/${d.id}/thuc-hien`, { method: "POST", body: { xacNhan: true } });
         const them = [r.conChoXoaKho > 0 ? `Còn ${r.conChoXoaKho} ảnh chờ xoá khỏi kho.` : null, r.chuaChepNgoai ? "Chưa chép bản lưu ngoài." : null].filter(Boolean);
         return `Đã thực hiện xoá.${them.length ? ` ${them.join(" ")} Bấm “Chạy lại” ở tab Đã xử lý.` : ""}`;
@@ -200,7 +200,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
     if (n === 0) return;
     replaceChildren(xacNhanAnh,
       h("p", null, `Xoá ${n} ảnh? Việc này không hoàn tác được.`),
-      h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "px-anh-xac-nhan-nut", onclick: async () => {
+      h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", id: "px-anh-xac-nhan-nut", onclick: async () => {
         hienLoi(null);
         try {
           const r = await api<Api.AnhCanXoaXoaResponse>("/api/parties/anh-can-xoa/xoa", { method: "POST", body: { ids: [...chonAnh] } });

@@ -1820,7 +1820,7 @@ body.login-page main.login { display: flex; flex-direction: column; flex: 1; min
 .login-actions .login-passkey-btn:hover { background: var(--c-soft-hover); }
 .login-passkey-btn svg { flex: none; }
 .login-hint { margin: 0; text-align: center; }
-.login-invite { width: 100%; margin: var(--s5) 0 0; border: 1px solid var(--c-border); }
+.login-invite { width: 100%; margin: var(--s5) 0 0; border: 1px solid var(--c-border); display: flex; flex-direction: column; gap: var(--s2); padding-bottom: var(--s3); } /* xếp dọc + khoảng cách: trước 1/12 lời mời hưởng nhầm luật .dn-the cũ của trang Đề nghị (đã gỡ, G4) — giữ đúng hình */
 .login-invite .nut { flex: 1 1 0; margin-top: var(--s3); } /* gỡ lớp cũ G4: «Bật» / «Để sau» của lời mời (.nut) chia đều một hàng như .actions .btn cũ */
 @media (max-width: 640px) { .login-invite .actions > .nut:first-child { flex-grow: 1.5; } } /* «Bật» rộng hơn «Để sau» như .actions .btn-primary cũ */
 /* Đang bảo trì (bản mẫu 2a trên trang đăng nhập, chủ dự án 14/11/2026): nền xám như lớp phủ thật, thẻ bảo trì thay logo + tiêu đề (thẻ đã có cả hai), cột nở bằng thẻ; ô đăng nhập ngay dưới. */
@@ -3055,11 +3055,6 @@ body[data-khung-goc="thiet-lap"] :is(#dk-dieu-kien, #dk-hang-bang) .ds-dong > .d
 .xdc-nhac { font-size: var(--fs-label); color: var(--c-danger-text); overflow-wrap: anywhere; } /* ADR-0104 Đ2.7: nhắc Báo huỷ khách của đơn huỷ */
 .xdc-rong { padding: var(--s4); color: var(--c-text-muted); }
 /* Gói A5 (ADR-0111): màn "Đề nghị chuyển khách" (/de-nghi) — thân thẻ leo thang và các khối con có lề trong như dòng .dp-kc. */
-.dn-the > .dp-note, .dn-the > .vc-foot-2 { margin-inline: var(--s4); }
-.dn-the { display: flex; flex-direction: column; gap: var(--s2); padding-bottom: var(--s3); }
-.dn-head { flex-wrap: wrap; }
-.dn-head > .dp-ct-title { flex: 1 1 100%; }
-.dn-ds-leo { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s3); }
 
 /* ---------- Trợ lý Hỗ trợ (ADR-0066 điều 9; web/tro-ly.ts) — chỉ token ---------- */
 /* Khung nổi góc phải dưới ở MỌI khổ (1/10): không nền tối, không trượt từ đáy; kéo bằng thanh tiêu đề, đổi cỡ bằng tay nắm góc trên-trái. */
@@ -3872,6 +3867,7 @@ body[data-khung-goc] table.bang.hh-muc-cap thead th { white-space: normal; } /* 
   .nut[data-cap="chinh"]:not([disabled]):hover { background: var(--c-btn-primary-hover-bg); }
   .nut[data-cap="phu"]:not([disabled]):hover, .nut[data-cap="loi"]:not([disabled]):hover { background: var(--c-soft-hover); }
   .nut[data-tong="san-ho"]:not([disabled]):hover { background: var(--c-accent-strong); }
+  .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } /* nút đỏ đặc (cấp chính + tông đỏ) không đổi sang xanh của nút chính khi rê — gỡ lớp cũ G4 */
 }
 
 .nhan { display: block; font-size: var(--fs-label); font-weight: var(--fw-regular); color: var(--c-text); }
@@ -4550,6 +4546,8 @@ body[data-khung-goc] .bang-them { justify-self: stretch; width: 100%; min-height
 body[data-khung-goc] .nut { text-decoration: none; white-space: nowrap; }
 body[data-khung-goc] .nut[data-cap="loi"] { padding-inline: var(--s2); }
 body[data-khung-goc] .nut[data-cap="nguy-hiem"] { color: var(--c-danger-text); background: var(--c-surface); border-color: var(--c-danger); }
+body[data-khung-goc] .nut[data-cap="nguy-hiem"][data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); } /* luật nút đỏ chung (chủ duyệt 1/12/2026): nút ở bước chốt cuối nền đỏ đặc, kể cả nút có động từ cấp «nguy hiểm» (Xoá, Ngừng) */
+@media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"][data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); } }
 @media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-soft); } }
 body[data-khung-goc] .o { min-height: var(--kg-cao-o); margin: 0; padding: 0 var(--s3); font-size: var(--fs-field); border-color: var(--c-input-border); border-radius: var(--kg-bo-nho); }
 body[data-khung-goc] .o[data-loai="nhieu-dong"] { padding: var(--s3); }

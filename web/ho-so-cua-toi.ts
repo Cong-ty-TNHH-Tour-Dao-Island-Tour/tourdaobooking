@@ -80,7 +80,7 @@ function rutDongY(phienBan: number, gui: () => void): HTMLElement[] {
   const nutRut = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Rút đồng ý");
   const xacNhan = h("div", { class: "hs-xac-nhan", hidden: true },
     h("p", null, `Rút đồng ý phiên bản ${phienBan} sẽ rút luôn các phiếu đang chờ xác minh đã gửi theo phiên bản này. Bạn chắc chứ?`),
-    h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button", onclick: gui }, "Rút đồng ý"),
+    h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: gui }, "Rút đồng ý"),
     h("button", { class: "nut", "data-cap": "phu", type: "button", onclick: () => { xacNhan.hidden = true; nutRut.hidden = false; } }, "Thôi"));
   nutRut.addEventListener("click", () => { nutRut.hidden = true; xacNhan.hidden = false; });
   return [nutRut, xacNhan];
@@ -167,7 +167,7 @@ function khoiPhieu(d: Du, baoLoi: (m: string | null) => void): HTMLElement[] {
       if (p.trangThai === "CHO_XAC_MINH") {
         const nut = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Rút phiếu");
         const xacNhan = h("span", { class: "hs-xac-nhan", hidden: true },
-          h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button", onclick: async () => {
+          h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: async () => {
             try {
               await api<Api.PhieuTuKhaiRutResponse>(`/api/parties/cua-toi/phieu/${p.id}/rut`, { method: "POST" });
               tai("da-luu");
@@ -219,7 +219,7 @@ function khoiDangChinhSach(d: Du, baoLoi: (m: string | null) => void): HTMLEleme
   // Vòng sửa 2, I-1: đăng là cửa MỘT CHIỀU (bảng chỉ-thêm, hiệu lực ngay) — bấm "Đăng phiên bản mới" chỉ mở bước xác nhận trong trang; lệnh ghi ở nút "Xác nhận đăng".
   const xacNhan = h("div", { class: "hs-xac-nhan", id: "hs-dang-cs-xac-nhan", hidden: true },
     h("p", null, "Đăng là có hiệu lực ngay và không gỡ được: chính sách lưu vĩnh viễn, mọi người phải đồng ý lại và có thể bắt đầu gửi ngày sinh, địa chỉ, số giấy tờ. Chỉ đăng khi chữ đã được luật sư duyệt và đã có cách xoá dữ liệu theo yêu cầu."),
-    h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button", onclick: async () => {
+    h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: async () => {
       try {
         const hanXoa = soNgay(oHanXoa);
         const hanPhien = soNgay(oHanPhien);
@@ -294,7 +294,7 @@ function khoiXoa(d: Du, staff: Staff, baoLoi: (m: string | null) => void): HTMLE
     if (p.trangThai === "CHO_XU_LY") {
       const nutRut = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Rút yêu cầu");
       const xacNhanRut = h("span", { class: "hs-xac-nhan", hidden: true },
-        h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button", onclick: async () => {
+        h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: async () => {
           try {
             await api<Api.PhieuXoaRutResponse>(`/api/parties/cua-toi/phieu-xoa/${p.id}/rut`, { method: "POST" });
             tai("da-rut-xoa");

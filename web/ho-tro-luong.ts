@@ -336,7 +336,7 @@ export function tuChoi(t: Api.FeedbackTicketDto, lyDoDaGui: Set<string>, sau: ()
 /** Gỡ một tệp gửi nhầm (Toàn quyền): xoá hẳn khỏi kho, tin còn dòng «Tệp đã được gỡ». 409 (đã gỡ / còn đang tải lên) hiện câu máy chủ trong hộp. */
 function hopGoTep(ticketId: string, tp: Api.FeedbackTepDto, nhan: string, opener: HTMLElement, sau: () => void): void {
   mo(NHAN_GO_TEP, opener, (hop) => {
-    const nut = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-xac-nhan-go": tp.id }, NHAN_GO_TEP);
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", "data-xac-nhan-go": tp.id }, NHAN_GO_TEP);
     nut.addEventListener("click", async () => {
       const r = await chay(async () => (await api<Api.FeedbackDetailResponse>(`/api/feedback/${ticketId}/tep/${tp.id}/go`, { method: "POST" }), true), nut, hop.hienLoi);
       if (!r) return;

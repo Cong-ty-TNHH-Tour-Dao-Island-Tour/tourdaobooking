@@ -477,7 +477,7 @@ function thaoTacCanMa(o: {
   const ma = oMaSau();
   if (o.duPhong) datKieuO(ma, true);
   const loi = h("div", { class: "alert", role: "alert", hidden: true });
-  const lam = h("button", { type: "button", class: "nut", "data-cap": o.nutCap }, o.nhanNut);
+  const lam = h("button", { type: "button", class: "nut", "data-cap": "chinh", ...(o.nutCap === "nguy-hiem" ? { "data-tong": "nguy-hiem" } : {}) }, o.nhanNut); // bước chốt cuối: gỡ cách xác thực là nút đỏ đặc (luật nút đỏ chung, chủ duyệt 1/12/2026)
   lam.addEventListener("click", async () => {
     const code = ma.value.trim();
     if (!o.duPhong && code.length !== 6) return showError(loi, "Nhập đủ 6 số đang hiện trên ứng dụng xác thực.");
