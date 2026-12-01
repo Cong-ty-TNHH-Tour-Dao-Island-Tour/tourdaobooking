@@ -746,7 +746,7 @@ async function renderMfa(): Promise<void> {
     mfaEl,
     h("header", { class: "khoi-dau" }, h("h2", { id: "mfa-heading" }, "Bảo mật đăng nhập")),
     h("p", { class: "muted" }, `Bảo mật hai lớp: đăng nhập bằng PIN trên máy lạ, Nền tảng hỏi thêm mã 6 số từ ứng dụng xác thực trên điện thoại của bạn${emailDuoc ? " hoặc mã gửi qua email" : ""}. Kẻ biết PIN mà không có mã thì không vào được.`),
-    !emailDuoc && h("p", { class: "muted" }, CAU_CHI_UNG_DUNG_XAC_THUC), // máy chủ không cho Email (Quản trị / Toàn quyền / Kế toán): nói rõ để khỏi tưởng là lỗi
+    !emailDuoc && h("p", { class: "muted" }, CAU_CHI_UNG_DUNG_XAC_THUC), // máy chủ không cho Email (Quản trị / Toàn quyền / Kế toán / Quyền xoá): nói rõ để khỏi tưởng là lỗi
     trangThai,
     batBuoc,
     vung,

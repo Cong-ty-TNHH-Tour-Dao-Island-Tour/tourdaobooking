@@ -31,9 +31,9 @@ const DUONG_VAI = "/api/auth/xem-nhu-vai";
 /** Bộ quyền của tài khoản thật "giữ đúng vai X" — cùng một định nghĩa với phiên đang đóng vai (Quản lý bán hàng luôn kèm Bán hàng, ADR-0169 Đ1). */
 const boThat = (vai: PermissionCode): PermissionCode[] => quyenHieuLuc([], vai);
 
-test("danh sách vai được quét = đủ 10 mã chọn được (mọi mã trừ Toàn quyền)", () => {
+test("danh sách vai được quét = đủ 10 mã chọn được (mọi mã trừ Toàn quyền và «Quyền xoá» — ADR-0238 Đ2: không phải vai)", () => {
   assert.equal(VAI_CHON_DUOC.length, 10);
-  assert.deepEqual([...VAI_CHON_DUOC].sort(), PERMISSION_CODES.filter((p) => p !== "SUPER_ADMIN").sort());
+  assert.deepEqual([...VAI_CHON_DUOC].sort(), PERMISSION_CODES.filter((p) => p !== "SUPER_ADMIN" && p !== "DATA_TRASH").sort());
 });
 
 // ---- (a) quyết định quyền thuần ---------------------------------------------------------------------------------------------------------------

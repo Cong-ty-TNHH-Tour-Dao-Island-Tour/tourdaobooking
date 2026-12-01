@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { world, seedStaff } from "../../../tests/audit/harness.mjs";
 import { CAU_HET_TRAN_THANG } from "../../shared/tro-ly.ts";
-import { PERMISSION_CODES } from "../../shared/permissions.ts";
+import { MA_VAI, PERMISSION_CODES } from "../../shared/permissions.ts";
 import { vnToday } from "../../shared/vn-date.ts";
 
 const SALES = "11111111-1111-4111-8111-111111111111";
@@ -266,16 +266,20 @@ test("HÀNG RÀO trần tháng: tổng chi phí tháng VN chạm 5 USD → 429 c
   assert.equal(goi.length, n, "chạm trần tháng không được gọi OpenAI");
 });
 
-test("mọi mã quyền (kể cả Đối tác, Tài xế đối tác) hỏi được", async () => {
+test("mọi mã VAI (kể cả Đối tác, Tài xế đối tác) hỏi được; «Quyền xoá» đứng một mình thì không (ADR-0238 Đ2: không phải vai, tự nó không mở trợ lý)", async () => {
   const w = setup();
   openAiGia();
   let i = 0;
-  for (const p of PERMISSION_CODES) {
+  for (const p of MA_VAI) {
     const id = `aaaaaaaa-aaaa-4aaa-8aaa-${String(++i).padStart(12, "0")}`;
     seedStaff(w.sqlite, { id, phone: `09100000${String(i).padStart(2, "0")}`, name: `N${i}`, perms: [p] });
     const r = await hoi(w, id, "đổi PIN");
     assert.equal(r.status, 200, `${p}: ${r.text}`);
   }
+  // Dữ liệu không hợp lệ (luật kéo theo) — chỉ để chứng minh mã này không tự mở trợ lý dù công tắc của nó gieo BẬT.
+  const id = `aaaaaaaa-aaaa-4aaa-8aaa-${String(++i).padStart(12, "0")}`;
+  seedStaff(w.sqlite, { id, phone: `09100000${String(i).padStart(2, "0")}`, name: `N${i}`, perms: ["DATA_TRASH"] });
+  assert.equal((await hoi(w, id, "đổi PIN")).status, 403);
 });
 
 test("cài đặt: Toàn quyền xem + lưu bản mới (chỉ thêm), Quản trị / Bán hàng bị từ chối; chi phí tháng tính đúng", async () => {

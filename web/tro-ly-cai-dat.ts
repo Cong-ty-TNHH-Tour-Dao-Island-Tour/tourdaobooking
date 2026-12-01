@@ -5,7 +5,7 @@
 // Không import src/shared/tro-ly.ts (kéo cả kho tri thức vào bundle): giới hạn độ dài lấy từ tệp riêng tro-ly-gioi-han.ts; câu lỗi lời thường do máy chủ soạn.
 import { GIOI_HAN_TRO_LY as G } from "../src/shared/tro-ly-gioi-han";
 import { uocMotCauMicroUsd } from "../src/shared/tro-ly-mau";
-import { PERMISSION_CODES, PERMISSION_LABEL, can, type PermissionCode } from "../src/shared/permissions";
+import { MA_VAI, PERMISSION_CODES, PERMISSION_LABEL, can, type PermissionCode } from "../src/shared/permissions";
 import { ApiError, api, type Api } from "./api";
 import { hoiXacNhan, moBangTruot } from "./bang-truot";
 import { byId, h, replaceChildren, type Child } from "./dom";
@@ -138,7 +138,8 @@ function veTinhTrang(daLuu = false): void {
 function veAiDung(daLuu = false): void {
   const s = caiDat;
   const o = new Map<PermissionCode, HTMLInputElement>();
-  const dong = PERMISSION_CODES.map((p) => {
+  // ADR-0238 Đ2: chỉ vẽ công tắc của VAI (MA_VAI) — «Quyền xoá» không mở trợ lý (duocDungTroLy). Thân gửi vẫn đủ mọi mã (kiemVai): mã không vẽ giữ giá trị đang lưu.
+  const dong = MA_VAI.map((p) => {
     const c = h("input", { type: "checkbox", checked: s.vai[p], id: `tl-vai-${p}` });
     o.set(p, c);
     return h("label", { class: "tl-cd-bat", "data-cot": 4 }, c, PERMISSION_LABEL[p]);
@@ -156,7 +157,7 @@ function veAiDung(daLuu = false): void {
         truong("Số câu mỗi người mỗi ngày", ngay, { cot: 6 }),
       ],
       gui: async () => {
-        const vai = Object.fromEntries(PERMISSION_CODES.map((p) => [p, o.get(p)!.checked])) as Record<PermissionCode, boolean>;
+        const vai = Object.fromEntries(PERMISSION_CODES.map((p) => [p, o.get(p)?.checked ?? s.vai[p]])) as Record<PermissionCode, boolean>;
         await api<Api.TroLyCaiDatResponse>("/api/tro-ly/vai", { method: "POST", body: { vai } satisfies Api.TroLyVaiRequest });
         caiDat = await api<Api.TroLyCaiDatResponse>("/api/tro-ly/cai-dat", { method: "POST", body: { bat: caiDat.bat, tranThangUsd: caiDat.tranThangUsd, tranNgay: Number(ngay.value) } satisfies Api.TroLyCaiDatRequest });
         veTinhTrang();
@@ -165,7 +166,7 @@ function veAiDung(daLuu = false): void {
     }),
   );
   if (daLuu) bao.ok("Đã lưu.");
-  const dangBat = PERMISSION_CODES.filter((p) => s.vai[p]).map((p) => PERMISSION_LABEL[p]);
+  const dangBat = MA_VAI.filter((p) => s.vai[p]).map((p) => PERMISSION_LABEL[p]);
   datKhoi(
     "tl-ai-dung",
     "Ai được dùng",
@@ -348,7 +349,7 @@ function veBoNao(d: Api.TroLyBoNaoResponse, daLuu = false): void {
 
 /** Dựng khung mục Bộ não + ô thử MỘT lần (ADR-0073 Đ5): cấu hình ĐANG SOẠN (chưa lưu) + vai giả định; lượt thử tính vào trần tiền tháng. */
 function dungBoNao(): void {
-  const vaiThu = h("select", { id: "tl-thu-vai", class: "o" }, ...PERMISSION_CODES.map((p) => h("option", { value: p }, PERMISSION_LABEL[p])));
+  const vaiThu = h("select", { id: "tl-thu-vai", class: "o" }, ...MA_VAI.map((p) => h("option", { value: p }, PERMISSION_LABEL[p]))); // vai giả định: «Quyền xoá» không phải vai
   const cauThu = oVung({ id: "tl-thu-cau", rows: 2, maxlength: 500, placeholder: "Gõ câu hỏi để thử" });
   const nutThu = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Thử với cấu hình đang soạn");
   const ketQua = h("div", { id: "tl-thu-kq", "aria-live": "polite" });

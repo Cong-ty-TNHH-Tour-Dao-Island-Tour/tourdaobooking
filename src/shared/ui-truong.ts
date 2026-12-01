@@ -11,7 +11,7 @@
 // ADR-0195: thêm bốn màn (`dich-vu-trong-don`, `chi-tiet-don`, `danh-sach-don`, `ho-tro`) và ĐIỀU KIỆN hiển thị (`dieu_kien` của dòng chính sách; danh sách ở `ui-dieu-kien.ts`).
 // Mỗi mục khai điều kiện nào nó nhận (`dieuKien`; mặc định không nhận ⇒ chỉ dòng «không điều kiện» có tác dụng). Với một ô và một quyền: dòng CÓ điều kiện thắng khi dịch vụ thoả điều kiện đó,
 // dòng không điều kiện là mặc định cho phần còn lại; SAU ĐÓ mới cộng gộp nhiều quyền (ẩn chỉ khi MỌI quyền ẩn).
-import { PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
+import { MA_VAI, type PermissionCode } from "./permissions.ts";
 import { DIEU_KIEN, laDieuKien, type DieuKien } from "./ui-dieu-kien.ts";
 
 /**
@@ -109,7 +109,8 @@ export function laCheDoHopLe(man: string, truong: string, cheDo: string, dieuKie
   return m.loai === "nhap" && m.anDuoc && !m.boBatBuocDuoc && m.khongBatBuoc !== true; // BAT_BUOC: chỉ ô nhập tuỳ chọn mà chủ coi là phụ
 }
 
-const laQuyen = (q: string): q is PermissionCode => (PERMISSION_CODES as readonly string[]).includes(q);
+/** Nhóm quyền đặt được chính sách = mã VAI (ADR-0238 Đ2: «Quyền xoá» không phải nhóm — tính nó vào phép «ẩn khi MỌI quyền ẩn» sẽ làm người giữ mã thấy lại trường bị ẩn). */
+const laQuyen = (q: string): q is PermissionCode => (MA_VAI as readonly string[]).includes(q);
 
 /** Chế độ hiệu lực của MỘT quyền với MỘT ô khi dịch vụ thoả điều kiện `dk` (null = không xét điều kiện): dòng có điều kiện `dk` (nếu mục nhận) thắng, rồi dòng không điều kiện, rồi HIEN. */
 function cheDoCuaQuyen(dong: readonly DongChinhSach[], m: MucTruong, q: string, dk: string | null): string {

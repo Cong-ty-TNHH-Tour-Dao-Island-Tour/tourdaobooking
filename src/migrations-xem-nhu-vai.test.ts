@@ -17,7 +17,8 @@ const all = () => {
 type Col = { name: string; type: string; notnull: number; dflt_value: unknown };
 const col = (db: DatabaseSync, table: string, name: string) =>
   (db.prepare(`PRAGMA table_info(${table})`).all() as Col[]).find((c) => c.name === name);
-const ALLOWED = PERMISSION_CODES.filter((c) => c !== "SUPER_ADMIN");
+// ADR-0238 Đ2: «Quyền xoá» (DATA_TRASH) không vào «Xem như vai trò khác» — CHECK của acting_role (0145) không nhận, không dựng lại bảng aut_session.
+const ALLOWED = PERMISSION_CODES.filter((c) => c !== "SUPER_ADMIN" && c !== "DATA_TRASH");
 const NOW = "2026-11-07T01:00:00.000Z";
 const LATER = "2026-11-14T01:00:00.000Z";
 function staffId(db: DatabaseSync): string {
@@ -57,7 +58,7 @@ test("(d) CHECK của phiên: rỗng và 10 mã quyền (không SUPER_ADMIN) qua
   const s = staffId(db);
   insSession(db, "n", s, null);
   ALLOWED.forEach((code, i) => insSession(db, `ok${i}`, s, code));
-  for (const bad of ["SUPER_ADMIN", "sales", "", "XYZ"]) assert.throws(() => insSession(db, `bad-${bad}`, s, bad), /CHECK/, bad);
+  for (const bad of ["SUPER_ADMIN", "DATA_TRASH", "sales", "", "XYZ"]) assert.throws(() => insSession(db, `bad-${bad}`, s, bad), /CHECK/, bad);
 });
 
 test("(e) audit_log.acting_role nhận mã vai và rỗng", () => {

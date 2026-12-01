@@ -258,6 +258,8 @@ test("kiemTinThuCong: bắt lỗi bằng câu tiếng Việt; cắt khoảng tr�
   assert.match(sai({ noiDung: "x".repeat(2001) }), /2000/);
   assert.match(sai({ nguoiNhan: [] }), /nhóm/i);
   assert.match(sai({ nguoiNhan: ["BOSS"] }), /nhóm/i);
+  assert.match(sai({ nguoiNhan: ["DATA_TRASH"] }), /nhóm/i, "ADR-0238 Đ2: «Quyền xoá» không phải nhóm nhận");
+  assert.equal(sai({ nguoiNhan: ["SALES_MANAGER", "ACCOUNTING"] }), "");
   assert.match(sai({ quanTrong: "có" }), /quan trọng/i);
   assert.match(sai({ clientRequestId: "abc" }), /mã yêu cầu/i);
 });

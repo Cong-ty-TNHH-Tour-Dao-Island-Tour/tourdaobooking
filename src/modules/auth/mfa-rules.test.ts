@@ -22,13 +22,16 @@ test("isInternal: có ít nhất một quyền không thuộc nhóm bên ngoài"
   assert.equal(isInternal(["PARTNER", "SALES"]), true);
 });
 
-test("allowedFactors: Quản trị, Toàn quyền, Kế toán chỉ TOTP; còn lại TOTP + EMAIL (kể cả HR)", () => {
+test("allowedFactors: Quản trị, Toàn quyền, Kế toán, Quyền xoá (ADR-0238 Đ2) chỉ TOTP; còn lại TOTP + EMAIL (kể cả HR)", () => {
   for (const p of PERMISSION_CODES) {
-    const want = p === "ADMIN" || p === "SUPER_ADMIN" || p === "ACCOUNTING" ? ["TOTP"] : ["TOTP", "EMAIL"];
+    const want = p === "ADMIN" || p === "SUPER_ADMIN" || p === "ACCOUNTING" || p === "DATA_TRASH" ? ["TOTP"] : ["TOTP", "EMAIL"];
     assert.deepEqual(allowedFactors([p]), want, p);
   }
   assert.deepEqual(allowedFactors(["SALES", "ACCOUNTING"]), ["TOTP"], "một quyền nhạy cảm kéo cả tài khoản về TOTP");
   assert.deepEqual(allowedFactors(["HR"]), ["TOTP", "EMAIL"]);
+  // ADR-0238 Đ2: Quản lý bán hàng được cấp Quyền xoá chỉ dùng ứng dụng xác thực (không còn mã gửi qua email).
+  assert.deepEqual(allowedFactors(["SALES", "SALES_MANAGER"]), ["TOTP", "EMAIL"]);
+  assert.deepEqual(allowedFactors(["SALES", "SALES_MANAGER", "DATA_TRASH"]), ["TOTP"]);
 });
 
 test("daBatHaiLop (nhãn «Hai lớp: Đã bật» ở Quản lý tài khoản — Phần C Task 4): chỉ tính yếu tố mà quyền HIỆN TẠI cho dùng; dòng EMAIL lệch của vai lớn không tính", () => {

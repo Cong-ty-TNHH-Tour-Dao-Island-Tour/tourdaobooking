@@ -101,7 +101,8 @@ export function dungCauTruc(vao) {
   };
   const aiLamDuoc = (op) => {
     const co = maQuyen.filter((q) => coPhamVi(op, q) !== "none").map((q) => (PHAM_VI[phamVi(op, q)] ? `${nhanQuyen[q]} (${PHAM_VI[phamVi(op, q)]})` : nhanQuyen[q]));
-    const khong = maQuyen.filter((q) => q !== "SALES_MANAGER" && phamVi(op, q) === "none").map((q) => nhanQuyen[q]); // ADR-0169: mã này luôn kèm SALES
+    // ADR-0169: SALES_MANAGER luôn kèm SALES; ADR-0238 Đ2: DATA_TRASH («Quyền xoá») luôn kèm một vai gốc — «không làm được» của riêng hai mã này sẽ nói ngược.
+    const khong = maQuyen.filter((q) => q !== "SALES_MANAGER" && q !== "DATA_TRASH" && phamVi(op, q) === "none").map((q) => nhanQuyen[q]);
     return { co, khong };
   };
   const trangTheo = (duong) => trang.find((t) => t.duongDan === duong);
@@ -161,7 +162,8 @@ export function dungCauTruc(vao) {
 
   // ---- vai (ô chưa có máy chủ hỏi không vào cả hai danh sách)
   const opHoi = ops.filter((op) => duocHoi.has(op));
-  for (const q of maQuyen) {
+  // ADR-0238 Đ2: «Quyền xoá» không phải vai — không có đoạn «Vai trò … làm được gì» (việc nó mở hiện ở đoạn «Việc: …», mục «Ai làm được»).
+  for (const q of maQuyen.filter((x) => x !== "DATA_TRASH")) {
     const co = opHoi.filter((op) => coPhamVi(op, q) !== "none").map((op) => viecCoPhamVi(op, q));
     // I-3: vai làm được "sửa, xác nhận, huỷ đơn" không bị ghi "không làm được: huỷ đơn … theo quyền hướng dẫn viên" (dễ hiểu ngược).
     const huyDuoc = phamVi("order.modify", q) !== "none";

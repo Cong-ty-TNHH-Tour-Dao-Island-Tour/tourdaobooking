@@ -51,6 +51,7 @@ test("POST từ chối (400, không ghi): ẩn customerName / customerPhone / ti
   assert.equal((await dat(w, SUP, "tao-don", [{ truong: "khongCoTruongNay", quyen: "SALES", cheDo: "AN" }])).status, 400);
   assert.equal((await dat(w, SUP, "man-la", AN_PAX)).status, 400);
   assert.equal((await dat(w, SUP, "tao-don", [{ truong: "passengers", quyen: "KHONG_PHAI_QUYEN", cheDo: "AN" }])).status, 400);
+  assert.equal((await dat(w, SUP, "tao-don", [{ truong: "passengers", quyen: "DATA_TRASH", cheDo: "AN" }])).status, 400, "ADR-0238 Đ2: «Quyền xoá» không phải nhóm quyền");
   assert.equal((await dat(w, SUP, "tao-don", [{ truong: "passengers", quyen: "SALES", cheDo: "ANH" }])).status, 400);
   assert.equal((await dat(w, SUP, "danh-sach-tai-khoan", [{ truong: "createdAt", quyen: "ADMIN", cheDo: "BAT_BUOC" }])).status, 400);
   assert.equal((await dat(w, SUP, "tao-don", [])).status, 400, "danh sách rỗng");
@@ -114,6 +115,7 @@ test("GET tất cả: trả danh mục (màn, trường, cờ) + dòng đang hi�
   assert.ok(r.json.danhMuc.some((m: { man: string; truong: string; anDuoc: boolean }) => m.man === "tao-don" && m.truong === "passengers" && m.anDuoc === true));
   assert.ok(!r.json.danhMuc.some((m: { truong: string; anDuoc: boolean }) => m.truong === "customerName" && m.anDuoc));
   assert.ok(r.json.quyen.includes("SALES"));
+  assert.equal(r.json.quyen.includes("DATA_TRASH"), false, "ADR-0238 Đ2: màn chỉnh không có nhóm «Quyền xoá»");
   const note = r.json.danhMuc.find((m: { man: string; truong: string }) => m.man === "dich-vu-trong-don" && m.truong === "note");
   assert.deepEqual(note.dieuKien, ["DICH_VU_KHONG_DON", "DICH_VU_CO_DON"], "danh mục nói mục nào nhận điều kiện nào");
   assert.equal(note.khoaGui, "services[].note");

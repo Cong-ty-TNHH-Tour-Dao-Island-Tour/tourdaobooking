@@ -4,7 +4,7 @@
 // ADR-0073: mẫu / giá ở tro-ly-mau.ts, bộ não + lời nhắc mặc định ở tro-ly-bo-nao.ts, lọc số tiền ở tro-ly-loc-tien.ts.
 import { HUONG_DAN, viPhamChu } from "./huong-dan.ts";
 import { BAI_VIEC, loiVao, vaiDung } from "./huong-dan-bai.ts";
-import { PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "./permissions.ts";
+import { MA_VAI, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "./permissions.ts";
 import { SO_DO_TRANG, type MucBoCuc, type TrangSoDo } from "./so-do-trang.ts";
 import { DIGIT_RUN, EMAIL_TRONG_CHU, MIN_LONG_DIGIT_RUN } from "./text-guards.ts";
 import { GIOI_HAN_TRO_LY as G } from "./tro-ly-gioi-han.ts";
@@ -402,9 +402,10 @@ export function viPhamKho(kho: readonly DoanTriThuc[] = chiaKho()): string[] {
 /**
  * ADR-0069 điều 3: tài khoản dùng được trợ lý khi ÍT NHẤT một quyền của nó đang bật. Mã không có trong `vai` (không có dòng cấu hình) = TẮT (mặc định
  * từ chối). MỘT hàm cho cả hai nơi: máy chủ chặn `POST /api/tro-ly/hoi` (403) và cờ `duocDung` của `GET /api/tro-ly/khung` (giao diện ẩn nút).
+ * ADR-0238 Đ2: chỉ xét mã VAI (`MA_VAI`) — «Quyền xoá» không phải vai, tự nó không cho gì (dòng công tắc của mã đó vẫn gieo, nhưng không có tác dụng).
  */
 export function duocDungTroLy(perms: readonly PermissionCode[], vai: Partial<Record<PermissionCode, boolean>>): boolean {
-  return perms.some((p) => vai[p] === true);
+  return perms.some((p) => MA_VAI.includes(p) && vai[p] === true);
 }
 
 export const CAU_VAI_TAT = "Trợ lý đang tắt với vai trò của bạn. Xem trang Hướng dẫn hoặc hỏi Quản trị.";

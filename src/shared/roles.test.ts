@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EXTERNAL_PERMISSIONS, PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
 import {
-  CAU_DUONG_CU_QUYEN_NGOAI, ROLES, ROLE_CODES, SUPER_ADMIN_GRANTED, TIEN_CHI_TOAN_QUYEN_MESSAGE, canManageAccount, chamTaiKhoanTienDuoc, chanTatHaiLop, datLaiPinDuoc, tatHaiLopDuoc, defaultPermissions, effectivePermissions, groupOf, highPermissionProblem, isRoleCode, laiNoiBoBenNgoaiProblem, parseRoleAssignment,
+  CAU_DUONG_CU_QUYEN_NGOAI, CAU_QUYEN_XOA_CHI_TOAN_QUYEN, CAU_QUYEN_XOA_THIEU_GOC, GOC_CUA_QUYEN_XOA, QUAN_TRI_GRANTED, TOAN_QUYEN_GRANTED, quyenXoaThieuGocProblem, ROLES, ROLE_CODES, SUPER_ADMIN_GRANTED, TIEN_CHI_TOAN_QUYEN_MESSAGE, canManageAccount, chamTaiKhoanTienDuoc, chanTatHaiLop, datLaiPinDuoc, tatHaiLopDuoc, defaultPermissions, effectivePermissions, groupOf, highPermissionProblem, isRoleCode, laiNoiBoBenNgoaiProblem, parseRoleAssignment,
   permissionsLabel, quyenNgoaiDuongCuProblem, roleAssignmentProblem, rolesLabel, rolesLabelTheo, taiKhoanLaiProblem, tuDoiQuyenCuaMinh, vaiTaiXeDoiTacXungDot, type RoleAssignment, type RoleCode,
 } from "./roles.ts";
 
@@ -411,4 +411,107 @@ test("ADR-0074 đ5 (Task 6, vòng sửa 1 — M1b): chanTatHaiLop theo đúng th
   assert.equal(chanTatHaiLop(TQ, QT2, noiHet), null);
   assert.equal(tatHaiLopDuoc(QT, BH), true);
   assert.equal(tatHaiLopDuoc(QT, QT2), false);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// ADR-0238 Đ2, tiêu chí 2, 3: mã quyền «Quyền xoá» (DATA_TRASH) — chỉ Toàn quyền cấp hoặc gỡ, ở mọi đường đổi quyền; luật kéo theo: người giữ mã phải giữ ít nhất một
+// trong Quản trị, Kế toán, Quản lý bán hàng. Câu nguyên văn ADR-0238 (chữ «Toàn quyền» chờ chủ — C4).
+// ---------------------------------------------------------------------------------------------------------------------
+const XOA_CHI_TQ = { forbidden: true, message: CAU_QUYEN_XOA_CHI_TOAN_QUYEN };
+const XOA_THIEU_GOC = { forbidden: false, message: CAU_QUYEN_XOA_THIEU_GOC };
+
+test("ADR-0238 Đ2: hai câu nguyên văn; danh sách chỉ-Toàn-quyền-cấp là danh sách RIÊNG (không vào SUPER_ADMIN_GRANTED, không vào QUAN_TRI_GRANTED); gốc của luật kéo theo", () => {
+  assert.equal(CAU_QUYEN_XOA_CHI_TOAN_QUYEN, "Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá.");
+  assert.equal(CAU_QUYEN_XOA_THIEU_GOC, "Quyền xoá chỉ cấp cho người có quyền Quản trị, Kế toán hoặc Quản lý bán hàng. Nhờ Toàn quyền gỡ Quyền xoá trước khi bỏ các quyền đó.");
+  assert.deepEqual([...TOAN_QUYEN_GRANTED], ["DATA_TRASH"]);
+  assert.deepEqual([...GOC_CUA_QUYEN_XOA], ["ADMIN", "ACCOUNTING", "SALES_MANAGER"]);
+  assert.equal(SUPER_ADMIN_GRANTED.includes("DATA_TRASH"), false, "canManageAccount đọc SUPER_ADMIN_GRANTED: Quản trị sẽ mất quyền quản lý người giữ mã");
+  assert.equal(QUAN_TRI_GRANTED.includes("DATA_TRASH"), false);
+});
+
+test("ADR-0238 Đ2 (luật kéo theo): quyenXoaThieuGocProblem — giữ mã mà thiếu cả ba gốc → 400; có một gốc hoặc không giữ mã → null", () => {
+  assert.equal(quyenXoaThieuGocProblem([]), null);
+  assert.equal(quyenXoaThieuGocProblem(["SALES"]), null);
+  for (const thieu of [["DATA_TRASH"], ["SALES", "DATA_TRASH"], ["HR", "DATA_TRASH"], ["FIELD", "INTERN", "DATA_TRASH"], ["SUPER_ADMIN", "DATA_TRASH"]] as PermissionCode[][]) {
+    assert.deepEqual(quyenXoaThieuGocProblem(thieu), XOA_THIEU_GOC, thieu.join("+"));
+  }
+  for (const goc of ["ADMIN", "ACCOUNTING", "SALES_MANAGER"] as PermissionCode[]) assert.equal(quyenXoaThieuGocProblem(["SALES", goc, "DATA_TRASH"]), null, goc);
+});
+
+test("ADR-0238 Đ2 (nhánh Quản trị của roleAssignmentProblem): cộng tay Quyền xoá → 403; dòng «ngủ» (quyền hiệu lực không đổi, vai sinh Quản trị) vẫn 403; gỡ (bỏ dòng cộng hoặc thêm dòng bớt) → 403", () => {
+  const qt = { actorIsSuper: false, actorLaQuanTri: true };
+  const them = roleAssignmentProblem({
+    ...qt, currentRoles: ["SALES_MANAGER"], currentPermissions: ["SALES", "SALES_MANAGER"], currentAdjustments: { adds: [], removes: [] },
+    next: assignment(["SALES_MANAGER"], { adds: ["DATA_TRASH"], reason: "cấp quyền xoá" }),
+  });
+  assert.deepEqual(them, XOA_CHI_TQ);
+  // «Ngủ»: tài khoản đã giữ DATA_TRASH (dòng quyền mở từ trước), vai Điều hành chung sinh Quản trị ⇒ quyền hiệu lực trước = sau (highPermissionProblem không bắt), luật kéo theo
+  // cho qua (có ADMIN) — chỉ phép so dòng chỉnh tay mới bắt.
+  const ngu = roleAssignmentProblem({
+    ...qt, currentRoles: ["OPERATIONS_MANAGER"], currentPermissions: ["ADMIN", "DATA_TRASH"], currentAdjustments: { adds: [], removes: [] },
+    next: assignment(["OPERATIONS_MANAGER"], { adds: ["DATA_TRASH"], reason: "ngủ" }),
+  });
+  assert.deepEqual(effectivePermissions(["OPERATIONS_MANAGER"], { adds: ["DATA_TRASH"], removes: [] }).permissions, ["ADMIN", "DATA_TRASH"], "chống bài rỗng: quyền hiệu lực không đổi");
+  assert.deepEqual(ngu, XOA_CHI_TQ);
+  const dangGiu = { currentRoles: ["SALES_MANAGER"] as RoleCode[], currentPermissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"] as PermissionCode[], currentAdjustments: { adds: ["DATA_TRASH"] as PermissionCode[], removes: [] } };
+  assert.deepEqual(roleAssignmentProblem({ ...qt, ...dangGiu, next: assignment(["SALES_MANAGER"]) }), XOA_CHI_TQ, "bỏ dòng cộng tay");
+  assert.deepEqual(roleAssignmentProblem({ ...qt, ...dangGiu, next: assignment(["SALES_MANAGER"], { removes: ["DATA_TRASH"], reason: "gỡ" }) }), XOA_CHI_TQ, "dòng bớt tay");
+  // Giữ NGUYÊN dòng đã có (giao diện tự điền lại) vẫn được: Quản trị đổi tên, đổi vai khác mà không chạm mã.
+  assert.equal(roleAssignmentProblem({ ...qt, ...dangGiu, next: assignment(["SALES_MANAGER"], { adds: ["DATA_TRASH"], reason: "giữ" }) }), null);
+});
+
+test("ADR-0238 Đ2 (nhánh còn lại — Nhân sự): cộng hoặc bớt tay Quyền xoá → 403 cùng câu", () => {
+  const ns = { actorIsSuper: false, actorLaQuanTri: false };
+  assert.deepEqual(roleAssignmentProblem({
+    ...ns, currentRoles: ["SALES_STAFF"], currentPermissions: ["SALES"], currentAdjustments: { adds: [], removes: [] },
+    next: assignment(["SALES_STAFF"], { adds: ["DATA_TRASH"], reason: "cấp" }),
+  }), XOA_CHI_TQ);
+  assert.deepEqual(roleAssignmentProblem({
+    ...ns, currentRoles: ["SALES_MANAGER"], currentPermissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"], currentAdjustments: { adds: ["DATA_TRASH"], removes: [] },
+    next: assignment(["SALES_MANAGER"]),
+  }), XOA_CHI_TQ);
+  assert.deepEqual(roleAssignmentProblem({
+    ...ns, currentRoles: [], currentPermissions: [], currentAdjustments: { adds: [], removes: [] },
+    next: assignment(["SALES_STAFF"], { adds: ["DATA_TRASH"], reason: "tạo mới" }),
+  }), XOA_CHI_TQ, "tạo tài khoản mang mã (POST /api/staff đường vai)");
+  // 403 (thẩm quyền) đứng TRƯỚC 400 (đầu vào): tài khoản bên ngoài mà Quản trị / Nhân sự cộng tay Quyền xoá vẫn nhận câu «chỉ Toàn quyền», không phải câu LC-1.
+  for (const actorLaQuanTri of [true, false]) {
+    assert.deepEqual(roleAssignmentProblem({
+      actorIsSuper: false, actorLaQuanTri, currentRoles: ["TRAVEL_AGENCY"], currentPermissions: ["PARTNER"], currentAdjustments: { adds: [], removes: [] },
+      next: assignment(["TRAVEL_AGENCY"], { adds: ["DATA_TRASH"], reason: "thử" }),
+    }), XOA_CHI_TQ, `bên ngoài, Quản trị = ${actorLaQuanTri}`);
+  }
+});
+
+test("ADR-0238 Đ2 (highPermissionProblem — mọi đường đổi quyền): Quản trị và Nhân sự cấp hoặc gỡ Quyền xoá → 403; Toàn quyền → null", () => {
+  assert.deepEqual(highPermissionProblem(false, ["SALES"], ["SALES", "DATA_TRASH"], true), XOA_CHI_TQ);
+  assert.deepEqual(highPermissionProblem(false, ["SALES", "SALES_MANAGER", "DATA_TRASH"], ["SALES", "SALES_MANAGER"], true), XOA_CHI_TQ, "Quản trị gỡ");
+  assert.deepEqual(highPermissionProblem(false, ["SALES"], ["SALES", "DATA_TRASH"]), XOA_CHI_TQ, "Nhân sự cấp");
+  assert.deepEqual(highPermissionProblem(false, [], ["SALES", "DATA_TRASH"]), XOA_CHI_TQ, "tạo tài khoản mang mã (đường cũ)");
+  assert.equal(highPermissionProblem(true, ["SALES"], ["SALES", "DATA_TRASH"]), null);
+  assert.equal(highPermissionProblem(false, ["SALES", "DATA_TRASH"], ["SALES", "SALES_MANAGER", "DATA_TRASH"], true), null, "không chạm mã thì luật cũ");
+});
+
+test("ADR-0238 Đ2, tiêu chí 2–3: Toàn quyền cấp cho tài khoản thiếu gốc → 400; có gốc → được; đổi vai làm mất gốc khi còn mã → 400 (từ chối, KHÔNG gỡ ngầm)", () => {
+  const tq = { actorIsSuper: true };
+  const capCho = (roles: RoleCode[], perms: PermissionCode[]) => roleAssignmentProblem({
+    ...tq, currentRoles: roles, currentPermissions: perms, currentAdjustments: { adds: [], removes: [] }, next: assignment(roles, { adds: ["DATA_TRASH"], reason: "cấp" }),
+  });
+  assert.deepEqual(capCho(["SALES_STAFF"], ["SALES"]), XOA_THIEU_GOC);
+  assert.deepEqual(capCho(["HR_STAFF"], ["HR"]), XOA_THIEU_GOC);
+  assert.equal(capCho(["ACCOUNTANT"], ["ACCOUNTING"]), null);
+  assert.equal(capCho(["SALES_MANAGER"], ["SALES", "SALES_MANAGER"]), null);
+  assert.equal(capCho(["DIRECTOR"], ["ADMIN"]), null);
+  // Đối tác: luật nhóm bên ngoài (LC-1, cộng tay quyền nội bộ) chặn trước — vẫn 400, không gán được.
+  assert.equal(capCho(["TRAVEL_AGENCY"], ["PARTNER"])?.forbidden, false);
+  const matGoc = { currentRoles: ["SALES_MANAGER"] as RoleCode[], currentPermissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"] as PermissionCode[], currentAdjustments: { adds: ["DATA_TRASH"] as PermissionCode[], removes: [] } };
+  const haVai = assignment(["SALES_STAFF"], { adds: ["DATA_TRASH"], reason: "giữ dòng cũ" });
+  assert.deepEqual(roleAssignmentProblem({ actorIsSuper: false, actorLaQuanTri: true, ...matGoc, next: haVai }), XOA_THIEU_GOC, "Quản trị hạ vai");
+  assert.deepEqual(roleAssignmentProblem({ actorIsSuper: true, ...matGoc, next: haVai }), XOA_THIEU_GOC, "Toàn quyền cũng phải gỡ mã trước");
+  assert.equal(roleAssignmentProblem({ actorIsSuper: true, ...matGoc, next: assignment(["SALES_STAFF"]) }), null, "Toàn quyền hạ vai và gỡ mã cùng lần: được");
+});
+
+test("ADR-0238 Đ2 (bài canh): Quản trị vẫn quản lý được tài khoản giữ Quyền xoá (canManageAccount đọc SUPER_ADMIN_GRANTED, mã không ở đó)", () => {
+  assert.equal(canManageAccount(["ADMIN"], ["SALES", "SALES_MANAGER", "DATA_TRASH"]), true);
+  assert.equal(canManageAccount(["HR"], ["SALES", "SALES_MANAGER", "DATA_TRASH"]), true);
 });

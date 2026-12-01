@@ -6,7 +6,7 @@
 // phần bài trong cùng khối (cửa sổ từ 900). Đợt E chỉ đổi bố cục: chữ bài, lời gọi máy chủ, ô tìm và lối gửi yêu cầu giữ nguyên.
 import { baiBatDau, danhSach, khucTo, moiBai, tachTuTim, timBai, trongDanhSach, vuaDoi, type BaiHien, type DanhSachHuongDan, type KetQuaBai, type NhomViec, type PhanVai } from "../src/shared/huong-dan-bai";
 import type { DoanChu, Khoi } from "../src/shared/huong-dan";
-import { can, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "../src/shared/permissions";
+import { can, MA_VAI, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "../src/shared/permissions";
 import { KHOA_GOI_Y_GUI, NHAN_TAB, NHAN_THE_HUONG_DAN, tabHoTro, type TabHoTro } from "../src/shared/ve-ho-tro-hien-thi";
 import { api, type Api, type Staff } from "./api";
 import { byId, h, replaceChildren, type Child } from "./dom";
@@ -171,7 +171,7 @@ function veDanhSach(staff: Staff | null, perms: readonly PermissionCode[]): void
   byId("hd-dau").hidden = false;
   const duocXemVaiKhac = staff ? can(staff, "admin.manage") : false;
   const vaiXem = duocXemVaiKhac ? (params.get("vai-tro") as PermissionCode | null) : null;
-  const dangXem = vaiXem && (PERMISSION_CODES as readonly string[]).includes(vaiXem) ? vaiXem : null;
+  const dangXem = vaiXem && (MA_VAI as readonly string[]).includes(vaiXem) ? vaiXem : null; // ADR-0238 Đ2: xem bài theo VAI
   const d = danhSach(dangXem ? [dangXem] : perms);
   const dau = d.vai[0];
   const nhanTim = dangXem ? `Tìm trong bài của ${PERMISSION_LABEL[dangXem]}` : "Tìm cách làm";
@@ -201,7 +201,7 @@ function veDanhSach(staff: Staff | null, perms: readonly PermissionCode[]): void
     h("select", { id: "hd-vai", class: "o", onchange: (e: Event) => {
       const v = (e.target as HTMLSelectElement).value;
       location.assign(v ? `/huong-dan?the=1&vai-tro=${v}` : "/huong-dan?the=1");
-    } }, h("option", { value: "" }, "Vai trò của bạn"), ...PERMISSION_CODES.map((q) => h("option", { value: q, selected: q === dangXem }, PERMISSION_LABEL[q])))) : null;
+    } }, h("option", { value: "" }, "Vai trò của bạn"), ...MA_VAI.map((q) => h("option", { value: q, selected: q === dangXem }, PERMISSION_LABEL[q])))) : null;
   chonVai?.classList.add("hd-chon-vai");
   const daiVai = dangXem ? h("div", { class: "dai", "data-tong": "bien", role: "status" },
     h("span", { class: "hd-dai-chu" }, h("strong", null, `Đang xem bài của ${PERMISSION_LABEL[dangXem]}. `), `Người ${PERMISSION_LABEL[dangXem]} thấy đúng danh sách này. Mở một bài rồi gửi đường dẫn cho người mới để kèm.`),

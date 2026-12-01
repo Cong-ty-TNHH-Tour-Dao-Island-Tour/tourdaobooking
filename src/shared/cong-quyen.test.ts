@@ -68,9 +68,10 @@ test("ADR-0019 + ADR-0033: GET /api/catalog/for-order hỏi money.view phạm vi
 // tài khoản giữ DRIVER_PARTNER không giữ quyền nào khác — trigger + lời kiểm máy chủ) nhưng hàm cổng thuần không biết luật đó nên vẫn liệt kê.
 // ADR-0071: HR (Nhân sự) không nằm trong cổng orders — bốn tổ hợp trên ghép thêm HR cũng qua NHỜ FIELD (tám tổ hợp).
 // ADR-0169: SALES_MANAGER không nằm trong cổng orders — tám tổ hợp trên ghép thêm mã này cũng qua NHỜ FIELD (mười sáu tổ hợp).
-const DOI_CO_CHU_Y_CANH_CUA_DON = new Set(["FIELD", "FIELD+DRIVER", "FIELD+DRIVER_PARTNER", "FIELD+DRIVER+DRIVER_PARTNER"].flatMap((x) => [x, `${x}+HR`]).flatMap((x) => [x, `${x}+SALES_MANAGER`]));
+// ADR-0238 Đ2: DATA_TRASH («Quyền xoá») không nằm trong cổng nào — các tổ hợp trên ghép thêm mã này cũng qua NHỜ FIELD (ba mươi hai tổ hợp).
+const DOI_CO_CHU_Y_CANH_CUA_DON = new Set(["FIELD", "FIELD+DRIVER", "FIELD+DRIVER_PARTNER", "FIELD+DRIVER+DRIVER_PARTNER"].flatMap((x) => [x, `${x}+HR`]).flatMap((x) => [x, `${x}+SALES_MANAGER`]).flatMap((x) => [x, `${x}+DATA_TRASH`]));
 
-test("ADR-0019 phần B không đổi hành vi: với mọi tổ hợp 11 mã quyền, isOffice/canAccessOrders mới = công thức cũ — trừ đúng các tổ hợp liệt kê ở ADR-0030 S23-5 (bốn tổ hợp chỉ có FIELD trong cổng cũ) và các tổ hợp qua cổng office chỉ nhờ SALES_MANAGER (ADR-0169)", () => {
+test("ADR-0019 phần B không đổi hành vi: với mọi tổ hợp 12 mã quyền, isOffice/canAccessOrders mới = công thức cũ — trừ đúng các tổ hợp liệt kê ở ADR-0030 S23-5 (bốn tổ hợp chỉ có FIELD trong cổng cũ) và các tổ hợp qua cổng office chỉ nhờ SALES_MANAGER (ADR-0169)", () => {
   const oldIsOffice = (w: { id: string; permissions: readonly PermissionCode[] }) => can(w, "order.view");
   const oldCanAccessOrders = (w: { id: string; permissions: readonly PermissionCode[] }) => oldIsOffice(w) || can(w, "order.view", { ownerId: w.id });
   const seen = new Set<string>();
@@ -89,6 +90,18 @@ test("ADR-0019 phần B không đổi hành vi: với mọi tổ hợp 11 mã qu
     assert.equal(seesAllOrders(who), can(who, "order.view"), `seesAllOrders lệch: ${who.permissions.join("+")}`);
   }
   assert.deepEqual(seen, DOI_CO_CHU_Y_CANH_CUA_DON, "mọi tổ hợp đổi có chủ đích phải thật sự được gặp (danh sách không được cũ)");
+});
+
+test("ADR-0238 Đ2: «Quyền xoá» (DATA_TRASH) không nằm trong cổng nào — tài khoản chỉ giữ mã này (dữ liệu không hợp lệ: luật kéo theo) không qua cổng nào; ghép vào tài khoản khác không đổi cổng", () => {
+  for (const gate of [ADMIN_GATE, OFFICE_GATE, ORDERS_GATE, ACCOUNTS_GATE]) assert.ok(!(gate as readonly string[]).includes("DATA_TRASH"));
+  const chiXoa = { id: "x", permissions: ["DATA_TRASH"] as PermissionCode[] };
+  for (const g of [passesAdminGate, passesAccountsGate, isOffice, canAccessOrders]) assert.equal(g(chiXoa), false, g.name);
+  for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
+    const perms = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
+    if (!perms.includes("DATA_TRASH")) continue;
+    const khong = { id: "x", permissions: perms.filter((p) => p !== "DATA_TRASH") };
+    for (const g of [passesAdminGate, passesAccountsGate, isOffice, canAccessOrders]) assert.equal(g({ id: "x", permissions: perms }), g(khong), `${g.name}: ${perms.join("+")}`);
+  }
 });
 
 test("ADR-0040 D3: Tài xế (DRIVER) không nằm trong cổng nào — tài khoản chỉ-DRIVER không qua admin/office/orders", () => {

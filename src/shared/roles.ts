@@ -78,6 +78,23 @@ export const SUPER_ADMIN_GRANTED: readonly PermissionCode[] = ["ADMIN", "SUPER_A
 /** ADR-0169 Đ3: quyền chỉ Quản trị, Toàn quyền cấp hoặc gỡ. KHÔNG gộp vào SUPER_ADMIN_GRANTED: canManageAccount đọc danh sách đó, Quản trị sẽ mất quyền quản lý các tài khoản này. */
 export const QUAN_TRI_GRANTED: readonly PermissionCode[] = ["SALES_MANAGER"];
 const QUAN_TRI_GAN_PROBLEM: RoleProblem = { forbidden: true, message: "Chỉ Quản trị hoặc Toàn quyền mới gán hoặc gỡ vai trò Quản lý bán hàng." };
+/**
+ * ADR-0238 Đ2: quyền CHỈ Toàn quyền cấp hoặc gỡ — kể cả với Quản trị (ngoại lệ thứ hai của ADR-0176, sau Toàn quyền). Danh sách RIÊNG: KHÔNG gộp vào SUPER_ADMIN_GRANTED
+ * (canManageAccount đọc danh sách đó — Quản trị sẽ mất quyền quản lý mọi tài khoản mang mã), không gộp vào QUAN_TRI_GRANTED (Quản trị gán được mã ở đó).
+ */
+export const TOAN_QUYEN_GRANTED: readonly PermissionCode[] = ["DATA_TRASH"];
+/** ADR-0238 Đ2 (luật kéo theo): người giữ «Quyền xoá» phải giữ ít nhất một trong các quyền này. Bản chép ở `R-STF-XOA-1` (scripts/audit-checks.mjs) — bài canh đối chiếu. */
+export const GOC_CUA_QUYEN_XOA: readonly PermissionCode[] = ["ADMIN", "ACCOUNTING", "SALES_MANAGER"];
+export const CAU_QUYEN_XOA_CHI_TOAN_QUYEN = "Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá.";
+export const CAU_QUYEN_XOA_THIEU_GOC = "Quyền xoá chỉ cấp cho người có quyền Quản trị, Kế toán hoặc Quản lý bán hàng. Nhờ Toàn quyền gỡ Quyền xoá trước khi bỏ các quyền đó.";
+const XOA_CHI_TOAN_QUYEN_PROBLEM: RoleProblem = { forbidden: true, message: CAU_QUYEN_XOA_CHI_TOAN_QUYEN };
+/**
+ * ADR-0238 Đ2 (luật kéo theo, tiêu chí 2–3) — MỘT hàm thuần cho MỌI đường ghi quyền (gán vai, PUT …/permissions, tạo tài khoản): tập quyền SAU lần ghi giữ «Quyền xoá» mà
+ * thiếu cả ba gốc ⇒ 400. Máy chủ TỪ CHỐI, không gỡ mã ngầm (gỡ ngầm = Quản trị gỡ được mã gián tiếp). Không có trigger: lưới dữ liệu là `R-STF-XOA-1`.
+ */
+export function quyenXoaThieuGocProblem(perms: readonly PermissionCode[]): RoleProblem | null {
+  return perms.some((p) => TOAN_QUYEN_GRANTED.includes(p)) && !perms.some((p) => GOC_CUA_QUYEN_XOA.includes(p)) ? { forbidden: false, message: CAU_QUYEN_XOA_THIEU_GOC } : null;
+}
 
 export function canManageAccount(actor: readonly PermissionCode[], target: readonly PermissionCode[]): boolean {
   if (actor.includes("SUPER_ADMIN")) return true;
@@ -232,6 +249,8 @@ export interface RoleProblem {
 /** LC-4 cho MỌI đường đổi quyền (gán vai, route cũ PUT …/permissions, tạo tài khoản): chỉ Toàn quyền cấp hoặc gỡ Quản trị/Toàn quyền/Nhân sự. */
 export function highPermissionProblem(actorIsSuper: boolean, current: readonly PermissionCode[], next: readonly PermissionCode[], actorLaQuanTri = false): RoleProblem | null {
   if (actorIsSuper) return null;
+  // ADR-0238 Đ2: «Quyền xoá» chỉ Toàn quyền cấp / gỡ — ở CẢ nhánh Quản trị (trước dòng trả sớm của ADR-0176) lẫn nhánh còn lại.
+  if (TOAN_QUYEN_GRANTED.some((p) => current.includes(p) !== next.includes(p))) return XOA_CHI_TOAN_QUYEN_PROBLEM;
   // ADR-0176: Quản trị đổi được mọi quyền trừ Toàn quyền (kể cả Quản trị, Nhân sự, quyền tiền).
   if (actorLaQuanTri) return current.includes("SUPER_ADMIN") !== next.includes("SUPER_ADMIN") ? TOAN_QUYEN_PROBLEM : null;
   const changed = SUPER_ADMIN_GRANTED.filter((p) => current.includes(p) !== next.includes(p));
@@ -256,6 +275,11 @@ export function roleAssignmentProblem(a: {
   currentAdjustments: Adjustments;
   next: RoleAssignment;
 }): RoleProblem | null {
+  // ADR-0238 Đ2: ĐỔI dòng chỉnh tay «Quyền xoá» (thêm / bớt, kể cả «ngủ» — quyền hiệu lực chưa đổi) chỉ Toàn quyền. Đứng ĐẦU hàm (403 trước mọi câu 400) và TRƯỚC chỗ tách
+  // nhánh nên áp cho CẢ HAI nhánh: Quản trị (như phép so `tayToanQuyen`) và người không giữ Quản trị (như phép so QUAN_TRI_GRANTED).
+  if (!a.actorIsSuper && TOAN_QUYEN_GRANTED.some((p) => a.next.adds.includes(p) !== a.currentAdjustments.adds.includes(p) || a.next.removes.includes(p) !== a.currentAdjustments.removes.includes(p))) {
+    return XOA_CHI_TOAN_QUYEN_PROBLEM;
+  }
   const group = groupOf(a.next.roles);
   if (group === "MIXED") return { forbidden: false, message: "Một tài khoản không giữ cùng lúc vai trò nội bộ và vai trò bên ngoài." };
   // ADR-0048 B2.2 (Q4 = (a)): vai "Tài xế đối tác" không đi cùng vai bên ngoài khác (mọi vai bên ngoài khác sinh PARTNER) — báo câu theo VAI trước khi
@@ -295,6 +319,9 @@ export function roleAssignmentProblem(a: {
     }
   }
   const next = effectivePermissions(a.next.roles, a.next).permissions;
+  // ADR-0238 Đ2 (luật kéo theo): với mọi người làm, kể cả Toàn quyền — đổi vai làm mất gốc khi còn mã ⇒ từ chối, phải nhờ Toàn quyền gỡ mã trước.
+  const thieuGoc = quyenXoaThieuGocProblem(next);
+  if (thieuGoc) return thieuGoc;
   const high = highPermissionProblem(a.actorIsSuper, a.currentPermissions, next, a.actorLaQuanTri);
   if (high) return high;
   // LC-1b, rồi ADR-0083 điều 1e (chủ dự án 2026-10-01 "chặn luôn"): vai nội bộ + cộng tay quyền bên ngoài = tài khoản lai — cùng câu với đường quyền cũ.

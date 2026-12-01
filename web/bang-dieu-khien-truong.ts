@@ -1,7 +1,7 @@
 // Khối «Hiển thị trường theo màn hình» ở trang Giao diện (ADR-0194 đợt 1; chỉ Toàn quyền — ô settings.ops, máy chủ kiểm lại ở mọi route): chọn màn → chọn nhóm quyền → mỗi trường chỉnh được
 // một ô chọn Hiện / Ẩn / Bắt buộc (chỉ những chế độ cờ của danh mục cho — `cheDoChoChon`). Xem trước tại chỗ bằng CÙNG luật thuần với máy chủ (`giaiChinhSach`) cho một người chỉ giữ nhóm quyền đang chọn.
 // Lưu = một lô cho MỘT màn (POST /api/cai-dat/giao-dien); «Khôi phục mặc định» = đặt lại cả màn (hỏi xác nhận). Không innerHTML. Tên màn / trường / chế độ ở src/shared/ui-truong.ts (tên tạm, chờ chủ chọn).
-import { PERMISSION_CODES, PERMISSION_LABEL } from "../src/shared/permissions";
+import { MA_VAI, PERMISSION_LABEL } from "../src/shared/permissions";
 import { NHAN_DIEU_KIEN, type DieuKien } from "../src/shared/ui-dieu-kien";
 import { MAN_UI, NHAN_CHE_DO, NHAN_MAN, cheDoChoChon, giaiChinhSach, mucChinhDuoc, nhanTruong, type CheDo, type DongChinhSach, type ManUi } from "../src/shared/ui-truong";
 import { ApiError, api, type Api } from "./api";
@@ -27,7 +27,7 @@ export async function dungBangDieuKhienTruong(goc: HTMLElement, baoLoi: (cau: st
     return;
   }
   let man: ManUi = MAN_UI[0];
-  let quyen: string = PERMISSION_CODES[0];
+  let quyen: string = MA_VAI[0]!; // ADR-0238 Đ2: nhóm quyền = mã vai («Quyền xoá» không có chính sách hiển thị riêng)
   const daLuu = new Map<string, string>(); // khoá → chế độ đang lưu trên máy chủ (vắng = HIEN)
   const nhap = new Map<string, string>(); // bản đang chỉnh (chỉ ô đã đổi)
   const napDaLuu = (t: Api.ChinhSachGiaoDienTatCaDto): void => {
@@ -57,7 +57,7 @@ export async function dungBangDieuKhienTruong(goc: HTMLElement, baoLoi: (cau: st
   const tieuDe = h("h2", { id: "bdk-tieu-de" }, "Hiển thị trường theo màn hình");
   const chuThich = h("p", { class: "muted" }, "Chọn một màn và một nhóm quyền, rồi chọn Hiện, Ẩn hay Bắt buộc cho từng trường. Người giữ nhiều quyền chỉ bị ẩn một trường khi mọi quyền của họ cùng ẩn trường đó. Tên, số điện thoại, dịch vụ, tiền và ngày đi không chỉnh được ở đây. Ô «Dịch vụ trong đơn» có thể chỉnh riêng cho dịch vụ không đón hoặc có đón. Ở các màn chỉ xem (Chi tiết đơn, Danh sách đơn, Danh sách tài khoản, Hỗ trợ), «Ẩn» chỉ giấu chữ trên màn hình, không phải quyền xem dữ liệu: người đó vẫn xem được ở nơi khác nếu quyền của họ cho phép. «Ghi chú của dịch vụ» là chỗ nhóm Đối tác ghi giờ đón: chỉ nên ẩn ở dòng «Dịch vụ không đón», đừng ẩn ở «Mọi dịch vụ» hay «Dịch vụ có đón».");
   const chonMan = h("select", { id: "bdk-man", "aria-label": "Màn hình" }, ...MAN_UI.map((m) => h("option", { value: m }, NHAN_MAN[m]))) as HTMLSelectElement;
-  const chonQuyen = h("select", { id: "bdk-quyen", "aria-label": "Nhóm quyền" }, ...PERMISSION_CODES.map((q) => h("option", { value: q }, PERMISSION_LABEL[q]))) as HTMLSelectElement;
+  const chonQuyen = h("select", { id: "bdk-quyen", "aria-label": "Nhóm quyền" }, ...MA_VAI.map((q) => h("option", { value: q }, PERMISSION_LABEL[q]))) as HTMLSelectElement;
   const dsTruong = h("div", { id: "bdk-truong" });
   const xemTruoc = h("p", { id: "bdk-xem-truoc", class: "muted", "aria-live": "polite" });
   const loi = h("p", { class: "alert", role: "alert", hidden: true });
@@ -67,7 +67,7 @@ export async function dungBangDieuKhienTruong(goc: HTMLElement, baoLoi: (cau: st
 
   const bangDong = (): DongChinhSach[] => {
     const ra: DongChinhSach[] = [];
-    for (const q of PERMISSION_CODES) for (const m of tatCa.danhMuc) {
+    for (const q of MA_VAI) for (const m of tatCa.danhMuc) {
       for (const dk of [null, ...(m.dieuKien ?? [])]) {
         const c = hieuLucBdk(m.man, m.truong, q, dk);
         // Dòng CÓ điều kiện chỉ vào bảng khi khác dòng không điều kiện (hoặc đã lưu / đã chỉnh) — như máy chủ: vắng dòng ⇒ theo dòng không điều kiện.

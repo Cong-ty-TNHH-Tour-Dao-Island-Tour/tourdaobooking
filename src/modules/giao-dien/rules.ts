@@ -1,6 +1,6 @@
 // Luật thuần của module giao-dien: dòng chi tiết nhật ký `giao_dien_changed` (ADR-0087 điều 6). Không D1, không import module khác.
 import { NUM } from "../../shared/giao-dien.ts";
-import { PERMISSION_CODES } from "../../shared/permissions.ts";
+import { MA_VAI } from "../../shared/permissions.ts";
 import { MAN_UI, laCheDoHopLe, laDieuKienHopLeChoMuc, timMuc, type DongChinhSach } from "../../shared/ui-truong.ts";
 
 const NHAN = new Map(NUM.map((n) => [n.khoa, n.nhan] as const));
@@ -37,7 +37,7 @@ export function kiemYeuCauChinhSach(body: unknown): { ok: true; man: string; don
     if (dkTho !== undefined && dkTho !== null && typeof dkTho !== "string") return { ok: false, message: "Có dòng thay đổi thiếu thông tin." };
     const dieuKien = typeof dkTho === "string" && dkTho !== "" ? dkTho : null;
     if (!timMuc(man, truong)) return { ok: false, message: `Trường «${truong.slice(0, 40)}» không nằm trong danh mục được chỉnh.` };
-    if (!(PERMISSION_CODES as readonly string[]).includes(quyen)) return { ok: false, message: "Nhóm quyền không hợp lệ." };
+    if (!(MA_VAI as readonly string[]).includes(quyen)) return { ok: false, message: "Nhóm quyền không hợp lệ." }; // ADR-0238 Đ2: «Quyền xoá» không phải nhóm
     if (dieuKien !== null && !laDieuKienHopLeChoMuc(man, truong, dieuKien)) return { ok: false, message: `Trường «${truong.slice(0, 40)}» không áp được điều kiện này.` };
     if (!laCheDoHopLe(man, truong, cheDo, dieuKien)) return { ok: false, message: `Trường «${truong.slice(0, 40)}» không cho chọn chế độ này.` };
     const k = `${truong}/${quyen}/${dieuKien ?? ""}`;
@@ -57,5 +57,5 @@ export const chiTietChinhSach = (man: string, dong: readonly DongGhi[]): string 
  * (vd trống = AN, «có đón» = HIEN) nên màn chỉnh phải thấy.
  */
 export const dongHopLe = (ds: readonly DongChinhSach[]): (DongChinhSach & { dieuKien: string | null })[] =>
-  ds.filter((d) => (d.cheDo !== "HIEN" || (d.dieuKien ?? null) !== null) && (PERMISSION_CODES as readonly string[]).includes(d.quyen) && laCheDoHopLe(d.man, d.truong, d.cheDo, d.dieuKien ?? null))
+  ds.filter((d) => (d.cheDo !== "HIEN" || (d.dieuKien ?? null) !== null) && (MA_VAI as readonly string[]).includes(d.quyen) && laCheDoHopLe(d.man, d.truong, d.cheDo, d.dieuKien ?? null))
     .map((d) => ({ ...d, dieuKien: d.dieuKien ?? null }));

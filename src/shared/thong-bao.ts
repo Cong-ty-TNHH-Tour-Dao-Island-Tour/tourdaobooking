@@ -1,7 +1,7 @@
 // THÔNG BÁO HỆ THỐNG (ADR-0034) — luật thuần dùng chung server ↔ web/: tin về đơn là HÌNH CHIẾU của audit_log; một hàm lọc cho cả số đỏ
 // lẫn danh sách. Không I/O. Luật quyền chỉ qua can()/hasPermission/isOffice và các hàm của bang-tin.ts — không viết tay luật mới.
 import { duocThayTinDoi, duocThayTinDon, nhanKetNoi, nhanSuKien, type TrangThaiPhuTrach } from "./bang-tin.ts";
-import { can, coQuyenTien, hasPermission, holdsPartner, isExternalPermission, isOffice, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode, type PermissionHolder } from "./permissions.ts";
+import { can, coQuyenTien, hasPermission, holdsPartner, isExternalPermission, isOffice, MA_VAI, PERMISSION_LABEL, type PermissionCode, type PermissionHolder } from "./permissions.ts";
 import type { GuiThongBaoRequest, HopThongBaoResponse, LoaiTin, NguoiNhanTin, TinDto } from "./contracts.ts";
 import { tinChuyenCho, tinGioHenCho, type ChuyenCuaChang, type DongChuyen, type NguoiNhanChuyen } from "./tin-chuyen.ts";
 import { HANH_DONG_DOI_SO_KHACH } from "./audit-actions.ts";
@@ -470,7 +470,7 @@ export function kiemTinThuCong(raw: unknown): { ok: true; value: GuiThongBaoRequ
   if (!noiDung) return { ok: false, message: "Chưa có nội dung." };
   if (noiDung.length > 2000) return { ok: false, message: "Nội dung tối đa 2000 ký tự." };
   const n = r.nguoiNhan;
-  const hopLe = n === "noi-bo" || (Array.isArray(n) && n.length > 0 && n.every((p) => (PERMISSION_CODES as readonly unknown[]).includes(p)));
+  const hopLe = n === "noi-bo" || (Array.isArray(n) && n.length > 0 && n.every((p) => (MA_VAI as readonly unknown[]).includes(p))); // nhóm nhận = vai (ADR-0238 Đ2), cùng danh sách với web/gui-thong-bao.ts
   if (!hopLe) return { ok: false, message: "Chưa chọn nhóm nhận hợp lệ. Chọn Toàn công ty hoặc tick ít nhất một nhóm." };
   if (typeof r.quanTrong !== "boolean") return { ok: false, message: "Thiếu lựa chọn tin quan trọng." };
   if (typeof r.clientRequestId !== "string" || !UUID.test(r.clientRequestId)) return { ok: false, message: "Thiếu mã yêu cầu. Tải lại trang rồi gửi lại." };

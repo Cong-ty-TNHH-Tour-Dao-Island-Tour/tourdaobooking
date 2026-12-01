@@ -11,7 +11,7 @@ import { viPhamKyThuat } from "./tro-ly-loc-ky-thuat.ts";
 import { LOI_NHAC_MAC_DINH } from "./tro-ly-bo-nao.ts";
 import { xungHo } from "./xung-ho.ts";
 import { LUONG_CHINH, O_HEP, TEN_PHAN_HE, TEN_THAO_TAC } from "./tro-ly-cau-truc-ten.ts";
-import { MATRIX, PERMISSION_CODES, PERMISSION_LABEL } from "./permissions.ts";
+import { MA_VAI, MATRIX, PERMISSION_LABEL } from "./permissions.ts";
 import { CAU_TRUC } from "./tro-ly-cau-truc.ts";
 import { SO_DO_TRANG } from "./so-do-trang.ts";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
@@ -60,12 +60,14 @@ test("Đ2 kho (d): có tổng quan phân hệ, mỗi phân hệ một đoạn (d
   assert.ok(ten.includes("Luồng chính của một đơn"));
   assert.equal(LUONG_CHINH.length, 6);
   LUONG_CHINH.forEach((b, i) => assert.ok(ten.includes(`Luồng chính, bước ${i + 1}: ${b.ten}`), b.ten));
-  for (const p of PERMISSION_CODES) {
+  for (const p of MA_VAI) {
     const d = CAU_TRUC.find((x) => x.tieuDe === `Vai trò ${PERMISSION_LABEL[p]} làm được gì`);
     assert.ok(d, p);
     assert.deepEqual(d.quyen, [p], "đoạn vai gắn nhóm vai (ưu tiên khi người hỏi có vai đó)");
   }
   assert.ok(ten.includes("Việc: xem đơn"));
+  assert.ok(!ten.includes(`Vai trò ${PERMISSION_LABEL.DATA_TRASH} làm được gì`), "ADR-0238 Đ2: «Quyền xoá» không phải vai — không có đoạn vai");
+  assert.ok(!CAU_TRUC.some((d) => new RegExp(`Không làm được: [^.\\n]*${PERMISSION_LABEL.DATA_TRASH}`).test(d.noiDung)), "không liệt kê «Quyền xoá» ở danh sách «Không làm được» (mã luôn kèm vai gốc)");
 });
 
 test("Đ2 kho (d): vai làm được / không làm được đúng MATRIX (dịch qua bảng tên, có phạm vi); ô chưa có máy chủ hỏi KHÔNG vào danh sách", () => {

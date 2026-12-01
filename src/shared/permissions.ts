@@ -2,7 +2,7 @@
 // Mặc định từ chối (Điều 8.5): thao tác lạ hoặc ô không khai = không được. Quyền app KHÔNG phải vai trò hồ sơ (ADR-0005): vai trò
 // hồ sơ (HDV, tài xế…) không bao giờ là điều kiện ở đây (R-N1-12).
 
-export const PERMISSION_CODES = ["SALES", "ACCOUNTING", "ADMIN", "FIELD", "PARTNER", "SUPER_ADMIN", "INTERN", "DRIVER", "DRIVER_PARTNER", "HR", "SALES_MANAGER"] as const;
+export const PERMISSION_CODES = ["SALES", "ACCOUNTING", "ADMIN", "FIELD", "PARTNER", "SUPER_ADMIN", "INTERN", "DRIVER", "DRIVER_PARTNER", "HR", "SALES_MANAGER", "DATA_TRASH"] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
 export const PERMISSION_LABEL: Record<PermissionCode, string> = {
@@ -17,7 +17,15 @@ export const PERMISSION_LABEL: Record<PermissionCode, string> = {
   DRIVER_PARTNER: "Tài xế đối tác", // ADR-0048 D2: tài xế của nhà xe đối tác (vai "Tài xế đối tác", mã vai DRIVER_EXTERNAL) — khác quyền DRIVER
   SALES_MANAGER: "Quản lý bán hàng", // ADR-0169 Đ1: vai cùng tên, kèm SALES; thêm công tắc kiểm vé và Ngừng bán. Đặt cuối PERMISSION_CODES, nhãn đứng đây để cạnh HR
   HR: "Nhân sự", // ADR-0071 điều 1a: vai "Hành chính nhân sự" (mã vai HR_STAFF) — tạo / xem / sửa tài khoản; không đơn, tiền, Danh bạ, danh mục
+  DATA_TRASH: "Quyền xoá", // ADR-0238 Đ2: Toàn quyền cấp riêng từng người (chỉ người giữ Quản trị, Kế toán hoặc Quản lý bán hàng) — không phải vai
 };
+
+/**
+ * ADR-0238 Đ2: các mã quyền đồng thời là VAI (nhóm quyền đặt theo vai trò): mọi mã trừ «Quyền xoá» (`DATA_TRASH` — mã cấp riêng từng người, luôn đi kèm một mã vai).
+ * Dùng ở nơi coi mỗi mã quyền là một nhóm người (gửi thông báo theo nhóm, chọn vai xem hướng dẫn, hiển thị trường theo nhóm quyền, «Xem như vai trò khác»…).
+ * Nơi cần MỌI mã (ô tick quyền, kiểm dữ liệu, bản đồ quyền) vẫn dùng `PERMISSION_CODES`.
+ */
+export const MA_VAI: readonly PermissionCode[] = PERMISSION_CODES.filter((p) => p !== "DATA_TRASH");
 
 export const isPermissionCode = (v: unknown): v is PermissionCode => typeof v === "string" && (PERMISSION_CODES as readonly string[]).includes(v);
 
@@ -45,8 +53,9 @@ export type Scope = "none" | "own" | "assigned" | "ownOrAssigned" | "any";
 type Row = Record<PermissionCode, Scope>;
 const row = (
   SALES: Scope, ACCOUNTING: Scope, ADMIN: Scope, FIELD: Scope, PARTNER: Scope, SUPER_ADMIN: Scope, INTERN: Scope, DRIVER: Scope, DRIVER_PARTNER: Scope, HR: Scope, SALES_MANAGER: Scope = "none", // ADR-0169 Đ1: cột thứ 11, mặc định `none` (từ chối) để các hàng cũ và nhánh đang làm dở không phải đổi
+  DATA_TRASH: Scope = "none", // ADR-0238 Đ2: cột thứ 12 «Quyền xoá» — mọi hàng cũ nhận `none` (kể cả hàng tuPhucVu())
 ): Row => ({
-  SALES, ACCOUNTING, ADMIN, FIELD, PARTNER, SUPER_ADMIN, INTERN, DRIVER, DRIVER_PARTNER, HR, SALES_MANAGER,
+  SALES, ACCOUNTING, ADMIN, FIELD, PARTNER, SUPER_ADMIN, INTERN, DRIVER, DRIVER_PARTNER, HR, SALES_MANAGER, DATA_TRASH,
 });
 /** Hàng "chỉ Toàn quyền": SUPER_ADMIN `any`, mọi cột khác `none`. Một hàm dùng chung (mỗi lần gọi một đối tượng MỚI) để gói giao diện gọn — giá trị y như viết
  * tay `row("none", "none", "none", "none", "none", "any", "none", "none", "none", "none")`; bài ghim từng ô ở permissions.test.ts canh. */

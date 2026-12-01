@@ -1,12 +1,15 @@
 // Luật thuần cho "Toàn quyền xem như vai khác" (ADR-0180).
 // Tệp thuần: không import module máy chủ hay giao diện.
-import { PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
+import { MA_VAI, type PermissionCode } from "./permissions.ts";
 
 /** Quá chừng này phút không hoạt động thì phiên tự thoát chế độ xem như vai khác. */
 export const HAN_XEM_NHU_VAI_PHUT = 60;
 
-/** Các mã quyền Toàn quyền được chọn để xem như: mọi mã trừ chính Toàn quyền. */
-export const VAI_CHON_DUOC: readonly PermissionCode[] = PERMISSION_CODES.filter((p) => p !== "SUPER_ADMIN");
+/**
+ * Các mã quyền Toàn quyền được chọn để xem như: mọi VAI trừ chính Toàn quyền. ADR-0238 Đ2: «Quyền xoá» (DATA_TRASH) không phải vai nên không vào — đưa vào thì phải dựng
+ * lại bảng aut_session (CHECK của acting_role, migration 0145).
+ */
+export const VAI_CHON_DUOC: readonly PermissionCode[] = MA_VAI.filter((p) => p !== "SUPER_ADMIN");
 
 export function laVaiChonDuoc(x: unknown): x is PermissionCode {
   return typeof x === "string" && (VAI_CHON_DUOC as readonly string[]).includes(x);

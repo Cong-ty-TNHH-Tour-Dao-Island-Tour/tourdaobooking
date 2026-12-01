@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MA_QUYEN_TIEN, MATRIX, O_GHI_TIEN, PERMISSION_CODES, can, canAccessOrders, chiGiaDanhMuc, coQuyenTien, hasPermission, holdsIntern, holdsPartner, isOffice, isPermissionCode, quyenHienThi, seesOnlyAssignedOrders,
+  MA_QUYEN_TIEN, MA_VAI, MATRIX, O_GHI_TIEN, PERMISSION_CODES, PERMISSION_LABEL, can, isExternalPermission, canAccessOrders, chiGiaDanhMuc, coQuyenTien, hasPermission, holdsIntern, holdsPartner, isOffice, isPermissionCode, quyenHienThi, seesOnlyAssignedOrders,
   type OperationCode, type PermissionCode, type Scope,
 } from "./permissions.ts";
 
@@ -188,12 +188,32 @@ const ADR: Record<string, [Scope, Scope, Scope, Scope, Scope, Scope, Scope, Scop
 };
 const ORDER: readonly PermissionCode[] = ["SALES", "ACCOUNTING", "ADMIN", "FIELD", "PARTNER", "SUPER_ADMIN", "INTERN", "DRIVER", "DRIVER_PARTNER", "HR", "SALES_MANAGER"];
 const OPS = Object.keys(ADR) as OperationCode[];
+/**
+ * ADR-0238 Đ2: cột thứ mười hai DATA_TRASH («Quyền xoá») — mã quyền cấp riêng từng người, KHÔNG phải vai: bảng ADR ở trên giữ mười một cột vai, cột này đọc riêng ở đây.
+ * Hàng vắng = `none` (ADR-0238 Đ2 nguyên văn: «Mọi hàng cũ nhận cột mới với giá trị none»). Thêm hàng mã này được làm (data.trash — Task 3) thì khai ở đây.
+ */
+const COT_XOA: Partial<Record<string, Scope>> = {};
 
 test("bản đồ quyền khớp TỪNG Ô của ADR-0007 + ADR-0009 + ADR-0013 + ADR-0014 + ADR-0018 (giai đoạn 1) + Góp ý + ADR-0019 + ADR-0024 (T2b) + ADR-0030 + ADR-0034 + ADR-0040 + ADR-0047 + ADR-0048 + ADR-0049 + ADR-0071 + ADR-0169 (mọi thao tác × 11 quyền)", () => {
   for (const op of OPS) assert.equal(ADR[op]!.length, ORDER.length, `bảng ADR: hàng ${op} phải đủ ${ORDER.length} cột`);
-  assert.deepEqual([...PERMISSION_CODES], [...ORDER]);
+  assert.deepEqual([...PERMISSION_CODES], [...ORDER, "DATA_TRASH"]);
   assert.deepEqual(Object.keys(MATRIX).sort(), Object.keys(ADR).sort(), "MATRIX và ADR phải có cùng danh sách thao tác");
   for (const op of OPS) ORDER.forEach((p, i) => assert.equal(MATRIX[op][p], ADR[op]![i], `${op} × ${p}`));
+  for (const op of OPS) assert.equal(MATRIX[op].DATA_TRASH, COT_XOA[op] ?? "none", `${op} × DATA_TRASH`);
+});
+
+test("ADR-0238 Đ2: mã quyền thứ mười hai «Quyền xoá» (DATA_TRASH) đứng CUỐI; MA_VAI = mọi mã trừ DATA_TRASH; mọi hàng có sẵn có cột DATA_TRASH = none; không phải mã bên ngoài, không phải mã quyền tiền", () => {
+  assert.equal(PERMISSION_CODES.at(-1), "DATA_TRASH");
+  assert.equal(PERMISSION_LABEL.DATA_TRASH, "Quyền xoá");
+  assert.equal(isPermissionCode("DATA_TRASH"), true);
+  assert.equal(MA_VAI.includes("DATA_TRASH"), false);
+  assert.equal(MA_VAI.length, PERMISSION_CODES.length - 1);
+  assert.deepEqual([...MA_VAI], PERMISSION_CODES.filter((p) => p !== "DATA_TRASH"), "MA_VAI giữ thứ tự chuẩn");
+  for (const op of Object.keys(MATRIX) as OperationCode[]) assert.equal(MATRIX[op].DATA_TRASH, COT_XOA[op] ?? "none", op);
+  assert.equal(isExternalPermission("DATA_TRASH"), false, "không vào EXTERNAL_PERMISSIONS: trigger LC-1 không đổi");
+  assert.equal(MA_QUYEN_TIEN.includes("DATA_TRASH"), false);
+  // Giữ một mã này một mình (dữ liệu không hợp lệ — luật kéo theo) không làm được gì.
+  for (const op of Object.keys(MATRIX) as OperationCode[]) assert.equal(can({ id: "u1", permissions: ["DATA_TRASH"] }, op, { ownerId: "u1", assigned: true }), COT_XOA[op] !== undefined, op);
 });
 
 test("ADR-0014 điều 2: SUPER_ADMIN = any ở MỌI thao tác, không ngoại lệ", () => {
@@ -421,7 +441,7 @@ test("ADR-0033: mọi mã quyền có order.modify ≠ none thì có order.creat
 // `assigned` (và có ít nhất một `assigned`) — hôm nay đúng BỐN tập: chỉ-FIELD, FIELD+DRIVER, FIELD+DRIVER_PARTNER, FIELD+DRIVER+DRIVER_PARTNER. Hai tập
 // sau BẤT HỢP LỆ về dữ liệu (LC-1b, ADR-0048: tài khoản giữ DRIVER_PARTNER không giữ quyền nào khác — trigger + lời kiểm máy chủ) nhưng hàm thuần không
 // biết luật đó: chỉ đọc MATRIX, nơi order.view của DRIVER_PARTNER là none. Đối tác/Thực tập (own) mở đơn người khác vẫn 403.
-test("seesOnlyAssignedOrders: trên cả 2048 tập con quyền — đúng bằng định nghĩa từ MATRIX, và hôm nay CHỈ bốn tập có FIELD, không mã 'mọi đơn/của mình' là đúng", () => {
+test("seesOnlyAssignedOrders: trên cả 4096 tập con quyền — đúng bằng định nghĩa từ MATRIX, và hôm nay CHỈ bốn tập có FIELD, không mã 'mọi đơn/của mình' là đúng", () => {
   let count = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
     const permissions = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
@@ -433,11 +453,12 @@ test("seesOnlyAssignedOrders: trên cả 2048 tập con quyền — đúng bằn
     // Tài xế đối tác (ADR-0048): order.view của DRIVER_PARTNER cũng none — hai tập có nó là ảnh chụp của hàm thuần, KHÔNG phải tài khoản hợp lệ (LC-1b).
     // ADR-0071: order.view của HR là none — bốn tập trên ghép thêm HR cũng chỉ xem đơn mình phụ trách (ảnh chụp hàm thuần).
     // ADR-0169: order.view của SALES_MANAGER là none — tám tập trên ghép thêm mã này cũng chỉ xem đơn mình phụ trách (ảnh chụp hàm thuần).
-    const ANH_CHUP = ["FIELD", "FIELD+DRIVER", "FIELD+DRIVER_PARTNER", "FIELD+DRIVER+DRIVER_PARTNER"].flatMap((x) => [x, `${x}+HR`]).flatMap((x) => [x, `${x}+SALES_MANAGER`]);
+    // ADR-0238 Đ2: order.view của DATA_TRASH là none — mười sáu tập trên ghép thêm mã này cũng vậy (ảnh chụp hàm thuần).
+    const ANH_CHUP = ["FIELD", "FIELD+DRIVER", "FIELD+DRIVER_PARTNER", "FIELD+DRIVER+DRIVER_PARTNER"].flatMap((x) => [x, `${x}+HR`]).flatMap((x) => [x, `${x}+SALES_MANAGER`]).flatMap((x) => [x, `${x}+DATA_TRASH`]);
     assert.equal(seesOnlyAssignedOrders(who), ANH_CHUP.includes(permissions.join("+")), `ảnh chụp hôm nay lệch: ${permissions.join("+") || "(không quyền)"}`);
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
 });
 
 // ADR-0040 D3 + Ruling R2 (điều phối 2026-09-28): cột Tài xế (DRIVER) — lượt 1a MỌI ô nghiệp vụ = không. Ngoại lệ có tên: gửi/xem góp ý của mình
@@ -749,7 +770,7 @@ test("ADR-0057: ô transport.* — ADMIN = ACCOUNTING = any, SUPER_ADMIN any, m�
   for (const op of ops) {
     const r = MATRIX[op];
     assert.equal(r.ADMIN, r.ACCOUNTING, `${op}: Quản trị phải ngang Kế toán`);
-    assert.deepEqual(r, { SALES: "none", ACCOUNTING: "any", ADMIN: "any", FIELD: "none", PARTNER: "none", SUPER_ADMIN: "any", INTERN: "none", DRIVER: "none", DRIVER_PARTNER: "none", HR: "none", SALES_MANAGER: "none" }, op);
+    assert.deepEqual(r, { SALES: "none", ACCOUNTING: "any", ADMIN: "any", FIELD: "none", PARTNER: "none", SUPER_ADMIN: "any", INTERN: "none", DRIVER: "none", DRIVER_PARTNER: "none", HR: "none", SALES_MANAGER: "none", DATA_TRASH: "none" }, op);
   }
 });
 
@@ -795,7 +816,7 @@ test("sổ đại lý: ghi mức tay (order.terms.override) chỉ Kế toán, Qu
 // ADR-0100 (accepted 2026-10-03; K-B-1 kiểm toán 12/10): luật giá R2/R3 (chỉ giá danh mục, không giảm giá) áp cho Đối tác VÀ Thực tập — "có quyền … là áp",
 // kể cả kèm quyền nội bộ khác. MỘT hàm thuần `chiGiaDanhMuc` cho máy chủ lẫn form lập đơn. Kỳ vọng VIẾT TAY (không suy từ MATRIX); `holdsPartner` KHÔNG đổi nghĩa
 // (còn dùng cho R1 nhập tay, DTO thương mại hẹp, Nhật ký…) nên bài này quét lại nó cạnh hàm mới.
-test("ADR-0100: chiGiaDanhMuc trên cả 2048 tập con quyền — đúng khi có PARTNER hoặc có INTERN (kể cả kèm quyền nội bộ), và holdsPartner / holdsIntern giữ nguyên nghĩa", () => {
+test("ADR-0100: chiGiaDanhMuc trên cả 4096 tập con quyền — đúng khi có PARTNER hoặc có INTERN (kể cả kèm quyền nội bộ), và holdsPartner / holdsIntern giữ nguyên nghĩa", () => {
   let count = 0;
   let bitChan = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
@@ -809,8 +830,8 @@ test("ADR-0100: chiGiaDanhMuc trên cả 2048 tập con quyền — đúng khi c
     if (mong) bitChan++;
     count++;
   }
-  assert.equal(count, 2048);
-  assert.equal(bitChan, 2048 - 512, "chống bài rỗng: 1536 tập có PARTNER hoặc INTERN, 512 tập không có cả hai"); // 9 mã còn lại → 2^9 tập không PARTNER, không INTERN
+  assert.equal(count, 4096);
+  assert.equal(bitChan, 4096 - 1024, "chống bài rỗng: 3072 tập có PARTNER hoặc INTERN, 1024 tập không có cả hai"); // 10 mã còn lại → 2^10 tập không PARTNER, không INTERN
 });
 
 test("ADR-0100: Thực tập đứng một mình, Thực tập kèm Bán hàng / Quản trị / Toàn quyền / HDV đều bị áp; Bán hàng, Kế toán, Quản trị, Toàn quyền, HDV, Nhân sự đứng một mình KHÔNG", () => {
@@ -821,7 +842,7 @@ test("ADR-0100: Thực tập đứng một mình, Thực tập kèm Bán hàng /
   assert.equal(chiGiaDanhMuc(ai()), false);
 });
 
-test("ADR-0124 đ4 (lát H-3): party.self.view / party.self.submit trên cả 2048 tập con quyền — chính mình: được khi có ít nhất một quyền; người khác / không ngữ cảnh: chỉ khi có Toàn quyền; party.privacy.policy chỉ Toàn quyền", () => {
+test("ADR-0124 đ4 (lát H-3): party.self.view / party.self.submit trên cả 4096 tập con quyền — chính mình: được khi có ít nhất một quyền khác «Quyền xoá» (ADR-0238 Đ2: cột mới none ở mọi hàng cũ); người khác / không ngữ cảnh: chỉ khi có Toàn quyền; party.privacy.policy chỉ Toàn quyền", () => {
   let count = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
     const permissions = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
@@ -829,34 +850,34 @@ test("ADR-0124 đ4 (lát H-3): party.self.view / party.self.submit trên cả 20
     const coSup = permissions.includes("SUPER_ADMIN");
     const ten = permissions.join("+") || "(không quyền)";
     for (const op of ["party.self.view", "party.self.submit"] as const) {
-      assert.equal(can(who, op, { ownerId: "u1" }), permissions.length > 0, `${op} chính mình: ${ten}`);
+      assert.equal(can(who, op, { ownerId: "u1" }), permissions.some((p) => p !== "DATA_TRASH"), `${op} chính mình: ${ten}`);
       assert.equal(can(who, op, { ownerId: "u2" }), coSup, `${op} người khác: ${ten}`);
       assert.equal(can(who, op), coSup, `${op} không ngữ cảnh: ${ten}`);
     }
     assert.equal(can(who, "party.privacy.policy", { ownerId: "u1" }), coSup, `party.privacy.policy: ${ten}`);
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
 });
 
-test("ADR-0124 đ4 (lát H-5): party.erasure.request — mọi cột own (kể cả Tài xế đối tác, Nhân sự), Toàn quyền any; trên cả 2048 tập con quyền như party.self.*", () => {
-  assert.deepEqual(MATRIX["party.erasure.request"], { SALES: "own", ACCOUNTING: "own", ADMIN: "own", FIELD: "own", PARTNER: "own", SUPER_ADMIN: "any", INTERN: "own", DRIVER: "own", DRIVER_PARTNER: "own", HR: "own", SALES_MANAGER: "own" });
+test("ADR-0124 đ4 (lát H-5): party.erasure.request — mọi cột own (kể cả Tài xế đối tác, Nhân sự; trừ «Quyền xoá» — ADR-0238 Đ2), Toàn quyền any; trên cả 4096 tập con quyền như party.self.*", () => {
+  assert.deepEqual(MATRIX["party.erasure.request"], { SALES: "own", ACCOUNTING: "own", ADMIN: "own", FIELD: "own", PARTNER: "own", SUPER_ADMIN: "any", INTERN: "own", DRIVER: "own", DRIVER_PARTNER: "own", HR: "own", SALES_MANAGER: "own", DATA_TRASH: "none" });
   let count = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
     const permissions = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
     const who = { id: "u1", permissions };
     const coSup = permissions.includes("SUPER_ADMIN");
     const ten = permissions.join("+") || "(không quyền)";
-    assert.equal(can(who, "party.erasure.request", { ownerId: "u1" }), permissions.length > 0, `chính mình: ${ten}`);
+    assert.equal(can(who, "party.erasure.request", { ownerId: "u1" }), permissions.some((p) => p !== "DATA_TRASH"), `chính mình: ${ten}`);
     assert.equal(can(who, "party.erasure.request", { ownerId: "u2" }), coSup, `người khác: ${ten}`);
     assert.equal(can(who, "party.erasure.request"), coSup, `không ngữ cảnh: ${ten}`);
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
 });
 
-test("ADR-0126 đ2 (lát H-5): party.erasure.process — chỉ Quản trị và Toàn quyền; trên cả 2048 tập con quyền: được khi có ADMIN hoặc SUPER_ADMIN, có hay không có ngữ cảnh (HR, Đối tác... không)", () => {
-  assert.deepEqual(MATRIX["party.erasure.process"], { SALES: "none", ACCOUNTING: "none", ADMIN: "any", FIELD: "none", PARTNER: "none", SUPER_ADMIN: "any", INTERN: "none", DRIVER: "none", DRIVER_PARTNER: "none", HR: "none", SALES_MANAGER: "none" });
+test("ADR-0126 đ2 (lát H-5): party.erasure.process — chỉ Quản trị và Toàn quyền; trên cả 4096 tập con quyền: được khi có ADMIN hoặc SUPER_ADMIN, có hay không có ngữ cảnh (HR, Đối tác... không)", () => {
+  assert.deepEqual(MATRIX["party.erasure.process"], { SALES: "none", ACCOUNTING: "none", ADMIN: "any", FIELD: "none", PARTNER: "none", SUPER_ADMIN: "any", INTERN: "none", DRIVER: "none", DRIVER_PARTNER: "none", HR: "none", SALES_MANAGER: "none", DATA_TRASH: "none" });
   let count = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
     const permissions = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
@@ -868,12 +889,12 @@ test("ADR-0126 đ2 (lát H-5): party.erasure.process — chỉ Quản trị và 
     assert.equal(can(who, "party.erasure.process", { ownerId: "u2" }), duoc, `người khác: ${ten}`);
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
 });
 
 test("ADR-0125 đ1, đ2: party.verify / party.verify.attachment — ADMIN, HR, SUPER_ADMIN any; mọi cột khác none; HR vẫn không Danh bạ, không dữ liệu cá nhân", () => {
   for (const op of ["party.verify", "party.verify.attachment"] as const) {
-    assert.deepEqual(MATRIX[op], { SALES: "none", ACCOUNTING: "none", ADMIN: "any", FIELD: "none", PARTNER: "none", SUPER_ADMIN: "any", INTERN: "none", DRIVER: "none", DRIVER_PARTNER: "none", HR: "any", SALES_MANAGER: "none" });
+    assert.deepEqual(MATRIX[op], { SALES: "none", ACCOUNTING: "none", ADMIN: "any", FIELD: "none", PARTNER: "none", SUPER_ADMIN: "any", INTERN: "none", DRIVER: "none", DRIVER_PARTNER: "none", HR: "any", SALES_MANAGER: "none", DATA_TRASH: "none" });
   }
   assert.equal(MATRIX["party.view"].HR, "none");
   assert.equal(MATRIX["party.personal.view"].HR, "none");
@@ -887,7 +908,7 @@ test("ADR-0125 + ADR-0207 + ADR-0219: HR đúng bảy ô `any` ngoài hai ô c�
   assert.deepEqual(hrAny, ["account.create", "account.edit", "account.view", "party.verify", "party.verify.attachment", "registration.approve", "registration.queue.view"]);
 });
 
-test("ADR-0125 đ1 (lát H-4): party.verify / party.verify.attachment trên cả 2048 tập con quyền — được khi có ADMIN, HR hoặc SUPER_ADMIN, có hay không có ngữ cảnh", () => {
+test("ADR-0125 đ1 (lát H-4): party.verify / party.verify.attachment trên cả 4096 tập con quyền — được khi có ADMIN, HR hoặc SUPER_ADMIN, có hay không có ngữ cảnh", () => {
   let count = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
     const permissions = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
@@ -900,7 +921,7 @@ test("ADR-0125 đ1 (lát H-4): party.verify / party.verify.attachment trên cả
     }
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
 });
 
 // HÀNG RÀO (i) của ADR-0152 Đ6 (kế hoạch 2026-10-30 T5; ghi ở docs/SO-HANG-RAO.md): ai định nghĩa được đặc điểm (admin.manage) thì đặt được luật bán — ở MỌI cột. Khoá GIÁ TRỊ bảng,
@@ -921,19 +942,19 @@ test("(i) ADR-0152 Đ6: catalog.attribute.assign ≠ none ⇒ sales.block.write 
   for (const p of ["SALES", "ADMIN", "SUPER_ADMIN"] as const) assert.equal(MATRIX["catalog.attribute.assign"][p], "any", p);
 });
 
-test("ADR-0187 Đ2.3: me.favorites.write — chính mình với mọi tập quyền có ít nhất một mã khác Tài xế đối tác; người khác chỉ Toàn quyền; trên cả 2048 tập con", () => {
-  assert.deepEqual(MATRIX["me.favorites.write"], { SALES: "own", ACCOUNTING: "own", ADMIN: "own", FIELD: "own", PARTNER: "own", SUPER_ADMIN: "any", INTERN: "own", DRIVER: "own", DRIVER_PARTNER: "none", HR: "own", SALES_MANAGER: "own" });
+test("ADR-0187 Đ2.3: me.favorites.write — chính mình với mọi tập quyền có ít nhất một mã khác Tài xế đối tác và «Quyền xoá» (ADR-0238 Đ2); người khác chỉ Toàn quyền; trên cả 4096 tập con", () => {
+  assert.deepEqual(MATRIX["me.favorites.write"], { SALES: "own", ACCOUNTING: "own", ADMIN: "own", FIELD: "own", PARTNER: "own", SUPER_ADMIN: "any", INTERN: "own", DRIVER: "own", DRIVER_PARTNER: "none", HR: "own", SALES_MANAGER: "own", DATA_TRASH: "none" });
   let count = 0;
   for (let mask = 0; mask < 1 << PERMISSION_CODES.length; mask++) {
     const permissions = PERMISSION_CODES.filter((_, i) => mask & (1 << i));
     const who = { id: "u1", permissions };
     const coSup = permissions.includes("SUPER_ADMIN");
     const ten = permissions.join("+") || "(không quyền)";
-    assert.equal(can(who, "me.favorites.write", { ownerId: "u1" }), permissions.some((p) => p !== "DRIVER_PARTNER"), `chính mình: ${ten}`);
+    assert.equal(can(who, "me.favorites.write", { ownerId: "u1" }), permissions.some((p) => p !== "DRIVER_PARTNER" && p !== "DATA_TRASH"), `chính mình: ${ten}`);
     assert.equal(can(who, "me.favorites.write", { ownerId: "u2" }), coSup, `người khác: ${ten}`);
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
 });
 
 // ADR-0213 Đ5, Đ8.1 (mốc B1 Task 12; ruling R13): cờ `quanLyBenDat` — người gọi là người quản lý CÓ HIỆU LỰC của bên đặt của đơn. Chỉ vế «của mình» của cột Đối tác, chỉ bảy ô.
@@ -983,7 +1004,7 @@ test("ADR-0219: registration.verify(.attachment) ⇔ có SALES_MANAGER hoặc SU
     assert.equal(can(who, "registration.queue.view"), xacMinh || duyet, `registration.queue.view: ${ten}`);
     count++;
   }
-  assert.equal(count, 2048);
+  assert.equal(count, 4096); // 12 mã (ADR-0238 thêm DATA_TRASH)
   // Ô cũ giữ nguyên giá trị (ADR-0219 «Bài kiểm»): phiếu tự khai (ADR-0125) và tạo tài khoản (ADR-0071 1b) không đổi người.
   assert.equal(MATRIX["account.create"].ADMIN, "none", "Quản trị vẫn không có account.create");
   assert.equal(MATRIX["party.verify"].SALES_MANAGER, "none", "Quản lý bán hàng không xác minh phiếu tự khai");

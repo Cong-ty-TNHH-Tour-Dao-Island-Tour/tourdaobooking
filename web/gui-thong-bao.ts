@@ -2,7 +2,7 @@
 // Soạn tin (Toàn công ty nội bộ hoặc theo nhóm quyền), đánh dấu quan trọng, xem "Đã gửi" (tiến độ Đã hiểu, xem danh sách, thu hồi có xác nhận ngay trên trang).
 // Khuôn Biểu mẫu của khung gốc (ADR-0222; đợt D1): ô nhập bằng `truong()` trên `luoi()`, nút gửi ở thanh nút cuối biểu mẫu (#thanh-nut từ 560, #thanh-day hẹp hơn).
 import type { DaGuiResponse, GuiThongBaoRequest, NguoiDaHieuResponse, NguoiNhanTin, PermissionCode, TinDaGuiDto } from "../src/shared/contracts";
-import { PERMISSION_CODES, PERMISSION_LABEL, can } from "../src/shared/permissions";
+import { MA_VAI, PERMISSION_LABEL, can } from "../src/shared/permissions";
 import { vnDateTimeText } from "../src/shared/vn-date";
 import { ApiError, api } from "./api";
 import { byId, h, replaceChildren } from "./dom";
@@ -151,7 +151,7 @@ function setupForm(sent: { reload: () => Promise<void> }): void {
 
   const whoNoibo = h("input", { type: "radio", name: "who", checked: true });
   const whoGroups = h("input", { type: "radio", name: "who" });
-  const groupBoxes = PERMISSION_CODES.map((code) => {
+  const groupBoxes = MA_VAI.map((code) => { // nhóm nhận = vai (ADR-0238 Đ2: «Quyền xoá» không phải nhóm người)
     const cb = h("input", { type: "checkbox" });
     const label = h("label", null, cb, PERMISSION_LABEL[code]);
     return { code, cb, label };

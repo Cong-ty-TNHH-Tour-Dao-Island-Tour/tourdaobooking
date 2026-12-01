@@ -12,7 +12,7 @@ import { allowedFactors, isInternal } from "./modules/auth/mfa-rules.ts";
 import { EXTERNAL_PERMISSIONS, PERMISSION_CODES } from "./shared/permissions.ts";
 import { OWNER_COMPANY_ROLE } from "./shared/cong-ty-chu.ts";
 import { vnToday } from "./shared/vn-date.ts";
-import { ROLES, vaiMoChoHoSoKhongTaiKhoan } from "./shared/roles.ts";
+import { GOC_CUA_QUYEN_XOA, ROLES, vaiMoChoHoSoKhongTaiKhoan } from "./shared/roles.ts";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts — hàm gieo DÙNG CHUNG mốc giờ hẹn (ADR-0051)
 import { gieoMocXep } from "../tests/audit/gieo-vc.mjs";
 import { gieoLyDoHuy } from "../tests/audit/huy-don.mjs";
@@ -723,6 +723,46 @@ test("R-AUT-MFA-4: danh sách quyền trong SQL khớp ĐÚNG các quyền mà a
   const khongEmail = PERMISSION_CODES.filter((p) => !allowedFactors([p]).includes("EMAIL"));
   assert.ok(khongEmail.length >= 3, "chống rỗng");
   assert.deepEqual(m[1]!.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...khongEmail].sort());
+});
+
+// ADR-0238 Đ2: người giữ «Quyền xoá» chỉ dùng ứng dụng xác thực — R-AUT-MFA-4 bắt yếu tố EMAIL sống của họ (dữ liệu sửa tay; đường API kết thúc email trong lô cấp).
+test("R-AUT-MFA-4 (ADR-0238 Đ2): tài khoản giữ Quyền xoá (dòng quyền mở) còn yếu tố EMAIL sống là vi phạm; mã đã đóng không tính", () => {
+  const db = build();
+  addFactor(db, { id: "e-an", staffId: "s-an", kind: "EMAIL" });
+  assert.equal(violations(db, one("R-AUT-MFA-4")), 0, "Bán hàng có email: đúng luật");
+  quyenThem(db, "s-an", "DATA_TRASH");
+  assert.equal(violations(db, one("R-AUT-MFA-4")), 1, "được cấp Quyền xoá bằng SQL tay mà email còn sống");
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE id = 'p-s-an-DATA_TRASH'").run(T2);
+  assert.equal(violations(db, one("R-AUT-MFA-4")), 0);
+});
+
+// R-STF-XOA-1 (ADR-0238 Đ2 «luật kéo theo», tiêu chí 3): tài khoản giữ Quyền xoá phải giữ ít nhất một trong Quản trị, Kế toán, Quản lý bán hàng. Máy chủ chặn lúc gán
+// (quyenXoaThieuGocProblem ở mọi đường đổi quyền); không có trigger — luật này là lưới cho dữ liệu sửa tay (dựa vào kỷ luật ở lớp CSDL).
+test("R-STF-XOA-1: giữ Quyền xoá mà không còn Quản trị / Kế toán / Quản lý bán hàng (dòng mở) là vi phạm; đếm theo tài khoản, kể cả đã ngưng; dòng đã đóng không tính", () => {
+  const c = one("R-STF-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = build();
+  assert.equal(violations(db, c), 0, "dữ liệu khoẻ");
+  quyenThem(db, "s-admin", "DATA_TRASH");
+  assert.equal(violations(db, c), 0, "Quản trị giữ Quyền xoá: đúng luật");
+  quyenThem(db, "s-an", "DATA_TRASH");
+  assert.equal(violations(db, c), 1, "Bán hàng thuần giữ Quyền xoá");
+  quyenThem(db, "s-an", "SALES_MANAGER");
+  assert.equal(violations(db, c), 0, "có Quản lý bán hàng");
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE id = 'p-s-an-SALES_MANAGER'").run(T2);
+  assert.equal(violations(db, c), 1, "gốc đã đóng không tính");
+  quyenThem(db, "s-an", "ACCOUNTING");
+  assert.equal(violations(db, c), 0, "có Kế toán");
+  quyenThem(db, "s-binh", "DATA_TRASH");
+  assert.equal(violations(db, c), 1, "tài khoản đã ngưng vẫn tính: kích hoạt lại sẽ mang dòng lệch về");
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE id = 'p-s-binh-DATA_TRASH'").run(T2);
+  assert.equal(violations(db, c), 0, "mã đã đóng không tính");
+});
+
+test("R-STF-XOA-1: danh sách gốc trong SQL khớp ĐÚNG GOC_CUA_QUYEN_XOA của roles.ts (một nguồn — thêm gốc mà quên kiểm này → đỏ)", () => {
+  const m = one("R-STF-XOA-1").sql.match(/permission_code IN \(([^)]*)\)/);
+  assert.ok(m, "kiểm phải liệt kê gốc bằng permission_code IN (…)");
+  assert.deepEqual(m[1]!.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...GOC_CUA_QUYEN_XOA].sort());
 });
 
 test("R-AUT-MFA-1: tài khoản NỘI BỘ đang hoạt động không yếu tố sống, không ân hạn, không cửa sổ bật lại là vi phạm; có một trong ba thì không", () => {

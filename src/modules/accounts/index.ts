@@ -40,7 +40,7 @@ import { laToanQuyenThat, laVaiChonDuoc, quyenHieuLuc, quyenThat } from "../../s
 import { laBanDungThu, laTaiKhoanDungThu } from "../../shared/ban-dung-thu";
 import {
   TIEN_CHI_TOAN_QUYEN_MESSAGE, chamTaiKhoanTienDuoc, chanTatHaiLop, datLaiPinDuoc as datLaiPinDuocTheoDong, highPermissionProblem, tatHaiLopDuoc, parseRoleAssignment, permissionsLabel, roleAssignmentProblem,
-  rolesLabelTheo, taiKhoanLaiProblem, laiNoiBoBenNgoaiProblem, quyenNgoaiDuongCuProblem, CAU_DUONG_CU_QUYEN_NGOAI, CAU_GO_QUAN_TRI_SANG_DOI_TAC, type RoleCode, type RoleProblem,
+  rolesLabelTheo, taiKhoanLaiProblem, laiNoiBoBenNgoaiProblem, quyenNgoaiDuongCuProblem, quyenXoaThieuGocProblem, CAU_DUONG_CU_QUYEN_NGOAI, CAU_GO_QUAN_TRI_SANG_DOI_TAC, type RoleCode, type RoleProblem,
 } from "../../shared/roles";
 import { vnDateTimeText, vnToday } from "../../shared/vn-date";
 import { cauConNoTraSau } from "../../shared/tra-sau";
@@ -543,6 +543,8 @@ export const accountsModule: AppModule = {
       // LC-4 (ADR-0018 điều 5): chỉ Toàn quyền cấp Quản trị/Toàn quyền — thay luật cũ chỉ chặn SUPER_ADMIN (trước đây Quản trị cấp được Quản trị).
       const high = highPermissionProblem(actorIsSuper, [], perms.value!, can(admin, "admin.manage"));
       if (high) return problemResponse(high);
+      const thieuGoc = quyenXoaThieuGocProblem(perms.value!); // ADR-0238 Đ2: luật kéo theo của «Quyền xoá» (đường vai: trong roleAssignmentProblem)
+      if (thieuGoc) return problemResponse(thieuGoc);
       // LC-1b (ADR-0048 B2.2) rồi chặn lai nội bộ + bên ngoài (ADR-0083 điều 1b): đường cũ không qua roleAssignmentProblem. Rồi ADR-0185 Đ2: đường cũ không
       // cấp quyền bên ngoài — tài khoản Đối tác, Tài xế đối tác tạo theo vai trò (K7: tài khoản lai giữ câu cũ).
       const lai = taiKhoanLaiProblem(perms.value!) ?? laiNoiBoBenNgoaiProblem(perms.value!) ?? quyenNgoaiDuongCuProblem(perms.value!);
@@ -658,6 +660,8 @@ export const accountsModule: AppModule = {
       if (problem) return error(409, "account_rule", problem);
       const high = highPermissionProblem(actorIsSuper, t.permissions, next, can(admin, "admin.manage")); // LC-4 (ADR-0018 điều 5), thay luật riêng cho SUPER_ADMIN
       if (high) return problemResponse(high);
+      const thieuGoc = quyenXoaThieuGocProblem(next); // ADR-0238 Đ2: luật kéo theo của «Quyền xoá»
+      if (thieuGoc) return problemResponse(thieuGoc);
       // LC-1b (ADR-0048 B2.2) rồi chặn lai nội bộ + bên ngoài (ADR-0083 điều 1b), rồi ADR-0185 Đ2: đường cũ không cấp quyền bên ngoài (K7).
       const lai = taiKhoanLaiProblem(next) ?? laiNoiBoBenNgoaiProblem(next) ?? quyenNgoaiDuongCuProblem(next);
       if (lai) return problemResponse(lai);

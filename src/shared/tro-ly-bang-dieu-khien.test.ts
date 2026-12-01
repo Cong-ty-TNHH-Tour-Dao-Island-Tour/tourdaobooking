@@ -3,7 +3,7 @@
 // Hàng rào "luật lõi đứng trước" đã BỎ theo ADR-0073 (chủ duyệt 1/10) — thay bằng hàng rào khối tài liệu luôn nối ở tro-ly.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
+import { MA_VAI, PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
 import { chonDoan, doanNguCanh, duocDungTroLy, ketQuaThuKhoa, khoaCuoi, kiemLoiDan, kiemNguCanh, kiemVai, thanThuKhoa } from "./tro-ly.ts";
 import { GIOI_HAN_TRO_LY as G } from "./tro-ly-gioi-han.ts";
 import { CAU_CHAO_MAC_DINH } from "./xung-ho.ts";
@@ -19,7 +19,14 @@ test("duocDungTroLy: được khi ÍT NHẤT một quyền của người hỏi 
   assert.equal(duocDungTroLy(["PARTNER", "SALES"], vai), true, "nhiều quyền: một quyền bật là đủ");
   assert.equal(duocDungTroLy(["SALES"], {}), false, "không có dòng cấu hình ⇒ tắt (mặc định từ chối)");
   assert.equal(duocDungTroLy([], tatCa(true)), false);
-  for (const p of PERMISSION_CODES) assert.equal(duocDungTroLy([p], tatCa(true)), true, p);
+  for (const p of MA_VAI) assert.equal(duocDungTroLy([p], tatCa(true)), true, p);
+});
+
+test("duocDungTroLy (ADR-0238 Đ2): «Quyền xoá» không phải vai, tự nó không mở trợ lý — công tắc DATA_TRASH bật mà mọi vai của người hỏi tắt ⇒ không dùng được", () => {
+  assert.equal(duocDungTroLy(["SALES", "SALES_MANAGER", "DATA_TRASH"], { ...tatCa(false), DATA_TRASH: true }), false);
+  assert.equal(duocDungTroLy(["DATA_TRASH"], tatCa(true)), false);
+  assert.equal(duocDungTroLy(["SALES", "SALES_MANAGER", "DATA_TRASH"], { ...tatCa(false), SALES_MANAGER: true }), true, "vai bật thì vẫn dùng được");
+  assert.equal(duocDungTroLy(["ACCOUNTING", "DATA_TRASH"], { ...tatCa(true), DATA_TRASH: false }), true, "công tắc DATA_TRASH tắt không lấy mất trợ lý của vai đang bật");
 });
 
 test("kiemVai: phải đủ 9 mã, mỗi mã true / false; thừa mã lạ ⇒ lỗi", () => {

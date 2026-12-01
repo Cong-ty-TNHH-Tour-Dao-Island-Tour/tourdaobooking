@@ -1,7 +1,7 @@
 // BÀI ĐẶC TẢ HIỆN TRẠNG CỦA MỤC ĐIỀU HƯỚNG (bước K-c sổ đại lý đợt 1).
 //
 // Chặn: đổi NGOÀI Ý MUỐN ai thấy mục nào, chữ, nhóm, thứ tự — ở thanh bên máy tính, thanh tab điện thoại, thanh trên, trang Tôi, ô Trang chủ, khung tạm (bản
-// nhớ khung ADR-0035) và khung mất mạng — trên ĐỦ 2048 tập quyền (mọi tập con của PERMISSION_CODES, kể cả tập hôm nay CSDL không cho tạo).
+// nhớ khung ADR-0035) và khung mất mạng — trên ĐỦ 4096 tập quyền (mọi tập con của PERMISSION_CODES, kể cả tập hôm nay CSDL không cho tạo).
 // Cách: src/muc-giao-dien-hien-trang.json là ảnh chụp mã giao diện CŨ (trước khi gom về bảng src/shared/muc-giao-dien.ts), sinh bằng cách CHẠY chính
 // web/account.ts + web/shell.ts trên DOM giả (`node scripts/chup-muc-giao-dien.mjs --ghi src/muc-giao-dien-hien-trang.json --rev cd44b76d`); bài này tính lại
 // bằng các hàm thuần của bảng mới và đòi khớp từng tập. Bài rào src/muc-hien-mo-duoc-{1,2,3}.test.ts chỉ thấy "mục hiện ⇔ trang mở được" — không thấy đổi chữ, đổi
@@ -34,6 +34,9 @@
 // GIỮ NGUYÊN mặt nạ tập quyền — đổi chữ có chủ ý, không đổi ai thấy mục nào.
 // Sửa 2026-11-26 (menu Thiết lập nhiều tầng, đặc tả 2026-11-26-menu-thiet-lap-nhieu-tang, chủ duyệt «Duyệt cả ba»): chỉ ĐỔI THỨ TỰ các chuỗi THIẾT LẬP trong hai ô `thanh-ben` và
 // `khung-tam:thanh-ben` theo sáu nhóm con, và đưa «Báo bận của tôi» (đang kẹt giữa khối Thiết lập) về ngay sau «Cuốc của tôi» như thứ tự THANH_BEN. Mỗi chuỗi mang theo đúng mặt nạ cũ — không đổi ai thấy mục nào.
+// Mở rộng 2026-12-01 (ADR-0238 Đ2, mã quyền thứ 12 «Quyền xoá» DATA_TRASH — kế hoạch Task 1 Bước 4): KHÔNG chạy lệnh chụp (lệnh ghi đè ô giữ có chủ ý `ngoaiTuyen.thanhTab` và hai ô
+// `thanh-tab`, `trang-toi` đang lệch sẵn). Chỉ thêm "DATA_TRASH" cuối `maQuyen` và nhân đôi mỗi mặt nạ 2048 → 4096 bit (bit 11 = DATA_TRASH; byte m>>3 ⇒ chép đôi byte của chính nó):
+// mã mới không mở mục nào, nên tập có DATA_TRASH phải thấy y như tập không có. So bản ở HEAD 9acdabbec: 132 mặt nạ, nửa đầu và nửa sau đều trùng bản cũ, `muc` và `ngoaiTuyen` không đổi.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -83,7 +86,7 @@ const NOI: Record<string, (s: PermissionHolder) => string[]> = {
 
 /**
  * Mục "hiện mà bị máy chủ từ chối" đã ẨN ở bước K-c (bước 4 của đề bài: siết). Dạng: "<nơi>|<chuỗi>" → các tập (m) nay không còn thấy.
- * Rỗng: bài rào không tìm thấy mục nào hiện mà bị từ chối trên 2048 tập — không ẩn gì.
+ * Rỗng: bài rào không tìm thấy mục nào hiện mà bị từ chối trên 4096 tập — không ẩn gì.
  */
 /** Các tập giữ quyền Đối tác (kể cả lai) mà ảnh chụp từng thấy chuỗi `<nơi>|<chuỗi>` — dùng cho mục máy chủ nay chặn tài khoản Đối tác. */
 const tapDoiTacTungThay = (khoa: string): number[] => {
@@ -114,7 +117,7 @@ const AN_DI: Record<string, readonly number[]> = Object.fromEntries(
     .concat(["trang-toi|links|Đơn chờ xác nhận|/cho-xac-nhan", "trang-toi|links-top|Đơn chờ xác nhận|/cho-xac-nhan"].map((k) => [k, tapMatOXet(k)] as [string, number[]])),
 );
 
-test("ảnh chụp đủ 2048 tập, đúng thứ tự mã quyền, đủ tám nơi", () => {
+test("ảnh chụp đủ 4096 tập, đúng thứ tự mã quyền, đủ tám nơi", () => {
   assert.deepEqual(ANH.maQuyen, [...PERMISSION_CODES], "thứ tự mã quyền đổi ⇒ mặt nạ của ảnh chụp sai nghĩa — chụp lại");
   assert.deepEqual(Object.keys(ANH.noi).sort(), Object.keys(NOI).sort());
   for (const [noi, { muc, tap }] of Object.entries(ANH.noi)) {

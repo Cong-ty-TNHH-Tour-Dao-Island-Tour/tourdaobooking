@@ -8,9 +8,9 @@ export type LoginStep = "session" | "mfa" | "enroll" | "blocked_no_factor";
 /** Tài khoản nội bộ = có ít nhất một quyền không thuộc nhóm bên ngoài (cùng hằng EXTERNAL_PERMISSIONS với LC-1 và migration ân hạn). */
 export const isInternal = (perms: readonly PermissionCode[]): boolean => perms.some((p) => !isExternalPermission(p));
 
-/** ADR-0074 điều 7: Quản trị, Toàn quyền, Kế toán chỉ được TOTP (email không đủ tin cho quyền nhạy cảm); còn lại TOTP hoặc email. */
+/** ADR-0074 điều 7: Quản trị, Toàn quyền, Kế toán chỉ được TOTP (email không đủ tin cho quyền nhạy cảm); ADR-0238 Đ2 thêm «Quyền xoá»; còn lại TOTP hoặc email. */
 export function allowedFactors(perms: readonly PermissionCode[]): MfaFactor[] {
-  return perms.some((p) => p === "ADMIN" || p === "SUPER_ADMIN" || p === "ACCOUNTING") ? ["TOTP"] : ["TOTP", "EMAIL"];
+  return perms.some((p) => p === "ADMIN" || p === "SUPER_ADMIN" || p === "ACCOUNTING" || p === "DATA_TRASH") ? ["TOTP"] : ["TOTP", "EMAIL"];
 }
 
 /**

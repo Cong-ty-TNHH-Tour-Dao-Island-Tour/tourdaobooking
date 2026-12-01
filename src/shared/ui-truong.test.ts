@@ -106,6 +106,14 @@ test("(c3) bắt buộc (trường tuỳ chọn mặc định) chỉ khi MỌI q
   assert.deepEqual(kq(ds, ["SALES", "ACCOUNTING"]), []);
 });
 
+test("(c3b) ADR-0238 Đ2: «Quyền xoá» không phải nhóm quyền — người giữ thêm mã này thấy ĐÚNG như không giữ (không lộ thêm trường bị ẩn, không bớt bắt buộc); dòng ghi cho mã này bị bỏ qua", () => {
+  const ds = [dong("passengers", "SALES", "AN"), dong("passengers", "SALES_MANAGER", "AN"), dong("customerEmail", "SALES", "BAT_BUOC"), dong("customerEmail", "SALES_MANAGER", "BAT_BUOC")];
+  assert.deepEqual(kq(ds, ["SALES", "SALES_MANAGER", "DATA_TRASH"]), kq(ds, ["SALES", "SALES_MANAGER"]));
+  assert.equal(kq(ds, ["SALES", "SALES_MANAGER"]).length, 2, "chống bài rỗng: một trường ẩn, một trường bắt buộc");
+  assert.deepEqual(kq([dong("passengers", "DATA_TRASH", "AN")], ["SALES", "DATA_TRASH"]), [], "dòng của DATA_TRASH không ẩn được gì");
+  assert.deepEqual(kq([dong("passengers", "DATA_TRASH", "AN")], ["DATA_TRASH"]), []);
+});
+
 test("(c4) trường ngoài danh mục, màn lạ, quyền lạ, chế độ lạ ⇒ bỏ qua dòng", () => {
   assert.deepEqual(kq([dong("khongCoTruongNay", "SALES", "AN")], ["SALES"]), []);
   assert.deepEqual(kq([dong("passengers", "SALES", "AN", "man-la")], ["SALES"]), []);

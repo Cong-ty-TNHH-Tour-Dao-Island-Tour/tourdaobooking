@@ -7,7 +7,7 @@ import { docTokensDaLuu, dungCss, kiemGiaoDien } from "../../shared/giao-dien";
 import { css, error, json, readJson } from "../../shared/http";
 import { can } from "../../shared/permissions";
 import { route, type AppModule } from "../../shared/router";
-import { PERMISSION_CODES } from "../../shared/permissions";
+import { MA_VAI } from "../../shared/permissions";
 import { DANH_MUC_UI, MAN_UI, giaiChinhSach, type TruongDaGiai } from "../../shared/ui-truong";
 import { chiTietChinhSach, chiTietDoi, dongHopLe, kiemYeuCauChinhSach, type DongGhi } from "./rules";
 import { chinhSachHieuLuc, chinhSachMoiNhat, findGiaoDien, themChinhSach, updateGiaoDienStatement } from "./repository";
@@ -24,7 +24,7 @@ export async function chinhSachChoNguoi(db: D1Database, quyen: readonly string[]
 
 async function docTatCa(db: D1Database): Promise<ChinhSachGiaoDienTatCaDto> {
   const dong = dongHopLe(await chinhSachHieuLuc(db, new Date().toISOString()));
-  return { danhMuc: DANH_MUC_UI.map((m) => ({ man: m.man, truong: m.truong, loai: m.loai, anDuoc: m.anDuoc, boBatBuocDuoc: m.boBatBuocDuoc, dieuKien: [...(m.dieuKien ?? [])], khoaGui: m.khoaGui ?? null })), dong, quyen: [...PERMISSION_CODES] };
+  return { danhMuc: DANH_MUC_UI.map((m) => ({ man: m.man, truong: m.truong, loai: m.loai, anDuoc: m.anDuoc, boBatBuocDuoc: m.boBatBuocDuoc, dieuKien: [...(m.dieuKien ?? [])], khoaGui: m.khoaGui ?? null })), dong, quyen: [...MA_VAI] }; // ADR-0238 Đ2: nhóm quyền = mã vai
 }
 
 async function phucVuCss({ env, request }: { env: Env; request: Request }): Promise<Response> {

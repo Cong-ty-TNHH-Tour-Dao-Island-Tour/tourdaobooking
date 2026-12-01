@@ -219,7 +219,7 @@ try {
     assert.equal(await coNut(kt, "#mfa", "Nhận mã qua email"), false, "Kế toán không được thấy lựa chọn email");
     // Từ 2026-10-16 khối có MỘT dòng giải thích vì sao không có Email (chủ: Toàn quyền tưởng là lỗi); ngoài dòng đó thì không nhắc email.
     const chu = await kt.ev(txt("#mfa"));
-    const CAU = "Tài khoản Quản trị, Toàn quyền, Kế toán chỉ dùng ứng dụng xác thực, không nhận mã qua email.";
+    const CAU = "Tài khoản Quản trị, Toàn quyền, Kế toán và người giữ Quyền xoá chỉ dùng ứng dụng xác thực, không nhận mã qua email."; // ADR-0238 Đ2
     assert.ok(chu.includes(CAU), "khối của Kế toán có dòng giải thích vì sao không có email");
     assert.ok(!/email/i.test(chu.replace(CAU, "")), "ngoài dòng giải thích, khối của Kế toán không nhắc email");
     await kt.ev(`${q("#mfa")}.scrollIntoView({ block: 'start' }); true`);

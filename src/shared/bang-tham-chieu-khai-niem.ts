@@ -165,6 +165,15 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
     chuChon: "2026-11-05 (ADR-0169)",
   }),
   KN({
+    ten: "Quyền xoá",
+    giaiNghia: "Quyền Toàn quyền cấp riêng cho từng người để đưa bản ghi vào Thùng rác. Chỉ cấp cho người có quyền Quản trị, Kế toán hoặc Quản lý bán hàng; chỉ Toàn quyền cấp và gỡ. Người giữ quyền này chỉ dùng ứng dụng xác thực.",
+    khacVoi: "Không phải một vai trò: luôn đi kèm vai của người đó. Khác trang «Xoá dữ liệu cá nhân» (yêu cầu xoá thông tin của một người) — vì thế không gọi là «Xoá dữ liệu».",
+    chuDaLoai: [],
+    maNoiBo: ["DATA_TRASH"],
+    trangThai: "da-chot",
+    chuChon: "2026-12-01 (ADR-0238)",
+  }),
+  KN({
     ten: "Có vé",
     giaiNghia: "Ô trên nhóm hoặc từng dịch vụ, nói dịch vụ có phát vé điện tử hay không. Máy chỉ giữ vé và báo thiếu vé cho dịch vụ đang bật ô này.",
     khacVoi: "«Cần kiểm vé» hỏi còn chỗ không trước khi xác nhận đơn; «Còn vé» là câu trả lời của người kiểm vé. «Có vé» không nói ai cung cấp dịch vụ.",

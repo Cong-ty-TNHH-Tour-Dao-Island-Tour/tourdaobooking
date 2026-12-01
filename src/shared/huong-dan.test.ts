@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { HUONG_DAN, nhomCuaToi, nutCuaNhom, phanTich, phanTichDong, phutDoc, viPhamNoiDung, type NhomHuongDan } from "./huong-dan.ts";
 import { NHOM_BAI_VIEC } from "./huong-dan-bai.ts";
-import { PERMISSION_CODES } from "./permissions.ts";
+import { MA_VAI } from "./permissions.ts";
 
 const CHUNG = HUONG_DAN.find((n) => n.quyen.length === 0) as NhomHuongDan;
 
-test("A1: mỗi mã quyền có ít nhất một nhóm hướng dẫn riêng (thêm quyền mới mà quên hướng dẫn ⇒ đỏ)", () => {
-  for (const q of PERMISSION_CODES) assert.ok(HUONG_DAN.some((n) => n.quyen.includes(q)), `quyền ${q} chưa có hướng dẫn`);
+// ADR-0238 Đ2: «Quyền xoá» không phải vai — không có nhóm hướng dẫn riêng; bài về nút Xoá thuộc nhóm của vai được cấp (khi có nút).
+test("A1: mỗi mã VAI có ít nhất một nhóm hướng dẫn riêng (thêm vai mới mà quên hướng dẫn ⇒ đỏ)", () => {
+  for (const q of MA_VAI) assert.ok(HUONG_DAN.some((n) => n.quyen.includes(q)), `quyền ${q} chưa có hướng dẫn`);
 });
 
 test("id nhóm không trùng, đúng một Phần chung, mỗi nhóm có bắt đầu nhanh và ít nhất một mục", () => {
