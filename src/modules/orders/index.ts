@@ -1577,22 +1577,25 @@ export const ordersModule: AppModule = {
       const scopeXem = { ownerId: order.staffId, assigned, quanLyBenDat };
       const choXem = tuChoiXem(staff, order, can(staff, "order.view", scopeXem), FORBIDDEN, { dangCho, xetDuyetDuoc, quanLyBenDat, ngoaiLeToChuc });
       if (choXem) return choXem.status === 403 && (await donThanhVienCungToChuc(env.DB, staff, order.id, tuCachCuaToi)) ? NOT_FOUND() : choXem; // Q3 (chủ 17/11)
-      // ADR-0238 Đ1: đơn ở Thùng rác — SAU mọi cổng xem ở trên; người khác 410 không nội dung, Toàn quyền mở được kèm `daXoa: true`.
-      const xoa = await xetDonDaXoa(env.DB, staff, order.id);
-      if ("chan" in xoa) return xoa.chan;
-      const dauXoa = xoa.daXoa ? { daXoa: true as const } : {};
       // Task 3.5: trạng thái bước xác nhận theo người xem (đơn nháp) — giao diện chỉ ẩn/hiện theo khối này.
       const xacNhan = await xacNhanTrenDon(env.DB, { staff, order, moc, nowMs: Date.now(), banHang });
       // ADR-0136 Đ6 — NHÁNH RIÊNG cho người xét duyệt KHÔNG phải người lập đọc đơn ĐANG CHỜ: bỏ qua cổng `money.view` / `contact.view` (HDV chưa phụ trách vẫn mở được), KHÔNG dùng DTO hẹp của Đối tác (kể cả
       // tài khoản lai) mà CẮT trường (SĐT, email, tên, ghi chú); không lịch sử, không bảng sửa số khách, không nút sửa. Tiền giữ nguyên (chỉ đọc).
       if (dangCho && xetDuyetDuoc) {
+        // ADR-0238 Đ1: đơn ở Thùng rác — người xét duyệt đã qua cổng xem của nhánh này; người khác 410 không nội dung, Toàn quyền mở được kèm `daXoa: true`.
+        const xoaCho = await xetDonDaXoa(env.DB, staff, order.id);
+        if ("chan" in xoaCho) return xoaCho.chan;
         return json({
           order: catChoXetDuyet(order, { cheGhiChu: await nguoiLapGiuDoiTac(env.DB, order.staffId) }), history: [], canModify: false, mocToiThieuPhut: moc?.phut ?? null, suaSoKhach: null, canhBaoKhuyenMai: null, lichSuSoKhach: null, canhBaoGiamGia: null, xacNhan, laBanHangPhuTrach: false,
-          ...dauXoa,
+          ...(xoaCho.daXoa ? { daXoa: true as const } : {}),
         } satisfies OrderDetailResponse);
       }
       // ADR-0019 điều 2: chi tiết đơn trả tiền và liên hệ khách — hỏi hai ô với phạm vi CỦA ĐƠN NÀY; sai thì 403 (không cắt bớt trường).
       if (!can(staff, "money.view", scopeXem) || !can(staff, "contact.view", scopeXem)) return FORBIDDEN_VIEW();
+      // ADR-0238 Đ1: đơn ở Thùng rác — SAU mọi cổng xem ở trên (cùng chỗ với route hành khách): người khác 410 không nội dung, Toàn quyền mở được kèm `daXoa: true`.
+      const xoa = await xetDonDaXoa(env.DB, staff, order.id);
+      if ("chan" in xoa) return xoa.chan;
+      const dauXoa = xoa.daXoa ? { daXoa: true as const } : {};
       // R-P21 (áp lời chủ H4): dòng đặt gấp của lịch sử rút gọn theo vai (Đối tác, HDV, Thực tập không thấy lý do, tên người duyệt).
       // ADR-0060 điều 3 (ii): dòng order_accounting_entry_* chỉ cho người qua ô accounting.entry.view với ĐƠN NÀY (luật theo ô, không theo danh tính "Đối tác").
       const xemNhapKeToan = can(staff, "accounting.entry.view", scope);

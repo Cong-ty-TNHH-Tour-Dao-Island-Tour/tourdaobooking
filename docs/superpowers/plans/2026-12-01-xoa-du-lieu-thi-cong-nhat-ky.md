@@ -34,6 +34,7 @@
 - **«Quyền xoá» không phải vai**: hằng `MA_VAI`; trợ lý, hiển thị trường, nhóm nhận thông báo, «Xem như» bỏ qua `DATA_TRASH`; dòng `tl_vai` vẫn gieo bật như `0140`.
 - **Đổi chữ cho chủ xem**: hai câu «chỉ dùng ứng dụng xác thực» thêm «và người giữ Quyền xoá» (chỉ dùng tên đã chốt).
 - **Đua đọc «chưa có tiền» → ghi dòng thùng rác** (cửa sổ vài mili giây): rủi ro chấp nhận ở quy mô ~30 nhân viên.
+- **Đường dẫn của đơn đã xoá (Task 4):** chỉ trả 410 «Dữ liệu này đã bị xoá» cho ghế **từng xem được** đơn trước khi xoá (kiểm SAU mọi cổng xem của route — ở chi tiết đơn là sau cổng `money.view` / `contact.view`, như route hành khách); ghế không bao giờ xem được giữ nguyên 403 / 404 cũ (không ai dò được đơn nào đã xoá — cùng tinh thần ADR-0135 Đ2: nháp người khác vẫn 404). Toàn quyền mở thẳng được, kèm `daXoa: true`. Bài quét ép cả hai vế cho mọi đường dẫn gắn đơn.
 
 ## Số đo
 
@@ -41,11 +42,22 @@
 - Ước tính GitHub (từ `scripts/thoi-gian-test.json` + `bangChia`): hiện mỗi phần npm test ~595 giây tệp, tệp dài nhất `muc-hien-mo-duoc-1` 193,6 giây; gấp đôi tập quyền thì tệp đó ~387 giây ⇒ phần 1 ~6,5 phút.
 - e2e chạy được không cần `.dev.vars` (thử `pwa`: 4/4 xanh, 190 giây).
 - Trần gói sau Task 1: `web/orders.ts` 119.968 byte / `TRAN_ORDERS` 119.868 (+100).
-- Task 4 — bài quét đường đọc (1/12, Mac, tải 3,7–4,2): hai tệp `src/thung-rac-quet-duong-doc-{1,2}.test.ts` 4,6 / 4,6 giây (238 route × 12 ghế × 4 lượt, mỗi phần tự gieo); bài canh `src/thung-rac-luu-sau-khi-xoa.test.ts` 0,31 giây. Đo cùng lúc `src/tai-xe-cong.test.ts` 1,44 giây ↔ 5,9 giây GitHub (tỉ lệ 4,1; tệp nhỏ `cong-no-dai-ly` cho tỉ lệ 6,15 ⇒ trần ~28 giây mỗi tệp) ⇒ ghi `scripts/thoi-gian-test.json` 19 / 19 / 1,5 giây. `bangChia` sau khi thêm: mỗi phần npm test ~664 giây tệp (trước 657,7), ~3 tệp song song ⇒ ~221 giây; tệp dài nhất vẫn `muc-hien-mo-duoc-1` 150 giây. Dưới 6 phút, không đổi `SO_PHAN` (= 2).
+- Task 4 — bài quét đường đọc (1/12, Mac, tải 3,7–4,2): hai tệp `src/thung-rac-quet-duong-doc-{1,2}.test.ts` 4,6 / 4,6 giây (238 route × 12 ghế × 4 lượt, mỗi phần tự gieo); bài canh `src/thung-rac-luu-sau-khi-xoa.test.ts` 0,31 giây. Đo cùng lúc `src/tai-xe-cong.test.ts` 1,44 giây ↔ 5,9 giây GitHub (tỉ lệ 4,1; tệp nhỏ `cong-no-dai-ly` cho tỉ lệ 6,15 ⇒ trần ~28 giây mỗi tệp) ⇒ ghi `scripts/thoi-gian-test.json` 19 / 19 / 1,5 giây. `bangChia` sau khi thêm: mỗi phần npm test ~664 giây tệp (trước 657,7), ~3 tệp song song ⇒ ~221 giây; tệp dài nhất vẫn `muc-hien-mo-duoc-1` 150 giây. Dưới 6 phút, không đổi `SO_PHAN` (= 2). Vòng sửa 1 (thêm đơn X7, hai biến thể `?ngay=` cho vé): đo lúc máy tải ~18–21, hai tệp quét 16,8 / 23,1 giây, cùng lúc `tai-xe-cong` 4,6 / 6,8 giây (tỉ lệ quét ÷ tai-xe-cong 3,4–3,7) ⇒ ~22 giây GitHub mỗi tệp, ghi 22 / 22; `bangChia` ~665 giây tệp mỗi phần ⇒ ~222 giây.
 
 ## Mang sang task sau
 
 - Task 5: Cron nhắc hạn Trả sau phải bỏ qua đơn đã xoá trước khi ghi tin (trigger chặn `bil_credit_reminder`).
 - Task 6: lọc `donXacNhanTheoMa` và `lichChungChang` của `orders`.
 - Task 5, Task 6: danh sách route còn lộ là `CHUA_LOC_DON` ở `tests/audit/thung-rac-quet-khung.mjs` (chỉ co lại); phân loại ngoại lệ có chủ ý (sổ, Trả sau C2, chuyến đã kết thúc) ở `NGOAI_LE_CO_CHU_Y` cùng tệp — phân loại chuyến và `GET /api/tra-sau/han-muc/:partyId/don` là tạm, task đó quyết.
+- Task 5, Task 6: **«CHUA_LOC_DON rỗng» chưa đủ** — route đọc dữ liệu đơn mà bài quét chưa gieo tới nằm ở `CHUA_NHAY` cùng tệp (chỉ co lại; gieo xong thì chuyển sang `PHAI_NHAY`). Việc gieo còn thiếu, mỗi dòng một việc:
+  - chuyến ENDED_INTERRUPTED chở khách của đơn (cứu hộ, xe nhận của văn phòng và của tài xế) — chuyến RUNNING thì điều kiện xoá chặn, không gieo được;
+  - đề nghị chuyển khách có khách của đơn (văn phòng, tài xế); dòng chi phí của chuyến chở khách của đơn;
+  - vé đã cấp rồi đóng của đơn: ảnh vé, lô vé, tìm vé, đối chiếu theo ngày, lượt quét, đường dẫn vé công khai và ảnh vé của khách (Task 6, Trọng tâm soát 3);
+  - ảnh bàn giao của đơn (xem ảnh, hàng chờ dọn kho);
+  - ảnh biên lai chuyển khoản của khoản thu (xem biên lai, hàng chờ dọn kho);
+  - khoản nộp của đơn (chờ xác nhận, biên lai khoản nộp);
+  - khoản cọc của đơn (Sổ cọc, đối chiếu, đếm);
+  - yêu cầu điều chỉnh tiền; phân định trách nhiệm (của văn phòng, của tôi); kỳ khoá tháng; dòng tiền tự ghi chờ soát (danh sách, đếm);
+  - thông báo gắn đơn với mã thông báo thật (người đã hiểu).
+  Chặng đón chưa lên chuyến đã gieo ở Task 4 (đơn X7 — lịch điều phối thấy). «Nhắc gọi báo khách» không với tới được theo cấu trúc (ghi ở `KHONG_VOI_TOI`).
 - Task 8 / đợt sửa cuối (điểm nhỏ người soát Task 1): `tro-ly/index.ts` ô «vai giả định» nhận `DATA_TRASH` (dùng `MA_VAI`); `scripts/staff-lib.mjs` gọi `quyenXoaThieuGocProblem`; `docs/SYSTEM-DESIGN.md` §5 («10 quyền», dòng 0195/0196); tên đã bỏ «Dọn dữ liệu», «Được xoá» vào `chuDaLoai` — chủ quyết; bài cấp/gỡ ca Nhân sự gỡ kiểm câu; dòng sổ hàng rào cho luật cấp mã và luật kéo theo.

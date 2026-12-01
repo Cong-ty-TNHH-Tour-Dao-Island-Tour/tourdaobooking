@@ -6,9 +6,10 @@
 //   1. Gieo nền (ghế, tổ chức, hạn mức Trả sau, danh mục, phiếu hỗ trợ) + ĐƠN ĐỐI CHỨNG Y còn sống (dấu «Ykw», cùng khuôn X1). Mọi phiên đăng nhập có trước S0.
 //   2. Lượt S0, rồi S0′ ngay sau: mọi (route, ghế, biến thể) không có tên ở KHAC_HOP_LE phải S0 == S0′ (kiểm cách chuẩn hoá; bắt route tự đổi giữa hai lần gọi).
 //   3. Gieo các đơn SẼ XOÁ (dấu «Zq7»; X1 đủ mặt: bên đặt là tổ chức ghế Đối tác quản lý + Trả sau + dịch vụ nhập tay riêng + khoản thu + hành khách trên chuyến đã kết thúc của ghế
-//      Tài xế + Hướng dẫn viên phụ trách + Bán hàng phụ trách; X2 nháp; X3 chờ nhận, chưa có Bán hàng phụ trách; X4 nháp chờ văn phòng; X5 nháp thành viên chờ người quản lý; X6 đơn
+//      Tài xế + Hướng dẫn viên phụ trách + Bán hàng phụ trách; X2 nháp; X3 chờ nhận, chưa có Bán hàng phụ trách; X4 nháp chờ văn phòng; X5 nháp thành viên chờ người quản lý; X7 có chặng
+//      đón chưa lên chuyến; X6 đơn
 //      cũ chưa có bản chụp thương mại). Lượt S1 = lượt NHẠY: (route, ghế) nào thấy X khi X còn sống — route ở PHAI_NHAY không thấy thì đỏ «gieo không đủ».
-//   4. Xoá (X1, X3, X6 qua route thật của Toàn quyền; nháp chèn thẳng dòng Thùng rác — Toàn quyền nhận 404 với nháp người khác, ADR-0135 Đ2). Lượt S2.
+//   4. Xoá (X1, X3, X6, X7 qua route thật của Toàn quyền; nháp chèn thẳng dòng Thùng rác — Toàn quyền nhận 404 với nháp người khác, ADR-0135 Đ2). Lượt S2.
 //   Biến thể mỗi route: route không tham số gọi thêm `?q=Zq7` (tìm theo tên khách — biết trước khi gieo nên so được ba lượt), `?q=<mã đơn X1>` (chỉ S1 / S2, chỉ quét dấu vết) và các chuỗi
 //   ở TRUY_VAN; route gắn đơn gọi với TỪNG đơn đã xoá; route công khai gọi một lần, không phiên.
 //   ĐỎ khi (route, ghế) sau khi xoá:
@@ -24,8 +25,12 @@
 //   SO_GIU_NGUYEN: số Trả sau (chủ chọn C2) và Sổ công nợ phải S2 == S1 — khác nghĩa với `soDuocDoi` («được khác lượt TRƯỚC KHI GIEO»).
 //   CHUA_LOC_DON: route còn lộ — CHỈ CO LẠI (route có tên mà không còn lộ ⇒ đỏ «chưa lọc thừa»); hết Task 6 phải rỗng.
 //
-// GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì): tham số ghi «giả» ở THAM_SO là mã không có thật (route trả 404 với mọi ghế — chưa gieo được đối tượng đó: ảnh bàn giao, vé, phiếu
-// đăng ký…); route trả 503 / 426 vì khung thử tắt Face ID / bảo mật hai lớp; vé điện tử của đơn (Task 6 có bài riêng, kể cả `POST /api/ve/quet` — không quét ở đây vì có nhánh ghi).
+// GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở CHUA_NHAY — route đọc dữ liệu đơn mà chưa thấy đơn ở S1 — và KHONG_VOI_TOI): tham số ghi «giả» ở THAM_SO là mã không có
+// thật (route trả 404 với mọi ghế); route trả 503 / 426 vì khung thử tắt Face ID / Bảng tin; `POST /api/ve/quet` không quét ở đây (có nhánh ghi — Task 6 có bài riêng). CHƯA GIEO (mỗi dòng
+// một việc gieo cho task sau — xem CHUA_NHAY): chuyến ENDED_INTERRUPTED chở khách của đơn (cứu hộ, xe nhận; chuyến RUNNING thì điều kiện xoá ADR-0164 Đ2 chặn, không gieo được); đề nghị chuyển
+// khách có khách của đơn; dòng chi phí chuyến; vé đã cấp rồi đóng của đơn (kho, lô, tìm, ảnh vé, trang vé công khai, lượt quét, đối chiếu theo ngày); ảnh bàn giao của đơn; ảnh biên lai chuyển
+// khoản của khoản thu; khoản nộp (chờ xác nhận, biên lai); khoản cọc (Sổ cọc); yêu cầu điều chỉnh; phân định trách nhiệm; kỳ khoá tháng; dòng tiền tự ghi chờ soát; thông báo gắn đơn có mã thật.
+// Chặng đón chưa lên chuyến: đã gieo (X7).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -152,6 +157,48 @@ export const PHAI_NHAY = [
   "GET /api/ledger/unpaid-summary", "POST /api/ledger/balances", "GET /api/tra-sau/cua-toi",
 ];
 
+/**
+ * Route ĐỌC DỮ LIỆU ĐƠN mà bài quét CHƯA làm cho thấy đơn sẽ xoá ở lượt nhạy S1 (gieo chưa tới) — «CHUA_LOC_DON rỗng» KHÔNG nói gì về các route này. CHỈ CO LẠI: route có tên mà đã thấy đơn
+ * ở S1 ⇒ đỏ «đã nhạy — chuyển sang PHAI_NHAY» (để không ai bỏ gieo mà bài vẫn xanh). Mỗi dòng: cần gieo gì (và ghế nào thấy). Task 5 / Task 6 gieo rồi chuyển dòng sang PHAI_NHAY.
+ */
+export const CHUA_NHAY = {
+  "GET /api/anh-ban-giao/anh/:anhId": "ảnh bàn giao của đơn (kho ANH_BAN_GIAO giả + dòng ảnh) — ghế văn phòng, Hướng dẫn viên, Tài xế",
+  "GET /api/anh-ban-giao/cho-xoa": "ảnh bàn giao của đơn đang chờ dọn kho (tải dở / đã quyết xoá) — Toàn quyền",
+  "GET /api/ledger/adjustment-requests": "yêu cầu điều chỉnh tiền của đơn — Kế toán, Toàn quyền",
+  "GET /api/ledger/bien-lai-cho-xoa": "ảnh biên lai chuyển khoản của khoản thu đang chờ dọn kho — Toàn quyền",
+  "GET /api/ledger/coc": "khoản cọc của đơn (đơn huỷ còn giữ cọc) — Kế toán, Toàn quyền",
+  "GET /api/ledger/coc/dem": "khoản cọc của đơn — Kế toán, Toàn quyền",
+  "GET /api/ledger/coc/doi-chieu": "khoản cọc của đơn — Kế toán, Toàn quyền",
+  "GET /api/ledger/khoan-nop-cho": "khoản nộp của đơn đang chờ xác nhận — Kế toán, Toàn quyền",
+  "GET /api/ledger/ky": "kỳ khoá tháng có dòng tiền của đơn — Kế toán, Toàn quyền",
+  "GET /api/ledger/phan-dinh": "phân định trách nhiệm trên dòng tiền của đơn — Kế toán, Toàn quyền",
+  "GET /api/ledger/phan-dinh-cua-toi": "phân định trách nhiệm giao cho ghế Bán hàng trên dòng tiền của đơn",
+  "GET /api/ledger/tu-ghi": "dòng tiền do chính người lập ghi, chờ Kế toán khác soát — Kế toán, Toàn quyền",
+  "GET /api/ledger/tu-ghi/dem": "như GET /api/ledger/tu-ghi",
+  "GET /api/orders/:id/khoan-nop/:nopId/bien-lai": "khoản nộp của đơn có ảnh biên lai (tham số :nopId thật)",
+  "GET /api/orders/:id/payments/:receiptId/bien-lai": "khoản thu chuyển khoản của đơn có ảnh biên lai (khoản tiền mặt hôm nay gieo không có ảnh)",
+  "GET /api/thong-bao/:id/nguoi-da-hieu": "thông báo gắn đơn, tham số là mã thông báo thật — Quản trị, Toàn quyền",
+  "GET /api/van-chuyen/chi-phi": "dòng chi phí của chuyến chở khách của đơn (biến thể ?tu=&den=) — văn phòng",
+  "GET /api/van-chuyen/chuyen/:id/cuu-ho": "chuyến ENDED_INTERRUPTED (xe hỏng) chở khách của đơn — văn phòng",
+  "GET /api/van-chuyen/chuyen/:id/xe-nhan": "chuyến ENDED_INTERRUPTED chở khách của đơn — văn phòng",
+  "GET /api/van-chuyen/cuoc-cua-toi/:id/xe-nhan": "chuyến ENDED_INTERRUPTED chở khách của đơn — ghế Tài xế của chuyến",
+  "GET /api/van-chuyen/de-nghi": "đề nghị chuyển khách có khách của đơn (chuyến đã kết thúc; biến thể ?ngay=) — văn phòng",
+  "GET /api/van-chuyen/de-nghi-cua-toi": "đề nghị chuyển khách có khách của đơn — ghế Tài xế",
+  "GET /api/ve/anh/:allocationId": "vé đã cấp rồi đóng của đơn (tham số :allocationId thật)",
+  "GET /api/ve/doi-chieu": "dịch vụ có vé Tour Đảo của đơn đã xác nhận + biến thể ?ngay= — Kế toán, Quản trị, Toàn quyền",
+  "GET /api/ve/luot-quet": "lượt quét «đã dùng» vé của đơn + biến thể ?ngay= — Quản trị, Toàn quyền",
+  "GET /api/ve/lo/:id/ve-trong-lo": "lô vé có vé đã cấp cho đơn (tham số :id thật) — văn phòng",
+  "GET /api/ve/lo/:id/xem-truoc-huy": "lô vé có vé đã cấp cho đơn (tham số :id thật) — văn phòng",
+  "GET /api/ve/tim": "vé đã cấp cho đơn + biến thể ?soSeri= — văn phòng",
+  "GET /ve/:token": "đường dẫn vé công khai của đơn (token thật) — Khách (chưa đăng nhập); Task 6 Trọng tâm soát 3",
+  "GET /api/ve-khach/:token/anh/:slot": "ảnh vé của đơn qua đường dẫn công khai (token thật) — Khách",
+};
+
+/** Route đọc dữ liệu đơn mà đơn đã xoá KHÔNG BAO GIỜ tới được theo cấu trúc — kèm lý do; route có tên mà thấy đơn ở S1 ⇒ đỏ (lý do sai). */
+export const KHONG_VOI_TOI = {
+  "GET /api/van-chuyen/nhac-goi-khach": "chỉ đọc suất khách CHỜ (valid_to_at IS NULL, WAITING) trên chuyến PLANNED / RUNNING — điều kiện xoá ADR-0164 Đ2 (route Xoá, 409) và trigger 0196 không cho đơn đã xoá có suất như thế",
+};
+
 // ---- Danh sách route thật ------------------------------------------------------------------------------------------------------------------------------
 
 /** Mọi module có `export const xModule: AppModule` — gói MỘT lần (mã thật của route, như src/route-access.test.ts / src/tai-xe-cong.test.ts). */
@@ -254,6 +301,8 @@ export const TRUY_VAN = {
   "GET /api/van-chuyen/lich": { ngay: () => `ngay=${NGAY}` },
   "GET /api/van-chuyen/de-nghi": { ngay: () => `ngay=${NGAY}` },
   "GET /api/van-chuyen/chi-phi": { ngay: () => `tu=${NGAY}&den=${NGAY}` },
+  "GET /api/ve/doi-chieu": { ngay: () => `ngay=${NGAY}` },
+  "GET /api/ve/luot-quet": { ngay: () => `ngay=${NGAY}` },
   "GET /api/feedback/queue": { team: () => "team=fbk-team-ky-thuat" },
   "GET /api/parties/lookup": { phone: () => "phone=0912345678" },
   "GET /api/tra-sau/con-duoc-dung": { benDat: () => `benDat=${TO_CHUC}` },
@@ -402,6 +451,12 @@ async function donChoNhan(w, dau) {
   w.sqlite.prepare("UPDATE orders SET confirmed_at = ? WHERE id = ?").run(LAU_ROI, r.json.order.id); // đã quá giờ ưu tiên ⇒ vào thẻ «chưa có Bán hàng phụ trách»
   return { id: r.json.order.id, code: r.json.order.orderCode };
 }
+/** Đơn đã xác nhận có CHẶNG ĐÓN CHƯA LÊN CHUYẾN nào (phần «chặng chưa xếp» của lịch điều phối). */
+async function donChangChuaXep(w, dau) {
+  const r = chac(await goi(w, "POST", "/api/orders", CHU, { customerName: `Khách Chưa Xếp ${dau}`, customerPhone: "0912345672", services: [dvDanhMuc(NGAY, [changDi(NGAY, "10:00")])] }), [201], `lập đơn chặng chưa xếp ${dau}`);
+  chac(await goi(w, "POST", `/api/orders/${r.json.order.id}/status`, CHU, { status: "confirmed" }), [200], `xác nhận đơn chặng chưa xếp ${dau}`);
+  return { id: r.json.order.id, code: r.json.order.orderCode };
+}
 async function donNhap(w, dau, as = CHU, extra = {}) {
   const r = chac(await goi(w, "POST", "/api/orders", as, { customerName: `Khách Nháp ${dau}`, customerPhone: "0912345670", services: [dvDanhMuc(NGAY)], ...extra }), [201], `lập nháp ${dau}`);
   return { id: r.json.order.id, code: r.json.order.orderCode };
@@ -480,12 +535,13 @@ export async function gieoDonSeXoa(w, f) {
   const x5 = await donNhap(w, "Zq7 Năm", THANH_VIEN, { tuCach: TO_CHUC, paymentTerm: "CREDIT" });
   chac(await goi(w, "POST", `/api/orders/${x5.id}/gui-quan-ly`, THANH_VIEN, {}), [200, 201], "thành viên gửi người quản lý");
   const x6 = donChuaChup(w, "Zq7 Sáu");
-  return { ...f, x1, chuyenX: x1.chuyen, xoa: [x1, x2, x3, x4, x5, x6] };
+  const x7 = await donChangChuaXep(w, "Zq7 Bảy");
+  return { ...f, x1, chuyenX: x1.chuyen, xoa: [x1, x2, x3, x4, x5, x6, x7] };
 }
-/** Xoá: X1 (có tiền), X3, X6 qua route thật của Toàn quyền; ba nháp chèn thẳng dòng Thùng rác. */
+/** Xoá: X1 (có tiền), X3, X6, X7 qua route thật của Toàn quyền; ba nháp chèn thẳng dòng Thùng rác. */
 export async function xoaDon(w, f) {
-  const [x1, x2, x3, x4, x5, x6] = f.xoa;
-  for (const x of [x1, x3, x6]) chac(await goi(w, "POST", `/api/orders/${x.id}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }), [200], `xoá ${x.code}`);
+  const [x1, x2, x3, x4, x5, x6, x7] = f.xoa;
+  for (const x of [x1, x3, x6, x7]) chac(await goi(w, "POST", `/api/orders/${x.id}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }), [200], `xoá ${x.code}`);
   for (const x of [x2, x4, x5]) xoaThang(w, x.id);
 }
 
@@ -626,6 +682,13 @@ export async function kiemPhan(phan) {
     assert.deepEqual(rong, [], "route này không đổi khi gieo đơn — gieo không đủ để kiểm «giữ nguyên»");
   });
 
+  test(`${nhan} CHUA_NHAY chỉ co lại: route có tên mà đã thấy đơn sẽ xoá ở lượt nhạy ⇒ đỏ (chuyển sang PHAI_NHAY); KHONG_VOI_TOI không bao giờ thấy đơn`, () => {
+    const daNhay = Object.keys(CHUA_NHAY).filter((k) => routes.includes(k) && nhay.has(k));
+    assert.deepEqual(daNhay, [], "route này đã thấy đơn ở S1 — bỏ khỏi CHUA_NHAY, thêm vào PHAI_NHAY");
+    const sai = Object.keys(KHONG_VOI_TOI).filter((k) => routes.includes(k) && nhay.has(k));
+    assert.deepEqual(sai, [], "route ghi «không với tới» mà thấy đơn ở S1 — lý do sai");
+  });
+
   test(`${nhan} CHUA_LOC_DON chỉ co lại: route có tên mà không còn lộ ⇒ đỏ («chưa lọc thừa»)`, () => {
     const thua = CHUA_LOC_DON.filter((k) => routes.includes(k) && !loi.has(k));
     assert.deepEqual(thua, [], "route này đã lọc xong — bỏ khỏi CHUA_LOC_DON");
@@ -709,7 +772,7 @@ function kiemTinh() {
     for (const k of can) assert.ok(!THAM_SO[k](gia, gia.x1).duong.split("?")[0].includes(":"), `${k}: còn tham số chưa thay`);
   });
   test("[tĩnh] danh sách: tên ở CHUA_LOC_DON, NGOAI_LE_CO_CHU_Y, KHAC_HOP_LE, PHAI_NHAY, TRUY_VAN là route quét có thật; CHUA_LOC_DON không trùng; số tính từ đơn không vào ngoại lệ", () => {
-    for (const [ten, ds] of [["CHUA_LOC_DON", CHUA_LOC_DON], ["NGOAI_LE_CO_CHU_Y", Object.keys(NGOAI_LE_CO_CHU_Y)], ["KHAC_HOP_LE", Object.keys(KHAC_HOP_LE)], ["PHAI_NHAY", PHAI_NHAY], ["TRUY_VAN", Object.keys(TRUY_VAN)], ["SO_GIU_NGUYEN", SO_GIU_NGUYEN]]) {
+    for (const [ten, ds] of [["CHUA_LOC_DON", CHUA_LOC_DON], ["NGOAI_LE_CO_CHU_Y", Object.keys(NGOAI_LE_CO_CHU_Y)], ["KHAC_HOP_LE", Object.keys(KHAC_HOP_LE)], ["PHAI_NHAY", PHAI_NHAY], ["TRUY_VAN", Object.keys(TRUY_VAN)], ["SO_GIU_NGUYEN", SO_GIU_NGUYEN], ["CHUA_NHAY", Object.keys(CHUA_NHAY)], ["KHONG_VOI_TOI", Object.keys(KHONG_VOI_TOI)]]) {
       assert.deepEqual(ds.filter((k) => !ROUTE_QUET.includes(k)), [], `${ten}: tên không phải route quét`);
     }
     assert.equal(new Set(CHUA_LOC_DON).size, CHUA_LOC_DON.length, "CHUA_LOC_DON có tên trùng");
@@ -719,7 +782,10 @@ function kiemTinh() {
       assert.ok(typeof v.lyDo === "string" && v.lyDo.length > 10, `${k}: thiếu lý do`);
       assert.ok(v.dauVetDuocPhep.every((d) => d === "maDon" || d === "id") && typeof v.soDuocDoi === "boolean", `${k}: sai dạng`);
     }
-    for (const [k, v] of Object.entries(KHAC_HOP_LE)) assert.ok(typeof v === "string" && v.length > 10, `${k}: thiếu lý do`);
+    for (const [k, v] of Object.entries({ ...KHAC_HOP_LE, ...CHUA_NHAY, ...KHONG_VOI_TOI })) assert.ok(typeof v === "string" && v.length > 10, `${k}: thiếu lý do / thiếu «cần gieo gì»`);
+    // Một route ở đúng một trong ba trạng thái độ nhạy: phải nhạy, chưa nhạy (chờ gieo), không với tới.
+    const nhom = [PHAI_NHAY, Object.keys(CHUA_NHAY), Object.keys(KHONG_VOI_TOI)].flat();
+    assert.equal(new Set(nhom).size, nhom.length, "một route ở hai danh sách PHAI_NHAY / CHUA_NHAY / KHONG_VOI_TOI");
     // Mười sáu route đọc dưới /api/ledger (đếm 1/12): mỗi route hoặc PHẢI lọc (tính từ đơn) hoặc có tên ở ngoại lệ — không route nào trôi giữa hai nhóm.
     const ledger = ROUTE_QUET.filter((k) => k.includes(" /api/ledger"));
     assert.equal(ledger.length, 16, `số route đọc dưới /api/ledger đổi (${ledger.length}) — phân route mới theo ADR-0165 Đ2`);
