@@ -7,7 +7,7 @@ import { CAP_THEO_DONG_TU, capTheoChu } from "./shared/cap-nut.ts";
 
 /** Đo 24/11/2026 (đợt gốc ngôn ngữ thị giác, chưa đổi màn nào): 21. Hạ 21 → 18 (đợt G2 gỡ lớp cũ họ Đơn hàng, 1/12/2026): đúng số đo sau khi ghép main f37b73644
  * (bỏ qua thêm nút chốt đỏ đặc `data-tong="nguy-hiem"`, nên «Xoá hẳn ảnh», «Ngừng dùng» ra khỏi danh sách); 18 gồm bốn nút «Tạo lại mã», «Tạo đường dẫn cho khách», «Gửi Zalo», «Tạo hồ sơ mới» giữ nút viền — chủ dự án duyệt 1/12/2026 («Duyệt cả bốn», điều 2A trang ảnh G2). */
-// Nhánh gộp G1+G2+G4 (01/12/2026, chủ: «gộp 5 phiên vào thành 1 lần gộp với 1 lần chạy duy nhất»): 25 = 14 (main f04d9ff51, cùng phép đếm) + 4 (G1, điều 2)
+// Nhánh gộp G1+G2+G4 (01/12/2026, chủ: «gộp 5 phiên vào thành 1 lần gộp với 1 lần chạy duy nhất»): 25 = 14 nút lệch giữ lại từ main f04d9ff51 (main đo 17; ba nút «Xoá hẳn ảnh», «Huỷ chuyến», «Ngừng dùng» thành nút chốt đỏ đặc nên không còn đếm) + 4 (G1, điều 2)
 // + 4 (G2, điều 2A) + 3 (G4: «Gửi yêu cầu xoá» viền đỏ, «Gửi lại mã» phụ, «Huỷ đơn» viền đỏ — ba điều duyệt 1/12). Mỗi đợt riêng nằm dưới trần cũ; ghép lại thì cộng đúng
 // số nút chủ đã duyệt, không nút nào mới (đối chiếu danh sách từng nhánh). Trần chỉ được hạ từ đây.
 const TRAN_LECH = 25;
