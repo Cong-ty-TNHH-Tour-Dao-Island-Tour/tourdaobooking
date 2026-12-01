@@ -17,6 +17,16 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Gỡ lớp kiểu cũ đợt G1 (kế hoạch khung gốc mục 4 phần 2; chủ duyệt ảnh 1/12 «1A, 2 và 3 đồng ý»): 17 tệp dùng chung + quản trị sang nút/huy hiệu chung.
+    // Nhánh claude/go-lop-cu-g1-6db9af. Không migration, không đổi quyền. Số 3.60 = sau 3.59 đang ở bản chính; đợt khác (G2–G4) nhập trước thì bước A.0 đặt lại số.
+    version: "3.60",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Nút ở hộp hỏi xác nhận, bảng thông báo, Trợ lý và các màn quản trị cùng kiểu với trang khác: chữ nút phụ mảnh hơn, nút «Kết thúc» có viền đỏ." },
+      { kind: "doi", text: "Huy hiệu «Đang áp dụng», «Sắp áp dụng», «Đã ngừng» ở phần lịch sử có thêm hình nhỏ để dễ phân biệt." },
+    ],
+  },
+  {
     // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
     // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.59 = sau 3.58 (rà soát Cài đặt lập đơn) đã ở bản chính.
     version: "3.59",
