@@ -46,6 +46,7 @@
 - **Đua đọc → ghi của lệnh Xoá** (khách trên chuyến, vé, tiền): **đã đóng** ở vòng sửa Task 3 — `van-chuyen`, `ve-dien-tu`, `billing`, `orders` công bố câu gác chưa chạy (khuôn `cauChanDuoiSoDaDung`), gốc lắp ráp tiêm, đặt trước câu chèn dòng Thùng rác trong cùng lô. Rủi ro M19 của kế hoạch không còn.
 - **«Đổi bên đặt» trên đơn đã xoá**: trigger chặn sửa tách theo cột (`UPDATE OF` mọi cột trừ bên đặt / giờ sửa) để chỉ câu gộp hồ sơ (SET đúng hai cột đó) đi qua; bài quét mã ghim chỉ `orders/nguoi-dat-gop-repo.ts` có dạng câu đó. Dấu «hồ sơ đã gộp» chắc hơn cần `parties` công bố `merged_into_id` — đổi hợp đồng, chưa làm.
 - **Đường dẫn của đơn đã xoá (Task 4):** chỉ trả 410 «Dữ liệu này đã bị xoá» cho ghế **từng xem được** đơn trước khi xoá (kiểm SAU mọi cổng xem của route — ở chi tiết đơn là sau cổng `money.view` / `contact.view`, như route hành khách); ghế không bao giờ xem được giữ nguyên 403 / 404 cũ (không ai dò được đơn nào đã xoá — cùng tinh thần ADR-0135 Đ2: nháp người khác vẫn 404). Toàn quyền mở thẳng được, kèm `daXoa: true`. Bài quét ép cả hai vế cho mọi đường dẫn gắn đơn.
+- **Hai trigger riêng của bảng Thùng rác báo `thung_rac:`** (`ord_order_trash_restore_once`, `ord_order_trash_no_delete`; Task 8 `ca1bc9358`), không `da_xoa:` như văn bản kế hoạch (mục Task 2): router dịch `da_xoa:` thành 410 «Dữ liệu này đã bị xoá», nên lỗi lập trình (xoá cứng dòng Thùng rác, khôi phục hai lần) sẽ bị che thành câu cho người dùng. Nếu sai thì lỗi lập trình hiện 500 thay vì 410, không mất dữ liệu. Không sửa văn bản kế hoạch (hồ sơ có ngày) — dòng này là chỗ ghi lần lệch.
 
 ## Số đo
 
@@ -63,7 +64,7 @@
 
 ## Mang sang task sau
 
-> Mọi mục dưới đây đã làm ở Task 5–8 (bảng việc ở trên); giữ lại làm hồ sơ. Việc còn mở sau Task 8: mục «Còn chờ chủ» của kế hoạch (con số trần gói trang Đơn hàng — C5; phát hành trước hay sau diễn tập khôi phục — HC-5.19), hai tên đã bỏ «Dọn dữ liệu», «Được xoá» chưa vào `chuDaLoai` (chủ quyết).
+> Mọi mục dưới đây đã làm ở Task 5–8 (bảng việc ở trên); giữ lại làm hồ sơ. Việc còn mở sau Task 8: phát hành trước hay sau diễn tập khôi phục (HC-5.19) — mục «Còn chờ chủ» của kế hoạch; con số trần gói (C5) chủ đã duyệt, xem «Lời chủ dự án», hai tên đã bỏ «Dọn dữ liệu», «Được xoá» chưa vào `chuDaLoai` (chủ quyết).
 
 - Task 5: Cron nhắc hạn Trả sau phải bỏ qua đơn đã xoá trước khi ghi tin (trigger chặn `bil_credit_reminder`).
 - Task 6: lọc `donXacNhanTheoMa` và `lichChungChang` của `orders`.
