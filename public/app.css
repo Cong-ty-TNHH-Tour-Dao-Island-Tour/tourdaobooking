@@ -3327,7 +3327,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 /* ---------- Thị giác 1.70: GIẢM CHUYỂN ĐỘNG — PHẢI ở cuối tệp ----------
    Luật toàn cục `* { transition: none !important }` (khối PWA) chỉ tắt chuyển tiếp; luật dưới gỡ thêm độ nhấc / lún. Đặt cuối tệp để thắng mọi luật nhấc / lún
    cùng độ ưu tiên khai ở trên (vd .dash-o-muc:active, .dash-dai .dash-o-muc:hover). src/token-giao-dien.test.ts canh danh sách. */
-@media (prefers-reduced-motion: reduce) { .btn:not(:disabled):active, .order-card:hover, .dash-o-muc:active, #tabbar .tab:active .tab-icon { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .btn:not(:disabled):active, .dn-nut:not(:disabled):active, .order-card:hover, .dash-o-muc:active, #tabbar .tab:active .tab-icon { transform: none; } }
 
 /* ---------- Tiền xe thuê (ADR-0057, ADR-0095; bản vẽ Đợt 4 "Chi phí xe thuê" — G1 Bảng giá, G2 Chi phí chuyến, G4 Bảng kê) ----------
    Số tiền do máy chủ trả (trang không cộng); màu là token sẵn có + năm token vai --c-pill-on-* / --c-total-* / --c-on-total. */
