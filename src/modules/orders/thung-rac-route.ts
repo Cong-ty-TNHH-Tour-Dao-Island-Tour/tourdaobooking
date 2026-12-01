@@ -10,7 +10,7 @@ import { can, type PermissionHolder } from "../../shared/permissions";
 import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoXoa, loaiChanXoa } from "../../shared/thung-rac";
-import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, laVaDongMoThungRac } from "./thung-rac-repo";
+import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, laVaDongMoThungRac, nhapNguoiLapDaXoa } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
 const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
@@ -27,6 +27,15 @@ const CON_VE = (n: number | null) => error(409, "don_con_ve_mo", n !== null && n
 export async function xetDonDaXoa(db: D1Database, staff: PermissionHolder, orderId: string): Promise<{ chan: Response } | { daXoa: boolean }> {
   if (!(await donTrongThungRac(db, orderId))) return { daXoa: false };
   return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
+}
+
+/**
+ * Cờ `nhapThungRacToanQuyen` của `ketQuaXemDon` cho `GET /api/orders/:id` (chủ dự án 2026-12-01, C6 — ngoại lệ có tên của ADR-0135): nháp của người khác, người xem là Toàn quyền (ô
+ * `data.restore`, không viết cứng mã quyền) và nháp đang ở Thùng rác do CHÍNH người lập xoá. Chỉ truy vấn khi ba điều đầu đúng (mọi lần đọc khác không thêm câu hỏi CSDL).
+ */
+export async function nhapThungRacChoToanQuyen(db: D1Database, staff: PermissionHolder & { id: string }, o: { id: string; status: string; staffId: string }): Promise<boolean> {
+  if (o.status !== "draft" || o.staffId === staff.id || !can(staff, "data.restore")) return false;
+  return nhapNguoiLapDaXoa(db, o.id);
 }
 
 const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);

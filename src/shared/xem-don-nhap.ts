@@ -22,13 +22,17 @@ export const quanLyThayNhapThanhVien = (n: NgoaiLeToChuc | undefined): boolean =
  * Ai ĐỌC được đơn. `coQuyenXem` = `can(staff, "order.view", { ownerId, assigned })` do route tính sẵn. Đơn đã xác nhận / đã huỷ: đi theo bảng quyền như cũ.
  * Đơn nháp: chỉ người lập (và bảng quyền cho xem), hoặc — Đợt 3 — người quyết định xác nhận khi đơn ĐANG CHỜ. Trước Đợt 3 route truyền
  * `dangCho = false`, `xetDuyetDuoc = false`. Hàm này THAY cho `if (!can(order.view)) 404`, không phải lớp thêm sau nó.
+ * `nhapThungRacToanQuyen` — NGOẠI LỆ CÓ TÊN thứ hai của ADR-0135 (chủ dự án 2026-12-01, câu C6 của kế hoạch ADR-0238, nguyên văn «theo khuyến nghị»): nháp do CHÍNH người lập đưa vào
+ * Thùng rác — Toàn quyền đọc được (mở từ trang «Thùng rác» rồi «Khôi phục»). Route tính cờ = nháp có dòng Thùng rác mở mà người xoá là người lập VÀ người xem có ô `data.restore`;
+ * chỉ `GET /api/orders/:id` truyền cờ (route khác của đơn giữ luật cũ). Chỉ ĐỌC: `chiNguoiLapGhiNhap` không đổi.
  */
-export function xemDuocDon(i: { coQuyenXem: boolean; status: TrangThaiDonXem; laNguoiLap: boolean; dangCho: boolean; xetDuyetDuoc: boolean; quanLyBenDat?: boolean; ngoaiLeToChuc?: NgoaiLeToChuc }): boolean {
+export function xemDuocDon(i: { coQuyenXem: boolean; status: TrangThaiDonXem; laNguoiLap: boolean; dangCho: boolean; xetDuyetDuoc: boolean; quanLyBenDat?: boolean; ngoaiLeToChuc?: NgoaiLeToChuc; nhapThungRacToanQuyen?: boolean }): boolean {
   if (i.status !== "draft") return i.coQuyenXem;
   // ADR-0213 Đ5 (mốc B1 Task 12): người quản lý có hiệu lực của bên đặt đọc nháp ĐANG CHỜ văn phòng (đã gửi lên Tour Đảo) — `coQuyenXem` đã tính với cờ.
   // B2 (Task 16): ngoại lệ có tên Đ8 — nháp của thành viên, theo chế độ; route bật cờ `quanLyBenDat` khi ngoại lệ đúng nên `coQuyenXem` cũng đã gồm cờ.
   return (i.laNguoiLap && i.coQuyenXem) || (i.dangCho && i.xetDuyetDuoc) || (i.dangCho && i.quanLyBenDat === true && i.coQuyenXem)
-    || (!i.laNguoiLap && i.coQuyenXem && quanLyThayNhapThanhVien(i.ngoaiLeToChuc));
+    || (!i.laNguoiLap && i.coQuyenXem && quanLyThayNhapThanhVien(i.ngoaiLeToChuc))
+    || (!i.laNguoiLap && i.coQuyenXem && i.nhapThungRacToanQuyen === true);
 }
 
 /** ADR-0213 Đ5: đơn ĐÃ GỬI LÊN Tour Đảo — đã xác nhận, đã huỷ, hoặc nháp có yêu cầu xác nhận mở («đang chờ văn phòng»). Cờ `quanLyBenDat` của đường đọc chỉ bật khi đúng. */
@@ -38,7 +42,7 @@ export const donDaGuiLen = (v: { status: TrangThaiDonXem; coYeuCauMo: boolean })
  * Kết quả chuẩn cho đường ĐỌC: "ok" | "404" | "403". Đơn nháp không xem được → LUÔN "404" (kể cả người có ô xem mọi đơn). Đơn đã xác nhận / huỷ không xem được:
  * giữ luật cũ — tài khoản CHỈ xem đơn mình phụ trách (`chiXemDonDuocGiao`) nhận 404 như đơn không tồn tại, còn lại 403. Các route dựng Response từ đây (không rải điều kiện).
  */
-export function ketQuaXemDon(i: { coQuyenXem: boolean; status: TrangThaiDonXem; laNguoiLap: boolean; dangCho: boolean; xetDuyetDuoc: boolean; quanLyBenDat?: boolean; ngoaiLeToChuc?: NgoaiLeToChuc; chiXemDonDuocGiao: boolean }): "ok" | "404" | "403" {
+export function ketQuaXemDon(i: { coQuyenXem: boolean; status: TrangThaiDonXem; laNguoiLap: boolean; dangCho: boolean; xetDuyetDuoc: boolean; quanLyBenDat?: boolean; ngoaiLeToChuc?: NgoaiLeToChuc; nhapThungRacToanQuyen?: boolean; chiXemDonDuocGiao: boolean }): "ok" | "404" | "403" {
   if (xemDuocDon(i)) return "ok";
   return (i.status === "draft" && !i.laNguoiLap) || i.chiXemDonDuocGiao ? "404" : "403";
 }

@@ -115,6 +115,32 @@ test("đơn nháp của NGƯỜI KHÁC → 404 như mọi lệnh ghi nháp (ADR-
   assert.equal((await xoa(w, QT, "0d238300-0000-4000-8000-0000000000ff")).status, 404);
 });
 
+test("C6 (chủ 1/12, ngoại lệ có tên của ADR-0135 — chỉ nháp người lập TỰ xoá): Toàn quyền mở nháp người khác CHƯA xoá → 404; nháp người lập đã xoá → 200 daXoa: true, rồi khôi phục được; người khác không phải Toàn quyền → 404 như cũ, chính người lập → 410", async () => {
+  const w = setup();
+  const nhap = await lap(w, QT);
+  const xem = (as: string) => w.call("GET", `/api/orders/${nhap.id}`, { as });
+  assert.equal((await xem(SUP)).status, 404, "nháp người khác CHƯA xoá: Toàn quyền vẫn 404 (ADR-0135 Đ2)");
+  assert.equal((await xoa(w, QT, nhap.id)).status, 200);
+  const tq = await xem(SUP);
+  assert.equal(tq.status, 200, tq.text);
+  assert.equal(tq.json.daXoa, true);
+  assert.equal(tq.json.order.id, nhap.id);
+  for (const as of [ADM, A, KT]) assert.equal((await xem(as)).status, 404, `${as}: nháp người khác — không dò được`);
+  const chu = await xem(QT);
+  assert.equal(chu.status, 410, chu.text);
+  assert.deepEqual(chu.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  // Chỉ nháp người lập TỰ xoá: dòng Thùng rác do người khác đặt (dữ liệu chèn thẳng — không route nào làm được) không mở ngoại lệ.
+  const nhapA = await lap(w, A);
+  const at = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 'Thử', ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), nhapA.id, at, QT, at, QT, at, QT);
+  assert.equal((await w.call("GET", `/api/orders/${nhapA.id}`, { as: SUP })).status, 404, "nháp do người khác đưa vào Thùng rác: không phải ngoại lệ C6");
+  // Khôi phục từ trang Thùng rác: nháp trở lại vùng riêng của người lập ⇒ Toàn quyền lại 404.
+  assert.equal((await khoiPhuc(w, SUP, nhap.id)).status, 200);
+  assert.equal((await xem(SUP)).status, 404);
+  assert.equal((await xem(QT)).status, 200);
+});
+
 test("gỡ «Quyền xoá» có hiệu lực NGAY: Toàn quyền gỡ qua đường đổi quyền có sẵn → phiên cũ của người đó gọi Xoá → 403 khong_co_quyen_xoa", async () => {
   const w = setup();
   const cap = await w.call("PUT", `/api/staff/${QL2}/roles`, { as: SUP, body: { roles: ["SALES_MANAGER"], adds: ["DATA_TRASH"], removes: [], reason: "Cho xoá đơn nháp sai" } });

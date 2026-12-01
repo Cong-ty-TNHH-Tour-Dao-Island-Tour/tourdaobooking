@@ -1075,6 +1075,14 @@ export async function kiemPhan(phan) {
         const r1 = s1.get(khoa);
         const ten = `${r2.k}${r2.bien ? ` (${r2.bien})` : ""} — ${r2.ghe}`;
         if (r2.ghe === GHE_TOAN_QUYEN) {
+          // C6 (chủ 1/12, «theo khuyến nghị»; ngoại lệ có tên của ADR-0135): nháp do CHÍNH người lập xoá — khi còn sống Toàn quyền 404 như mọi nháp người khác, sau khi xoá Toàn quyền
+          // mở được từ trang «Thùng rác» (200, daXoa). CHỈ chi tiết đơn; nháp do người khác đặt vào Thùng rác (X5: người lập là thành viên, dòng ghi người xoá khác) giữ 404.
+          if (r2.k === "GET /api/orders/:id" && NHAP_NGUOI_LAP_XOA.includes(r2.bien)) {
+            assert.equal(r1.status, 404, `${ten}: nháp người khác khi còn sống — Toàn quyền 404`);
+            assert.equal(r2.status, 200, `${ten}: nháp người lập đã xoá — Toàn quyền mở được (C6): ${r2.text.slice(0, 200)}`);
+            assert.equal(JSON.parse(r2.text).daXoa, true, `${ten}: daXoa`);
+            continue;
+          }
           assert.equal(r2.status, r1.status, `${ten}: Toàn quyền mở thẳng được như khi đơn còn sống`);
           if (r2.status === 200 && r2.k === "GET /api/orders/:id") {
             assert.equal(JSON.parse(r2.text).daXoa, true, `${ten}: daXoa`);
@@ -1124,6 +1132,8 @@ export async function kiemPhan(phan) {
 
 /** Route chi tiết theo mã đơn của module orders (Task 4 lọc): 410 cho người không phải Toàn quyền. */
 const CHI_TIET_DON = ["GET /api/orders/:id", "GET /api/orders/:id/passengers", "GET /api/orders/:id/thuong-mai"];
+/** Biến thể (thứ tự `f.xoa`) là nháp do CHÍNH người lập đưa vào Thùng rác (`xoaThang` ghi người xoá = CHU, chỉ X2 do CHU lập — X4 đi nhánh người xét duyệt, X5 do thành viên lập). */
+const NHAP_NGUOI_LAP_XOA = ["x2"];
 
 /** Kiểm TĨNH (không gọi máy chủ) — chạy ở phần 1. */
 function kiemTinh() {

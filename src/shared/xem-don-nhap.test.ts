@@ -91,6 +91,16 @@ test("ADR-0213 Đ8: «đang chờ người quản lý» KHÔNG mở cửa của 
   assert.equal(chiNguoiLapGhiNhap({ status: "draft", laNguoiLap: true }), true);
 });
 
+test("C6 (chủ 1/12, ngoại lệ có tên của ADR-0135): nháp người lập đã tự xoá — cờ `nhapThungRacToanQuyen` mở ĐỌC (khi bảng quyền cho xem); vắng cờ ⇒ 404 như cũ; không mở GHI", () => {
+  const nhap = { coQuyenXem: true, status: "draft" as const, laNguoiLap: false, dangCho: false, xetDuyetDuoc: false, chiXemDonDuocGiao: false };
+  assert.equal(ketQuaXemDon(nhap), "404", "nháp người khác CHƯA xoá: vẫn 404 kể cả Toàn quyền");
+  assert.equal(ketQuaXemDon({ ...nhap, nhapThungRacToanQuyen: false }), "404");
+  assert.equal(ketQuaXemDon({ ...nhap, nhapThungRacToanQuyen: true }), "ok");
+  assert.equal(ketQuaXemDon({ ...nhap, coQuyenXem: false, nhapThungRacToanQuyen: true }), "404", "bảng quyền không cho xem ⇒ cờ không mở");
+  for (const status of ["confirmed", "cancelled"] as const) assert.equal(xemDuocDon({ ...nhap, status, coQuyenXem: false, nhapThungRacToanQuyen: true }), false, "cờ không mở đơn ngoài nháp");
+  assert.equal(chiNguoiLapGhiNhap({ status: "draft", laNguoiLap: false }), false, "ghi nháp vẫn chỉ người lập");
+});
+
 test("Q3 (chủ 17/11): thanhVienCungToChucXemDonNguoiKhac — chỉ đơn tư cách thành viên của tổ chức người xem đang ở, không phải người lập", () => {
   const co = { laNguoiLap: false, actingLinkKind: "MEMBER", toChucCuaDon: "org", toChucCuaToi: ["org"] };
   assert.equal(thanhVienCungToChucXemDonNguoiKhac(co), true);

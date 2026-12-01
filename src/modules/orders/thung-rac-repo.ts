@@ -42,6 +42,20 @@ export async function donTrongThungRac(db: D1Database, orderId: string): Promise
   return ((await db.prepare(TRONG_THUNG_RAC).bind(orderId).first<{ co: number }>())?.co ?? 0) !== 0;
 }
 
+const NHAP_NGUOI_LAP_XOA = defineSql(
+  "orders",
+  "thung_rac_nhap_nguoi_lap_xoa",
+  `SELECT EXISTS (SELECT 1 FROM ord_order_trash t JOIN orders o ON o.id = t.order_id
+                  WHERE t.order_id = ?1 AND t.restored_at IS NULL AND o.status = 'draft' AND t.deleted_by = o.staff_id) AS co`,
+);
+/**
+ * Nháp đang ở Thùng rác mà người xoá là CHÍNH người lập (chủ dự án 2026-12-01, C6 — ngoại lệ có tên của ADR-0135: Toàn quyền đọc được nháp đó từ trang «Thùng rác»).
+ * Dòng Thùng rác do người khác đặt không tính (lệnh Xoá nháp chỉ người lập gọi được — ADR-0135 Đ2). Một truy vấn.
+ */
+export async function nhapNguoiLapDaXoa(db: D1Database, orderId: string): Promise<boolean> {
+  return ((await db.prepare(NHAP_NGUOI_LAP_XOA).bind(orderId).first<{ co: number }>())?.co ?? 0) !== 0;
+}
+
 const DON_CON_SONG_TRONG = defineSql(
   "orders",
   "thung_rac_don_con_song_trong",
