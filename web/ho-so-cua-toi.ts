@@ -259,7 +259,7 @@ function khoiXoa(d: Du, staff: Staff, baoLoi: (m: string | null) => void): HTMLE
     h("p", { class: "muted", id: "hs-xoa-han" }, dongHan),
   ];
   if (d.coTheGuiXoa) {
-    const nut = h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", id: "hs-xoa-gui" }, "Gửi yêu cầu xoá");
+    const nut = h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button", id: "hs-xoa-gui" }, "Gửi yêu cầu xoá");
     const xacNhan = h("div", { class: "hs-xac-nhan", id: "hs-xoa-xac-nhan", hidden: true },
       h("p", null, "Gửi yêu cầu? Sau khi được thực hiện, việc xoá không hoàn tác được. Thông tin đang chờ xác minh của bạn sẽ được rút."),
       h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", id: "hs-xoa-xac-nhan-gui", onclick: async () => {

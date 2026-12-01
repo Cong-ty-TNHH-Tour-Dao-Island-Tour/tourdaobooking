@@ -757,7 +757,7 @@ function etaPicker(): { el: HTMLElement; iso: () => string | null } {
   let minutes: number | null = null;
   const input = h("input", { id: "maint-eta", type: "datetime-local" });
   const quick = QUICK_MINUTES.map((m) => {
-    const b = h("button", { class: "vien", type: "button", "aria-pressed": "false" }, `${m} phút`);
+    const b = h("button", { class: "nut", "data-cap": "phu", type: "button", "aria-pressed": "false" }, `${m} phút`);
     b.addEventListener("click", () => {
       minutes = m;
       input.value = "";

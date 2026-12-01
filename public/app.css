@@ -1094,6 +1094,7 @@ button.xm-the { min-height: var(--tap-min); cursor: pointer; }
 .ht-tep-chon { display: flex; flex-direction: column; gap: var(--s1); }
 .ht-tep-hang { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .ht-tep-nut { display: inline-flex; align-items: center; gap: var(--s1); padding-left: 0; padding-right: 0; }
+.ht-tep-hang > .nut.ht-tep-nut[data-cap="loi"] { padding-inline: 0; } /* gỡ lớp cũ G4: thắng lề của nút lối chữ ở khung gốc — nút và câu nhắc giữ một dòng ở 390 */
 .ht-tep-nhac { margin: 0; font-size: var(--fs-label); }
 .ht-tep-ds { display: flex; flex-direction: column; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
 .ht-tep-muc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
@@ -1746,7 +1747,8 @@ body.maint-open { overflow: hidden; }
 .login-maintenance p { margin: 0; overflow-wrap: anywhere; }
 .maint-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s2); font-weight: var(--fw-bold); }
 .maint-quick { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
-.maint-quick .vien { flex: 1 1 0; justify-content: center; padding-left: var(--s2); padding-right: var(--s2); white-space: nowrap; } /* gỡ lớp cũ G4: ba nút giờ nhanh là chip chọn (.vien[aria-pressed]), vẫn vừa một hàng ở 390 */
+.maint-quick .nut { flex: 1 1 0; padding-left: var(--s2); padding-right: var(--s2); white-space: nowrap; } /* gỡ lớp cũ G4: ba nút giờ nhanh (.nut phụ), vẫn vừa một hàng ở 390 */
+.maint-quick .nut[aria-pressed="true"] { color: var(--c-selected-text); background: var(--c-selected-bg); border-color: var(--c-selected-border); }
 .maint-eta { margin-bottom: var(--s3); }
 .maint-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 .maint-actions .btn { flex: 1 1 auto; min-height: var(--tap-min); }
