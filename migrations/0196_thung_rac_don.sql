@@ -12,8 +12,20 @@
 --       Bài src/migrations-thung-rac-don.test.ts quét lược đồ: bảng mới có cột trỏ đơn mà thiếu trigger ⇒ đỏ.
 --   (2) BEFORE UPDATE trên orders (orders_trash_frozen_update, orders_trash_frozen_booker): chặn MỌI câu sửa đơn đã xoá, trừ đúng hình gộp hồ sơ (miễn theo CỘT
 --       trong vế SET — xem khảo sát dưới và chú thích ngay trên hai trigger).
---       Không chặn UPDATE ở bảng con (dọn dẹp của chuyến đã chạy, sổ tiền vẫn cần). Lô sửa bảng con nào dùng câu đẩy updated_at của orders làm khoá lạc quan
---       (order_touch, order_touch_draft…) thì vẫn bị chặn ở câu đó; câu sửa bảng con chạy riêng không qua khoá ấy thì CSDL không chặn — máy chủ chặn (Task 4).
+--       BEFORE UPDATE trên 15 BẢNG CON của nhóm đơn và phụ trách (<bảng>_khong_sua_don_da_xoa — đợt sửa cuối 02/12, I-1 của người kiểm độc lập: đặt gấp chặng, khép Bán hàng phụ
+--       trách, từ chối lời mời từng sửa được dòng con của đơn đã xoá vì câu sửa chạy riêng, không qua khoá updated_at của orders): order_service, order_item,
+--       order_money_adjustment, ord_transfer_leg, ord_passenger, ord_service_terms, ord_cancel_reason, ord_checkin_payment, ord_confirm_request, ord_member_submit,
+--       ord_xac_nhan_phi_gac, dsp_assignment, dsp_sales_owner, dsp_sales_invite, dsp_release_event. MỌI cột (không UPDATE OF), xét cả OLD.order_id lẫn NEW.order_id (không dời
+--       được dòng sang đơn đã xoá). Lời chủ C3: dòng phụ trách giữ nguyên để khôi phục y nguyên (ADR-0238 tiêu chí 7). KHÔNG miễn nào — khảo sát 02/12: không lệnh nào của
+--       danh sách miễn (Xoá, Khôi phục, sổ tiền ADR-0165 Đ3, gộp hồ sơ) sửa các bảng này (gộp hồ sơ chỉ sửa orders.booker_party_id; câu bảo vệ người phụ trách
+--       `UPDATE dsp_assignment SET updated_at = updated_at` chỉ đi trong lô «Đã giao», vốn bị chặn). Mọi câu UPDATE trên các bảng này là câu theo MỘT đơn của một lệnh người
+--       bấm; Cron (src/index.ts `scheduled`) không sửa bảng nào trong số đó — bài «khảo sát câu sửa bảng con» của src/migrations-thung-rac-don.test.ts ghim danh sách câu.
+--       KHÔNG đặt trigger UPDATE (lý do từng nhóm; lớp chặn của chúng là cổng máy chủ `chanGhiDonDaXoa` + bài quét route ghi CONG_DON_DA_XOA của src/route-write-guard.test.ts):
+--         bil_payment_receipt, bil_deposit_approval, bil_credit_reminder — sổ tiền (ADR-0165 Đ3: mọi lệnh sổ tiền vẫn chạy trên đơn đã xoá, trừ ghi khoản thu mới — đã chặn ở INSERT);
+--         vdt_allocation, vdt_guest_link, vdt_scan — vé thuộc sổ vé (ADR-0164 Đ2): thu hồi vé, đóng đường dẫn khách, bỏ lượt quét vẫn chạy;
+--         abg_photo — ảnh bàn giao còn việc ẩn và gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8);
+--         fbk_ticket — phiếu hỗ trợ thuộc người gửi: nhận, chuyển, đóng phiếu đã có vẫn chạy;
+--         vc_trip_allocation, vc_trip_manifest, vc_leg_appt_ack — vận chuyển còn dọn chuyến đã chạy (ADR-0164 Đ3: chuyến đã kết thúc giữ số khách và chi phí).
 --   (3) Ba bảng vận chuyển trỏ đơn GIÁN TIẾP (vc_trip_allocation.leg_id, vc_trip_manifest.allocation_id / passenger_row_id, vc_leg_appt_ack.leg_id): trigger MỚI
 --       vc_*_khong_ghi_don_da_xoa chỉ đọc v_ord_leg_key, v_ord_passenger_row, v_ord_order_flag (cột is_trashed). Không tạo lại trigger cũ của 0042 / 0043, vì một trigger gộp
 --       điều kiện chỉ báo được lời cũ (lc09_leg:) chứ không ra «da_xoa: ». Trigger cũ vc_leg_appt_ack_active bỏ qua dòng XEP nên không gắn điều kiện vào đó được.
@@ -190,6 +202,67 @@ BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
 CREATE TRIGGER dsp_release_event_khong_ghi_don_da_xoa BEFORE INSERT ON dsp_release_event
 WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (2) Bảng con của orders và dispatch: chặn MỌI câu sửa dòng của đơn đã xoá (OLD) và câu dời dòng sang đơn đã xoá (NEW). dsp_release_event dòng RESET (order_id NULL) đi qua.
+CREATE TRIGGER order_service_khong_sua_don_da_xoa BEFORE UPDATE ON order_service
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER order_item_khong_sua_don_da_xoa BEFORE UPDATE ON order_item
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER order_money_adjustment_khong_sua_don_da_xoa BEFORE UPDATE ON order_money_adjustment
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_transfer_leg_khong_sua_don_da_xoa BEFORE UPDATE ON ord_transfer_leg
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_passenger_khong_sua_don_da_xoa BEFORE UPDATE ON ord_passenger
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_service_terms_khong_sua_don_da_xoa BEFORE UPDATE ON ord_service_terms
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_cancel_reason_khong_sua_don_da_xoa BEFORE UPDATE ON ord_cancel_reason
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_checkin_payment_khong_sua_don_da_xoa BEFORE UPDATE ON ord_checkin_payment
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_confirm_request_khong_sua_don_da_xoa BEFORE UPDATE ON ord_confirm_request
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_member_submit_khong_sua_don_da_xoa BEFORE UPDATE ON ord_member_submit
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_xac_nhan_phi_gac_khong_sua_don_da_xoa BEFORE UPDATE ON ord_xac_nhan_phi_gac
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_assignment_khong_sua_don_da_xoa BEFORE UPDATE ON dsp_assignment
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_sales_owner_khong_sua_don_da_xoa BEFORE UPDATE ON dsp_sales_owner
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_sales_invite_khong_sua_don_da_xoa BEFORE UPDATE ON dsp_sales_invite
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_release_event_khong_sua_don_da_xoa BEFORE UPDATE ON dsp_release_event
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.order_id OR t.order_id = NEW.order_id)
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
 -- (1) Bảng của billing (cạnh billing → orders): chặn một phần / chặn hẳn như đầu tệp.

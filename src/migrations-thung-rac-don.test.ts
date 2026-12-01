@@ -865,3 +865,148 @@ test(`C8-2 (ghim miễn): chỉ lô Thay mang dấu replacement_id — câu ${DU
     assert.doesNotMatch(ma, /\.value\.stmts\.(filter|slice|splice|pop|shift)\b/, `${f}: không cắt danh sách câu của lô Thay`);
   }
 });
+
+// ---- (2b) CHẶN SỬA DÒNG CON của đơn đã xoá (đợt sửa cuối 02/12/2026 — I-1 của người kiểm độc lập; HC 5.1: luật «phải luôn đúng» ở CSDL VÀ ở mã) -----------------------------
+// ADR-0164 Đ4 «từ chối … mọi lệnh sửa nó»; ADR-0238 tiêu chí 7 (khôi phục thì mọi dòng giống hệt lúc xoá); lời chủ C3 (dòng phụ trách giữ nguyên để khôi phục y nguyên). Lớp máy chủ:
+// cổng `chanGhiDonDaXoa` + bài quét route ghi (src/route-write-guard.test.ts, luật CONG_DON_DA_XOA).
+/**
+ * Bảng con của nhóm đơn và phụ trách: trigger BEFORE UPDATE `<bảng>_khong_sua_don_da_xoa` — MỌI cột (không `UPDATE OF`), xét CẢ `OLD.order_id` lẫn `NEW.order_id` (không dời được dòng sang
+ * đơn đã xoá). KHÔNG miễn nào: khảo sát 02/12 (tiêu đề 0196 mục 2) — không lệnh nào trong danh sách miễn (Xoá, Khôi phục, sổ tiền ADR-0165 Đ3, gộp hồ sơ) sửa các bảng này.
+ */
+const CHAN_SUA_DON_DA_XOA = [
+  "order_service", "order_item", "order_money_adjustment", "ord_transfer_leg", "ord_passenger", "ord_service_terms", "ord_cancel_reason", "ord_checkin_payment", "ord_confirm_request",
+  "ord_member_submit", "ord_xac_nhan_phi_gac", "dsp_assignment", "dsp_sales_owner", "dsp_sales_invite", "dsp_release_event",
+] as const;
+/** Lý do KHÔNG đặt trigger UPDATE — cùng chữ với tiêu đề 0196 mục 2 và nhóm miễn của bài quét route ghi. Lớp chặn của các bảng này: cổng máy chủ + bài quét route ghi. */
+const LY_DO_SO_TIEN = "sổ tiền (ADR-0165 Đ3: mọi lệnh sổ tiền vẫn chạy trên đơn đã xoá, trừ ghi khoản thu mới của khách — đã chặn ở trigger INSERT); chặn UPDATE thì kẹt đảo, đối chiếu, huỷ duyệt cọc";
+const LY_DO_VE = "vé thuộc sổ vé (ADR-0164 Đ2: vé riêng lẻ không thuộc quyết định xoá đơn): thu hồi vé, đóng đường dẫn khách, bỏ lượt quét vẫn chạy trên vé của đơn đã xoá";
+const LY_DO_ANH = "ảnh bàn giao còn việc ẩn và gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8) chạy trên ảnh của đơn đã xoá — chặn UPDATE thì ảnh hết hạn không gỡ được";
+const LY_DO_GOP_Y = "phiếu hỗ trợ thuộc người gửi, không thuộc đơn: nhận, chuyển, đóng phiếu đã có vẫn chạy (phiếu MỚI gắn đơn đã xoá đã chặn ở trigger INSERT)";
+const LY_DO_VC = "vận chuyển còn dọn chuyến (kết thúc, điều chỉnh chuyến đã chạy) trên suất, bản chốt, mốc của đơn đã xoá — ADR-0164 Đ3: chuyến đã kết thúc giữ số khách và chi phí";
+const KHONG_CHAN_SUA_DON_DA_XOA: Record<string, string> = {
+  bil_payment_receipt: LY_DO_SO_TIEN, bil_deposit_approval: LY_DO_SO_TIEN, bil_credit_reminder: LY_DO_SO_TIEN,
+  vdt_allocation: LY_DO_VE, vdt_guest_link: LY_DO_VE, vdt_scan: LY_DO_VE,
+  abg_photo: LY_DO_ANH,
+  fbk_ticket: LY_DO_GOP_Y,
+  vc_trip_allocation: LY_DO_VC, vc_trip_manifest: LY_DO_VC, vc_leg_appt_ack: LY_DO_VC,
+};
+
+test("mọi bảng có trigger INSERT _khong_ghi_don_da_xoa nằm ĐÚNG MỘT nhóm: có trigger BEFORE UPDATE _khong_sua_don_da_xoa (mọi cột, OLD lẫn NEW order_id) hoặc «không chặn sửa» có lý do", () => {
+  const db = openDb();
+  const trig = new Map((db.prepare("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger'").all() as { name: string; tbl_name: string; sql: string }[]).map((t) => [t.name, t]));
+  const coInsert = [...trig.values()].filter((t) => t.name === `${t.tbl_name}_khong_ghi_don_da_xoa`).map((t) => t.tbl_name).sort();
+  assert.ok(coInsert.length >= 26, `chống bài rỗng: ${coInsert.length} bảng có trigger INSERT`);
+  const loi: string[] = [];
+  for (const b of coInsert) {
+    const chan = (CHAN_SUA_DON_DA_XOA as readonly string[]).includes(b);
+    const khong = b in KHONG_CHAN_SUA_DON_DA_XOA;
+    if (chan === khong) loi.push(`${b}: phải ở ĐÚNG MỘT nhóm (CHAN_SUA_DON_DA_XOA hoặc KHONG_CHAN_SUA_DON_DA_XOA) — đang ở ${chan ? "cả hai" : "không nhóm nào"}`);
+    const t = trig.get(`${b}_khong_sua_don_da_xoa`);
+    if (khong && t) loi.push(`${b}: nhóm «không chặn sửa» mà có trigger ${t.name}`);
+    if (!chan) continue;
+    if (!t) {
+      loi.push(`${b}: thiếu trigger ${b}_khong_sua_don_da_xoa`);
+      continue;
+    }
+    const than = t.sql.replace(/'[^']*'/g, "''");
+    if (!new RegExp(`BEFORE\\s+UPDATE\\s+ON\\s+${b}\\b`, "i").test(t.sql)) loi.push(`${b}: trigger phải là BEFORE UPDATE ON ${b} (mọi cột — không UPDATE OF)`);
+    if (!/\bOLD\.order_id\b/.test(than) || !/\bNEW\.order_id\b/.test(than)) loi.push(`${b}: thân trigger phải xét cả OLD.order_id lẫn NEW.order_id`);
+    if (!/\bv_ord_order_trash\b/.test(than)) loi.push(`${b}: thân trigger phải đọc v_ord_order_trash`);
+    if (!/RAISE\s*\(\s*ABORT\s*,\s*'da_xoa: /.test(t.sql)) loi.push(`${b}: lời báo phải mở đầu bằng 'da_xoa: '`);
+  }
+  assert.deepEqual(loi, []);
+  assert.deepEqual([...CHAN_SUA_DON_DA_XOA].filter((b) => !coInsert.includes(b)), [], "CHAN_SUA_DON_DA_XOA có bảng không còn trigger INSERT");
+  assert.deepEqual(Object.keys(KHONG_CHAN_SUA_DON_DA_XOA).filter((b) => !coInsert.includes(b)), [], "KHONG_CHAN_SUA_DON_DA_XOA thừa");
+  for (const [b, ly] of Object.entries(KHONG_CHAN_SUA_DON_DA_XOA)) assert.ok(ly.trim().length >= 40, `${b}: lý do quá ngắn`);
+});
+
+/** Chèn THẲNG một dòng giả vào `bang` cho đơn `orderId` (đủ cột NOT NULL theo kiểu) — chỉ để đo riêng trigger sửa: khoá ngoại tắt, CHECK bỏ qua, trigger khác của bảng đã gỡ. */
+function dongGia(db: Db, bang: string, orderId: string): number {
+  const cot = db.prepare(`PRAGMA table_info(${bang})`).all() as { name: string; type: string; notnull: number; dflt_value: unknown; pk: number }[];
+  const ten: string[] = [];
+  const gt: (string | number | null)[] = [];
+  for (const c of cot) {
+    if (c.name === "order_id") (ten.push(c.name), gt.push(orderId));
+    else if (c.pk === 1 && /INT/i.test(c.type)) continue;
+    else if (c.notnull === 1 || c.pk === 1) (ten.push(c.name), gt.push(/INT|REAL|NUM/i.test(c.type) ? ++n : nid(`gia-${c.name}`))); // số khác nhau mỗi dòng (cột số có chỉ mục duy nhất, vd dsp_release_event.seq)
+  }
+  run(db, `INSERT INTO ${bang} (${ten.join(", ")}) VALUES (${ten.map(() => "?").join(", ")})`, ...gt);
+  return Number(one<{ r: number }>(db, "SELECT last_insert_rowid() AS r").r);
+}
+
+test("trigger _khong_sua_don_da_xoa (mỗi bảng của CHAN_SUA_DON_DA_XOA): sửa dòng của đơn trong Thùng rác → da_xoa (cột thường lẫn order_id); dời dòng của đơn còn sống sang đơn đã xoá → da_xoa; đơn còn sống / sau khôi phục → được", () => {
+  for (const b of CHAN_SUA_DON_DA_XOA) {
+    const db = openDb();
+    for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?").all(b) as { name: string }[]) {
+      if (t.name !== `${b}_khong_sua_don_da_xoa` && t.name !== `${b}_khong_ghi_don_da_xoa`) db.exec(`DROP TRIGGER "${t.name}"`);
+    }
+    db.exec("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON");
+    const song = donNhap(db);
+    const xoa = donNhap(db);
+    const rSong = dongGia(db, b, song);
+    const rXoa = dongGia(db, b, xoa);
+    const tr = thungRac(db, xoa);
+    const cotKhac = (db.prepare(`PRAGMA table_info(${b})`).all() as { name: string; pk: number }[]).find((c) => c.name !== "order_id" && c.pk === 0)!.name;
+    chan(() => run(db, `UPDATE ${b} SET ${cotKhac} = ${cotKhac} WHERE rowid = ?`, rXoa), `${b}: sửa cột ${cotKhac} của dòng thuộc đơn đã xoá`);
+    chan(() => run(db, `UPDATE ${b} SET order_id = order_id WHERE rowid = ?`, rXoa), `${b}: sửa dòng thuộc đơn đã xoá (giữ nguyên giá trị)`);
+    chan(() => run(db, `UPDATE ${b} SET order_id = ? WHERE rowid = ?`, xoa, rSong), `${b}: dời dòng của đơn còn sống sang đơn đã xoá`);
+    assert.equal(run(db, `UPDATE ${b} SET ${cotKhac} = ${cotKhac} WHERE rowid = ?`, rSong).changes, 1, `${b}: đơn còn sống sửa được`);
+    khoiPhuc(db, tr);
+    assert.equal(run(db, `UPDATE ${b} SET ${cotKhac} = ${cotKhac} WHERE rowid = ?`, rXoa).changes, 1, `${b}: sau khôi phục sửa được`);
+  }
+});
+
+test("đường thật (không gỡ trigger nào): đặt gấp chặng, huỷ hành khách, sửa dịch vụ của đơn đã xác nhận trong Thùng rác → da_xoa, dòng không đổi; đơn sinh đôi còn sống → được", () => {
+  const db = openDb();
+  const song = donCoChang(db);
+  const xoa = donCoChang(db);
+  thungRac(db, xoa.id);
+  const datGap = (leg: string) => run(db, "UPDATE ord_transfer_leg SET short_notice_reason = 'KHACH_DOI_GIO', short_notice_by = 's-gap', short_notice_at = ?, short_notice_lead_minutes = 360, updated_at = ? WHERE id = ?", AT2, AT2, leg);
+  const huyKhach = (k: string) => run(db, "UPDATE ord_passenger SET voided_at = ?, updated_at = ? WHERE id = ?", AT2, AT2, k);
+  const suaDv = (o: Don) => run(db, "UPDATE order_service SET note = 'Đổi ghi chú' WHERE id = ?", o.svc);
+  const chup = () => ({
+    leg: db.prepare("SELECT * FROM ord_transfer_leg WHERE order_id = ? ORDER BY id").all(xoa.id).map((r) => ({ ...(r as object) })),
+    pax: db.prepare("SELECT * FROM ord_passenger WHERE order_id = ? ORDER BY id").all(xoa.id).map((r) => ({ ...(r as object) })),
+    sv: db.prepare("SELECT * FROM order_service WHERE order_id = ? ORDER BY id").all(xoa.id).map((r) => ({ ...(r as object) })),
+  });
+  const truoc = chup();
+  chan(() => datGap(xoa.legs[0]!), "đặt gấp chặng của đơn đã xoá");
+  chan(() => huyKhach(xoa.khach[0]!), "huỷ hành khách của đơn đã xoá");
+  chan(() => suaDv(xoa), "sửa dịch vụ của đơn đã xoá");
+  assert.deepEqual(chup(), truoc);
+  assert.equal(datGap(song.legs[0]!).changes, 1);
+  assert.equal(huyKhach(song.khach[0]!).changes, 1);
+  assert.equal(suaDv(song).changes, 1);
+});
+
+/**
+ * Khảo sát 02/12 (A1 — «một RAISE trong lô Cron làm hỏng cả lô cho MỌI đơn»): mọi câu UPDATE trên các bảng của CHAN_SUA_DON_DA_XOA trong mã máy chủ (đếm sau khi bỏ chú thích) đều là
+ * câu theo MỘT đơn của một lệnh người bấm (WHERE theo mã đơn / mã dòng của đơn), không câu nào chạy trong Cron (`scheduled` của src/index.ts: đồng bộ danh mục, dọn ảnh vé, nhắc hạn
+ * Trả sau, dọn phiếu đăng ký, soát tiền — không cái nào sửa các bảng này) hay lô nhiều đơn. Thêm / bớt câu ⇒ đỏ ⇒ rà lại: câu chạy theo lô / theo giờ phải lọc đơn đã xoá NGAY TRONG
+ * câu (điều kiện SQL đọc v_ord_order_trash) và có bài chứng minh lô vẫn chạy khi có một đơn đã xoá lẫn trong đó.
+ */
+const CAU_SUA_BANG_CON: Record<string, Record<string, number>> = {
+  "modules/dispatch/ban-hang.ts": { dsp_sales_owner: 1, dsp_sales_invite: 3 },
+  "modules/dispatch/repository.ts": { dsp_assignment: 3 },
+  "modules/orders/chang-hanh-khach-repo.ts": { ord_transfer_leg: 9, order_service: 1, ord_passenger: 1, ord_member_submit: 3 },
+  "modules/orders/huy-don-repo.ts": { ord_member_submit: 1 },
+  "modules/orders/repository.ts": { order_service: 1 },
+  "modules/orders/xac-nhan-repo.ts": { ord_confirm_request: 1, ord_transfer_leg: 3, order_service: 3 },
+};
+test("khảo sát câu sửa bảng con (A1): đúng danh sách CAU_SUA_BANG_CON — câu mới phải được rà «chạy theo lô / theo giờ?» trước khi thêm", () => {
+  const re = new RegExp(`\\bUPDATE\\s+(?:OR\\s+\\w+\\s+)?(${CHAN_SUA_DON_DA_XOA.join("|")})\\b`, "gi");
+  const thay: Record<string, Record<string, number>> = {};
+  for (const f of maMayChu()) {
+    for (const m of boChuThichMa(readFileSync(f, "utf8")).matchAll(re)) {
+      const k = f.slice(SRC.length);
+      (thay[k] ??= {})[m[1]!] = (thay[k]?.[m[1]!] ?? 0) + 1;
+    }
+  }
+  assert.deepEqual(thay, CAU_SUA_BANG_CON);
+  // Không câu sửa nào dựng tên bảng động (`UPDATE ${…}`) — bộ đếm trên không thấy được.
+  assert.deepEqual(maMayChu().filter((f) => /\bUPDATE\s+(?:OR\s+\w+\s+)?\$\{/i.test(boChuThichMa(readFileSync(f, "utf8")))).map((f) => f.slice(SRC.length)), []);
+  // Cron không gọi thẳng câu nào của các tệp trên.
+  const goc = boChuThichMa(readFileSync(join(SRC, "index.ts"), "utf8"));
+  const cron = goc.slice(goc.indexOf("async scheduled("));
+  assert.ok(cron.length > 0 && !re.test(cron), "Cron của src/index.ts không được chứa câu sửa bảng con");
+});
