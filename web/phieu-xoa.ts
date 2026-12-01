@@ -29,8 +29,8 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
   // ---------------------------------------------------------------- Yêu cầu xoá dữ liệu
   let trang: "cho" | "da-xu-ly" = "cho";
   let luot = 0; // kết quả về muộn của lượt cũ bị bỏ
-  const nutCho = h("button", { type: "button", class: "btn xm-tab", id: "px-tab-cho" }, "Đang chờ") as HTMLButtonElement;
-  const nutXong = h("button", { type: "button", class: "btn xm-tab", id: "px-tab-xong" }, "Đã xử lý") as HTMLButtonElement;
+  const nutCho = h("button", { type: "button", class: "vien", id: "px-tab-cho" }, "Đang chờ") as HTMLButtonElement;
+  const nutXong = h("button", { type: "button", class: "vien", id: "px-tab-xong" }, "Đã xử lý") as HTMLButtonElement;
   const danhSach = h("div", { class: "xm-ds", id: "px-ds" });
   const chiTiet = h("div", { class: "xm-chi-tiet", id: "px-chi-tiet", hidden: true });
   const dongChiTiet = () => { luot++; chiTiet.hidden = true; replaceChildren(chiTiet); };
@@ -87,7 +87,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
       p.lyDo ? h("span", null, `Lý do: ${p.lyDo}`) : null,
       h("span", { class: "muted" }, `${p.nguoiXuLy ? `Người xử lý: ${p.nguoiXuLy} · ` : ""}${vnDateTimeText(p.luc)}`),
       p.chuaChepNgoai
-        ? h("span", { class: "xm-hang-nut" }, h("span", { class: "xm-chan" }, "Chưa chép bản lưu ngoài"), h("button", { type: "button", class: "btn", onclick: () => void chayLai() }, "Chạy lại"))
+        ? h("span", { class: "xm-hang-nut" }, h("span", { class: "xm-chan" }, "Chưa chép bản lưu ngoài"), h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => void chayLai() }, "Chạy lại"))
         : null);
   }
 
@@ -115,7 +115,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
     const s = d.seXoa;
     const tieuDe = h("h3", { tabindex: -1, id: "px-chi-tiet-tieu-de" }, `Yêu cầu xoá của ${d.tenHoSo}`);
     const phan: (HTMLElement | null)[] = [
-      h("div", { class: "xm-chi-tiet-dau" }, tieuDe, h("button", { type: "button", class: "btn btn-link", onclick: dongChiTiet }, "Đóng")),
+      h("div", { class: "xm-chi-tiet-dau" }, tieuDe, h("button", { type: "button", class: "nut", "data-cap": "loi", onclick: dongChiTiet }, "Đóng")),
       dong("Gửi lúc", vnDateTimeText(d.guiLuc)),
       dong("Hạn xử lý", d.trangThaiHan === "chua_co_han" || !d.han ? "Chưa có thời hạn" : vnDateTimeText(d.han)),
       h("h4", null, "Sẽ xoá"),
@@ -150,17 +150,17 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
       dongChiTiet();
       void taiDanhSach();
     };
-    const nutThucHien = h("button", { type: "button", class: "btn btn-danger", id: "px-thuc-hien" }, "Thực hiện") as HTMLButtonElement;
-    const nutTu = h("button", { type: "button", class: "btn", id: "px-tu-choi" }, "Từ chối") as HTMLButtonElement;
+    const nutThucHien = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "px-thuc-hien" }, "Thực hiện") as HTMLButtonElement;
+    const nutTu = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "px-tu-choi" }, "Từ chối") as HTMLButtonElement;
     const xacNhanTh = h("div", { class: "xm-xac-nhan", id: "px-xac-nhan-thuc-hien", hidden: true },
       h("p", null, "Thực hiện xoá? Việc này không hoàn tác được."),
-      h("button", { type: "button", class: "btn btn-danger", id: "px-xac-nhan-thuc-hien-nut", onclick: () => void xongLenh(async () => {
+      h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", id: "px-xac-nhan-thuc-hien-nut", onclick: () => void xongLenh(async () => {
         const r = await api<Api.PhieuXoaThucHienResponse>(`/api/parties/phieu-xoa/${d.id}/thuc-hien`, { method: "POST", body: { xacNhan: true } });
         const them = [r.conChoXoaKho > 0 ? `Còn ${r.conChoXoaKho} ảnh chờ xoá khỏi kho.` : null, r.chuaChepNgoai ? "Chưa chép bản lưu ngoài." : null].filter(Boolean);
         return `Đã thực hiện xoá.${them.length ? ` ${them.join(" ")} Bấm “Chạy lại” ở tab Đã xử lý.` : ""}`;
       }) }, "Thực hiện xoá"),
-      h("button", { type: "button", class: "btn", onclick: () => { xacNhanTh.hidden = true; } }, "Thôi"));
-    const gui = h("button", { type: "button", class: "btn btn-danger", id: "px-gui-tu-choi", disabled: true }, "Gửi từ chối") as HTMLButtonElement;
+      h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => { xacNhanTh.hidden = true; } }, "Thôi"));
+    const gui = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", id: "px-gui-tu-choi", disabled: true }, "Gửi từ chối") as HTMLButtonElement;
     const chon = LY_DO_TU_CHOI_XOA.map((x) => {
       const o = h("input", { type: "radio", name: "px-ly-do", value: x.ma }) as HTMLInputElement;
       o.addEventListener("change", () => { gui.disabled = false; });
@@ -168,7 +168,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
     });
     const khungTuChoi = h("fieldset", { class: "xm-tu-choi", id: "px-khung-tu-choi", hidden: true },
       h("legend", null, "Chọn lý do từ chối"), ...chon,
-      h("div", { class: "xm-hang-nut" }, gui, h("button", { type: "button", class: "btn", onclick: () => { khungTuChoi.hidden = true; } }, "Thôi")));
+      h("div", { class: "xm-hang-nut" }, gui, h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => { khungTuChoi.hidden = true; } }, "Thôi")));
     nutThucHien.addEventListener("click", () => { khungTuChoi.hidden = true; xacNhanTh.hidden = false; });
     nutTu.addEventListener("click", () => { xacNhanTh.hidden = true; khungTuChoi.hidden = false; });
     gui.addEventListener("click", () => {
@@ -185,7 +185,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
   // ---------------------------------------------------------------- Ảnh giấy tờ hết lý do giữ
   const dsAnh = h("div", { class: "px-anh-ds", id: "px-anh-ds" });
   const demChon = h("span", { class: "muted", id: "px-anh-dem", "aria-live": "polite" });
-  const nutXoaAnh = h("button", { type: "button", class: "btn btn-danger", id: "px-anh-xoa", disabled: true }, "Xoá ảnh đã chọn") as HTMLButtonElement;
+  const nutXoaAnh = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "px-anh-xoa", disabled: true }, "Xoá ảnh đã chọn") as HTMLButtonElement;
   const xacNhanAnh = h("div", { class: "xm-xac-nhan", id: "px-anh-xac-nhan", hidden: true });
   let chonAnh = new Set<string>();
   let luotAnh = 0;
@@ -200,7 +200,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
     if (n === 0) return;
     replaceChildren(xacNhanAnh,
       h("p", null, `Xoá ${n} ảnh? Việc này không hoàn tác được.`),
-      h("button", { type: "button", class: "btn btn-danger", id: "px-anh-xac-nhan-nut", onclick: async () => {
+      h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", id: "px-anh-xac-nhan-nut", onclick: async () => {
         hienLoi(null);
         try {
           const r = await api<Api.AnhCanXoaXoaResponse>("/api/parties/anh-can-xoa/xoa", { method: "POST", body: { ids: [...chonAnh] } });
@@ -212,7 +212,7 @@ export function dungKhoiPhieuXoa(goc: HTMLElement, staff: Staff): void {
         xacNhanAnh.hidden = true;
         void taiAnh();
       } }, "Xoá ảnh"),
-      h("button", { type: "button", class: "btn", onclick: () => { xacNhanAnh.hidden = true; } }, "Thôi"));
+      h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => { xacNhanAnh.hidden = true; } }, "Thôi"));
     xacNhanAnh.hidden = false;
   });
 

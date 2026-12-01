@@ -56,7 +56,7 @@ export function dungKhoiToChucVanPhong(goc: HTMLElement, orgId: string, datCheDo
     const tv = t.thanhVien.length === 0
       ? [h("p", { class: "muted" }, "Chưa có thành viên.")]
       : t.thanhVien.map((x) => {
-          const go = h("button", { type: "button", class: "btn btn-link", "data-go-thanh-vien": x.partyId }, "Gỡ thành viên") as HTMLButtonElement;
+          const go = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-go-thanh-vien": x.partyId }, "Gỡ thành viên") as HTMLButtonElement;
           go.addEventListener("click", () => void (async () => {
             if (!lyDo.value) { hienLoi("Chọn lý do trước khi gỡ thành viên."); return; }
             if (!(await hoiXacNhan({ tieuDe: "Gỡ thành viên", hauQua: `${x.ten} sẽ không còn là thành viên của tổ chức.`, nhanNguyHiem: "Gỡ thành viên", nhanGiu: "Thôi", opener: go }))) return;
@@ -68,7 +68,7 @@ export function dungKhoiToChucVanPhong(goc: HTMLElement, orgId: string, datCheDo
     let thu: HTMLElement | null = null;
     if (t.thu) {
       if (t.thu.trangThai === "CHO") {
-        const lai = h("button", { type: "button", class: "btn btn-link", id: "tc-vp-gui-lai-thu" }, "Gửi lại thư báo") as HTMLButtonElement;
+        const lai = h("button", { type: "button", class: "nut", "data-cap": "chinh", id: "tc-vp-gui-lai-thu" }, "Gửi lại thư báo") as HTMLButtonElement;
         lai.addEventListener("click", () => void ghi(lai, "/gui-lai-thu", {}, "Đã gửi lại thư."));
         thu = h("p", { id: "tc-vp-thu" }, "Thư báo người quản lý cũ chưa gửi được. ", lai);
       } else thu = h("p", { class: "muted", id: "tc-vp-thu" }, t.thu.trangThai === "DA_GUI" ? `Đã gửi thư báo người quản lý cũ (${vnDateTimeText(t.thu.ngay)}).` : "Người quản lý cũ không có email nên không gửi thư báo được.");
@@ -106,7 +106,7 @@ export function dungKhoiToChucVanPhong(goc: HTMLElement, orgId: string, datCheDo
     let khoiCheDo: HTMLElement = h("p", { id: "tc-vp-che-do" }, `Chế độ thành viên: ${NHAN_CHE_DO_THANH_VIEN[cheDo]}`);
     if (datCheDo) {
       const khac = cheDo === "CHI_SOAN" ? "SOAN_VA_GUI" : "CHI_SOAN";
-      const doi = h("button", { type: "button", class: "btn btn-link", id: "tc-vp-doi-che-do" }, "Đổi chế độ thành viên") as HTMLButtonElement;
+      const doi = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "tc-vp-doi-che-do" }, "Đổi chế độ thành viên") as HTMLButtonElement;
       doi.addEventListener("click", () => void (async () => {
         if (!(await hoiXacNhan({ tieuDe: "Đổi chế độ thành viên", hauQua: `${t.ten} chuyển sang chế độ «${NHAN_CHE_DO_THANH_VIEN[khac]}». Nháp đang chờ người quản lý vẫn chờ.`, nhanNguyHiem: "Đổi chế độ thành viên", nhanGiu: "Thôi", opener: doi }))) return;
         doi.disabled = true;

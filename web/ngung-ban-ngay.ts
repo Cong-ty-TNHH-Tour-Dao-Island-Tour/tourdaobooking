@@ -37,7 +37,7 @@ export function taoNgungBanNgay(duoc: boolean, sauKhiDoi: () => void): NgungBanN
     const tuNgay = h("input", { type: "date", class: "o", id: "nbn-tu", min: hn, value: hn, required: true }) as HTMLInputElement;
     const denNgay = h("input", { type: "date", class: "o", id: "nbn-den", min: hn, value: hn, required: true }) as HTMLInputElement;
     const ghiChu = h("input", { type: "text", class: "o", id: "nbn-ghi-chu", maxlength: 200, placeholder: "Ví dụ: tàu bảo dưỡng" }) as HTMLInputElement;
-    const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "ngung-ban-ngay-luu" }, "Ngừng bán theo ngày") as HTMLButtonElement;
+    const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "ngung-ban-ngay-luu" }, "Ngừng bán theo ngày") as HTMLButtonElement;
     const dangCo = h("ul", { class: "nbn-ds" });
     const bao = (cau: string): void => {
       loi.textContent = cau;
@@ -49,7 +49,7 @@ export function taoNgungBanNgay(duoc: boolean, sauKhiDoi: () => void): NgungBanN
         ...(cuaToi.length === 0
           ? [h("li", { class: "muted" }, "Chưa có khoảng ngừng bán nào.")]
           : cuaToi.map((k) => {
-              const nutKt = h("button", { type: "button", class: "btn btn-link danger", "data-action": "ngung-ban-ngay-ket-thuc" }, "Kết thúc") as HTMLButtonElement;
+              const nutKt = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "ngung-ban-ngay-ket-thuc" }, "Kết thúc") as HTMLButtonElement;
               nutKt.addEventListener("click", async () => {
                 loi.hidden = true;
                 nutKt.disabled = true;

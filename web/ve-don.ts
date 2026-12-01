@@ -64,7 +64,7 @@ function veKhoi(el: HTMLElement, vao: VeDonVao, res: VeDonRes, dong: VeDonRes["d
     h("li", { "data-service-id": d.serviceId },
       ...d.nhom.map((x) => h("p", null, `${x.nhan}: ${x.giu}/${x.can} vé`, x.thieu > 0 ? h("span", { class: "huy-hieu", "data-tong": "cat" }, ` Thiếu ${x.thieu} vé`) : null)),
       d.daDung === undefined ? null : h("p", { class: "muted", "data-khoi": "da-dung" }, `Đã dùng ${d.daDung}/${d.soKhach ?? 0}`))));
-  const nutCap = tongThieu > 0 ? h("button", { type: "button", class: "btn", "data-action": "cap-ve" }, "Cấp vé") : null;
+  const nutCap = tongThieu > 0 ? h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "cap-ve" }, "Cấp vé") : null;
   nutCap?.addEventListener("click", async () => {
     nutCap.disabled = true; hien(null);
     try { await api("/api/ve/cap", { method: "POST", body: { orderId: vao.orderId } }); await initVeDon(el, vao); } catch (err) { hien(lyDoLoi(err), true); nutCap.disabled = false; }
@@ -76,9 +76,9 @@ function veKhoi(el: HTMLElement, vao: VeDonVao, res: VeDonRes, dong: VeDonRes["d
   } else if (vao.coQuyenGui && res.veXem.length > 0) {
     // ---- Gửi Zalo / tải ảnh -------------------------------------------------------------------------------------------------------------------------------
     let tep: File[] = [];
-    const nutChuanBi = h("button", { type: "button", class: "btn btn-primary", "data-action": "chuan-bi-ve" }, `Mở ${res.veXem.length} vé để gửi khách`);
+    const nutChuanBi = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "chuan-bi-ve" }, `Mở ${res.veXem.length} vé để gửi khách`);
     const canhBaoMo = h("p", { class: "muted", "data-khoi": "ve-khong-ve-kho" }, CAU_VE_KHONG_VE_KHO);
-    const nutGui = h("button", { type: "button", class: "btn btn-primary", "data-action": "gui-zalo", hidden: true }, "Gửi Zalo");
+    const nutGui = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "gui-zalo", hidden: true }, "Gửi Zalo");
     const khuTai = h("div", { class: "handler-actions", hidden: true });
     const ghiLanGiao = async (): Promise<void> => {
       try { await api("/api/ve/giao", { method: "POST", body: { orderId: vao.orderId, requestId: crypto.randomUUID() } }); } catch (err) { hien(lyDoLoi(err), true); }
@@ -99,7 +99,7 @@ function veKhoi(el: HTMLElement, vao: VeDonVao, res: VeDonRes, dong: VeDonRes["d
       khuTai.hidden = false;
       replaceChildren(khuTai, ...tep.map((f, i) => {
         const url = URL.createObjectURL(f);
-        return h("a", { class: "btn", href: url, download: f.name, "data-action": "tai-ve" }, `Tải vé ${i + 1}`);
+        return h("a", { class: "nut", "data-cap": "phu", href: url, download: f.name, "data-action": "tai-ve" }, `Tải vé ${i + 1}`);
       }));
       khuTai.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => void ghiLanGiao()));
     });
@@ -112,7 +112,7 @@ function veKhoi(el: HTMLElement, vao: VeDonVao, res: VeDonRes, dong: VeDonRes["d
     // ---- Đường dẫn riêng cho khách -------------------------------------------------------------------------------------------------------------------------
     const khuLink = h("div", { "data-khoi": "duong-dan" });
     const veLink = (): void => replaceChildren(khuLink, ...res.duongDan.map((l) => {
-      const nut = l.daThuHoi ? null : h("button", { type: "button", class: "btn", "data-action": "thu-hoi-duong-dan", "data-id": l.id }, "Thu hồi");
+      const nut = l.daThuHoi ? null : h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "thu-hoi-duong-dan", "data-id": l.id }, "Thu hồi");
       nut?.addEventListener("click", async () => {
         nut.disabled = true;
         try { await api(`/api/ve/duong-dan/${encodeURIComponent(l.id)}/thu-hoi`, { method: "POST", body: {} }); l.daThuHoi = true; veLink(); hien("Đã thu hồi đường dẫn."); } catch (err) { hien(lyDoLoi(err), true); nut.disabled = false; }
@@ -120,14 +120,14 @@ function veKhoi(el: HTMLElement, vao: VeDonVao, res: VeDonRes, dong: VeDonRes["d
       return h("p", { class: "muted" }, `Đường dẫn khách · ${l.daThuHoi ? "đã thu hồi" : `hết hạn ${ngayVn(l.hetHan)}`} · mở ${l.luotMo} lần `, nut);
     }));
     veLink();
-    const nutLink = h("button", { type: "button", class: "btn", "data-action": "tao-duong-dan" }, "Tạo đường dẫn cho khách");
+    const nutLink = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "tao-duong-dan" }, "Tạo đường dẫn cho khách");
     const oLink = h("p", { class: "muted", hidden: true });
     nutLink.addEventListener("click", async () => {
       nutLink.disabled = true; hien(null);
       try {
         const r = await api<{ id: string; duongDan: string; hetHan: string }>("/api/ve/duong-dan", { method: "POST", body: { orderId: vao.orderId, requestId: crypto.randomUUID() } });
         const day = `${location.origin}${r.duongDan}`;
-        const nutChep = h("button", { type: "button", class: "btn", "data-action": "chep-duong-dan" }, "Sao chép");
+        const nutChep = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "chep-duong-dan" }, "Sao chép");
         nutChep.addEventListener("click", () => { void navigator.clipboard?.writeText(day).then(() => hien("Đã sao chép đường dẫn."), () => hien("Không sao chép được, hãy chép tay.", true)); });
         oLink.hidden = false;
         replaceChildren(oLink, `Đường dẫn chỉ hiện lúc này, gửi ngay cho khách: ${day} `, nutChep);

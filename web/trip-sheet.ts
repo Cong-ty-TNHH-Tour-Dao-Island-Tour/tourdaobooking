@@ -52,8 +52,8 @@ export function openTripSheet(o: TripSheetOptions, opener: HTMLElement): void {
   const datGapEl = h("div", { class: "dg-sheet-slot", hidden: true });
   const khungDatGap = o.coDatGap ? taoKhungDatGap({ onDuyet: (than) => save(than) }) : null;
   const issuesEl = h("div", { class: "field-errors", "aria-live": "polite" });
-  const saveBtn = h("button", { type: "button", class: "btn btn-primary btn-block" }, "Lưu thông tin chuyến");
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
+  const saveBtn = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-rong": "day" }, "Lưu thông tin chuyến");
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
   const scrim = h("div", { class: "sheet-scrim" });
 
   /** Vẽ lỗi chặn Lưu (chữ + biểu tượng, không chỉ màu); trả số lỗi. */

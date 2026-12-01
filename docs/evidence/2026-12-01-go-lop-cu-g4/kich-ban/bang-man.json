@@ -1,0 +1,19 @@
+{
+  "ghiChu": "Màn của đợt G4 gỡ lớp kiểu cũ (1/12/2026): Tôi nhiều vai, Hỗ trợ, Đăng nhập, Trang chủ, và ba khối nằm ở trang khác (Hàng chờ xác minh ở /staff, Phiếu xoá ở /parties, Người quản lý tổ chức ở hồ sơ tổ chức). Số màn 1–164 giữ theo bảng 20/11; 201–205 mới của G4. Trạng thái chỉ hiện sau khi bấm (bước mã hai lớp, lời mời Face ID, bảng trượt Việc của tôi) chụp bằng kịch bản bấm thử, không ở bảng này.",
+  "man": [
+    { "so": 1, "bo": "SALES", "trang": "/", "ho": "G4" },
+    { "so": 3, "bo": "ACCOUNTING", "trang": "/", "ho": "G4" },
+    { "so": 5, "bo": "SUPER_ADMIN", "trang": "/", "ho": "G4" },
+    { "so": 83, "bo": "KHACH", "trang": "/login", "ho": "G4" },
+    { "so": 79, "bo": "SALES", "trang": "/account", "ho": "G4" },
+    { "so": 75, "bo": "PARTNER", "trang": "/account", "ho": "G4" },
+    { "so": 163, "bo": "SUPER_ADMIN", "trang": "/account", "ho": "G4" },
+    { "so": 164, "bo": "FIELD", "trang": "/account", "ho": "G4" },
+    { "so": 81, "bo": "SALES", "trang": "/feedback", "ho": "G4" },
+    { "so": 201, "bo": "SUPER_ADMIN", "trang": "/feedback?id=05aacbbb-6407-4418-b8d8-38d76431aba8", "ho": "G4" },
+    { "so": 202, "bo": "SUPER_ADMIN", "trang": "/feedback?the=teams", "ho": "G4" },
+    { "so": 54, "bo": "ADMIN", "trang": "/staff", "ho": "G4" },
+    { "so": 204, "bo": "ADMIN", "trang": "/parties", "ho": "G4" },
+    { "so": 205, "bo": "ADMIN", "trang": "/parties?id=ab1f9be2-cd78-44d6-9d68-c6b249239b49", "ho": "G4" }
+  ]
+}

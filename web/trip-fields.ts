@@ -35,7 +35,7 @@ export function tripFields(o: { trip: TripInput; onChange: (next: TripInput) => 
   // Ngày khách có mặt (cột `checkin_date`): mặc định ẩn (trống = cùng ngày khởi hành); hiện khi đã có giá trị, hoặc khi người dùng bấm lối nhỏ "Có mặt khác ngày" (và giữ hiện suốt lúc sửa).
   let moNgay = false;
   const ngayEl = field("checkinDate", "date", "Ngày khách có mặt", { hint: "Để trống = cùng ngày khởi hành." });
-  const nutKhacNgay = h("button", { type: "button", class: "btn btn-link dd-khac-ngay span-2", "data-action": "co-mat-khac-ngay" }, "Có mặt khác ngày");
+  const nutKhacNgay = h("button", { type: "button", class: "nut dd-khac-ngay span-2", "data-cap": "loi", "data-action": "co-mat-khac-ngay" }, "Có mặt khác ngày");
   const capNhatNgay = () => {
     const hien = canHienNgayCoMat(trip.checkinDate) || moNgay;
     ngayEl.hidden = !hien;

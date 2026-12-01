@@ -57,7 +57,7 @@ export function taoGiaMuaVu(quyen: QuyenGiaMuaVu, sauKhiDoi: () => void): GiaMua
     const phanTram = h("input", { type: "text", inputmode: "numeric", class: "o", id: "gmv-phan-tram", autocomplete: "off", placeholder: "Ví dụ: 10" }) as HTMLInputElement;
     const soTien = h("input", { type: "text", inputmode: "numeric", class: "o", id: "gmv-so-tien", autocomplete: "off", placeholder: "Ví dụ: 20.000" }) as HTMLInputElement;
     const ghiChu = h("input", { type: "text", class: "o", id: "gmv-ghi-chu", maxlength: 200, placeholder: "Ví dụ: Tết Nguyên đán" }) as HTMLInputElement;
-    const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "gia-mua-vu-luu" }, "Giá mùa vụ") as HTMLButtonElement;
+    const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "gia-mua-vu-luu" }, "Giá mùa vụ") as HTMLButtonElement;
     const dangCo = h("div", { class: "gmv-ds" });
     const bao = (cau: string): void => {
       loi.textContent = cau;
@@ -69,8 +69,8 @@ export function taoGiaMuaVu(quyen: QuyenGiaMuaVu, sauKhiDoi: () => void): GiaMua
       if (soTien.value.trim() !== "" && Number.isFinite(n)) soTien.value = grouped(n);
     });
 
-    const nutLenh = (chu: string, action: string, lop: string, duong: string, xong: (r: unknown) => void): HTMLButtonElement => {
-      const b = h("button", { type: "button", class: lop, "data-action": action }, chu) as HTMLButtonElement;
+    const nutLenh = (chu: string, action: string, cap: "loi" | "nguy-hiem", duong: string, xong: (r: unknown) => void): HTMLButtonElement => {
+      const b = h("button", { type: "button", class: "nut", "data-cap": cap, "data-action": action }, chu) as HTMLButtonElement;
       b.addEventListener("click", async () => {
         loi.hidden = true;
         b.disabled = true;
@@ -88,13 +88,13 @@ export function taoGiaMuaVu(quyen: QuyenGiaMuaVu, sauKhiDoi: () => void): GiaMua
     const dong = (q: QuyTac): HTMLElement => {
       const duong = `/api/catalog/gia-mua-vu/${encodeURIComponent(q.id)}`;
       const nutDuyet = !q.daDuyet && quyen.duyet && !q.cuaToi
-        ? nutLenh("Duyệt", "gia-mua-vu-duyet", "btn btn-link", `${duong}/duyet`, (r) => {
+        ? nutLenh("Duyệt", "gia-mua-vu-duyet", "loi", `${duong}/duyet`, (r) => {
             const moi = (r as Api.CatalogGiaMuaVuResponse).quyTac;
             ds = ds.map((x) => (x.id === moi.id ? moi : x));
             hienBaoNgan(`${ten}: giá mùa vụ ${khoangChu(moi, hn)} đã duyệt, áp từ bây giờ.`);
           })
         : null;
-      const nutKt = nutLenh("Kết thúc", "gia-mua-vu-ket-thuc", "btn btn-link danger", `${duong}/ket-thuc`, () => {
+      const nutKt = nutLenh("Kết thúc", "gia-mua-vu-ket-thuc", "nguy-hiem", `${duong}/ket-thuc`, () => {
         ds = ds.filter((x) => x.id !== q.id);
         hienBaoNgan(`${ten}: đã kết thúc giá mùa vụ ${khoangChu(q, hn)}. Đơn đã lập giữ nguyên giá.`);
       });
@@ -120,7 +120,7 @@ export function taoGiaMuaVu(quyen: QuyenGiaMuaVu, sauKhiDoi: () => void): GiaMua
     const khoiTran = (): HTMLElement | null => {
       if (!quyen.tran) return null;
       const o = h("input", { type: "text", inputmode: "numeric", class: "o", id: "gmv-tran", autocomplete: "off", value: String(tranPhanTram) }) as HTMLInputElement;
-      const b = h("button", { type: "button", class: "btn", "data-action": "gia-mua-vu-tran" }, "Lưu mức tăng tối đa") as HTMLButtonElement;
+      const b = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "gia-mua-vu-tran" }, "Lưu mức tăng tối đa") as HTMLButtonElement;
       b.addEventListener("click", async () => {
         loi.hidden = true;
         const v = Number(o.value.trim());

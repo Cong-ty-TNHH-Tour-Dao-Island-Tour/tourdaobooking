@@ -53,8 +53,8 @@ export function openSheetDuaDon(o: SheetDuaDonOptions, opener: HTMLElement): voi
   const datGapEl = h("div", { class: "dg-sheet-slot", hidden: true });
   let cho: { lenh: Lenh; order: Order; conLai: Lenh[] } | null = null; // lệnh đang chờ duyệt đặt gấp
   const khungDatGap = o.coDatGap ? taoKhungDatGap({ onDuyet: async (than) => void (cho ? chay(cho.order, [cho.lenh, ...cho.conLai], than) : undefined) }) : null;
-  const huy = h("button", { type: "button", class: "btn" }, "Huỷ");
-  const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "luu-dua-don" }, "Lưu");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "luu-dua-don" }, "Lưu");
   const bt = moBangTruot({
     title: "Sửa đưa đón",
     opener,

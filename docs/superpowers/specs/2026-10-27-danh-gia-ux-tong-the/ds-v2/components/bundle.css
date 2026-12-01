@@ -22,7 +22,7 @@ body.sheet-open { overflow: hidden; }
 .sheet-root.open .sheet { transform: none; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3) var(--s2) var(--s4); border-bottom: 1px solid var(--c-border); }
 .sheet-title { margin: 0; font-size: var(--fs-title); }
-.sheet-close { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; }
+.sheet-close, .nut.sheet-close { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; }
 .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s4); }
 .sheet-warn { display: flex; align-items: flex-start; gap: var(--s2); margin: 0 0 var(--s4); padding: var(--s3); font-size: var(--fs-label); font-weight: var(--fw-semibold); color: var(--c-sand-text); background: var(--c-sand-soft); border: 1px solid var(--c-sand-border); border-radius: var(--radius-sm); }
 .sheet-svc, .sheet-date { margin-bottom: var(--s5); }
@@ -45,14 +45,17 @@ body.sheet-open { overflow: hidden; }
 .nut[data-cap="phu"] { color: var(--c-primary); background: var(--c-btn-soft-bg); border-color: var(--c-btn-soft-border); }
 .nut[data-cap="loi"] { color: var(--c-primary); background: transparent; border-color: transparent; }
 .nut[data-co="lon"] { min-height: var(--h-control-lon); }
+.nut[data-rong="day"] { display: flex; width: 100%; } /* nút trải hết bề ngang (thay .btn-block khi gỡ lớp cũ, 01/12/2026) */
 .nut[data-tong="san-ho"] { color: var(--c-on-dark); background: var(--c-accent); border-color: var(--c-accent); }
 .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
 .nut:focus-visible { outline: var(--focus-ring) solid var(--c-focus); outline-offset: var(--vanh-cach); }
 .nut[disabled], .nut[data-ban="true"] { opacity: .5; cursor: not-allowed; }
+.nut[data-rong="day"] { display: flex; width: 100%; } /* thay .btn-block (gỡ lớp cũ, đợt G2 1/12/2026) */
 @media (hover: hover) {
   .nut[data-cap="chinh"]:not([disabled]):hover { background: var(--c-btn-primary-hover-bg); }
   .nut[data-cap="phu"]:not([disabled]):hover, .nut[data-cap="loi"]:not([disabled]):hover { background: var(--c-soft-hover); }
   .nut[data-tong="san-ho"]:not([disabled]):hover { background: var(--c-accent-strong); }
+  .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } /* nút đỏ đặc (cấp chính + tông đỏ) không đổi sang xanh của nút chính khi rê — gỡ lớp cũ G4 */
 }
 
 .nhan { display: block; font-size: var(--fs-label); font-weight: var(--fw-regular); color: var(--c-text); }
@@ -253,7 +256,7 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
 .order-row-top { display: contents; }
 .order-row-index { grid-column: 1; grid-row: 1; }
 .order-row-when { grid-column: 2; grid-row: 1; }
-.order-row-top .badge { grid-column: 3; grid-row: 1; justify-self: end; }
+.order-row-top :is(.badge, .huy-hieu) { grid-column: 3; grid-row: 1; justify-self: end; }
 .order-row-name { grid-column: 1 / -1; grid-row: 2; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; font-weight: var(--fw-bold); }
 .order-card-line2 { grid-column: 1 / -1; flex-wrap: wrap; overflow: visible; }
 .order-row-pax { flex: none; overflow: visible; }
@@ -731,7 +734,14 @@ body[data-khung-goc] .bang-them { justify-self: stretch; width: 100%; min-height
 body[data-khung-goc] .nut { text-decoration: none; white-space: nowrap; }
 body[data-khung-goc] .nut[data-cap="loi"] { padding-inline: var(--s2); }
 body[data-khung-goc] .nut[data-cap="nguy-hiem"] { color: var(--c-danger-text); background: var(--c-surface); border-color: var(--c-danger); }
+body[data-khung-goc] .nut[data-cap="nguy-hiem"][data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); } /* luật nút đỏ chung (chủ duyệt 1/12/2026): nút ở bước chốt cuối nền đỏ đặc, kể cả nút có động từ cấp «nguy hiểm» (Xoá, Ngừng) */
+@media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"][data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); } }
 @media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-soft); } }
+/* Nút chốt việc không hoàn tác trong khung hỏi lại ngay trên trang (Huỷ đơn, Bỏ lượt, Trả lại…): nền đỏ đặc như hộp xác nhận chung (gỡ lớp cũ, đợt G2 1/12/2026). */
+body[data-khung-goc] .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
+body[data-khung-goc] .nut.hk-xoa { color: var(--c-danger); } /* «Bỏ khỏi danh sách» giữ chữ đỏ như trước khi gỡ lớp cũ */
+body[data-khung-goc] .nut.dqdt-dong { white-space: normal; } /* tên bên đặt dài xuống dòng như nút .btn cũ */
+@media (hover: hover) { body[data-khung-goc] .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .o { min-height: var(--kg-cao-o); margin: 0; padding: 0 var(--s3); font-size: var(--fs-field); border-color: var(--c-input-border); border-radius: var(--kg-bo-nho); }
 body[data-khung-goc] .o[data-loai="nhieu-dong"] { padding: var(--s3); }
 /* Bộ đếm − số +: hai nút vuông cao bằng ô nhập */
@@ -861,6 +871,16 @@ body[data-khung-goc] .dau-trang > .day-phai { margin-left: auto; }
 /* -- Đợt E (30/11/2026) — trang Tôi: mục con trong khối «Cài đặt lập đơn»; dòng gập trong khối đủ vùng chạm 44. -- */
 body[data-khung-goc] .muc-con > p { margin: 0; }
 body[data-khung-goc] .khoi summary { display: flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
+/* -- Gỡ lớp cũ đợt G1 (thành phần dùng chung, 01/12/2026): các luật ngữ cảnh trước đây gắn vào .btn, nay cho .nut. Chỉ token. -- */
+body[data-khung-goc] .nut.topbar-new { display: none; } /* .nut khai sau .topbar-new nên phải ẩn lại: «Tạo đơn» ở thanh trên chỉ hiện từ 900px (dưới đó nằm ở thanh tab) */
+@media (min-width: 900px) { body[data-khung-goc]:not([data-title="Tạo đơn"]) .nut.topbar-new { display: inline-flex; } } /* trang Tạo đơn không lặp nút «Tạo đơn» ở thanh trên (luật body[data-title="Tạo đơn"] .topbar-new) — kiểm độc lập G1 */
+@media (hover: hover) { body[data-khung-goc] .sheet-foot-xac-nhan .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
+body[data-khung-goc] .hh-tim-ket-qua .nut { justify-content: flex-start; white-space: normal; text-align: left; } /* danh sách đối tác tìm được: tên canh trái, tên dài xuống dòng */
+body[data-khung-goc] .nut.tl-ve-goc { font-size: var(--fs-label); }
+body[data-khung-goc] :is(.nut.tl-ve-goc, .nut.tl-cuoc-moi) { text-decoration: underline; text-underline-offset: var(--s1); } /* hai lối chữ nhỏ của Trợ lý giữ gạch chân như cũ, kẻo trông như chữ thường */
+body[data-khung-goc] .hh-dong-nut > .nut { flex: 1 1 auto; } /* hộp kết thúc mức (sổ đại lý): hai nút chia đều bề ngang như cũ */
+body[data-khung-goc] .cot-cap .nut { white-space: normal; text-align: left; justify-content: flex-start; } /* ô cấp trong bảng Quản lý tài khoản: chữ «Đại lý cấp 2 (cấp riêng)» xuống dòng trong nút, không đẩy bảng tràn khối (đo khung 1360) */
+body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 /* Trang Tôi (đợt E, 30/11/2026): liên kết «Chưa xác minh» ở khối Hồ sơ của tôi đủ vùng chạm 44 (luật riêng của trang, ngoài phần khung). */
 #ho-so-cua-toi a.dau-xm { min-height: var(--tap-min); }

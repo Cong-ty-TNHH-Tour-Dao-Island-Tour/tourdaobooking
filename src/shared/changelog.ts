@@ -17,6 +17,31 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Đợt G4 gỡ lớp kiểu cũ (ADR-0222 Đ4, kế hoạch khung gốc mục 4; chủ duyệt ảnh 1/12 «Duyệt cả bốn» qua phiên điều phối, ba điều theo khuyến nghị + luật nút đỏ chung):
+    // Tôi, Hỗ trợ, Đăng nhập, Trang chủ và ba khối Hàng chờ xác minh / Phiếu xoá / Người quản lý tổ chức dùng bộ thành phần chung. Nhánh claude/go-lop-cu-g4-3e7782.
+    // Không migration, không đổi quyền, không đổi luồng đăng nhập. Số 3.61 = sau 3.60 (đợt G3, nhập trước).
+    // GỘP MỘT LẦN NHẬP (chủ 1/12: «gộp 5 phiên vào thành 1 lần gộp với 1 lần chạy duy nhất»): mục này gom cả G1 (dùng chung + quản trị, nhánh claude/go-lop-cu-g1-6db9af)
+    // và G2 (họ Đơn hàng, nhánh claude/go-lop-cu-g2-b4018e) — một lần triển khai thì một số phiên bản; nhánh gộp claude/go-lop-cu-gop-g124.
+    version: "3.61",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Trang Tôi, Hỗ trợ, bước nhập mã hai lớp: nút và nhãn trạng thái theo kiểu chung của Nền tảng; nút chốt việc không hoàn tác có nền đỏ." },
+      { kind: "doi", text: "Nút ở hộp hỏi xác nhận, bảng thông báo, Trợ lý và các màn quản trị cùng kiểu với trang khác: chữ nút phụ mảnh hơn, nút «Kết thúc» có viền đỏ." },
+      { kind: "doi", text: "Huy hiệu «Đang áp dụng», «Sắp áp dụng», «Đã ngừng» ở phần lịch sử có thêm hình nhỏ để dễ phân biệt." },
+      { kind: "doi", text: "Đơn hàng: nút xác nhận việc không làm lại được (Huỷ đơn, Bỏ lượt, Bỏ khỏi danh sách, Trả lại, Từ chối khoản nộp) có nền đỏ đặc, dễ nhận ra hơn." },
+      { kind: "doi", text: "Đơn hàng: nhãn trạng thái đơn (Nháp, Đã xác nhận, Khách đã trả đủ…) có thêm hình nhỏ; nút trong các bảng sửa đơn theo cùng một kiểu." },
+    ],
+  },
+  {
+    // Gỡ lớp kiểu cũ đợt G3 (họ Vận chuyển; chủ duyệt ảnh 1/12 «Duyệt cả bốn», «Duyệt, làm tiếp»): nút chân hộp trượt của Chuyến, Cuốc, tiến độ, Giấy tờ sang
+    // bộ nút chung .nut. Nhánh claude/go-lop-cu-g3-d8e29c. Không migration, không đổi quyền. Số 3.60 = sau 3.59 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.60",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Vận chuyển: nút ở chân các hộp của Chuyến, Cuốc của tôi và Giấy tờ dùng cùng kiểu nút với các trang khác; nút chưa bấm được hiện mờ thay vì ô xám." },
+    ],
+  },
+  {
     // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
     // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.59 = sau 3.58 (rà soát Cài đặt lập đơn) đã ở bản chính.
     version: "3.59",

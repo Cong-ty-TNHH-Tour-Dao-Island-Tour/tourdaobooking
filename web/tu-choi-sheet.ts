@@ -28,8 +28,8 @@ export function moHopTuChoi(o: {
   let chon: MaLyDoTuChoi | null = null;
   let dangGui = false;
   const errorBox = h("div", { class: "alert", role: "alert", hidden: true });
-  const giuBtn = h("button", { type: "button", class: "btn" }, "Không từ chối");
-  const xacNhanBtn = h("button", { type: "button", class: "btn btn-primary", "data-action": "xac-nhan-tu-choi", disabled: true }, "Xác nhận từ chối");
+  const giuBtn = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Không từ chối");
+  const xacNhanBtn = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "xac-nhan-tu-choi", disabled: true }, "Xác nhận từ chối");
   const radios = LY_DO_TU_CHOI.map((l) => {
     const input = h("input", { type: "radio", name: "tu-choi-ly-do", value: l.ma });
     input.addEventListener("change", () => {

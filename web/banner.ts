@@ -10,7 +10,7 @@ export interface BannerHandlers {
 }
 
 const action = (label: string, onClick: () => void): HTMLButtonElement => {
-  const b = h("button", { type: "button", class: "btn" }, label);
+  const b = h("button", { type: "button", class: "nut", "data-cap": "phu" }, label);
   b.addEventListener("click", onClick);
   return b;
 };

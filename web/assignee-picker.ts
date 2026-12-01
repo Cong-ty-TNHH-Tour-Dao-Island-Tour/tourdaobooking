@@ -111,7 +111,7 @@ export function openAssigneePicker(o: AssigneePickerOptions, opener: HTMLElement
   }
 
   function showLoadError(): void {
-    const retry = h("button", { type: "button", class: "btn" }, "Thử lại");
+    const retry = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thử lại");
     retry.addEventListener("click", () => void loadList());
     replaceChildren(
       listSlot,

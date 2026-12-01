@@ -186,7 +186,7 @@ function hopTrangThai(b: Bo, opener: HTMLElement): void {
   const { t } = b;
   mo("Đổi trạng thái", opener, (hop) =>
     buocChoPhep(t.status).map((to) => {
-      const n = h("button", { type: "button", class: "btn ht-hop-nut", "data-to": to }, nhanNutChuyen(t.status, to));
+      const n = h("button", { type: "button", class: "nut ht-hop-nut", "data-cap": "phu", "data-to": to }, nhanNutChuyen(t.status, to));
       n.addEventListener("click", async () => {
         if (to === "DECLINED") {
           hop.bt?.close(false);
@@ -207,7 +207,7 @@ function hopUuTien(b: Bo, opener: HTMLElement): void {
   const { t } = b;
   mo("Mức ưu tiên", opener, (hop) =>
     PRIORITIES.map((p: Priority) => {
-      const n = h("button", { type: "button", class: `btn ht-hop-nut${p === t.priority ? " btn-primary" : ""}`, "data-uu-tien": p, "aria-pressed": String(p === t.priority) }, PRIORITY_NAME[p]);
+      const n = h("button", { type: "button", class: "vien ht-hop-nut", "data-uu-tien": p, "aria-pressed": String(p === t.priority) }, PRIORITY_NAME[p]);
       n.addEventListener("click", async () => {
         if (p === t.priority) return void hop.bt?.close();
         const r = await chay(async () => (await api<Api.FeedbackDetailResponse>(`/api/feedback/${t.id}/xu-ly`, { method: "PATCH", body: { priority: p } }), true), n, hop.hienLoi);
@@ -225,7 +225,7 @@ function hopNguoiXuLy(b: Bo, opener: HTMLElement): void {
   mo("Người xử lý", opener, (hop) => {
     const ra: Child[] = [];
     if (hienNhanViec(t, o.staffId)) {
-      const nhan = h("button", { type: "button", class: "btn btn-primary ht-hop-nut", "data-nhan-viec": t.id }, "Nhận việc cho tôi");
+      const nhan = h("button", { type: "button", class: "nut ht-hop-nut", "data-cap": "phu", "data-nhan-viec": t.id }, "Nhận việc cho tôi");
       nhan.addEventListener("click", async () => {
         const r = await chay(async () => (await api<Api.FeedbackDetailResponse>(`/api/feedback/${t.id}/claim`, { method: "POST" }), true), nhan, hop.hienLoi);
         if (r) hop.bt?.close(false);
@@ -243,7 +243,7 @@ function hopNguoiXuLy(b: Bo, opener: HTMLElement): void {
           const ds = r.members.filter((m) => m.staffId !== dangGiu);
           if (ds.length === 0) return void replaceChildren(vung, h("p", { class: "muted" }, "Nhóm chưa có thành viên khác để giao."));
           const chon = h("select", { id: "fb-giao-chon", "aria-label": "Giao cho" }, ...ds.map((m) => h("option", { value: m.staffId }, `${m.name} · ${TEAM_ROLE_NAME[m.role]}`)));
-          const giao = h("button", { type: "button", class: "btn btn-primary" }, "Giao");
+          const giao = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Giao");
           giao.addEventListener("click", async () => {
             const ok = await chay(async () => (await api<Api.FeedbackDetailResponse>(`/api/feedback/${t.id}/xu-ly`, { method: "PATCH", body: { assigneeId: chon.value } }), true), giao, hop.hienLoi);
             if (ok) hop.bt?.close(false);
@@ -267,7 +267,7 @@ function hopNhom(b: Bo, opener: HTMLElement): void {
   mo("Chuyển nhóm", opener, (hop) => {
     const chon = h("select", { id: "fb-chuyen-nhom", "aria-label": "Nhóm nhận" }, ...dich.map((x) => h("option", { value: x.id }, x.name)));
     const lyDo = h("input", { id: "fb-chuyen-ly-do", type: "text", maxLength: 300, "aria-label": "Lý do chuyển nhóm" });
-    const nut = h("button", { type: "button", class: "btn btn-primary" }, "Chuyển nhóm");
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Chuyển nhóm");
     nut.addEventListener("click", async () => {
       const ly = lyDo.value.trim();
       if (!ly) return hop.hienLoi("Ghi lý do chuyển nhóm.");
@@ -291,7 +291,7 @@ export function tuChoi(t: Api.FeedbackTicketDto, lyDoDaGui: Set<string>, sau: ()
     const lyDo = h("textarea", { id: "ht-ly-do", rows: 4, maxLength: 4000, required: true, "aria-label": "Lý do từ chối (người gửi sẽ đọc)" });
     nhan.append(lyDo);
     const daGuiNote = h("p", { class: "muted", id: "ht-ly-do-da-gui" }, "Lý do đã gửi");
-    const nut = h("button", { type: "button", class: "btn btn-primary", "data-tu-choi": t.id }, "Từ chối");
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-tu-choi": t.id }, "Từ chối");
     const veTrangThai = (): void => {
       const da = lyDoDaGui.has(t.id);
       nhan.hidden = da;
@@ -336,7 +336,7 @@ export function tuChoi(t: Api.FeedbackTicketDto, lyDoDaGui: Set<string>, sau: ()
 /** Gỡ một tệp gửi nhầm (Toàn quyền): xoá hẳn khỏi kho, tin còn dòng «Tệp đã được gỡ». 409 (đã gỡ / còn đang tải lên) hiện câu máy chủ trong hộp. */
 function hopGoTep(ticketId: string, tp: Api.FeedbackTepDto, nhan: string, opener: HTMLElement, sau: () => void): void {
   mo(NHAN_GO_TEP, opener, (hop) => {
-    const nut = h("button", { type: "button", class: "btn btn-danger", "data-xac-nhan-go": tp.id }, NHAN_GO_TEP);
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", "data-xac-nhan-go": tp.id }, NHAN_GO_TEP);
     nut.addEventListener("click", async () => {
       const r = await chay(async () => (await api<Api.FeedbackDetailResponse>(`/api/feedback/${ticketId}/tep/${tp.id}/go`, { method: "POST" }), true), nut, hop.hienLoi);
       if (!r) return;
@@ -354,7 +354,7 @@ function dungChiTiet(b: Bo): HTMLElement {
   const hang = (nhan: string, ...nd: Child[]): Child[] => [h("dt", null, nhan), h("dd", null, ...nd)];
   const thietBi = t.context.device ?? "";
   const goc = h("code", { class: "ht-ua", hidden: true }, thietBi);
-  const nutGoc = h("button", { type: "button", class: "btn btn-link ht-nut-goc", "aria-expanded": "false" }, "chuỗi gốc");
+  const nutGoc = h("button", { type: "button", class: "nut ht-nut-goc", "data-cap": "loi", "aria-expanded": "false" }, "chuỗi gốc");
   nutGoc.addEventListener("click", () => {
     goc.hidden = !goc.hidden;
     nutGoc.setAttribute("aria-expanded", String(!goc.hidden));
@@ -410,7 +410,7 @@ function dungDau(b: Bo): HTMLElement[] {
     ? chip([`Nhóm: ${t.teamName}`], "Chuyển nhóm", (n) => hopNhom(b, n))
     : h("span", { class: "ht-nhom-chu" }, `Nhóm: ${t.teamName}`);
   const chiTiet = dungChiTiet(b);
-  const nutChiTiet = h("button", { type: "button", class: "btn btn-link ht-nut-chi-tiet", "aria-expanded": "false", "aria-controls": "fb-chi-tiet" }, "Chi tiết ", icon("chevron-down", 16));
+  const nutChiTiet = h("button", { type: "button", class: "nut ht-nut-chi-tiet", "data-cap": "loi", "aria-expanded": "false", "aria-controls": "fb-chi-tiet" }, "Chi tiết ", icon("chevron-down", 16));
   nutChiTiet.addEventListener("click", () => {
     chiTiet.hidden = !chiTiet.hidden;
     nutChiTiet.setAttribute("aria-expanded", String(!chiTiet.hidden));
@@ -427,16 +427,16 @@ function dungDau(b: Bo): HTMLElement[] {
 /** Vẽ khối tệp của một tin (null = tin không có tệp). */
 type VeTep = (m: Api.FeedbackMessageDto) => HTMLElement | null;
 
-/** Một bong bóng tin. Giữ lớp `card` + `data-tin` (kịch bản Chrome tìm tin theo `#thread .card`). Tệp nằm dưới chữ, trong cùng bong bóng. */
+/** Một bong bóng tin (`.fb-tin` + `data-tin`; kịch bản Chrome tìm tin theo `#thread .fb-tin`). Tệp nằm dưới chữ, trong cùng bong bóng. */
 const bongBong = (m: Api.FeedbackMessageDto, veTep: VeTep): HTMLElement =>
-  h("div", { class: `card fb-tin${m.mine ? " is-minh" : ""}${m.internal ? " is-noi-bo" : ""}`, "data-tin": m.id }, h("p", null, m.body), veTep(m));
+  h("div", { class: `fb-tin${m.mine ? " is-minh" : ""}${m.internal ? " is-noi-bo" : ""}`, "data-tin": m.id }, h("p", null, m.body), veTep(m));
 
 function veCum(c: CumTin, veTep: VeTep): HTMLElement {
   return h(
     "div",
     { class: `ht-cum${c.cuaToi ? " is-minh" : ""}${c.noiBo ? " is-noi-bo" : ""}` },
     h("div", { class: "muted fb-tin-dau" }, `${c.tacGia} · ${gioVN(c.luc)}`,
-      c.noiBo && h("span", { class: "badge badge-draft ht-noi-bo" }, icon("lock", 14), " Ghi chú nội bộ · người gửi không thấy")),
+      c.noiBo && h("span", { class: "huy-hieu ht-noi-bo", "data-tong": "cat" }, icon("lock", 14), "Ghi chú nội bộ · người gửi không thấy")),
     ...c.tin.map((m) => bongBong(m, veTep)),
   );
 }
@@ -481,7 +481,7 @@ async function loadThread(box: HTMLElement, id: string, o: NgCanhLuong, dauTien:
     lm = null;
   }
   box.hidden = false;
-  const nutQuay = h("button", { type: "button", class: "btn btn-link ht-quay", "aria-label": "Quay lại danh sách" }, icon("back", 20), " Danh sách");
+  const nutQuay = h("button", { type: "button", class: "nut ht-quay", "data-cap": "loi", "aria-label": "Quay lại danh sách" }, icon("back", 20), " Danh sách");
   nutQuay.addEventListener("click", () => o.dong());
   const loi = h("p", { class: "alert", role: "alert", id: "ht-luong-loi", hidden: true });
   const hienLoi = (m: string | null): void => {
@@ -515,7 +515,7 @@ async function loadThread(box: HTMLElement, id: string, o: NgCanhLuong, dauTien:
   body.addEventListener("input", luuNhap);
   const oTep = taoOChonTep({ ban: tepNhap, khiDoi: (ds) => ((tepNhap = ds), luuNhap()), hienLoi, id: "fb-tep" });
   const dangGui = h("p", { class: "muted", role: "status", id: "fb-dang-gui", hidden: true }, CAU_DANG_GUI_TEP);
-  const send = h("button", { type: "button", class: "btn btn-primary btn-chinh" }, "Gửi");
+  const send = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Gửi");
   const nutCong = h("button", { type: "button", class: "ht-che-do", "aria-pressed": "false" }, "Trả lời người gửi");
   const nutNoiBo = h("button", { type: "button", class: "ht-che-do", "aria-pressed": "false", hidden: !perms.xuLy }, "Ghi chú nội bộ");
   const cauMoLai = h("p", { class: "muted ht-mo-lai", role: "status", id: "ht-mo-lai", hidden: true }, CAU_MO_LAI);
@@ -569,7 +569,7 @@ async function loadThread(box: HTMLElement, id: string, o: NgCanhLuong, dauTien:
   const ve = (tin: readonly Api.FeedbackMessageDto[]): void => veLuong(ds, tin, [...suKien.values()], o.staffId, coSuKien, veTep);
   ve(d.messages);
   const baoDung = h("p", { class: "alert", role: "status", id: "fb-lam-moi-dung", hidden: true });
-  const nutTaiLai = h("button", { type: "button", class: "btn btn-link", onclick: reload }, NHAN_TAI_LAI);
+  const nutTaiLai = h("button", { type: "button", class: "nut", "data-cap": "loi", onclick: reload }, NHAN_TAI_LAI);
   const baoChuyen = h("p", { class: "muted", role: "status", id: "fb-da-doi-nhom", hidden: true }, CAU_DA_CHUYEN_NHOM, " ", nutTaiLai);
 
   replaceChildren(box, nutQuay, loi, khoiDau, baoDung, baoChuyen, ds, traLoi);
@@ -603,7 +603,7 @@ async function loadThread(box: HTMLElement, id: string, o: NgCanhLuong, dauTien:
     },
     dungVi: () => {
       baoDung.textContent = s.daDoiNhom ? CAU_DA_CHUYEN_NHOM : CAU_KHONG_CON_TRONG_NHOM;
-      baoDung.append(" ", h("button", { type: "button", class: "btn btn-link", onclick: reload }, NHAN_TAI_LAI));
+      baoDung.append(" ", h("button", { type: "button", class: "nut", "data-cap": "loi", onclick: reload }, NHAN_TAI_LAI));
       baoDung.hidden = false;
       baoChuyen.hidden = true;
       traLoi.hidden = true;

@@ -1,3 +1,4 @@
+// Thay bằng docs/evidence/2026-12-01-go-lop-cu-g3/kich-ban/cuoc-smoke.mjs (đợt G3 gỡ lớp cũ, 1/12/2026: nút chân hộp trượt sang .nut).
 // Bản chép đợt B khung gốc (24/11/2026) của docs/evidence/2026-09-29-adr-0049/kich-ban/cuoc-smoke.mjs — chỉ đổi bộ chọn theo khung gốc (bảng ở
 //   docs/evidence/2026-11-24-khung-goc-dot-b/README-kich-ban-dieu-phoi.md): Cuốc của tôi `.dp-cuoc-day` → khối `[data-ngay-cuoc]` (tên `.khoi-dau h2`, rỗng `.rong`),
 //   thẻ `.dp-cuoc-the` → `.dong[data-chuyen]`; câu dưới nút Cho xe chạy `.dp-cc-foot` → `[data-cau="nut-xuat-ben"]`; nút `.vc-btn` → `.nut`; nút cuối `.dp-run-end .vc-btn`

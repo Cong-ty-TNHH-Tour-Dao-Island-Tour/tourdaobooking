@@ -2,7 +2,23 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.57 ĐÃ LÊN PRODUCTION (gộp hai lần nhập chưa triển khai: 3.56 khung gốc đợt E — tám trang Tôi, Hồ sơ tổ chức, Hướng dẫn, Yêu cầu của tôi, Nhật ký thay đổi, Đăng ký đối tác, Quét vé, Thiết lập; 3.57 trang riêng «Cài đặt lập đơn» ở Thiết lập › Hệ thống, chỉ Toàn quyền) — không migration — triển khai 2026-12-01 08:53 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.59 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.58 rà soát cuối Cài đặt lập đơn — nút chữ cái đầu thanh trên đọc đúng chữ; 3.59 khung gốc đợt F — khuôn Trạng thái cho Không có trang, Ngoài mạng, không có quyền; Trang chủ và Đăng nhập khai khuôn, giữ bản vẽ riêng; hết trang chưa chuyển khuôn) — không migration — triển khai 2026-12-01 11:26 giờ Việt Nam
+
+Ghi bởi phiên thi công khung gốc D3 → F, chép từ khối «DÁN VÀO» trong ô Terminal của chủ.
+
+- Ngày giờ: 2026-12-01 11:26 (giờ Việt Nam)
+- Commit: f37b73644 Nhập bản chính (rà soát cuối 3.57) vào nhánh đợt F
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-01T04:24:15Z (có đổi quy trình kiểm — lý do bên dưới)
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/46573293239
+- Đổi quy trình kiểm — lý do của chủ: Đợt F: dạy máy đo khuôn Trạng thái và trang tự vẽ riêng, thêm bốn màn vào lượt đo, bỏ đo hai trang chỉ chuyển hướng (có bài canh), không bỏ bài kiểm nào (tệp điều khiển việc kiểm đổi: scripts/giao-dien/thoi-gian-khung.json; scripts/kiem-phan.mjs)
+- Migration đã áp: không có
+- Worker Version ID: b2ff7b44-a18f-46f5-867f-9c39420ac5ac
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT
+- Phiên bản: 3.59; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: day-len 18 phút 28 giây (chờ GitHub kiểm 18 phút 24 giây); trien-khai 0 phút 42 giây; TỔNG 19 phút 10 giây — vượt mục tiêu ~10 phút (ADR-0179 Đ1.1, không chặn).
+- Kiểm sau triển khai (GET công khai, 01/12): `/api/auth/config` báo 3.59; `/login` trả `<body class="login-page" data-khung-goc="trang-thai">`; địa chỉ lạ trả 404.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.57 ĐÃ LÊN PRODUCTION (gộp hai lần nhập chưa triển khai: 3.56 khung gốc đợt E — tám trang Tôi, Hồ sơ tổ chức, Hướng dẫn, Yêu cầu của tôi, Nhật ký thay đổi, Đăng ký đối tác, Quét vé, Thiết lập; 3.57 trang riêng «Cài đặt lập đơn» ở Thiết lập › Hệ thống, chỉ Toàn quyền) — không migration — triển khai 2026-12-01 08:53 giờ Việt Nam
 
 Ghi bởi phiên menu Thiết lập / Cài đặt lập đơn, chép từ khối «DÁN VÀO» trong ô Terminal của chủ. Bản 3.55 («Trả lúc check-in» theo dịch vụ, ADR-0237, migration 0194) lên trước đó (production báo 3.55 lúc 07:08 01/12); chưa có mục riêng trong sổ này — phiên Trả lúc check-in bổ sung nếu cần.
 

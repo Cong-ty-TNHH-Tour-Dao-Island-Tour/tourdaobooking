@@ -1,0 +1,16 @@
+[
+  { "khoa": "trang-chu-ban-hang", "tk": "sales", "trang": "/" },
+  { "khoa": "trang-chu-ke-toan", "tk": "ketoan", "trang": "/" },
+  { "khoa": "trang-chu-toan-quyen", "tk": "toanquyen", "trang": "/" },
+  { "khoa": "dang-nhap", "tk": "KHACH", "trang": "/login" },
+  { "khoa": "toi-ban-hang", "tk": "sales", "trang": "/account" },
+  { "khoa": "toi-doi-tac", "tk": "ctv", "trang": "/account" },
+  { "khoa": "toi-toan-quyen", "tk": "toanquyen", "trang": "/account" },
+  { "khoa": "toi-hdv", "tk": "hdv", "trang": "/account" },
+  { "khoa": "ho-tro-ban-hang", "tk": "sales", "trang": "/feedback" },
+  { "khoa": "ho-tro-luong", "tk": "toanquyen", "trang": "/feedback?id=05aacbbb-6407-4418-b8d8-38d76431aba8" },
+  { "khoa": "ho-tro-nhom", "tk": "toanquyen", "trang": "/feedback?the=teams" },
+  { "khoa": "tai-khoan-quan-tri", "tk": "quantri", "trang": "/staff" },
+  { "khoa": "danh-ba-quan-tri", "tk": "quantri", "trang": "/parties" },
+  { "khoa": "to-chuc-quan-tri", "tk": "quantri", "trang": "/parties?id=ab1f9be2-cd78-44d6-9d68-c6b249239b49" }
+]

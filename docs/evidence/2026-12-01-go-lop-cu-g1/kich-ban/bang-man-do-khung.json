@@ -1,0 +1,9 @@
+[
+  {"khoa": "don-hang", "tk": "sales", "trang": "/orders"},
+  {"khoa": "danh-muc", "tk": "toanquyen", "trang": "/catalog"},
+  {"khoa": "quan-ly-tai-khoan", "tk": "toanquyen", "trang": "/staff"},
+  {"khoa": "cap-dai-ly", "tk": "toanquyen", "trang": "/cap-dai-ly"},
+  {"khoa": "hoa-hong", "tk": "toanquyen", "trang": "/hoa-hong"},
+  {"khoa": "giao-dien", "tk": "toanquyen", "trang": "/giao-dien"},
+  {"khoa": "trang-chu-ke-toan", "tk": "ketoan", "trang": "/"}
+]

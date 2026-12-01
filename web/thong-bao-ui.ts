@@ -111,10 +111,10 @@ function openTinDialog(t: TinDto, nhan: string, onAcked: () => void): void {
   const fromLine = h("p", { class: "muted" }, `${t.nguoiGui ?? ""} gửi ${ngayChu(nhan)} lúc ${gioVN(t.luc)}${t.nhomNhan ? ` · ${t.nhomNhan}` : ""}`);
   const ackedLine = h("p", { class: "muted" }, t.daHieuLuc ? `Bạn đã bấm “Đã hiểu” lúc ${gioVN(t.daHieuLuc)}.` : "");
   ackedLine.hidden = t.daHieuLuc === null;
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
-  const laterBtn = h("button", { type: "button", class: "btn" }, "Để sau");
-  const ackBtn = h("button", { type: "button", class: "btn btn-primary" }, "Đã hiểu");
-  const closeOnlyBtn = h("button", { type: "button", class: "btn" }, "Đóng");
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
+  const laterBtn = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Để sau");
+  const ackBtn = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Đã hiểu");
+  const closeOnlyBtn = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Đóng");
   const scrim = h("div", { class: "sheet-scrim" });
   const showAckActions = t.quanTrong && t.daHieuLuc === null;
   const dialog = h(

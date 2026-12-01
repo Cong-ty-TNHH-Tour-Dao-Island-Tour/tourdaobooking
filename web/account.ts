@@ -44,7 +44,7 @@ replaceChildren(
 );
 const logoutBtn = h("button", { class: "row-link danger", type: "button" }, "Đăng xuất");
 logoutBtn.addEventListener("click", () => void logout());
-const feedbackBadgeEl = h("span", { class: "badge badge-cancelled", hidden: true });
+const feedbackBadgeEl = h("span", { class: "vc-badge", "data-tong": "do", hidden: true });
 void feedbackBadge().then((n) => {
   if (n > 0) {
     feedbackBadgeEl.textContent = String(n);
@@ -229,16 +229,6 @@ function pinByPasskeySection(): HTMLElement {
   return details;
 }
 
-/** Khung gốc (trần một nút nền đặc mỗi màn): luồng bật Face ID dùng chung với trang đăng nhập (web/passkey.ts, không sửa) dựng nút «Bật» / «Tiếp tục với Face ID»
- *  nền đặc. Ở trang Tôi chỉ đổi DÁNG hai nút đó sang nút phụ — không đụng trình xử lý bấm (lời gọi navigator.credentials vẫn chạy thẳng trong lần chạm). */
-function nutKhongDac(goc: HTMLElement): HTMLElement {
-  for (const b of Array.from(goc.querySelectorAll<HTMLButtonElement>("button.btn-primary"))) {
-    b.className = "nut";
-    b.dataset.cap = "phu";
-  }
-  return goc;
-}
-
 async function renderPasskeys(opts?: { afterPinChange?: boolean }): Promise<void> {
   if (!passkeyEnabled) return;
   let list: Api.PasskeyDto[];
@@ -251,7 +241,7 @@ async function renderPasskeys(opts?: { afterPinChange?: boolean }): Promise<void
   const errorBox = h("div", { class: "alert", role: "alert", hidden: true });
 
   const rows = list.map((p) => {
-    const removeBtn = h("button", { class: "btn btn-link danger", type: "button" }, "Gỡ");
+    const removeBtn = h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button" }, "Gỡ");
     removeBtn.addEventListener("click", async () => {
       showError(errorBox, null);
       try {
@@ -273,7 +263,7 @@ async function renderPasskeys(opts?: { afterPinChange?: boolean }): Promise<void
 
   const removeAllBtn = ((): HTMLElement | null => {
     if (list.length === 0) return null;
-    const b = h("button", { class: "btn btn-link danger", type: "button" }, "Gỡ tất cả");
+    const b = h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button" }, "Gỡ tất cả");
     b.addEventListener("click", async () => {
       if (!(await hoiXacNhan({ tieuDe: "Gỡ Face ID trên mọi máy", hauQua: "Gỡ Face ID trên mọi máy? Máy này vẫn giữ đăng nhập; các máy khác sẽ bị đăng xuất. Lần sau đăng nhập bằng số điện thoại và PIN.", nhanNguyHiem: "Gỡ Face ID", opener: b }))) return;
       showError(errorBox, null);
@@ -296,7 +286,7 @@ async function renderPasskeys(opts?: { afterPinChange?: boolean }): Promise<void
     errorBox,
     list.length === 0 ? h("p", { class: "muted" }, "Chưa bật trên máy nào.") : h("div", { class: "passkey-list" }, ...rows),
     removeAllBtn,
-    platformAvailable ? h("div", null, h("h3", null, "Bật trên máy này"), nutKhongDac(enableFlow({ onDone: () => void renderPasskeys() }))) : null,
+    platformAvailable ? h("div", null, h("h3", null, "Bật trên máy này"), enableFlow({ onDone: () => void renderPasskeys() })) : null,
     list.length > 0 ? pinByPasskeySection() : null,
   );
   passkeysEl.hidden = false;
@@ -448,10 +438,10 @@ async function renderMySessions(): Promise<void> {
     h(
       "div",
       { class: "passkey-row", "data-phien": s.id },
-      h("strong", null, s.deviceLabel, s.thisDevice && h("span", { class: "badge badge-draft" }, "Máy này")),
+      h("strong", null, s.deviceLabel, s.thisDevice && h("span", { class: "huy-hieu", "data-tong": "bien" }, icon("devices", 14), "Máy này")),
       h("div", { class: "muted" }, `${s.methodLabel} · IP ${s.ip ?? "không rõ"}`),
       h("div", { class: "muted" }, `Đăng nhập ${vnDateTimeText(s.createdAt)} · Hoạt động gần nhất ${vnDateTimeText(s.lastSeenAt)}`),
-      h("div", null, h("span", { class: s.live ? "badge badge-confirmed" : "muted" }, s.statusLabel, !s.live && s.endedAt ? ` lúc ${vnDateTimeText(s.endedAt)}` : "")),
+      h("div", null, s.live ? h("span", { class: "huy-hieu", "data-tong": "la" }, icon("check", 14), s.statusLabel) : h("span", { class: "muted" }, s.statusLabel, !s.live && s.endedAt ? ` lúc ${vnDateTimeText(s.endedAt)}` : "")),
     );
   const out = h("button", { id: "my-sessions-logout", class: "nut", "data-cap": "nguy-hiem", type: "button" }, "Đăng xuất");
   out.addEventListener("click", () => void logout());
@@ -481,13 +471,13 @@ const mfaEl =
 
 /** Hàng nút/ô gọn cho một thao tác cần mã hiện tại (tạo lại mã dự phòng, gỡ): ô mã + nút làm + Huỷ; lỗi hiện tại chỗ. */
 function thaoTacCanMa(o: {
-  nhanO: string; duPhong: boolean; nhanNut: string; nutCls: string; ghiChu: string;
+  nhanO: string; duPhong: boolean; nhanNut: string; nutCap: "chinh" | "nguy-hiem"; ghiChu: string;
   lam: (code: string) => Promise<void>; huy: () => void;
 }): HTMLElement {
   const ma = oMaSau();
   if (o.duPhong) datKieuO(ma, true);
   const loi = h("div", { class: "alert", role: "alert", hidden: true });
-  const lam = h("button", { type: "button", class: o.nutCls }, o.nhanNut);
+  const lam = h("button", { type: "button", class: "nut", "data-cap": "chinh", ...(o.nutCap === "nguy-hiem" ? { "data-tong": "nguy-hiem" } : {}) }, o.nhanNut); // bước chốt cuối: gỡ cách xác thực là nút đỏ đặc (luật nút đỏ chung, chủ duyệt 1/12/2026)
   lam.addEventListener("click", async () => {
     const code = ma.value.trim();
     if (!o.duPhong && code.length !== 6) return showError(loi, "Nhập đủ 6 số đang hiện trên ứng dụng xác thực.");
@@ -502,7 +492,7 @@ function thaoTacCanMa(o: {
       showError(loi, loiHaiLop(err));
     }
   });
-  const huy = h("button", { type: "button", class: "btn" }, "Huỷ");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
   huy.addEventListener("click", o.huy);
   return h("div", { class: "mfa-action" }, h("p", { class: "muted" }, o.ghiChu), h("label", null, o.nhanO, ma), loi, h("div", { class: "actions" }, lam, huy));
 }
@@ -516,7 +506,7 @@ function khoiBatEmail(o: { hoiMaHienTai: boolean; nhanMaHienTai: string; onXong:
   const loi = h("div", { class: "alert", role: "alert", hidden: true });
   let email = "";
   const huy = () => {
-    const b = h("button", { type: "button", class: "btn" }, "Huỷ");
+    const b = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
     b.addEventListener("click", o.onHuy);
     return b;
   };
@@ -527,7 +517,7 @@ function khoiBatEmail(o: { hoiMaHienTai: boolean; nhanMaHienTai: string; onXong:
     oEmail.value = email;
     const oMa = o.hoiMaHienTai ? h("input", { id: "mfa-email-current", type: "text", autocomplete: "off", autocapitalize: "none", maxlength: "9" }) : null;
     if (oMa) oMa.spellcheck = false;
-    const gui = h("button", { type: "button", class: "btn btn-primary btn-chinh" }, "Gửi mã xác minh");
+    const gui = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Gửi mã xác minh");
     gui.addEventListener("click", async () => {
       const v = oEmail.value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return showError(loi, "Nhập địa chỉ email đúng dạng (ví dụ ten@vidu.com).");
@@ -558,8 +548,8 @@ function khoiBatEmail(o: { hoiMaHienTai: boolean; nhanMaHienTai: string; onXong:
   function buocNhap(che: string): void {
     showError(loi, null);
     const ma = oMaSau("mfa-email-code");
-    const xn = h("button", { type: "button", class: "btn btn-primary btn-chinh" }, "Xác nhận email");
-    const guiLai = h("button", { type: "button", class: "btn" }, "Gửi lại mã");
+    const xn = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Xác nhận email");
+    const guiLai = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Gửi lại mã");
     guiLai.addEventListener("click", () => buocGui(o.hoiMaHienTai ? "Gửi lại mã: nhập lại mã hiện có (mã lần trước đã dùng)." : null));
     const xacNhan = async () => {
       if (ma.value.length !== 6) return showError(loi, "Nhập đủ 6 số trong email.");
@@ -616,7 +606,7 @@ async function renderMfa(): Promise<void> {
     xoaDaiNhacHaiLop();
     if (codes && codes.length) {
       // Trạng thái đổi ngay (khối chỉ vẽ lại khi bấm "Tôi đã cất mã" — mã dự phòng không lấy lại được nên không vẽ lại cả khối lúc này).
-      trangThai.replaceWith(h("p", { class: "maint-state" }, h("span", { class: "badge badge-confirmed" }, "Đã bật"), h("span", null, nhan)));
+      trangThai.replaceWith(h("p", { class: "maint-state" }, h("span", { class: "huy-hieu", "data-tong": "la" }, icon("check", 14), "Đã bật"), h("span", null, nhan)));
       batBuoc?.remove();
       replaceChildren(vung, khoiMaDuPhong(codes, veLai));
       vung.scrollIntoView({ block: "start" });
@@ -635,8 +625,8 @@ async function renderMfa(): Promise<void> {
   const batEmail = () => khoiBatEmail({ hoiMaHienTai: coYeuTo, nhanMaHienTai: nhanMaHienCo, onXong: sauKhiBat("Email"), onHuy: veLai });
 
   const trangThai = coYeuTo
-    ? h("p", { class: "maint-state" }, h("span", { class: "badge badge-confirmed" }, "Đã bật"), ...m.factors.map(dongYeuTo))
-    : h("p", { class: "maint-state" }, h("span", { class: "badge badge-draft" }, "Chưa bật"));
+    ? h("p", { class: "maint-state" }, h("span", { class: "huy-hieu", "data-tong": "la" }, icon("check", 14), "Đã bật"), ...m.factors.map(dongYeuTo))
+    : h("p", { class: "maint-state" }, h("span", { class: "huy-hieu", "data-tong": "cat" }, icon("alertCircle", 14), "Chưa bật"));
   const batBuoc =
     !coYeuTo && m.required
       ? h(
@@ -648,8 +638,8 @@ async function renderMfa(): Promise<void> {
         )
       : null;
 
-  const nutVung = (label: string, cls: string, ve: () => HTMLElement): HTMLButtonElement => {
-    const b = h("button", { type: "button", class: cls }, label);
+  const nutVung = (label: string, cap: "chinh" | "phu", ve: () => HTMLElement): HTMLButtonElement => {
+    const b = h("button", { type: "button", class: "nut", "data-cap": cap }, label);
     b.addEventListener("click", () => {
       replaceChildren(vung, ve());
       vung.querySelector<HTMLInputElement>("input")?.focus();
@@ -669,17 +659,17 @@ async function renderMfa(): Promise<void> {
     }
   };
   const dongMay = (d: Api.TrustedDeviceDto): HTMLElement => {
-    const b = h("button", { type: "button", class: "btn btn-link danger" }, "Quên máy này");
+    const b = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem" }, "Quên máy này");
     b.addEventListener("click", () => void quen(`/api/account/mfa/trusted/${encodeURIComponent(d.id)}/forget`));
     return h(
       "div",
       { class: "passkey-row", "data-may-tin": d.id },
-      h("strong", null, d.label, d.thisDevice && h("span", { class: "badge badge-draft" }, "Máy này")),
+      h("strong", null, d.label, d.thisDevice && h("span", { class: "huy-hieu", "data-tong": "bien" }, icon("devices", 14), "Máy này")),
       h("div", { class: "muted" }, `Tin từ ${vnDateTimeText(d.createdAt)} · Dùng gần nhất ${vnDateTimeText(d.lastUsedAt)}`),
       b,
     );
   };
-  const quenHet = h("button", { type: "button", class: "btn btn-link danger", id: "mfa-forget-all" }, "Quên mọi máy");
+  const quenHet = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "mfa-forget-all" }, "Quên mọi máy");
   quenHet.addEventListener("click", async () => {
     if (await hoiXacNhan({ tieuDe: "Quên mọi máy", hauQua: "Quên mọi máy được tin? Lần đăng nhập bằng PIN sau trên các máy đó sẽ hỏi mã 6 số. Máy đang đăng nhập không bị đăng xuất.", nhanNguyHiem: "Quên mọi máy", opener: quenHet })) void quen("/api/account/mfa/trusted/forget-all");
   });
@@ -703,7 +693,7 @@ async function renderMfa(): Promise<void> {
       { class: "mfa-remove", "data-go": kind },
       h("summary", null, tom),
       thaoTacCanMa({
-        nhanO: nhanMaHienCo, duPhong: true, nhanNut, nutCls: "btn btn-danger",
+        nhanO: nhanMaHienCo, duPhong: true, nhanNut, nutCap: "nguy-hiem",
         ghiChu: kind === "TOTP"
           ? "Tài khoản nhân viên nội bộ phải giữ ít nhất một cách xác thực — đổi điện thoại thì dùng “Đổi sang điện thoại mới”."
           : "Tài khoản nhân viên nội bộ phải giữ ít nhất một cách xác thực — đổi địa chỉ thì dùng “Đổi email”.",
@@ -717,9 +707,9 @@ async function renderMfa(): Promise<void> {
 
   const nutTotp = totp
     ? [
-        nutVung("Tạo bộ mới", "btn", () =>
+        nutVung("Tạo bộ mới", "phu", () =>
           thaoTacCanMa({
-            nhanO: "Mã 6 số đang hiện trên ứng dụng xác thực", duPhong: false, nhanNut: "Tạo bộ mã mới", nutCls: "btn btn-primary btn-chinh",
+            nhanO: "Mã 6 số đang hiện trên ứng dụng xác thực", duPhong: false, nhanNut: "Tạo bộ mã mới", nutCap: "chinh",
             ghiChu: "Bộ mã dự phòng cũ hết hiệu lực ngay khi tạo bộ mới.",
             lam: async (code) => {
               const r = await api<Api.MfaRecoveryCodesResponse>("/api/account/mfa/recovery/regenerate", { method: "POST", body: { code } });
@@ -728,10 +718,10 @@ async function renderMfa(): Promise<void> {
             huy: veLai,
           }),
         ),
-        nutVung("Đổi sang điện thoại mới", "btn", () => batTotp(true)),
+        nutVung("Đổi sang điện thoại mới", "phu", () => batTotp(true)),
       ]
-    : [nutVung("Bật ứng dụng xác thực", coYeuTo ? "btn" : "btn btn-primary btn-chinh", () => batTotp(false))];
-  const nutEmail = emailDuoc ? [nutVung(email ? "Đổi email" : "Nhận mã qua email", "btn", batEmail)] : [];
+    : [nutVung("Bật ứng dụng xác thực", coYeuTo ? "phu" : "chinh", () => batTotp(false))];
+  const nutEmail = emailDuoc ? [nutVung(email ? "Đổi email" : "Nhận mã qua email", "phu", batEmail)] : [];
 
   replaceChildren(
     vung,
@@ -767,7 +757,7 @@ function etaPicker(): { el: HTMLElement; iso: () => string | null } {
   let minutes: number | null = null;
   const input = h("input", { id: "maint-eta", type: "datetime-local" });
   const quick = QUICK_MINUTES.map((m) => {
-    const b = h("button", { class: "btn", type: "button", "aria-pressed": "false" }, `${m} phút`);
+    const b = h("button", { class: "nut", "data-cap": "phu", type: "button", "aria-pressed": "false" }, `${m} phút`);
     b.addEventListener("click", () => {
       minutes = m;
       input.value = "";

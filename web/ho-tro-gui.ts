@@ -57,8 +57,8 @@ export function moHopGui(o: TuyChonHopGui): void {
   // Tệp kèm (ADR-0144): mọi tài khoản gửi được yêu cầu đều đính kèm được (chủ dự án 28/10); máy chủ kiểm lại loại, cỡ, trần mỗi giờ.
   const oTep = taoOChonTep({ ban: [], khiDoi: () => undefined, hienLoi, id: "new-tep" });
   const dangGui = h("p", { class: "muted", role: "status", id: "new-dang-gui", hidden: true }, CAU_DANG_GUI_TEP);
-  const gui = h("button", { type: "button", id: "new-submit", class: "btn btn-primary" }, "Gửi");
-  const huy = h("button", { type: "button", id: "new-cancel", class: "btn btn-link" }, "Huỷ");
+  const gui = h("button", { type: "button", id: "new-submit", class: "nut", "data-cap": "chinh" }, "Gửi");
+  const huy = h("button", { type: "button", id: "new-cancel", class: "nut", "data-cap": "loi" }, "Huỷ");
 
   // Điền sẵn từ trang Hướng dẫn (tên bài đang đọc, hoặc chữ vừa tìm không ra): để ở sessionStorage, không đưa chữ người dùng gõ lên địa chỉ trang.
   try {

@@ -372,7 +372,7 @@ let duocNhapTay = false;
  * `open` = mở sẵn khối "Thông tin chuyến" (vắng → tự mở khi đã có giá trị).
  */
 function mount(d: ServiceDraft, moThe: boolean, open?: boolean): Entry {
-  const entry = { draft: d, mocEl: h("div", { class: "dg-form-slot" }), canhBao: new Map(), mocKy: "" } as Omit<Entry, "card"> as Entry;
+  const entry = { draft: d, mocEl: h("div", { class: "dg-form-slot" }), canhBao: new Map(), mocKy: "" } as unknown as Entry;
   entry.card = createServiceCard({
     draft: d,
     today,

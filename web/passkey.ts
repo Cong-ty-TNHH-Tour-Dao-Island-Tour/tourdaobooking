@@ -56,8 +56,8 @@ export async function createCredential(o: Api.PasskeyCreationOptionsResponse["pu
 export function enableFlow(opts: { onDone: () => void; extra?: HTMLElement[] }): HTMLElement {
   const pinInput = h("input", { id: "passkey-enable-pin", type: "password", inputmode: "numeric", pattern: "[0-9]{6}", maxlength: "6", autocomplete: "current-password" });
   const msg = h("p", { class: "muted", role: "status" });
-  const go = h("button", { class: "btn btn-primary", type: "button" }, "Bật");
-  const cont = h("button", { class: "btn btn-primary", type: "button", hidden: true }, "Tiếp tục với Face ID");
+  const go = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Bật");
+  const cont = h("button", { class: "nut", "data-cap": "phu", type: "button", hidden: true }, "Tiếp tục với Face ID");
   let creation: Api.PasskeyCreationOptionsResponse["publicKey"] | null = null;
   go.addEventListener("click", async () => {
     msg.textContent = "";

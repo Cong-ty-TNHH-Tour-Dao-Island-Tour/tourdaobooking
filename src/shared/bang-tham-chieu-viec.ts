@@ -3950,7 +3950,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     duongLenh: ["/api/account/mfa/remove"],
     maNhatKy: ["mfa_removed"],
     noiDat: [
-      { tep: "web/account.ts", chu: "⟪{ nhanO: nhanMaHienCo, duPhong: true, nhanNut, nutCls: \"btn btn-danger\", ghiChu: kin⟫" },
+      { tep: "web/account.ts", chu: "⟪{ nhanO: nhanMaHienCo, duPhong: true, nhanNut, nutCap: \"nguy-hiem\", ghiChu: kind ===⟫" },
     ],
     trangThai: "ten-hien-tai",
     nguonTen: "rà soát 2026-11-04: tên đúng",
@@ -6473,7 +6473,7 @@ export const BO_QUA: readonly MucBoQua[] = [
   { tep: "web/phieu-xoa.ts", chu: "⟪p.tenHoSo⟫ / ⟪nhanHan(p)⟫ / Gửi lúc ‹…› / ⟪p.lyDoKhong⟫", lyDo: "thẻ mở chi tiết phiếu xoá (chỉ mở, không ghi)" },
   { tep: "web/xac-minh-hang-cho.ts", chu: "Đang chờ", lyDo: "nút chuyển thẻ Đang chờ ở Hàng chờ xác minh" },
   { tep: "web/xac-minh-hang-cho.ts", chu: "Đã xử lý", lyDo: "nút chuyển thẻ Đã xử lý" },
-  { tep: "web/xac-minh-hang-cho.ts", chu: "⟪nhanLoaiPhieu(p.loai)⟫ / ⟪p.tenHoSo⟫ / Chuyển Toàn quyền / Gửi lúc ‹…› / ⟪p.lyDoKhong⟫", lyDo: "thẻ mở chi tiết phiếu xác minh (chỉ mở)" },
+  { tep: "web/xac-minh-hang-cho.ts", chu: "⟪nhanLoaiPhieu(p.loai)⟫ / ⟪p.tenHoSo⟫ / [biểu tượng alertCircle] / Chuyển Toàn quyền / Gửi lúc ‹…› / ⟪p.lyDoKhong⟫", lyDo: "thẻ mở chi tiết phiếu xác minh (chỉ mở)" },
   { tep: "public/parties.html", chu: "Tìm", lyDo: "nút Tìm ở bộ lọc Danh bạ, chỉ đọc" },
   { tep: "public/giao-dien.html", chu: "Về mặc định toàn bộ", lyDo: "nút «Về mặc định toàn bộ» của Giao diện chỉ đưa bản ĐANG CHỈNH trên máy này về mặc định, không ghi gì (ghi là nút «Áp dụng cho mọi người»); mang dáng nguy hiểm theo khuôn Thiết lập đợt D3 nên máy quét coi là nút ghi" },
   { tep: "web/giao-dien.ts", chu: "Lưu", lyDo: "nút «Lưu» mẫu trong khung xem trước Giao diện, không có tác dụng (chỉ để xem màu)" },

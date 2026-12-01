@@ -317,7 +317,7 @@ export function createServiceCard(o: CardOptions): ServiceCard {
     });
     let lockedNote: HTMLElement | null = null;
     if (locked) {
-      const repick = h("button", { type: "button", class: "btn" }, "Chọn lại từ danh mục");
+      const repick = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Chọn lại từ danh mục");
       repick.addEventListener("click", () => o.onRepick());
       lockedNote = h("div", { class: "svc-locked" }, h("p", { class: "muted" }, d.repick ? "Dịch vụ này không còn trong danh mục và dòng đã lưu thiếu giá danh mục nên chưa lưu được. Chọn lại từ danh mục, hoặc xoá thẻ này." : "Dịch vụ này không còn trong danh mục nên không đổi được số khách. Vẫn sửa được đơn giá và thông tin chuyến."), repick);
     }
@@ -433,7 +433,7 @@ export function createServiceCard(o: CardOptions): ServiceCard {
       const price = moneyInput({ value: l.unitPrice, label: `Đơn giá dòng ${i + 1}`, onChange: (n) => commit(setManualLine(man(), i, { unitPrice: n })) });
       price.classList.add("price-field");
       const total = h("output", { class: "line-total" });
-      const rm = h("button", { type: "button", class: "btn btn-link danger" }, "Xoá dòng");
+      const rm = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem" }, "Xoá dòng");
       rm.addEventListener("click", () => commit(removeManualLine(man(), i)));
       manualRefs.push({ desc, detail, qty, price, total });
       return h(
@@ -444,7 +444,7 @@ export function createServiceCard(o: CardOptions): ServiceCard {
         h("div", { class: "mline-nums" }, qty.root, h("span", { class: "line-unit" }, "×"), price, h("span", { class: "line-unit" }, "₫ ="), total, rm),
       );
     });
-    const add = h("button", { type: "button", class: "btn btn-block" }, "+ Thêm dòng");
+    const add = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-rong": "day" }, "+ Thêm dòng");
     add.addEventListener("click", () => commit(addManualLine(man())));
     addLineBtn = add;
     return h(

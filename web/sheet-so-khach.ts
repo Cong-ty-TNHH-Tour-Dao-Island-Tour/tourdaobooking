@@ -52,8 +52,8 @@ export function openSheetSoKhach(o: SheetSoKhachOptions, opener: HTMLElement): v
 
   let chon: MaLyDoSuaSoKhach | null = null;
   let dangBan = false;
-  const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "luu-so-khach", disabled: true }, "Lưu số khách");
-  const huy = h("button", { type: "button", class: "btn" }, "Huỷ");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "luu-so-khach", disabled: true }, "Lưu số khách");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
   const bannerEl = h("div", { class: "banner", role: "alert", hidden: true });
   // ADR-0114 D3 — BÁO SỚM: số ô đang gõ đưa đơn từ ≥ 1 người đi kèm xuống 0 thì hiện đúng câu của luật dùng chung và khoá nút Lưu. Máy chủ mới là nơi quyết (409 thieu_nguoi_lon, hiện ở dải bên dưới).
   const thieuNguoiLon = h("p", { class: "field-error", role: "alert", "data-canh-bao": "thieu-nguoi-lon", hidden: true }, icon("alert", 16), CAU_THIEU_NGUOI_LON);

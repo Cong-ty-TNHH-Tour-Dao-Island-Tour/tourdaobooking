@@ -67,7 +67,7 @@ function openSheet(o: { id: string; title: string | Child[]; subtitle?: string; 
   if (document.querySelector(".sheet-root")) return null; // bấm đúp không mở hai bảng
   let busy = false;
   let closed = false;
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
   const scrim = h("div", { class: "sheet-scrim" });
   const dialog = h(
     "div",
@@ -170,8 +170,8 @@ function openEditSheet(a: Api.MyAssignmentDto, opener: HTMLElement, done: (r: Sh
     return b;
   });
   const errorBox = h("div", { class: "alert", role: "alert", hidden: true });
-  const closeBtn = h("button", { type: "button", class: "btn" }, "Đóng");
-  const saveBtn = h("button", { type: "button", class: "btn btn-accent" }, "Xác nhận");
+  const closeBtn = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Đóng");
+  const saveBtn = h("button", { type: "button", class: "nut", "data-tong": "san-ho" }, "Xác nhận");
 
   const sheet = openSheet({
     id: "hdv-edit",
@@ -238,8 +238,8 @@ function openEditSheet(a: Api.MyAssignmentDto, opener: HTMLElement, done: (r: Sh
 function openCancelSheet(a: Api.MyAssignmentDto, departDate: string | null, opener: HTMLElement, done: (r: SheetOutcome) => void, onClosed: () => void): void {
   let chosen: string | null = null;
   const errorBox = h("div", { class: "alert", role: "alert", hidden: true });
-  const keepBtn = h("button", { type: "button", class: "btn" }, "Không huỷ");
-  const confirmBtn = h("button", { type: "button", class: "btn btn-primary", disabled: true }, "Huỷ đơn");
+  const keepBtn = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Không huỷ");
+  const confirmBtn = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", disabled: true }, "Huỷ đơn");
   // Ô chữ của lý do "Khác" (ADR-0030 điều 2 "Sửa đổi sau khi duyệt") — chỉ hiện khi đã chọn "Khác"; máy chủ (không phải ở đây) chặn số điện thoại.
   const otherInput = h("input", {
     type: "text",

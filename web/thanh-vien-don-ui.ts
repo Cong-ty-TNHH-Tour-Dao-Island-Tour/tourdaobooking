@@ -55,8 +55,8 @@ export function nutTraLai(c: BoiCanhXacNhan): HTMLButtonElement {
     const o = h("select", { class: "o", id: "tra-lai-ly-do", "aria-label": "Lý do trả lại" },
       h("option", { value: "" }, "Chọn lý do"), ...MA_LY_DO_TRA_LAI.map((m) => h("option", { value: m }, NHAN_LY_DO_TRA_LAI[m]))) as HTMLSelectElement;
     const loi = h("p", { class: "o-loi", hidden: true }, "Hãy chọn một lý do.");
-    const thoi = h("button", { type: "button", class: "btn" }, "Thôi") as HTMLButtonElement;
-    const tra = h("button", { type: "button", class: "btn btn-danger", "data-action": "tra-lai-gui" }, "Trả lại") as HTMLButtonElement;
+    const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi") as HTMLButtonElement;
+    const tra = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", "data-action": "tra-lai-gui" }, "Trả lại") as HTMLButtonElement;
     const bang = moBangTruot({
       title: "Trả lại cho thành viên",
       body: [h("p", null, "Đơn về lại thành viên để sửa; bạn thôi thấy đơn tới khi thành viên gửi lại."), h("label", { class: "dk-o" }, h("span", { class: "nhan" }, "Lý do"), o), loi],

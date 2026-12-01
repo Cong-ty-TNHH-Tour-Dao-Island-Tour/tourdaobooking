@@ -42,9 +42,9 @@ export function openHandlerSheet(o: HandlerSheetOptions, opener: HTMLElement): v
 
   const bannerEl = h("div", { class: "banner", role: "alert", hidden: true });
   const listSlot = h("div", { class: "pick-slot" });
-  const thuocLuu = { type: "button", class: "btn btn-primary btn-block", disabled: true } as const;
+  const thuocLuu = { type: "button", class: "nut", "data-cap": "chinh", "data-rong": "day", disabled: true } as const;
   const saveBtn = bh ? h("button", thuocLuu, "Lưu người phụ trách") : h("button", thuocLuu, "Lưu Hướng dẫn viên"); // hai nút MỘT tên mỗi cái: bảng tham chiếu khai từng tên (ADR-0167)
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
   const scrim = h("div", { class: "sheet-scrim" });
   const dialog = h(
     "div",
@@ -124,7 +124,7 @@ export function openHandlerSheet(o: HandlerSheetOptions, opener: HTMLElement): v
   function showLoadError(): void {
     chosen = null;
     saveBtn.disabled = true;
-    const retry = h("button", { type: "button", class: "btn" }, "Thử lại");
+    const retry = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thử lại");
     retry.addEventListener("click", () => void loadList());
     replaceChildren(
       listSlot,

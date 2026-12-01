@@ -45,14 +45,14 @@ const coLuat = (chon: string, mau: RegExp): boolean => {
   return [...sauMoc.matchAll(re)].some((m) => mau.test(m[1]!));
 };
 
-test("năm luật z-index dùng token lớp xếp; sau dấu mốc PWA còn đúng 15 số cứng", () => {
+test("năm luật z-index dùng token lớp xếp; sau dấu mốc PWA còn đúng 14 số cứng", () => {
   assert.ok(dauMoc > 0);
   assert.ok(coLuat("#topbar", /z-index:\s*var\(--z-dinh\)/), "#topbar");
   assert.ok(coLuat("#tabbar", /z-index:\s*var\(--z-tab\)/), "#tabbar");
   assert.ok(coLuat(".sheet-root", /z-index:\s*var\(--z-truot\)/), ".sheet-root");
   assert.ok(coLuat(".toast-vung", /z-index:\s*var\(--z-tren-cung\)/), ".toast-vung");
   assert.ok(coLuat(".maint-screen", /z-index:\s*var\(--z-tren-cung\)/), ".maint-screen");
-  assert.equal((sauMoc.match(/z-index:\s*\d+/g) ?? []).length, 15);
+  assert.equal((sauMoc.match(/z-index:\s*\d+/g) ?? []).length, 14); // G4 1/12/2026: gỡ luật thanh tiến trình Hỗ trợ đời cũ (.fb-step-dot) — 15 → 14
 });
 
 test("ô chọn và công tắc dùng token màu mới", () => {

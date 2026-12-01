@@ -77,11 +77,11 @@ function khoiHoSo(d: Du): (HTMLElement | null)[] {
 }
 /** Nút "Rút đồng ý" + bước xác nhận trong trang cho MỘT phiên bản (vòng sửa 1, ruling I-2: rút được cả phiên bản cũ còn đang đồng ý). */
 function rutDongY(phienBan: number, gui: () => void): HTMLElement[] {
-  const nutRut = h("button", { class: "btn", type: "button" }, "Rút đồng ý");
+  const nutRut = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Rút đồng ý");
   const xacNhan = h("div", { class: "hs-xac-nhan", hidden: true },
     h("p", null, `Rút đồng ý phiên bản ${phienBan} sẽ rút luôn các phiếu đang chờ xác minh đã gửi theo phiên bản này. Bạn chắc chứ?`),
-    h("button", { class: "btn btn-danger", type: "button", onclick: gui }, "Rút đồng ý"),
-    h("button", { class: "btn", type: "button", onclick: () => { xacNhan.hidden = true; nutRut.hidden = false; } }, "Thôi"));
+    h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: gui }, "Rút đồng ý"),
+    h("button", { class: "nut", "data-cap": "phu", type: "button", onclick: () => { xacNhan.hidden = true; nutRut.hidden = false; } }, "Thôi"));
   nutRut.addEventListener("click", () => { nutRut.hidden = true; xacNhan.hidden = false; });
   return [nutRut, xacNhan];
 }
@@ -106,7 +106,7 @@ function khoiChinhSach(d: Du, baoLoi: (m: string | null) => void): (HTMLElement 
     return [vanBan, h("p", null, `Bạn đã đồng ý chính sách riêng tư phiên bản ${cs.phienBan}.`), ...rutDongY(cs.phienBan, () => void gui(cs.id, "RUT")), ...banCu];
   }
   const o = h("input", { type: "checkbox", id: "hs-dong-y" }) as HTMLInputElement;
-  const nut = h("button", { class: "btn btn-primary", type: "button", disabled: true, onclick: () => void gui(cs.id, "DONG_Y") }, "Đồng ý") as HTMLButtonElement;
+  const nut = h("button", { class: "nut", "data-cap": "phu", type: "button", disabled: true, onclick: () => void gui(cs.id, "DONG_Y") }, "Đồng ý") as HTMLButtonElement;
   o.addEventListener("change", () => { nut.disabled = !o.checked; });
   return [vanBan, h("label", { class: "hs-check", for: "hs-dong-y" }, o, h("span", null, `Tôi đã đọc và đồng ý chính sách riêng tư phiên bản ${cs.phienBan}.`)), nut, ...banCu];
 }
@@ -139,7 +139,7 @@ function formKhai(d: Du, baoLoi: (m: string | null) => void): HTMLElement {
   const rong = (v: string) => (v.trim() === "" ? null : v.trim());
   const form = h("form", { id: "hs-form", autocomplete: "off" },
     h("h3", { id: "hs-khai-tieu-de" }, "Khai thông tin để xác minh"), h("label", null, "Bạn muốn khai", loai), oNgay, oDiaChi, oGiay,
-    h("button", { class: "btn btn-primary", type: "submit" }, "Gửi xác minh")) as HTMLFormElement;
+    h("button", { class: "nut", "data-cap": "chinh", type: "submit" }, "Gửi xác minh")) as HTMLFormElement;
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const body: Record<string, unknown> = { chinhSachId: d.chinhSach!.id, loai: loai.value };
@@ -165,9 +165,9 @@ function khoiPhieu(d: Du, baoLoi: (m: string | null) => void): HTMLElement[] {
         h("strong", null, nhanLoaiPhieu(p.loai)), h("span", null, noiDung), h("span", { class: "muted" }, nhanTrangThaiPhieu(p.trangThai)),
         h("span", { class: "muted" }, `Gửi lúc ${vnDateTimeText(p.guiLuc)}`));
       if (p.trangThai === "CHO_XAC_MINH") {
-        const nut = h("button", { class: "btn", type: "button" }, "Rút phiếu");
+        const nut = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Rút phiếu");
         const xacNhan = h("span", { class: "hs-xac-nhan", hidden: true },
-          h("button", { class: "btn btn-danger", type: "button", onclick: async () => {
+          h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: async () => {
             try {
               await api<Api.PhieuTuKhaiRutResponse>(`/api/parties/cua-toi/phieu/${p.id}/rut`, { method: "POST" });
               tai("da-luu");
@@ -175,7 +175,7 @@ function khoiPhieu(d: Du, baoLoi: (m: string | null) => void): HTMLElement[] {
               baoLoi(cauLoi(e));
             }
           } }, "Rút phiếu này"),
-          h("button", { class: "btn", type: "button", onclick: () => { xacNhan.hidden = true; nut.hidden = false; } }, "Thôi"));
+          h("button", { class: "nut", "data-cap": "phu", type: "button", onclick: () => { xacNhan.hidden = true; nut.hidden = false; } }, "Thôi"));
         nut.addEventListener("click", () => { nut.hidden = true; xacNhan.hidden = false; });
         dongP.append(nut, xacNhan);
       }
@@ -209,7 +209,7 @@ function khoiDangChinhSach(d: Du, baoLoi: (m: string | null) => void): HTMLEleme
     h("p", { class: "muted" }, "Chỉ tích khi toàn văn đã nêu việc thu thông tin của tổ chức (tên, mã số thuế, giấy phép kinh doanh…). Chưa tích thì đối tác là tổ chức chưa đăng ký được."),
     h("label", { class: "hs-check", for: "hs-cs-co-tep-khac" }, oTepKhac, h("span", null, "Bản này nêu việc thu tệp khác")),
     h("p", { class: "muted" }, "Chỉ tích khi toàn văn đã nêu việc người đăng ký tự gửi thêm giấy tờ khác, dùng vào việc gì và giữ bao lâu. Chưa tích thì phiếu đăng ký không có ô «Tệp khác»."),
-    h("button", { class: "btn btn-primary", type: "submit" }, "Đăng phiên bản mới")) as HTMLFormElement;
+    h("button", { class: "nut", "data-cap": "phu", type: "submit" }, "Đăng phiên bản mới")) as HTMLFormElement;
   /** Ô số ngày: trống = chưa có số (null); có chữ thì phải là số nguyên dương. */
   const soNgay = (o: HTMLInputElement): number | null | "loi" => {
     const t = o.value.trim();
@@ -219,7 +219,7 @@ function khoiDangChinhSach(d: Du, baoLoi: (m: string | null) => void): HTMLEleme
   // Vòng sửa 2, I-1: đăng là cửa MỘT CHIỀU (bảng chỉ-thêm, hiệu lực ngay) — bấm "Đăng phiên bản mới" chỉ mở bước xác nhận trong trang; lệnh ghi ở nút "Xác nhận đăng".
   const xacNhan = h("div", { class: "hs-xac-nhan", id: "hs-dang-cs-xac-nhan", hidden: true },
     h("p", null, "Đăng là có hiệu lực ngay và không gỡ được: chính sách lưu vĩnh viễn, mọi người phải đồng ý lại và có thể bắt đầu gửi ngày sinh, địa chỉ, số giấy tờ. Chỉ đăng khi chữ đã được luật sư duyệt và đã có cách xoá dữ liệu theo yêu cầu."),
-    h("button", { class: "btn btn-danger", type: "button", onclick: async () => {
+    h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: async () => {
       try {
         const hanXoa = soNgay(oHanXoa);
         const hanPhien = soNgay(oHanPhien);
@@ -240,7 +240,7 @@ function khoiDangChinhSach(d: Du, baoLoi: (m: string | null) => void): HTMLEleme
         baoLoi(cauLoi(e));
       }
     } }, "Xác nhận đăng"),
-    h("button", { class: "btn", type: "button", onclick: () => { xacNhan.hidden = true; } }, "Huỷ"));
+    h("button", { class: "nut", "data-cap": "loi", type: "button", onclick: () => { xacNhan.hidden = true; } }, "Huỷ"));
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     xacNhan.hidden = false;
@@ -259,10 +259,10 @@ function khoiXoa(d: Du, staff: Staff, baoLoi: (m: string | null) => void): HTMLE
     h("p", { class: "muted", id: "hs-xoa-han" }, dongHan),
   ];
   if (d.coTheGuiXoa) {
-    const nut = h("button", { class: "btn btn-danger", type: "button", id: "hs-xoa-gui" }, "Gửi yêu cầu xoá");
+    const nut = h("button", { class: "nut", "data-cap": "nguy-hiem", type: "button", id: "hs-xoa-gui" }, "Gửi yêu cầu xoá");
     const xacNhan = h("div", { class: "hs-xac-nhan", id: "hs-xoa-xac-nhan", hidden: true },
       h("p", null, "Gửi yêu cầu? Sau khi được thực hiện, việc xoá không hoàn tác được. Thông tin đang chờ xác minh của bạn sẽ được rút."),
-      h("button", { class: "btn btn-danger", type: "button", id: "hs-xoa-xac-nhan-gui", onclick: async () => {
+      h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", id: "hs-xoa-xac-nhan-gui", onclick: async () => {
         try {
           await api<Api.PhieuXoaTaoResponse>("/api/parties/cua-toi/phieu-xoa", { method: "POST", body: { xacNhan: true } });
           tai("da-xoa");
@@ -270,7 +270,7 @@ function khoiXoa(d: Du, staff: Staff, baoLoi: (m: string | null) => void): HTMLE
           baoLoi(cauLoi(e));
         }
       } }, "Gửi yêu cầu"),
-      h("button", { class: "btn", type: "button", onclick: () => { xacNhan.hidden = true; nut.hidden = false; } }, "Thôi"));
+      h("button", { class: "nut", "data-cap": "phu", type: "button", onclick: () => { xacNhan.hidden = true; nut.hidden = false; } }, "Thôi"));
     nut.addEventListener("click", () => { nut.hidden = true; xacNhan.hidden = false; });
     ra.push(nut, xacNhan);
   } else if (d.lyDoKhongGuiXoa) ra.push(h("p", { class: "muted", id: "hs-xoa-ly-do" }, d.lyDoKhongGuiXoa));
@@ -292,9 +292,9 @@ function khoiXoa(d: Du, staff: Staff, baoLoi: (m: string | null) => void): HTMLE
         h("p", { class: "muted" }, CAU_CAN_CU_GIU_LAI)));
     }
     if (p.trangThai === "CHO_XU_LY") {
-      const nutRut = h("button", { class: "btn", type: "button" }, "Rút yêu cầu");
+      const nutRut = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Rút yêu cầu");
       const xacNhanRut = h("span", { class: "hs-xac-nhan", hidden: true },
-        h("button", { class: "btn btn-danger", type: "button", onclick: async () => {
+        h("button", { class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", type: "button", onclick: async () => {
           try {
             await api<Api.PhieuXoaRutResponse>(`/api/parties/cua-toi/phieu-xoa/${p.id}/rut`, { method: "POST" });
             tai("da-rut-xoa");
@@ -302,7 +302,7 @@ function khoiXoa(d: Du, staff: Staff, baoLoi: (m: string | null) => void): HTMLE
             baoLoi(cauLoi(e));
           }
         } }, "Rút yêu cầu này"),
-        h("button", { class: "btn", type: "button", onclick: () => { xacNhanRut.hidden = true; nutRut.hidden = false; } }, "Thôi"));
+        h("button", { class: "nut", "data-cap": "phu", type: "button", onclick: () => { xacNhanRut.hidden = true; nutRut.hidden = false; } }, "Thôi"));
       nutRut.addEventListener("click", () => { nutRut.hidden = true; xacNhanRut.hidden = false; });
       dong2.append(nutRut, xacNhanRut);
     }
