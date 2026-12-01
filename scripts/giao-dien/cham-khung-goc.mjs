@@ -32,7 +32,7 @@ export const tranDam = (tran, khuon) => tran.tiLeDam[khuon] ?? Math.max(...Objec
  * - lech: số khối cấp ngoài cùng không kín vùng nội dung (sai số 1 điểm);
  * - tho: số phần tử thò ra ngoài khối chứa nó theo bề ngang;
  * - vo: các kiểu vỏ khối khác nhau (đệm, bo góc, bóng); khối bảng không đệm ghi «bang»;
- * - nhip: các khoảng cách dọc giữa những phần tử con đang hiện của vùng nội dung;
+ * - nhip: các khoảng cách dọc giữa những phần tử con đang hiện của vùng nội dung (main là vùng tự do thì không đo — bản vẽ riêng);
  * - coDinh: số phần tử `position: fixed` đang hiện trong vùng nội dung;
  * - loiNut: các câu mô tả nút chính đứng sai chỗ của khuôn;
  * - soTrangThai: số khối trạng thái cả trang (`.trang-thai` con trực tiếp của main) đang hiện; tuDoChinh: main là vùng tự do (Trang chủ, Đăng nhập).
@@ -53,7 +53,8 @@ export const DO_TRONG_TRANG = String.raw`(() => {
   const vo = [...new Set(khoi.filter(coNen).map((k) => { const s = getComputedStyle(k); return [s.paddingTop, s.paddingLeft, s.borderTopLeftRadius, s.boxShadow === "none" ? "khong-bong" : "bong"].join("/"); }).map((x) => x.replace(/^0px\/0px/, "bang")))];
   // Thanh dính đáy chỉ tính khoảng cách khi nó đang nằm ở chỗ tự nhiên (trang ngắn hơn màn); lúc đang dính thì nó đè lên nội dung, không có khoảng cách để đo.
   const choTuNhien = (e) => { const s = getComputedStyle(e); if (s.position !== "sticky") return true; const d = parseFloat(s.bottom); return Number.isNaN(d) || e.getBoundingClientRect().bottom < innerHeight - d - 1; };
-  const con = [...main.children].flatMap((e) => getComputedStyle(e).display === "contents" ? [...e.children] : [e]).filter((e) => hien(e) && !/^(fixed|absolute)$/.test(getComputedStyle(e).position) && choTuNhien(e));
+  const tuDoChinh = main.classList.contains("vung-tu-do");
+  const con = tuDoChinh ? [] : [...main.children].flatMap((e) => getComputedStyle(e).display === "contents" ? [...e.children] : [e]).filter((e) => hien(e) && !/^(fixed|absolute)$/.test(getComputedStyle(e).position) && choTuNhien(e));
   const thuTu = con.map((e) => [e, Number(getComputedStyle(e).order) || 0]).sort((a, b) => a[1] - b[1] || a[0].getBoundingClientRect().top - b[0].getBoundingClientRect().top).map((x) => x[0]);
   const nhip = new Set(); for (let i = 1; i < thuTu.length; i++) { const d = Math.round(thuTu[i].getBoundingClientRect().top - thuTu[i - 1].getBoundingClientRect().bottom); if (d >= 0) nhip.add(d); }
   const coDinh = [...main.querySelectorAll("*")].filter((e) => getComputedStyle(e).position === "fixed" && hien(e)).length;
@@ -101,7 +102,7 @@ export const DO_TRONG_TRANG = String.raw`(() => {
   for (const e of main.querySelectorAll("*")) { if (!hien(e) || tuDo(e)) continue; const t = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""); if (!/\d[\d.,]*\s?(₫|đ)(?![\p{L}])/u.test(t)) continue; const c = getComputedStyle(e).color; if (!mauTien.has(c)) { tienLech++; if (vdTien.length < 3) vdTien.push(t.trim().slice(0, 16) + " " + c); } }
   const coMo = (bs) => bs !== "none" && bs.split(/,(?![^(]*\))/).some((p) => !/inset/.test(p) && (p.replace(/rgba?\([^)]*\)/g, "").match(/-?[\d.]+px/g) || []).map(parseFloat)[2] > 0);
   const bongKhoi = [...main.querySelectorAll("*")].filter((e) => hien(e) && !tuDo(e) && !/^(sticky|fixed)$/.test(getComputedStyle(e).position) && !e.closest('.thanh-day, .thanh-nut[data-kieu="trang"], [role=dialog], [role=menu]') && coMo(getComputedStyle(e).boxShadow)).length;
-  return { khuon, tiLeDam: tongChu ? Math.round((chuDam / tongChu) * 100) / 100 : 0, nutDac, tienLech, vdTien, bongKhoi, noiDung: Math.round(rongTrang), tranNgang: document.documentElement.scrollWidth > innerWidth + 1, bop, vd, lech, tho, vdTho, vo, nhip: [...nhip].sort((a, b) => a - b), soKhoi: khoi.length, coDinh, loiNut, soTrangThai: [...main.children].filter((e) => e.classList.contains("trang-thai") && hien(e)).length, tuDoChinh: main.classList.contains("vung-tu-do") };
+  return { khuon, tiLeDam: tongChu ? Math.round((chuDam / tongChu) * 100) / 100 : 0, nutDac, tienLech, vdTien, bongKhoi, noiDung: Math.round(rongTrang), tranNgang: document.documentElement.scrollWidth > innerWidth + 1, bop, vd, lech, tho, vdTho, vo, nhip: [...nhip].sort((a, b) => a - b), soKhoi: khoi.length, coDinh, loiNut, soTrangThai: [...main.children].filter((e) => e.classList.contains("trang-thai") && hien(e)).length, tuDoChinh };
 })()`;
 
 /** Chấm một ô đo: trả các câu lỗi (mảng rỗng = đạt). `khuonKhai` là khuôn khai ở tệp HTML của trang. */

@@ -40,6 +40,8 @@ test("không bao giờ ghi là đạt khi không đo được, khi máy thử ch
   assert.match(chamO({ ...sach, khuon: "chi-tiet", soKhoi: 0, soTrangThai: 1 }, "chi-tiet").join(" | "), /không thấy khối nào của khung/, "khuôn khác vẫn cần khối");
   // main là vùng tự do (Trang chủ, Đăng nhập — sổ ngoại lệ): không đòi khối; mọi phép đo trong main đã bỏ qua vùng tự do.
   assert.deepEqual(chamO({ ...sach, khuon: "tong-quan", soKhoi: 0, tuDoChinh: true, vo: [], tiLeDam: 0 }, "tong-quan"), []);
+  // …kể cả khoảng cách giữa các phần của bản vẽ riêng (Đăng nhập: chân trang dồn xuống đáy màn — khoảng cách tuỳ chiều cao màn).
+  assert.match(DO_TRONG_TRANG, /tuDoChinh \? \[\] :/, "đoạn đo không lấy khoảng cách giữa con của main khi main là vùng tự do");
   assert.match(chamO({ ...sach, tiLeDam: undefined }, "chi-tiet").join(" | "), /không đo được bốn phép đo ngôn ngữ thị giác/);
 });
 

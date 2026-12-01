@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
+    // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.58 = sau 3.57 đã ở bản chính.
+    version: "3.58",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Trang báo không có trang, mất mạng, không có quyền: bỏ khung viền xanh sát mép, chữ và nút xếp gọn giữa trang." },
+    ],
+  },
+  {
     // Trang riêng «Cài đặt lập đơn» (đặc tả 2026-11-26 menu Thiết lập nhiều tầng, câu 3; chủ duyệt «Duyệt cả ba»). Nhánh claude/cai-dat-lap-don. Không migration, không đổi quyền.
     // Số 3.57 = sau 3.56 (đợt E khung gốc, đã gộp vào main trên máy); nhánh khác nhập trước thì bước A.0 đặt lại số và ngày.
     version: "3.57",
