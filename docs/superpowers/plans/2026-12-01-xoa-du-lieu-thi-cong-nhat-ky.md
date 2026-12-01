@@ -18,7 +18,7 @@
 | 6 | Lọc ở vận chuyển, vé, ảnh bàn giao | **xong** `c05c3919c`, `4a7ef426f`, `7e650ee4a` (vòng sửa: xếp chặng của đơn đã xoá trả 410, vé về kho, số chuyến), soát duyệt; `CHUA_LOC_DON` rỗng |
 | 7 | Giao diện «Xoá», «Thùng rác», «Khôi phục» | **xong** `c792301e5`, `bd365bca0`, `bb28385b1`, `4fdc89a38` (vòng sửa: biểu mẫu sửa của đơn đã xoá, Phần đối tác chỉ đọc), soát duyệt; Chrome 7/7 |
 | 5b | Thi hành lời chủ C7, C8 | **xong** `3750dc0a2`, `a25919425`, `48a9c7b06`, `8146bed14` (vòng sửa: «Thay lần thu» không làm tăng tiền thu), soát duyệt; `CHUA_NHAY` rỗng |
-| 8 | Hàng rào, bất biến, tài liệu, kiểm toàn bộ | thi công `ca1bc9358` (ba luật `R-ORD-XOA-1..3`, điểm nhỏ đã hoãn), lần lưu tài liệu + sổ hàng rào, lần lưu số đo; chờ người kiểm độc lập và người đánh giá giao diện |
+| 8 | Hàng rào, bất biến, tài liệu, kiểm toàn bộ | thi công `ca1bc9358` (ba luật `R-ORD-XOA-1..3`, điểm nhỏ đã hoãn), `8952c6d31` (sổ hàng rào, tài liệu, e2e `thung-rac`), `85e5e62c4` (trọng số giờ), `27843af81` (trần gói 120.148 — chủ duyệt C5), lần lưu số đo; npm test chỉ đỏ trần gói (trước khi nâng), e2e 102/102, Chrome xanh trừ đỏ có từ trước (mục «Số đo»); chờ người kiểm độc lập và người đánh giá giao diện |
 
 ## Lời chủ dự án
 
@@ -54,6 +54,12 @@
 - e2e chạy được không cần `.dev.vars` (thử `pwa`: 4/4 xanh, 190 giây).
 - Trần gói sau Task 1: `web/orders.ts` 119.968 byte / `TRAN_ORDERS` 119.868 (+100).
 - Task 4 — bài quét đường đọc (1/12, Mac, tải 3,7–4,2): hai tệp `src/thung-rac-quet-duong-doc-{1,2}.test.ts` 4,6 / 4,6 giây (238 route × 12 ghế × 4 lượt, mỗi phần tự gieo); bài canh `src/thung-rac-luu-sau-khi-xoa.test.ts` 0,31 giây. Đo cùng lúc `src/tai-xe-cong.test.ts` 1,44 giây ↔ 5,9 giây GitHub (tỉ lệ 4,1; tệp nhỏ `cong-no-dai-ly` cho tỉ lệ 6,15 ⇒ trần ~28 giây mỗi tệp) ⇒ ghi `scripts/thoi-gian-test.json` 19 / 19 / 1,5 giây. `bangChia` sau khi thêm: mỗi phần npm test ~664 giây tệp (trước 657,7), ~3 tệp song song ⇒ ~221 giây; tệp dài nhất vẫn `muc-hien-mo-duoc-1` 150 giây. Dưới 6 phút, không đổi `SO_PHAN` (= 2). Vòng sửa 1 (thêm đơn X7, hai biến thể `?ngay=` cho vé): đo lúc máy tải ~18–21, hai tệp quét 16,8 / 23,1 giây, cùng lúc `tai-xe-cong` 4,6 / 6,8 giây (tỉ lệ quét ÷ tai-xe-cong 3,4–3,7) ⇒ ~22 giây GitHub mỗi tệp, ghi 22 / 22; `bangChia` ~665 giây tệp mỗi phần ⇒ ~222 giây.
+- **Task 8 — kiểm toàn bộ (1/12, Mac 10 lõi, mã máy chủ của lần lưu `85e5e62c4`):**
+  - `npm test` một lần (22:33–22:42, 540 giây; tải 1,8 lúc bắt đầu, đỉnh ~16): 10.950 bài, 10.945 xanh, 4 todo, **1 đỏ đã biết** — trần gói trang Đơn hàng 120.148 / 119.868; bài đo giờ của hook 1/1. Không tệp nào quá giờ. Sau đó chủ duyệt con số (C5) ⇒ trần nâng lên 120.148 ở lần lưu riêng `27843af81`; `src/goi-trang-nhe.test.ts` 7/7.
+  - `npm run test:e2e` (22:42–22:56, 805 giây, 3 nhóm; tải 7,5 → 26): **102/102 xanh**, kể cả kịch bản mới `thung-rac` (6,7 giây); `audit-invariants --strict` cả ba nhóm thoát 0 (R-ORD-XOA-1..3, R-STF-XOA-1 đạt).
+  - `npm run typecheck`: 0 lỗi.
+  - Kịch bản Chrome (16 kịch bản, chạy lần lượt, sau `npm run build:web`; ảnh chỉ trên máy): xanh `thung-rac-smoke` 7/7, `vai-smoke`, `nhan-tai-xe-smoke`, `a2-smoke-form`, `huong-dan-smoke`, `hai-lop-email`, `bang-dieu-khien-tro-ly-smoke`, `phan-dinh-smoke`, `dieu-chinh-smoke` (khổ 390), `khoan-nop-smoke`. Đỏ **có từ trước** — chạy lại trên bản chính `f37b73644` (worktree tạm) cho ĐÚNG cùng bước đỏ: `a2-smoke-order`, `a2-smoke-sheet` (bộ chọn cũ trước khung gốc), `trang-chu-smoke` bản đợt F (bước D-1 thanh bên tài khoản chỉ Hướng dẫn viên có thêm «Quét vé»), `dot-a-smoke` (Nhật ký của Quản trị — đỏ sẵn ghi ở README đợt D1), `quyen-thieu-quan-tri-smoke` (hai bước đỏ sẵn ghi ở README đợt D1), `so-dai-ly-smoke` (14 bước, cùng danh sách). `web/bang-dieu-khien-truong.ts`, `web/so-cong-no.ts` không có dòng kịch bản riêng (chỉ đổi ô mã đơn / danh sách vai). `web/account.ts` chỉ đổi chú thích.
+  - Trọng số giờ đo lại khi máy rảnh (tải 1,6–2,3), chạy một mình: `muc-hien-mo-duoc-1…8` 91–114 giây Mac, bài quét Thùng rác 6,0 / 5,9 giây; đổi sang giây GitHub bằng đường thẳng khớp tám tệp có số GitHub (≈ 4,1 + 2,04 × Mac) ⇒ ghi 190–238 / 16 giây (`85e5e62c4`, số phía cao). `bangChia`: sáu phần, mỗi phần ~800 giây tệp, tệp dài nhất ~238 giây ⇒ ước ~4–4,5 phút mỗi phần trên GitHub (dưới 6 phút, C1); số thật chỉ có sau lượt GitHub đầu.
 
 ## Mang sang task sau
 
