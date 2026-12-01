@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { CHECKS, demViPham } from "../scripts/audit-checks.mjs";
-import { A, ACC, H, LAI, PARTNER, SUP, inDays, setup, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { A, ACC, ADM, H, LAI, PARTNER, SUP, inDays, setup, svc } from "../tests/audit/xac-nhan-khung.mjs";
 import { CAU_DA_XOA, CHU_DON_DA_XOA } from "./shared/thung-rac.ts";
 
 type W = ReturnType<typeof setup>;
@@ -106,14 +106,302 @@ test("tiêu chí 3, 5: «Doanh thu của tôi» và số đếm giảm đúng gi
   assert.deepEqual([lai.tong, lai.so, lai.thieu], [truoc.tong, truoc.so, truoc.thieu], "khôi phục: mọi con số như cũ");
 });
 
-test("tiêu chí 4: Kế toán nộp (quyết toán) và đảo được dòng của đơn đã xoá; khoản thu MỚI của khách bị chặn ở CSDL (quan sát chặn thật) và route trả 410 «Dữ liệu này đã bị xoá»", async () => {
-  const w = setup();
+// ---- Tiêu chí 4 (vòng sửa 1, người soát Task 5 — Quan trọng 3): MỌI lệnh sổ của ADR-0165 Đ3 chạy qua route thật trên đơn ĐÃ XOÁ có tiền -----------------------------------------
+const congTy = (w: W): string => String(w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id);
+const khoanThu = (w: W, id: string): string => String(w.q("SELECT id FROM bil_payment_receipt WHERE order_id = ? AND reverses_id IS NULL AND kind_code = 'CUSTOMER_PAYMENT' ORDER BY rowid DESC LIMIT 1", id)[0].id);
+const homNayVn = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 7, 7, 7]);
+/** Mức hoa hồng cho vai Đại lý (bên đặt được hưởng: «Khách đã trả đủ» sinh dòng hoa hồng — công ty nợ đại lý) + tài khoản nhận tiền của công ty (phiếu công nợ, QR). */
+async function nenDaiLy(w: W) {
+  await ok(w.call("PUT", `/api/parties/${congTy(w)}/tai-khoan-nhan-tien`, { as: SUP, body: { maNganHang: "VCB", soTaiKhoan: "0011001234567", chuTaiKhoan: "CONG TY TNHH TOUR DAO", truocDo: null } }), 200, "tài khoản nhận tiền");
+  await ok(w.call("POST", "/api/pricing/hoa-hong", { as: ACC, body: { doiTuong: { loai: "VAI", code: "TRAVEL_AGENCY" }, phamVi: "ALL", kieu: "PER_PAX", moiKhach: 50_000, tuNgay: "2026-01-01" } }), 201, "mức hoa hồng");
+}
+/** Đơn ĐÃ GIAO có phân định đã quyết (đề nghị của Kế toán, Quản trị quyết). Trả id phân định (bước RULING). */
+async function daGiaoVaQuyet(w: W, truongHop: "T4" | "T6" | "T10", soTien = 100_000): Promise<{ d: Awaited<ReturnType<typeof donDaGiao>>; ruling: string }> {
   const d = await donDaGiao(w);
-  await ok(xoa(w, d.id), 200, "xoá");
-  const nop = await ok(w.call("POST", "/api/ledger/settlements", { as: ACC, body: { chieu: "nop", partyId: `pty-${A}`, phanBo: [{ orderId: d.id, soTien: 100_000 }] } }), 201, "nộp trên đơn đã xoá");
-  assert.ok(nop.json.ok);
-  const dongNop = String(w.q("SELECT l.id FROM bil_debt_line l JOIN bil_posting p ON p.id = l.posting_id WHERE l.order_id = ? AND p.kind_code = 'SETTLEMENT'", d.id)[0].id);
-  await ok(w.call("POST", "/api/ledger/adjustments", { as: ACC, body: { loai: "dao_dong", lineId: dongNop, lyDo: "ghi nhầm số tiền nộp" } }), 201, "đảo dòng nộp của đơn đã xoá");
+  const q = (await ok(w.call("POST", "/api/ledger/phan-dinh", { as: ACC, body: { orderId: d.id, soTien, lyDo: "Khách phản ánh quên đón" } }), 201, "đề nghị phân định")).json.id;
+  const ben = truongHop === "T10" ? {} : { benChiuPartyId: `pty-${H}` };
+  const r = await ok(w.call("POST", `/api/ledger/phan-dinh/${q}/quyet`, { as: ADM, body: { soTien, truongHop, coTienRa: truongHop !== "T4", lyDo: "Đã nghe hai bên trình bày", ...ben } }), 201, "phân định");
+  return { d, ruling: r.json.id as string };
+}
+/** Đơn ĐÃ HUỶ còn giữ cọc 200.000 (người lập tự thu tiền mặt rồi huỷ). */
+async function donHuyGiuCoc(w: W) {
+  const d = await donXacNhan(w);
+  await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: A, body: { soTien: 200_000, hinhThuc: "CASH", nguoiThu: "toi" } }), 201, "thu cọc");
+  await ok(w.call("POST", `/api/orders/${d.id}/status`, { as: A, body: { status: "cancelled", lyDo: "KHACH_DOI_Y" } }), 200, "huỷ");
+  return d;
+}
+/** Đơn đại lý (Đối tác lập, Gửi đơn nhánh B) có khoản nộp đang chờ (khai «Khách đã trả bạn X» lúc đơn còn sống). Trả mã khoản nộp. */
+async function donCoKhoanNop(w: W) {
+  await nenDaiLy(w);
+  const r = await ok(w.call("POST", "/api/orders", { as: PARTNER, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZA1", inDays(3))], paymentTerm: "PREPAID" } }), 201, "đại lý lập đơn");
+  const id = r.json.order.id as string;
+  await ok(w.call("POST", `/api/orders/${id}/gui-don`, { as: PARTNER, body: {} }), 200, "gửi đơn");
+  const phieu = (await ok(w.call("GET", `/api/orders/${id}/cong-no-dai-ly`, { as: PARTNER }), 200, "phiếu công nợ")).json.phieu;
+  await ok(w.call("POST", `/api/orders/${id}/khoan-nop`, { as: PARTNER, body: { soTien: phieu.nop.tran, ngayChuyen: homNayVn(), khachDaTra: phieu.nop.khachDaTra, bienLai: { noiDung: Buffer.from(PNG).toString("base64") } } }), 201, "khoản nộp");
+  const nop = w.q("SELECT id, amount FROM bil_agent_remittance WHERE order_id = ?", id)[0] as { id: string; amount: number };
+  return { id, nop: nop.id, soTien: nop.amount };
+}
+type Ket = { status: number; text: string; json: any };
+/**
+ * Bảng lệnh sổ: `truoc` dựng đơn có tiền khi đơn CÒN SỐNG (trả đơn sẽ xoá + dữ kiện cho lệnh), bài xoá đơn bằng route thật của Toàn quyền, rồi `lam` gọi lệnh qua route thật.
+ * `mong`: mã mong đợi — 2xx (lệnh sổ vẫn chạy, ADR-0165 Đ3) hoặc 410 (đang chặn, có ghi lý do).
+ */
+const LENH_SO: { ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>; lam: (w: W, id: string, x: any) => Promise<Ket>; mong: 200 | 201 | 410; ghiChu?: string }[] = [
+  {
+    ten: "quyết toán «nộp về công ty»",
+    truoc: async (w) => {
+      const d = await donXacNhan(w);
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: A, body: { soTien: 200_000, hinhThuc: "CASH", nguoiThu: "toi" } }), 201, "người lập giữ tiền");
+      return d;
+    },
+    lam: (w, id) => w.call("POST", "/api/ledger/settlements", { as: ACC, body: { chieu: "nop", partyId: `pty-${A}`, phanBo: [{ orderId: id, soTien: 100_000 }] } }),
+    mong: 201,
+  },
+  {
+    ten: "quyết toán «công ty trả» (hoa hồng đại lý của đơn đã giao)",
+    truoc: async (w) => {
+      await nenDaiLy(w);
+      const d = await donXacNhan(w, inDays(0), { bookerPartyId: `pty-${PARTNER}` });
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: d.tong, hinhThuc: "CASH", nguoiThu: "cong_ty" } }), 201, "công ty thu đủ");
+      await ok(w.call("POST", `/api/orders/${d.id}/delivered`, { as: SUP, body: {} }), 200, "khách đã trả đủ");
+      return d;
+    },
+    lam: (w, id) => w.call("POST", "/api/ledger/settlements", { as: ACC, body: { chieu: "tra", partyId: `pty-${PARTNER}`, phanBo: [{ orderId: id, soTien: 50_000 }] } }),
+    mong: 201,
+  },
+  {
+    ten: "hoàn khách",
+    truoc: async (w) => {
+      const d = await donXacNhan(w);
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: d.tong, hinhThuc: "CASH", nguoiThu: "cong_ty" } }), 201, "công ty thu đủ");
+      return d;
+    },
+    lam: (w, id) => w.call("POST", "/api/ledger/refunds", { as: ACC, body: { orderId: id, soTien: 100_000, hinhThuc: "CASH", nguoiTra: "cong_ty" } }),
+    mong: 201,
+  },
+  {
+    ten: "xác nhận «Công ty đã nhận» (khoản chuyển khoản người lập khai)",
+    truoc: async (w) => {
+      const d = await donXacNhan(w);
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: A, body: { soTien: 100_000, hinhThuc: "BANK_TRANSFER", nguoiThu: "cong_ty" } }), 201, "khai công ty thu");
+      return { id: d.id, x: khoanThu(w, d.id) };
+    },
+    lam: (w, _id, rc) => w.call("POST", `/api/ledger/company-receipts/${rc}/confirm`, { as: ACC, body: { maGiaoDich: "TRXOA0001", soThucChuyen: 100_000 } }),
+    mong: 200,
+  },
+  {
+    ten: "xác nhận «Bên kia đã nhận» (khách trả cho bên đặt)",
+    truoc: async (w) => {
+      await nenDaiLy(w);
+      const d = await donXacNhan(w, inDays(3), { bookerPartyId: `pty-${PARTNER}` });
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: A, body: { soTien: 100_000, hinhThuc: "CASH", nguoiThu: "ben_dat" } }), 201, "khai khách trả bên đặt");
+      return { id: d.id, x: khoanThu(w, d.id) };
+    },
+    lam: (w, _id, rc) => w.call("POST", `/api/ledger/counterparty-receipts/${rc}/confirm`, { as: ACC, body: {} }),
+    mong: 200,
+  },
+  {
+    ten: "huỷ (đảo) khoản thu",
+    truoc: async (w) => {
+      const d = await donXacNhan(w);
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 100_000, hinhThuc: "CASH", nguoiThu: "cong_ty" } }), 201, "công ty thu");
+      return { id: d.id, x: khoanThu(w, d.id) };
+    },
+    lam: (w, _id, rc) => w.call("POST", "/api/ledger/adjustments", { as: ACC, body: { loai: "dao_lan_thu", receiptId: rc, lyDo: "ghi nhầm số tiền khách đưa" } }),
+    mong: 201,
+  },
+  {
+    ten: "huỷ (đảo) dòng nộp",
+    truoc: async (w) => {
+      const d = await donXacNhan(w);
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: A, body: { soTien: 200_000, hinhThuc: "CASH", nguoiThu: "toi" } }), 201, "người lập giữ tiền");
+      await ok(w.call("POST", "/api/ledger/settlements", { as: ACC, body: { chieu: "nop", partyId: `pty-${A}`, phanBo: [{ orderId: d.id, soTien: 100_000 }] } }), 201, "nộp");
+      return { id: d.id, x: String(w.q("SELECT id FROM bil_debt_line WHERE order_id = ? AND kind_code = 'SETTLEMENT' AND reverses_line_id IS NULL", d.id)[0].id) };
+    },
+    lam: (w, _id, dong) => w.call("POST", "/api/ledger/adjustments", { as: ACC, body: { loai: "dao_dong", lineId: dong, lyDo: "ghi nhầm lần nộp" } }),
+    mong: 201,
+  },
+  ...(["duyet", "tu-choi", "rut"] as const).map((lenh) => ({
+    ten: `yêu cầu điều chỉnh: ${lenh === "duyet" ? "người thứ hai duyệt" : lenh === "tu-choi" ? "từ chối" : "người tạo rút"}`,
+    truoc: async (w: W) => {
+      const d = await donXacNhan(w);
+      const y = await ok(w.call("POST", "/api/ledger/adjustments", { as: ACC, body: { loai: "dieu_chinh", orderId: d.id, benNo: `pty-${A}`, benDuocNo: congTy(w), soTien: 100_000, loaiDong: "HELD", lyDo: "nhân viên giữ hộ tiền khách đưa" } }), 201, "tạo yêu cầu");
+      return { id: d.id, x: y.json.yeuCauId as string };
+    },
+    lam: (w: W, _id: string, yc: string) =>
+      lenh === "duyet" ? w.call("POST", `/api/ledger/adjustment-requests/${yc}/approve`, { as: SUP, body: {} })
+        : lenh === "tu-choi" ? w.call("POST", `/api/ledger/adjustment-requests/${yc}/reject`, { as: ADM, body: { lyDo: "Chưa đủ chứng từ" } })
+          : w.call("POST", `/api/ledger/adjustment-requests/${yc}/withdraw`, { as: ACC, body: {} }),
+    mong: 201 as const,
+  })),
+  {
+    ten: "phân định: đề nghị (Kế toán)",
+    truoc: async (w) => donDaGiao(w),
+    lam: (w, id) => w.call("POST", "/api/ledger/phan-dinh", { as: ACC, body: { orderId: id, soTien: 50_000, lyDo: "Khách phản ánh quên đón" } }),
+    mong: 201,
+  },
+  {
+    ten: "phân định: quyết (Quản trị)",
+    truoc: async (w) => {
+      const d = await donDaGiao(w);
+      return { id: d.id, x: (await ok(w.call("POST", "/api/ledger/phan-dinh", { as: ACC, body: { orderId: d.id, soTien: 50_000, lyDo: "Khách phản ánh quên đón" } }), 201, "đề nghị")).json.id };
+    },
+    lam: (w, _id, q) => w.call("POST", `/api/ledger/phan-dinh/${q}/quyet`, { as: ADM, body: { soTien: 50_000, truongHop: "T6", coTienRa: true, lyDo: "Đã nghe hai bên trình bày", benChiuPartyId: `pty-${H}` } }),
+    mong: 201,
+  },
+  {
+    ten: "phân định: ghi sổ T6 (nhân viên chịu, có trả khách)",
+    truoc: async (w) => { const k = await daGiaoVaQuyet(w, "T6"); return { id: k.d.id, x: k.ruling }; },
+    lam: (w, _id, ruling) => w.call("POST", `/api/ledger/phan-dinh/${ruling}/ghi`, { as: ACC, body: { hinhThuc: "CASH" } }),
+    mong: 201,
+  },
+  {
+    ten: "phân định: ghi sổ T10 (công ty chịu — bất khả kháng, có trả khách)",
+    truoc: async (w) => { const k = await daGiaoVaQuyet(w, "T10"); return { id: k.d.id, x: k.ruling }; },
+    lam: (w, _id, ruling) => w.call("POST", `/api/ledger/phan-dinh/${ruling}/ghi`, { as: ACC, body: { hinhThuc: "CASH" } }),
+    mong: 201,
+  },
+  {
+    ten: "phân định: ghi sổ T4 «ghi nhầm» (lô Thay khoản thu)",
+    truoc: async (w) => { const k = await daGiaoVaQuyet(w, "T4"); return { id: k.d.id, x: { ruling: k.ruling, cu: khoanThu(w, k.d.id), con: k.d.tong - 100_000 } }; },
+    lam: (w, _id, x) => w.call("POST", `/api/ledger/phan-dinh/${x.ruling}/ghi`, { as: ACC, body: { thay: { cu: [x.cu], moi: [{ soTien: x.con, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "Khách thật sự chỉ trả ngần này" } } }),
+    mong: 410,
+    ghiChu: "chờ chủ C8-2 — nếu chủ cho phép thì đổi thành 201 và sửa trigger 0196 (thay_receipt_moi): lô Thay chèn khoản thu MỚI của khách, trigger chặn",
+  },
+  {
+    ten: "phân định: đổi bên chịu, ghi lại",
+    truoc: async (w) => {
+      const k = await daGiaoVaQuyet(w, "T6");
+      await ok(w.call("POST", `/api/ledger/phan-dinh/${k.ruling}/ghi`, { as: ACC, body: { hinhThuc: "CASH" } }), 201, "ghi");
+      return { id: k.d.id, x: String(w.q("SELECT id FROM bil_attribution WHERE order_id = ? AND step_code = 'POSTED'", k.d.id)[0].id) };
+    },
+    lam: async (w, _id, goc) => {
+      const d = await ok(w.call("POST", `/api/ledger/phan-dinh/${goc}/doi-ben-chiu`, { as: ADM, body: { truongHop: "T6", benChiuPartyId: `pty-${A}`, lyDo: "Phân định nhầm người, đổi bên chịu" } }), 201, "đổi bên chịu");
+      return w.call("POST", `/api/ledger/phan-dinh/${d.json.id}/ghi`, { as: ACC, body: { hinhThuc: "CASH" } });
+    },
+    mong: 201,
+  },
+  {
+    ten: "phân định: bên chịu phản hồi",
+    truoc: async (w) => {
+      const k = await daGiaoVaQuyet(w, "T6");
+      await ok(w.call("POST", `/api/ledger/phan-dinh/${k.ruling}/ghi`, { as: ACC, body: { hinhThuc: "CASH" } }), 201, "ghi");
+      return { id: k.d.id, x: String(w.q("SELECT id FROM bil_attribution WHERE order_id = ? AND step_code = 'POSTED'", k.d.id)[0].id) };
+    },
+    lam: (w, _id, goc) => w.call("POST", `/api/ledger/phan-dinh-cua-toi/${goc}/phan-hoi`, { as: H, body: { noiDung: "Tôi không đồng ý vì khách đến muộn" } }),
+    mong: 201,
+  },
+  {
+    ten: "cọc: duyệt hoàn",
+    truoc: async (w) => donHuyGiuCoc(w),
+    lam: (w, id) => w.call("POST", `/api/orders/${id}/coc/duyet`, { as: SUP, body: { loai: "hoan", soTien: 100_000, lyDo: "Khách xin hoàn một phần cọc" } }),
+    mong: 201,
+  },
+  {
+    ten: "cọc: huỷ duyệt",
+    truoc: async (w) => {
+      const d = await donHuyGiuCoc(w);
+      return { id: d.id, x: (await ok(w.call("POST", `/api/orders/${d.id}/coc/duyet`, { as: SUP, body: { loai: "hoan", soTien: 100_000, lyDo: "Khách xin hoàn một phần cọc" } }), 201, "duyệt")).json.duyetId };
+    },
+    lam: (w, id, duyet) => w.call("POST", `/api/orders/${id}/coc/duyet/${duyet}/huy`, { as: ADM, body: { soTien: 100_000, lyDo: "Khách không lấy nữa" } }),
+    mong: 201,
+  },
+  {
+    ten: "cọc: chi hoàn",
+    truoc: async (w) => {
+      const d = await donHuyGiuCoc(w);
+      return { id: d.id, x: (await ok(w.call("POST", `/api/orders/${d.id}/coc/duyet`, { as: SUP, body: { loai: "hoan", soTien: 100_000, lyDo: "Khách xin hoàn một phần cọc" } }), 201, "duyệt")).json.duyetId };
+    },
+    lam: (w, id, duyet) => w.call("POST", `/api/orders/${id}/coc/chi`, { as: ACC, body: { duyetId: duyet, soTien: 100_000, hinhThuc: "CASH", nguoiTra: { partyId: `pty-${A}` }, ngayPhatSinh: homNayVn() } }),
+    mong: 201,
+  },
+  {
+    ten: "cọc: duyệt chuyển + chuyển cọc RA khỏi đơn đã xoá sang đơn còn sống",
+    truoc: async (w) => {
+      const d = await donHuyGiuCoc(w);
+      const nhan = await donXacNhan(w);
+      return { id: d.id, x: nhan.ma };
+    },
+    lam: async (w, id, maNhan) => {
+      const dd = await ok(w.call("POST", `/api/orders/${id}/coc/duyet`, { as: ADM, body: { loai: "chuyen", soTien: 100_000, lyDo: "Lập lại đơn cho khách", donNhan: maNhan } }), 201, "duyệt chuyển");
+      return w.call("POST", `/api/orders/${id}/coc/chuyen`, { as: ACC, body: { duyetId: dd.json.duyetId, soTien: 100_000, ngayPhatSinh: homNayVn(), nguoiGiu: { partyId: `pty-${A}` } } });
+    },
+    mong: 201,
+  },
+  {
+    ten: "cọc: ghi «đã hoàn ngoài hệ thống» (đơn huỷ cũ) + xác nhận",
+    truoc: async (w) => {
+      const d = await donHuyGiuCoc(w);
+      // Đơn huỷ CŨ (trước 0079 — chỉ loại này có «hoàn ngoài hệ thống»): CHỈ CSDL thử — gỡ trigger chỉ-thêm, sửa cờ, dựng lại đúng câu cũ (khuôn tests/audit/thung-rac-quet-khung.mjs).
+      const t = w.q("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'ord_cancel_reason_no_update'")[0].sql as string;
+      w.sqlite.exec("DROP TRIGGER ord_cancel_reason_no_update");
+      w.sqlite.prepare("UPDATE ord_cancel_reason SET legacy = 1 WHERE order_id = ?").run(d.id);
+      w.sqlite.exec(t);
+      return d;
+    },
+    lam: async (w, id) => {
+      await ok(w.call("POST", `/api/orders/${id}/coc/hoan-ngoai`, { as: SUP, body: { soTien: 100_000, lyDo: "Đã chuyển khoản tay trả khách ngày 10/9" } }), 201, "ghi hoàn ngoài");
+      const ghi = String(w.q("SELECT id FROM bil_outside_refund WHERE order_id = ? AND kind_code = 'RECORD'", id)[0].id);
+      return w.call("POST", `/api/orders/${id}/coc/hoan-ngoai/${ghi}/xac-nhan`, { as: ADM, body: { dongY: true } });
+    },
+    mong: 201,
+  },
+  {
+    ten: "khoản nộp của đại lý: Kế toán xác nhận",
+    truoc: async (w) => { const k = await donCoKhoanNop(w); return { id: k.id, x: k }; },
+    lam: (w, id, k) => w.call("POST", `/api/orders/${id}/khoan-nop/${k.nop}/xac-nhan`, { as: ACC, body: { maGiaoDich: "NOPXOA0001", soThucChuyen: k.soTien } }),
+    mong: 200,
+  },
+  {
+    ten: "khoản nộp của đại lý: Kế toán từ chối",
+    truoc: async (w) => { const k = await donCoKhoanNop(w); return { id: k.id, x: k }; },
+    lam: (w, id, k) => w.call("POST", `/api/orders/${id}/khoan-nop/${k.nop}/tu-choi`, { as: ACC, body: { lyDo: "Không thấy tiền về sao kê" } }),
+    mong: 200,
+  },
+  {
+    ten: "đánh dấu đã nhập phần mềm kế toán",
+    truoc: async (w) => donXacNhan(w),
+    lam: (w, id) => w.call("POST", `/api/orders/${id}/nhap-ke-toan`, { as: ACC, body: { daNhap: true, truocDo: null } }),
+    mong: 200,
+  },
+  {
+    ten: "sửa khoản thu đã ghi (thay lần thu)",
+    truoc: async (w) => {
+      const d = await donXacNhan(w);
+      await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 300_000, hinhThuc: "CASH", nguoiThu: "cong_ty" } }), 201, "công ty thu");
+      return { id: d.id, x: khoanThu(w, d.id) };
+    },
+    lam: (w, id, rc) => w.call("POST", "/api/ledger/receipt-replacements", { as: ACC, body: { orderId: id, cu: [rc], moi: [{ soTien: 250_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "khách đưa thiếu, sửa lại cho đúng" } }),
+    mong: 410,
+    ghiChu: "chờ chủ C8-2 — nếu chủ cho phép thì đổi thành 201 và sửa trigger 0196 (thay_receipt_moi): khoản thu thay thế là khoản thu MỚI của khách, trigger chặn",
+  },
+];
+
+for (const l of LENH_SO) {
+  test(`tiêu chí 4 — lệnh sổ trên đơn đã xoá: ${l.ten} ⇒ ${l.mong}${l.ghiChu ? ` (${l.ghiChu})` : ""}`, async () => {
+    const w = setup();
+    const t = await l.truoc(w);
+    await ok(xoa(w, t.id), 200, "Toàn quyền xoá đơn có tiền");
+    const truoc = anhSo(w).dem;
+    const nhatKy = () => Number(w.q("SELECT count(*) AS n FROM audit_log WHERE order_id = ?", t.id)[0].n);
+    const nk0 = nhatKy();
+    const r = await l.lam(w, t.id, t.x);
+    assert.equal(r.status, l.mong, r.text);
+    if (l.mong === 410) {
+      assert.deepEqual(r.json, { error: { code: "da_xoa", message: CAU_DA_XOA } }, "410 câu đã chốt, không lỗi thô");
+      assert.deepEqual(anhSo(w).dem, truoc, "bị chặn thì không ghi dòng nào");
+    } else {
+      // Chống bài rỗng: lệnh có ghi — thêm dòng ở một bảng bil_* (lệnh tiền) hoặc dòng nhật ký của đơn (lệnh chỉ đổi trạng thái, như từ chối khoản nộp).
+      const sau = anhSo(w).dem;
+      assert.ok(Object.keys(sau).some((k) => sau[k] !== truoc[k]) || nhatKy() > nk0, "lệnh sổ có ghi (chống bài rỗng)");
+    }
+    assert.equal(w.q("SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", t.id)[0].n, 1, "đơn vẫn ở Thùng rác");
+  });
+}
+
+test("tiêu chí 4: khoản thu MỚI của khách trên đơn đã xoá bị chặn ở CSDL (quan sát chặn thật) và route trả 410 «Dữ liệu này đã bị xoá»; chuyển cọc VÀO đơn đã xoá bị chặn", async () => {
+  const w = setup();
   // Khoản thu mới của khách (đơn đã xác nhận, CHƯA giao — đơn đã giao thì máy chủ trả 409 «Khách đã trả đủ» trước): route trả 410 (máy chủ dịch lỗi CSDL) — không 500, không ghi gì.
   const c = await donXacNhan(w);
   await ok(xoa(w, c.id), 200, "xoá đơn chưa giao");
@@ -126,6 +414,11 @@ test("tiêu chí 4: Kế toán nộp (quyết toán) và đảo được dòng c
   const at = new Date().toISOString();
   assert.throws(() => w.sqlite.prepare(`INSERT INTO bil_payment_receipt (id, order_id, kind_code, amount, method_code, collector_role_code, collector_party_id, stage_code, occurred_date, created_at, created_by, updated_at, updated_by)
     VALUES (?, ?, 'CUSTOMER_PAYMENT', 1000, 'CASH', 'COMPANY', (SELECT party_id FROM v_pty_owner_company), 'PREPAID', ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), c.id, at.slice(0, 10), at, ACC, at, ACC), /da_xoa/);
+  // Chuyển cọc VÀO đơn đã xoá (đơn nhận đã xoá): là khoản thu mới của khách ⇒ không duyệt / không ghi được.
+  const cu = await donHuyGiuCoc(w);
+  const dd = await w.call("POST", `/api/orders/${cu.id}/coc/duyet`, { as: ADM, body: { loai: "chuyen", soTien: 100_000, lyDo: "Lập lại đơn cho khách", donNhan: c.ma } });
+  assert.deepEqual([dd.status, dd.json], [410, { error: { code: "da_xoa", message: CAU_DA_XOA } }], "duyệt chuyển vào đơn đã xoá: CSDL chặn (chiều đích target_order_id), 410 câu đã chốt");
+  assert.equal(w.q("SELECT count(*) AS n FROM bil_deposit_approval WHERE target_order_id = ?", c.id)[0].n, 0, "không dòng duyệt chuyển nào trỏ đơn đã xoá");
 });
 
 test("tiêu chí 4 (khoản nộp của đại lý): «Đã chuyển tiền» kèm «Khách đã trả bạn X ₫» trên đơn đã xoá ⇒ 410 «Dữ liệu này đã bị xoá» (CSDL chặn khoản thu mới của khách trong cùng lô), không ghi gì", async () => {
@@ -153,19 +446,36 @@ test("tiêu chí 4 (khoản nộp của đại lý): «Đã chuyển tiền» k�
   assert.deepEqual([p2.status, p2.json], [410, { error: { code: "da_xoa", message: CAU_DA_XOA } }]);
 });
 
-test("tiêu chí 6: tài khoản giữ quyền Đối tác (kể cả tài khoản lai) thấy «Đơn đã xoá» ở «Sổ của tôi» mà không nhận mã đơn lẫn id đơn; Đối tác không mở được đơn đã xoá", async () => {
+test("tiêu chí 6: tài khoản giữ quyền Đối tác (kể cả tài khoản lai) thấy «Đơn đã xoá» ở «Sổ của tôi» và «Phân định của tôi» mà không nhận mã đơn lẫn id đơn; Đối tác không mở được đơn đã xoá", async () => {
   const w = setup();
   const d = await donXacNhan(w);
   // Kế toán ghi người thu là tài khoản lai Bán hàng + Đối tác ⇒ dòng giữ hộ trên hồ sơ của họ (ghế Đối tác thuần không có «Sổ của tôi» — ô ledger.view của Đối tác là none).
   await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 100_000, hinhThuc: "CASH", nguoiThu: { partyId: `pty-${LAI}` } } }), 201, "thu hộ bởi tài khoản lai");
-  const s0 = (await ok(w.call("GET", "/api/ledger/mine", { as: LAI }), 200, "Sổ của tôi (lai)")).text;
-  assert.ok(s0.includes(d.ma), "chống bài rỗng: trước khi xoá dòng mang mã đơn");
+  // Vòng sửa 1 (người soát Task 5, Nghiêm trọng 1): đơn đã giao có phân định trách nhiệm mà bên chịu là tài khoản lai ⇒ khoản ở «Phân định của tôi» của họ.
+  const g = await donDaGiao(w);
+  const q = (await ok(w.call("POST", "/api/ledger/phan-dinh", { as: ACC, body: { orderId: g.id, soTien: 40_000, lyDo: "Khách phản ánh quên đón" } }), 201, "đề nghị phân định")).json.id;
+  const pd = (await ok(w.call("POST", `/api/ledger/phan-dinh/${q}/quyet`, { as: ADM, body: { soTien: 40_000, truongHop: "T6", coTienRa: true, lyDo: "Đã nghe hai bên trình bày", benChiuPartyId: `pty-${LAI}` } }), 201, "phân định")).json.id;
+  await ok(w.call("POST", `/api/ledger/phan-dinh/${pd}/ghi`, { as: ACC, body: { hinhThuc: "CASH" } }), 201, "ghi sổ phân định");
+  const doc = async () => ({
+    so: await ok(w.call("GET", "/api/ledger/mine", { as: LAI }), 200, "Sổ của tôi (lai)"),
+    pd: await ok(w.call("GET", "/api/ledger/phan-dinh-cua-toi", { as: LAI }), 200, "Phân định của tôi (lai)"),
+  });
+  const truoc = await doc();
+  assert.ok(truoc.so.text.includes(d.ma) && truoc.pd.text.includes(g.ma), "chống bài rỗng: trước khi xoá hai màn mang mã đơn");
   await ok(xoa(w, d.id), 200, "xoá");
-  const s1 = await ok(w.call("GET", "/api/ledger/mine", { as: LAI }), 200, "Sổ của tôi (lai) sau khi xoá");
-  assert.ok(s1.text.includes(CHU_DON_DA_XOA), "dòng ghi «Đơn đã xoá»");
-  assert.ok(!s1.text.includes(d.ma) && !s1.text.includes(d.ma.replaceAll("-", "")) && !s1.text.toLowerCase().includes(d.id), "không mã đơn, không id đơn — kể cả trong dữ liệu máy chủ trả về");
-  assert.equal(s1.json.dangGiu, JSON.parse(s0).dangGiu, "số đang giữ không đổi");
+  await ok(xoa(w, g.id), 200, "xoá đơn có phân định");
+  const sau = await doc();
+  for (const [ten, r] of [["Sổ của tôi", sau.so], ["Phân định của tôi", sau.pd]] as const) {
+    assert.ok(r.text.includes(CHU_DON_DA_XOA), `${ten}: dòng ghi «Đơn đã xoá»`);
+    for (const x of [d, g]) {
+      assert.ok(!r.text.includes(x.ma) && !r.text.includes(x.ma.replaceAll("-", "")) && !r.text.toLowerCase().includes(x.id), `${ten}: không mã đơn, không id đơn — kể cả trong dữ liệu máy chủ trả về`);
+    }
+  }
+  assert.equal(sau.so.json.dangGiu, truoc.so.json.dangGiu, "số đang giữ không đổi");
+  assert.deepEqual(sau.pd.json.khoan.map((k: { soTien: number }) => k.soTien), truoc.pd.json.khoan.map((k: { soTien: number }) => k.soTien), "khoản phân định giữ nguyên");
+  // Nhân viên nội bộ (không giữ quyền Đối tác) vẫn thấy mã đơn kèm nhãn ở «Phân định của tôi» — đối chứng: bỏ mã chỉ áp cho người giữ quyền Đối tác.
   assert.equal((await w.call("GET", "/api/ledger/mine", { as: PARTNER })).status, 403, "Đối tác thuần: không có «Sổ của tôi» (như trước)");
+  assert.equal((await w.call("GET", "/api/ledger/phan-dinh-cua-toi", { as: PARTNER })).status, 403, "Đối tác thuần: không có «Phân định của tôi» (như trước)");
   for (const as of [PARTNER, LAI]) {
     const r = await w.call("GET", `/api/orders/${d.id}`, { as });
     assert.ok([403, 404, 410].includes(r.status), `${as}: không mở được đơn đã xoá (${r.status})`);

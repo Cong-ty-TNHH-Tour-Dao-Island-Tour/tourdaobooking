@@ -929,7 +929,9 @@ export const billingModule: AppModule = {
     // Bên chịu: CÙNG ô với "Sổ của tôi" (`ledger.view` phạm vi own — đặc tả trang ghép (2), (3)); chỉ khoản của CHÍNH hồ sơ người gọi, không có tham số người. Đối tác, tài xế ô này là none: họ nhận tin, xem qua văn phòng (Tự quyết, mở rộng cần ô mới do chủ duyệt).
     route("GET", "/api/ledger/phan-dinh-cua-toi", "staff", async ({ env, staff }) => {
       if (!can(staff, "ledger.view", { ownerId: staff.id })) return FORBIDDEN_VIEW();
-      return json({ khoan: await khoanCuaToi(env.DB, staff.partyId) });
+      const khoan = await khoanCuaToi(env.DB, staff.partyId);
+      // ADR-0165 Đ3 (vòng sửa 1 Task 5): người giữ quyền Đối tác (kể cả tài khoản lai — Đối tác thuần ô này là none) không nhận mã đơn của khoản thuộc đơn đã xoá (`nhanDon`); khoản, số giữ nguyên.
+      return json({ khoan: holdsPartner(staff) ? khoan.map((k) => (k.nhanDon ? { ...k, maDon: "" } : k)) : khoan });
     }),
     route("POST", "/api/ledger/phan-dinh-cua-toi/:id/phan-hoi", "staff", async ({ env, request, params, staff }) => {
       if (!can(staff, "ledger.view", { ownerId: staff.id })) return FORBIDDEN_VIEW();

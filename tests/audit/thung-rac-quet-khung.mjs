@@ -49,8 +49,12 @@ export const SO_PHAN = 2;
 
 // ---- Ghế ------------------------------------------------------------------------------------------------------------------------------------------------
 
-/** Mười một ghế của kế hoạch (nguyên văn) + Toàn quyền. */
-export const GHE = ["SALES chủ đơn", "SALES phụ trách (isSalesOwner)", "SALES_MANAGER", "ACCOUNTING", "ADMIN", "FIELD được giao", "PARTNER bên đặt + người quản lý tổ chức", "DRIVER của chuyến", "DRIVER_PARTNER", "HR", "INTERN"];
+/**
+ * Mười một ghế của kế hoạch (nguyên văn) + ghế LAI (vòng sửa 1 Task 5 — người soát: tài khoản Bán hàng + Đối tác kiểu cũ vào được màn của Bán hàng mà luật «có quyền Đối tác là áp»
+ * cấm nhận mã đơn đã xoá; ghế này bắt lớp lộ đó ở mọi route) + Toàn quyền.
+ */
+export const GHE_LAI = "SALES+PARTNER (tài khoản lai)";
+export const GHE = ["SALES chủ đơn", "SALES phụ trách (isSalesOwner)", "SALES_MANAGER", "ACCOUNTING", "ADMIN", "FIELD được giao", "PARTNER bên đặt + người quản lý tổ chức", "DRIVER của chuyến", "DRIVER_PARTNER", "HR", "INTERN", GHE_LAI];
 export const GHE_TOAN_QUYEN = "SUPER_ADMIN";
 const idCua = (n) => `0d238400-0000-4000-8000-${String(n).padStart(12, "0")}`;
 /** Định nghĩa ghế: tài khoản thật (mã, quyền, vai trò hồ sơ). `ngoai`: ghế bên ngoài (Đối tác, Tài xế đối tác) — không bao giờ nhận mã đơn / id của đơn đã xoá (ADR-0165 Đ3). */
@@ -67,6 +71,8 @@ const DINH_NGHIA = {
   HR: { id: idCua(10), perms: ["HR"], ten: "Mai Nhân Sự" },
   INTERN: { id: idCua(11), perms: ["INTERN"], ten: "Nam Thực Tập" },
   [GHE_TOAN_QUYEN]: { id: idCua(12), perms: ["SUPER_ADMIN"], ten: "Oanh Toàn Quyền" },
+  // Tài khoản lai kiểu cũ (ADR-0083 1c — chỉ còn trong dữ liệu cũ; ADR-0185): giữ quyền Đối tác ⇒ là ghế BÊN NGOÀI với luật dấu vết (ADR-0165 Đ3 «có quyền Đối tác là áp»).
+  [GHE_LAI]: { id: idCua(13), perms: ["SALES", "PARTNER"], ten: "Quang Tài Khoản Lai", ngoai: true },
 };
 const LA_NGOAI = (ghe) => ghe === KHACH || DINH_NGHIA[ghe].ngoai === true;
 const TAT_CA_GHE = [...GHE, GHE_TOAN_QUYEN];
@@ -79,6 +85,7 @@ const HDV = G["FIELD được giao"];
 const DOI_TAC = G["PARTNER bên đặt + người quản lý tổ chức"];
 const TAI_XE = G["DRIVER của chuyến"];
 const TQ = G[GHE_TOAN_QUYEN];
+const LAI = G[GHE_LAI];
 const KE_TOAN = G.ACCOUNTING;
 const QUAN_TRI = G.ADMIN;
 /** Thành viên của tổ chức (không phải ghế): lập nháp tư cách thành viên cho X5. */
@@ -625,6 +632,8 @@ async function gieoAnhBienLai(w, x) {
   chac(await thu({ soTien: 30_000, hinhThuc: "BANK_TRANSFER", nguoiThu: "cong_ty" }), [201], "khoản thu chuyển khoản thứ hai");
   const truoc = new Date(Date.now() - 2 * 86400e3).toISOString();
   anh(w.q("SELECT id FROM bil_payment_receipt WHERE order_id = ? AND amount = 30000", x.id)[0].id, `bln/${"e".repeat(32)}`, null, truoc);
+  // Ghế lai giữ tiền mặt của X3 (Kế toán ghi thay người thu) ⇒ «Sổ của tôi» của ghế lai có dòng của đơn sẽ xoá (vòng sửa 1).
+  chac(await goi(w, "POST", `/api/orders/${x.id}/payments`, KE_TOAN, { soTien: 20_000, hinhThuc: "CASH", nguoiThu: { partyId: `pty-${LAI}` } }), [201], "ghế lai giữ tiền mặt");
   return { khoanAnh };
 }
 /**
@@ -664,6 +673,10 @@ async function donCoPhanDinh(w, dau) {
   const q = chac(await goi(w, "POST", "/api/ledger/phan-dinh", KE_TOAN, { orderId: id, soTien: 40_000, lyDo: "Khách phản ánh quên đón" }), [201], `đề nghị phân định ${dau}`).json.id;
   const pd = chac(await goi(w, "POST", `/api/ledger/phan-dinh/${q}/quyet`, QUAN_TRI, { soTien: 40_000, truongHop: "T6", coTienRa: true, lyDo: "Đã nghe hai bên trình bày", benChiuPartyId: `pty-${CHU}` }), [201], `phân định ${dau}`).json.id;
   chac(await goi(w, "POST", `/api/ledger/phan-dinh/${pd}/ghi`, KE_TOAN, { hinhThuc: "CASH" }), [201], `ghi sổ phân định ${dau}`); // «khoản của tôi» của bên chịu chỉ có sau khi ghi
+  // Phân định thứ hai, bên chịu là ghế LAI (vòng sửa 1): «Phân định của tôi» của tài khoản giữ quyền Đối tác không được mang mã đơn đã xoá.
+  const q2 = chac(await goi(w, "POST", "/api/ledger/phan-dinh", KE_TOAN, { orderId: id, soTien: 30_000, lyDo: "Khách phản ánh trễ giờ đón" }), [201], `đề nghị phân định thứ hai ${dau}`).json.id;
+  const pd2 = chac(await goi(w, "POST", `/api/ledger/phan-dinh/${q2}/quyet`, QUAN_TRI, { soTien: 30_000, truongHop: "T6", coTienRa: true, lyDo: "Đã nghe hai bên trình bày", benChiuPartyId: `pty-${LAI}` }), [201], `phân định thứ hai ${dau}`).json.id;
+  chac(await goi(w, "POST", `/api/ledger/phan-dinh/${pd2}/ghi`, KE_TOAN, { hinhThuc: "CASH" }), [201], `ghi sổ phân định thứ hai ${dau}`);
   return { id, code: r.json.order.orderCode };
 }
 

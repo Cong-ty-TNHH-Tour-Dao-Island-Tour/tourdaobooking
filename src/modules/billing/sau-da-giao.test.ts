@@ -3,7 +3,8 @@
 // danh sách tay. Mỗi route có MỘT dòng ở bảng CA (thân gửi để đi tới đúng bước kiểm — route kiểm thân trước thì thân phải hợp lệ); route mới không có dòng →
 // đỏ; miễn trừ có tên + lý do (khuôn `MIEN` của src/bang-tin-guard.test.ts), mục miễn trừ trỏ route không tồn tại → đỏ. Route của `billing` (Hoàn thành, sổ)
 // KHÔNG thuộc danh sách này (chạy được sau Đã giao). SQL chạy tay bị trigger 0044 chặn: src/migrations-orders-da-giao.test.ts (NT-D3).
-// Ngoại lệ CÓ TÊN duy nhất của orders: «Ân hạn» đơn Trả sau đã xong còn nợ (ADR-0181 Đ1) — danh sách `NGOAI_LE`, khác `MIEN` vì route có ghi đơn đã có.
+// Ngoại lệ CÓ TÊN (danh sách `NGOAI_LE`, khác `MIEN` vì route có tác động lên đơn đã có): «Ân hạn» đơn Trả sau đã xong còn nợ (ADR-0181 Đ1); Xoá / Khôi phục đơn, kể cả đơn
+// đã «Khách đã trả đủ» (ADR-0165 Đ1, ADR-0238 Đ6 — chỉ thêm / đóng dòng Thùng rác, không sửa đơn).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -108,6 +109,7 @@ const NGOAI_LE: { route: string; lyDo: string; than: unknown; maMongDoi: string 
   {
     route: "POST /api/orders/:id/khoi-phuc",
     lyDo: "ADR-0238 Đ6 (Trọng tâm soát 5): khôi phục y nguyên mọi đơn đã xoá, kể cả đơn đã Đã giao — không bị khoá sau «Khách đã trả đủ»",
+    // Bằng chứng chạy thật (xoá rồi khôi phục một đơn ĐÃ GIAO có tiền, mọi số như cũ): src/thung-rac-so-tien.test.ts, bài «tiêu chí 1, 2, 5».
     than: {},
     maMongDoi: "ly_do",
   },
