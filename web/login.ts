@@ -281,7 +281,7 @@ async function shouldInvite(staffId: string): Promise<boolean> {
   }
 }
 function showInvite(staffId: string): void {
-  const later = h("button", { class: "btn", type: "button" }, "Để sau");
+  const later = h("button", { class: "nut", "data-cap": "phu", type: "button" }, "Để sau");
   later.addEventListener("click", () => {
     try {
       localStorage.setItem(INVITE_OFF(staffId), "1");
@@ -616,11 +616,11 @@ function khungNhapMa(r: Extract<Api.LoginMfaStepResponse, { next: "mfa" }>): HTM
   const nhan = h("label", { for: "mfa-code" }, "Mã 6 số");
   const goiY = h("p", { class: "muted", id: "mfa-hint" });
   const tin = h("input", { type: "checkbox", id: "mfa-trust", class: "o-tick", checked: true });
-  const goi = h("button", { type: "submit", class: "btn btn-primary login-submit", id: "mfa-submit" }, "Xác nhận");
-  const nutEmail = che ? h("button", { type: "button", class: "btn", id: "mfa-email-send" }, `Gửi mã qua email (${che})`) : null;
-  const veTotp = coTotp && che ? h("button", { type: "button", class: "btn btn-link", id: "mfa-use-totp" }, "Dùng mã từ ứng dụng xác thực") : null;
-  const doiCach = h("button", { type: "button", class: "btn btn-link", id: "mfa-switch" });
-  const quayLai = h("button", { type: "button", class: "btn btn-link", id: "mfa-back" }, "Quay lại");
+  const goi = h("button", { type: "submit", class: "nut login-submit", "data-cap": "chinh", id: "mfa-submit" }, "Xác nhận");
+  const nutEmail = che ? h("button", { type: "button", class: "nut", "data-cap": "phu", id: "mfa-email-send" }, `Gửi mã qua email (${che})`) : null;
+  const veTotp = coTotp && che ? h("button", { type: "button", class: "nut", "data-cap": "loi", id: "mfa-use-totp" }, "Dùng mã từ ứng dụng xác thực") : null;
+  const doiCach = h("button", { type: "button", class: "nut", "data-cap": "loi", id: "mfa-switch" });
+  const quayLai = h("button", { type: "button", class: "nut", "data-cap": "loi", id: "mfa-back" }, "Quay lại");
   const ve = () => {
     datKieuO(o, cach === "RECOVERY");
     nhan.textContent = cach === "RECOVERY" ? "Mã dự phòng (dạng xxxx-xxxx)" : cach === "EMAIL" ? "Mã 6 số trong email" : "Mã 6 số";
@@ -686,7 +686,7 @@ function khungNhapMa(r: Extract<Api.LoginMfaStepResponse, { next: "mfa" }>): HTM
       datCoTuMo(); // ADR-0066 điều 9 (như đăng nhập PIN)
       if (kq.recoveryLeft === undefined) return void (await sauDangNhap(kq.staff.id));
       // Vừa dùng một mã dự phòng: báo số mã còn lại trước khi vào (mã đã dùng không dùng lại được).
-      const tiep = h("button", { type: "button", class: "btn btn-primary login-submit", id: "mfa-continue" }, "Tiếp tục");
+      const tiep = h("button", { type: "button", class: "nut login-submit", "data-cap": "chinh", id: "mfa-continue" }, "Tiếp tục");
       tiep.addEventListener("click", () => void sauDangNhap(kq.staff.id));
       replaceChildren(
         f,
@@ -704,12 +704,12 @@ function khungNhapMa(r: Extract<Api.LoginMfaStepResponse, { next: "mfa" }>): HTM
       o.focus();
     }
   });
-  return h("section", { class: "card login-mfa-card", id: "mfa-step", "aria-labelledby": "mfa-heading" }, f);
+  return h("section", { class: "login-mfa-card", id: "mfa-step", "aria-labelledby": "mfa-heading" }, f);
 }
 
 /** Cửa sổ 24 giờ sau khi Quản trị/Toàn quyền tắt bảo mật hai lớp: chỉ được bật lại, xong thì có phiên + 10 mã dự phòng (hiện một lần). */
 function khungBatLai(): HTMLElement {
-  const box = h("section", { class: "card login-mfa-card", id: "mfa-step" });
+  const box = h("section", { class: "login-mfa-card", id: "mfa-step" });
   const batLai = khoiBatTotp({
     batDau: () => api<Api.MfaTotpStartResponse>("/api/auth/mfa/enroll/start", { method: "POST", body: {} }),
     xacNhan: async (setupToken, code) => (await api<Api.MfaEnrollConfirmResponse>("/api/auth/mfa/enroll/confirm", { method: "POST", body: { setupToken, code } })).recoveryCodes,

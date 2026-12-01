@@ -63,8 +63,8 @@ async function chep(nut: HTMLButtonElement, chu: string, nhanGoc: string): Promi
   setTimeout(() => (nut.textContent = nhanGoc), 2500);
 }
 
-const nut = (label: string, cls: string, onclick: () => void): HTMLButtonElement => {
-  const b = h("button", { type: "button", class: cls }, label);
+const nut = (label: string, cap: "chinh" | "phu" | "loi", onclick: () => void): HTMLButtonElement => {
+  const b = h("button", { type: "button", class: "nut", "data-cap": cap }, label);
   b.addEventListener("click", onclick);
   return b;
 };
@@ -105,7 +105,7 @@ export function khoiBatTotp(opts: BatTotpOpts): HTMLElement {
     } catch (err) {
       if (opts.onLoi?.(err)) return;
       baoLoi(loiHaiLop(err));
-      replaceChildren(goc, loiEl, h("div", { class: "actions" }, nut("Thử lại", "btn", () => void napKhoa(null)), opts.onHuy && nut("Huỷ", "btn", opts.onHuy)));
+      replaceChildren(goc, loiEl, h("div", { class: "actions" }, nut("Thử lại", "phu", () => void napKhoa(null)), opts.onHuy && nut("Huỷ", "loi", opts.onHuy)));
       return;
     }
     ve(k, ghiChu);
@@ -115,11 +115,11 @@ export function khoiBatTotp(opts: BatTotpOpts): HTMLElement {
     baoLoi(ghiChu);
     const qr = h("canvas", { class: "mfa-qr", role: "img", "aria-label": "Mã QR để quét bằng ứng dụng xác thực trên điện thoại khác" }) as HTMLCanvasElement;
     veMaQr(qr, k.otpauth, 480);
-    const nutChep = nut("Chép khoá", "btn", () => void chep(nutChep, k.secret, "Chép khoá"));
+    const nutChep = nut("Chép khoá", "phu", () => void chep(nutChep, k.secret, "Chép khoá"));
     const ma = oMaSau("mfa-enroll-code");
     const maCu = opts.hoiMaHienTai ? h("input", { id: "mfa-enroll-current", type: "text", autocomplete: "off", autocapitalize: "none", maxlength: "9" }) : null;
     if (maCu) maCu.spellcheck = false; // (h() bỏ qua giá trị false nên đặt sau)
-    const nutXacNhan = nut("Xác nhận bật", "btn btn-primary btn-chinh", () => void guiMa());
+    const nutXacNhan = nut("Xác nhận bật", "chinh", () => void guiMa());
     async function guiMa(): Promise<void> {
       if (ma.value.length !== 6) return baoLoi("Nhập đủ 6 số đang hiện trên ứng dụng xác thực.");
       if (maCu && !maCu.value.trim()) return baoLoi(`Nhập ô “${nhanMaCu}”.`);
@@ -147,7 +147,7 @@ export function khoiBatTotp(opts: BatTotpOpts): HTMLElement {
       goc,
       h("h3", null, "Bước 1 — Thêm Tour Đảo vào ứng dụng xác thực"),
       h("p", { class: "muted" }, "Cài Google Authenticator (App Store hoặc CH Play) trên điện thoại riêng của bạn. Đang dùng chính điện thoại đó: bấm nút dưới đây. Đang dùng máy tính: mở ứng dụng trên điện thoại, chọn thêm mã và quét mã QR."),
-      h("a", { class: "btn btn-accent mfa-open", href: k.otpauth }, "Mở ứng dụng xác thực"),
+      h("a", { class: "nut mfa-open", "data-tong": "san-ho", href: k.otpauth }, "Mở ứng dụng xác thực"),
       h("div", { class: "mfa-qr-wrap" }, qr),
       h("p", { class: "muted" }, "Không quét được và không mở được? Gõ tay khoá này vào ứng dụng (chọn \"Nhập khoá thiết lập\", loại theo thời gian):"),
       h("p", { class: "mfa-key" }, h("code", { id: "mfa-key" }, khoaDeDoc(k.secret))),
@@ -156,7 +156,7 @@ export function khoiBatTotp(opts: BatTotpOpts): HTMLElement {
       h("label", null, "Mã 6 số", ma),
       maCu && h("label", null, nhanMaCu, maCu),
       loiEl,
-      h("div", { class: "actions" }, nutXacNhan, opts.onHuy && nut("Huỷ", "btn", opts.onHuy)),
+      h("div", { class: "actions" }, nutXacNhan, opts.onHuy && nut("Huỷ", "loi", opts.onHuy)),
     );
   }
 
@@ -191,8 +191,8 @@ export function khoiMaDuPhong(codes: readonly string[], onXong: () => void, nhan
   const luc = new Date().toISOString();
   const chu = vanBanMaDuPhong(codes, luc);
   const goc = h("div", { class: "mfa-recovery", id: "mfa-recovery" });
-  const nutChep = nut("Chép", "btn", () => void chep(nutChep, chu, "Chép"));
-  const nutTai = nut("Tải tệp .txt", "btn", () => void taiTxt(chu, tenTepMaDuPhong(luc), goc));
+  const nutChep = nut("Chép", "phu", () => void chep(nutChep, chu, "Chép"));
+  const nutTai = nut("Tải tệp .txt", "phu", () => void taiTxt(chu, tenTepMaDuPhong(luc), goc));
   replaceChildren(
     goc,
     h("h3", null, "Mã dự phòng"),
@@ -200,7 +200,7 @@ export function khoiMaDuPhong(codes: readonly string[], onXong: () => void, nhan
     h("p", { class: "muted" }, "Mất điện thoại hoặc chưa mở được ứng dụng xác thực: nhập một mã này thay cho mã 6 số. Các mã chỉ hiện một lần này."),
     h("ol", { class: "mfa-codes" }, ...codes.map((c) => h("li", null, h("code", null, c)))),
     h("div", { class: "actions" }, nutChep, nutTai),
-    h("div", { class: "actions" }, nut(nhanXong, "btn btn-primary btn-chinh", onXong)),
+    h("div", { class: "actions" }, nut(nhanXong, "chinh", onXong)),
   );
   return goc;
 }

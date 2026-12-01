@@ -6,6 +6,7 @@ import { isExternalPermission } from "../src/shared/permissions";
 import { ApiError, api, type Api } from "./api";
 import { moBangTruot } from "./bang-truot";
 import { h, replaceChildren } from "./dom";
+import { icon } from "./icons";
 
 const GOC_API = "/api/feedback/admin/teams";
 const CAU_NHAY_CAM = "Email báo chung và nhật ký chỉ ghi mã yêu cầu, không ghi tiêu đề.";
@@ -22,7 +23,7 @@ export function veNhomHoTro(goc: HTMLElement): void {
     loi.hidden = !m;
   };
   const noiDung = h("div", { class: "ht-nhom-noi-dung" });
-  const nutThem = h("button", { type: "button", class: "btn", id: "ht-nhom-them" }, "＋ Thêm nhóm");
+  const nutThem = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "ht-nhom-them" }, "＋ Thêm nhóm");
   const demNgung = h("span", { class: "muted", id: "ht-nhom-ngung" });
   const dsNgung = h("div", { class: "ht-nhom-ngung-ds" });
   replaceChildren(
@@ -77,7 +78,7 @@ export function veNhomHoTro(goc: HTMLElement): void {
   }
 
   function thanhVienTom(t: Api.FeedbackAdminTeamDto): HTMLElement {
-    if (t.members.length === 0) return h("span", { class: "badge badge-draft" }, "Chưa có thành viên");
+    if (t.members.length === 0) return h("span", { class: "huy-hieu", "data-tong": "cat" }, icon("alertCircle", 14), "Chưa có thành viên");
     const truong = t.members.filter((m) => m.role === "LEAD").map((m) => m.name ?? "(không rõ tên)");
     return h("span", { class: "ht-thanh-vien" },
       ...t.members.slice(0, 3).map((m) => h("span", { class: `ht-av${m.role === "LEAD" ? " is-truong" : ""}`, title: m.name ?? "", "aria-hidden": "true" }, chuTat(m.name))),
@@ -85,7 +86,7 @@ export function veNhomHoTro(goc: HTMLElement): void {
   }
 
   function nutSua(t: Api.FeedbackAdminTeamDto): HTMLButtonElement {
-    const b = h("button", { type: "button", class: "btn", "data-sua-nhom": t.id, "aria-label": `Sửa nhóm ${t.name}` }, "Sửa");
+    const b = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-sua-nhom": t.id, "aria-label": `Sửa nhóm ${t.name}` }, "Sửa");
     b.addEventListener("click", () => moHopSua(t.id, b));
     return b;
   }
@@ -103,8 +104,8 @@ export function veNhomHoTro(goc: HTMLElement): void {
             h("td", null, thanhVienTom(t)),
             h("td", null, congTacNhayCam(t)),
             h("td", { class: "ht-nhom-thao-tac" }, nutSua(t)))))));
-    const the = h("div", { class: "card-list" }, ...hoatDong.map((t) =>
-      h("section", { class: "card card-col ht-nhom-the", "data-team": t.id },
+    const the = h("div", { class: "ht-nhom-ds" }, ...hoatDong.map((t) =>
+      h("section", { class: "the ht-nhom-the", "data-team": t.id },
         h("h3", null, t.name),
         t.description && h("p", { class: "muted" }, t.description),
         h("p", null, thanhVienTom(t)),
@@ -113,7 +114,7 @@ export function veNhomHoTro(goc: HTMLElement): void {
     replaceChildren(noiDung, hoatDong.length ? bang : h("p", { class: "muted ht-trong" }, "Chưa có nhóm nào."), hoatDong.length ? the : null);
     demNgung.textContent = `Nhóm đã ngưng: ${ngung.length}`;
     replaceChildren(dsNgung, ...ngung.map((t) => {
-      const lai = h("button", { type: "button", class: "btn", "data-dung-lai": t.id, "aria-label": `Dùng lại nhóm ${t.name}` }, "Dùng lại");
+      const lai = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-dung-lai": t.id, "aria-label": `Dùng lại nhóm ${t.name}` }, "Dùng lại");
       lai.addEventListener("click", async () => {
         if (lai.disabled) return;
         lai.disabled = true;
@@ -134,8 +135,8 @@ export function veNhomHoTro(goc: HTMLElement): void {
     const loiHop = h("p", { class: "alert", role: "alert", hidden: true });
     const ten = h("input", { id: "ht-nhom-ten-moi", type: "text", maxLength: 80, required: true });
     const moTa = h("input", { id: "ht-nhom-mo-ta-moi", type: "text", maxLength: 200 });
-    const tao = h("button", { type: "button", class: "btn btn-primary" }, "Thêm nhóm");
-    const huy = h("button", { type: "button", class: "btn btn-link" }, "Huỷ");
+    const tao = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Thêm nhóm");
+    const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
     const bt = moBangTruot({
       title: "Thêm nhóm",
       opener: nutThem,
@@ -191,9 +192,9 @@ export function veNhomHoTro(goc: HTMLElement): void {
       nutNhay);
     const khoiThanhVien = h("div", { class: "ht-nhom-thanh-vien" });
     const khoiThem = h("div", { class: "ht-nhom-them-nguoi" });
-    const luu = h("button", { type: "button", class: "btn btn-primary" }, "Lưu");
-    const dong = h("button", { type: "button", class: "btn btn-link" }, "Đóng");
-    const ngung = id === NHOM_KY_THUAT_ID ? null : h("button", { type: "button", class: "btn btn-danger", id: "ht-nhom-ngung-nut" }, "Ngưng nhóm");
+    const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh" }, "Lưu");
+    const dong = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Đóng");
+    const ngung = id === NHOM_KY_THUAT_ID ? null : h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "ht-nhom-ngung-nut" }, "Ngưng nhóm");
     const bt = moBangTruot({
       title: "Sửa nhóm",
       opener,
@@ -234,12 +235,12 @@ export function veNhomHoTro(goc: HTMLElement): void {
       const t = hienTai();
       replaceChildren(khoiThanhVien, ...(t.members.length ? t.members.map((m) => {
         const vaiKhac: TeamRole = m.role === "LEAD" ? "MEMBER" : "LEAD";
-        const doi = h("button", { type: "button", class: "btn btn-link", "aria-label": `Đổi ${m.name ?? "thành viên"} thành ${TEAM_ROLE_NAME[vaiKhac]}` }, `Đổi thành ${TEAM_ROLE_NAME[vaiKhac]}`);
+        const doi = h("button", { type: "button", class: "nut", "data-cap": "loi", "aria-label": `Đổi ${m.name ?? "thành viên"} thành ${TEAM_ROLE_NAME[vaiKhac]}` }, `Đổi thành ${TEAM_ROLE_NAME[vaiKhac]}`);
         doi.addEventListener("click", () => void chay(doi, async () => {
           await ghi(`${GOC_API}/${id}/members/${m.staffId}`, "PUT", { role: vaiKhac });
           await napLaiNhom();
         }));
-        const go = h("button", { type: "button", class: "btn btn-link", "aria-label": `Gỡ ${m.name ?? "thành viên"} khỏi nhóm` }, "Gỡ");
+        const go = h("button", { type: "button", class: "nut", "data-cap": "loi", "aria-label": `Gỡ ${m.name ?? "thành viên"} khỏi nhóm` }, "Gỡ");
         go.addEventListener("click", () => void chay(go, async () => {
           await ghi(`${GOC_API}/${id}/members/${m.staffId}`, "DELETE");
           await napLaiNhom();
@@ -262,7 +263,7 @@ export function veNhomHoTro(goc: HTMLElement): void {
       const loc = (): void => {
         const q = o.value.trim().toLowerCase();
         replaceChildren(kq, ...(q ? chonDuoc.filter((s) => s.fullName.toLowerCase().includes(q)).slice(0, 8).map((s) => {
-          const them = h("button", { type: "button", class: "btn", "aria-label": `Thêm ${s.fullName} vào nhóm` }, `Thêm ${s.fullName}`);
+          const them = h("button", { type: "button", class: "nut", "data-cap": "phu", "aria-label": `Thêm ${s.fullName} vào nhóm` }, `Thêm ${s.fullName}`);
           them.addEventListener("click", () => void chay(them, async () => {
             await ghi(`${GOC_API}/${id}/members/${s.id}`, "PUT", { role: vai.value });
             await napLaiNhom();

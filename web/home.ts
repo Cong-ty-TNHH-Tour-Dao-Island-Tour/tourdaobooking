@@ -181,7 +181,7 @@ function todayRow(o: OrderSummary, tien: { conLai: number } | undefined, loai: L
       tien && tien.conLai > 0 && h("span", { class: "muted lbl-full dash-con-lai-mt" }, "còn lại"),
       tien && tien.conLai > 0 && h("span", { class: "muted lbl-short dash-con-lai" }, "còn lại"),
       tien && tien.conLai === 0 && h("span", { class: "lbl-full dash-du-tien-mt" }, icon("check", 14), "Đủ tiền"),
-      tien && tien.conLai === 0 && h("span", { class: "badge badge-confirmed lbl-short dash-du-tien" }, "Đủ tiền"),
+      tien && tien.conLai === 0 && h("span", { class: "huy-hieu lbl-short dash-du-tien", "data-tong": "la" }, icon("check", 14), "Đủ tiền"),
       h(
         "span",
         { class: "dash-today-call lbl-short", "aria-label": `Gọi ${o.customerPhone}`, onclick: (e: Event) => { e.preventDefault(); e.stopPropagation(); location.href = `tel:${o.customerPhone}`; } },
@@ -307,7 +307,7 @@ function veKhoiChiTiet(khoa: "doiChieu" | "thuTruoc", tienTo: string, dong: read
   huyHieuSo.textContent = String(tong);
   const nutCho = byId(`${tienTo}-nut`);
   if (tong > CT_TOI_DA) {
-    const nut = h("button", { type: "button", class: "btn btn-link dash-ct-nut", "aria-expanded": String(mo), "data-action": "ct-mo-rong" }, mo ? "Thu gọn" : `Xem tất cả (${tong})`);
+    const nut = h("button", { type: "button", class: "nut dash-ct-nut", "data-cap": "loi", "aria-expanded": String(mo), "data-action": "ct-mo-rong" }, mo ? "Thu gọn" : `Xem tất cả (${tong})`);
     nut.addEventListener("click", () => {
       ctMo[khoa] = !ctMo[khoa];
       veKhoiChiTiet(khoa, tienTo, dong, tong); // vẽ lại từ danh sách đã có, không gọi máy chủ
@@ -344,7 +344,7 @@ async function taiDoiChieu(staff: Staff, lamMoi = false): Promise<number | null 
   const dsXep = [...ds].sort((a, b) => Number(b.qua3Ngay) - Number(a.qua3Ngay));
   const dong = dsXep.map((k) => {
     const nutNhan = nutXacNhanDoiChieu(k.loai);
-    const nut = nutNhan ? h("button", { type: "button", class: "btn btn-link", "data-action": "ben-kia-da-nhan", "data-receipt-id": k.receiptId }, nutNhan) : null;
+    const nut = nutNhan ? h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "ben-kia-da-nhan", "data-receipt-id": k.receiptId }, nutNhan) : null;
     nut?.addEventListener("click", async () => {
       if (!(await hoiXacNhan({ tieuDe: "Xác nhận bên nhận đã nhận tiền", hauQua: `${nhanKhoanDoiChieu(k)}: đã đối chiếu, bên nhận tiền xác nhận đã nhận ${vnd(k.soTien)} (đơn ${k.maDon})?`, nhanNguyHiem: "Xác nhận đã nhận", opener: nut }))) return;
       nut.disabled = true;
@@ -558,7 +558,7 @@ function datDaiGap(staff: Staff, ds: readonly Api.DonChoXacNhanDto[] | null | un
   replaceChildren(
     el,
     h("div", { class: "dash-gap-chu" }, h("p", { class: "dash-gap-cau" }, g.cau), g.phu ? h("p", { class: "dash-gap-phu" }, g.phu) : false),
-    h("a", { class: "btn btn-accent", href: "/cho-xac-nhan" }, "Xem đơn chờ xác nhận"),
+    h("a", { class: "nut", "data-tong": "san-ho", href: "/cho-xac-nhan" }, "Xem đơn chờ xác nhận"),
   );
   el.hidden = false;
 }

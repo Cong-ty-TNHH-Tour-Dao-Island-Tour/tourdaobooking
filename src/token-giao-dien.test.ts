@@ -166,10 +166,15 @@ test("nút chính đặc: nút gửi form, chân bảng trượt, Đăng nhập 
   assert.equal(goc.length, 1, "phải có đúng một luật gốc `.btn-primary {`");
   assert.match(goc[0]!, /background:\s*var\(--c-btn-soft-bg\)/);
   assert.match(goc[0]!, /color:\s*var\(--c-btn-soft-text\)/);
-  const dac = luatCua(/^\.btn-primary\[type="submit"\], \.btn-primary\.btn-chinh, \.sheet-foot \.btn-primary, \.login-actions \.login-submit$/);
-  assert.equal(dac.length, 1, "thiếu luật nút chính đặc cho bốn ngữ cảnh (nút gửi form, lớp .btn-chinh, chân bảng trượt, Đăng nhập)");
-  assert.match(dac[0]!, /background:\s*var\(--c-btn-primary-bg\)/);
-  assert.match(dac[0]!, /color:\s*var\(--c-btn-primary-text\)/);
+  // Gỡ lớp cũ G4 (1/12/2026): nút Đăng nhập tách thành luật riêng (đứng ngay sau, cùng khai báo) để bước gom cuối xoá luật .btn-* không kéo theo nó.
+  const dac = luatCua(/^\.btn-primary\[type="submit"\], \.btn-primary\.btn-chinh, \.sheet-foot \.btn-primary$/);
+  assert.equal(dac.length, 1, "thiếu luật nút chính đặc cho ba ngữ cảnh (nút gửi form, lớp .btn-chinh, chân bảng trượt)");
+  const dacDangNhap = luatCua(/^\.login-actions \.login-submit$/).filter((t) => /--c-btn-primary-bg/.test(t));
+  assert.ok(dacDangNhap.length >= 1, "thiếu luật nút chính đặc của Đăng nhập (.login-actions .login-submit)");
+  for (const t of [dac[0]!, ...dacDangNhap]) {
+    assert.match(t, /background:\s*var\(--c-btn-primary-bg\)/);
+    assert.match(t, /color:\s*var\(--c-btn-primary-text\)/);
+  }
 });
 
 // Thị giác 1.70: thẻ nhấc khi rê, nút / ô chức năng lún khi bấm. Máy đặt "Giảm chuyển động" thì tắt CẢ chuyển tiếp lẫn độ nhấc / lún

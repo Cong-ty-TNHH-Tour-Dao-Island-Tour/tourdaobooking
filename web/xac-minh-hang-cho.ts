@@ -9,6 +9,7 @@ import { LY_DO_TU_CHOI } from "../src/shared/xac-minh-hien-thi";
 import { nhanLoaiPhieu } from "../src/shared/tu-khai-hien-thi";
 import { vnDateTimeText } from "../src/shared/vn-date";
 import { h, replaceChildren } from "./dom";
+import { icon } from "./icons";
 
 type Staff = Api.StaffProfile;
 const cauLoi = (e: unknown) => (e instanceof ApiError ? e.message : "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.");
@@ -62,7 +63,7 @@ export function dungHangChoXacMinh(goc: HTMLElement, staff: Staff): void {
     const the = h("button", { type: "button", class: "xm-the xm-the-cho", onclick: () => void moChiTiet(p.id) },
       h("span", { class: "xm-the-dong" },
         h("strong", null, nhanLoaiPhieu(p.loai)), h("span", null, p.tenHoSo),
-        p.chuyenToanQuyen ? h("span", { class: "badge badge-draft" }, "Chuyển Toàn quyền") : null),
+        p.chuyenToanQuyen ? h("span", { class: "huy-hieu", "data-tong": "cat" }, icon("alertCircle", 14), "Chuyển Toàn quyền") : null),
       h("span", { class: "muted" }, `Gửi lúc ${vnDateTimeText(p.guiLuc)}`),
       !p.xacMinhDuoc && p.lyDoKhong ? h("span", { class: "xm-chan" }, p.lyDoKhong) : null);
     return the;
@@ -102,10 +103,10 @@ export function dungHangChoXacMinh(goc: HTMLElement, staff: Staff): void {
     const soEl = h("span", { class: "xm-so", id: "xm-so" }, g?.soChe ?? "Không có");
     const khoiSo: HTMLElement[] = [];
     if (g && g.soChe && d.xacMinhDuoc && duocXemSo) {
-      const nutHien = h("button", { type: "button", class: "btn", id: "xm-hien-so" }, "Hiện số") as HTMLButtonElement;
+      const nutHien = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "xm-hien-so" }, "Hiện số") as HTMLButtonElement;
       const xacNhan = h("div", { class: "xm-xac-nhan", hidden: true },
         h("p", null, "Mỗi lần xem được ghi vào nhật ký. Xem số?"),
-        h("button", { type: "button", class: "btn btn-primary", onclick: async () => {
+        h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: async () => {
           xacNhan.hidden = true;
           try {
             const r = await api<Api.PhieuXemSoResponse>(`/api/parties/xac-minh/${d.id}/xem-so`, { method: "POST" });
@@ -116,7 +117,7 @@ export function dungHangChoXacMinh(goc: HTMLElement, staff: Staff): void {
             hienLoi(cauLoi(e));
           }
         } }, "Xem số"),
-        h("button", { type: "button", class: "btn", onclick: () => { xacNhan.hidden = true; } }, "Thôi"));
+        h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => { xacNhan.hidden = true; } }, "Thôi"));
       nutHien.addEventListener("click", () => {
         if (nutHien.dataset.dangHien === "1") {
           soEl.textContent = g.soChe;
@@ -141,7 +142,7 @@ export function dungHangChoXacMinh(goc: HTMLElement, staff: Staff): void {
     const khoaChapNhan = d.daGop ? CAU_DA_GOP : chuaAnh ? CAU_GIAY_TO_CHUA_ANH : null;
 
     const tieuDe = h("h3", { tabindex: -1, id: "xm-chi-tiet-tieu-de" }, `${nhanLoaiPhieu(d.loai)} — ${d.tenHoSo}`);
-    const nutDong = h("button", { type: "button", class: "btn btn-link", onclick: dongChiTiet }, "Đóng");
+    const nutDong = h("button", { type: "button", class: "nut", "data-cap": "loi", onclick: dongChiTiet }, "Đóng");
     const phan: (HTMLElement | null)[] = [
       h("div", { class: "xm-chi-tiet-dau" }, tieuDe, nutDong),
       dong("Gửi lúc", vnDateTimeText(d.guiLuc)),
@@ -172,15 +173,15 @@ export function dungHangChoXacMinh(goc: HTMLElement, staff: Staff): void {
       }
       void taiDanhSach();
     };
-    const nutChap = h("button", { type: "button", class: "btn btn-primary", id: "xm-chap-nhan", disabled: khoaChapNhan !== null }, "Chấp nhận") as HTMLButtonElement;
+    const nutChap = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "xm-chap-nhan", disabled: khoaChapNhan !== null }, "Chấp nhận") as HTMLButtonElement;
     const xacNhanChap = h("div", { class: "xm-xac-nhan", id: "xm-xac-nhan-chap", hidden: true },
       h("p", null, "Chấp nhận nguyên văn thông tin khai? Người xác minh không sửa được thông tin."),
-      h("button", { type: "button", class: "btn btn-primary", onclick: () => void xongLenh(() => api(`/api/parties/xac-minh/${d.id}/chap-nhan`, { method: "POST" }), "Đã chấp nhận.") }, "Chấp nhận"),
-      h("button", { type: "button", class: "btn", onclick: () => { xacNhanChap.hidden = true; } }, "Thôi"));
+      h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => void xongLenh(() => api(`/api/parties/xac-minh/${d.id}/chap-nhan`, { method: "POST" }), "Đã chấp nhận.") }, "Chấp nhận"),
+      h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => { xacNhanChap.hidden = true; } }, "Thôi"));
     nutChap.addEventListener("click", () => { khungTuChoi.hidden = true; xacNhanChap.hidden = false; });
 
-    const nutTu = h("button", { type: "button", class: "btn btn-danger", id: "xm-tu-choi" }, "Từ chối") as HTMLButtonElement;
-    const gui = h("button", { type: "button", class: "btn btn-danger", id: "xm-gui-tu-choi", disabled: true }, "Gửi từ chối") as HTMLButtonElement;
+    const nutTu = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", id: "xm-tu-choi" }, "Từ chối") as HTMLButtonElement;
+    const gui = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-tong": "nguy-hiem", id: "xm-gui-tu-choi", disabled: true }, "Gửi từ chối") as HTMLButtonElement;
     const chon = Object.entries(LY_DO_TU_CHOI).map(([ma, nhan]) => {
       const o = h("input", { type: "radio", name: "xm-ly-do", value: ma }) as HTMLInputElement;
       o.addEventListener("change", () => { gui.disabled = false; });
@@ -188,7 +189,7 @@ export function dungHangChoXacMinh(goc: HTMLElement, staff: Staff): void {
     });
     const khungTuChoi = h("fieldset", { class: "xm-tu-choi", id: "xm-khung-tu-choi", hidden: true },
       h("legend", null, "Chọn lý do từ chối"), ...chon,
-      h("div", { class: "xm-hang-nut" }, gui, h("button", { type: "button", class: "btn", onclick: () => { khungTuChoi.hidden = true; } }, "Thôi")));
+      h("div", { class: "xm-hang-nut" }, gui, h("button", { type: "button", class: "nut", "data-cap": "phu", onclick: () => { khungTuChoi.hidden = true; } }, "Thôi")));
     nutTu.addEventListener("click", () => { xacNhanChap.hidden = true; khungTuChoi.hidden = false; });
     gui.addEventListener("click", () => {
       const ma = (khungTuChoi.querySelector("input[name=xm-ly-do]:checked") as HTMLInputElement | null)?.value;

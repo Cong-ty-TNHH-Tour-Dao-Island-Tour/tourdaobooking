@@ -52,7 +52,7 @@ export function taoOChonTep(o: { ban: readonly TepNhap[]; khiDoi(ds: TepNhap[]):
   let ds: TepNhap[] = [...o.ban];
   let dangLam = 0;
   const input = h("input", { type: "file", multiple: true, accept: ACCEPT, hidden: true, id: `${o.id}-input`, "aria-hidden": "true", tabIndex: -1 });
-  const nut = h("button", { type: "button", class: "btn btn-link ht-tep-nut", id: `${o.id}-nut`, "aria-describedby": `${o.id}-nhac` }, icon("filePlus", 18), ` ${NHAN_DINH_KEM}`);
+  const nut = h("button", { type: "button", class: "nut ht-tep-nut", "data-cap": "loi", id: `${o.id}-nut`, "aria-describedby": `${o.id}-nhac` }, icon("filePlus", 18), ` ${NHAN_DINH_KEM}`);
   // Hình «thêm tệp» có sẵn của bộ (không vẽ thêm kẹp giấy): trang Đơn hàng nhúng CẢ bộ biểu tượng, một hình mới làm gói vượt trần src/goi-trang-nhe.test.ts.
   const nhac = h("p", { class: "muted ht-tep-nhac", id: `${o.id}-nhac` }, CAU_NHAC_GIAY_TO);
   const dangCB = h("p", { class: "muted", role: "status", hidden: true }, CAU_DANG_CHUAN_BI);
@@ -60,7 +60,7 @@ export function taoOChonTep(o: { ban: readonly TepNhap[]; khiDoi(ds: TepNhap[]):
   const ve = (): void => {
     const tt = thuTuAnh(ds);
     replaceChildren(danhSach, ...ds.map((t, i) => {
-      const bo = h("button", { type: "button", class: "btn btn-link ht-tep-bo", "aria-label": `Bỏ tệp ${t.ten}` }, "Bỏ");
+      const bo = h("button", { type: "button", class: "nut ht-tep-bo", "data-cap": "loi", "aria-label": `Bỏ tệp ${t.ten}` }, "Bỏ");
       bo.addEventListener("click", () => {
         ds = ds.filter((x) => x.khoa !== t.khoa);
         o.hienLoi(null);
@@ -127,7 +127,7 @@ const anhCuaTrang = new Map<string, HTMLElement | "loi">();
 const theTaiVe = (ticketId: string, t: FeedbackTepDto, nhan: string): HTMLElement =>
   h("div", { class: "ht-tep-the", "data-tep": t.id },
     h("span", null, nhan),
-    h("a", { class: "btn btn-link", href: duongTep(ticketId, t.id), target: "_blank", rel: "noopener", "aria-label": `${NHAN_TAI_VE} ${nhan}` }, NHAN_TAI_VE));
+    h("a", { class: "nut", "data-cap": "loi", href: duongTep(ticketId, t.id), target: "_blank", rel: "noopener", "aria-label": `${NHAN_TAI_VE} ${nhan}` }, NHAN_TAI_VE));
 
 function anh(ticketId: string, t: FeedbackTepDto, nhan: string): HTMLElement {
   const co = anhCuaTrang.get(t.id);
@@ -153,7 +153,7 @@ export function veTepTin(ticketId: string, tep: readonly FeedbackTepDto[], goTep
     if (cau !== null) return h("p", { class: "muted ht-tep-trang", "data-tep": t.id, "data-trang-thai": t.trangThai }, t.trangThai === "DA_GO" ? cau : `${cau} (${coTep(t.kichThuoc)})`);
     const khoi = t.loai === "pdf" ? theTaiVe(ticketId, t, nhan) : anh(ticketId, t, nhan);
     if (!goTep) return khoi;
-    const go = h("button", { type: "button", class: "btn btn-link ht-tep-go", "data-go-tep": t.id, "aria-label": `${NHAN_GO_TEP} ${nhan}` }, NHAN_GO_TEP);
+    const go = h("button", { type: "button", class: "nut ht-tep-go", "data-cap": "loi", "data-go-tep": t.id, "aria-label": `${NHAN_GO_TEP} ${nhan}` }, NHAN_GO_TEP);
     go.addEventListener("click", () => goTep(t, go, nhan));
     return h("div", { class: "ht-tep-o" }, khoi, go);
   }));
