@@ -290,6 +290,11 @@ Mỗi phần dùng lại khung của Phần 1 (`quyen-xoa.ts`, `thung-rac.ts`, `
 
 - **C6 — Nháp trong «Thùng rác»** (2026-12-01, qua phiên gốc, nguyên văn «theo khuyến nghị»): (a) — nháp do chính người lập xoá vẫn hiện ở «Thùng rác» kèm tên khách, Toàn quyền khôi phục được; **ngoại lệ có tên của ADR-0135**, chỉ cho nháp người lập tự xoá. Lệnh Xoá với nháp của người khác vẫn 404, kể cả Toàn quyền.
 - **Vé điện tử** (báo thêm, chủ không phản đối): đơn còn vé chưa thu hồi (kể cả vé đã dùng) không xoá được, kể cả Toàn quyền — đọc chặt ADR-0164 Đ2, giữ cho Phần 1.
+- **C7, C8** (2026-12-01, qua phiên gốc, nguyên văn «theo khuyến nghị cả bốn»):
+  - C7(a): đơn đã xoá **vẫn** được đếm vào hạn mức «Từ chối» (lượt từ chối đã xảy ra thật). Cùng lý đó, màn theo dõi lượt quét vé giữ lượt quét của đơn đã xoá.
+  - C7(b): mức giá và mức hoa hồng đã chụp vào đơn đã xoá **vẫn** bị khoá sửa (đơn khôi phục được, bản chụp phải giữ đúng).
+  - C8-1 = (a), kéo theo C7(c) = (a): với đơn đã xoá, các lệnh sổ tiền trên trang đơn do **Toàn quyền** làm, hoặc Toàn quyền khôi phục đơn rồi Kế toán làm như thường; ảnh chứng từ của đơn đã xoá chỉ Toàn quyền mở; lệnh trên màn Sổ công nợ Kế toán vẫn làm được. Trang đơn đã xoá của Toàn quyền ẩn lệnh sửa đơn, giữ phần tiền và các nút lệnh sổ.
+  - C8-2: **cho phép** «Thay lần thu» trên đơn đã xoá — sửa sổ (đảo + ghi lại), không phải khoản thu mới; trigger `bil_payment_receipt` của 0196 miễn khoản thu thay thế.
 
 ## Còn chờ chủ
 
