@@ -22,6 +22,7 @@ import { oMaGiaoDich } from "./o-ma-giao-dich";
 import { openHandlerSheet } from "./handler-sheet";
 import { banHangDaLuu, banHangFailure, banHangTrang } from "../src/shared/ban-hang-view";
 import { icon } from "./icons";
+import { huyHieuTrangThai } from "./huy-hieu-don";
 import { suKienVeDon, taoBoLamMoi } from "./lam-moi-logic";
 import { renderServices } from "./order-services";
 import { initAnhBanGiao } from "./anh-ban-giao";
@@ -645,7 +646,7 @@ function summaryBand(order: Order): HTMLElement {
 function badgeTrangThai(order: Order): HTMLElement {
   // ADR-0166 câu 5: «Chờ xác nhận» khi đơn nháp có yêu cầu xác nhận đang mở (cùng dữ liệu với dải «Chờ xác nhận · còn N phút»); chưa gửi → «Chưa xác nhận».
   const tt = trangThaiHienThi({ ...order, dangCho: xacNhan?.yeuCau != null });
-  return h("span", { class: `badge badge-${tt.khoa}` }, tt.nhan);
+  return huyHieuTrangThai(tt);
 }
 
 // ---- Thanh toán (sổ tiền lượt 1 — ADR-0025, ADR-0026): số do billing tính; trình duyệt chỉ vẽ, ẩn/hiện nút theo cờ máy chủ gửi ----
@@ -778,10 +779,10 @@ const thanCuaMa = (d: ReturnType<ReturnType<typeof oMaGiaoDich>["doc"]>): Record
 /** Mở một hàng xác nhận tại chỗ: `noiDung` (các ô nhập, nếu có) + nút ghi + "Thôi"; `ghi` trả lời gọi máy chủ; xong → tải lại đơn và báo. */
 function hangXacNhan(opts: { nhan: string; action: string; cau: string; nutGhi: string; o?: HTMLElement[]; ghi: () => Promise<unknown>; bao: string; kiem?: () => string | null }): HTMLElement {
   const wrap = h("span", { class: "pay-inline" });
-  const mo = h("button", { type: "button", class: "btn btn-link", "data-action": opts.action }, opts.nhan);
+  const mo = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": opts.action }, opts.nhan);
   mo.addEventListener("click", () => {
-    const ghi = h("button", { type: "submit", class: "btn btn-primary" }, opts.nutGhi);
-    const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+    const ghi = h("button", { type: "submit", class: "nut", "data-cap": "chinh" }, opts.nutGhi);
+    const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
     const form = h(
       "form",
       { class: "pay-form", "data-khoi": `xac-nhan-${opts.action}` },
@@ -983,7 +984,7 @@ function khoiCoc(order: Order, c: Api.CocDonDto): HTMLElement {
 function oBienLaiLanThu(order: Order, receiptId: string, tt: NonNullable<Api.LanThuDto["bienLai"]>): HTMLElement {
   const cau = cauTrangThaiBienLai(tt);
   if (cau !== null) return h("span", { class: "muted", "data-bien-lai": tt }, ` · ${cau}`);
-  return h("a", { class: "btn btn-link", href: duongBienLai(order.id, receiptId), target: "_blank", rel: "noopener", "data-action": "xem-bien-lai", "data-bien-lai": tt }, NHAN_XEM_BIEN_LAI);
+  return h("a", { class: "nut", "data-cap": "loi", href: duongBienLai(order.id, receiptId), target: "_blank", rel: "noopener", "data-action": "xem-bien-lai", "data-bien-lai": tt }, NHAN_XEM_BIEN_LAI);
 }
 
 /** ADR-0120 Điều 1 mục 3: dòng nhắc Kế toán dưới khoản "Công ty thu" đang đối chiếu — người khai, số tiền, số ngày chờ (quá 3 ngày thì nổi màu cảnh báo). Không số điện thoại / tài khoản / mã giao dịch. */
@@ -1115,7 +1116,7 @@ function khoiPhanDinh(order: Order, t: Api.OrderPaymentsResponse): HTMLElement |
       ghi: () => api("/api/ledger/phan-dinh", { method: "POST", body: { orderId: order.id, soTien: parseMoney(so.value), lyDo: lyDo.value.trim() } }),
       bao: "Đã gửi đề nghị phân định.",
     }),
-    h("a", { class: "btn btn-link", href: "/phan-dinh" }, "Xem phiếu phân định"),
+    h("a", { class: "nut", "data-cap": "loi", href: "/phan-dinh" }, "Xem phiếu phân định"),
   );
 }
 
@@ -1209,7 +1210,7 @@ function khoiKeToan(order: Order, t: Api.OrderPaymentsResponse): HTMLElement | n
 
 /** Lý do giữ `stale` (đơn vừa đổi giữa hai lần đọc — Task 9 M-5): nút tải lại đơn ngay cạnh câu. */
 function nutTaiLaiDon(): HTMLButtonElement {
-  const b = h("button", { type: "button", class: "btn btn-link", "data-action": "tai-lai-don" }, "Tải lại");
+  const b = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "tai-lai-don" }, "Tải lại");
   b.addEventListener("click", () => void load());
   return b;
 }
@@ -1297,8 +1298,8 @@ function nutGhiThu(order: Order, t: Api.OrderPaymentsResponse, luaChon: readonly
     hinhThuc.addEventListener("change", capNhatMa);
     nguoi.addEventListener("change", capNhatMa);
     capNhatMa();
-    const ghi = h("button", { type: "submit", class: "btn btn-primary" }, "Ghi");
-    const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+    const ghi = h("button", { type: "submit", class: "nut", "data-cap": "chinh" }, "Ghi");
+    const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
     const form = h(
       "form",
       { class: "pay-form", "data-khoi": "form-lan-thu" },
@@ -1378,13 +1379,13 @@ function moBangQr(order: Order, t: Api.OrderPaymentsResponse, opener: HTMLElemen
   // Ô số tiền để TRỐNG lúc mở: số còn lại trong `t` là của lúc tải trang và có thể đã cũ. Lần gọi đầu không gửi `soTien` (máy chủ mặc định = số còn lại hiện hành);
   // ô được đặt lại theo số máy chủ đã dùng ngay khi phản hồi về (xem `nap`).
   const soTien = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", id: "qr-so-tien" }) as HTMLInputElement;
-  const tao = h("button", { type: "button", class: "btn", "data-action": "qr-tao-lai" }, "Tạo lại mã");
+  const tao = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "qr-tao-lai" }, "Tạo lại mã");
   const trangThai = h("p", { class: "muted", role: "status", "data-khoi": "qr-trang-thai", hidden: true });
   const canvas = h("canvas", { class: "qr-anh", role: "img", "aria-label": "Mã QR thanh toán", hidden: true }) as HTMLCanvasElement;
   const dong = h("div", { class: "qr-dong", "data-khoi": "qr-thong-tin" });
   const loiEl = h("p", { class: "alert danger", role: "alert", hidden: true });
-  const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "qr-luu-anh", disabled: true }, "Lưu ảnh");
-  const daChuyen = t.coTheGhiThu ? h("button", { type: "button", class: "btn", "data-action": "qr-da-chuyen", disabled: true }, "Ghi khoản thu này") : null;
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "qr-luu-anh", disabled: true }, "Lưu ảnh");
+  const daChuyen = t.coTheGhiThu ? h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "qr-da-chuyen", disabled: true }, "Ghi khoản thu này") : null;
   let anh: Blob | null = null;
   let hien: Api.QrThanhToanDto | null = null;
   let dangChiaSe = false;
@@ -1488,7 +1489,7 @@ function nutCongNo(order: Order): HTMLButtonElement {
 
 async function moPhieuCongNo(order: Order, opener: HTMLElement): Promise<void> {
   const than = h("div", { "data-khoi": "phieu-cong-no" }, h("p", { class: "muted", role: "status" }, "Đang tải…"));
-  const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "phieu-luu-anh", hidden: true }, "Lưu ảnh");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "phieu-luu-anh", hidden: true }, "Lưu ảnh");
   const bang = moBangTruot({ title: TEN_PHIEU_CONG_NO, body: [than], foot: [luu], footClass: "qr-foot", opener });
   if (!bang) return;
   try {
@@ -1830,8 +1831,8 @@ function nutHuyDon(tren: boolean): HTMLElement {
     const ghiChu = h("input", {
       type: "text", maxlength: GHI_CHU_HUY_TOI_DA, autocomplete: "off", placeholder: "Ghi rõ lý do (không nhập số điện thoại)", "aria-label": "Lý do khác", hidden: true,
     });
-    const nut = h("button", { type: "submit", class: "btn btn-danger", disabled: true }, "Huỷ đơn");
-    const giu = h("button", { type: "button", class: "btn" }, "Không huỷ");
+    const nut = h("button", { type: "submit", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true }, "Huỷ đơn");
+    const giu = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Không huỷ");
     const capNhat = (): void => {
       nut.disabled = chon === null || (chon === "OTHER" && ghiChu.value.trim() === "");
     };

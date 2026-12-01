@@ -28,6 +28,8 @@ export const CHANGELOG: readonly ReleaseNote[] = [
       { kind: "doi", text: "Trang Tôi, Hỗ trợ, bước nhập mã hai lớp: nút và nhãn trạng thái theo kiểu chung của Nền tảng; nút chốt việc không hoàn tác có nền đỏ." },
       { kind: "doi", text: "Nút ở hộp hỏi xác nhận, bảng thông báo, Trợ lý và các màn quản trị cùng kiểu với trang khác: chữ nút phụ mảnh hơn, nút «Kết thúc» có viền đỏ." },
       { kind: "doi", text: "Huy hiệu «Đang áp dụng», «Sắp áp dụng», «Đã ngừng» ở phần lịch sử có thêm hình nhỏ để dễ phân biệt." },
+      { kind: "doi", text: "Đơn hàng: nút xác nhận việc không làm lại được (Huỷ đơn, Bỏ lượt, Bỏ khỏi danh sách, Trả lại, Từ chối khoản nộp) có nền đỏ đặc, dễ nhận ra hơn." },
+      { kind: "doi", text: "Đơn hàng: nhãn trạng thái đơn (Nháp, Đã xác nhận, Khách đã trả đủ…) có thêm hình nhỏ; nút trong các bảng sửa đơn theo cùng một kiểu." },
     ],
   },
   {

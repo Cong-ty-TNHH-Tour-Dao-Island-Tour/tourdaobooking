@@ -74,7 +74,7 @@ export function oDatQuaDoiTac(v: { daChon: BenDatChon | null; onDoi: (chon: BenD
     replaceChildren(
       ds,
       ...ketQua.map((r) => {
-        const b = h("button", { type: "button", class: "btn dqdt-dong", "data-party-id": r.partyId }, h("span", { class: "dqdt-ten" }, r.ten), h("span", { class: "muted" }, NHAN_LOAI[r.loai]));
+        const b = h("button", { type: "button", class: "nut dqdt-dong", "data-cap": "phu", "data-party-id": r.partyId }, h("span", { class: "dqdt-ten" }, r.ten), h("span", { class: "muted" }, NHAN_LOAI[r.loai]));
         b.addEventListener("click", () => {
           doi({ partyId: r.partyId, ten: r.ten, loai: r.loai });
           root.querySelector<HTMLElement>('[data-action="dat-qua-doi"]')?.focus(); // nút vừa bấm bị gỡ — đưa tiêu điểm vào liên kết "Đổi" mới
@@ -86,7 +86,7 @@ export function oDatQuaDoiTac(v: { daChon: BenDatChon | null; onDoi: (chon: BenD
 
   function ve(): void {
     if (chon) {
-      const doiBtn = h("button", { type: "button", class: "btn btn-link", "data-action": "dat-qua-doi" }, "Đổi");
+      const doiBtn = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "dat-qua-doi" }, "Đổi");
       doiBtn.addEventListener("click", () => {
         // Bỏ chọn cũ (ô tên / SĐT khách trở lại như khi chưa chọn) rồi mở ô tìm ngay như bấm "Qua đối tác" — vẽ MỘT lần (nợ T3, Việc 9: trước đây `doi(null)` vẽ
         // công tắc ở "Khách lẻ" rồi `moTim` vẽ lại; cùng một lượt JS nên mắt không thấy, nhưng nút "Đổi" bị gỡ hai lần và tiêu điểm đi qua <body>).

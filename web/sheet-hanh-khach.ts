@@ -27,8 +27,8 @@ export function openSheetHanhKhach(o: SheetHanhKhachOptions, opener: HTMLElement
     newKey: () => `m5-${++seq}`, onChange: () => undefined, ma: "m5",
   });
   const bannerEl = h("div", { class: "banner", role: "alert", hidden: true });
-  const huy = h("button", { type: "button", class: "btn" }, "Huỷ");
-  const luu = h("button", { type: "button", class: "btn btn-primary", "data-action": "luu-hanh-khach" }, "Lưu");
+  const huy = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Huỷ");
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "luu-hanh-khach" }, "Lưu");
   const bt = moBangTruot({ title: "Sửa danh sách hành khách", opener, footClass: "dd-sheet-foot", body: [bannerEl, khoi.root], foot: [huy, luu] });
   if (!bt) return;
   bt.dialog.classList.add("hk-sheet");

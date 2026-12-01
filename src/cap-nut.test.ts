@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { CAP_THEO_DONG_TU, capTheoChu } from "./shared/cap-nut.ts";
 
-/** Đo 24/11/2026 (đợt gốc ngôn ngữ thị giác, chưa đổi màn nào). */
-const TRAN_LECH = 21;
+/** Đo 24/11/2026 (đợt gốc ngôn ngữ thị giác, chưa đổi màn nào): 21. Hạ 21 → 18 (đợt G2 gỡ lớp cũ họ Đơn hàng, 1/12/2026): đúng số đo sau khi ghép main f37b73644
+ * (bỏ qua thêm nút chốt đỏ đặc `data-tong="nguy-hiem"`, nên «Xoá hẳn ảnh», «Ngừng dùng» ra khỏi danh sách); 18 gồm bốn nút «Tạo lại mã», «Tạo đường dẫn cho khách», «Gửi Zalo», «Tạo hồ sơ mới» giữ nút viền — chủ dự án duyệt 1/12/2026 («Duyệt cả bốn», điều 2A trang ảnh G2). */
+const TRAN_LECH = 18;
 // Đợt G1 gỡ lớp cũ (01/12/2026) giữ dáng cũ cho bốn nút lệch bảng: «Ngừng bán theo ngày» (chinh), «Lưu mức tăng tối đa» (phu), «Lưu cho màn này» (phu), «Về mặc định» (loi).
 // Chủ duyệt 01/12/2026 «1A, 2 và 3 đồng ý» (điều 2: giữ dáng cũ, nới máy đếm đúng số nút đó). Trên nhánh G1 số đếm = 20 ≤ 21 nên chưa phải nới; ghép với đợt khác thì cộng đúng 4.
 
@@ -28,7 +29,7 @@ function lech(): string[] {
   for (const tep of readdirSync(thu).filter((t) => t.endsWith(".ts")).sort()) {
     for (const { thamSo, chu } of nutTrongMa(readFileSync(new URL(tep, thu), "utf8"))) {
       const dung = capTheoChu(chu);
-      if (!dung || /"data-tong":\s*"san-ho"/.test(thamSo)) continue;
+      if (!dung || /"data-tong":\s*"(san-ho|nguy-hiem)"/.test(thamSo)) continue; // nút san hô và nút chốt cuối đỏ đặc của khung hỏi lại không theo bảng (chủ dự án duyệt 1/12/2026, «Duyệt cả bốn», đợt G2 điều 1)
       const cap = /"data-cap":\s*"([a-z-]+)"/.exec(thamSo)?.[1] ?? "(không cấp)";
       if (cap !== dung) ra.push(`${tep}: «${chu}» là ${cap}, bảng là ${dung}`);
     }

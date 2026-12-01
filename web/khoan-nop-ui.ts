@@ -17,7 +17,7 @@ const loiCua = (err: unknown): string => (err instanceof ApiError ? err.message 
 function dongKhoan(orderId: string, k: Api.KhoanNopDto, xacNhanDuoc: boolean, taiLai: () => void): HTMLElement {
   const bl = cauTrangThaiBienLai(k.bienLai);
   const xem = bl === null
-    ? h("a", { class: "btn btn-link", href: duongBienLaiNop(orderId, k.id), target: "_blank", rel: "noopener", "data-action": "xem-bien-lai-nop" }, NHAN_XEM_BIEN_LAI)
+    ? h("a", { class: "nut", "data-cap": "loi", href: duongBienLaiNop(orderId, k.id), target: "_blank", rel: "noopener", "data-action": "xem-bien-lai-nop" }, NHAN_XEM_BIEN_LAI)
     : h("span", { class: "muted" }, ` · ${bl}`);
   const li = h(
     "li",
@@ -32,8 +32,8 @@ function dongKhoan(orderId: string, k: Api.KhoanNopDto, xacNhanDuoc: boolean, ta
     k.quyetLuc ? h("p", { class: "muted" }, dateTime(k.quyetLuc)) : null,
   );
   if (!(xacNhanDuoc && k.trangThai === "PENDING" && !k.laNguoiGhi)) return li;
-  const nhan = h("button", { type: "button", class: "btn btn-primary", "data-action": "xac-nhan-nop" }, "Xác nhận đã nhận");
-  const tu = h("button", { type: "button", class: "btn", "data-action": "tu-choi-nop" }, "Từ chối");
+  const nhan = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "xac-nhan-nop" }, "Xác nhận đã nhận");
+  const tu = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "tu-choi-nop" }, "Từ chối");
   const loi = h("p", { class: "alert danger", role: "alert", hidden: true });
   const baoLoi = (cau: string) => {
     loi.textContent = cau;
@@ -43,8 +43,8 @@ function dongKhoan(orderId: string, k: Api.KhoanNopDto, xacNhanDuoc: boolean, ta
   nhan.addEventListener("click", () => {
     if (li.querySelector('[data-khoi="xac-nhan-nop"]')) return;
     const ma = oMaGiaoDich(); // mã giao dịch + số thực chuyển theo sao kê: BẮT BUỘC (máy chủ cũng kiểm); cùng ô với «Công ty đã nhận» của khoản thu
-    const chac = h("button", { type: "button", class: "btn btn-primary", "data-action": "xac-nhan-nop-chac" }, "Xác nhận đã nhận");
-    const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+    const chac = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "xac-nhan-nop-chac" }, "Xác nhận đã nhận");
+    const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
     const hang = h(
       "div",
       { class: "stack", "data-khoi": "xac-nhan-nop", role: "group", "aria-label": "Xác nhận khoản nộp" },
@@ -74,8 +74,8 @@ function dongKhoan(orderId: string, k: Api.KhoanNopDto, xacNhanDuoc: boolean, ta
   });
   tu.addEventListener("click", () => {
     const o = h("textarea", { rows: 2, maxlength: 500, "aria-label": "Lý do từ chối" }) as HTMLTextAreaElement;
-    const gui = h("button", { type: "submit", class: "btn btn-danger", "data-action": "tu-choi-nop-gui" }, "Từ chối");
-    const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+    const gui = h("button", { type: "submit", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", "data-action": "tu-choi-nop-gui" }, "Từ chối");
+    const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
     const form = h("form", { class: "stack", "data-khoi": "tu-choi-nop" }, h("label", null, "Lý do từ chối (đại lý sẽ thấy)", o), h("div", { class: "handler-actions" }, gui, thoi)) as HTMLFormElement;
     thoi.addEventListener("click", () => form.remove());
     form.addEventListener("submit", async (e) => {
@@ -106,8 +106,8 @@ function formNop(orderId: string, nop: Api.PhieuNopDto, wrap: HTMLElement, mo: H
   const ngay = h("input", { type: "date", id: "nop-ngay", value: homNay, max: homNay }) as HTMLInputElement;
   const anh = h("input", { type: "file", accept: ACCEPT_ANH_PDF, id: "nop-bien-lai" }) as HTMLInputElement;
   const X = nop.khachDaTra ?? 0;
-  const gui = h("button", { type: "submit", class: "btn btn-primary", "data-action": "da-chuyen-tien-gui" }, NUT_DA_CHUYEN_TIEN);
-  const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+  const gui = h("button", { type: "submit", class: "nut", "data-cap": "chinh", "data-action": "da-chuyen-tien-gui" }, NUT_DA_CHUYEN_TIEN);
+  const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
   const loi = h("p", { class: "alert danger", role: "alert", hidden: true });
   const baoLoi = (cau: string) => {
     loi.textContent = cau;
@@ -159,7 +159,7 @@ export function khoiKhoanNop(orderId: string, nop: Api.PhieuNopDto | undefined, 
   let nut: HTMLElement | null = null;
   if (nop.ghiDuoc) {
     const wrap = h("div", { "data-khoi": "nop-wrap" });
-    const mo = h("button", { type: "button", class: "btn btn-primary", "data-action": "da-chuyen-tien" }, NUT_DA_CHUYEN_TIEN);
+    const mo = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "da-chuyen-tien" }, NUT_DA_CHUYEN_TIEN);
     mo.addEventListener("click", () => {
       replaceChildren(wrap, formNop(orderId, nop, wrap, mo, taiLai));
       (wrap.querySelector("#nop-so-tien") as HTMLInputElement | null)?.focus();

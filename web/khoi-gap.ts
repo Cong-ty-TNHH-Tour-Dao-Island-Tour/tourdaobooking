@@ -36,7 +36,7 @@ export function taoKhoiGap(o: {
   const id = o.than.id || `gap-than-${++dem}`;
   o.than.id = id;
   o.than.setAttribute("data-gap-than", o.ma);
-  const nut = o.nut ?? h("button", { type: "button", class: "btn btn-link gap-nut", "data-gap": o.ma, "aria-expanded": "false", "aria-controls": id }, o.nhan);
+  const nut = o.nut ?? h("button", { type: "button", class: "nut gap-nut", "data-cap": "loi", "data-gap": o.ma, "aria-expanded": "false", "aria-controls": id }, o.nhan);
   if (o.nut) {
     nut.setAttribute("data-gap", o.ma);
     nut.setAttribute("aria-controls", id);

@@ -138,7 +138,10 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // Hạ 119.881 → 119.868 (−13, 01/12/2026): tên đọc nút chữ cái đầu thanh trên bỏ chữ «Tài khoản: » (WCAG 2.5.3, src/bar-avatar-ten-doc.test.ts). Trần = đúng số đo.
 // Nới 119.868 → 119.973 (+105, gỡ lớp cũ đợt G1, 01/12/2026): tên lớp nút chung dài hơn tên cũ ở shell, bang-truot, thong-bao-ui, tro-ly, dai ("btn" → "nut" + data-cap);
 // không thêm mã nghiệp vụ. Đo thật trên nền fffddc4aa (= main f37b73644 + phần 1). Chủ duyệt 01/12/2026, nguyên văn «1A, 2 và 3 đồng ý» (điều 3: nới đúng 105 byte). Trần = đúng số đo.
-const TRAN_ORDERS = 119_973;
+// Nới 119.868 → 120.094 (+226, 01/12/2026, đợt G2 gỡ lớp cũ họ Đơn hàng): huy hiệu trạng thái đơn theo bộ chung có hình (`web/huy-hieu-don.ts`) và nút `.nut[data-cap]` ở
+// thẻ đơn. Trần = đúng số đo trên mã đã ghép main f37b73644. Chủ dự án duyệt 1/12/2026 («Duyệt cả bốn», điều 3A trang ảnh G2: nới trần đúng bằng số đo).
+// Nhánh gộp G1+G2+G4 (01/12/2026): trần = đúng số đo sau khi ghép đủ (G1 +105, G2 +226 cộng dồn trên cùng gói); chủ đã duyệt cả hai lần nới, không thêm mã.
+const TRAN_ORDERS = 120_094;
 
 function dung(trang: string) {
   const r = buildSync({
