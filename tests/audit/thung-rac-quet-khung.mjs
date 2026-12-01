@@ -25,7 +25,8 @@
 //   SO_GIU_NGUYEN: số Trả sau (chủ chọn C2) và Sổ công nợ phải S2 == S1 — khác nghĩa với `soDuocDoi` («được khác lượt TRƯỚC KHI GIEO»).
 //   CHUA_LOC_DON: route còn lộ — CHỈ CO LẠI (route có tên mà không còn lộ ⇒ đỏ «chưa lọc thừa»); hết Task 6 phải rỗng.
 //   CỔNG ĐỦ DANH SÁCH: mọi route quét phải được XẾP — thấy đơn ở S1; hoặc máy tự xếp «không đọc đơn» (có ghế 2xx ở S1 và mọi câu SQL các lời gọi S1 đã chạy — ghi bằng cách bọc
-//   `env.DB` — không nhắc nguồn đơn; bảng cấu hình `ord_*` tính từ lược đồ); hoặc có tên ở PHAI_NHAY / CHUA_NHAY / KHONG_VOI_TOI / KHONG_DOC_DON / TRANG_TOAN_QUYEN. Chưa xếp ⇒ đỏ.
+//   `env.DB` — không nhắc NGUON_DON: bảng có cột trỏ đơn, bảng tới được qua khoá ngoại, view đọc chúng, tính từ lược đồ); hoặc có tên ở PHAI_NHAY / CHUA_NHAY / KHONG_VOI_TOI /
+//   KHONG_DOC_DON / TRANG_TOAN_QUYEN. Chưa xếp ⇒ đỏ.
 //   Giới hạn của cách tự xếp: chỉ thấy NHÁNH đã chạy ở S1 — câu đọc đơn nằm ở nhánh chưa chạy (tham số khác, dữ liệu chưa gieo) thì máy không thấy.
 //
 // GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở CHUA_NHAY — route đọc dữ liệu đơn mà chưa thấy đơn ở S1 — và KHONG_VOI_TOI): tham số ghi «giả» ở THAM_SO là mã không có
@@ -201,6 +202,9 @@ export const CHUA_NHAY = {
   "GET /api/pricing/hoa-hong/:id/sua": "mức hoa hồng thật (:id thật) đã được đơn chụp — «đã chụp chưa» đọc bản chụp của đơn (hàm tiêm hoiDaChup) — văn phòng",
   "GET /api/pricing/muc-ta/gan/:id/sua": "dòng gán mức theo tổ chức thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng",
   "GET /api/pricing/muc-rieng/:id/sua": "mức riêng thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng",
+  "GET /api/ve/kho": "vé đã cấp rồi đóng của đơn — số tồn kho theo dịch vụ đếm vdt_allocation / vdt_delivery — văn phòng",
+  "GET /api/ve/lo": "vé đã cấp rồi đóng của đơn — số vé theo lô đếm vdt_allocation — văn phòng",
+  "GET /api/ve/nguoi-quet": "lượt quét vé của đơn — số lượt theo người quét (vdt_scan), biến thể ?ngay= — Quản trị, Toàn quyền",
 };
 
 /** Trang của Toàn quyền ĐƯỢC thấy đơn đã xoá (ADR-0238 Đ1, Đ6): miễn phép (a)(b) cho ghế Toàn quyền; ghế khác vẫn quét. Kèm bài riêng. */
@@ -222,6 +226,9 @@ export const KHONG_DOC_DON = {
   "GET /api/dang-ky/phieu/:id/xem-duyet": "xem trước khi duyệt phiếu đăng ký đối tác (hồ sơ, vai, cấp) — chưa có đơn",
   "GET /api/feedback/:id/messages": "đọc dòng phiếu (có cột order_id) để kiểm quyền, thân chỉ tin nhắn + trạng thái phiếu — mã đơn của phiếu ở GET /api/feedback/:id (CHUA_LOC_DON); S1 với phiếu gắn X1 không đổi",
   "GET /api/feedback/:id/tep/:tid": "byte tệp đính kèm của phiếu hỗ trợ — đọc dòng phiếu để kiểm quyền, không trả dữ liệu đơn",
+  "GET /api/feedback/badge": "số phiếu hỗ trợ chưa đọc (của tôi / hàng chờ) — câu đếm fbk_ticket, fbk_ticket_read; phiếu không bị xoá theo đơn (ADR-0238 Đ5), không mã / số của đơn",
+  "GET /api/feedback/teams/:id/members": "thành viên nhóm hỗ trợ — câu có đếm phiếu (fbk_ticket) theo người, không mã / số của đơn; phiếu không bị xoá theo đơn",
+  "GET /api/feedback/tep-cho-xoa": "hàng chờ dọn kho tệp hỗ trợ — mã tệp, mã phiếu, khoá kho (fbk_attachment, fbk_message), không dữ liệu đơn",
   "GET /api/parties/:id/documents/:did/tep": "tệp giấy tờ của hồ sơ (CCCD, GPLX…)",
   "GET /api/parties/:id/documents/:did/tep/:tid": "tệp giấy tờ của hồ sơ",
   "GET /api/parties/:id/tai-khoan-nhan-tien": "tài khoản nhận tiền của hồ sơ",
@@ -346,6 +353,7 @@ export const TRUY_VAN = {
   "GET /api/van-chuyen/chi-phi": { ngay: () => `tu=${NGAY}&den=${NGAY}` },
   "GET /api/ve/doi-chieu": { ngay: () => `ngay=${NGAY}` },
   "GET /api/ve/luot-quet": { ngay: () => `ngay=${NGAY}` },
+  "GET /api/ve/nguoi-quet": { ngay: () => `ngay=${NGAY}` },
   "GET /api/feedback/queue": { team: () => "team=fbk-team-ky-thuat" },
   "GET /api/parties/lookup": { phone: () => "phone=0912345678" },
   "GET /api/tra-sau/con-duoc-dung": { benDat: () => `benDat=${TO_CHUC}` },
@@ -621,32 +629,42 @@ function ghiCauSql(w) {
     exec: (sql) => (ghi(sql), goc.exec(sql)),
   };
 }
-/** Cột trỏ đơn / chặng / hành khách của đơn (ở bảng của đơn lẫn bảng module khác: khoản thu, chuyến, vé, ảnh, phiếu…). */
-const COT_TRO_DON = /^(?:target_)?order_id$|^leg_id$|^passenger_key$|^passenger_row_id$/;
 /**
- * BẢNG CẤU HÌNH của module đơn — tính MÁY từ lược đồ CSDL thử (không ghi tay): bảng `ord_*` KHÔNG có cột trỏ đơn và KHÔNG có đường khoá ngoại (bắc cầu) tới `orders` hay tới bảng có cột
- * trỏ đơn (vd `ord_manual_service_policy`, `ord_checkin_service_rule`). Câu SQL chỉ nhắc các bảng này không phải là đọc dữ liệu đơn.
+ * Cột TRỎ ĐƠN / dòng con của đơn (ở bảng của đơn lẫn bảng module khác: khoản thu, chuyến, vé, ảnh, phiếu…). Nghiêng về «có»: mọi cột kết thúc `order_id`, cột trỏ dịch vụ / dòng của đơn,
+ * chặng, hành khách.
  */
-export const BANG_CAU_HINH_DON = (() => {
+const COT_TRO_DON = /order_id$|^order_service_id$|^order_item_id$|^leg_id$|^passenger_key$|^passenger_row_id$/;
+/**
+ * NGUỒN DỮ LIỆU ĐƠN — tính MÁY từ lược đồ CSDL thử (không ghi tay), cùng một lượt với BANG_CAU_HINH_DON:
+ *   bảng: `orders` + mọi bảng có cột trỏ đơn + mọi bảng có đường khoá ngoại (bắc cầu, tới điểm dừng) tới các bảng đó;
+ *   view: mọi view mà câu định nghĩa (`sqlite_master.sql`, bắc cầu qua view khác) nhắc một bảng / view của tập.
+ * BẢNG CẤU HÌNH của module đơn = bảng `ord_*` KHÔNG thuộc tập (vd `ord_manual_service_policy`) — câu chỉ nhắc chúng không phải đọc dữ liệu đơn.
+ */
+export const { NGUON_DON, BANG_CAU_HINH_DON } = (() => {
   const db = openDb();
   try {
     const bang = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name);
-    const don = new Set(["orders"]);
-    for (const t of bang) if (db.prepare("SELECT name FROM pragma_table_info(?)").all(t).some((c) => COT_TRO_DON.test(c.name))) don.add(t);
+    const view = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'view'").all().map((r) => ({ name: r.name, ten: new Set((r.sql ?? "").toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? []) }));
+    const nguon = new Set(["orders"]);
+    for (const t of bang) if (db.prepare("SELECT name FROM pragma_table_info(?)").all(t).some((c) => COT_TRO_DON.test(c.name))) nguon.add(t);
     const fk = new Map(bang.map((t) => [t, db.prepare('SELECT "table" AS den FROM pragma_foreign_key_list(?)').all(t).map((r) => r.den)]));
     for (let doi = true; doi; ) {
       doi = false;
-      for (const t of bang) if (!don.has(t) && fk.get(t).some((d) => don.has(d))) { don.add(t); doi = true; }
+      for (const t of bang) if (!nguon.has(t) && fk.get(t).some((d) => nguon.has(d))) { nguon.add(t); doi = true; }
+      for (const v of view) if (!nguon.has(v.name) && [...v.ten].some((x) => nguon.has(x))) { nguon.add(v.name); doi = true; }
     }
-    return new Set(bang.filter((t) => t.startsWith("ord_") && !don.has(t)));
+    return { NGUON_DON: nguon, BANG_CAU_HINH_DON: new Set(bang.filter((t) => t.startsWith("ord_") && !nguon.has(t))) };
   } finally {
     db.close();
   }
 })();
-/** Câu SQL đọc DỮ LIỆU ĐƠN: nhắc `orders`, bảng `order_*`, bảng / view `ord_*` / `v_ord_*` (trừ BANG_CAU_HINH_DON), hoặc cột trỏ đơn. Nghiêng về «có» khi không chắc. */
+/**
+ * Câu SQL đọc DỮ LIỆU ĐƠN: nhắc một tên thuộc NGUON_DON (bảng / view, kể cả view của module khác như `v_bil_party_balance`, `v_dsp_order_handler`, `v_aud_*`), một cột trỏ đơn, hoặc một
+ * tên `ord_*` / `v_ord_*` không thuộc BANG_CAU_HINH_DON. Nghiêng về «có» khi không chắc.
+ */
 export function docDuLieuDon(sql) {
-  if (/\borders\b|\border_[a-z_]+|\b(?:target_)?order_id\b|\bleg_id\b|\bpassenger_key\b|\bpassenger_row_id\b/i.test(sql)) return true;
-  return [...sql.matchAll(/\b(?:v_)?ord_[a-z_]+\b/gi)].some((m) => !BANG_CAU_HINH_DON.has(m[0].toLowerCase()));
+  const ten = sql.toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? [];
+  return ten.some((x) => NGUON_DON.has(x) || COT_TRO_DON.test(x) || (/^(?:v_)?ord_/.test(x) && !BANG_CAU_HINH_DON.has(x)));
 }
 
 async function luot(w, cookie, routes, f) {
@@ -781,7 +799,7 @@ export async function kiemPhan(phan) {
   // và MỌI câu SQL các lời gọi S1 của route đã chạy không nhắc nguồn đơn (docDuLieuDon); còn lại phải có tên ở một danh sách. Route mới đọc đơn mà gieo chưa tới ⇒ đỏ, buộc ghi CHUA_NHAY.
   const s1Cua = (k) => [...s1.values()].filter((r) => r.k === k);
   const tuXep = routes.filter((k) => !nhay.has(k) && s1Cua(k).some((r) => r.status >= 200 && r.status < 300) && !s1Cua(k).some((r) => r.docDon));
-  test(`${nhan} cổng đủ danh sách: mọi route quét được xếp — thấy đơn ở S1 (${routes.filter((k) => nhay.has(k)).length}), máy tự xếp «không đọc đơn» (${tuXep.length}: có ghế 2xx ở S1, mọi câu SQL không nhắc nguồn đơn; ${BANG_CAU_HINH_DON.size} bảng cấu hình ord_* tính từ lược đồ), hoặc có tên ở PHAI_NHAY / CHUA_NHAY / KHONG_VOI_TOI / KHONG_DOC_DON / TRANG_TOAN_QUYEN`, () => {
+  test(`${nhan} cổng đủ danh sách: mọi route quét được xếp — thấy đơn ở S1 (${routes.filter((k) => nhay.has(k)).length}), máy tự xếp «không đọc đơn» (${tuXep.length}: có ghế 2xx ở S1, mọi câu SQL không nhắc nguồn đơn — ${NGUON_DON.size} bảng / view tính từ lược đồ, trừ ${BANG_CAU_HINH_DON.size} bảng cấu hình ord_*), hoặc có tên ở PHAI_NHAY / CHUA_NHAY / KHONG_VOI_TOI / KHONG_DOC_DON / TRANG_TOAN_QUYEN`, () => {
     const coTen = (k) => PHAI_NHAY.includes(k) || CHUA_NHAY[k] !== undefined || KHONG_VOI_TOI[k] !== undefined || KHONG_DOC_DON[k] !== undefined || TRANG_TOAN_QUYEN[k] !== undefined;
     const chuaXep = routes.filter((k) => !nhay.has(k) && !tuXep.includes(k) && !coTen(k));
     assert.deepEqual(chuaXep, [], "route chưa được xếp: đọc đơn mà gieo chưa tới ⇒ CHUA_NHAY (kèm cần gieo gì); chắc chắn không đọc đơn ⇒ KHONG_DOC_DON (kèm lý do)");
@@ -857,6 +875,19 @@ const CHI_TIET_DON = ["GET /api/orders/:id", "GET /api/orders/:id/passengers", "
 
 /** Kiểm TĨNH (không gọi máy chủ) — chạy ở phần 1. */
 function kiemTinh() {
+  const bangNguon = [...NGUON_DON].filter((x) => !x.startsWith("v_")).length;
+  test(`[tĩnh] nguồn dữ liệu đơn tính từ lược đồ: ${bangNguon} bảng + ${NGUON_DON.size - bangNguon} view; bảng cấu hình ord_* (${BANG_CAU_HINH_DON.size}): ${[...BANG_CAU_HINH_DON].sort().join(", ")} — bộ xếp «đọc đơn» nhận đủ ba loại`, () => {
+    // Ba loại câu mà tên không lộ chữ «order» / «ord_»: bảng của module khác có cột trỏ đơn, bảng con chỉ tới được qua khoá ngoại, view của module khác đọc bảng đơn.
+    for (const cau of ["SELECT id, amount FROM bil_payment_receipt WHERE id = ?1", "SELECT body FROM fbk_message WHERE ticket_id = ?1", "SELECT * FROM v_bil_party_balance", "SELECT staff_id FROM v_dsp_order_handler", "SELECT count(*) FROM v_aud_tu_ghi"]) {
+      assert.equal(docDuLieuDon(cau), true, `phải xếp «đọc đơn»: ${cau}`);
+    }
+    for (const cau of ["SELECT label FROM v_stf_staff_label WHERE id = ?1", "SELECT enabled FROM ord_manual_service_policy ORDER BY valid_from_at DESC LIMIT 1", "SELECT * FROM stf_permission"]) {
+      assert.equal(docDuLieuDon(cau), false, `không đọc đơn: ${cau}`);
+    }
+    for (const t of ["orders", "order_service", "bil_payment_receipt", "bil_debt_line", "vc_trip_allocation", "vdt_allocation", "fbk_ticket", "fbk_message", "vc_trip_event", "v_bil_party_balance", "v_dsp_order_handler"]) {
+      assert.ok(NGUON_DON.has(t), `${t} phải thuộc nguồn dữ liệu đơn`);
+    }
+  });
   test("[tĩnh] chia phần: mọi route quét ở ĐÚNG một phần, không phần rỗng; quét mọi GET + POST /api/ledger/balances, KHÔNG quét POST /api/ve/quet", () => {
     const phan = Array.from({ length: SO_PHAN }, (_, i) => routeCuaPhan(i));
     assert.ok(phan.every((p) => p.length > 0), "có phần rỗng");
