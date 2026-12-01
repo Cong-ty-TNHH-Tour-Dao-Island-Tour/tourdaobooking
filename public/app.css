@@ -4557,6 +4557,7 @@ body[data-khung-goc] .nut[data-cap="nguy-hiem"] { color: var(--c-danger-text); b
 @media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-soft); } }
 /* Nút chốt việc không hoàn tác trong khung hỏi lại ngay trên trang (Huỷ đơn, Bỏ lượt, Trả lại…): nền đỏ đặc như hộp xác nhận chung (gỡ lớp cũ, đợt G2 1/12/2026). */
 body[data-khung-goc] .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
+body[data-khung-goc] .nut.hk-xoa { color: var(--c-danger); } /* «Bỏ khỏi danh sách» giữ chữ đỏ như trước khi gỡ lớp cũ */
 @media (hover: hover) { body[data-khung-goc] .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .o { min-height: var(--kg-cao-o); margin: 0; padding: 0 var(--s3); font-size: var(--fs-field); border-color: var(--c-input-border); border-radius: var(--kg-bo-nho); }
 body[data-khung-goc] .o[data-loai="nhieu-dong"] { padding: var(--s3); }
