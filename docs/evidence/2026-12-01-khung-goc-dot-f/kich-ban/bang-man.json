@@ -1,0 +1,35 @@
+{
+  "ghiChu": "Màn của đợt F khung gốc, số màn giữ theo bảng 20/11. Thêm 165: Bán hàng mở Nhật ký (chỉ Quản trị, Toàn quyền) (trạng thái 403 — khuôn Trạng thái, viền khi chọn bằng phím dính mép ghi từ đợt D3). Hai trang chuyển hướng (home.html, danh-muc-giay-to.html) không có giao diện nên không chụp.",
+  "man": [
+    {
+      "so": 1,
+      "bo": "SALES",
+      "trang": "/",
+      "ho": "F"
+    },
+    {
+      "so": 83,
+      "bo": "KHACH",
+      "trang": "/login",
+      "ho": "F"
+    },
+    {
+      "so": 84,
+      "bo": "SALES",
+      "trang": "/khong-co-trang-nay",
+      "ho": "F"
+    },
+    {
+      "so": 85,
+      "bo": "SALES",
+      "trang": "/ngoai-mang",
+      "ho": "F"
+    },
+    {
+      "so": 165,
+      "bo": "SALES",
+      "trang": "/audit",
+      "ho": "F"
+    }
+  ]
+}
