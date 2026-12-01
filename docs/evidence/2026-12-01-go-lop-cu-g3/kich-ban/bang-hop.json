@@ -10,7 +10,7 @@
     "[data-action=huy-chuyen]"
    ],
    "chon": [
-    "input[type=radio]"
+    ".sheet-root [role=radio]"
    ]
   },
   {
@@ -42,7 +42,7 @@
     "[data-action=ket-thuc-gian-doan]"
    ],
    "chon": [
-    "input[type=radio]"
+    ".sheet-root [role=radio]"
    ]
   },
   {
@@ -75,7 +75,7 @@
     "[data-action=ket-thuc-gian-doan]"
    ],
    "chon": [
-    "input[type=radio]"
+    ".sheet-root [role=radio]"
    ]
   },
   {
