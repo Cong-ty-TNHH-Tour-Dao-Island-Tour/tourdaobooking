@@ -468,6 +468,28 @@ test("đua (I-1, đóng rủi ro M19): khoản thu được ghi GIỮA lúc ki�
   assert.equal(soDongMo(w, d2.id), 1);
 });
 
+// Task 8 (điểm nhỏ hoãn từ soát Task 3): hai câu gác tiền đứng ĐẦU mảng câu gác — tiền VÀ khách cùng chen vào ⇒ người có mã nhận 403 don_co_tien (lý do họ không tự gỡ được:
+// phải nhờ Toàn quyền), không phải 409 «còn khách» rồi lần sau mới biết đơn có tiền.
+test("đua (Task 8): khoản thu VÀ khách trên chuyến cùng chen GIỮA lúc kiểm và lúc ghi → người có mã nhận 403 don_co_tien (câu gác tiền đứng đầu lô), cả lô lui", async () => {
+  const w = setup();
+  const ngay = inDays(3);
+  const d = await donXacNhan(w, A, [svc("ZB1", ngay, [leg(ngay, "09:00")])]);
+  const legId = (w.q("SELECT id FROM ord_transfer_leg WHERE order_id = ? AND closed_at IS NULL", d.id)[0] as { id: string }).id;
+  const c = chuyenChuaChay(w, ngay);
+  gieoMocXep(w.sqlite, legId, { ngay });
+  w.chenTruocLo(laLoXoa, async () => {
+    const at = new Date().toISOString();
+    w.sqlite.prepare(`INSERT INTO vc_trip_allocation (id, trip_id, kind, leg_id, passenger_key, board_stop_id, alight_stop_id, status, valid_from_at, created_at, updated_at)
+       VALUES (?, ?, 'PASSENGER', ?, NULL, ?, ?, 'WAITING', ?, ?, ?)`).run(crypto.randomUUID(), c.id, legId, c.di, c.tra, at, at, at);
+    const r = await w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 150000, hinhThuc: "CASH", nguoiThu: "cong_ty" } });
+    assert.equal(r.status, 201, r.text);
+  });
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 403, r.text);
+  assert.equal(ma(r), "don_co_tien");
+  khongGhiGi(w, d.id);
+});
+
 test("đua (I-1): lời khai đặt cọc được ghi GIỮA lúc kiểm và lúc ghi (câu gác của chính orders) → 403 don_co_tien, cả lô lui", async () => {
   const w = setup();
   const d = await lap(w, QT, [svc("ZB1", inDays(3))]);
@@ -502,6 +524,14 @@ test("m1: hàm «đơn đã có tiền» ném lỗi → người có mã nhận 
   assert.equal((await xoa(w1, SUP, d1.id)).status, 200);
   const w2 = setup({ tiemNemLoi: "cauChanKhachTrenChuyen" });
   const d2 = await donXacNhan(w2, A);
-  assert.equal((await xoa(w2, SUP, d2.id)).status, 503);
+  const r2 = await xoa(w2, SUP, d2.id);
+  assert.equal(r2.status, 503);
+  // Task 8: câu 503 chỉ nhắc «tiền» khi luật tiền áp cho người gọi (Toàn quyền không cần kiểm tiền để xoá).
+  assert.doesNotMatch(r2.json.error.message, /tiền/, `Toàn quyền: ${r2.json.error.message}`);
+  const w3 = setup({ tiemNemLoi: "cauChanKhachTrenChuyen" });
+  const d3 = await donXacNhan(w3, A);
+  const r3 = await xoa(w3, QT, d3.id);
+  assert.equal(r3.status, 503);
+  assert.match(r3.json.error.message, /tiền/, `người có mã: ${r3.json.error.message}`);
   assert.throws(() => setup({ tiemNemLoi: "mocToiThieu" }), /chỉ được làm hỏng/, "khung thử không cho làm hỏng hàm tiêm khác");
 });

@@ -72,6 +72,7 @@ test("tiêu chí 2, 3: Toàn quyền cấp cho Quản lý bán hàng → 200; Qu
   // Nhân sự cũng không gỡ được.
   const ns = await ganVai(w, NS, QL, { roles: ["SALES_MANAGER"] });
   assert.equal(ns.status, 403, ns.text);
+  assert.equal(ns.json.error.message, CAU_QUYEN_XOA_CHI_TOAN_QUYEN, "Nhân sự bị chặn ĐÚNG bởi luật «chỉ Toàn quyền cấp / gỡ Quyền xoá», không phải cổng khác");
   // Toàn quyền gỡ được.
   const go = await ganVai(w, TQ, QL, { roles: ["SALES_MANAGER"] });
   assert.equal(go.status, 200, go.text);

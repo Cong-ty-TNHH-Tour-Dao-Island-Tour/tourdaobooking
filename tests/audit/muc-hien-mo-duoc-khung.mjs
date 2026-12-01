@@ -239,10 +239,12 @@ const CHIA = (() => {
     phan[p].push(g);
     tai[p] += giaGoi(g);
   }
-  return phan.map((x, i) => [...x, ...DUONG_CAT].sort());
+  return phan.map((x) => [...x, ...DUONG_CAT].sort());
 })();
 /** Các đường phần `phan` gọi (đường cắt lát có mặt ở MỌI phần). */
 export const goiCuaPhan = (phan) => CHIA[phan] ?? [];
+/** Dấu của ô (đường, tập) mà phần này KHÔNG gọi (ngoài lát của đường cắt lát) — khác mọi mã trạng thái, khác `undefined` của lời gọi hỏng. */
+const NGOAI_LAT = Symbol("ngoài lát");
 /** Các tập phần `phan` gọi đường `g`: đủ SO_TAP tập với đường nguyên, một lát với đường cắt lát. */
 export const tapCuaGoi = (g, phan) => (DUONG_CAT.has(g) ? TAP.filter((m) => m % SO_PHAN === phan) : TAP);
 const goiCua = (k) => (typeof GOI_CHINH[k] === "string" ? GOI_CHINH[k] : null);
@@ -288,11 +290,12 @@ export async function kiemPhan(phan) {
   const cookie = [];
   for (const m of TAP) cookie.push(`td_session=${await w.token(idCua(m))}`);
 
-  /** Mã trạng thái theo (đường gọi, tập) — chỉ các đường của phần này. */
+  /** Mã trạng thái theo (đường gọi, tập) — chỉ các đường của phần này. Ô của tập KHÔNG gọi ở phần này (ngoài lát của đường cắt lát) mang dấu riêng `NGOAI_LAT`, không
+   *  dùng `undefined`: một lời gọi hỏng trả mã rỗng sẽ không lẫn vào «ngoài lát» (bài khung thử đòi mọi ô trong lát là số). */
   const MA = new Map();
   const quyenThat = [];
   for (const g of goiPhan) {
-    const ds = Array(SO_TAP).fill(undefined);
+    const ds = Array(SO_TAP).fill(NGOAI_LAT);
     for (const m of tapCuaGoi(g, phan)) {
       const r = await w.call("GET", g.slice("GET ".length), { headers: { cookie: cookie[m] } });
       ds[m] = r.status;
@@ -305,7 +308,7 @@ export async function kiemPhan(phan) {
 
   const laDuoc = (g, ma) => (ma >= 200 && ma < 300 ? true : ma === 401 || ma === 403 || (ma === 404 && TU_CHOI_BANG_404.has(g)) ? false : null);
   /** Đường gọi chính của trang `k` với tập `m`: true / false / null (mã lạ). Gọi chỉ với trang có đường gọi thuộc phần này. */
-  const goiDuoc = (k, m) => (MA.get(goiCua(k))[m] === undefined ? undefined : laDuoc(goiCua(k), MA.get(goiCua(k))[m]));
+  const goiDuoc = (k, m) => (MA.get(goiCua(k))[m] === NGOAI_LAT ? undefined : laDuoc(goiCua(k), MA.get(goiCua(k))[m]));
   /** Các tập mà đường gọi chính của trang `k` được gọi Ở PHẦN NÀY (cắt lát: một lát; các phần khác lo phần còn lại). */
   const tapCuaTrang = (k) => tapCuaGoi(goiCua(k), phan);
   /** Trang `k` VÀO ĐƯỢC với tập `m`: máy chủ cho gọi đường chính VÀ trang không tự chặn ở trình duyệt. */
@@ -316,9 +319,15 @@ export async function kiemPhan(phan) {
   test(`${nhan} khung thử: bỏ đúng trigger ${TRIGGER_BO}; ${SO_TAP} tài khoản đăng nhập được (gọi ${goiPhan.length} đường, ${soCap} cặp (đường, tập) trên ${SO_TAP} tập: ${gioGoi} ms)`, () => {
     assert.ok(coTrigger, `không thấy trigger ${TRIGGER_BO} trong CSDL thử — đổi tên? sửa bài cho đúng (đừng bỏ trigger khác)`);
     assert.ok(goiPhan.length > 0, "phần này không có đường gọi nào — SO_PHAN lớn hơn số đường?");
-    for (const [g, ds] of MA) assert.ok(ds.some((x) => x !== undefined && x !== 401), `${g}: mọi tập đều 401 — phiên của khung thử hỏng`);
+    for (const [g, ds] of MA) assert.ok(ds.some((x) => x !== NGOAI_LAT && x !== 401), `${g}: mọi tập đều 401 — phiên của khung thử hỏng`);
+    // Ô trong lát là mã số; ô ngoài lát đúng dấu NGOAI_LAT (không ô nào bị bỏ sót hay gọi thừa).
+    for (const [g, ds] of MA) {
+      const trong = new Set(tapCuaGoi(g, phan));
+      const lech = ds.flatMap((x, m) => ((trong.has(m) ? Number.isInteger(x) : x === NGOAI_LAT) ? [] : [`${ten(m)}: ${String(x)}`]));
+      assert.deepEqual(lech.slice(0, 5), [], `${g}: ô trong lát phải là mã số, ô ngoài lát phải là dấu NGOAI_LAT`);
+    }
     assert.ok(
-      [...MA.values()].some((ds) => ds.some((x) => x >= 200 && x < 300) && ds.some((x) => x === 403)),
+      [...MA.values()].some((ds) => ds.some((x) => x !== NGOAI_LAT && x >= 200 && x < 300) && ds.some((x) => x === 403)),
       "phần này không có đường nào vừa mở vừa bị từ chối (403) tuỳ tập — khung thử không phân quyền? (bài (1) của phần thành rỗng nghĩa; nếu chỉ do cách chia, đổi SO_PHAN)",
     );
     if (goiPhan.includes("GET /api/auth/me")) {
@@ -336,7 +345,7 @@ export async function kiemPhan(phan) {
     const la = [];
     for (const [g, ds] of MA) {
       const dem = new Map();
-      for (const ma of ds) if (ma !== undefined && laDuoc(g, ma) === null) dem.set(ma, (dem.get(ma) ?? 0) + 1);
+      for (const ma of ds) if (ma !== NGOAI_LAT && laDuoc(g, ma) === null) dem.set(ma, (dem.get(ma) ?? 0) + 1);
       for (const [ma, n] of dem) la.push(`${g} → ${ma} (${n} tập)`);
     }
     assert.deepEqual(la, []);

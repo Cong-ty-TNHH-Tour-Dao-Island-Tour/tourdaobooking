@@ -5,7 +5,8 @@
 -- ba view ADR-0127 cho feedback đọc — phán quyết điều phối 2026-12-01). Không nới hàng rào nào. KHÔNG thêm cột vào orders, không sửa dòng nào.
 -- «Xoá» = có một dòng MỞ (restored_at NULL) ở ord_order_trash. Không dòng nghiệp vụ nào bị xoá hay sửa (HC 5.5). Lịch sử xoá / khôi phục giữ mãi (không xoá, khôi phục một lần).
 --
--- CHẶN GHI (ADR-0164 Đ4): mọi lời báo mở đầu «da_xoa: » (máy chủ dịch ra 410 — Task 3).
+-- CHẶN GHI (ADR-0164 Đ4): mọi lời báo mở đầu «da_xoa: » (máy chủ dịch ra 410 — Task 3). Riêng hai trigger của CHÍNH bảng Thùng rác (không xoá dòng, khôi phục một lần)
+-- báo «thung_rac: …»: đó là lỗi lập trình, router không được đổi thành 410 «Dữ liệu này đã bị xoá» (Task 8; tệp chưa lên main nên sửa tại chỗ).
 --   (1) BEFORE INSERT trên MỌI bảng có cột trỏ đơn (order_id, target_order_id) — trigger <bảng>_khong_ghi_don_da_xoa đọc view công bố v_ord_order_trash
 --       (module chủ của bảng có cạnh tới orders ở ALLOWED_EDGES); riêng fbk_ticket đọc v_ord_order_state.is_trashed (hàng rào ADR-0127).
 --       Bài src/migrations-thung-rac-don.test.ts quét lược đồ: bảng mới có cột trỏ đơn mà thiếu trigger ⇒ đỏ.
@@ -100,14 +101,14 @@ CREATE VIEW v_ord_order_state AS
 
 -- Dòng Thùng rác: không xoá; chỉ một lần khôi phục (đặt ba cột khôi phục từ NULL, kèm giờ sửa / người sửa); mọi cột khác không đổi.
 CREATE TRIGGER ord_order_trash_no_delete BEFORE DELETE ON ord_order_trash
-BEGIN SELECT RAISE(ABORT, 'da_xoa: không xoá được dòng Thùng rác, lịch sử xoá và khôi phục được giữ mãi'); END;
+BEGIN SELECT RAISE(ABORT, 'thung_rac: không xoá được dòng Thùng rác, lịch sử xoá và khôi phục được giữ mãi'); END;
 
 CREATE TRIGGER ord_order_trash_restore_once BEFORE UPDATE ON ord_order_trash
 WHEN OLD.restored_at IS NOT NULL
   OR NEW.restored_at IS NULL OR NEW.restored_by IS NULL OR NEW.restore_reason IS NULL
   OR NEW.id IS NOT OLD.id OR NEW.order_id IS NOT OLD.order_id OR NEW.deleted_at IS NOT OLD.deleted_at OR NEW.deleted_by IS NOT OLD.deleted_by
   OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
-BEGIN SELECT RAISE(ABORT, 'da_xoa: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
+BEGIN SELECT RAISE(ABORT, 'thung_rac: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
 
 -- Đơn đã xoá: chặn mọi câu sửa, trừ đúng hình gộp hồ sơ. Miễn theo CỘT TRONG VẾ SET (UPDATE OF), không theo giá trị: câu «Đổi bên đặt» (changeBooker) gửi lại
 -- tên / SĐT / tư cách tổ chức KHÔNG đổi vẫn có các cột đó trong SET nên vẫn bị chặn (vòng sửa 1 của người soát). Hai trigger:

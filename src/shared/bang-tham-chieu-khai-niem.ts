@@ -203,7 +203,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Đơn đã xoá",
-    giaiNghia: "Chữ thay tên đơn ở những chỗ có chủ ý còn giữ dòng của đơn đã xoá: Sổ công nợ (cùng các hàng chờ của sổ, phân định, khoá sổ tháng), chuyến xe đã kết thúc, và hàng chờ chỉ Toàn quyền xem (như hàng chờ dọn ảnh bàn giao). Nhân viên nội bộ chỉ thấy kèm mã đơn ở Sổ công nợ; tài khoản Đối tác không thấy mã; ở chuyến đã kết thúc không ai thấy mã. Đây là cách người điều phối đọc chặt ADR-0238 Đ1 (1/12): sổ là chỗ duy nhất nhân viên nội bộ thấy mã đơn đã xoá. Dòng này không mở được đơn, trừ Toàn quyền từ hàng chờ của mình.",
+    giaiNghia: "Chữ thay tên đơn ở những chỗ có chủ ý còn giữ dòng của đơn đã xoá: Sổ công nợ (cùng các hàng chờ của sổ, phân định, khoá sổ tháng), chuyến xe đã kết thúc, và hàng chờ chỉ Toàn quyền xem (như hàng chờ dọn ảnh bàn giao). Nhân viên nội bộ chỉ thấy kèm mã đơn ở Sổ công nợ; tài khoản Đối tác không thấy mã; ở chuyến đã kết thúc không ai thấy mã. Đây là cách người điều phối đọc chặt ADR-0238 Đ1 (1/12): trong các chỗ hiện chữ này, sổ là chỗ duy nhất nhân viên nội bộ thấy mã đơn đã xoá; Toàn quyền vẫn thấy mã ở trang «Thùng rác» và mở được đơn từ đó. Dòng này không mở được đơn, trừ Toàn quyền từ hàng chờ của mình.",
     khacVoi: "",
     chuDaLoai: [],
     maNoiBo: ["CHU_DON_DA_XOA", "nhanDon", "chuMaDon"],
@@ -248,7 +248,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Câu báo của lệnh Xoá và Khôi phục",
-    giaiNghia: "Câu máy chủ trả (hiện ngay trong hộp): chưa có Quyền xoá («Bạn chưa có «Quyền xoá». Chỉ Toàn quyền cấp được quyền này.»); ngoài phạm vi («Đơn này ngoài phạm vi bạn được xoá: bạn chỉ xoá được đơn mình được sửa.»); đơn có tiền («Đơn đã có tiền nên chỉ Toàn quyền xoá được. Hãy nhờ Toàn quyền.»); còn khách trên chuyến chưa chạy xong, còn vé đã cấp chưa đóng (kèm số); chưa kiểm được khách, vé, tiền (thử lại sau); lý do sai độ dài hoặc có số điện thoại, email, mã vé; đơn không nằm trong Thùng rác; «Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác.»",
+    giaiNghia: "Câu máy chủ trả (hiện ngay trong hộp): chưa có Quyền xoá («Bạn chưa có «Quyền xoá». Chỉ Toàn quyền cấp được quyền này.»); ngoài phạm vi («Đơn này ngoài phạm vi bạn được xoá: bạn chỉ xoá được đơn mình được sửa.»); đơn có tiền («Đơn đã có tiền nên chỉ Toàn quyền xoá được. Hãy nhờ Toàn quyền.»); còn khách trên chuyến chưa chạy xong, còn vé đã cấp chưa đóng (kèm số); chưa kiểm được khách, vé (và tiền, khi người xoá không phải Toàn quyền — thử lại sau); lý do sai độ dài hoặc có số điện thoại, email, mã vé; đơn không nằm trong Thùng rác; «Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác.»",
     khacVoi: "Khác «Câu báo khi cấp, gỡ Quyền xoá» (đổi quyền tài khoản) và câu đã chốt «Dữ liệu này đã bị xoá» (mở đường dẫn).",
     chuDaLoai: [],
     maNoiBo: ["CAU_TU_CHOI_XOA", "CAU_LY_DO_DO_DAI", "CAU_LY_DO_CO_SO", "don_con_khach_tren_chuyen", "don_con_ve_mo", "khong_o_thung_rac", "src/modules/orders/thung-rac-route.ts"],

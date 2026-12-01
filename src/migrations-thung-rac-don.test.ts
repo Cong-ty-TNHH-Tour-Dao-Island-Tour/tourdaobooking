@@ -373,24 +373,33 @@ test("vận chuyển (trỏ đơn gián tiếp): suất khách, bản chốt, m�
   chot(alXoa, xoa.khach[0]!);
 });
 
-test("dòng Thùng rác: dòng mở thứ hai cùng đơn → UNIQUE; DELETE → da_xoa; khôi phục lần hai / sửa dòng đang mở → da_xoa; khôi phục xong xoá lại được", () => {
+// Hai trigger riêng của bảng Thùng rác báo «thung_rac: …», KHÔNG «da_xoa: …» (Task 8, điểm hoãn m6 từ soát Task 3): router dịch «da_xoa:» thành 410 «Dữ liệu này đã bị xoá» — lỗi lập
+// trình trên chính dòng Thùng rác (xoá dòng, khôi phục hai lần) phải lộ ra là lỗi máy chủ, không giả làm «đã xoá».
+const THUNG_RAC_LOI = /thung_rac:/;
+const chanDong = (fn: () => unknown, msg: string) => assert.throws(fn, (e: unknown) => THUNG_RAC_LOI.test(String(e)) && !DA_XOA.test(String(e)), msg);
+test("dòng Thùng rác: dòng mở thứ hai cùng đơn → UNIQUE; DELETE → thung_rac (không da_xoa); khôi phục lần hai / sửa dòng đang mở → thung_rac; khôi phục xong xoá lại được", () => {
   const db = openDb();
+  for (const t of ["ord_order_trash_no_delete", "ord_order_trash_restore_once"]) {
+    const sql = one<{ sql: string }>(db, "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?", t).sql;
+    assert.match(sql, /RAISE\(ABORT, 'thung_rac: /, `${t}: lời báo mở đầu «thung_rac: »`);
+    assert.doesNotMatch(sql, /da_xoa:/, `${t}: không dùng tiền tố router dịch thành 410`);
+  }
   const o = donNhap(db);
   const tr = thungRac(db, o);
   assert.throws(() => thungRac(db, o), /UNIQUE constraint failed: ord_order_trash\.order_id/);
-  chan(() => run(db, "DELETE FROM ord_order_trash"), "không xoá dòng Thùng rác");
-  chan(() => run(db, "UPDATE ord_order_trash SET reason = 'Sửa lý do', updated_at = ? WHERE id = ?", AT2, tr), "dòng đang mở không sửa được (chỉ khôi phục)");
-  chan(() => run(db, "UPDATE ord_order_trash SET updated_at = ? WHERE id = ?", AT2, tr), "đẩy giờ sửa dòng đang mở");
+  chanDong(() => run(db, "DELETE FROM ord_order_trash"), "không xoá dòng Thùng rác");
+  chanDong(() => run(db, "UPDATE ord_order_trash SET reason = 'Sửa lý do', updated_at = ? WHERE id = ?", AT2, tr), "dòng đang mở không sửa được (chỉ khôi phục)");
+  chanDong(() => run(db, "UPDATE ord_order_trash SET updated_at = ? WHERE id = ?", AT2, tr), "đẩy giờ sửa dòng đang mở");
   assert.equal(khoiPhuc(db, tr).changes, 1);
-  chan(() => run(db, "UPDATE ord_order_trash SET restored_at = ?, restored_by = 'khac', restore_reason = 'Lần hai', updated_at = ? WHERE id = ?", AT2, AT2, tr), "đặt restored_at lần hai");
-  chan(() => run(db, "UPDATE ord_order_trash SET restored_at = NULL, restored_by = NULL, restore_reason = NULL WHERE id = ?", tr), "mở lại dòng đã khôi phục");
-  chan(() => run(db, "DELETE FROM ord_order_trash WHERE id = ?", tr), "không xoá dòng đã khôi phục");
+  chanDong(() => run(db, "UPDATE ord_order_trash SET restored_at = ?, restored_by = 'khac', restore_reason = 'Lần hai', updated_at = ? WHERE id = ?", AT2, AT2, tr), "đặt restored_at lần hai");
+  chanDong(() => run(db, "UPDATE ord_order_trash SET restored_at = NULL, restored_by = NULL, restore_reason = NULL WHERE id = ?", tr), "mở lại dòng đã khôi phục");
+  chanDong(() => run(db, "DELETE FROM ord_order_trash WHERE id = ?", tr), "không xoá dòng đã khôi phục");
   const tr2 = thungRac(db, o);
   assert.notEqual(tr2, tr);
   assert.equal(one<{ n: number }>(db, "SELECT count(*) n FROM ord_order_trash WHERE order_id = ?", o).n, 2, "lịch sử xoá / khôi phục giữ đủ");
 });
 
-test("ord_order_trash_restore_once phủ MỌI cột không thuộc nhóm khôi phục (đổi kèm câu khôi phục → da_xoa); tự kiểm: cột thêm tạm → lọt", () => {
+test("ord_order_trash_restore_once phủ MỌI cột không thuộc nhóm khôi phục (đổi kèm câu khôi phục → thung_rac); tự kiểm: cột thêm tạm → lọt", () => {
   const db = openDb();
   const o = donNhap(db);
   const tr = thungRac(db, o);
@@ -404,7 +413,7 @@ test("ord_order_trash_restore_once phủ MỌI cột không thuộc nhóm khôi 
           ${c} = CASE WHEN ${c} IS NULL THEN 'z' ELSE NULL END WHERE id = ?`, AT2, AT2, tr);
         lot.push(c);
       } catch (e) {
-        if (!DA_XOA.test(String(e))) lot.push(`${c} (lỗi khác: ${String(e).slice(0, 80)})`);
+        if (!THUNG_RAC_LOI.test(String(e))) lot.push(`${c} (lỗi khác: ${String(e).slice(0, 80)})`);
       } finally {
         db.exec("ROLLBACK TO thu");
         db.exec("RELEASE thu");
@@ -669,21 +678,102 @@ test("«Đổi bên đặt» (nguyên câu changeBooker, tên / SĐT / tư cách
   assert.equal(one<{ b: string }>(db, "SELECT booker_party_id b FROM orders WHERE id = ?", xoa).b, a);
 });
 
-/** Cột trong vế SET của mọi câu `UPDATE orders SET … WHERE` ở mã máy chủ (không gồm bài). Cắt ở WHERE đầu tiên: câu con trong SET làm danh sách NGẮN đi ⇒ bài báo nhầm, không lọt. */
-function cauSuaOrders(): { tep: string; cot: string[] }[] {
-  const out: { tep: string; cot: string[] }[] = [];
-  const di = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? di(join(d, f)) : [join(d, f)]));
-  for (const f of di(SRC).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
-    const ma = readFileSync(f, "utf8");
-    for (const m of ma.matchAll(/UPDATE\s+orders\s+SET\s+([\s\S]*?)\s+WHERE\b/g)) {
-      out.push({ tep: f.slice(SRC.length), cot: [...new Set([...`,${m[1]}`.matchAll(/,\s*(\w+)\s*=/g)].map((x) => x[1]!))] });
+/**
+ * Cột trong vế SET của mọi câu sửa `orders` có trong một đoạn mã (vòng siết Task 8). Bắt `UPDATE orders`, `UPDATE OR <x> orders`, `UPDATE orders [AS] <bí danh>`, chữ hoa hay thường.
+ * Đọc vế SET tới chữ WHERE ĐẦU TIÊN Ở MỨC NGOÀI CÙNG: bỏ qua ngoặc (câu con có WHERE riêng), chuỗi trong nháy đơn; chỗ chèn hằng chuỗi cùng tệp được thay bằng chữ của
+ * hằng, chỗ chèn khác coi là một giá trị mờ (đứng một mình ở chỗ phép gán ⇒ «không đọc được» — bài đỏ);
+ * tách cột ở dấu phẩy mức ngoài cùng; SET dạng bộ `(a, b) = (…)` lấy mọi cột trong ngoặc; `o.cot` lấy `cot`. Bản cũ cắt ở WHERE đầu tiên kể cả WHERE của câu con: câu con
+ * đứng TRƯỚC `booker_party_id` làm cột đó biến mất khỏi danh sách ⇒ câu có đúng hình miễn (bên đặt + giờ sửa) mà bài không thấy — LỌT (chú thích cũ nói ngược).
+ * Không thấy WHERE mức ngoài cùng trước khi hết chuỗi mã (câu ghép nhiều mảnh, câu không có WHERE) ⇒ `docTron: false` — bài đòi danh sách đó rỗng.
+ * GIỚI HẠN (dựa vào kỷ luật): tên bảng trong ngoặc kép / ngoặc vuông, câu dựng bằng nối chuỗi lúc chạy, SQL gõ tay ngoài `src/`.
+ */
+function tachSetOrders(maGoc: string): { cot: string[]; docTron: boolean }[] {
+  // Chỗ chèn hằng chuỗi khai CÙNG tệp (`const X = \`…\`` / "…") được thay bằng chữ của hằng (vd `${COC_CU_THEO_TONG}` mang cả phép gán cột); chỗ chèn khác giữ nguyên (mờ).
+  const hang = new Map([...maGoc.matchAll(/\bconst (\w+) = (?:`([^`]*)`|"([^"\n]*)");/g)].map((h) => [h[1]!, h[2] ?? h[3]!]));
+  let ma = maGoc;
+  for (let lan = 0; lan < 3; lan++) ma = ma.replace(/\$\{(\w+)\}/g, (ca, ten: string) => hang.get(ten) ?? ca);
+  const out: { cot: string[]; docTron: boolean }[] = [];
+  for (const m of ma.matchAll(/\bUPDATE\s+(?:OR\s+\w+\s+)?orders(?:\s+(?:AS\s+)?(?!SET\b)\w+)?\s+SET\s+/gi)) {
+    let i = (m.index ?? 0) + m[0].length;
+    let sau = 0;
+    let doan = "";
+    const phan: string[] = [];
+    let docTron = false;
+    while (i < ma.length) {
+      const c = ma[i]!;
+      if (c === "$" && ma[i + 1] === "{") {
+        // chỗ chèn của mã: bỏ qua tới ngoặc nhọn đóng tương ứng (giá trị, không phải tên cột)
+        let k = 1;
+        i += 2;
+        while (i < ma.length && k > 0) {
+          if (ma[i] === "{") k++;
+          else if (ma[i] === "}") k--;
+          i++;
+        }
+        doan += "?";
+        continue;
+      }
+      if (c === "'") {
+        const het = ma.indexOf("'", i + 1);
+        if (het < 0) break;
+        doan += "?";
+        i = het + 1;
+        continue;
+      }
+      if (c === "`" || c === '"' || c === ";") break; // hết chuỗi mã của câu
+      if (c === "(") sau++;
+      if (c === ")") {
+        if (sau === 0) break;
+        sau--;
+      }
+      if (sau === 0 && /\s/.test(c) && /^\s+WHERE\b/i.test(ma.slice(i, i + 12))) {
+        docTron = true;
+        break;
+      }
+      if (sau === 0 && c === ",") {
+        phan.push(doan);
+        doan = "";
+      } else doan += c;
+      i++;
     }
+    phan.push(doan);
+    const cot = phan.flatMap((p) => {
+      const t = p.trim();
+      const bo = /^\(([^)]*)\)\s*=/.exec(t);
+      if (bo) return bo[1]!.split(",").map((x) => x.trim().replace(/^\w+\./, ""));
+      const mot = /^(?:\w+\.)?(\w+)\s*=/.exec(t);
+      return mot ? [mot[1]!] : [`(không đọc được: ${t.slice(0, 40)})`];
+    });
+    out.push({ cot: [...new Set(cot)], docTron });
   }
   return out;
 }
+/** Mọi câu sửa `orders` ở mã máy chủ (không gồm bài). */
+function cauSuaOrders(): { tep: string; cot: string[]; docTron: boolean }[] {
+  const di = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? di(join(d, f)) : [join(d, f)]));
+  return di(SRC).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts")).flatMap((f) => tachSetOrders(readFileSync(f, "utf8")).map((c) => ({ tep: f.slice(SRC.length), ...c })));
+}
+test("bộ tách vế SET của câu sửa `orders` (tự kiểm trên câu tổng hợp): bí danh, UPDATE OR, chữ thường, SET dạng bộ, câu con có WHERE, chỗ chèn `${…}`, câu không đọc trọn", () => {
+  const cot = (sql: string) => tachSetOrders(sql).map((c) => c.cot);
+  assert.deepEqual(cot("`UPDATE orders AS o SET o.updated_at = ?1, o.booker_party_id = ?2 WHERE o.id = ?3`"), [["updated_at", "booker_party_id"]], "bí danh AS");
+  assert.deepEqual(cot("`UPDATE orders o SET booker_party_id = ?1 WHERE o.id = ?2`"), [["booker_party_id"]], "bí danh không AS");
+  assert.deepEqual(cot("`UPDATE OR IGNORE orders SET booker_party_id = ?1, updated_at = ?2 WHERE id = ?3`"), [["booker_party_id", "updated_at"]], "UPDATE OR <x>");
+  assert.deepEqual(cot("`update orders set booker_party_id = ?1 where id = ?2`"), [["booker_party_id"]], "chữ thường");
+  assert.deepEqual(cot("`UPDATE orders SET (booker_party_id, updated_at) = (?1, ?2) WHERE id = ?3`"), [["booker_party_id", "updated_at"]], "SET dạng bộ");
+  assert.deepEqual(cot("`UPDATE orders SET updated_at = (SELECT max(x) FROM t WHERE t.id = ?1), booker_party_id = ?2 WHERE id = ?3`"), [["updated_at", "booker_party_id"]],
+    "câu con có WHERE đứng trước bên đặt — bản cũ làm mất cột bên đặt");
+  assert.deepEqual(cot("`UPDATE orders SET customer_name = ?1, booker_party_id = ${CASE_X}, note = 'a, b WHERE c', updated_at = ${fn(a, { b: 1 })} WHERE id = ?2`"),
+    [["customer_name", "booker_party_id", "note", "updated_at"]], "chỗ chèn và chuỗi trong nháy");
+  assert.deepEqual(tachSetOrders("`UPDATE orders SET updated_at = ?1 ` + `, booker_party_id = ?2 WHERE id = ?3`").map((c) => c.docTron), [false], "câu ghép nhiều mảnh: không đọc trọn");
+  assert.deepEqual(cot("const GAN = `a = 1, booker_party_id = ?`; `UPDATE orders SET updated_at = ?1, ${GAN} WHERE id = ?2`"), [["updated_at", "a", "booker_party_id"]], "hằng chèn cùng tệp mang phép gán");
+  assert.deepEqual(cot("`UPDATE orders SET updated_at = ?1, ${laGan()} WHERE id = ?2`"), [["updated_at", "(không đọc được: ?)"]], "chỗ chèn lạ đứng ở chỗ phép gán ⇒ không đọc được");
+  assert.deepEqual(cot("// UPDATE orders → nhật ký → từng câu chụp"), [], "chú thích không có SET");
+});
 test("chỉ câu gộp hồ sơ (orders/nguoi-dat-gop-repo.ts) có vế SET gồm bên đặt và không cột nào khác ngoài giờ sửa — hình được miễn của orders_trash_frozen_*", () => {
   const cau = cauSuaOrders();
   assert.ok(cau.length >= 15, `chống bài rỗng: phải thấy ≥ 15 câu UPDATE orders, thấy ${cau.length}`);
+  assert.deepEqual(cau.filter((c) => !c.docTron || c.cot.some((x) => x.startsWith("("))).map((c) => `${c.tep}: ${c.cot.join(", ")}`), [],
+    "câu sửa orders không đọc trọn vế SET (không thấy WHERE mức ngoài cùng / cột lạ) — viết câu trong MỘT chuỗi mã có WHERE");
   // Tự kiểm bộ tách cột trên câu «Đổi bên đặt» (cột đứng sau CASE … END vẫn phải thấy).
   const doiBen = cau.find((c) => c.cot.includes("acting_party_id") && c.cot.includes("booker_party_id"));
   assert.deepEqual(doiBen?.cot, ["customer_name", "customer_phone", "booker_party_id", "updated_at", "acting_party_id", "acting_link_kind", "partner_cash_only"]);
@@ -701,6 +791,8 @@ const maMayChu = (): string[] => {
   return di(SRC).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"));
 };
 const demChu = (ma: string, chu: string) => ma.split(chu).length - 1;
+/** Bỏ chú thích `/* … *\/` và `// …` (giữ xuống dòng) — khuôn src/cong-ghi-nhap-chung.test.ts. */
+const boChuThichMa = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).replace(/(^|[\s;,(){}])\/\/.*$/gm, "$1");
 /** Câu GHI vào bil_payment_receipt, chịu khoảng trắng bất kỳ: INSERT INTO, INSERT OR <x> INTO, REPLACE INTO. Dùng CHUNG để chọn tệp, đếm chữ và lọc câu đã đăng ký (vòng sửa 1). */
 const GHI_KHOAN_THU = /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO)\s+bil_payment_receipt\b/gi;
 const demGhi = (ma: string) => [...ma.matchAll(GHI_KHOAN_THU)].length;
@@ -729,6 +821,12 @@ test(`C8-2 (ghim miễn): chỉ lô Thay mang dấu replacement_id — câu ${DU
   for (const h of ["RECEIPT_THAY_MOI", "RECEIPT_THAY_DAO"]) {
     assert.deepEqual(tep.filter((f) => doc(f).includes(h)).map(goc), ["modules/billing/thay-lan-thu-repo.ts"], `${h} dùng ngoài tệp câu`);
     assert.equal(demChu(doc(join(SRC, "modules/billing/thay-lan-thu-repo.ts")), `prepare(${h})`), 1, `${h}: đúng một hàm dựng`);
+  }
+  // (2b) Trong tệp câu, mỗi hàm dựng được NHẮC đúng MỘT lần — chỗ định nghĩa (đếm sau khi bỏ chú thích): một hàm khác cùng tệp bọc lại hàm dựng dưới tên mới thì phép đếm
+  // lời gọi ở tệp khác bên dưới mất dấu (Task 8, điểm F từ soát Task 5b).
+  const repo = boChuThichMa(doc(join(SRC, "modules/billing/thay-lan-thu-repo.ts")));
+  for (const h of ["receiptThayMoiStatement", "receiptThayDaoStatement"]) {
+    assert.equal((repo.match(new RegExp(`\\b${h}\\b`, "g")) ?? []).length, 1, `${h}: thay-lan-thu-repo.ts chỉ được nhắc ở chỗ định nghĩa (không gọi / bọc lại trong cùng tệp)`);
   }
   const hamDung: Record<string, Record<string, number>> = {};
   for (const f of tep.filter((x) => !x.endsWith("thay-lan-thu-repo.ts"))) {

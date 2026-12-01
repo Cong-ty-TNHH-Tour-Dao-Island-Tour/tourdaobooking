@@ -41,6 +41,9 @@
 // cùng Trọng tâm soát 3 và cấp bù). Task 5 đã gieo (X1 khoản nộp, yêu cầu điều chỉnh, tự ghi; X3 ảnh biên lai, khoản lùi về tháng trước; X8 đơn huỷ cũ giữ cọc; X9 đơn đã giao có phân
 // định; tin thủ công thật); Task 6 gieo vé (X10, X7), ảnh bàn giao (X1), chuyến gián đoạn (X7). Task 5b (chủ C7 «theo khuyến nghị cả bốn»): số lần Từ chối, khoá «đã chụp» của ba dòng
 // mức (X11, X12) và số lượt quét theo người GIỮ đơn đã xoá — ngoại lệ có chủ ý, hai thứ đầu so S2 == S1 (SO_GIU_NGUYEN); CHUA_NHAY rỗng.
+// Bộ xếp «đọc đơn» (NGUON_DON, tính từ lược đồ) KHÔNG tự bắt bảng trỏ đơn ĐA HÌNH — cột `target_id` TEXT không khoá ngoại, mang mã của bản ghi đích theo cột loại
+// (`audit_log.target_id` — migrations 0005 / 0007; `pty_verification.target_id`, `pty_attachment_link.target_id` — 0103 / 0104): không khoá ngoại, không tên «order_id» ⇒ một route
+// chỉ đọc đơn qua những cột đó sẽ bị máy xếp «không đọc đơn» nếu không có tên ở danh sách (dựa vào kỷ luật + soát; Task 8, điểm hoãn từ soát Task 4).
 // Task 6 KHÔNG gieo (máy tự xếp «không đọc đơn» — đã đọc mã: câu SQL của nhánh có dòng cũng không chạm nguồn đơn): đề nghị chuyển khách (`de-nghi`, `de-nghi-cua-toi` — chỉ chuyến,
 // điểm, số khách) và bảng kê chi phí xe (`chi-phi` — chuyến, dòng chi phí). Tài xế đối tác không lái chuyến nào được gieo: suất của đơn đã xoá không mang mã đơn ở hàm dựng chung
 // (`suatChuyenDto`) nên DTO mọi tài xế đều thiếu mã — bài quét chỉ chứng thực qua ghế Tài xế công ty.
@@ -428,7 +431,7 @@ function loiGoi(k, f) {
     const dsDon = mau.ganDon && !mau.motLan ? f.xoa : [f.x1];
     return dsDon.map((x, i) => {
       const t = THAM_SO[k](f, x);
-      return { bien: i === 0 ? "" : `x${i + 1}`, method, duong: t.duong, ganDon: !!t.ganDon, sinhSau: !!t.sinhSau };
+      return { bien: bienCuaDon(i), method, duong: t.duong, ganDon: !!t.ganDon, sinhSau: !!t.sinhSau };
     });
   }
   const ds = [{ bien: "", method, duong: path }, { bien: "q", method, duong: `${path}?q=${CHU_TIM}` }];
@@ -1031,6 +1034,7 @@ export async function kiemPhan(phan) {
   const f = await gieoDonSeXoa(w, nen);
   const s1 = await luot(w, cookie, routes, f);
   await xoaDon(w, f);
+  const nhapNguoiLapXoa = nhapNguoiLapDaXoa(w, f);
   const s2 = await luot(w, cookie, routes, f);
   const gio = Date.now() - batDau;
   const ds = dauVet(f);
@@ -1167,6 +1171,7 @@ export async function kiemPhan(phan) {
   if (chiTiet.length > 0) {
     test(`${nhan} chi tiết theo mã đơn (${chiTiet.join(", ")}), mọi đơn đã xoá: ghế thấy đơn khi còn sống → 410 «${CAU_DA_XOA}» không nội dung; ghế không thấy → giữ nguyên mã cũ (không dò được); Toàn quyền → 200, chi tiết đơn kèm daXoa: true`, () => {
       let thay = 0;
+      let moC6 = 0;
       for (const [khoa, r2] of s2) {
         if (!chiTiet.includes(r2.k)) continue;
         const r1 = s1.get(khoa);
@@ -1174,8 +1179,9 @@ export async function kiemPhan(phan) {
         if (r2.ghe === GHE_TOAN_QUYEN) {
           // C6 (chủ 1/12, «theo khuyến nghị»; ngoại lệ có tên của ADR-0135): nháp do CHÍNH người lập xoá — khi còn sống Toàn quyền 404 như mọi nháp người khác, sau khi xoá Toàn quyền
           // mở được từ trang «Thùng rác» (200, daXoa). CHỈ chi tiết đơn; nháp do người khác đặt vào Thùng rác (X5: người lập là thành viên, dòng ghi người xoá khác) giữ 404.
-          if (r2.k === "GET /api/orders/:id" && NHAP_NGUOI_LAP_XOA.includes(r2.bien)) {
-            assert.equal(r1.status, 404, `${ten}: nháp người khác khi còn sống — Toàn quyền 404`);
+          // Nháp người lập xoá mà Toàn quyền ĐÃ xem được khi còn sống (X4 — nhánh người xét duyệt) đi phép so chung bên dưới (200 cả hai lượt).
+          if (r2.k === "GET /api/orders/:id" && nhapNguoiLapXoa.has(r2.bien) && r1.status === 404) {
+            moC6++;
             assert.equal(r2.status, 200, `${ten}: nháp người lập đã xoá — Toàn quyền mở được (C6): ${r2.text.slice(0, 200)}`);
             assert.equal(JSON.parse(r2.text).daXoa, true, `${ten}: daXoa`);
             continue;
@@ -1194,6 +1200,7 @@ export async function kiemPhan(phan) {
         } else assert.equal(r2.status, r1.status, `${ten}: ghế không được xem đơn khi còn sống — mã phải giữ nguyên (${r1.status})`);
       }
       assert.ok(thay >= 5, `chống bài rỗng: chỉ ${thay} (route, đơn, ghế) thấy đơn khi còn sống`);
+      if (chiTiet.includes("GET /api/orders/:id")) assert.ok(moC6 >= 1, `chống bài rỗng (C6): ${nhapNguoiLapXoa.size} nháp người lập đã xoá, không nháp nào Toàn quyền 404 khi còn sống rồi 200 sau khi xoá`);
       if (chiTiet.includes("GET /api/orders/:id")) assert.equal(s2.get(`GET /api/orders/:id||${GHE_TOAN_QUYEN}`).status, 200, "Toàn quyền mở thẳng X1");
     });
   }
@@ -1229,8 +1236,17 @@ export async function kiemPhan(phan) {
 
 /** Route chi tiết theo mã đơn của module orders (Task 4 lọc): 410 cho người không phải Toàn quyền. */
 const CHI_TIET_DON = ["GET /api/orders/:id", "GET /api/orders/:id/passengers", "GET /api/orders/:id/thuong-mai"];
-/** Biến thể (thứ tự `f.xoa`) là nháp do CHÍNH người lập đưa vào Thùng rác (`xoaThang` ghi người xoá = CHU, chỉ X2 do CHU lập — X4 đi nhánh người xét duyệt, X5 do thành viên lập). */
-const NHAP_NGUOI_LAP_XOA = ["x2"];
+/** Tên biến thể của đơn thứ `i` trong `f.xoa` (X1 = "", Xn = "xn") — MỘT chỗ cho nơi dựng biến thể và nơi tra ngược. */
+const bienCuaDon = (i) => (i === 0 ? "" : `x${i + 1}`);
+/**
+ * Biến thể là nháp do CHÍNH người lập đưa vào Thùng rác (ngoại lệ C6) — TRA THEO DỮ LIỆU đã gieo (nháp, dòng Thùng rác mở ghi người xoá = người lập), không ghim cứng thứ tự gieo
+ * (Task 8, điểm hoãn từ soát Task 7). Hôm nay X2 và X4 (`xoaThang` ghi người xoá = CHU; X5 do thành viên lập); X4 Toàn quyền đã xem được khi còn sống (nhánh người xét duyệt).
+ */
+function nhapNguoiLapDaXoa(w, f) {
+  const cau = w.sqlite.prepare(`SELECT 1 AS co FROM orders o JOIN ord_order_trash t ON t.order_id = o.id AND t.restored_at IS NULL
+    WHERE o.id = ? AND o.status = 'draft' AND t.deleted_by = o.staff_id`);
+  return new Set(f.xoa.flatMap((x, i) => (cau.get(x.id) ? [bienCuaDon(i)] : [])));
+}
 
 /** Kiểm TĨNH (không gọi máy chủ) — chạy ở phần 1. */
 function kiemTinh() {

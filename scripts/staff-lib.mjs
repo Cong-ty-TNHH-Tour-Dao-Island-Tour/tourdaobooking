@@ -7,7 +7,7 @@ import { splitPersonName, composePersonName } from "../src/modules/parties/rules
 import { hashPin } from "../src/modules/staff/password.ts";
 import { mfaGraceOnCreate } from "../src/modules/staff/rules.ts";
 import { PERMISSION_CODES, isExternalPermission, isPermissionCode } from "../src/shared/permissions.ts";
-import { ROLES, ROLE_CODES, isRoleCode } from "../src/shared/roles.ts";
+import { ROLES, ROLE_CODES, isRoleCode, quyenXoaThieuGocProblem } from "../src/shared/roles.ts";
 import { vnToday } from "../src/shared/vn-date.ts";
 
 export { hashPin, PERMISSION_CODES, isPermissionCode };
@@ -25,6 +25,7 @@ const VAI_DOI_TAC = VAI_BEN_NGOAI.filter((c) => ROLES[c].defaults.includes("PART
  * `vai` (ADR-0185 Đ2 mục 1): mã vai trò nhóm bên ngoài, chỉ đi với quyền bên ngoài — hồ sơ mang đúng vai đó THAY vai STAFF cũ, chèn TRƯỚC quyền (trigger lc1c, LC-1).
  * Có quyền Đối tác mà không kèm `vai` ⇒ NÉM: cửa khẩn cấp không còn tạo được tài khoản Đối tác thiếu vai trò (phát hiện T-01: đơn ra hoa hồng 0 im lặng).
  * Tài xế đối tác không kèm `vai` giữ như cũ (ADR-0185 Đ2 mục 4: ngoài phạm vi).
+ * «Quyền xoá» thiếu Quản trị / Kế toán / Quản lý bán hàng ⇒ NÉM (ADR-0238 Đ2, cùng hàm `quyenXoaThieuGocProblem` với máy chủ).
  */
 export async function insertStaffSql(input) {
   const unknown = Object.keys(input ?? {}).filter((k) => !ALLOWED_KEYS.includes(k));
@@ -39,6 +40,9 @@ export async function insertStaffSql(input) {
   if (!Array.isArray(permissions) || permissions.length === 0 || !permissions.every(isPermissionCode)) {
     throw new Error(`Quyền phải là danh sách không rỗng gồm: ${PERMISSION_CODES.join(", ")}`);
   }
+  // ADR-0238 Đ2 «luật kéo theo»: CÙNG hàm với máy chủ — giữ «Quyền xoá» thì phải giữ Quản trị / Kế toán / Quản lý bán hàng (lưới dữ liệu: R-STF-XOA-1).
+  const thieuGoc = quyenXoaThieuGocProblem(permissions);
+  if (thieuGoc) throw new Error(`insertStaffSql: ${thieuGoc.message}`);
   if (vai !== undefined) {
     if (!isRoleCode(vai) || ROLES[vai].group !== "EXTERNAL") throw new Error(`insertStaffSql: \`vai\` phải là vai trò nhóm bên ngoài (${VAI_BEN_NGOAI.join(", ")}), nhận: ${vai}`);
     if (!permissions.every(isExternalPermission)) throw new Error("insertStaffSql: `vai` nhóm bên ngoài chỉ đi với quyền bên ngoài (PARTNER, DRIVER_PARTNER) — LC-1.");

@@ -765,6 +765,124 @@ test("R-STF-XOA-1: danh sách gốc trong SQL khớp ĐÚNG GOC_CUA_QUYEN_XOA c�
   assert.deepEqual(m[1]!.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...GOC_CUA_QUYEN_XOA].sort());
 });
 
+// ---------------------------------------------------------------------------------------------------------------------
+// R-ORD-XOA-1..3 (ADR-0238 Đ1, phần giữ nguyên của ADR-0164 Đ2, Đ4 — chủ chọn C3 ngày 2026-12-01: hiểu HẸP): đơn ở Thùng rác không còn khách trên chuyến chưa kết thúc,
+// không còn vé đã cấp chưa đóng, và mỗi đơn tối đa một dòng Thùng rác mở. Dòng phụ trách, yêu cầu xác nhận đang chờ… GIỮ NGUYÊN (khôi phục y nguyên) — không kiểm.
+// Lệnh Xoá chặn ở máy chủ (đọc trước + câu gác trong lô); trigger 0196 chặn xếp khách / cấp vé SAU khi xoá; chỉ mục một phần chặn dòng mở thứ hai. Ba kiểm này là
+// lưới cho dữ liệu sửa tay. Dựng thô như khối R-VC (gỡ trigger + khoá ngoại).
+// ---------------------------------------------------------------------------------------------------------------------
+let soThungRac = 0;
+/** Một dòng Thùng rác (mở, hoặc đã khôi phục khi `khoiPhuc`) cho đơn `order` — chèn thẳng như SQL gõ tay. */
+function thungRacTho(db: DatabaseSync, order: string, o: { khoiPhuc?: boolean } = {}): string {
+  const id = `tr-rac-${++soThungRac}`;
+  db.prepare(`INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, restored_at, restored_by, restore_reason, created_at, created_by, updated_at, updated_by)
+      VALUES (?, ?, ?, 's-admin', 'Nhập nhầm', ?, ?, ?, ?, 's-admin', ?, 's-admin')`)
+    .run(id, order, T2, o.khoiPhuc ? T3 : null, o.khoiPhuc ? "s-admin" : null, o.khoiPhuc ? "Lấy lại" : null, T2, T2);
+  return id;
+}
+let soVeTho = 0;
+/** Một phân bổ vé của đơn (`dong` = đã trả về kho, `daDung` = khách đã dùng / đã lộ) — chèn thẳng, trigger và khoá ngoại của vdt_allocation đã gỡ. */
+function veTho(db: DatabaseSync, order: string, o: { dong?: boolean; daDung?: boolean } = {}): void {
+  const n = ++soVeTho;
+  db.prepare(`INSERT INTO vdt_allocation (id, ticket_id, order_id, order_service_id, pax_group, slot_no, allocated_at, revealed_at, released_at, release_reason, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'ADULT', ?, ?, ?, ?, ?, ?, ?)`)
+    .run(`va-${n}`, `ve-${n}`, order, `sv-ve-${n}`, n, T1, o.daDung ? T2 : null, o.dong ? T3 : null, o.dong ? "THU_HOI" : null, T1, T1);
+}
+function thoVe(): DatabaseSync {
+  const db = tho();
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'vdt_allocation'").all() as { name: string }[]) db.exec(`DROP TRIGGER ${t.name}`);
+  return db;
+}
+
+test("R-ORD-XOA-1: đơn ở Thùng rác còn suất khách mở trên chuyến chưa kết thúc (PLANNED / RUNNING) là vi phạm, đếm theo đơn; chuyến đã kết thúc / đã huỷ, suất đã đóng, suất người đi kèm, đơn đã khôi phục không tính", () => {
+  const c = one("R-ORD-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = tho();
+  const d = donTho(db, { ten: 2 });
+  const t = chuyenTho(db);
+  suatTho(db, { trip: t, leg: d.leg, key: d.khach[0] });
+  suatTho(db, { trip: t, leg: d.leg, key: null });
+  assert.equal(violations(db, c), 0, "đơn còn sống có khách trên chuyến: đúng luật");
+  thungRacTho(db, d.order);
+  assert.equal(violations(db, c), 1, "đơn ở Thùng rác còn hai suất trên chuyến chưa chạy — một đơn");
+  // Không tính: chuyến đã kết thúc, chuyến đã huỷ, suất đã đóng, người đi kèm.
+  const e = donTho(db, { ten: 1 });
+  suatTho(db, { trip: chuyenTho(db, { status: "ENDED", departed: NOW_MS - 3 * H, ended: NOW_MS - H }), leg: e.leg, key: e.khach[0] });
+  const huy = chuyenTho(db);
+  db.prepare("UPDATE vc_trip SET status = 'CANCELLED', cancel_reason_code = 'KHAC' WHERE id = ?").run(huy);
+  suatTho(db, { trip: huy, leg: e.leg, key: null });
+  suatTho(db, { trip: t, leg: e.leg, key: null, den: T3 });
+  suatTho(db, { trip: t, kind: "CREW" });
+  thungRacTho(db, e.order);
+  assert.equal(violations(db, c), 1, "chuyến đã kết thúc / đã huỷ, suất đã đóng không phải «khách trên chuyến chưa kết thúc»");
+  // Chuyến đang chạy cũng tính.
+  const f = donTho(db, { ten: 1 });
+  suatTho(db, { trip: chuyenTho(db, { status: "RUNNING", departed: NOW_MS - H }), leg: f.leg, key: f.khach[0] });
+  thungRacTho(db, f.order);
+  assert.equal(violations(db, c), 2, "chuyến đang chạy");
+  // Khôi phục (dòng đóng) ⇒ không còn ở Thùng rác.
+  db.prepare("UPDATE ord_order_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại', updated_at = ? WHERE order_id = ?").run(T3, T3, d.order);
+  assert.equal(violations(db, c), 1, "đơn đã khôi phục");
+});
+
+test("R-ORD-XOA-2: đơn ở Thùng rác còn vé đã cấp chưa đóng (kể cả vé khách đã dùng) là vi phạm, đếm theo đơn; vé đã trả về kho, đơn còn sống, đơn đã khôi phục không tính", () => {
+  const c = one("R-ORD-XOA-2");
+  assert.equal(c.level, "fail");
+  const db = thoVe();
+  const d = donTho(db);
+  veTho(db, d.order);
+  veTho(db, d.order, { daDung: true });
+  assert.equal(violations(db, c), 0, "đơn còn sống giữ vé: đúng luật");
+  const tr = thungRacTho(db, d.order);
+  assert.equal(violations(db, c), 1, "đơn ở Thùng rác còn hai vé chưa đóng (một vé khách đã dùng) — một đơn");
+  const e = donTho(db);
+  veTho(db, e.order, { dong: true });
+  veTho(db, e.order, { dong: true, daDung: true });
+  thungRacTho(db, e.order);
+  assert.equal(violations(db, c), 1, "vé đã trả về kho không tính");
+  const g = donTho(db);
+  veTho(db, g.order, { daDung: true });
+  thungRacTho(db, g.order);
+  assert.equal(violations(db, c), 2, "chỉ còn vé đã dùng chưa thu hồi vẫn là vé chưa đóng (đọc chặt — chủ không phản đối 1/12)");
+  db.prepare("UPDATE ord_order_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại', updated_at = ? WHERE id = ?").run(T3, T3, tr);
+  assert.equal(violations(db, c), 1, "đơn đã khôi phục");
+});
+
+test("R-ORD-XOA-3: một đơn có hơn một dòng Thùng rác mở là vi phạm (đếm theo đơn); nhiều dòng đã khôi phục + một dòng mở là lịch sử hợp lệ", () => {
+  const c = one("R-ORD-XOA-3");
+  assert.equal(c.level, "fail");
+  const db = tho();
+  const d = donTho(db);
+  thungRacTho(db, d.order, { khoiPhuc: true });
+  thungRacTho(db, d.order, { khoiPhuc: true });
+  thungRacTho(db, d.order);
+  assert.equal(violations(db, c), 0, "xoá / khôi phục nhiều lần: lịch sử hợp lệ");
+  assert.throws(() => thungRacTho(db, d.order), /UNIQUE constraint failed: ord_order_trash\.order_id/, "chỉ mục một phần chặn dòng mở thứ hai (lớp CSDL)");
+  db.exec("DROP INDEX ord_order_trash_open_uq"); // SQL gõ tay gỡ chỉ mục
+  thungRacTho(db, d.order);
+  thungRacTho(db, d.order);
+  assert.equal(violations(db, c), 1, "ba dòng mở của MỘT đơn — một vi phạm");
+  const e = donTho(db);
+  thungRacTho(db, e.order);
+  thungRacTho(db, e.order);
+  assert.equal(violations(db, c), 2);
+});
+
+test("R-ORD-XOA-1, R-ORD-XOA-2 dùng ĐÚNG định nghĩa của câu đọc / câu gác lệnh Xoá (DK_KHACH_TREN_CHUYEN_CHUA_XONG của van-chuyen, DK_GIU_CUA_DON của ve-dien-tu) — sửa một bên quên bên kia ⇒ đỏ", () => {
+  const gon = (s: string) => s.replace(/\s+/g, " ").trim();
+  const dk = (tep: string, ten: string): string => {
+    const ma = readFileSync(new URL(tep, import.meta.url), "utf8");
+    const m = new RegExp(`const ${ten} = (?:\`([^\`]*)\`|"([^"]*)");`).exec(ma);
+    assert.ok(m, `không thấy hằng ${ten} ở ${tep} — đổi tên thì sửa bài này`);
+    const cau = m[1] ?? m[2]!;
+    assert.equal(cau.split("?1").length - 1, 1, `${ten}: đúng một tham số ?1 (mã đơn)`);
+    return gon(cau.replace("?1", "x.order_id"));
+  };
+  // Khớp CẢ khung `EXISTS (SELECT 1 <điều kiện>)`: thêm vế vào cuối điều kiện (vd «… AND revealed_at IS NULL») cũng đỏ, không chỉ đổi giữa câu.
+  assert.ok(gon(one("R-ORD-XOA-1").sql).includes(`EXISTS (SELECT 1 ${dk("./modules/van-chuyen/chuyen-repo.ts", "DK_KHACH_TREN_CHUYEN_CHUA_XONG")})`), "R-ORD-XOA-1 lệch định nghĩa «khách trên chuyến chưa kết thúc»");
+  assert.ok(gon(one("R-ORD-XOA-2").sql).includes(`EXISTS (SELECT 1 ${dk("./modules/ve-dien-tu/repository.ts", "DK_GIU_CUA_DON")})`), "R-ORD-XOA-2 lệch định nghĩa «vé đã cấp chưa đóng»");
+});
+
 test("R-AUT-MFA-1: tài khoản NỘI BỘ đang hoạt động không yếu tố sống, không ân hạn, không cửa sổ bật lại là vi phạm; có một trong ba thì không", () => {
   const db = build(); // migration 0101 đặt ân hạn cho s-admin, s-an, s-cuu, s-lai (đang hoạt động, có quyền nội bộ)
   assert.equal(violations(db, one("R-AUT-MFA-1")), 0);

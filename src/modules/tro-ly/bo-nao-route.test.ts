@@ -347,10 +347,11 @@ test("Hết token ra cho phần suy nghĩ (status incomplete, max_output_tokens,
   }
 });
 
-test("T2: cấu hình thử sai ⇒ 400 như khi lưu; vai lạ / câu rỗng ⇒ 400; không gọi mẫu, không ghi dòng", async () => {
+// ADR-0238 Đ2: «Quyền xoá» (DATA_TRASH) không phải vai (hằng MA_VAI) — ô «vai giả định» của lượt thử không nhận nó (400 như vai lạ).
+test("T2: cấu hình thử sai ⇒ 400 như khi lưu; vai lạ / «Quyền xoá» / câu rỗng ⇒ 400; không gọi mẫu, không ghi dòng", async () => {
   const w = setup();
   const goi = openAiGia();
-  for (const sai of [{ boNao: { ...THU.boNao, mau: "gpt-4o" } }, { boNao: { ...THU.boNao, loiNhac: "mail lan@vidu.vn" } }, { boNao: null }, { vai: "KHACH" }, { vai: ["SALES"] }, { cauHoi: "  " }, { cauHoi: "a".repeat(2001) }]) {
+  for (const sai of [{ boNao: { ...THU.boNao, mau: "gpt-4o" } }, { boNao: { ...THU.boNao, loiNhac: "mail lan@vidu.vn" } }, { boNao: null }, { vai: "KHACH" }, { vai: ["SALES"] }, { vai: "DATA_TRASH" }, { cauHoi: "  " }, { cauHoi: "a".repeat(2001) }]) {
     const r = await thu(w, { ...THU, ...sai });
     assert.equal(r.status, 400, JSON.stringify(sai).slice(0, 60));
     assert.ok(!/[a-z]+_[a-z]+/.test(r.json.error.message), r.json.error.message);

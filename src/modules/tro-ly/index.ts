@@ -12,7 +12,7 @@ import type {
   TroLyBoNaoLichSuResponse, TroLyBoNaoResponse, TroLyCaiDatResponse, TroLyHoiResponse, TroLyKhungResponse, TroLyLichSuResponse, TroLyLoiDanResponse, TroLyNguCanhResponse, TroLyThuKhoaResponse, TroLyThuResponse,
 } from "../../shared/contracts";
 import { error, intParam, mauLikeChua, json, readJson, UUID_RE } from "../../shared/http";
-import { can, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "../../shared/permissions";
+import { can, MA_VAI, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "../../shared/permissions";
 import { route, type AppModule } from "../../shared/router";
 import {
   CAU_CHUA_BAT, CAU_HET_TOKEN_RA, CAU_HET_TRAN_THANG, CAU_HOI_THO_TOI_DA, CAU_LOI, CAU_QUA_DAI, CAU_VAI_TAT, cauHetTranNgay, cheCauHoi, chiPhiMicroUsd, chiaKho,
@@ -385,7 +385,8 @@ export const troLyModule: AppModule = {
       if (typeof raw !== "string" || !raw.trim()) return error(400, "invalid_input", "Gõ câu hỏi thử trước khi bấm.");
       if (raw.length > CAU_HOI_THO_TOI_DA) return error(400, "invalid_input", CAU_QUA_DAI);
       const vaiThu = body?.vai;
-      if (typeof vaiThu !== "string" || !(PERMISSION_CODES as readonly string[]).includes(vaiThu)) return error(400, "invalid_input", "Chọn một vai trò giả định để thử.");
+      // ADR-0238 Đ2: «Quyền xoá» không phải vai (MA_VAI) — không nhận làm vai giả định.
+      if (typeof vaiThu !== "string" || !(MA_VAI as readonly string[]).includes(vaiThu)) return error(400, "invalid_input", "Chọn một vai trò giả định để thử.");
       const khoa = khoaCua(env);
       // T4: thiếu khoá ⇒ 503 như hỏi thường; trợ lý tắt KHÔNG chặn ô thử.
       if (!khoa) return error(503, "tro_ly_chua_bat", CAU_CHUA_BAT);

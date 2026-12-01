@@ -121,10 +121,11 @@ export const changVao = (c: ChangLichChung): ChangVao => ({
  * I38 (R-P9): lý do CỤ THỂ cho chặng có suất mà rơi khỏi `lichChungChang` — theo cờ view công bố; còn mở + đã xác nhận ⇒ ngày đón dời ra ngoài khoảng đọc.
  * ADR-0238 Đ1 (Task 6, vòng sửa 1): đơn ở Thùng rác cũng rơi khỏi lịch nhưng KHÔNG phải «dời ngày» ⇒ lý do chung «Lượt đưa đón chưa xếp được» (mã giữ có sẵn — `MA_GIU` là bộ mã đóng
  * dùng chung với giao diện; lệnh xếp / thêm điểm / dời trả 410 trước khi dựng lý do, xem `loiChangNgoai`); mã đơn của chặng này để rỗng ở nơi dựng `changNgoai`.
+ * Nhánh Thùng rác đứng SAU «đơn đã huỷ» (Task 8): đơn huỷ rồi xoá giữ DON_DA_HUY để cờ `legDonHuy` của chi tiết chuyến đúng; mã đơn đã rỗng nên không lộ.
  */
 export function lyDoChangNgoai(f: LegFlagRow): "DON_DA_HUY" | "CHANG_DA_DONG" | "GIO_HEN_NGOAI_CHUYEN" | "CHANG_KHONG_HOP_LE" {
-  if (f.is_trashed === 1) return "CHANG_KHONG_HOP_LE";
   if (f.is_cancelled === 1) return "DON_DA_HUY";
+  if (f.is_trashed === 1) return "CHANG_KHONG_HOP_LE";
   if (f.is_open !== 1) return "CHANG_DA_DONG";
   if (f.is_confirmed !== 1) return "CHANG_KHONG_HOP_LE";
   return "GIO_HEN_NGOAI_CHUYEN";

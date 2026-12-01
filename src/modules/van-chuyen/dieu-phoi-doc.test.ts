@@ -46,3 +46,15 @@ test("Review Focus 4: mọi câu ĐỌC khung bận của Đợt 3 lọc subject
   assert.ok(cau.length >= 5, `chỉ thấy ${cau.length} câu`);
   for (const [, ten, sql] of cau) if (!/^\s*INSERT/i.test(sql!)) assert.match(sql!, /subject = 'VEHICLE'/, ten);
 });
+
+// ADR-0238 Đ1 (Task 8, điểm hoãn từ soát Task 6): đơn huỷ RỒI xoá vẫn mang lý do DON_DA_HUY — cờ `legDonHuy` của chi tiết chuyến (suất chờ của đơn huỷ) đọc đúng lý do này; mã đơn
+// của chặng đơn đã xoá đã để rỗng ở nơi dựng `changNgoai` nên không lộ. Đơn đã xoá còn sống (chưa huỷ) giữ lý do chung CHANG_KHONG_HOP_LE (không «dời ngày»).
+test("lyDoChangNgoai: đơn đã huỷ rồi xoá → DON_DA_HUY; đơn đã xoá chưa huỷ (chặng mở, đã xác nhận) → CHANG_KHONG_HOP_LE; đơn sống giữ lý do cũ", () => {
+  const f = (o: Record<string, unknown>) => doc.lyDoChangNgoai({ id: "l1", order_id: "o1", order_code: "TD-1", is_open: 1, is_confirmed: 1, is_cancelled: 0, is_trashed: 0, ...o });
+  assert.equal(f({ is_trashed: 1, is_cancelled: 1, is_confirmed: 0 }), "DON_DA_HUY");
+  assert.equal(f({ is_trashed: 1 }), "CHANG_KHONG_HOP_LE");
+  assert.equal(f({ is_trashed: 1, is_open: 0 }), "CHANG_KHONG_HOP_LE");
+  assert.equal(f({ is_cancelled: 1, is_confirmed: 0 }), "DON_DA_HUY");
+  assert.equal(f({ is_open: 0 }), "CHANG_DA_DONG");
+  assert.equal(f({}), "GIO_HEN_NGOAI_CHUYEN");
+});

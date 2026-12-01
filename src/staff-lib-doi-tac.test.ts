@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { insertStaffSql } from "../scripts/staff-lib.mjs";
 import { world } from "../tests/audit/harness.mjs";
+import { CAU_QUYEN_XOA_THIEU_GOC } from "./shared/roles.ts";
 
 const PIN = "246810";
 let so = 600;
@@ -44,4 +45,16 @@ test("insertStaffSql: tài khoản nội bộ không kèm vai, và Tài xế đ�
   w.sqlite.exec(await insertStaffSql({ name: "Tài Xế Khẩn", phone: b, pin: PIN, permissions: ["DRIVER_PARTNER"] }));
   assert.deepEqual([quyenCua(w, a), vaiCua(w, a)], [["SALES"], ["STAFF"]]);
   assert.deepEqual([quyenCua(w, b), vaiCua(w, b)], [["DRIVER_PARTNER"], ["STAFF"]]);
+});
+
+// ADR-0238 Đ2 «luật kéo theo»: cửa khẩn cấp `insertStaffSql` cũng không dựng được tài khoản giữ «Quyền xoá» mà thiếu Quản trị / Kế toán / Quản lý bán hàng — CÙNG hàm
+// `quyenXoaThieuGocProblem` với máy chủ (không chép luật); câu ném chứa đúng câu của máy chủ. Lưới dữ liệu vẫn là R-STF-XOA-1.
+test("insertStaffSql: «Quyền xoá» không kèm Quản trị / Kế toán / Quản lý bán hàng ⇒ ném câu luật kéo theo; có gốc ⇒ câu chạy được, giữ đủ quyền", async () => {
+  for (const permissions of [["DATA_TRASH"], ["SALES", "DATA_TRASH"], ["SUPER_ADMIN", "DATA_TRASH"]]) {
+    await assert.rejects(insertStaffSql({ name: "Xoá Khẩn", phone: sdt(), pin: PIN, permissions }), (e: Error) => e.message.includes(CAU_QUYEN_XOA_THIEU_GOC), permissions.join("+"));
+  }
+  const w = world();
+  const phone = sdt();
+  w.sqlite.exec(await insertStaffSql({ name: "Quản Lý Xoá Khẩn", phone, pin: PIN, permissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"] }));
+  assert.deepEqual(quyenCua(w, phone), ["DATA_TRASH", "SALES", "SALES_MANAGER"]);
 });

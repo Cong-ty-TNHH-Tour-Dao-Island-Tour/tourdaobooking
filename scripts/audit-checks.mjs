@@ -2244,6 +2244,31 @@ export const CHECKS = [
           AND NOT EXISTS (SELECT 1 FROM v_stf_quyen_mo q WHERE q.staff_id = x.staff_id AND q.permission_code IN ('ADMIN', 'ACCOUNTING', 'SALES_MANAGER'))`,
     level: "fail",
   },
+  // R-ORD-XOA-1..3 (ADR-0238 Đ1; phần giữ nguyên của ADR-0164 Đ2, Đ4 — chủ chọn C3 ngày 2026-12-01: hiểu HẸP, dòng phụ trách / yêu cầu đang chờ giữ nguyên để khôi phục y nguyên).
+  // Đơn ở Thùng rác = có dòng mở ở v_ord_order_trash (alias `x`). Lệnh Xoá chặn ở máy chủ (đọc trước + câu gác trong cùng lô); trigger 0196 chặn xếp khách / cấp vé SAU khi xoá;
+  // chỉ mục ord_order_trash_open_uq chặn dòng mở thứ hai. Ba kiểm này là lưới cho dữ liệu sửa tay. Điều kiện của XOA-1 / XOA-2 chép ĐÚNG hằng DK_KHACH_TREN_CHUYEN_CHUA_XONG
+  // (van-chuyen/chuyen-repo.ts) và DK_GIU_CUA_DON (ve-dien-tu/repository.ts), `?1` thay bằng `x.order_id` — bài src/audit-invariants.test.ts đọc mã nguồn và so. Đếm theo đơn.
+  {
+    code: "R-ORD-XOA-1",
+    what: "đơn ở Thùng rác không còn khách trên chuyến chưa chạy xong",
+    sql: `SELECT count(DISTINCT x.order_id) FROM v_ord_order_trash x WHERE EXISTS (SELECT 1 FROM v_ord_leg_key k
+   JOIN vc_trip_allocation a ON a.leg_id = k.id AND a.kind = 'PASSENGER' AND a.valid_to_at IS NULL
+   JOIN vc_trip t ON t.id = a.trip_id AND t.status IN ('PLANNED', 'RUNNING')
+   WHERE k.order_id = x.order_id)`,
+    level: "fail",
+  },
+  {
+    code: "R-ORD-XOA-2",
+    what: "đơn ở Thùng rác không còn vé đã cấp chưa đóng (kể cả vé khách đã dùng mà chưa thu hồi)",
+    sql: `SELECT count(DISTINCT x.order_id) FROM v_ord_order_trash x WHERE EXISTS (SELECT 1 FROM vdt_allocation WHERE order_id = x.order_id AND released_at IS NULL)`,
+    level: "fail",
+  },
+  {
+    code: "R-ORD-XOA-3",
+    what: "mỗi đơn có tối đa một dòng Thùng rác đang mở",
+    sql: `SELECT count(*) FROM (SELECT x.order_id FROM v_ord_order_trash x GROUP BY x.order_id HAVING count(*) > 1)`,
+    level: "fail",
+  },
   // R-CTL-1 (ADR-0058, NT-A11): dịch vụ ĐANG HIỆN (in_sheet = 1, không bị catalog_override.hidden = 1) mà CHƯA PHÂN LOẠI — không có dòng gán hiện hành
   // (seq lớn nhất của service_code), hoặc dòng hiện hành có group_code NULL, hoặc trỏ tới nhóm đang TẮT (form đơn hiện nó là "Chưa phân loại"). Mã mới trên
   // Sheet ở lại "Chưa phân loại" cho tới khi Quản trị gán — tình trạng nghiệp vụ hợp lệ, cần người rà soát ⇒ mức warn (in số, không bao giờ đỏ). Chỉ đếm số.

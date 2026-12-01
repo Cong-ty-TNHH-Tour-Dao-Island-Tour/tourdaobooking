@@ -15,7 +15,9 @@ import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungR
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
 const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
 const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác.");
-const CHUA_KIEM_DUOC = () => error(503, "unavailable", "Chưa kiểm được khách trên chuyến, vé đã cấp và tiền của đơn. Thử lại sau ít phút.");
+/** 503: chỉ nhắc «tiền» khi luật «đơn có tiền chỉ Toàn quyền xoá» áp cho người gọi (`luatDonCoTienApCho`) — Toàn quyền không cần kiểm tiền để xoá (Task 8, điểm hoãn từ soát Task 3). */
+const CHUA_KIEM_DUOC = (kiemTien: boolean) =>
+  error(503, "unavailable", kiemTien ? "Chưa kiểm được khách trên chuyến, vé đã cấp và tiền của đơn. Thử lại sau ít phút." : "Chưa kiểm được khách trên chuyến và vé đã cấp của đơn. Thử lại sau ít phút.");
 const CON_KHACH = (n: number | null) =>
   error(409, "don_con_khach_tren_chuyen", n !== null && n > 0 ? `Còn ${n} khách trên chuyến chưa chạy xong.` : "Vừa có khách được xếp lên chuyến chưa chạy xong của đơn này. Tải lại rồi thử lại.");
 const CON_VE = (n: number | null) => error(409, "don_con_ve_mo", n !== null && n > 0 ? `Còn ${n} vé đã cấp chưa đóng.` : "Vừa có vé được cấp cho đơn này. Tải lại rồi thử lại.");
@@ -67,17 +69,18 @@ export const thungRacRoutes = () => [
     if (loiLyDo) return error(400, "ly_do", loiLyDo);
     const lyDo = String(lyDoCua(raw)).trim();
     if (await donTrongThungRac(env.DB, id)) return DA_XOA();
+    const luatTien = luatDonCoTienApCho(staff);
     // ADR-0164 Đ2 (giữ nguyên ở ADR-0238; chủ chọn C3 — hiểu HẸP): không còn khách trên chuyến chưa kết thúc, không còn vé đã cấp chưa đóng. Nói rõ còn vướng gì.
     const [khach, ve] = await Promise.all([donConKhachTrenChuyenMo(id), donConVeMo(id)]);
-    if (khach === null || ve === null) return CHUA_KIEM_DUOC();
+    if (khach === null || ve === null) return CHUA_KIEM_DUOC(luatTien);
     if (khach > 0) return CON_KHACH(khach);
     if (ve > 0) return CON_VE(ve);
     // Vòng sửa 1 (I-1; đóng rủi ro M19): CÂU GÁC CHƯA CHẠY của module chủ, CÙNG điều kiện với các câu đọc trên, đứng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô — lệnh khác xếp khách,
-    // cấp vé, ghi tiền / lời khai đặt cọc chen giữa lúc đọc và lúc ghi thì cả lô lui. Hai câu gác tiền chỉ khi luật «đơn có tiền chỉ Toàn quyền» áp cho người gọi (cùng hàm với quyenXoaDon).
-    const luatTien = luatDonCoTienApCho(staff);
-    const gac = [cauChanKhachTrenChuyen(id), cauChanVeMo(id), ...(luatTien ? [cauChanDonCoTien(id), cauChanLoiKhaiCoc(env.DB, id)] : [])];
+    // cấp vé, ghi tiền / lời khai đặt cọc chen giữa lúc đọc và lúc ghi thì cả lô lui. Hai câu gác tiền chỉ khi luật «đơn có tiền chỉ Toàn quyền» áp cho người gọi (cùng hàm với quyenXoaDon)
+    // và đứng ĐẦU mảng: tiền và khách / vé cùng chen ⇒ 403 don_co_tien (người gọi không tự gỡ được, phải nhờ Toàn quyền) thắng 409 (Task 8).
+    const gac = [...(luatTien ? [cauChanDonCoTien(id), cauChanLoiKhaiCoc(env.DB, id)] : []), cauChanKhachTrenChuyen(id), cauChanVeMo(id)];
     const cauGac = gac.filter((c): c is D1PreparedStatement => c !== null);
-    if (cauGac.length !== gac.length) return CHUA_KIEM_DUOC(); // thiếu một câu gác ⇒ không chạy lô (không mở lại cửa sổ đua)
+    if (cauGac.length !== gac.length) return CHUA_KIEM_DUOC(luatTien); // thiếu một câu gác ⇒ không chạy lô (không mở lại cửa sổ đua)
     const at = new Date().toISOString();
     try {
       const kq = await env.DB.batch([
