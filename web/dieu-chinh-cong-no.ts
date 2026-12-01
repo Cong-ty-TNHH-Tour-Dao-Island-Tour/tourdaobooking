@@ -11,6 +11,7 @@ import {
   choDuyetTruoc, cuaToiTruoc, dongPhu, huongNhan, cauNoiDung,
 } from "../src/shared/dieu-chinh-hien-thi";
 import { byId, h, replaceChildren } from "./dom";
+import { chuMaDon } from "../src/shared/thung-rac";
 import { dateTime, vnd } from "./format";
 import { regroupMoney } from "./money-input";
 import { homeRedirect } from "../src/shared/start-page";
@@ -100,7 +101,7 @@ if (!duocTao && !duocDuyet) {
       h(
         "div",
         { class: "dong-chu" },
-        h("span", null, h("strong", null, y.maDon ?? "—"), " ", h("span", { class: "huy-hieu", "data-tong": TONG_TRANG_THAI[y.trangThai] }, NHAN_TRANG_THAI[y.trangThai]), " ", h("span", { class: "o-phu" }, huongNhan(y.huong))),
+        h("span", null, h("strong", null, chuMaDon(y)), " ", h("span", { class: "huy-hieu", "data-tong": TONG_TRANG_THAI[y.trangThai] }, NHAN_TRANG_THAI[y.trangThai]), " ", h("span", { class: "o-phu" }, huongNhan(y.huong))),
         h("span", null, `${cauNoiDung(y, vnd(y.soTien))} · ${y.loaiDongNhan}`),
         h("span", { class: "o-phu" }, `Ngày phát sinh ${y.ngayPhatSinh} · ${y.lyDo}`),
         h("span", { class: "o-phu" }, dongPhu(y, dateTime(y.hetHanLuc))),

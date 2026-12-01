@@ -92,6 +92,13 @@ test("buocDiem: điểm đón chưa tới → nút 'Đã tới', chưa có nút 
   assert.ok(buocDiem(diem, suat, "PLANNED", "2026-09-30").every((x) => x.nut === null && x.khach.every((k) => k.nut.length === 0)));
 });
 
+test("buocDiem (ADR-0238 Đ1, ADR-0164 Đ3 — Task 7): suất của đơn ở Thùng rác trên chuyến đã kết thúc hiện chữ «Đơn đã xoá» của máy chủ thay tên (giữ chỗ trong số khách), không «Khách n»", () => {
+  const diem = [d(1, "PICKUP", "DONE"), d(2, "DROPOFF", "DONE")];
+  const suat = [s("a", "d1", "d2", "DROPPED", "Nguyễn Thị Lan"), { ...s("b", "d1", "d2", "DROPPED"), nhanDon: "Đơn đã xoá" }, s("c", "d1", "d2", "DROPPED")];
+  const b = buocDiem(diem, suat, "DONE", "2026-09-30");
+  assert.deepEqual(b[0]!.khach.map((k) => k.ten), ["Nguyễn Thị Lan", "Đơn đã xoá", "Khách 3"]);
+});
+
 test("buocDiem: điểm trả đã tới, còn khách trên xe → vẫn 'Đã trả' (trả nốt); hết khách → không nút; điểm bỏ qua → không nút", () => {
   const diem = [d(1, "PICKUP", "DONE"), d(2, "DROPOFF", "ARRIVED"), d(3, "DROPOFF", "SKIPPED")];
   const b = buocDiem(diem, [s("a", "d1", "d2", "BOARDED"), s("b", "d1", "d2", "DROPPED")], "RUNNING", "2026-09-30");

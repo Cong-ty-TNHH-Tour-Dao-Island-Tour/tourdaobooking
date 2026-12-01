@@ -97,6 +97,8 @@ export const BANG_CI = [
   { khoa: "quet-ve", trang: "/quet-ve", bo: "SUPER_ADMIN" },
   { khoa: "thiet-lap", trang: "/thiet-lap", bo: "SUPER_ADMIN" },
   { khoa: "cai-dat-lap-don", trang: "/cai-dat-lap-don", bo: "SUPER_ADMIN" },
+  // ADR-0238 Đ6 (1/12/2026): trang «Thùng rác» — chỉ Toàn quyền. Giây ước ở thoi-gian-khung.json (đo như «cai-dat-lap-don»: trang Thiết lập nhẹ, một danh sách).
+  { khoa: "thung-rac", trang: "/thung-rac", bo: "SUPER_ADMIN" },
   // Đợt F (1/12/2026): Trang chủ và Đăng nhập — main là vùng tự do (sổ ngoại lệ), đo khung ngoài; Không có trang, Ngoài mạng — khuôn Trạng thái.
   // «KHACH» = người chưa đăng nhập (không dựng tài khoản, không gắn cookie). Hai trang chỉ chuyển hướng (home, danh-muc-giay-to) không có giao diện: không đo,
   // danh sách TRANG_CHI_CHUYEN_HUONG (src/shared/khung-goc.ts), bài src/do-khung-ci.test.ts soát chúng thật chỉ chuyển hướng.

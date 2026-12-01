@@ -13,8 +13,9 @@ const tom = (k: KhoiThanhBen): string => ("muc" in k ? `${k.nhomGap.nhan}:${k.mu
 const DV = "Dịch vụ & giá bán", DT = "Đối tác & hoa hồng", VE = "Vé", VC = "Danh mục vận chuyển", TK = "Tài khoản & an toàn", HT = "Hệ thống";
 
 test("Toàn quyền: sáu nhóm con đúng thứ tự và đúng số mục", () => {
-  assert.deepEqual(khoiThietLap(thietLap(["ADMIN", "SUPER_ADMIN"])).map(tom), [`${DV}:5`, `${DT}:6`, `${VE}:3`, `${VC}:4`, `${TK}:4`, `${HT}:4`]);
-  assert.deepEqual(khoiThietLap(thietLap(["SUPER_ADMIN"])).map(tom), [`${DV}:5`, `${DT}:6`, `${VE}:3`, `${VC}:4`, `${TK}:4`, `${HT}:4`]);
+  // Hệ thống 4 → 5 (ADR-0238 Đ6, 1/12/2026): thêm «Thùng rác» (chỉ Toàn quyền — ô data.restore), đứng trước «Cài đặt lập đơn».
+  assert.deepEqual(khoiThietLap(thietLap(["ADMIN", "SUPER_ADMIN"])).map(tom), [`${DV}:5`, `${DT}:6`, `${VE}:3`, `${VC}:4`, `${TK}:4`, `${HT}:5`]);
+  assert.deepEqual(khoiThietLap(thietLap(["SUPER_ADMIN"])).map(tom), [`${DV}:5`, `${DT}:6`, `${VE}:3`, `${VC}:4`, `${TK}:4`, `${HT}:5`]);
 });
 
 test("Quản trị: năm nhóm con, không có nhóm Hệ thống", () => {

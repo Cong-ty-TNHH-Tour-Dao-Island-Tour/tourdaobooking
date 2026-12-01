@@ -711,6 +711,11 @@ else {
   // Cột «Số điện thoại», «Tạo lúc», «Đăng nhập gần nhất» là cột phụ, nội dung nằm ở dòng phụ dưới tên (thuộc tính đặt ở đây để hàng tiêu đề trong HTML giữ nguyên dạng cũ).
   for (const th of document.querySelectorAll<HTMLElement>("#tk-khoi th")) if (["Số điện thoại", "Tạo lúc", "Đăng nhập gần nhất"].includes(th.textContent ?? "")) th.setAttribute("data-cot-phu", "");
   await load();
+  // ADR-0238 Đ6: lối «Sửa» của khối «Người giữ Quyền xoá» ở trang Thùng rác — `/staff?id=<mã tài khoản>` mở thẳng màn sửa có sẵn của đúng tài khoản đó (khi người xem quản lý
+  // được tài khoản — cùng điều kiện nút «Sửa» của dòng). Không lệnh ghi mới: cấp / gỡ «Quyền xoá» vẫn qua đường đổi quyền có sẵn.
+  const idMo = new URLSearchParams(location.search).get("id");
+  const tkMo = idMo ? accounts.find((a) => a.id === idMo) : undefined;
+  if (tkMo && quanDuoc(tkMo)) void openEdit(tkMo, null);
   // Task 3b: khối vai dựng SAU lần nạp đầu để ô vai mang tên hiện hành (tenVai) từ máy chủ. Nút «Thêm tài khoản» chỉ hiện khi khối vai đã có (trước đó bấm Tạo không làm gì).
   if (can(staff, "account.create")) {
     setupAddForm();

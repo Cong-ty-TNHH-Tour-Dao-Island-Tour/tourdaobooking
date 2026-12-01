@@ -44,15 +44,18 @@ export function dongThuTruoc(t: ThuTruocDem): { khoa: "canChi" | "sapHetHan" | "
  * Danh sách dưới khối «Thu trước của đơn huỷ»: khoản đã duyệt chờ chi / chờ chuyển → đơn khách huỷ sắp hết hạn → đơn còn người chưa nộp. Đơn giữ tiền
  * chưa sắp hết hạn KHÔNG vào (không phải việc hôm nay); khoản đang đối chiếu thuộc khối «Chờ đối chiếu». Mỗi mục mở trang đơn — nơi có nút làm việc.
  */
-export function danhSachThuTruoc(ds: CocListResponse, fmt: { tien: (n: number) => string; ngay: (iso: string) => string }): { orderId: string; maDon: string; chu: string; canhBao: string | null }[] {
+export function danhSachThuTruoc(ds: CocListResponse, fmt: { tien: (n: number) => string; ngay: (iso: string) => string }): { orderId: string; maDon: string; chu: string; canhBao: string | null; nhanDon?: string }[] {
+  // ADR-0238 «Tên gọi», ADR-0165 Đ3 (Task 7): dòng của đơn ở Thùng rác mang `nhanDon` («Đơn đã xoá») — chỉ có khoá khi máy chủ gửi.
+  const xoa = (x: { nhanDon?: string }) => (x.nhanDon ? { nhanDon: x.nhanDon } : {});
   return [
     ...ds.canChi.map((k) => ({
       orderId: k.orderId,
       maDon: k.maDon,
+      ...xoa(k),
       chu: `${k.loai === "chuyen" ? `chờ chuyển ${fmt.tien(k.conLai)} sang ${k.donNhan ?? "đơn mới"}` : `chờ chi hoàn ${fmt.tien(k.conLai)}`} · duyệt ngày ${fmt.ngay(k.ngayDuyet)}`,
       canhBao: k.qua7Ngay ? `quá ${NGAY_NHAC_DUYET_HIEN_THI} ngày` : null,
     })),
-    ...ds.donHuyGiuCoc.filter((x) => x.sapHetHan).map((x) => ({ orderId: x.orderId, maDon: x.maDon, chu: `công ty còn giữ ${fmt.tien(x.conGiu)} · hạn hoàn ${fmt.ngay(x.han)}`, canhBao: "sắp hết hạn" })),
-    ...ds.conNguoiGiu.map((g) => ({ orderId: g.orderId, maDon: g.maDon, chu: `${g.nguoi} chưa nộp ${fmt.tien(g.soTien)}`, canhBao: null })),
+    ...ds.donHuyGiuCoc.filter((x) => x.sapHetHan).map((x) => ({ orderId: x.orderId, maDon: x.maDon, ...xoa(x), chu: `công ty còn giữ ${fmt.tien(x.conGiu)} · hạn hoàn ${fmt.ngay(x.han)}`, canhBao: "sắp hết hạn" })),
+    ...ds.conNguoiGiu.map((g) => ({ orderId: g.orderId, maDon: g.maDon, ...xoa(g), chu: `${g.nguoi} chưa nộp ${fmt.tien(g.soTien)}`, canhBao: null })),
   ];
 }

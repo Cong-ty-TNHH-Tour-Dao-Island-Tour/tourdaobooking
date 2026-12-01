@@ -13,6 +13,7 @@ import {
 import { ngayDayDu } from "../src/shared/vn-date";
 import { TEN_KHOAN_NOP } from "../src/shared/cong-no-dai-ly";
 import { byId, h, replaceChildren } from "./dom";
+import { oMaDon } from "./o-ma-don";
 import { dateTime, vnd } from "./format";
 import { hienBaoNgan } from "./toast";
 import { ganDaiTrangAnhEm } from "./dai-trang-anh-em";
@@ -95,7 +96,7 @@ if (!can(staff, "ledger.view")) {
           h(
             "span",
             { class: "dong-chu" },
-            h("span", null, h("a", { href: `/order?id=${encodeURIComponent(k.orderId)}` }, k.maDon), ` · ${k.daiLy}`),
+            h("span", null, oMaDon(k), ` · ${k.daiLy}`), // ADR-0238: đơn ở Thùng rác ⇒ «mã · Đơn đã xoá», không liên kết
             cap(`Chuyển ngày ${ngayDayDu(k.ngayChuyen)}`, vnd(k.soTien), { kieu: "so" }),
             k.coCongTyCho ? h("span", { class: "o-phu" }, "Đơn còn khoản «Công ty thu» chờ đối chiếu") : null,
           ),
@@ -145,7 +146,7 @@ if (!can(staff, "ledger.view")) {
       if (nut) nut.addEventListener("click", () => void daSoat(d.auditId, nut));
       return h("div", { class: "dong", "data-trang-thai": d.nguoiSoat ? "da-soat" : "chua-soat" },
         h("span", { class: "dong-chu" },
-          h("span", null, d.orderId ? h("a", { href: `/order?id=${encodeURIComponent(d.orderId)}` }, d.maDon ?? "—") : (d.maDon ?? "—"), " · ", d.hanhDong),
+          h("span", null, oMaDon(d), " · ", d.hanhDong),
           h("span", { class: "o-phu" }, `${d.nguoiGhi} ghi lúc ${dateTime(d.luc)}`),
           h("span", { class: "o-phu" }, cauTrangThaiSoat(d, dateTime))),
         nut);

@@ -2,6 +2,7 @@ import { ApiError, api, type Api, type OrderSummary, type Staff } from "./api";
 import { hoiXacNhan, moBangTruot } from "./bang-truot";
 import { hienBaoNgan } from "./toast";
 import { byId, h, replaceChildren, type Child } from "./dom";
+import { oMaDon } from "./o-ma-don";
 import { initials, ngayNganHomNay, paxCountsShort, vnd, vndShort } from "./format";
 import { helpHasNews } from "./help-seen";
 import { icon, type IconName } from "./icons";
@@ -359,7 +360,7 @@ async function taiDoiChieu(staff: Staff, lamMoi = false): Promise<number | null 
     return h(
       "li",
       { class: "dash-ct-dong dash-ct-dong-dc", "data-receipt-id": k.receiptId, "data-loai": k.loai },
-      h("a", { class: "dash-ct-ma", href: `/order?id=${encodeURIComponent(k.orderId)}` }, k.maDon),
+      oMaDon(k, { class: "dash-ct-ma" }), // ADR-0238: đơn ở Thùng rác ⇒ «mã · Đơn đã xoá», không liên kết
       h("span", { class: "dash-ct-ben" }, nhanKhoanDoiChieu(k)),
       h("span", { class: "dash-ct-tien" }, vnd(k.soTien)),
       h("span", { class: "dash-ct-meta" }, h("span", { class: "dash-ct-ngay" }, `ghi ${ngayNganHomNay(k.ngayKhai)}`), h("span", { class: "dash-ct-the" }, k.qua3Ngay ? h("span", { class: "dash-ct-pill" }, `quá ${NGAY_NHAC_DOI_CHIEU_HIEN_THI} ngày`) : null)),
@@ -406,7 +407,7 @@ async function taiThuTruoc(staff: Staff, lamMoi = false): Promise<number | null 
     h(
       "li",
       { class: "dash-ct-dong dash-ct-dong-tt", "data-order-id": m.orderId },
-      h("a", { class: "dash-ct-ma", href: `/order?id=${encodeURIComponent(m.orderId)}` }, m.maDon),
+      oMaDon(m, { class: "dash-ct-ma" }),
       h("span", { class: "dash-ct-ben" }, m.chu),
       h("span", { class: "dash-ct-the" }, m.canhBao ? h("span", { class: "dash-ct-pill" }, m.canhBao) : null),
     ),

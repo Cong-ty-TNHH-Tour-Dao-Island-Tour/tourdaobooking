@@ -1,7 +1,7 @@
 // ADR-0238 Đ1, Đ6 (kế hoạch 2026-12-01 Task 3): hằng chung của Thùng rác và luật kiểm lý do Xoá / Khôi phục — dùng CHUNG một hàm thuần với lý do huỷ vé của Kho vé.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_DA_XOA, CAU_LY_DO_CO_SO, CAU_LY_DO_DO_DAI, HTTP_DA_XOA, LY_DO_MAX, LY_DO_MIN, MA_DA_XOA, kiemLyDoXoa } from "./thung-rac.ts";
+import { CAU_DA_XOA, CAU_LY_DO_CO_SO, CAU_LY_DO_DO_DAI, CHU_DON_DA_XOA, HTTP_DA_XOA, LY_DO_MAX, LY_DO_MIN, MA_DA_XOA, chuMaDon, kiemLyDoXoa } from "./thung-rac.ts";
 import { chuaMaHoacSdt } from "./text-guards.ts";
 
 test("hằng chung: mã da_xoa, HTTP 410, câu đã chốt «Dữ liệu này đã bị xoá», lý do 3–300 ký tự", () => {
@@ -43,4 +43,11 @@ test("kiemLyDoXoa (vòng sửa 1, m3): lý do chứa địa chỉ email → câu
   assert.doesNotMatch(CAU_LY_DO_CO_SO, /chữ thường/);
   // Kho vé KHÔNG đổi: hàm dùng chung vẫn không coi email là mã / số điện thoại.
   assert.equal(chuaMaHoacSdt("Khách gửi an.nguyen@gmail.com xin huỷ"), false);
+});
+
+test("chuMaDon (Task 7): đơn ở Thùng rác ⇒ «mã · Đơn đã xoá» khi có mã, chỉ «Đơn đã xoá» khi mã rỗng / null; đơn còn sống ⇒ mã, thiếu mã ⇒ «—» — không bao giờ chuỗi rỗng", () => {
+  assert.equal(chuMaDon({ maDon: "TD-2612-0001", nhanDon: CHU_DON_DA_XOA }), "TD-2612-0001 · Đơn đã xoá");
+  for (const maDon of ["", null, undefined]) assert.equal(chuMaDon({ maDon, nhanDon: CHU_DON_DA_XOA }), "Đơn đã xoá", String(maDon));
+  assert.equal(chuMaDon({ maDon: "TD-2612-0001" }), "TD-2612-0001");
+  for (const maDon of ["", null, undefined]) assert.equal(chuMaDon({ maDon }), "—", String(maDon));
 });

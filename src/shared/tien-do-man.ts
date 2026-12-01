@@ -91,6 +91,8 @@ export interface SuatVao {
   daTra: MocTienDoDto | null;
   /** Đợt 5 D5.2: văn phòng đã báo khách huỷ (giờ + nhãn lý do; không người bấm) — suất vẫn chiếm chỗ. */
   vanPhongBaoHuy?: { luc: GioVnDto; lyDoNhan: string } | null;
+  /** ADR-0238 Đ1, ADR-0164 Đ3: suất của đơn ở Thùng rác trên chuyến đã kết thúc — máy chủ gửi «Đơn đã xoá» thay họ tên và mã đơn (cả DTO văn phòng lẫn tài xế). */
+  nhanDon?: string;
 }
 /**
  * Thân lệnh "đổi thứ tự" (route 29 của tài xế ↔ 39 của văn phòng — CÙNG một hàm xử lý): đổi chỗ điểm `diemId` với điểm CHƯA TỚI liền trước (-1) / liền sau (+1),
@@ -187,7 +189,7 @@ export function buocDiem(diem: readonly DiemVao[], suat: readonly SuatVao[], tra
     const len = d.loai === "PICKUP" ? khachThat.filter((x) => x.diemLen === d.id) : [];
     const khach: KhachDiem[] = len.map((x) => ({
       suatId: x.id,
-      ten: x.hoTen ? maskLongDigits(x.hoTen) : `Khách ${soKhach.get(x.id)}`,
+      ten: x.nhanDon ?? (x.hoTen ? maskLongDigits(x.hoTen) : `Khách ${soKhach.get(x.id)}`), // ADR-0238: «Đơn đã xoá» thay tên, vẫn giữ chỗ trong số khách
       namSinh: x.namSinh ?? null,
       ketQua: KET_QUA[x.trangThai],
       nut: chay && daToi ? (x.trangThai === "WAITING" ? ["don", "vang", "khach-huy"] : x.trangThai === "NO_SHOW" ? ["don"] : []) : [],

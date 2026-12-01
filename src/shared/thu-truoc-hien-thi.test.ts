@@ -58,6 +58,15 @@ test("danhSachThuTruoc: chờ chi (hoàn / chuyển) → đơn sắp hết hạn
   assert.deepEqual(danhSachThuTruoc(ds(), FMT), []);
 });
 
+test("danhSachThuTruoc (ADR-0238, Task 7): dòng của đơn ở Thùng rác giữ nguyên, mang theo nhãn «Đơn đã xoá» của máy chủ để màn không in liên kết mở đơn", () => {
+  const out = danhSachThuTruoc(ds({
+    canChi: [{ duyetId: "d1", orderId: "o1", maDon: "TD-1", loai: "hoan", conLai: 200_000, ngayDuyet: "2026-10-25", qua7Ngay: false, donNhan: null, nhanDon: "Đơn đã xoá" }],
+    donHuyGiuCoc: [{ orderId: "o3", maDon: "TD-3", nhom: "KHACH_HUY", nhomNhan: "Khách huỷ", conGiu: 500_000, han: "2026-11-05", sapHetHan: true, legacy: false, nhanDon: "Đơn đã xoá" }],
+    conNguoiGiu: [{ orderId: "o5", maDon: "TD-5", nguoi: "Nam HDV", soTien: 500_000, nhanDon: "Đơn đã xoá" }],
+  }), FMT);
+  assert.deepEqual(out.map((x) => x.nhanDon), ["Đơn đã xoá", "Đơn đã xoá", "Đơn đã xoá"]);
+});
+
 test("coKhoiThuTruoc: chỉ ô ledger.view any (Kế toán, Toàn quyền), không tài khoản giữ quyền Đối tác (khối có tên người giữ tiền — R-91)", () => {
   assert.equal(coKhoiThuTruoc(who("ACCOUNTING")), true);
   assert.equal(coKhoiThuTruoc(who("SUPER_ADMIN")), true);

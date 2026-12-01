@@ -23,6 +23,7 @@ import {
 } from "../src/shared/khoa-thang-hien-thi";
 import { ngayDayDu } from "../src/shared/vn-date";
 import { byId, h, replaceChildren } from "./dom";
+import { chuMaDon } from "../src/shared/thung-rac";
 import { vnd } from "./format";
 import { ganDaiTrangAnhEm } from "./dai-trang-anh-em";
 import { homeRedirect } from "../src/shared/start-page";
@@ -101,11 +102,12 @@ if (!can(staff, "ledger.view")) {
     }
   }
 
-  const dongKhoan = (k: { orderCode: string | null; amount: number; ngay: string }): HTMLElement =>
-    h("div", { class: "dong" }, h("span", { class: "dong-chu" }, h("span", null, k.orderCode ?? "—"), cap(ngayDayDu(k.ngay), vnd(k.amount), { kieu: "so" })));
+  // ADR-0238: dòng của đơn ở Thùng rác giữ nguyên (sổ không lọc — ADR-0165 Đ2), chữ «Đơn đã xoá» kèm mã.
+  const dongKhoan = (k: { orderCode: string | null; amount: number; ngay: string; nhanDon?: string }): HTMLElement =>
+    h("div", { class: "dong" }, h("span", { class: "dong-chu" }, h("span", null, chuMaDon({ maDon: k.orderCode, nhanDon: k.nhanDon })), cap(ngayDayDu(k.ngay), vnd(k.amount), { kieu: "so" })));
 
   /** Mục con khoản (mã đơn, số tiền, ngày): số khoản ở đầu (`demKhoan`: rỗng ghi "Không có"). Chỉ đếm bằng `length`, không cộng tiền. */
-  function khoiKhoan(tieuDe: HTMLElement, ds: readonly { orderCode: string | null; amount: number; ngay: string }[], dau: string): HTMLElement {
+  function khoiKhoan(tieuDe: HTMLElement, ds: readonly { orderCode: string | null; amount: number; ngay: string; nhanDon?: string }[], dau: string): HTMLElement {
     return h(
       "div",
       { class: "muc-con", "data-khoi": dau },

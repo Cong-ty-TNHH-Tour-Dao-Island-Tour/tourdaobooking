@@ -149,6 +149,8 @@ export const TRANG = {
   giaoDien: { duong: "/giao-dien", hien: ve("settings.ops") }, // ADR-0087
   // Cài đặt lập đơn (đặc tả 2026-11-26 menu Thiết lập, câu 3): mười một công tắc lập đơn của Toàn quyền, trước nằm ở trang Tôi. Đường gọi chính rộng hơn (cổng `orders`, trả doiDuoc) nên trang tự chặn bằng `moTrang`.
   caiDatLapDon: { duong: "/cai-dat-lap-don", hien: ve("settings.ops"), moTrang: ve("settings.ops") },
+  // Thùng rác (ADR-0238 Đ6): chỉ Toàn quyền (ô data.restore). Đường gọi chính cổng `office` rộng hơn ô — route tự trả 403 — nên trang tự chặn bằng `moTrang` (cùng hàm).
+  thungRac: { duong: "/thung-rac", hien: ve("data.restore"), moTrang: ve("data.restore") },
   // Trang đầu của tài khoản "chỉ tài xế" (ADR-0040 D3) — web/tai-xe.ts tự chuyển người khác về "/"; giấy tờ của tôi (đường gọi chính) mở cho mọi nhân viên nội bộ.
   trangTaiXe: { duong: TRANG_DAU_TAI_XE, hien: chiTaiXe, moTrang: chiTaiXe },
   // Q5: tài xế công ty. Đường gọi chính cho cả văn phòng (ô trip.view mọi chuyến) — web/cuoc.ts báo "Tài khoản này không có cuốc xe." với người không lái.
@@ -276,6 +278,7 @@ export const THANH_BEN = [
   tl("guiThongBao", "Gửi thông báo", "bell", TL_HT),
   tl("troLy", "Trợ lý Hỗ trợ", "chat", TL_HT),
   tl("giaoDien", "Giao diện", "palette", TL_HT),
+  tl("thungRac", "Thùng rác", "trash", TL_HT),
   tl("caiDatLapDon", "Cài đặt lập đơn", "filePlus", TL_HT),
   { nhom: "CHÂN MENU", trang: "toi", nhan: "Của tôi", bieuTuong: "me" },
   { nhom: "CHÂN MENU", trang: "gopY", nhan: "Hỗ trợ", bieuTuong: "handset", moTu: (p: string) => `/huong-dan?from=${encodeURIComponent(p)}` },

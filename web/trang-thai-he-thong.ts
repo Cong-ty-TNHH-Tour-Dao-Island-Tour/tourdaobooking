@@ -1,10 +1,11 @@
-// Trạng thái hệ thống dùng chung (đặc tả đợt 0, mục 6.1): 403, 404, thiếu mã, mất mạng chưa nạp, lỗi máy chủ, rỗng, đang tải.
+// Trạng thái hệ thống dùng chung (đặc tả đợt 0, mục 6.1): 403, 404, thiếu mã, mất mạng chưa nạp, lỗi máy chủ, rỗng, đang tải; «da-xoa» (ADR-0238 Đ1: bản ghi đã ở Thùng rác — 410).
 // Chữ ở src/shared/trang-thai-he-thong-chu.ts; kiểu dáng ở public/app.css ("Thành phần chung v2"). Không nhập từ shell/orders (gói trang Đơn hàng không chứa tệp này).
 import { CAU_403, CAU_404, CAU_404_PHU, CAU_MAT_MANG_CHUA_NAP, CAU_MAT_MANG_TIEU_DE, CAU_MAT_MANG_TU_THU, NHAN_THU_LAI, NHAN_VE_TRANG_DAU, cauLoiMayChu, cauThieuMa } from "../src/shared/trang-thai-he-thong-chu.ts";
+import { CAU_DA_XOA } from "../src/shared/thung-rac.ts";
 import { h, type Child } from "./dom.ts";
 import { icon, type IconName } from "./icons.ts";
 
-export type LoaiTrangThai = "403" | "404" | "thieu-ma" | "mat-mang-chua-nap" | "loi-may-chu" | "rong" | "dang-tai";
+export type LoaiTrangThai = "403" | "404" | "da-xoa" | "thieu-ma" | "mat-mang-chua-nap" | "loi-may-chu" | "rong" | "dang-tai";
 export type KhuonXuong = "danh-sach" | "chi-tiet" | "bieu-mau" | "bang-dieu-khien" | "thiet-lap";
 
 export interface TuyChonTrangThai {
@@ -24,6 +25,7 @@ export interface TuyChonTrangThai {
 const HINH: Record<Exclude<LoaiTrangThai, "dang-tai">, IconName> = {
   "403": "lock",
   "404": "alertCircle",
+  "da-xoa": "trash",
   "thieu-ma": "alertCircle",
   "mat-mang-chua-nap": "history",
   "loi-may-chu": "alertCircle",
@@ -65,6 +67,9 @@ export function trangThaiHeThong(loai: LoaiTrangThai, o: TuyChonTrangThai = {}):
       return vo(loai, HINH[loai], o.cau ?? CAU_403, null, o.trangCha ? nutHoacLienKet(`Về ${o.trangCha.nhan}`, { href: o.trangCha.href }) : veTrangDau());
     case "404":
       return vo(loai, HINH[loai], CAU_404, CAU_404_PHU, veTrangDau());
+    case "da-xoa":
+      // ADR-0238 Đ1, «Tên gọi»: người không phải Toàn quyền mở đường dẫn của bản ghi đã xoá chỉ thấy câu đã chốt, không nội dung; nút về trang cha (hoặc trang đầu).
+      return vo(loai, HINH[loai], CAU_DA_XOA, null, o.trangCha ? nutHoacLienKet(`Về ${o.trangCha.nhan}`, { href: o.trangCha.href }) : veTrangDau());
     case "thieu-ma": {
       const cha = o.trangCha;
       return vo(loai, HINH[loai], cauThieuMa(o.doiTuong ?? "mục này"), null, cha ? nutHoacLienKet(`Về ${cha.nhan}`, { href: cha.href }) : null);
@@ -81,10 +86,10 @@ export function trangThaiHeThong(loai: LoaiTrangThai, o: TuyChonTrangThai = {}):
   }
 }
 
-/** Vẽ trạng thái vào `main`, giữ vỏ; 403/404 thì không sáng mục nào ở thanh tab / thanh bên và bỏ ô tìm của thanh trên. */
-export function trangThaiToanTrang(loai: "403" | "404" | "thieu-ma" | "mat-mang-chua-nap", o: TuyChonTrangThai = {}): HTMLElement {
+/** Vẽ trạng thái vào `main`, giữ vỏ; 403/404/da-xoa thì không sáng mục nào ở thanh tab / thanh bên và bỏ ô tìm của thanh trên. */
+export function trangThaiToanTrang(loai: "403" | "404" | "da-xoa" | "thieu-ma" | "mat-mang-chua-nap", o: TuyChonTrangThai = {}): HTMLElement {
   document.body.dataset.trangThai = loai;
-  if (loai === "403" || loai === "404") {
+  if (loai === "403" || loai === "404" || loai === "da-xoa") {
     for (const id of ["#tabbar", "#sidebar"]) {
       for (const el of Array.from(document.querySelector(id)?.querySelectorAll("[aria-current]") ?? [])) el.removeAttribute("aria-current");
     }

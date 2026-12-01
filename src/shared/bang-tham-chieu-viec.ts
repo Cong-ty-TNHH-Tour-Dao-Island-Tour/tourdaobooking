@@ -6376,6 +6376,37 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     trangThai: "cho-chon",
     nguonTen: "ADR-0223 Đ5 (chủ duyệt 22/11: khoá / mở ngay trên bản dùng thử); chữ nút AI đặt 2026-11-22, chờ chủ",
   },
+  {
+    nhom: "Thùng rác",
+    manHinh: "Chi tiết đơn › thanh việc (người được Toàn quyền cấp «Quyền xoá», và Toàn quyền)",
+    ten: "Xoá",
+    thatSuLam: "Đưa đơn vào Thùng rác (ADR-0238 Đ1): không dòng nào bị xoá hay sửa; đơn rời mọi danh sách, tìm kiếm, số đếm của mọi vai, kể cả người vừa xoá; Sổ công nợ và chuyến đã kết thúc giữ dòng với chữ «Đơn đã xoá». Bắt buộc lý do, ghi nhật ký «Xoá đơn» (mã đơn và lý do, không tên khách). Đơn đã có tiền chỉ Toàn quyền xoá; nháp chỉ người lập xoá; đơn còn khách trên chuyến chưa chạy xong hoặc còn vé đã cấp chưa đóng thì không xoá được. Xoá xong trang về «Đơn hàng».",
+    hoiLai: "có: hộp «Xoá đơn <mã>?» có ô lý do, nói Toàn quyền khôi phục được và đường dẫn biên nhận, vé, mã QR đã gửi khách sẽ hết hiệu lực (chữ hộp chờ chủ chọn); đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp báo phải nhờ Toàn quyền, không gửi lệnh",
+    hoanTac: "được: chỉ Toàn quyền, bằng «Khôi phục» ở trang Thùng rác hoặc trên chính đơn (người xoá không tự khôi phục)",
+    duongLenh: ["/api/orders/:x/xoa"],
+    maNhatKy: ["order_trashed"],
+    noiDat: [
+      { tep: "web/order.ts", chu: "Xoá" },
+    ],
+    trangThai: "da-chot",
+    nguonTen: "chủ 2026-12-01 (ADR-0238 «Tên gọi», Câu 3 — nguyên văn «theo khuyến nghị cả ba câu»)",
+  },
+  {
+    nhom: "Thùng rác",
+    manHinh: "Thùng rác › dòng đơn; Chi tiết đơn › dải «Đơn này đang ở Thùng rác» (chỉ Toàn quyền)",
+    ten: "Khôi phục",
+    thatSuLam: "Đưa đơn ra khỏi Thùng rác: đơn trở lại y nguyên như trước khi xoá (không đổi dòng nào của đơn, không tự bật lại gì — ADR-0164 Đ5), hiện lại ở mọi màn của người được xem đơn. Chỉ Toàn quyền; bắt buộc lý do, ghi nhật ký «Khôi phục đơn».",
+    hoiLai: "có: hộp «Khôi phục đơn <mã>?» có ô lý do (chữ hộp chờ chủ chọn)",
+    hoanTac: "được: «Xoá» lại (người có «Quyền xoá» hoặc Toàn quyền)",
+    duongLenh: ["/api/orders/:x/khoi-phuc"],
+    maNhatKy: ["order_restored"],
+    noiDat: [
+      { tep: "web/thung-rac.ts", chu: "Khôi phục" },
+      { tep: "web/order.ts", chu: "Khôi phục" },
+    ],
+    trangThai: "da-chot",
+    nguonTen: "chủ 2026-12-01 (ADR-0238 «Tên gọi», Câu 3 — nguyên văn «theo khuyến nghị cả ba câu»)",
+  },
 ];
 
 /** Nút máy dò là ghi dữ liệu hay nút chính nhưng không phải việc quan trọng (chỉ tải lại, chỉ ẩn khung…); mỗi mục có lý do. */

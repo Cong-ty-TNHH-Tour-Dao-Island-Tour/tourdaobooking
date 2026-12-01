@@ -15,6 +15,12 @@ export const CAU_DA_XOA = "Dữ liệu này đã bị xoá";
  * Nhân viên nội bộ thấy kèm mã đơn; Đối tác, Tài xế đối tác không nhận mã đơn lẫn mã nội bộ của đơn.
  */
 export const CHU_DON_DA_XOA = "Đơn đã xoá";
+/**
+ * Chữ ô «mã đơn» của một dòng sổ / chuyến / hàng chờ mà máy chủ có thể gắn `nhanDon` (giao diện dùng chung — Task 7): đơn ở Thùng rác ⇒ «<mã> · Đơn đã xoá» khi người xem nhận mã
+ * (nhân viên nội bộ), chỉ «Đơn đã xoá» khi mã rỗng / null (Đối tác, tài xế — ADR-0165 Đ3); đơn còn sống ⇒ mã, thiếu mã ⇒ «—». Không bao giờ ra chuỗi rỗng.
+ * Hai cách máy chủ báo «không có mã» (`""` ở vài DTO, `null` ở DTO khác) đều đi qua đây.
+ */
+export const chuMaDon = (d: { maDon?: string | null; nhanDon?: string }): string => (d.nhanDon ? (d.maDon ? `${d.maDon} · ${d.nhanDon}` : d.nhanDon) : d.maDon || "—");
 
 /** Độ dài lý do Xoá / Khôi phục, tính sau khi cắt khoảng trắng hai đầu. */
 export const LY_DO_MIN = 3;

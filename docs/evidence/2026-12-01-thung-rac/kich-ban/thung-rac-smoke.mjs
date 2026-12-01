@@ -1,0 +1,170 @@
+// ADR-0238 Đ1, Đ6, «Tên gọi» (kế hoạch 2026-12-01 Phần 1, Task 7) trên Chrome thật, D1 tạm, ảnh 390 + 1280 (ảnh chỉ nằm trên máy — ADR-0215 Đ3). Dữ liệu đi đường thật (route API);
+// tên, SĐT GIẢ. Khuôn docs/evidence/2026-12-01-cai-dat-lap-don/kich-ban/gio-don-smoke.mjs.
+//   1) Quản trị được cấp «Quyền xoá» mở nháp của mình → nút «Xoá» → hộp có ô lý do (lý do có SĐT bị chặn ngay trong hộp) → «Xoá» → về «Đơn hàng», đơn không còn trong danh sách.
+//   2) Cùng Quản trị mở thẳng đường dẫn đơn vừa xoá → cả trang «Dữ liệu này đã bị xoá», không nội dung đơn.
+//   3) Toàn quyền: thanh bên có «Thùng rác» (Thiết lập › Hệ thống); trang «Thùng rác» có dòng đơn (ai xoá, lý do) và khối «Người giữ Quyền xoá» có Quản trị (390 + 1280).
+//   4) Toàn quyền bấm mã đơn (nháp người lập đã tự xoá — ngoại lệ C6) → trang đơn có dải «Đơn này đang ở Thùng rác» + «Khôi phục», KHÔNG có «Sửa», «Xoá», «Huỷ đơn».
+//   5) Toàn quyền «Khôi phục» ở trang Thùng rác → dòng biến mất.
+//   6) Quản trị (người lập) mở lại đơn: không còn dải Thùng rác, có lại nút «Xoá», đơn hiện lại ở «Đơn hàng».
+// Trình duyệt dùng chung kho cookie: mỗi bước mở trang bằng tài khoản của bước đó (env.as đặt cookie riêng trước khi mở) — trang của tài khoản nào thì mở SAU CÙNG cho tài khoản đó.
+// Chạy từ GỐC repo, sau `npm run build:web`:
+//   AXE_JS=$PWD/node_modules/axe-core/axe.min.js CHROME_BIN=$PWD/docs/evidence/2026-09-20-a2/kich-ban/chrome-wrap.sh OUT=<thư mục ảnh, ngoài kho> node docs/evidence/2026-12-01-thung-rac/kich-ban/thung-rac-smoke.mjs
+import "./dat-out.mjs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { CHU, MOB, OUT, assert, axeNote, boDem, click, dungMoiTruong, fetchTrang, noCode, noOverflowX, sleep, vnDate } from "../../2026-09-29-adr-0049/kich-ban/dp-lib.mjs";
+
+// axe bỏ qua thanh trên `#topbar` (nút ảnh đại diện — đỏ ở MỌI trang có thanh trên, đã ghi ở đợt D1; khuôn bản chép đợt E).
+const _AXE = process.env.AXE_JS ? readFileSync(process.env.AXE_JS, "utf8") : null;
+const axe = async (p, label) => {
+  if (!_AXE) return;
+  if (!(await p.ev("typeof axe !== 'undefined'"))) await p.ev(`${_AXE}\n;true`);
+  const v = await p.ev(`axe.run({ exclude: [['#topbar']] }).then((r) => r.violations.map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, help: x.help, target: x.nodes.slice(0, 3).map((n) => n.target.join(' ')) })))`);
+  assert.deepEqual(v.filter((x) => x.impact === "critical" || x.impact === "serious"), [], `axe (${label})`);
+};
+
+const RONG = { width: 1280, height: 860, mobile: false };
+const QTX = { name: "Quản Trị Thùng Rác", phone: "0900000781", pin: "246781", permissions: ["ADMIN", "DATA_TRASH"] };
+const LY_DO = "Nhập trùng đơn, đã lập lại đơn khác";
+const { env, call } = await dungMoiTruong([CHU, QTX]);
+const b = boDem("THUNG RAC (Xoá, Thùng rác, Khôi phục)");
+mkdirSync(join(OUT, "anh"), { recursive: true });
+const dung = (r, ma, viec) => assert.equal(r.status, ma, `${viec}: ${r.status} ${r.text}`);
+const LOC = "a941dd7d-faab-4098-9ab9-1df7fa6dd551";
+const chup = async (p, ten, khung) => {
+  await sleep(400);
+  const cao = await p.ev("Math.ceil(document.documentElement.scrollHeight)");
+  const dat = (h) => p.send("Emulation.setDeviceMetricsOverride", { width: khung.width, height: h, deviceScaleFactor: khung.mobile ? 2 : 1, mobile: khung.mobile });
+  await dat(Math.max(khung.height, cao));
+  await sleep(350);
+  const r = await p.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(OUT, "anh", `${ten}.png`), Buffer.from(r.result.data, "base64"));
+  await dat(khung.height);
+  await sleep(200);
+};
+const doiKhung = async (p, khung) => {
+  await p.send("Emulation.setDeviceMetricsOverride", { width: khung.width, height: khung.height, deviceScaleFactor: khung.mobile ? 2 : 1, mobile: khung.mobile });
+  await p.send("Emulation.setTouchEmulationEnabled", { enabled: khung.mobile });
+  await p.send("Page.reload", {});
+  await sleep(300);
+  await p.waitFor("document.readyState === 'complete'", "tải lại theo khổ mới");
+};
+const chu = (sel) => `((el) => el ? el.innerText.replace(/\\s+/g, ' ').trim() : null)(document.querySelector(${JSON.stringify(sel)}))`;
+const coNut = (nhan, pham = "main") => `[...document.querySelectorAll('${pham} button, ${pham} a.nut')].some((x) => x.getClientRects().length > 0 && x.innerText.trim() === ${JSON.stringify(nhan)})`;
+const go = (sel, giaTri) => `(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(giaTri)}; el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`;
+const loiConsole = (p, ten) => assert.deepEqual(p.consoleErrors.filter((e) => !/40[349]|410|Gone|Not Found/.test(e)), [], `${ten}: lỗi console ${JSON.stringify(p.consoleErrors)}`);
+
+try {
+  const r0 = await call(QTX, "POST", "/api/orders", {
+    customerName: "Khách Thử Thùng Rác", customerPhone: "0903 781 001", customerEmail: "", customerNote: "", discount: 0, depositAmount: 0, depositMethod: null, paymentNote: "",
+    services: [{ kind: "catalog", catalogCode: "TTB06", pickupChoice: "DON", pax: { adult: 2, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 800000 }, departDate: vnDate(5),
+      legs: [{ direction: "OUT", pickupDate: vnDate(5), pickupTime: "08:00", pickupLocationId: null, pickupPlace: "Khách sạn Thử Thùng Rác", dropoffLocationId: LOC, dropoffPlace: "" }] }],
+    passengers: [],
+  });
+  dung(r0, 201, "Quản trị có Quyền xoá lập nháp");
+  const don = { id: r0.json.order.id, ma: r0.json.order.orderCode };
+
+  // ---- 1) Quản trị có Quyền xoá xoá nháp của mình ------------------------------------------------------------------------------------------------------------------
+  let p = await env.as(QTX, `/order?id=${don.id}`, MOB);
+  await b.step("1", `390 Quản trị có Quyền xoá: «Xoá» → hộp có ô lý do (SĐT bị chặn trong hộp) → «Xoá» → về «Đơn hàng», đơn rời danh sách${axeNote()}`, async () => {
+    await p.waitFor(`!!document.querySelector('[data-action="xoa-don"]')`, "nút Xoá", 12000);
+    assert.equal(await p.ev(chu('[data-action="xoa-don"]')), "Xoá");
+    assert.ok((await fetchTrang(p, "GET", "/api/orders?limit=100")).text.includes(don.ma), "đối chứng: trước khi xoá, đơn có trong danh sách của người lập");
+    await p.ev(click('[data-action="xoa-don"]'));
+    await p.waitFor(`!!document.querySelector('.sheet[role="alertdialog"] input.o')`, "hộp Xoá có ô lý do", 8000);
+    assert.equal(await p.ev(chu('.sheet-title')), `Xoá đơn ${don.ma}?`);
+    const than = await p.ev(chu(".sheet-body"));
+    assert.ok(than.includes("Toàn quyền vẫn khôi phục được") && than.includes("mã QR đã gửi khách sẽ hết hiệu lực"), than);
+    assert.equal(await p.ev(`getComputedStyle(document.querySelector('.sheet input.o')).fontSize`), "16px", "ô gõ 16px (iPhone không phóng to)");
+    await p.ev(go(".sheet input.o", "Khách gọi 0905123456 huỷ"));
+    await p.ev(`[...document.querySelectorAll('.sheet-foot button')].find((x) => x.innerText.trim() === 'Xoá').click()`);
+    await p.waitFor(`!document.querySelector('.sheet .alert').hidden`, "câu chặn số điện thoại", 5000);
+    await chup(p, "1a-hop-xoa-chan-sdt-390", MOB);
+    await axe(p, "hộp Xoá 390");
+    await p.ev(go(".sheet input.o", LY_DO));
+    await p.ev(`[...document.querySelectorAll('.sheet-foot button')].find((x) => x.innerText.trim() === 'Xoá').click()`);
+    await p.waitFor(`location.pathname === '/orders'`, "về trang Đơn hàng", 12000);
+    const ds = await fetchTrang(p, "GET", "/api/orders?limit=100");
+    assert.ok(!ds.text.includes(don.ma), "đơn đã xoá không còn trong danh sách của người xoá");
+    await chup(p, "1b-don-hang-sau-xoa-390", MOB);
+    loiConsole(p, "Quản trị xoá");
+  });
+
+  // ---- 2) Mở thẳng đường dẫn: «Dữ liệu này đã bị xoá» --------------------------------------------------------------------------------------------------------------
+  await b.step("2", `390 Quản trị mở thẳng đường dẫn đơn vừa xoá → cả trang «Dữ liệu này đã bị xoá», không nội dung${axeNote()}`, async () => {
+    await p.send("Page.navigate", { url: `${env.base}/order?id=${don.id}` });
+    await p.waitFor(`!!document.querySelector('.trang-thai[data-loai="da-xoa"]')`, "trạng thái đã xoá", 12000);
+    assert.equal(await p.ev(chu(".trang-thai-tieu-de")), "Dữ liệu này đã bị xoá");
+    const main = await p.ev("document.querySelector('main').innerText");
+    assert.ok(!main.includes(don.ma) && !main.includes("Khách Thử Thùng Rác"), "không mã, không tên khách");
+    assert.equal(await p.ev(noCode), "");
+    await chup(p, "2-mo-thang-da-xoa-390", MOB);
+    await axe(p, "đơn đã xoá 390");
+  });
+  p.close();
+
+  // ---- 3) Toàn quyền: trang Thùng rác ------------------------------------------------------------------------------------------------------------------------------
+  p = await env.as(CHU, "/thung-rac", RONG);
+  await b.step("3", `1280 + 390 Toàn quyền: thanh bên có «Thùng rác»; dòng đơn (ai xoá, lý do); khối «Người giữ Quyền xoá» có Quản trị${axeNote()}`, async () => {
+    await p.waitFor(`!!document.querySelector('[data-order-id="${don.id}"]')`, "dòng đơn ở Thùng rác", 12000);
+    const dong = await p.ev(chu(`[data-order-id="${don.id}"]`));
+    assert.ok(dong.includes(don.ma) && dong.includes("Khách Thử Thùng Rác") && dong.includes(QTX.name) && dong.includes(LY_DO), dong);
+    await p.waitFor(`document.querySelector('#tr-quyen-danh-sach')?.innerText.includes(${JSON.stringify(QTX.name)})`, "người giữ Quyền xoá", 12000);
+    assert.ok(await p.ev(`[...document.querySelectorAll('#sidebar a')].some((a) => a.innerText.trim() === 'Thùng rác' && a.getAttribute('href') === '/thung-rac')`), "mục thanh bên");
+    assert.equal(await p.ev(noCode), "");
+    await chup(p, "3a-thung-rac-1280", RONG);
+    await axe(p, "Thùng rác 1280");
+    await doiKhung(p, MOB);
+    await p.waitFor(`!!document.querySelector('[data-order-id="${don.id}"]')`, "390 dòng đơn", 12000);
+    assert.equal(await p.ev(noOverflowX), true);
+    await chup(p, "3b-thung-rac-390", MOB);
+    await axe(p, "Thùng rác 390");
+  });
+
+  // ---- 4) Toàn quyền mở đơn đã xoá (nháp người lập tự xoá — C6) -------------------------------------------------------------------------------------------------------
+  await b.step("4", `390 Toàn quyền bấm mã đơn → dải «Đơn này đang ở Thùng rác» + «Khôi phục»; không «Sửa», «Xoá», «Huỷ đơn»${axeNote()}`, async () => {
+    await p.ev(`document.querySelector('[data-order-id="${don.id}"] a').click()`);
+    await p.waitFor(`!!document.querySelector('[data-khoi="thung-rac"]')`, "dải Thùng rác trên trang đơn", 12000);
+    assert.equal(await p.ev(chu('[data-khoi="thung-rac"] .dai-cau')), "Đơn này đang ở Thùng rác.");
+    assert.equal(await p.ev(coNut("Khôi phục")), true);
+    for (const nhan of ["Sửa", "Xoá", "Huỷ đơn", "Xác nhận đơn"]) assert.equal(await p.ev(coNut(nhan)), false, `không mời «${nhan}»`);
+    await chup(p, "4-don-da-xoa-toan-quyen-390", MOB);
+    assert.equal(await p.ev(noOverflowX), true);
+    await axe(p, "đơn ở Thùng rác 390");
+  });
+
+  // ---- 5) Khôi phục ở trang Thùng rác --------------------------------------------------------------------------------------------------------------------------------
+  await b.step("5", `390 Toàn quyền «Khôi phục» ở Thùng rác → dòng biến mất${axeNote()}`, async () => {
+    await p.send("Page.navigate", { url: `${env.base}/thung-rac` });
+    await p.waitFor(`!!document.querySelector('[data-order-id="${don.id}"] [data-action="khoi-phuc"]')`, "nút Khôi phục", 12000);
+    await p.ev(click(`[data-order-id="${don.id}"] [data-action="khoi-phuc"]`));
+    await p.waitFor(`!!document.querySelector('.sheet[role="alertdialog"] input.o')`, "hộp Khôi phục", 8000);
+    assert.equal(await p.ev(chu(".sheet-title")), `Khôi phục đơn ${don.ma}?`);
+    await p.ev(go(".sheet input.o", "Xoá nhầm, lấy lại đơn"));
+    await chup(p, "5a-hop-khoi-phuc-390", MOB);
+    await axe(p, "hộp Khôi phục 390");
+    await p.ev(`[...document.querySelectorAll('.sheet-foot button')].find((x) => x.innerText.trim() === 'Khôi phục').click()`);
+    await p.waitFor(`!document.querySelector('[data-order-id="${don.id}"]')`, "dòng đơn rời Thùng rác", 12000);
+    await chup(p, "5b-thung-rac-sau-khoi-phuc-390", MOB);
+    loiConsole(p, "Toàn quyền");
+  });
+  p.close();
+
+  // ---- 6) Người lập thấy lại đơn (trang của Quản trị mở SAU CÙNG — tài khoản thử chỉ giữ một phiên: lần đăng nhập mới đá phiên cũ) -----------------------------------------
+  p = await env.as(QTX, `/order?id=${don.id}`, MOB);
+  await b.step("6", `390 Quản trị (người lập) sau khi khôi phục: đơn mở được, có lại nút «Xoá», đơn hiện lại ở «Đơn hàng»${axeNote()}`, async () => {
+    await p.waitFor(`!!document.querySelector('[data-action="xoa-don"]')`, "nút Xoá trên đơn đã khôi phục", 12000);
+    assert.equal(await p.ev(`!!document.querySelector('[data-khoi="thung-rac"]')`), false, "không còn dải Thùng rác");
+    const ds = await fetchTrang(p, "GET", "/api/orders?limit=100");
+    assert.ok(ds.text.includes(don.ma), "đơn hiện lại ở «Đơn hàng» của người lập");
+    await chup(p, "6-don-da-khoi-phuc-390", MOB);
+    loiConsole(p, "Quản trị sau khôi phục");
+  });
+  p.close();
+} catch (e) {
+  console.log(`✗ dựng dữ liệu hỏng: ${String(e?.stack ?? e).split("\n").slice(0, 10).join("\n")}`);
+  process.exitCode = 1;
+} finally {
+  b.xong();
+  await env.stop();
+}

@@ -3,6 +3,8 @@
 import { ApiError, api, type Api } from "./api";
 import { guiCoCanhBaoTrung } from "./canh-bao-trung";
 import { byId, h, replaceChildren } from "./dom";
+import { oMaDon } from "./o-ma-don";
+import { chuMaDon } from "../src/shared/thung-rac";
 import { METHOD_LABEL, dateTime, parseMoney, vnd } from "./format";
 import { regroupMoney, setMoneyValue } from "./money-input";
 import { cap, thanhNut, truong, luoi } from "./khung";
@@ -250,7 +252,7 @@ function thePhieu(p: Api.PhieuPhanDinhDto): HTMLElement {
   return h("div", { class: "dong", "data-id": p.id, "data-trang-thai": p.trangThai },
     h("div", { class: "dong-chu" },
       h("span", { class: "hang" },
-        h("a", { href: `/order?id=${encodeURIComponent(p.orderId)}` }, p.maDon || "—"),
+        oMaDon(p), // ADR-0238: đơn ở Thùng rác ⇒ «mã · Đơn đã xoá», không liên kết
         h("span", { class: "huy-hieu", "data-tong": TONG_TRANG_THAI_PHIEU[p.trangThai] }, NHAN_TRANG_THAI_PHIEU[p.trangThai]),
         p.quaHanNhac ? h("span", { class: "huy-hieu", "data-tong": "cat" }, "Quá 60 ngày sau bước Khách đã trả đủ") : null,
         p.t11QuaHan ? h("span", { class: "huy-hieu", "data-tong": "do", "data-khoi": "t11-qua-han" }, "Quá 7 ngày chưa rõ ai chịu") : null),
@@ -272,7 +274,7 @@ function theKhoanCuaToi(k: Api.KhoanTrachNhiemDto): HTMLElement {
   const f = khoiMo("Phản hồi", "phan-hoi", () => [noiDung.el, nutChot("Gửi phản hồi", "chot-phan-hoi", (n) => void chay(() => api(`/api/ledger/phan-dinh-cua-toi/${k.id}/phan-hoi`, { method: "POST", body: { noiDung: noiDung.doc() } }), "Đã gửi phản hồi.", n))]);
   return h("div", { class: "dong", "data-id": k.id },
     h("div", { class: "dong-chu" },
-      h("span", { class: "hang" }, h("strong", null, k.maDon), h("span", { class: "huy-hieu", "data-tong": "cat" }, nhanTH(k.truongHop))),
+      h("span", { class: "hang" }, h("strong", null, chuMaDon(k)), h("span", { class: "huy-hieu", "data-tong": "cat" }, nhanTH(k.truongHop))), // ADR-0238: «Đơn đã xoá»; người giữ quyền Đối tác không nhận mã (chuỗi rỗng)
       cap("Số tiền", vnd(k.soTien), { kieu: "so" }),
       h("span", { class: "o-phu" }, `${dateTime(k.luc)} · ${k.lyDo}`),
       h("span", { class: "o-phu" }, `Phản hồi trong 3 ngày làm việc, trước hết ngày ${k.hanPhanHoi}. Trả khoản này bằng cách nộp về công ty, Kế toán ghi nhận.`),

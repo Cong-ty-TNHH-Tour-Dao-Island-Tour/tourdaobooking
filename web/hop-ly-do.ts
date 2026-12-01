@@ -1,0 +1,72 @@
+// Hộp xác nhận một chiều CÓ ô lý do (ADR-0238 Đ1, Đ6 — «Xoá», «Khôi phục»; kế hoạch 2026-12-01 Task 7). Dựng trên `moBangTruot` (web/bang-truot.ts): điện thoại trượt từ đáy,
+// máy tính hộp giữa màn; Esc / chạm nền đóng (trừ khi đang gửi), trả tiêu điểm về nút mở. Lý do kiểm bằng CHÍNH hàm thuần của máy chủ (`kiemLyDoXoa`, src/shared/thung-rac.ts —
+// 3–300 ký tự, không số điện thoại, email, mã vé); máy chủ kiểm lại. `gui` chạy ngay trong hộp: trả câu lỗi ⇒ hộp giữ nguyên, hiện câu đó (sửa lý do hoặc «Thôi»); trả null ⇒ hộp đóng.
+// KHÁC `hopHuyCoLyDo` của Kho vé (web/ve-kho-huy.ts — chữ ký, ô gõ xác nhận và ngưỡng lý do khác): không dùng chung, đổi hộp đó là đổi hành vi Kho vé. Không innerHTML.
+import { LY_DO_MAX, kiemLyDoXoa } from "../src/shared/thung-rac";
+import { moBangTruot } from "./bang-truot";
+import { h } from "./dom";
+import { icon } from "./icons";
+import { truong } from "./khung";
+
+/** id của ô lý do sinh từ nhãn (bỏ dấu, chữ thường, gạch nối) — hai hộp khác nhãn không chung id. */
+const idO = (nhan: string): string =>
+  `ly-do-${nhan.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+
+export function hopCoLyDo(o: {
+  tieuDe: string;
+  hauQua: string[];
+  nhanNguyHiem: string;
+  nhanLyDo: string;
+  /** false ⇒ nút chốt là nút chính (vd «Khôi phục» — không phải việc nguy hiểm). Mặc định nút nguy hiểm. */
+  nguyHiem?: boolean;
+  opener?: HTMLElement | null;
+  gui: (lyDo: string) => Promise<string | null>;
+}): void {
+  const giu = h("button", { type: "button", class: "nut", "data-co": "lon" }, "Thôi");
+  const chot = h("button", { type: "button", class: "nut", "data-co": "lon", ...(o.nguyHiem === false ? { "data-cap": "chinh" } : { "data-tong": "nguy-hiem" }) }, o.nhanNguyHiem);
+  const oLyDo = h("input", { type: "text", class: "o", id: idO(o.nhanLyDo), maxLength: LY_DO_MAX, autocomplete: "off", required: true });
+  const loi = h("p", { class: "alert", role: "alert", hidden: true });
+  const bang = moBangTruot({
+    title: o.tieuDe,
+    body: [h("div", { class: "sheet-canh-bao" }, icon("alertCircle", 24)), ...o.hauQua.map((c) => h("p", null, c)), truong(o.nhanLyDo, oLyDo), loi],
+    foot: [giu, chot],
+    footClass: "sheet-foot-xac-nhan",
+    opener: o.opener,
+    vaiTro: "alertdialog",
+    khongNutDong: true,
+  });
+  if (!bang) return; // đang mở bảng khác (bấm đúp)
+  const bao = (cau: string): void => {
+    loi.textContent = cau;
+    loi.hidden = false;
+  };
+  const khoa = (b: boolean): void => {
+    bang.setBusy(b);
+    chot.disabled = b;
+    giu.disabled = b;
+    oLyDo.disabled = b;
+  };
+  giu.addEventListener("click", () => bang.close());
+  oLyDo.addEventListener("input", () => {
+    loi.hidden = true;
+  });
+  chot.addEventListener("click", async () => {
+    const sai = kiemLyDoXoa(oLyDo.value);
+    if (sai) {
+      bao(sai);
+      oLyDo.focus();
+      return;
+    }
+    khoa(true);
+    let cau: string | null;
+    try {
+      cau = await o.gui(oLyDo.value.trim());
+    } catch {
+      cau = "Không kết nối được máy chủ.";
+    }
+    khoa(false);
+    if (cau === null) bang.close(false); // nơi gọi dựng lại trang / chuyển trang: không trả tiêu điểm về nút cũ
+    else bao(cau);
+  });
+  oLyDo.focus();
+}
