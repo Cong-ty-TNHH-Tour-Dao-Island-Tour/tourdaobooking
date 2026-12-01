@@ -24,13 +24,14 @@ const KHONG_CHO = () => error(409, "member_submit_not_open", "Đơn này không 
 
 export const thanhVienRoutes = () => [
   // GỬI NGƯỜI QUẢN LÝ XÁC NHẬN (Đ8.2 «Soạn và gửi»): chỉ người lập là thành viên lúc lập, còn liên kết; nháp chưa chờ văn phòng; tổ chức có người quản lý có hiệu lực (người nhận tin).
-  route("POST", "/api/orders/:id/gui-quan-ly", "orders", async ({ env, params, staff, benDangThayMat, cheDoThanhVien, nguoiQuanLyCoHieuLuc, baoThayDoi }) => {
+  route("POST", "/api/orders/:id/gui-quan-ly", "orders", async ({ chanGhiDonDaXoa, env, params, staff, benDangThayMat, cheDoThanhVien, nguoiQuanLyCoHieuLuc, baoThayDoi }) => {
     const id = params.id!;
     if (!UUID_RE.test(id)) return NOT_FOUND_DON();
     const meta = await getMeta(env.DB, id);
     if (!meta) return NOT_FOUND_DON();
     { const chan = await chanGhiNhap(meta, staff, benDangThayMat, NOT_FOUND_DON); if (chan) return chan; } // người khác 404; đã rời 403; đang chờ 409
     if (!can(staff, "order.modify", { ownerId: meta.staffId })) return error(403, "forbidden", "Chỉ người lập đơn mới gửi người quản lý xác nhận.");
+    { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
     if (meta.deliveredAt) return DA_GIAO_DON();
     if (meta.status !== "draft" || meta.staffId !== staff.id) return error(409, "order_not_draft", "Chỉ gửi được đơn nháp của chính bạn.");
     if (meta.actingLinkKind !== "MEMBER" || meta.actingPartyId === null) return KHONG_PHAI_DON_THANH_VIEN();
@@ -57,7 +58,7 @@ export const thanhVienRoutes = () => [
   }),
 
   // RÚT LẠI (Đ8.2): người lập rút nháp đang chờ người quản lý — được ghi TRONG lúc chờ (khác lưu nháp), vẫn phải còn liên kết (Review Focus 5: người đã rời không rút được).
-  route("POST", "/api/orders/:id/rut-gui-quan-ly", "orders", async ({ env, params, staff, benDangThayMat, baoThayDoi }) => {
+  route("POST", "/api/orders/:id/rut-gui-quan-ly", "orders", async ({ chanGhiDonDaXoa, env, params, staff, benDangThayMat, baoThayDoi }) => {
     const id = params.id!;
     if (!UUID_RE.test(id)) return NOT_FOUND_DON();
     const meta = await getMeta(env.DB, id);
@@ -65,6 +66,7 @@ export const thanhVienRoutes = () => [
     const quyen = await quyenGhiNhap(meta, staff, { benDangThayMat }, NOT_FOUND_DON, { choPhepDangCho: true });
     if ("chan" in quyen) return quyen.chan;
     if (!can(staff, "order.modify", { ownerId: meta.staffId })) return error(403, "forbidden", "Chỉ người lập đơn mới rút lại được.");
+    { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
     if (meta.deliveredAt) return DA_GIAO_DON();
     if (meta.status !== "draft" || meta.staffId !== staff.id || !meta.dangChoQuanLy) return KHONG_CHO();
     const at = nextStamp(meta.updatedAt);
@@ -80,7 +82,7 @@ export const thanhVienRoutes = () => [
 
   // TRẢ LẠI (Đ8.2): người quản lý có hiệu lực trả nháp đang chờ về thành viên, lý do thuộc danh sách đóng; người quản lý thôi thấy nháp («Soạn và gửi»). Ô `order.submit` với cờ `quanLyBenDat`
   // (ruling R13 — ô gửi nhận cờ; trả lại là quyết định của bước gửi). Người lập gọi ⇒ 403.
-  route("POST", "/api/orders/:id/tra-lai", "orders", async ({ env, request, params, staff, benDangThayMat, laQuanLyCuaBen, cheDoThanhVien, nguoiLapConThayMat, baoThayDoi }) => {
+  route("POST", "/api/orders/:id/tra-lai", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, benDangThayMat, laQuanLyCuaBen, cheDoThanhVien, nguoiLapConThayMat, baoThayDoi }) => {
     const id = params.id!;
     if (!UUID_RE.test(id)) return NOT_FOUND_DON();
     const meta = await getMeta(env.DB, id);
@@ -90,6 +92,7 @@ export const thanhVienRoutes = () => [
     if ("chan" in quyen) return quyen.chan;
     const quanLyBenDat = quyen.thayNguoiLap; // ngoại lệ có tên vừa xác nhận người gọi là người quản lý có hiệu lực của tổ chức bên đặt
     if (!can(staff, "order.submit", { ownerId: meta.staffId, quanLyBenDat })) return error(403, "forbidden", "Chỉ người quản lý của tổ chức mới trả lại được đơn.");
+    { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
     if (meta.deliveredAt) return DA_GIAO_DON();
     if (meta.status !== "draft" || !meta.dangChoQuanLy) return KHONG_CHO();
     const body = await readJson(request);

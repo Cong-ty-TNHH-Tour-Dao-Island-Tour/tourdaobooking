@@ -39,6 +39,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { maskSource } from "../scripts/source-mask-lib.mjs";
 import { isISODate, vnToday } from "./shared/vn-date.ts";
+// tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
+import { KHONG_CHAM_DON, MIEN_CONG_DON_DA_XOA, TRAN_MIEN } from "../tests/audit/thung-rac-route-ghi-ds.mjs";
 
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = join(SRC, "..");
@@ -535,4 +537,80 @@ test("ROUTE_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn lách 
   assert.equal(thu(`{ // const q = quyenXoaDon(staff, d);\n return json({}); }`), false, "trong chú thích");
   assert.equal(thu("{ const s = `const q = quyenXoaDon(staff, d)`; return json({}); }"), false, "trong khuôn mẫu chuỗi");
   assert.equal(thu(`{ const s = "x = quyenXoaDon(staff, d)"; return json({}); }`), false, "trong chuỗi");
+});
+
+// ---- Luật CONG_DON_DA_XOA (ADR-0238 Đ1; ADR-0164 Đ4; Hiến chương 5.1 — đợt sửa cuối 02/12/2026, I-1 của người kiểm độc lập; SIẾT, Hiến pháp Điều 9.4) ----------------------------
+// MỌI route POST / PUT / PATCH / DELETE đã đăng ký thuộc ĐÚNG MỘT nhóm (khuôn «cổng đủ danh sách» của bài quét đường đọc tests/audit/thung-rac-quet-khung.mjs):
+//   «qua cổng»       — thân handler (che chuỗi + chú thích) GỌI `chanGhiDonDaXoa(` và dùng kết quả (cùng nghĩa «dùng» của isGuardedBody), lời gọi đứng SAU lời hỏi quyền đầu tiên
+//                      (không trả 410 trước bước kiểm quyền của route) và TRƯỚC lô ghi (`.batch(`) lẫn thân trả về (`json(`) đầu tiên của thân;
+//   «không chạm đơn» — có tên ở KHONG_CHAM_DON (tests/audit/thung-rac-route-ghi-ds.mjs), kèm lý do;
+//   «miễn»           — có tên ở MIEN_CONG_DON_DA_XOA cùng tệp, kèm lý do; số mục ≤ TRAN_MIEN (chỉ co lại).
+// Route chưa xếp ⇒ đỏ; route vừa gọi cổng vừa có tên ở danh sách ⇒ đỏ; đường dẫn mang mã đơn / mã dòng con không được «không chạm đơn».
+// GIỚI HẠN (như hàng rào 2): canh QUÊN, không canh CỐ Ý — không biết mã đơn đưa vào cổng có đúng đơn của route không; «sau lời hỏi quyền đầu tiên» không bảo đảm sau MỌI cổng xem
+// (route hỏi quyền nhiều bước — bài chạy thật src/thung-rac-route-ghi.test.ts ép vế «ghế không thấy giữ 403 / 404» cho các route đã gieo).
+const CONG_DON_DA_XOA_RE = /\bchanGhiDonDaXoa\s*\(/g;
+/** Vị trí lời gọi cổng đầu tiên mà kết quả được DÙNG (ký tự đứng trước không phải `;`, `{`, `}`), hoặc -1. Thân đã che chuỗi + chú thích. */
+export function viTriCongDonDaXoa(maskedBody: string): number {
+  for (const m of maskedBody.matchAll(CONG_DON_DA_XOA_RE)) {
+    let k = m.index! - 1;
+    while (k >= 0 && /\s/.test(maskedBody[k]!)) k--;
+    const before = k >= 0 ? maskedBody[k]! : "{";
+    if (before !== ";" && before !== "{" && before !== "}") return m.index!;
+  }
+  return -1;
+}
+const MANG_MA_DON = /\/api\/orders\/:id\b|:orderId\b|:legId\b|\/api\/tra-sau\/don\/:id\b/;
+const viTriDau = (masked: string, re: RegExp): number => masked.search(re);
+
+test("CONG_DON_DA_XOA: mọi route ghi đã đăng ký thuộc ĐÚNG MỘT nhóm — qua cổng chanGhiDonDaXoa (sau lời hỏi quyền đầu tiên, trước lô ghi và thân trả về), không chạm đơn, hoặc miễn", () => {
+  const ghi = routes.filter((r) => WRITE_METHODS.has(r.method));
+  assert.ok(ghi.length >= 350, `chống bài rỗng: ${ghi.length} route ghi`);
+  const loi: string[] = [];
+  let quaCong = 0;
+  for (const r of ghi) {
+    const k = key(r.method, r.path);
+    const masked = maskSource(r.body);
+    const cong = viTriCongDonDaXoa(masked);
+    const nhom = [cong !== -1 && "qua cổng", k in KHONG_CHAM_DON && "không chạm đơn", k in MIEN_CONG_DON_DA_XOA && "miễn"].filter(Boolean);
+    if (nhom.length !== 1) {
+      loi.push(`${k} (${r.module}): ${nhom.length === 0 ? "CHƯA XẾP NHÓM — gọi chanGhiDonDaXoa(<mã đơn>) sau cổng quyền, hoặc khai ở tests/audit/thung-rac-route-ghi-ds.mjs" : `ở ${nhom.join(" + ")}`}`);
+      continue;
+    }
+    if (cong === -1) continue;
+    quaCong++;
+    const hoi = viTriDau(masked, GUARD_CALL_RE);
+    if (hoi === -1 || hoi > cong) loi.push(`${k}: cổng đơn đã xoá đứng TRƯỚC lời hỏi quyền đầu tiên (ghế không thấy đơn sẽ dò được đơn nào đã xoá)`);
+    for (const [ten, re] of [["lô ghi", /\.batch\s*\(/], ["thân trả về", /\bjson\s*\(/]] as const) {
+      const v = viTriDau(masked, re);
+      if (v !== -1 && v < cong) loi.push(`${k}: cổng đơn đã xoá đứng SAU ${ten} đầu tiên của thân`);
+    }
+  }
+  assert.deepEqual(loi, []);
+  assert.ok(quaCong >= 50, `chống bài rỗng: chỉ ${quaCong} route qua cổng`);
+});
+
+test("CONG_DON_DA_XOA: hai danh sách không thừa — mục là route ghi CÓ THẬT, có lý do; miễn ≤ TRAN_MIEN; đường dẫn mang mã đơn / mã dòng con không «không chạm đơn»", () => {
+  const ghi = new Map(routes.filter((r) => WRITE_METHODS.has(r.method)).map((r) => [key(r.method, r.path), r]));
+  const loi: string[] = [];
+  for (const [ten, ds] of [["KHONG_CHAM_DON", KHONG_CHAM_DON], ["MIEN_CONG_DON_DA_XOA", MIEN_CONG_DON_DA_XOA]] as const) {
+    for (const [k, lyDo] of Object.entries(ds as Record<string, string>)) {
+      if (!ghi.has(k)) loi.push(`${ten}: ${k} không còn là route ghi — gỡ mục`);
+      if (typeof lyDo !== "string" || lyDo.trim().length < 40) loi.push(`${ten}: ${k} thiếu lý do`);
+    }
+  }
+  for (const k of Object.keys(KHONG_CHAM_DON)) if (MANG_MA_DON.test(k)) loi.push(`KHONG_CHAM_DON: ${k} mang mã đơn / mã dòng con trong đường dẫn — phải qua cổng hoặc vào nhóm miễn có tên`);
+  assert.deepEqual(loi, []);
+  assert.ok(Object.keys(MIEN_CONG_DON_DA_XOA).length <= TRAN_MIEN, `nhóm miễn ${Object.keys(MIEN_CONG_DON_DA_XOA).length} mục > TRAN_MIEN ${TRAN_MIEN} — danh sách miễn chỉ co lại`);
+  assert.equal(TRAN_MIEN, 35, "TRAN_MIEN chỉ được giảm (35 lúc lập, 02/12)");
+});
+
+test("CONG_DON_DA_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn lách (tự kiểm trên đoạn mã mẫu)", () => {
+  const thu = (body: string) => viTriCongDonDaXoa(maskSource(body)) !== -1;
+  assert.equal(thu(`{ if (!can(staff, "x")) return F(); { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } }`), true);
+  assert.equal(thu(`{ const xoa = await chanGhiDonDaXoa(...(await donCuaSuat(db, nen, [aid]))); if (xoa) return xoa; }`), true, "nhiều mã đơn");
+  assert.equal(thu(`{ chanGhiDonDaXoa(id); return json({}); }`), false, "lời gọi trơ thành câu lệnh riêng không tính");
+  assert.equal(thu(`{ // const x = await chanGhiDonDaXoa(id);\n return json({}); }`), false, "trong chú thích");
+  assert.equal(thu(`{ const s = "x = chanGhiDonDaXoa(id)"; return json({}); }`), false, "trong chuỗi");
+  assert.ok(MANG_MA_DON.test("/api/orders/:id/legs/:legId/short-notice") && MANG_MA_DON.test("/api/anh-ban-giao/don/:orderId") && MANG_MA_DON.test("/api/van-chuyen/chang/:legId/da-goi-bao"));
+  assert.ok(!MANG_MA_DON.test("/api/orders") && !MANG_MA_DON.test("/api/ordersx/:idx"));
 });

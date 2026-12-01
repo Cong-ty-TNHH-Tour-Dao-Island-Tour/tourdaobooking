@@ -93,7 +93,7 @@ export const banHangRoutes = [
   }),
 
   // NHẬN PHỤ TRÁCH (đơn đã xác nhận, chưa có Bán hàng phụ trách). Đơn còn chờ xác nhận: phải quyết Còn vé / Hết vé (ở route quyết định), không nhận ở đây.
-  route("POST", "/api/orders/:id/ban-hang/nhan", "orders", async ({ env, params, staff, baoThayDoi }) => {
+  route("POST", "/api/orders/:id/ban-hang/nhan", "orders", async ({ chanGhiDonDaXoa, env, params, staff, baoThayDoi }) => {
     if (!can(staff, "dispatch.sales.claim")) return error(403, "forbidden", "Tài khoản này không nhận người phụ trách được.");
     const orderId = params.id!;
     if (!UUID_RE.test(orderId)) return NOT_FOUND();
@@ -101,6 +101,7 @@ export const banHangRoutes = [
     if (!order) return NOT_FOUND();
     const dangCho = order.status === "draft" && (await donDangChoXacNhan(env.DB, [orderId])).has(orderId);
     if (!dangCho && !chiNguoiLapGhiNhap({ status: order.status, laNguoiLap: order.staffId === staff.id })) return NOT_FOUND(); // nháp của người khác (không chờ) như không có (ADR-0135 Đ2)
+    { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
     if (dangCho) return error(409, "can_quyet_dinh", "Đơn cần kiểm vé — hãy chọn «Còn vé, xác nhận đơn» hoặc «Hết vé».");
     if (await orderDelivered(env.DB, orderId)) return DA_GIAO();
     const khung = await khungGioHanhChinh(env.DB);
@@ -140,13 +141,14 @@ export const banHangRoutes = [
   }),
 
   // TỪ CHỐI lời mời: chỉ đúng người được mời, khi lời mời còn mở. Đơn sang «Chờ Bán hàng nhận». Không hạn mức (ADR-0032).
-  route("POST", "/api/orders/:id/ban-hang/tu-choi", "orders", async ({ env, params, staff, baoThayDoi }) => {
+  route("POST", "/api/orders/:id/ban-hang/tu-choi", "orders", async ({ chanGhiDonDaXoa, env, params, staff, baoThayDoi }) => {
     if (!can(staff, "dispatch.sales.claim")) return error(403, "forbidden", "Tài khoản này không nhận người phụ trách được.");
     const orderId = params.id!;
     if (!UUID_RE.test(orderId)) return NOT_FOUND();
     if (await orderDelivered(env.DB, orderId)) return DA_GIAO();
     const loiMoi = await loiMoiMoCua(env.DB, orderId);
     if (!loiMoi || loiMoi.staffId !== staff.id || staff.partyId === null) return error(409, "khong_co_loi_moi", "Bạn không có lời mời nào còn mở cho đơn này.");
+    { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
     const at = new Date().toISOString();
     const ket = await env.DB.batch([
       cauTuChoiLoiMoi(env.DB, { orderId, inviteePartyId: staff.partyId, at, actorId: staff.id }),
@@ -158,13 +160,14 @@ export const banHangRoutes = [
   }),
 
   // ĐỔI / BỎ TRỐNG Bán hàng phụ trách (Quản trị, Toàn quyền): chỉ đơn đã xác nhận; không chặn đơn cũ. Người được đặt phải qua `kiemBanHangMoi`, hoặc là chính người đang gọi.
-  route("PUT", "/api/orders/:id/ban-hang", "orders", async ({ env, request, params, staff, baoThayDoi }) => {
+  route("PUT", "/api/orders/:id/ban-hang", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, baoThayDoi }) => {
     if (!can(staff, "dispatch.sales.assign")) return error(403, "forbidden", "Chỉ Quản trị hoặc Toàn quyền đổi được người phụ trách.");
     const orderId = params.id!;
     if (!UUID_RE.test(orderId)) return NOT_FOUND();
     const order = await findOrderOwner(env.DB, orderId);
     if (!order) return NOT_FOUND();
     if (order.status === "draft" && !chiNguoiLapGhiNhap({ status: order.status, laNguoiLap: order.staffId === staff.id }) && !(await donDangChoXacNhan(env.DB, [orderId])).has(orderId)) return NOT_FOUND();
+    { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
     const body = (await readJson(request)) as Record<string, unknown> | null;
     const dich = body?.staffId;
     if (dich !== null && (typeof dich !== "string" || !UUID_RE.test(dich))) return error(400, "invalid_input", "Chọn người phụ trách, hoặc bỏ trống.");

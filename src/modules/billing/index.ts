@@ -225,7 +225,7 @@ export const billingModule: AppModule = {
     // Sau "Đã giao" → 409 (NT-S3).
     // ADR-0196 Đ2: thân có thể kèm MỘT ảnh biên lai (base64) — chặn Content-Length TRƯỚC khi đọc thân; ghi D1 trước, đặt kho ảnh sau (ghiLanThu). Bài
     // src/kho-tep-bien-lai.test.ts (3) ghim thứ tự TOI_DA_THAN_KHOAN_THU_CO_ANH → readJson.
-    route("POST", "/api/orders/:id/payments", "orders", async ({ env, request, params, staff, isAssigned, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/payments", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, baoThayDoi }) => {
       if (Number(request.headers.get("content-length") ?? "0") > TOI_DA_THAN_KHOAN_THU_CO_ANH) return QUA_CO_THAN_BIEN_LAI();
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
@@ -237,6 +237,7 @@ export const billingModule: AppModule = {
       if (!can(staff, "payment.receive", { ownerId: info.ownerId, assigned })) return CANNOT_RECEIVE();
       // ADR-0089 đ13 (NT-H10, H-C9): khoản thu lên ĐƠN ĐÃ HUỶ (khách chuyển khoản muộn) chỉ Kế toán, Toàn quyền.
       if (info.status === "cancelled" && !can(staff, "ledger.write")) return CANNOT_RECEIVE_CANCELLED();
+      { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       // ADR-0187 Đ3 mức (a): chỉ nhánh đơn đã huỷ là việc của nhóm ghi tiền (ô ledger.write) — Kế toán tự ghi cho đơn mình lập thì mang dấu, không chặn.
       const ghiTien = info.status === "cancelled";
       const tuGhi = ghiTien && tuGhiDonMinhLap(info.ownerId, staff.id);
@@ -509,12 +510,13 @@ export const billingModule: AppModule = {
     // "ĐÃ GIAO – ĐÃ THU ĐỦ" (ADR-0025 điều 2–5): ô `order.handover` { assigned } — HDV đang phụ trách, Quản trị, Toàn quyền. MỘT lô ghi: [câu bảo vệ người phụ
     // trách của dispatch — chỉ khi người gọi được phép NHỜ đang phụ trách] → câu orders đặt mốc → [khoản thu nhập ở bước này] → phiếu Đã giao (trigger kiểm
     // đã thu = phải thu) → nhật ký. Thân tuỳ chọn { lanThu }.
-    route("POST", "/api/orders/:id/delivered", "orders", async ({ env, request, params, staff, isAssigned, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/delivered", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, baoThayDoi }) => {
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const [info, assigned] = await Promise.all([thongTinGiaoDon(env.DB, id), isAssigned(id)]);
       if (!info) return NOT_FOUND();
       if (!can(staff, "order.handover", { assigned })) return CANNOT_HANDOVER();
+      { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       const body = await readJson(request);
       const lanThu = body && typeof body === "object" ? (body as Record<string, unknown>).lanThu : undefined;
       if (lanThu !== undefined && lanThu !== null && !can(staff, "payment.receive", { ownerId: info.ownerId, assigned })) return CANNOT_RECEIVE();
@@ -533,12 +535,13 @@ export const billingModule: AppModule = {
 
     // "HOÀN THÀNH" (ADR-0025 điều 6–7): ô `order.complete` — Kế toán, Toàn quyền (Quản trị KHÔNG). Lô: câu orders → phiếu Hoàn thành (trigger: không còn ai nợ
     // công ty vì đơn) → nhật ký. Cổng "office".
-    route("POST", "/api/orders/:id/completed", "office", async ({ env, params, staff, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/completed", "office", async ({ chanGhiDonDaXoa, env, params, staff, baoThayDoi }) => {
       if (!can(staff, "order.complete")) return CANNOT_COMPLETE();
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const info = await thongTinGiaoDon(env.DB, id);
       if (!info) return NOT_FOUND();
+      { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       const tuGhi = tuGhiDonMinhLap(info.ownerId, staff.id); // ADR-0187 Đ3 mức (a): đánh dấu, không chặn
       const kq = await hoanThanh(env.DB, { orderId: id, info, ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;

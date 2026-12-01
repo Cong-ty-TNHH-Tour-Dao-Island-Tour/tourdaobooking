@@ -254,7 +254,7 @@ export const dispatchModule: AppModule = {
     // hôm nay SALES/ADMIN/SUPER_ADMIN và — từ ADR-0030 S20-6/S20-12 — FIELD, cả bốn đều `dispatch.claim` = any ⇒ luôn qua sàng; FIELD không có
     // `dispatch.assign` nên chỉ tự Nhận được, giao cho người khác → 403); ai không có cả hai (kế toán, Đối tác, Thực tập) vốn chỉ nhận "forbidden" — nay
     // nhận sớm hơn, trước mọi đọc CSDL/thân yêu cầu.
-    route("PUT", "/api/orders/:id/handler", "orders", async ({ env, request, params, staff, baoThayDoi, isSalesOwner }) => {
+    route("PUT", "/api/orders/:id/handler", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, baoThayDoi, isSalesOwner }) => {
       if (!can(staff, "dispatch.claim") && !can(staff, "dispatch.assign", { ownerId: staff.id })) return FORBIDDEN();
       const orderId = params.id!;
       if (!UUID_RE.test(orderId)) return NOT_FOUND();
@@ -274,6 +274,7 @@ export const dispatchModule: AppModule = {
       const verdict = handlerChangeVerdict(staff, { ownerId: order.staffId }, current ? { staffId: current.staff_id } : null, input.staffId, laBanHang);
       if (verdict === "stale") return STALE();
       if (verdict === "forbidden") return FORBIDDEN();
+      { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       if (await orderDelivered(env.DB, orderId)) return DA_GIAO();
       // "Nhận" thật: đơn CHƯA có người (current === null) và người gọi tự đặt CHÍNH MÌNH. Chốt Nhận (ADR-0030 S20-5) và chặn tài khoản lai (có quyền Đối
       // tác) chỉ áp NHÁNH này — giao cho người khác không đổi (đúng chú thích ở trên).
@@ -318,13 +319,14 @@ export const dispatchModule: AppModule = {
     // = ngày khởi hành lớn nhất trong các dịch vụ, đã qua ⇔ < hôm nay giờ VN; ngay trong ngày đi vẫn huỷ được; từ hôm sau chỉ văn phòng huỷ qua
     // /status) → 400 (lý do) → ghi. Đổi ngày giữa lúc đọc và lúc ghi (PUT /trip) làm đổi `updated_at` (KHÔNG đổi `status`) → khoá lạc quan của
     // cancelOrderByHandler (khoá theo CẢ `status` VÀ `updated_at`, T1d) thua → 409.
-    route("POST", "/api/orders/:id/handler-cancel", "staff", async ({ env, request, params, staff, isAssigned, baoThayDoi, dongBoChuyen, traVeKhiHuy, traSauCuaDon, veDaMoCuaDon, veHangNgoaiDaMoCuaDon, cauGacPhienBanTraSau }) => {
+    route("POST", "/api/orders/:id/handler-cancel", "staff", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, baoThayDoi, dongBoChuyen, traVeKhiHuy, traSauCuaDon, veDaMoCuaDon, veHangNgoaiDaMoCuaDon, cauGacPhienBanTraSau }) => {
       const orderId = params.id!;
       if (!UUID_RE.test(orderId)) return NOT_FOUND();
       const [order, assigned] = await Promise.all([findOrderOwner(env.DB, orderId), isAssigned(orderId)]);
       if (!order) return NOT_FOUND();
       if (!chiNguoiLapGhiNhap({ status: order.status, laNguoiLap: order.staffId === staff.id })) return NOT_FOUND(); // ADR-0135: nháp của người khác (kể cả HDV chọn sẵn, Toàn quyền) → 404
       if (!can(staff, "order.cancel", { assigned })) return CANCEL_FORBIDDEN();
+      { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       { const chan = await chanDoiTacHuy(staff, orderId, veDaMoCuaDon); if (chan) return chan; } // ADR-0170 Đ3: người giữ quyền Đối tác (kể cả lai) không tự huỷ đơn đã mở vé
       if (await orderDelivered(env.DB, orderId)) return DA_GIAO();
       if (order.status !== "confirmed") return NOT_CONFIRMED();
@@ -362,7 +364,7 @@ export const dispatchModule: AppModule = {
     // giao → 409 `departed` (qua ngày đi — chủ dự án duyệt 2026-09-30 "Cho sửa đến hết ngày đi": cùng `tripDeparted` + `vnToday` với huỷ đơn,
     // DK-T4-02; ĐÚNG ngày đi vẫn sửa được; Toàn quyền KHÔNG bị chặn) → 409/400 do editMoneyAsHandler tự kiểm (không phải đơn đã xác nhận; thân yêu
     // cầu sai/thiếu/thừa dịch vụ; lý do có SĐT — `hasLongDigitRun`) → 409 stale nếu thua khoá lạc quan.
-    route("POST", "/api/orders/:id/handler-money-edit", "staff", async ({ env, request, params, staff, isAssigned, baoThayDoi, dongBoChuyen, canBangVeSauSuaKhach, kiemTraSau, cauGacPhienBanTraSau, traSauCuaDon, veDaMoCuaDon, soVeDaDungTheoDichVu, cauChanDuoiSoDaDung }) => {
+    route("POST", "/api/orders/:id/handler-money-edit", "staff", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, baoThayDoi, dongBoChuyen, canBangVeSauSuaKhach, kiemTraSau, cauGacPhienBanTraSau, traSauCuaDon, veDaMoCuaDon, soVeDaDungTheoDichVu, cauChanDuoiSoDaDung }) => {
       const orderId = params.id!;
       if (!UUID_RE.test(orderId)) return NOT_FOUND();
       const [order, assigned] = await Promise.all([findOrderOwner(env.DB, orderId), isAssigned(orderId)]);
@@ -374,6 +376,7 @@ export const dispatchModule: AppModule = {
       // cấp hẹp thật (ô CHÍNH XÁC = "assigned", tức FIELD) VÀ đang được giao, cộng SUPER_ADMIN (ADR-0014 điều 2: any ở MỌI thao tác, không ngoại lệ).
       const narrowEligible = assigned && staff.permissions.some((p) => MATRIX["order.money.edit"][p] === "assigned");
       if (!narrowEligible && !hasPermission(staff, "SUPER_ADMIN")) return MONEY_EDIT_FORBIDDEN();
+      { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       if (await orderDelivered(env.DB, orderId)) return DA_GIAO();
       if (!hasPermission(staff, "SUPER_ADMIN") && tripDeparted(await findOrderDepartDates(env.DB, orderId), vnToday(new Date()))) return MONEY_EDIT_DEPARTED();
       { const chan = await chanDoiTacSuaSoKhach(staff, orderId, veDaMoCuaDon); if (chan) return chan; } // ADR-0171 Đ1: như route văn phòng
@@ -401,7 +404,7 @@ export const dispatchModule: AppModule = {
     // ADR-0032 (sửa đổi 2026-10-24 điều 5): sau 400 lý do → đọc hạn mức (503 thiếu cài đặt; chặn → nhật ký là lần ghi DUY NHẤT + 409 refuse_limit) → MỘT lô
     // [REFUSE có điều kiện, đóng, nhật ký Từ chối, (nhật ký «chỉ đo»), (nhật ký «vượt lúc ghi»)] → `ketQuaTuChoi`: thắng → baoThayDoi; hết lượt lúc ghi → 409
     // refuse_limit; bị đổi người → 409 stale. Mỗi lệnh ghi tối đa MỘT lần (ADR-0094 đ3, H5); không đọc lại sau lô.
-    route("POST", "/api/orders/:id/handler-refuse", "orders", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/handler-refuse", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, baoThayDoi }) => {
       if (!can(staff, "dispatch.refuse", { assigned: true })) return REFUSE_FORBIDDEN();
       const orderId = params.id!;
       if (!UUID_RE.test(orderId)) return NOT_FOUND();
@@ -409,6 +412,7 @@ export const dispatchModule: AppModule = {
       if (!order) return NOT_FOUND();
       if (!chiNguoiLapGhiNhap({ status: order.status, laNguoiLap: order.staffId === staff.id })) return NOT_FOUND(); // ADR-0135: nháp của người khác (kể cả HDV chọn sẵn, Toàn quyền) → 404
       if (current === null || current.staff_id !== staff.id) return REFUSE_FORBIDDEN();
+      { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       if (order.status === "draft") return REFUSE_NOT_CONFIRMED();
       if (order.status === "cancelled") return REFUSE_CANCELLED();
       if (await orderDelivered(env.DB, orderId)) return DA_GIAO();

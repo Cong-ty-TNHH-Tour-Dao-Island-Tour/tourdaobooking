@@ -1062,6 +1062,7 @@
  "src/thung-rac-luu-sau-khi-xoa.test.ts": 1.5,
  "src/thung-rac-quet-duong-doc-1.test.ts": 16,
  "src/thung-rac-quet-duong-doc-2.test.ts": 16,
+ "src/thung-rac-route-ghi.test.ts": 4,
  "src/tien-xe-mot-nguon.test.ts": 1.5,
  "src/tien-xe-so-la.test.ts": 6.8,
  "src/tien-xe-tin-chuyen.test.ts": 1.3,

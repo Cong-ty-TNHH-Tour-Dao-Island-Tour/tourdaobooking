@@ -430,6 +430,14 @@ export interface Ctx<A extends Access = Access> {
   cauChanKhachTrenChuyen: (orderId: string) => D1PreparedStatement | null;
   cauChanVeMo: (orderId: string) => D1PreparedStatement | null;
   cauChanDonCoTien: (orderId: string) => D1PreparedStatement | null;
+  /**
+   * CỔNG GHI ĐƠN ĐÃ XOÁ (ADR-0238 Đ1; ADR-0164 Đ4 «từ chối … mọi lệnh sửa nó»; Hiến chương 5.1 — lớp máy chủ đi đôi trigger 0196; đợt sửa cuối 02/12, I-1 của người kiểm độc lập).
+   * MỘT hàm cho MỌI route ghi gắn đơn (theo mã đơn, hoặc theo mã dòng con: chặng, suất khách, lời mời…). Route gọi SAU mọi cổng «ai được chạm đơn này» của chính nó (ghế không thấy
+   * đơn giữ 403 / 404 như đường GET — ADR-0135 Đ2, phán quyết Task 4) và TRƯỚC kiểm trạng thái, lô ghi, dựng thân trả về. Một trong `orderIds` đang ở Thùng rác ⇒ 410 «Dữ liệu này đã
+   * bị xoá» cho MỌI người, kể cả Toàn quyền (ghi vào đơn đã xoá phải khôi phục trước); không ⇒ `null`. Mã rỗng bỏ qua. Không tiêm / đọc lỗi ⇒ 503 (từ chối kín, không đoán «còn sống»).
+   * Lệnh được miễn (sổ tiền ADR-0165 Đ3, Xoá, Khôi phục, Sổ công nợ, gộp hồ sơ…) KHÔNG gọi hàm này — danh sách có tên ở luật CONG_DON_DA_XOA của src/route-write-guard.test.ts.
+   */
+  chanGhiDonDaXoa: (...orderIds: string[]) => Promise<Response | null>;
   /** ADR-0175 Đ3 mục 3: số khách đã dùng vé (lượt quét DA_TINH chưa bỏ) theo id dòng dịch vụ của đơn — chặn sửa số khách xuống dưới số này. Không tiêm ⇒ bảng rỗng (khung thử không có kho vé); `null` = đã tiêm mà không đọc được ⇒ route chặn 503. */
   soVeDaDungTheoDichVu: (orderId: string) => Promise<Map<string, number> | null>;
   /** Câu gác CHƯA CHẠY nối vào lô sửa số khách: có lượt quét DA_TINH chen vào làm số đã dùng của dòng dịch vụ vượt số khách mới ⇒ cả lô lui (409 `duoi_so_ve_da_dung`). Không tiêm ⇒ `null` (không câu gác). */
@@ -523,6 +531,8 @@ function match(pattern: string, pathname: string): Record<string, string> | null
 }
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/** Cổng ghi đơn đã xoá không đọc được Thùng rác (không tiêm / lỗi) ⇒ từ chối kín. */
+const CHUA_KIEM_THUNG_RAC = () => error(503, "unavailable", "Chưa kiểm được đơn này. Thử lại sau ít phút.");
 
 /**
  * Chặn yêu cầu ghi không đến từ chính trang này (CSRF). Cookie SameSite=Lax đã chặn site khác; lớp này chặn thêm trang
@@ -677,6 +687,8 @@ export interface AppOptions {
     /** ADR-0164 Đ2 (ADR-0238). BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     donConKhachTrenChuyenMo: (env: Env, orderId: string) => Promise<number>;
     donConVeMo: (env: Env, orderId: string) => Promise<number>;
+    /** Cổng ghi đơn đã xoá (`chanGhiDonDaXoa`). BẮT BUỘC trong mã chạy thật (`src/index.ts`: orders `donTrongThungRac`); thiếu hoặc ném lỗi → route trả 503. */
+    donTrongThungRac: (env: Env, orderId: string) => Promise<boolean>;
     /** Vòng sửa 1 (I-1): câu gác CHƯA CHẠY của lô Xoá. BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu / billing); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     cauChanKhachTrenChuyen: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanVeMo: (env: Env, orderId: string) => D1PreparedStatement;
@@ -970,6 +982,18 @@ export function createApp(opts: AppOptions) {
       donConVeMo: async (id) => {
         if (typeof opts.injected.donConVeMo !== "function") return null;
         try { return await opts.injected.donConVeMo(envH, id); } catch (e) { console.error("don_con_ve_mo_loi", e instanceof Error ? e.name : "loi"); return null; }
+      },
+      chanGhiDonDaXoa: async (...ids) => {
+        const ds = [...new Set(ids.filter((id) => typeof id === "string" && id !== ""))];
+        if (ds.length === 0) return null;
+        const hoi = opts.injected.donTrongThungRac;
+        if (typeof hoi !== "function") return CHUA_KIEM_THUNG_RAC();
+        try {
+          return (await Promise.all(ds.map((id) => hoi(envH, id)))).some(Boolean) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+        } catch (e) {
+          console.error("chan_ghi_don_da_xoa_loi", e instanceof Error ? e.name : "loi");
+          return CHUA_KIEM_THUNG_RAC();
+        }
       },
       // Vòng sửa 1 (I-1): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn `cauChanDuoiSoDaDung`). Thiếu tiêm / ném lỗi ⇒ null.
       cauChanKhachTrenChuyen: (id) => dungCauGac("chan_khach", () => opts.injected.cauChanKhachTrenChuyen?.(envH, id)),

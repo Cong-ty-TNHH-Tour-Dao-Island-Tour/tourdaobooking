@@ -71,7 +71,7 @@ export const anhBanGiaoModule: AppModule = {
     // TẢI (Đ5): cỡ thân TRƯỚC khi đọc → mã đơn → đơn có thật (404) → đã xác nhận (409) → thân (luật thuần: 400/413/415) → ô order.photo.upload với assigned =
     // người phụ trách đơn HOẶC tài xế đang lái chuyến chở lượt đón đã chọn (403) → chính sách có số năm (409) → kho (503) → trần giờ (429) → MỘT lô: dòng ảnh +
     // nhật ký chỉ mã → đặt hai đối tượng R2 SAU lô (lỗi không ném — dòng ở «tải dở dang»).
-    route("POST", "/api/anh-ban-giao/don/:orderId", "staff", async ({ env, request, params, staff, isAssigned, taiXeLaiChang, soNamGiuAnh }) => {
+    route("POST", "/api/anh-ban-giao/don/:orderId", "staff", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, taiXeLaiChang, soNamGiuAnh }) => {
       if (Number(request.headers.get("content-length") ?? "0") > TOI_DA_THAN_ANH_BAN_GIAO) return error(413, "payload_too_large", CAU_QUA_CO_ANH);
       // Người không bao giờ gửi được (Đối tác, Thực tập sinh, Kế toán…) ⇒ 403 TRƯỚC mọi câu nói về đơn (không dò được trạng thái đơn).
       if (!can(staff, "order.photo.upload", { assigned: true })) return KHONG_TAI();
@@ -84,6 +84,7 @@ export const anhBanGiaoModule: AppModule = {
       if (!k.ok) return error(k.status, k.code, k.message);
       const [phuTrach, laiChang] = await Promise.all([isAssigned(orderId), k.value.changId ? taiXeLaiChang(k.value.changId) : Promise.resolve(false)]);
       if (!can(staff, "order.photo.upload", { assigned: phuTrach || laiChang })) return KHONG_TAI();
+      { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       const soNam = await soNamGiuAnh();
       if (soNam === null) return CHUA_CO_CHINH_SACH();
       const kho = env.ANH_BAN_GIAO;

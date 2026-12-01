@@ -544,6 +544,7 @@ const APP_OPTIONS: AppOptions = {
     donDaCoTien: (env, id) => donDaCoDongTien(env.DB, id),
     donConKhachTrenChuyenMo: (env, id) => soKhachTrenChuyenChuaXong(env.DB, id),
     donConVeMo: (env, id) => veDaCapChuaDongCuaDon(env.DB, id),
+    donTrongThungRac: (env, id) => donTrongThungRac(env.DB, id), // cổng ghi đơn đã xoá (`chanGhiDonDaXoa` — ADR-0238 Đ1, ADR-0164 Đ4)
     // Vòng sửa 1 (I-1): ba câu gác CHƯA CHẠY cùng định nghĩa — route Xoá đặt chúng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô (`env` = env bọc của lệnh, như cauChanDuoiSoDaDung).
     cauChanKhachTrenChuyen: (env, id) => cauChanXoaKhachTrenChuyen(env.DB, id),
     cauChanVeMo: (env, id) => cauChanXoaVeDaCap(env.DB, id),
