@@ -18,11 +18,20 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
-    // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.58 = sau 3.57 đã ở bản chính.
-    version: "3.58",
+    // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.59 = sau 3.58 (rà soát Cài đặt lập đơn) đã ở bản chính.
+    version: "3.59",
     date: "2026-12-01",
     items: [
       { kind: "doi", text: "Trang báo không có trang, mất mạng, không có quyền: bỏ khung viền xanh sát mép, chữ và nút xếp gọn giữa trang." },
+    ],
+  },
+  {
+    // Rà soát cuối phiên menu Thiết lập (01/12): máy đo giao diện bắt axe label-content-name-mismatch ở nút chữ cái đầu thanh trên (mọi trang, điện thoại).
+    // Nhánh claude/cai-dat-lap-don. Không migration, không đổi quyền. Số 3.58 = sau 3.57 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.58",
+    date: "2026-12-01",
+    items: [
+      { kind: "sua", text: "Điện thoại: nút chữ cái đầu ở thanh trên được máy đọc màn hình đọc kèm đúng chữ đang hiện, dễ gọi bằng giọng nói." },
     ],
   },
   {

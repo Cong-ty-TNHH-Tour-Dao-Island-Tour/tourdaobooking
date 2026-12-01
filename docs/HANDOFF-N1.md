@@ -2,7 +2,23 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.54 ĐÃ LÊN PRODUCTION (khung gốc đợt D2 — bảy trang Danh mục và vé theo khuôn chung; nút phụ chữ thường trên mọi trang khuôn; Phí đưa đón «Đặt ngày bắt đầu áp» hiện ô chọn ngày; Cài đặt vé «Sửa» mở bảng) — không migration — triển khai 2026-11-30 18:20 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.57 ĐÃ LÊN PRODUCTION (gộp hai lần nhập chưa triển khai: 3.56 khung gốc đợt E — tám trang Tôi, Hồ sơ tổ chức, Hướng dẫn, Yêu cầu của tôi, Nhật ký thay đổi, Đăng ký đối tác, Quét vé, Thiết lập; 3.57 trang riêng «Cài đặt lập đơn» ở Thiết lập › Hệ thống, chỉ Toàn quyền) — không migration — triển khai 2026-12-01 08:53 giờ Việt Nam
+
+Ghi bởi phiên menu Thiết lập / Cài đặt lập đơn, chép từ khối «DÁN VÀO» trong ô Terminal của chủ. Bản 3.55 («Trả lúc check-in» theo dịch vụ, ADR-0237, migration 0194) lên trước đó (production báo 3.55 lúc 07:08 01/12); chưa có mục riêng trong sổ này — phiên Trả lúc check-in bổ sung nếu cần.
+
+- Ngày giờ: 2026-12-01 08:53 (giờ Việt Nam)
+- Commit: efbf330f9 Merge branch 'main' into claude/cai-dat-lap-don
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-01T00:32:26Z (có đổi quy trình kiểm — lý do bên dưới)
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/46544001246
+- Đổi quy trình kiểm — lý do của chủ: khối DÁN VÀO ghi nguyên văn chữ mẫu «ly do doi quy trinh kiem». Việc đổi thật: thêm giây ước 130 cho màn `cai-dat-lap-don` để chia mảnh đo khung cho đều, không bỏ bài kiểm nào (tệp điều khiển việc kiểm đổi: scripts/giao-dien/thoi-gian-khung.json)
+- Migration đã áp: không có
+- Worker Version ID: 32bafd75-a4a9-4d9d-a6bf-ed671b451285
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT (3 cảnh báo)
+- Phiên bản: 3.57; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: day-len 15 phút 02 giây (chờ GitHub kiểm 14 phút 57 giây); trien-khai 0 phút 48 giây; TỔNG 15 phút 50 giây — vượt mục tiêu ~10 phút (ADR-0179 Đ1.1, không chặn).
+- Kiểm sau triển khai (GET công khai, 01/12): `/api/auth/config` báo 3.57; `/js/cai-dat-lap-don.js` trả 200.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.54 ĐÃ LÊN PRODUCTION (khung gốc đợt D2 — bảy trang Danh mục và vé theo khuôn chung; nút phụ chữ thường trên mọi trang khuôn; Phí đưa đón «Đặt ngày bắt đầu áp» hiện ô chọn ngày; Cài đặt vé «Sửa» mở bảng) — không migration — triển khai 2026-11-30 18:20 giờ Việt Nam
 
 Ghi bởi phiên thi công khung gốc D3 → F, chép từ khối «DÁN VÀO» trong ô Terminal của chủ. Bản 3.53 (sửa giao diện sau rà soát, phần A) đã lên trước đó cùng ngày; mục của nó do phiên rà soát ghi.
 
