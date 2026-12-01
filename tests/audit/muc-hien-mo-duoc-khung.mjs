@@ -181,7 +181,7 @@ const DUOC_MA_AN = [
 /** Logo / "/" đưa tới trang đầu không vào được — tập được miễn, kèm lý do (chờ chủ). */
 const CHO_CHU_TRANG_DAU = new Map([
   [0, "Tài khoản không còn quyền nào: homeRedirect giữ ở Trang chủ, GET /api/orders/dashboard 403 (trang báo lỗi). Chờ chủ: trang riêng cho tài khoản rỗng quyền hay giữ."],
-  [1 << (PERMISSION_CODES.length - 1), "Chỉ có mã «Quyền xoá» (DATA_TRASH, ADR-0238 Đ2) mà không kèm mã vai nào: tập này không thể tồn tại thật (mã luôn đi kèm một mã vai, chỉ Toàn quyền cấp) nhưng bài đếm mọi tập con; homeRedirect giữ ở Trang chủ, đường gọi chính 403 như tập 0. Chờ chủ: giữ miễn hay chặn tập này ở bài."],
+  [1 << (PERMISSION_CODES.length - 1), "Tập chỉ có «Quyền xoá» (DATA_TRASH) tương đương tập rỗng: Quyền xoá tự nó không cho gì (ADR-0238 Đ2, MA_VAI) và không thể tồn tại (luật kéo theo, R-STF-XOA-1) — cùng lý do và cùng chỗ chờ chủ với tập 0 ở trên; bài vẫn đếm mọi tập con nên phải miễn."],
 ]);
 
 /**
