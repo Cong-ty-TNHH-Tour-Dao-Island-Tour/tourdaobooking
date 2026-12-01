@@ -223,7 +223,7 @@ export const KHONG_DOC_DON = {
   "GET /api/dang-ky/phieu/:id": "phiếu đăng ký đối tác (ADR-0206) — hồ sơ người đăng ký, chưa có đơn",
   "GET /api/dang-ky/phieu/:id/tep/:tid": "tệp đính kèm của phiếu đăng ký đối tác",
   "GET /api/dang-ky/phieu/:id/xem-duyet": "xem trước khi duyệt phiếu đăng ký đối tác (hồ sơ, vai, cấp) — chưa có đơn",
-  "GET /api/feedback/:id/messages": "đọc dòng phiếu (có cột order_id) để kiểm quyền, thân chỉ tin nhắn + trạng thái phiếu — mã đơn của phiếu ở GET /api/feedback/:id (CHUA_LOC_DON); S1 với phiếu gắn X1 không đổi",
+  "GET /api/feedback/:id/messages": "đọc dòng phiếu (có cột order_id) để kiểm quyền, thân chỉ tin nhắn + trạng thái phiếu — mã đơn của phiếu ở GET /api/feedback/:id (đã lọc, Task 5); S1 với phiếu gắn X1 không đổi",
   "GET /api/feedback/:id/tep/:tid": "byte tệp đính kèm của phiếu hỗ trợ — đọc dòng phiếu để kiểm quyền, không trả dữ liệu đơn",
   "GET /api/feedback/badge": "số phiếu hỗ trợ chưa đọc (của tôi / hàng chờ) — câu đếm fbk_ticket, fbk_ticket_read; phiếu không bị xoá theo đơn (ADR-0238 Đ5), không mã / số của đơn",
   "GET /api/feedback/teams/:id/members": "thành viên nhóm hỗ trợ — câu có đếm phiếu (fbk_ticket) theo người, không mã / số của đơn; phiếu không bị xoá theo đơn",
