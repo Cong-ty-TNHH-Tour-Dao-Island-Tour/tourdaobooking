@@ -4686,7 +4686,7 @@ body[data-khung-goc] .muc-con > p { margin: 0; }
 body[data-khung-goc] .khoi summary { display: flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
 /* -- Gỡ lớp cũ đợt G1 (thành phần dùng chung, 01/12/2026): các luật ngữ cảnh trước đây gắn vào .btn, nay cho .nut. Chỉ token. -- */
 body[data-khung-goc] .nut.topbar-new { display: none; } /* .nut khai sau .topbar-new nên phải ẩn lại: «Tạo đơn» ở thanh trên chỉ hiện từ 900px (dưới đó nằm ở thanh tab) */
-@media (min-width: 900px) { body[data-khung-goc] .nut.topbar-new { display: inline-flex; } }
+@media (min-width: 900px) { body[data-khung-goc]:not([data-title="Tạo đơn"]) .nut.topbar-new { display: inline-flex; } } /* trang Tạo đơn không lặp nút «Tạo đơn» ở thanh trên (luật body[data-title="Tạo đơn"] .topbar-new) — kiểm độc lập G1 */
 @media (hover: hover) { body[data-khung-goc] .sheet-foot-xac-nhan .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .hh-tim-ket-qua .nut { justify-content: flex-start; white-space: normal; text-align: left; } /* danh sách đối tác tìm được: tên canh trái, tên dài xuống dòng */
 body[data-khung-goc] .nut.tl-ve-goc { font-size: var(--fs-label); }

@@ -49,6 +49,8 @@ const CANH = [
   { so: 15, ten: "cap-dai-ly-bang", tk: "toanquyen", trang: "/staff", lam: bam(".cot-cap button") },
   { so: 16, ten: "lich-su-gan", tk: "toanquyen", trang: "/hoa-hong", lam: mau("lichSu", false) },
   { so: 18, ten: "tin-quan-trong", tk: "sales", trang: "/orders", lam: [bam("button.bell"), bam("button.ntf-item", "Tạm ngưng")] }, // mở hộp đọc tin quan trọng (Để sau / Đã hiểu); chỉ đánh dấu đã đọc trên D1 thử
+  { so: 19, ten: "anh-gui-khach", tk: "sales", trang: "/order?id=e7ee8ad3-713f-4ef4-a8c9-2d74dbac531a", lam: bam("#send button") }, // hộp «Ảnh gửi khách» (confirmation-dialog): chỉ dựng ảnh trong trình duyệt
+  { so: 20, ten: "tao-don-thanh-tren", tk: "sales", trang: "/order-form" }, // trang Tạo đơn ≥ 900: thanh trên KHÔNG lặp nút «Tạo đơn» (kiểm độc lập G1)
   { so: 17, ten: "cap-dai-ly-man", tk: "toanquyen", trang: "/cap-dai-ly", lam: bam(".cot-cap button") },
 ].filter((c) => !chon || chon.has(c.so));
 
