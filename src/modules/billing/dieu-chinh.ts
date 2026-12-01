@@ -4,6 +4,7 @@
 // kèm lính gác CSDL cho tổng tăng nợ / số dư (hai lệnh duyệt gần nhau không cùng vượt). Hết hạn 7 ngày tính lúc đọc, không bao giờ tự duyệt.
 // Route (index.ts) hỏi `can()` TRƯỚC rồi mới gọi các hàm ở đây. Không SQL thô (module nghiêm).
 import { auditStatement } from "../audit";
+import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { phaiThuNhieuDon } from "../orders";
 import type { TrangThaiYeuCauDieuChinh, YeuCauDieuChinhDto, YeuCauDieuChinhListResponse } from "../../shared/contracts";
 import { UUID_RE } from "../../shared/http";
@@ -263,7 +264,8 @@ export async function danhSachYeuCau(
   // Yêu cầu chờ duyệt lọc Ở SQL (không lọc sau khi cắt 200 yêu cầu mới nhất); người xem cả sổ còn có các yêu cầu đã quyết gần đây. Gộp theo mã, mới nhất trước.
   const [cho, gan] = await Promise.all([yeuCauChoDuyet(db, mocConHan(bayGio), TOI_DA_DANH_SACH), v.xemDayDu ? yeuCauGanDay(db, TOI_DA_DANH_SACH) : Promise.resolve([] as YeuCauDbRow[])]);
   const rows = [...new Map([...cho, ...gan].map((r) => [r.id, r])).values()].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
-  const dto = rows.map((r) => yeuCauDto(r, { staffId: v.staffId, coTheDuyetO: v.coTheDuyetO, coTheTaoO: v.coTheTaoO, bayGio }));
+  const daXoa = await donDaXoaTrong(db, rows.map((r) => r.order_id)); // ADR-0165 Đ3: yêu cầu giữ nguyên, kèm «Đơn đã xoá»
+  const dto = rows.map((r) => ({ ...yeuCauDto(r, { staffId: v.staffId, coTheDuyetO: v.coTheDuyetO, coTheTaoO: v.coTheTaoO, bayGio }), ...nhanDonDaXoa(daXoa, r.order_id) }));
   const hien = v.xemDayDu ? dto : dto.filter((x) => x.trangThai === "cho_duyet");
   return { yeuCau: hien, choDuyetChoToi: hien.filter((x) => x.coTheDuyet).length, xemDayDu: v.xemDayDu, coTheTao: v.coTheTaoO };
 }

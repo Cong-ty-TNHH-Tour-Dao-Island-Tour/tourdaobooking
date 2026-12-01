@@ -7,6 +7,7 @@ import { datGiaoStatement, hoanThanhStatement, phaiThuNhieuDon, thongTinGiaoDon,
 import type { CocDonDto, KySoResponse, LanThuDto, LanThuInput, LyDoGiuDonDto, OrderPaymentsResponse, SoCongNoBenResponse, SoCongNoResponse, SoCuaToiResponse } from "../../shared/contracts";
 import { nhanDonTrongSo } from "../../shared/so-cong-no-hien-thi";
 import { CHU_DON_DA_XOA } from "../../shared/thung-rac";
+import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { UUID_RE, error, json } from "../../shared/http";
 import { vnToday } from "../../shared/vn-date";
 import { NHAN_DAT_COC } from "../../shared/dat-coc-truoc";
@@ -1238,6 +1239,7 @@ export async function soDuTheoBenTaiNgay(db: D1Database, ngay: string): Promise<
 export async function soCongNo(db: D1Database): Promise<SoCongNoResponse> {
   const [soDuSo, khoan, cho, chuaRo] = await Promise.all([balancesWithOwner(db), phanDinhTheoBen(db, "9999-12-31"), pendingCompany(db), unknownReceipts(db)]);
   const soDu = tachSoDu(soDuSo, khoan);
+  const daXoa = await donDaXoaTrong(db, [...cho, ...chuaRo].map((r) => r.order_id)); // ADR-0165 Đ3: dòng giữ nguyên, kèm «Đơn đã xoá»
   return {
     soDu: soDu.map((r) => ({ partyId: r.partyId, ten: r.ten, dangGiu: r.dangGiu, ...(r.khoan > 0 ? { khoanPhanDinh: r.khoan } : {}) })),
     tongDangGiu: soDu.reduce((t, r) => t + (r.dangGiu > 0 ? r.dangGiu : 0), 0),
@@ -1245,8 +1247,9 @@ export async function soCongNo(db: D1Database): Promise<SoCongNoResponse> {
     tongPhanDinh: soDu.reduce((t, r) => t + r.khoan, 0),
     choXacNhan: cho.map((r) => ({
       receiptId: r.receipt_id, orderId: r.order_id, maDon: r.order_code, soTien: r.amount, ngay: r.occurred_date, nguoiKhai: r.nguoi_khai ?? "—", loai: loaiCho(r.collector_role_code), benKia: r.ben_kia,
+      ...nhanDonDaXoa(daXoa, r.order_id),
     })),
-    chuaRo: chuaRo.map((r) => ({ receiptId: r.receipt_id, orderId: r.order_id, maDon: r.order_code, soTien: r.amount, ngay: r.occurred_date })),
+    chuaRo: chuaRo.map((r) => ({ receiptId: r.receipt_id, orderId: r.order_id, maDon: r.order_code, soTien: r.amount, ngay: r.occurred_date, ...nhanDonDaXoa(daXoa, r.order_id) })),
   };
 }
 
@@ -1286,14 +1289,15 @@ export async function kySoResponse(db: D1Database, v: { homNay: string; coQuyenK
   if (keTiep === null) return { daKhoa, keTiep: null, coTheKhoa: false, bangKiem: null };
   const [cho, chuaRo, soDu] = await Promise.all([pendingCompany(db), unknownReceipts(db), soDuTheoBenTaiNgay(db, ngayCuoiThang(keTiep))]);
   const trongThang = <T extends { occurred_date: string }>(rows: readonly T[]): T[] => rows.filter((r) => kyCua(r.occurred_date) === keTiep);
+  const daXoa = await donDaXoaTrong(db, [...trongThang(cho), ...trongThang(chuaRo)].map((r) => r.order_id)); // ADR-0165 Đ2: bảng kiểm không đổi số; dòng kèm «Đơn đã xoá»
   return {
     daKhoa,
     keTiep,
     coTheKhoa: v.coQuyenKhoa,
     bangKiem: {
       thang: keTiep,
-      choXacNhanCongTy: trongThang(cho).map((r) => ({ orderCode: r.order_code, amount: r.amount, ngay: r.occurred_date })),
-      chuaRoNguoiThu: trongThang(chuaRo).map((r) => ({ orderCode: r.order_code, amount: r.amount, ngay: r.occurred_date })),
+      choXacNhanCongTy: trongThang(cho).map((r) => ({ orderCode: r.order_code, amount: r.amount, ngay: r.occurred_date, ...nhanDonDaXoa(daXoa, r.order_id) })),
+      chuaRoNguoiThu: trongThang(chuaRo).map((r) => ({ orderCode: r.order_code, amount: r.amount, ngay: r.occurred_date, ...nhanDonDaXoa(daXoa, r.order_id) })),
       soDuCuoiThang: soDu,
     },
   };

@@ -3,6 +3,7 @@
 // → phiếu ATTRIBUTION (trigger kiểm I1) → dòng nợ → nhật ký + tin. Lần trả khách đứng TRƯỚC dòng nợ mới để trigger "đang giữ" không tính nhầm. Mọi trigger RAISE ⇒ cả lô huỷ.
 // I1: `phaiThuHienHanh` (view v_bil_phai_thu_hien_hanh) là MỘT nguồn; R-BIL-1 và trigger đọc cùng view.
 import { auditStatement } from "../audit";
+import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import type { PhanThuongMai } from "../orders";
 import type { DanhSachPhanDinhResponse, KhoanTrachNhiemDto, PhieuPhanDinhDto } from "../../shared/contracts";
 import { UUID_RE } from "../../shared/http";
@@ -420,7 +421,10 @@ export async function danhSachPhanDinh(db: D1Database, input: { ai: NguoiGoi; qu
   const theoDon = new Map<string, DongPhanDinh[]>();
   for (const r of rows) theoDon.set(r.order_id, [...(theoDon.get(r.order_id) ?? []), r]);
   const coTaiKhoan = await taiKhoanDangDungCuaHoSo(db, [...new Set(rows.flatMap((r) => (r.liable_party_id ? [r.liable_party_id] : [])))]);
-  const phieu = rows.filter((r) => r.step_code === "REQUEST").map((q) => dungPhieu(q, theoDon.get(q.order_id) ?? [], input.ai, input.quyen, bayGio, cty, giuHo.filter((l) => l.order_id === q.order_id), coTaiKhoan));
+  const daXoa = await donDaXoaTrong(db, [...theoDon.keys()]); // ADR-0165 Đ3: phân định giữ nguyên, kèm «Đơn đã xoá»
+  const phieu = rows.filter((r) => r.step_code === "REQUEST").map((q) => ({
+    ...dungPhieu(q, theoDon.get(q.order_id) ?? [], input.ai, input.quyen, bayGio, cty, giuHo.filter((l) => l.order_id === q.order_id), coTaiKhoan), ...nhanDonDaXoa(daXoa, q.order_id),
+  }));
   const cuaMinh = (p: PhieuPhanDinhDto): boolean => {
     const ds = theoDon.get(p.orderId) ?? [];
     return ds.some((d) => (d.id === p.id || d.id === p.phanDinh?.id) && d.created_by === input.ai.staffId);
@@ -437,6 +441,7 @@ export async function khoanCuaToi(db: D1Database, partyId: string | null): Promi
   const theoDon = new Map<string, DongPhanDinh[]>();
   for (const r of rows) theoDon.set(r.order_id, [...(theoDon.get(r.order_id) ?? []), r]);
   const out: KhoanTrachNhiemDto[] = [];
+  const daXoa = await donDaXoaTrong(db, [...theoDon.keys()]); // ADR-0165 Đ3: khoản của tôi giữ nguyên, kèm «Đơn đã xoá»
   for (const goc of rows.filter((r) => r.step_code === "POSTED")) {
     const dongDon = theoDon.get(goc.order_id) ?? [];
     const k = khoanCua(dongDon, goc);
@@ -444,6 +449,7 @@ export async function khoanCuaToi(db: D1Database, partyId: string | null): Promi
     out.push({
       id: goc.id, maDon: goc.order_code ?? "", soTien: k.conHieuLuc, truongHop: k.truongHop ?? "", lyDo: k.cuoi.reason ?? "", luc: k.cuoi.created_at, hanPhanHoi: hanPhanHoi(k.cuoi.created_at),
       phanHoi: dongDon.filter((d) => d.root_id === goc.id && d.step_code === "RESPONSE").map((d) => ({ noiDung: d.reason ?? "", luc: d.created_at })),
+      ...nhanDonDaXoa(daXoa, goc.order_id),
     });
   }
   return out.reverse();

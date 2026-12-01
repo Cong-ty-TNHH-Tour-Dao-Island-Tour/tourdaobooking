@@ -2576,7 +2576,8 @@ export interface LanThuDto {
 
 /** `GET /api/ledger/bien-lai-cho-xoa` (ADR-0196 Đ2, chỉ Toàn quyền): ảnh biên lai tải dở dang quá hạn / chờ xoá khỏi kho — chỉ mã, không khoá kho. */
 export interface BienLaiChoXoaResponse {
-  anh: { id: string; orderId: string; trangThai: "TAI_DO_DANG" | "CHO_XOA"; lyDo: string | null; luc: string }[];
+  /** `nhanDon` («Đơn đã xoá») khi đơn của ảnh đang ở Thùng rác — ADR-0165 Đ3, hàng chờ của sổ giữ dòng (billing/don-da-xoa.ts). */
+  anh: { id: string; orderId: string; trangThai: "TAI_DO_DANG" | "CHO_XOA"; lyDo: string | null; luc: string; nhanDon?: string }[];
   conNua: boolean;
 }
 /** `POST /api/ledger/bien-lai-cho-xoa/chay-lai` — số đối tượng đã xoá khỏi kho / còn lỗi. */
@@ -2711,20 +2712,20 @@ export interface CocDonDto {
 /** `GET /api/ledger/coc` — danh sách cho Kế toán (đ9c, đ11; màn sổ chờ bản vẽ). Không tên / SĐT khách. */
 export interface CocListResponse {
   /** Khoản duyệt còn phần chưa chi ("Cần chi hoàn"). */
-  canChi: { duyetId: string; orderId: string; maDon: string; loai: "hoan" | "chuyen"; conLai: number; ngayDuyet: string; qua7Ngay: boolean; donNhan: string | null }[];
+  canChi: { duyetId: string; orderId: string; maDon: string; loai: "hoan" | "chuyen"; conLai: number; ngayDuyet: string; qua7Ngay: boolean; donNhan: string | null; nhanDon?: string }[];
   /** Đơn huỷ còn giữ tiền ("Đơn huỷ giữ cọc"). */
-  donHuyGiuCoc: { orderId: string; maDon: string; nhom: string; nhomNhan: string; conGiu: number; han: string; sapHetHan: boolean; legacy: boolean }[];
+  donHuyGiuCoc: { orderId: string; maDon: string; nhom: string; nhomNhan: string; conGiu: number; han: string; sapHetHan: boolean; legacy: boolean; nhanDon?: string }[];
   /** Đơn huỷ còn người giữ tiền mặt của công ty (đ11). */
-  conNguoiGiu: { orderId: string; maDon: string; nguoi: string; soTien: number }[];
+  conNguoiGiu: { orderId: string; maDon: string; nguoi: string; soTien: number; nhanDon?: string }[];
   /**
    * Khoản chờ Kế toán đối chiếu (ADR-0120 Điều 1.3; ADR-0132): `qua3Ngay` = khai quá 3 ngày ⇒ nhắc. `ngayKhai` ngày dân sự giờ VN. `loai` = nút xác nhận nó
    * («Công ty đã nhận» cho "cong_ty"; «Bên kia đã nhận» cho "ben_dat" / "nha_cung_cap"); `benKia` = tên bên đặt / nhà cung cấp, null với Công ty thu.
    */
-  doiChieu: { receiptId: string; orderId: string; maDon: string; soTien: number; ngayKhai: string; qua3Ngay: boolean; loai: "cong_ty" | "ben_dat" | "nha_cung_cap"; benKia: string | null }[];
+  doiChieu: { receiptId: string; orderId: string; maDon: string; soTien: number; ngayKhai: string; qua3Ngay: boolean; loai: "cong_ty" | "ben_dat" | "nha_cung_cap"; benKia: string | null; nhanDon?: string }[];
 }
 /** `GET /api/ledger/coc/doi-chieu` — đơn huỷ CŨ còn giữ tiền để đối chiếu "đã hoàn ngoài hệ thống" (đ16). */
 export interface CocDoiChieuResponse {
-  don: { orderId: string; maDon: string; ngayHuy: string; daTra: number; conGiu: number; coDongHieuLuc: boolean }[];
+  don: { orderId: string; maDon: string; ngayHuy: string; daTra: number; conGiu: number; coDongHieuLuc: boolean; nhanDon?: string }[];
 }
 /** `GET /api/ledger/coc/dem` — ô đếm Trang chủ Kế toán (NT-V6). */
 export interface CocDemResponse {
@@ -2813,11 +2814,13 @@ export interface PhieuPhanDinhDto {
   benChiuKhongTaiKhoan: boolean;
   dangDoiBenChiu: { id: string; truongHop: string; benChiu: string; lyDo: string; nguoiPhanDinh: string } | null;
   phanHoi: { noiDung: string; nguoi: string; luc: string }[];
+  /** «Đơn đã xoá» khi đơn đang ở Thùng rác (ADR-0165 Đ3: phân định giữ nguyên, lệnh sổ vẫn chạy). */
+  nhanDon?: string;
   coThePhanDinh: boolean; coTheGhi: boolean; coTheGhiDoi: boolean; coTheDoiBenChiu: boolean; coTheHuy: boolean;
 }
 export interface DanhSachPhanDinhResponse { phieu: PhieuPhanDinhDto[]; choPhanDinh: number; choGhi: number }
 /** Khoản của chính hồ sơ người xem (bên chịu). */
-export interface KhoanTrachNhiemDto { id: string; maDon: string; soTien: number; truongHop: string; lyDo: string; luc: string; hanPhanHoi: string; phanHoi: { noiDung: string; luc: string }[] }
+export interface KhoanTrachNhiemDto { id: string; maDon: string; soTien: number; truongHop: string; lyDo: string; luc: string; hanPhanHoi: string; phanHoi: { noiDung: string; luc: string }[]; /** «Đơn đã xoá» (ADR-0165 Đ3). */ nhanDon?: string }
 export interface KhoanCuaToiResponse { khoan: KhoanTrachNhiemDto[] }
 
 /** `GET /api/ledger` (Kế toán, Toàn quyền): số dư từng bên với công ty, khoản "Công ty thu" chờ xác nhận, khoản thu chưa rõ người thu. */
@@ -2829,8 +2832,9 @@ export interface SoCongNoResponse {
   /** Tổng khoản phải nộp do phân định (ADR-0116): không nằm trong `tongDangGiu`. */
   tongPhanDinh: number;
   /** Khoản chờ xác nhận — `loai` / `benKia` như `CocListResponse.doiChieu` (ADR-0132). */
-  choXacNhan: { receiptId: string; orderId: string; maDon: string | null; soTien: number; ngay: string; nguoiKhai: string; loai: "cong_ty" | "ben_dat" | "nha_cung_cap"; benKia: string | null }[];
-  chuaRo: { receiptId: string; orderId: string; maDon: string | null; soTien: number; ngay: string }[];
+  /** `nhanDon` («Đơn đã xoá») ở hai danh sách dưới: đơn của dòng đang ở Thùng rác — dòng, số giữ nguyên (ADR-0165 Đ2–Đ3). */
+  choXacNhan: { receiptId: string; orderId: string; maDon: string | null; soTien: number; ngay: string; nguoiKhai: string; loai: "cong_ty" | "ben_dat" | "nha_cung_cap"; benKia: string | null; nhanDon?: string }[];
+  chuaRo: { receiptId: string; orderId: string; maDon: string | null; soTien: number; ngay: string; nhanDon?: string }[];
 }
 
 /** ADR-0187 Đ3 mức (a): một dòng tiền do CHÍNH người lập đơn ghi (dấu «tự ghi đơn mình lập» ở nhật ký) — chờ hoặc đã có người thứ hai soát. Không số tiền, không SĐT. */
@@ -2847,6 +2851,8 @@ export interface TuGhiDongDto {
   luc: string;
   nguoiSoat: string | null;
   soatLuc: string | null;
+  /** «Đơn đã xoá» khi đơn đang ở Thùng rác (ADR-0165 Đ3: dòng tự ghi vẫn chờ soát). */
+  nhanDon?: string;
 }
 /** `GET /api/ledger/tu-ghi` (ledger.view, không Đối tác): dòng chưa soát (hết) + dòng đã soát 30 ngày gần nhất. */
 export interface TuGhiListResponse { dong: TuGhiDongDto[]; soChuaSoat: number }
@@ -2914,6 +2920,8 @@ export interface YeuCauDieuChinhDto {
   coTheDuyet: boolean;
   coTheTuChoi: boolean;
   coTheRut: boolean;
+  /** «Đơn đã xoá» khi đơn đang ở Thùng rác (ADR-0165 Đ3: yêu cầu giữ nguyên, duyệt / từ chối vẫn chạy). */
+  nhanDon?: string;
 }
 /** `GET /api/ledger/adjustment-requests`: `xemDayDu` = người xem thấy cả yêu cầu đã quyết (Kế toán, Toàn quyền — ô `ledger.view`); Quản trị chỉ thấy yêu cầu CHỜ DUYỆT. */
 export interface YeuCauDieuChinhListResponse {
@@ -2940,8 +2948,9 @@ export interface KySoResponse {
   coTheKhoa: boolean;
   bangKiem: {
     thang: string;
-    choXacNhanCongTy: { orderCode: string | null; amount: number; ngay: string }[];
-    chuaRoNguoiThu: { orderCode: string | null; amount: number; ngay: string }[];
+    /** `nhanDon` («Đơn đã xoá»): đơn của dòng đang ở Thùng rác — bảng kiểm không đổi số (ADR-0165 Đ2). */
+    choXacNhanCongTy: { orderCode: string | null; amount: number; ngay: string; nhanDon?: string }[];
+    chuaRoNguoiThu: { orderCode: string | null; amount: number; ngay: string; nhanDon?: string }[];
     soDuCuoiThang: { ten: string; soDu: number; khoanPhanDinh?: number }[];
   } | null;
 }
@@ -3154,7 +3163,8 @@ export interface XacNhanKhoanNopRequest { maGiaoDich: string; soThucChuyen: numb
 export interface KhoanNopRequest { soTien: number; ngayChuyen: string; khachDaTra: number; bienLai: { noiDung: string } }
 /** `GET /api/ledger/khoan-nop-cho` (Kế toán, Quản trị, Toàn quyền): khoản nộp đang chờ; `coCongTyCho` = đơn còn khoản «Công ty thu» chờ đối chiếu (Đ2 mục 4 — hiện cạnh nhau). */
 export interface KhoanNopChoResponse {
-  ds: { id: string; orderId: string; maDon: string; daiLy: string; soTien: number; ngayChuyen: string; ghiLuc: string; coCongTyCho: boolean }[];
+  /** `nhanDon` («Đơn đã xoá»): đơn đang ở Thùng rác — khoản nộp giữ nguyên, Kế toán vẫn xác nhận / từ chối được (ADR-0165 Đ3). */
+  ds: { id: string; orderId: string; maDon: string; daiLy: string; soTien: number; ngayChuyen: string; ghiLuc: string; coCongTyCho: boolean; nhanDon?: string }[];
 }
 export interface PhieuCongNoResponse {
   phieu: PhieuCongNoDto;

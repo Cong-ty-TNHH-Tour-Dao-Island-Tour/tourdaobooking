@@ -1,6 +1,7 @@
 // Soát dòng tiền «tự ghi đơn mình lập» (ADR-0187 Đ3 mức (a)): danh sách cho Sổ công nợ, số cho Trang chủ, lệnh «Đã soát» — điều phối có I/O.
 // Route (index.ts) hỏi quyền TRƯỚC (ledger.view để xem, ledger.write để soát; không Đối tác) rồi mới gọi. Luật «người soát khác người ghi» kiểm ở đây (403) VÀ ở trigger 0150.
 import { auditStatement } from "../audit";
+import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { AUDIT_ACTIONS, isAuditAction } from "../../shared/audit-actions";
 import type { TuGhiDongDto, TuGhiListResponse } from "../../shared/contracts";
 import { error } from "../../shared/http";
@@ -18,7 +19,8 @@ const toDto = (r: TuGhiRow): TuGhiDongDto => ({
 export async function danhSachTuGhi(db: D1Database, now = new Date()): Promise<TuGhiListResponse> {
   const moc = new Date(now.getTime() - NGAY_GIU_DA_SOAT * 86_400_000).toISOString();
   const rows = await danhSachTuGhiRows(db, moc);
-  return { dong: rows.map(toDto), soChuaSoat: rows.filter((r) => r.soat_boi === null).length };
+  const daXoa = await donDaXoaTrong(db, rows.map((r) => r.order_id)); // ADR-0165 Đ3: dòng tự ghi vẫn chờ soát, kèm «Đơn đã xoá»
+  return { dong: rows.map((r) => ({ ...toDto(r), ...nhanDonDaXoa(daXoa, r.order_id) })), soChuaSoat: rows.filter((r) => r.soat_boi === null).length };
 }
 
 export const soChuaSoat = (db: D1Database): Promise<number> => demChuaSoat(db);

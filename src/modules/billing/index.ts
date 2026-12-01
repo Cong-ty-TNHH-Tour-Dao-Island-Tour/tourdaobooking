@@ -19,6 +19,7 @@ import { docGhiChuKy, khoaKyStatements, kiemKhoaKy, thangDaKhoa } from "../ky-so
 import { auditStatement } from "../audit";
 import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThungRac, locDonConSong, phanThuongMaiCuaDon, thongTinGiaoDon } from "../orders";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
+import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
 import { danhSachYeuCau, duyetYeuCau, ruYeuCau, taoYeuCau, tuChoiYeuCau } from "./dieu-chinh";
 import { donChoNhapKeToan, docNhapKeToan, ghiNhapKeToan } from "./nhap-ke-toan";
@@ -411,8 +412,12 @@ export const billingModule: AppModule = {
     route("GET", "/api/ledger/khoan-nop-cho", "office", async ({ env, staff }) => {
       if (!can(staff, "dai-ly.nop.xem") || holdsPartner(staff)) return KHONG_XEM_NOP();
       const ds = await nopChoTatCa(env.DB);
+      const daXoa = await donDaXoaTrong(env.DB, ds.map((r) => r.order_id)); // ADR-0165 Đ3: khoản nộp giữ nguyên, kèm «Đơn đã xoá»
       return json({
-        ds: ds.map((r) => ({ id: r.id, orderId: r.order_id, maDon: r.order_code ?? "", daiLy: r.dai_ly ?? "Đại lý", soTien: r.amount, ngayChuyen: r.transfer_date, ghiLuc: r.created_at, coCongTyCho: r.co_cong_ty_cho === 1 })),
+        ds: ds.map((r) => ({
+          id: r.id, orderId: r.order_id, maDon: r.order_code ?? "", daiLy: r.dai_ly ?? "Đại lý", soTien: r.amount, ngayChuyen: r.transfer_date, ghiLuc: r.created_at, coCongTyCho: r.co_cong_ty_cho === 1,
+          ...nhanDonDaXoa(daXoa, r.order_id),
+        })),
       } satisfies KhoanNopChoResponse);
     }),
 
@@ -709,8 +714,11 @@ export const billingModule: AppModule = {
       // ADR-0182 phần B: kho BIEN_LAI có HAI bảng ảnh (khoản thu, khoản nộp) — hàng chờ gộp cả hai để mọi đối tượng trong kho đều thấy được.
       const moc = new Date(Date.now() - CHUA_TAI_DUOC_SAU_MS).toISOString();
       const [thu, nop] = await Promise.all([anhChoXoa(env.DB, moc), anhNopChoXoa(env.DB, moc)]);
+      const daXoa = await donDaXoaTrong(env.DB, [...thu.ds, ...nop.ds].map((t) => t.order_id)); // ADR-0165 Đ3: hàng chờ dọn kho giữ dòng, kèm «Đơn đã xoá»
       return json({
-        anh: [...thu.ds, ...nop.ds].map((t) => ({ id: t.id, orderId: t.order_id, trangThai: t.purged_at === null ? ("TAI_DO_DANG" as const) : ("CHO_XOA" as const), lyDo: t.purge_reason, luc: t.purged_at ?? t.created_at })),
+        anh: [...thu.ds, ...nop.ds].map((t) => ({
+          id: t.id, orderId: t.order_id, trangThai: t.purged_at === null ? ("TAI_DO_DANG" as const) : ("CHO_XOA" as const), lyDo: t.purge_reason, luc: t.purged_at ?? t.created_at, ...nhanDonDaXoa(daXoa, t.order_id),
+        })),
         conNua: thu.conNua || nop.conNua,
       } satisfies BienLaiChoXoaResponse);
     }),

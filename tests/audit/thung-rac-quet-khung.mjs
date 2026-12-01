@@ -32,8 +32,9 @@
 // GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở CHUA_NHAY — route đọc dữ liệu đơn mà chưa thấy đơn ở S1 — và KHONG_VOI_TOI): tham số ghi «giả» ở THAM_SO là mã không có
 // thật (route trả 404 với mọi ghế); route trả 503 / 426 vì khung thử tắt Face ID / Bảng tin; `POST /api/ve/quet` không quét ở đây (có nhánh ghi — Task 6 có bài riêng). CHƯA GIEO (mỗi dòng
 // một việc gieo cho task sau — xem CHUA_NHAY): chuyến ENDED_INTERRUPTED chở khách của đơn (cứu hộ, xe nhận; chuyến RUNNING thì điều kiện xoá ADR-0164 Đ2 chặn, không gieo được); đề nghị chuyển
-// khách có khách của đơn; dòng chi phí chuyến; vé đã cấp rồi đóng của đơn (kho, lô, tìm, ảnh vé, trang vé công khai, lượt quét, đối chiếu theo ngày); ảnh bàn giao của đơn; ảnh biên lai chuyển
-// khoản của khoản thu; khoản nộp (chờ xác nhận, biên lai); khoản cọc (Sổ cọc); yêu cầu điều chỉnh; phân định trách nhiệm; kỳ khoá tháng; dòng tiền tự ghi chờ soát; thông báo gắn đơn có mã thật.
+// khách có khách của đơn; dòng chi phí chuyến; vé đã cấp rồi đóng của đơn (kho, lô, tìm, ảnh vé, trang vé công khai, lượt quét, đối chiếu theo ngày); ảnh bàn giao của đơn. Task 5 đã
+// gieo (X1 khoản nộp, yêu cầu điều chỉnh, tự ghi; X3 ảnh biên lai, khoản lùi về tháng trước; X8 đơn huỷ cũ giữ cọc; X9 đơn đã giao có phân định; tin thủ công thật) — còn chờ chủ:
+// số lần Từ chối và khoá «đã chụp» của mức giá (đều là cổng luật, không chỉ là màn).
 // Chặng đón chưa lên chuyến: đã gieo (X7).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -78,6 +79,8 @@ const HDV = G["FIELD được giao"];
 const DOI_TAC = G["PARTNER bên đặt + người quản lý tổ chức"];
 const TAI_XE = G["DRIVER của chuyến"];
 const TQ = G[GHE_TOAN_QUYEN];
+const KE_TOAN = G.ACCOUNTING;
+const QUAN_TRI = G.ADMIN;
 /** Thành viên của tổ chức (không phải ghế): lập nháp tư cách thành viên cho X5. */
 const THANH_VIEN = idCua(20);
 const TO_CHUC = "0d238400-0000-4000-8000-0000000000a1";
@@ -166,6 +169,10 @@ export const PHAI_NHAY = [
   "GET /api/dispatch/ban-hang", "GET /api/dispatch/handlers", "GET /api/dispatch/mine", "GET /api/orders/:id/han-muc-tu-choi", "GET /api/orders/:id/tu-choi-truoc",
   "GET /api/feedback", "GET /api/feedback/:id", "GET /api/feedback/mine", "GET /api/feedback/my-orders", "GET /api/feedback/queue",
   "GET /api/thong-bao", "GET /api/thong-bao/moi-nhat", "GET /api/thong-bao/tom-tat",
+  // Task 5 (1/12): hàng chờ của sổ, Sổ cọc, khoá tháng, ảnh biên lai — gieo tới (gieoSoCuaX1, gieoAnhBienLai, donHuyGiuCoc, donCoPhanDinh); sổ giữ dòng, kèm «Đơn đã xoá».
+  "GET /api/ledger/adjustment-requests", "GET /api/ledger/bien-lai-cho-xoa", "GET /api/ledger/coc", "GET /api/ledger/coc/dem", "GET /api/ledger/coc/doi-chieu", "GET /api/ledger/khoan-nop-cho", "GET /api/ledger/ky",
+  "GET /api/ledger/phan-dinh", "GET /api/ledger/phan-dinh-cua-toi", "GET /api/ledger/tu-ghi", "GET /api/ledger/tu-ghi/dem",
+  "GET /api/orders/:id/khoan-nop/:nopId/bien-lai", "GET /api/orders/:id/payments/:receiptId/bien-lai",
 ];
 
 /**
@@ -175,20 +182,6 @@ export const PHAI_NHAY = [
 export const CHUA_NHAY = {
   "GET /api/anh-ban-giao/anh/:anhId": "ảnh bàn giao của đơn (kho ANH_BAN_GIAO giả + dòng ảnh) — ghế văn phòng, Hướng dẫn viên, Tài xế",
   "GET /api/anh-ban-giao/cho-xoa": "ảnh bàn giao của đơn đang chờ dọn kho (tải dở / đã quyết xoá) — Toàn quyền",
-  "GET /api/ledger/adjustment-requests": "yêu cầu điều chỉnh tiền của đơn — Kế toán, Toàn quyền",
-  "GET /api/ledger/bien-lai-cho-xoa": "ảnh biên lai chuyển khoản của khoản thu đang chờ dọn kho — Toàn quyền",
-  "GET /api/ledger/coc": "khoản cọc của đơn (đơn huỷ còn giữ cọc) — Kế toán, Toàn quyền",
-  "GET /api/ledger/coc/dem": "khoản cọc của đơn — Kế toán, Toàn quyền",
-  "GET /api/ledger/coc/doi-chieu": "khoản cọc của đơn — Kế toán, Toàn quyền",
-  "GET /api/ledger/khoan-nop-cho": "khoản nộp của đơn đang chờ xác nhận — Kế toán, Toàn quyền",
-  "GET /api/ledger/ky": "kỳ khoá tháng có dòng tiền của đơn — Kế toán, Toàn quyền",
-  "GET /api/ledger/phan-dinh": "phân định trách nhiệm trên dòng tiền của đơn — Kế toán, Toàn quyền",
-  "GET /api/ledger/phan-dinh-cua-toi": "phân định trách nhiệm giao cho ghế Bán hàng trên dòng tiền của đơn",
-  "GET /api/ledger/tu-ghi": "dòng tiền do chính người lập ghi, chờ Kế toán khác soát — Kế toán, Toàn quyền",
-  "GET /api/ledger/tu-ghi/dem": "như GET /api/ledger/tu-ghi",
-  "GET /api/orders/:id/khoan-nop/:nopId/bien-lai": "khoản nộp của đơn có ảnh biên lai (tham số :nopId thật)",
-  "GET /api/orders/:id/payments/:receiptId/bien-lai": "khoản thu chuyển khoản của đơn có ảnh biên lai (khoản tiền mặt hôm nay gieo không có ảnh)",
-  "GET /api/thong-bao/:id/nguoi-da-hieu": "thông báo gắn đơn, tham số là mã thông báo thật — Quản trị, Toàn quyền",
   "GET /api/van-chuyen/chi-phi": "dòng chi phí của chuyến chở khách của đơn (biến thể ?tu=&den=) — văn phòng",
   "GET /api/van-chuyen/chuyen/:id/cuu-ho": "chuyến ENDED_INTERRUPTED (xe hỏng) chở khách của đơn — văn phòng",
   "GET /api/van-chuyen/chuyen/:id/xe-nhan": "chuyến ENDED_INTERRUPTED chở khách của đơn — văn phòng",
@@ -204,11 +197,10 @@ export const CHUA_NHAY = {
   "GET /ve/:token": "đường dẫn vé công khai của đơn (token thật) — Khách (chưa đăng nhập); Task 6 Trọng tâm soát 3",
   "GET /api/ve-khach/:token/anh/:slot": "ảnh vé của đơn qua đường dẫn công khai (token thật) — Khách",
   "GET /api/ve/lo-da-huy/:veId/anh": "vé của lô đã huỷ từng cấp cho đơn (tham số :veId thật) — văn phòng",
-  "GET /api/bang-tin": "kênh WebSocket Bảng tin phát sự kiện của đơn — khung thử không mở được (426); lọc ở baoThayDoi của gốc lắp ráp — Task 5 có bài riêng",
-  "GET /api/dispatch/han-muc-tu-choi": "lần từ chối / trả đơn (dsp_release_event) của đơn — số đếm theo người ở trang hạn mức từ chối — Quản trị, Toàn quyền",
-  "GET /api/pricing/hoa-hong/:id/sua": "mức hoa hồng thật (:id thật) đã được đơn chụp — «đã chụp chưa» đọc bản chụp của đơn (hàm tiêm hoiDaChup) — văn phòng",
-  "GET /api/pricing/muc-ta/gan/:id/sua": "dòng gán mức theo tổ chức thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng",
-  "GET /api/pricing/muc-rieng/:id/sua": "mức riêng thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng",
+  "GET /api/dispatch/han-muc-tu-choi": "lần từ chối / trả đơn (dsp_release_event) của đơn — số đếm theo người ở trang hạn mức từ chối — Quản trị, Toàn quyền. CHỜ CHỦ (Task 5): cùng số này là cổng chặn Từ chối (demTuChoiCua) — lọc thì nới luật, chỉ lọc màn thì màn và cổng nói hai số; chưa gieo tới khi chủ chọn giữ (như sổ) hay bỏ",
+  "GET /api/pricing/hoa-hong/:id/sua": "mức hoa hồng thật (:id thật) đã được đơn chụp — «đã chụp chưa» đọc bản chụp của đơn (hàm tiêm hoiDaChup) — văn phòng. CHỜ CHỦ (Task 5): «đã chụp» là khoá sửa mức (đơn khôi phục vẫn trỏ mức đó) — bỏ đơn đã xoá thì mở khoá; chưa gieo tới khi chủ chọn",
+  "GET /api/pricing/muc-ta/gan/:id/sua": "dòng gán mức theo tổ chức thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng. CHỜ CHỦ (Task 5): như GET /api/pricing/hoa-hong/:id/sua",
+  "GET /api/pricing/muc-rieng/:id/sua": "mức riêng thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng. CHỜ CHỦ (Task 5): như GET /api/pricing/hoa-hong/:id/sua",
   "GET /api/ve/kho": "vé đã cấp rồi đóng của đơn — số tồn kho theo dịch vụ đếm vdt_allocation / vdt_delivery — văn phòng",
   "GET /api/ve/lo": "vé đã cấp rồi đóng của đơn — số vé theo lô đếm vdt_allocation — văn phòng",
   "GET /api/ve/nguoi-quet": "lượt quét vé của đơn — số lượt theo người quét (vdt_scan), biến thể ?ngay= — Quản trị, Toàn quyền",
@@ -253,6 +245,7 @@ export const KHONG_DOC_DON = {
  * (route có tên mà thấy đơn sẽ xoá ⇒ đỏ) chỉ là dây báo động.
  */
 export const KHONG_VOI_TOI = {
+  "GET /api/bang-tin": "kênh WebSocket Bảng tin (khung thử không mở được — 426): sự kiện của đơn chỉ tới qua baoThayDoi của gốc lắp ráp, nơi bỏ đơn đang ở Thùng rác (Task 5); lệnh Xoá không phát gì — bài src/thung-rac-bang-tin.test.ts",
   "GET /api/van-chuyen/nhac-goi-khach": "chỉ đọc suất khách CHỜ (valid_to_at IS NULL, WAITING) trên chuyến PLANNED / RUNNING — điều kiện xoá ADR-0164 Đ2 (route Xoá, 409) và trigger 0196 không cho đơn đã xoá có suất như thế",
 };
 
@@ -293,8 +286,8 @@ export const THAM_SO = {
   "GET /api/anh-ban-giao/don/:orderId": (_f, x) => ({ duong: `/api/anh-ban-giao/don/${x.id}`, ganDon: true }),
   "GET /api/anh-ban-giao/anh/:anhId": () => ({ duong: `/api/anh-ban-giao/anh/${GIA}` }), // giả: chưa gieo ảnh bàn giao (Task 6)
   "GET /api/orders/:id/payments": (_f, x) => don(x, "/payments"),
-  "GET /api/orders/:id/payments/:receiptId/bien-lai": (_f, x) => don(x, `/payments/${x.khoanThu ?? GIA}/bien-lai`),
-  "GET /api/orders/:id/khoan-nop/:nopId/bien-lai": (_f, x) => don(x, `/khoan-nop/${GIA}/bien-lai`), // :nopId giả: chưa gieo khoản nộp
+  "GET /api/orders/:id/payments/:receiptId/bien-lai": (_f, x) => don(x, `/payments/${x.khoanAnh ?? x.khoanThu ?? GIA}/bien-lai`), // X1: khoản thu chuyển khoản có ảnh (Task 5)
+  "GET /api/orders/:id/khoan-nop/:nopId/bien-lai": (_f, x) => don(x, `/khoan-nop/${x.nop ?? GIA}/bien-lai`), // X1: khoản nộp đang chờ có ảnh (Task 5); đơn khác: mã giả
   "GET /api/orders/:id/nhap-ke-toan": (_f, x) => don(x, "/nhap-ke-toan"),
   "GET /api/ledger/ben/:partyId": () => ({ duong: `/api/ledger/ben/pty-${CHU}` }), // bên giữ tiền khoản thu của X1
   "GET /api/tra-sau/han-muc/:partyId/don": () => ({ duong: `/api/tra-sau/han-muc/${TO_CHUC}/don` }),
@@ -329,7 +322,7 @@ export const THAM_SO = {
   "GET /api/orders/:id/receipt": (_f, x) => don(x, "/receipt"),
   "GET /api/orders/:id/qr-thanh-toan": (_f, x) => don(x, "/qr-thanh-toan"),
   "GET /api/orders/:id/cong-no-dai-ly": (_f, x) => don(x, "/cong-no-dai-ly"),
-  "GET /api/thong-bao/:id/nguoi-da-hieu": () => ({ duong: `/api/thong-bao/${GIA}/nguoi-da-hieu` }), // giả
+  "GET /api/thong-bao/:id/nguoi-da-hieu": (f) => ({ duong: `/api/thong-bao/${f.tin}/nguoi-da-hieu` }), // tin thủ công thật (Task 5)
   "GET /api/van-chuyen/xe/:id": (f) => ({ duong: `/api/van-chuyen/xe/${f.xe}` }),
   "GET /api/van-chuyen/xe/:id/ban": (f) => ({ duong: `/api/van-chuyen/xe/${f.xe}/ban` }),
   "GET /api/van-chuyen/mau-chang/:code": () => ({ duong: "/api/van-chuyen/mau-chang/KHONG_CO" }), // giả
@@ -391,7 +384,7 @@ function loiGoi(k, f) {
   return ds;
 }
 /** Dữ kiện giả chỉ để hỏi một dòng THAM_SO có gắn đơn / sinh sau không (không gọi máy chủ). */
-const f0Gia = { x1: { id: GIA, khoanThu: GIA }, chuyenX: GIA, xe: GIA, phieu: GIA, y: { id: GIA }, xoa: [{ id: GIA, khoanThu: GIA }] };
+const f0Gia = { x1: { id: GIA, khoanThu: GIA }, chuyenX: GIA, xe: GIA, phieu: GIA, tin: GIA, y: { id: GIA }, xoa: [{ id: GIA, khoanThu: GIA }] };
 
 // ---- Chia phần -------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -574,33 +567,128 @@ export async function dungTheGioi() {
   chac(await goi(w, "POST", "/api/tra-sau/han-muc", TQ, { partyId: TO_CHUC, hanMuc: 50_000_000, gioTra: 168, gioAnHan: 12, lyDo: "Hạn mức thử" }), [201], "hạn mức Trả sau của tổ chức");
   // Phiếu hỗ trợ của người lập (chưa gắn đơn): sau khi gieo X1 thì gắn X1 vào (khuôn «mã đơn chụp lúc gửi») — trước / sau so được.
   const p = chac(await goi(w, "POST", "/api/feedback", CHU, { kind: "QUESTION", title: "Hỏi về đơn", body: "Nhờ xem giúp đơn này", clientRequestId: crypto.randomUUID() }), [200, 201], "gửi phiếu hỗ trợ");
+  // Tin thủ công THẬT (tham số của «người đã hiểu» — trước Task 5 là mã giả, route 404 với mọi ghế nên chưa xếp được). Tin thủ công không gắn đơn.
+  const tin = chac(await goi(w, "POST", "/api/thong-bao", TQ, { tieuDe: "Tin thử quét", noiDung: "Nội dung tin thử quét", nguoiNhan: "noi-bo", quanTrong: true, clientRequestId: crypto.randomUUID() }), [201], "tin thủ công").json.id;
   const y = await donDayDu(w, "Ykw");
   // Y lập 3 ngày trước (ô «gần nhất» của «Người lập» phải đổi khi có đơn mới hôm nay — ADR-0067).
   const truoc = new Date(Date.now() - 3 * 86400e3).toISOString();
   w.sqlite.prepare("UPDATE orders SET created_at = ? WHERE id = ?").run(truoc, y.id);
   const cookie = Object.fromEntries(await Promise.all(TAT_CA_GHE.map(async (g) => [g, `td_session=${await w.token(DINH_NGHIA[g].id)}`])));
   await w.token(THANH_VIEN); // phiên của mọi tài khoản dùng lúc gieo có TRƯỚC lượt S0 (màn «Phiên đăng nhập» không đổi vì việc gieo)
-  return { w, cookie, f: { y, phieu: p.json?.id ?? p.json?.ticket?.id, xe: y.xe } };
+  return { w, cookie, f: { y, phieu: p.json?.id ?? p.json?.ticket?.id, xe: y.xe, tin } };
+}
+
+// ---- Gieo dữ liệu SỔ của đơn sẽ xoá (Task 5: hàng chờ của sổ, ảnh biên lai, khoản nộp, cọc, phân định, khoá tháng — ADR-0165 Đ2–Đ3) -----------------------------------
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 7, 7, 7]);
+const anhPng = () => ({ noiDung: Buffer.from(PNG).toString("base64") });
+/** Ngày 1 của tháng TRƯỚC (giờ VN): khoản thu ghi lùi ngày ⇒ tháng đó thành «tháng khoá được kế tiếp» — bảng kiểm khoá tháng có dòng của đơn. */
+const ngayThangTruoc = () => {
+  const d = new Date(Date.now() + 7 * 3600e3);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+};
+/**
+ * Dữ liệu sổ gắn X1 (đơn đã xác nhận, bên đặt là tổ chức — đại lý): (1) khoản nộp của đại lý ĐANG CHỜ kèm ảnh đã lưu (chèn thẳng như dữ liệu đã có — ghế Đối tác là người quản lý,
+ * không phải chính bên đặt nên không tự ghi được); (2) yêu cầu điều chỉnh chờ duyệt; (3) một dòng nhật ký «tự ghi đơn mình lập» chờ soát (chèn thẳng — ADR-0187: chỉ có khi người
+ * ghi tiền là người lập đơn). Trả mã khoản nộp (tham số đường dẫn).
+ */
+async function gieoSoCuaX1(w, x1) {
+  const at = new Date().toISOString();
+  const nop = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO bil_agent_remittance (id, order_id, agent_party_id, amount, transfer_date, status_code, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 20000, ?, 'PENDING', ?, ?, ?, ?)`).run(nop, x1.id, TO_CHUC, NGAY_HOM_NAY(), at, DOI_TAC, at, DOI_TAC);
+  const khoaNop = `nop/${"a".repeat(32)}`;
+  w.sqlite.prepare(`INSERT INTO bil_remittance_proof (id, remittance_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 'png', ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), nop, khoaNop, PNG.length, "b".repeat(64), at, at, DOI_TAC, at, DOI_TAC);
+  await w.env.BIEN_LAI.put(khoaNop, PNG, { httpMetadata: { contentType: "image/png" } });
+  const ct = w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id;
+  chac(await goi(w, "POST", "/api/ledger/adjustments", KE_TOAN, { loai: "dieu_chinh", orderId: x1.id, benNo: `pty-${CHU}`, benDuocNo: ct, soTien: 10_000, loaiDong: "HELD", lyDo: "nhân viên giữ hộ tiền khách đưa thêm" }), [201], "yêu cầu điều chỉnh của X1");
+  w.sqlite.prepare(`INSERT INTO audit_log (id, order_id, staff_id, action, target_type, target_id, detail, created_at, tu_ghi_don_minh_lap) VALUES (?, ?, ?, 'ledger_reversal', NULL, NULL, 'thử quét', ?, 1)`)
+    .run(crypto.randomUUID(), x1.id, KE_TOAN, at);
+  return { nop };
+}
+/**
+ * Ảnh biên lai gắn X3 (khách lẻ — đơn đối tác chỉ nhận tiền mặt): ghế «SALES chủ đơn» khai hai khoản «Công ty thu» chuyển khoản (chờ Kế toán xác nhận — hàng chờ của sổ): (1) kèm ảnh,
+ * rồi LÙI NGÀY về tháng trước (bảng kiểm khoá tháng của tháng đó có dòng của đơn); (2) có ảnh TẢI DỞ DANG quá mốc (hàng chờ dọn kho ảnh biên lai — chèn thẳng dòng ảnh chưa lưu).
+ * Trả mã khoản có ảnh.
+ */
+async function gieoAnhBienLai(w, x) {
+  const thu = (body) => goi(w, "POST", `/api/orders/${x.id}/payments`, CHU, body);
+  // Ảnh chèn thẳng (người tải = người ghi khoản — trigger 0158): route chỉ nhận ảnh của khoản do tài khoản Đối tác ghi (ADR-0196 Đ1), mà đơn của đối tác không nhận chuyển khoản.
+  const anh = (khoan, khoa, luu, luc) => w.sqlite.prepare(`INSERT INTO bil_receipt_proof (id, receipt_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 'png', ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), khoan, khoa, PNG.length, khoa.slice(4).padEnd(64, "0"), luu, luc, CHU, luc, CHU);
+  chac(await thu({ soTien: 50_000, hinhThuc: "BANK_TRANSFER", nguoiThu: "cong_ty" }), [201], "khoản thu chuyển khoản (sẽ có ảnh)");
+  const khoanAnh = w.q("SELECT id FROM bil_payment_receipt WHERE order_id = ? AND amount = 50000", x.id)[0].id;
+  const at = new Date().toISOString();
+  anh(khoanAnh, `bln/${"c".repeat(32)}`, at, at);
+  await w.env.BIEN_LAI.put(`bln/${"c".repeat(32)}`, PNG, { httpMetadata: { contentType: "image/png" } });
+  luiNgay(w, khoanAnh, ngayThangTruoc());
+  chac(await thu({ soTien: 30_000, hinhThuc: "BANK_TRANSFER", nguoiThu: "cong_ty" }), [201], "khoản thu chuyển khoản thứ hai");
+  const truoc = new Date(Date.now() - 2 * 86400e3).toISOString();
+  anh(w.q("SELECT id FROM bil_payment_receipt WHERE order_id = ? AND amount = 30000", x.id)[0].id, `bln/${"e".repeat(32)}`, null, truoc);
+  return { khoanAnh };
+}
+/**
+ * Lùi ngày phát sinh của MỘT khoản thu (và phiếu sổ của nó) như dữ liệu của tháng trước — CHỈ CSDL thử: người không phải Kế toán không chọn được ngày, Kế toán ghi chuyển khoản công ty
+ * thì phải có mã giao dịch (tự đối chiếu, không còn chờ). Gỡ trigger chỉ-thêm, sửa, DỰNG LẠI đúng câu cũ (khuôn haMocPhatHanh).
+ */
+function luiNgay(w, receiptId, ngay) {
+  const ten = ["bil_payment_receipt_no_update", "bil_posting_no_update"];
+  const cu = ten.map((t) => w.sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(t).sql);
+  for (const t of ten) w.sqlite.exec(`DROP TRIGGER ${t}`);
+  w.sqlite.prepare("UPDATE bil_payment_receipt SET occurred_date = ? WHERE id = ?").run(ngay, receiptId);
+  w.sqlite.prepare("UPDATE bil_posting SET occurred_date = ? WHERE id IN (SELECT posting_id FROM bil_debt_line WHERE receipt_id = ?)").run(ngay, receiptId);
+  for (const sql of cu) w.sqlite.exec(sql);
+}
+const NGAY_HOM_NAY = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+/** X8: đơn khách lẻ ĐÃ HUỶ còn giữ cọc (ghế «SALES chủ đơn» thu tiền mặt rồi huỷ), loại huỷ cũ — Sổ cọc và đối chiếu (ADR-0165 tiêu chí 7: xoá rồi vẫn hiện, ghi «Đơn đã xoá»). */
+async function donHuyGiuCoc(w, dau) {
+  const r = chac(await goi(w, "POST", "/api/orders", CHU, { customerName: `Khách Huỷ Cọc ${dau}`, customerPhone: "0912345673", services: [dvDanhMuc(NGAY)] }), [201], `lập đơn huỷ giữ cọc ${dau}`);
+  const id = r.json.order.id;
+  chac(await goi(w, "POST", `/api/orders/${id}/status`, CHU, { status: "confirmed" }), [200], `xác nhận đơn huỷ giữ cọc ${dau}`);
+  chac(await goi(w, "POST", `/api/orders/${id}/payments`, CHU, { soTien: 120_000, hinhThuc: "CASH", nguoiThu: "toi" }), [201], `thu cọc ${dau}`);
+  chac(await goi(w, "POST", `/api/orders/${id}/status`, CHU, { status: "cancelled", lyDo: "KHACH_DOI_Y" }), [200], `huỷ đơn ${dau}`);
+  // Đơn huỷ CŨ (trước 0079 — legacy = 1): màn «đối chiếu đã hoàn ngoài hệ thống» chỉ có đơn loại này. CHỈ CSDL thử: gỡ trigger chỉ-thêm, sửa, dựng lại đúng câu cũ (khuôn haMocPhatHanh).
+  const t = w.sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'ord_cancel_reason_no_update'").get();
+  w.sqlite.exec("DROP TRIGGER ord_cancel_reason_no_update");
+  w.sqlite.prepare("UPDATE ord_cancel_reason SET legacy = 1 WHERE order_id = ?").run(id);
+  w.sqlite.exec(t.sql);
+  return { id, code: r.json.order.orderCode };
+}
+/** X9: đơn khách lẻ ĐÃ «Khách đã trả đủ» có phân định trách nhiệm (Kế toán đề nghị, Quản trị phân định ghế «SALES chủ đơn» chịu) — màn Phân định của văn phòng và «của tôi». */
+async function donCoPhanDinh(w, dau) {
+  const r = chac(await goi(w, "POST", "/api/orders", CHU, { customerName: `Khách Phân Định ${dau}`, customerPhone: "0912345674", handlerStaffId: HDV, services: [dvDanhMuc(NGAY_HOM_NAY())] }), [201], `lập đơn phân định ${dau}`); // ngày đi HÔM NAY: «Khách đã trả đủ» chỉ từ ngày đi
+  const id = r.json.order.id;
+  chac(await goi(w, "POST", `/api/orders/${id}/status`, CHU, { status: "confirmed" }), [200], `xác nhận đơn phân định ${dau}`);
+  chac(await goi(w, "POST", `/api/orders/${id}/payments`, KE_TOAN, { soTien: 600_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }), [201], `thu đủ ${dau}`);
+  chac(await goi(w, "POST", `/api/orders/${id}/delivered`, HDV, {}), [200], `khách đã trả đủ ${dau}`);
+  const q = chac(await goi(w, "POST", "/api/ledger/phan-dinh", KE_TOAN, { orderId: id, soTien: 40_000, lyDo: "Khách phản ánh quên đón" }), [201], `đề nghị phân định ${dau}`).json.id;
+  const pd = chac(await goi(w, "POST", `/api/ledger/phan-dinh/${q}/quyet`, QUAN_TRI, { soTien: 40_000, truongHop: "T6", coTienRa: true, lyDo: "Đã nghe hai bên trình bày", benChiuPartyId: `pty-${CHU}` }), [201], `phân định ${dau}`).json.id;
+  chac(await goi(w, "POST", `/api/ledger/phan-dinh/${pd}/ghi`, KE_TOAN, { hinhThuc: "CASH" }), [201], `ghi sổ phân định ${dau}`); // «khoản của tôi» của bên chịu chỉ có sau khi ghi
+  return { id, code: r.json.order.orderCode };
 }
 
 /** Gieo các đơn SẼ XOÁ (còn sống). */
 export async function gieoDonSeXoa(w, f) {
   const x1 = await donDayDu(w, "Zq7");
+  Object.assign(x1, await gieoSoCuaX1(w, x1));
   w.sqlite.prepare("UPDATE fbk_ticket SET order_id = ?, order_code = ? WHERE id = ?").run(x1.id, x1.code, f.phieu);
   const x2 = await donNhap(w, "Zq7 Hai");
   const x3 = await donChoNhan(w, "Zq7 Ba");
+  Object.assign(x3, await gieoAnhBienLai(w, x3));
   const x4 = await donNhap(w, "Zq7 Bốn", CHU, { bookerPartyId: TO_CHUC });
   choVanPhong(w, x4.id);
   const x5 = await donNhap(w, "Zq7 Năm", THANH_VIEN, { tuCach: TO_CHUC, paymentTerm: "CREDIT" });
   chac(await goi(w, "POST", `/api/orders/${x5.id}/gui-quan-ly`, THANH_VIEN, {}), [200, 201], "thành viên gửi người quản lý");
   const x6 = donChuaChup(w, "Zq7 Sáu");
   const x7 = await donChangChuaXep(w, "Zq7 Bảy");
-  return { ...f, x1, chuyenX: x1.chuyen, xoa: [x1, x2, x3, x4, x5, x6, x7] };
+  const x8 = await donHuyGiuCoc(w, "Zq7 Tám");
+  const x9 = await donCoPhanDinh(w, "Zq7 Chín");
+  return { ...f, x1, chuyenX: x1.chuyen, xoa: [x1, x2, x3, x4, x5, x6, x7, x8, x9] };
 }
-/** Xoá: X1 (có tiền), X3, X6, X7 qua route thật của Toàn quyền; ba nháp chèn thẳng dòng Thùng rác. */
+/** Xoá: X1 (có tiền), X3, X6, X7, X8 (đã huỷ, còn giữ cọc), X9 (đã giao, có phân định) qua route thật của Toàn quyền; ba nháp chèn thẳng dòng Thùng rác. */
 export async function xoaDon(w, f) {
-  const [x1, x2, x3, x4, x5, x6, x7] = f.xoa;
-  for (const x of [x1, x3, x6, x7]) chac(await goi(w, "POST", `/api/orders/${x.id}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }), [200], `xoá ${x.code}`);
+  const [x1, x2, x3, x4, x5, x6, x7, x8, x9] = f.xoa;
+  for (const x of [x1, x3, x6, x7, x8, x9]) chac(await goi(w, "POST", `/api/orders/${x.id}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }), [200], `xoá ${x.code}`);
   for (const x of [x2, x4, x5]) xoaThang(w, x.id);
 }
 
@@ -608,6 +696,14 @@ export async function xoaDon(w, f) {
 
 const ISO_GIO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 /** Bỏ dấu thời gian ISO CÓ GIỜ (khoá hay giá trị) — GIỮ ngày không giờ (ô «gần nhất» của «Người lập» là ngày). Thân không phải JSON: thay dấu thời gian bằng «<lúc>». */
+/** Thân đã chuẩn hoá, bỏ mọi khoá `nhanDon` (nhãn «Đơn đã xoá» của sổ) — cho phép so SO_GIU_NGUYEN chỉ nói về số. */
+export function boNhanDon(chuan) {
+  try {
+    return JSON.stringify(JSON.parse(chuan, (k, v) => (k === "nhanDon" ? undefined : v)));
+  } catch {
+    return chuan;
+  }
+}
 export function chuanHoa(text) {
   let j;
   try {
@@ -793,7 +889,8 @@ export async function kiemPhan(phan) {
   });
 
   test(`${nhan} số giữ nguyên khi xoá (C2, ADR-0165 Đ2): ${SO_GIU_NGUYEN.filter((k) => routes.includes(k)).join(", ") || "không route nào ở phần này"} — S2 == S1`, () => {
-    const lech = [...s2].filter(([khoa, r]) => SO_GIU_NGUYEN.includes(r.k) && s1.get(khoa).chuan !== r.chuan).map(([khoa]) => khoa);
+    // Bỏ nhãn «Đơn đã xoá» (`nhanDon`, ADR-0165 Đ3 — dòng của sổ giữ nguyên, chỉ THÊM nhãn) trước khi so: phép này chỉ nói về SỐ. Nhãn có mặt đúng chỗ là phép giữ dòng ở trên.
+    const lech = [...s2].filter(([khoa, r]) => SO_GIU_NGUYEN.includes(r.k) && boNhanDon(s1.get(khoa).chuan) !== boNhanDon(r.chuan)).map(([khoa]) => khoa);
     assert.deepEqual(lech, [], "số đổi khi xoá đơn — số này phải tính cả đơn đã xoá");
     // Chống bài rỗng: số phải THỰC SỰ tính đơn sẽ xoá khi đơn còn sống (S1 khác S0′ với ít nhất một ghế / biến thể) — không thì «giữ nguyên» chẳng chứng minh gì.
     const rong = SO_GIU_NGUYEN.filter((k) => routes.includes(k) && ![...s1].some(([khoa, r]) => r.k === k && s0b.has(khoa) && s0b.get(khoa).chuan !== r.chuan));

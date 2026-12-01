@@ -2,6 +2,7 @@
 // định nghĩa tiền cọc) → MỘT `db.batch()` mỗi lệnh (ADR-0094 V1). Lớp CSDL (trigger 0079) kiểm lại mọi luật tiền; lỗi trigger dịch sang câu tiếng Việt.
 // Route (index.ts) hỏi `can()` TRƯỚC rồi mới gọi các hàm ở đây. Không SQL thô (module nghiêm).
 import { auditStatement } from "../audit";
+import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import type { CocDemResponse, CocDoiChieuResponse, CocDonDto, CocListResponse, HoanNgoaiDto, KhoanDuyetDto, ReceiptDto } from "../../shared/contracts";
 import { UUID_RE } from "../../shared/http";
 import { nhanLyDoHuy, nhanNhomHuy, type NhomHuy } from "../../shared/ly-do-huy";
@@ -418,25 +419,28 @@ export async function xacNhanHoanNgoai(db: D1Database, input: { orderId: string;
 async function tongHop(db: D1Database): Promise<CocListResponse> {
   const homNay = vnToday(new Date());
   const [dons, mo, giu, doiChieu] = await Promise.all([cocCancelledOrders(db), approvalsOpen(db), cancelledHolders(db), pendingCompany(db)]);
-  const ten = await partyLabels(db, [...new Set(giu.map((g) => g.party_id))]);
+  const [ten, daXoa] = await Promise.all([
+    partyLabels(db, [...new Set(giu.map((g) => g.party_id))]),
+    donDaXoaTrong(db, [...dons.map((x) => x.order_id), ...mo.map((k) => k.order_id), ...doiChieu.map((x) => x.order_id)]), // ADR-0165 Đ2, tiêu chí 7: Sổ cọc giữ dòng, kèm «Đơn đã xoá»
+  ]);
   const maDon = new Map(dons.map((x) => [x.order_id, x.order_code ?? "—"]));
   const moc7 = new Date(Date.parse(`${homNay}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
   return {
     canChi: mo.map((k) => ({
       duyetId: k.id, orderId: k.order_id, maDon: k.order_code ?? "—", loai: k.kind_code === "TRANSFER" ? "chuyen" : "hoan", conLai: k.con_lai, ngayDuyet: k.approved_date,
-      qua7Ngay: k.approved_date < moc7, donNhan: k.target_order_code,
+      qua7Ngay: k.approved_date < moc7, donNhan: k.target_order_code, ...nhanDonDaXoa(daXoa, k.order_id),
     })),
     donHuyGiuCoc: dons.filter((x) => x.con_giu > 0).map((x) => {
       const coc = { conGiu: x.con_giu } as SoTienCoc;
       return {
         orderId: x.order_id, maDon: x.order_code ?? "—", nhom: x.group_code, nhomNhan: nhanNhomHuy(x.group_code), conGiu: x.con_giu, han: x.refund_deadline, legacy: x.legacy === 1,
-        sapHetHan: nhacCoc({ nhom: x.group_code as NhomHuy, han: x.refund_deadline, homNay, coc, khoanChuaChi: [] }).sapHetHan,
+        sapHetHan: nhacCoc({ nhom: x.group_code as NhomHuy, han: x.refund_deadline, homNay, coc, khoanChuaChi: [] }).sapHetHan, ...nhanDonDaXoa(daXoa, x.order_id),
       };
     }),
-    conNguoiGiu: giu.map((g) => ({ orderId: g.order_id, maDon: maDon.get(g.order_id) ?? "—", nguoi: ten.get(g.party_id)?.label ?? "Một người", soTien: g.balance })),
+    conNguoiGiu: giu.map((g) => ({ orderId: g.order_id, maDon: maDon.get(g.order_id) ?? "—", nguoi: ten.get(g.party_id)?.label ?? "Một người", soTien: g.balance, ...nhanDonDaXoa(daXoa, g.order_id) })),
     doiChieu: doiChieu.map((x) => ({
       receiptId: x.receipt_id, orderId: x.order_id, maDon: x.order_code ?? "—", soTien: x.amount, ngayKhai: x.ngay_khai, qua3Ngay: nhacDoiChieu({ homNay, ngayKhai: x.ngay_khai }),
-      loai: loaiCho(x.collector_role_code), benKia: x.ben_kia,
+      loai: loaiCho(x.collector_role_code), benKia: x.ben_kia, ...nhanDonDaXoa(daXoa, x.order_id),
     })),
   };
 }
@@ -456,9 +460,10 @@ export async function demCoc(db: D1Database): Promise<CocDemResponse> {
 export async function doiChieuCoc(db: D1Database): Promise<CocDoiChieuResponse> {
   const dons = (await cocCancelledOrders(db)).filter((x) => x.legacy === 1 && x.con_giu > 0);
   const out: CocDoiChieuResponse["don"] = [];
+  const daXoa = await donDaXoaTrong(db, dons.map((x) => x.order_id)); // ADR-0165 Đ2: đối chiếu Sổ cọc giữ dòng, kèm «Đơn đã xoá»
   for (const x of dons) {
     const ds = (await outsideOfOrder(db, x.order_id)).map(toHoanNgoaiRow);
-    out.push({ orderId: x.order_id, maDon: x.order_code ?? "—", ngayHuy: x.cancelled_date, daTra: x.da_tra, conGiu: x.con_giu, coDongHieuLuc: hoanNgoaiTrangThai(ds).dangHieuLuc.length > 0 });
+    out.push({ orderId: x.order_id, maDon: x.order_code ?? "—", ngayHuy: x.cancelled_date, daTra: x.da_tra, conGiu: x.con_giu, coDongHieuLuc: hoanNgoaiTrangThai(ds).dangHieuLuc.length > 0, ...nhanDonDaXoa(daXoa, x.order_id) });
   }
   return { don: out };
 }
