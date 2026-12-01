@@ -54,13 +54,14 @@ export async function serviceChoVe(db: D1Database, orderId: string): Promise<Ser
 
 /**
  * ADR-0175 Đ1.5a (cấp bù khi lô vào kho): đơn ĐÃ XÁC NHẬN có dòng dịch vụ mã ?1 ngày đi từ ?2 (hôm nay giờ Việt Nam), sắp theo ngày đi GẦN NHẤT của dòng mã đó rồi theo id.
- * Chỉ khoá đơn; «Có vé» và «còn thiếu» do gốc lắp ráp lọc tiếp (ô của catalog, phân bổ của ve-dien-tu). Trần ?3 dòng.
+ * Chỉ khoá đơn; «Có vé» và «còn thiếu» do gốc lắp ráp lọc tiếp (ô của catalog, phân bổ của ve-dien-tu). Trần ?3 dòng. Bỏ đơn ở Thùng rác (ADR-0238 Đ1, ADR-0164 Đ3 — cấp bù không giữ vé
+ * cho đơn đã xoá; trigger 0196 chặn câu chèn phân bổ).
  */
 const DON_XAC_NHAN_THEO_MA = defineSql(
   "orders",
   "confirmed_orders_by_catalog_code",
   `SELECT s.order_id, min(s.depart_date) AS ngay FROM order_service s JOIN orders o ON o.id = s.order_id
-   WHERE o.status = 'confirmed' AND s.catalog_code = ?1 AND s.depart_date >= ?2 GROUP BY s.order_id ORDER BY ngay, s.order_id LIMIT ?3`,
+   WHERE o.status = 'confirmed' AND s.catalog_code = ?1 AND s.depart_date >= ?2 AND ${DIEU_KIEN_DON_CON_SONG("o")} GROUP BY s.order_id ORDER BY ngay, s.order_id LIMIT ?3`,
 );
 export async function donXacNhanTheoMa(db: D1Database, catalogCode: string, tuNgay: string, gioiHan: number): Promise<string[]> {
   return (await db.prepare(DON_XAC_NHAN_THEO_MA).bind(catalogCode, tuNgay, gioiHan).all<{ order_id: string }>()).results.map((r) => r.order_id);
@@ -68,13 +69,14 @@ export async function donXacNhanTheoMa(db: D1Database, catalogCode: string, tuNg
 
 /**
  * ADR-0175 §2.7 (màn đối chiếu): dịch vụ có mã danh mục của đơn ĐÃ XÁC NHẬN đi đúng ngày ?1 (không đơn nháp, chờ xác nhận, huỷ). Chỉ tên dịch vụ và số khách đã lưu: không tên khách, không SĐT, không tiền.
- * Trần 5.000 dòng (một ngày không tới được; vượt thì bị cắt lặng lẽ: route đối chiếu chưa báo, dựa vào việc một ngày không tới số này).
+ * Trần 5.000 dòng (một ngày không tới được; vượt thì bị cắt lặng lẽ: route đối chiếu chưa báo, dựa vào việc một ngày không tới số này). Bỏ đơn ở Thùng rác (ADR-0164 Đ3 — số khách
+ * theo đơn của màn đối chiếu là số tính từ đơn).
  */
 const DICH_VU_XAC_NHAN_THEO_NGAY = defineSql(
   "orders",
   "confirmed_services_by_day",
   `SELECT s.id, s.order_id, s.catalog_code, s.name AS ten, s.pax_adult, s.pax_child, s.pax_senior, s.pax_infant FROM order_service s JOIN orders o ON o.id = s.order_id
-   WHERE o.status = 'confirmed' AND s.depart_date = ?1 AND s.catalog_code IS NOT NULL ORDER BY s.id LIMIT 5000`,
+   WHERE o.status = 'confirmed' AND s.depart_date = ?1 AND s.catalog_code IS NOT NULL AND ${DIEU_KIEN_DON_CON_SONG("o")} ORDER BY s.id LIMIT 5000`,
 );
 export interface DichVuNgayRow extends ServicePaxRow { catalog_code: string; ten: string }
 export async function dichVuXacNhanTheoNgay(db: D1Database, ngay: string): Promise<DichVuNgayRow[]> {
@@ -648,6 +650,8 @@ export const passengerVoidGuarded = (db: D1Database, rowId: string, orderId: str
 /**
  * Nguồn của `hanhKhachChoChuyen`: chặng CÒN MỞ của đơn ĐÃ XÁC NHẬN theo danh sách id chặng (?1), CHỈ các cột phần hẹp cần (mã đơn, tên dịch vụ, chiều, ngày
  * giờ, nhãn nơi) — không tên/SĐT khách, không tiền, không ghi chú, không người lập (lớp thứ nhất; lớp thứ hai là hàm dựng từng khoá ở index.ts).
+ * Bỏ đơn ở Thùng rác (ADR-0238 Đ1, ADR-0164 Đ3): chuyến đã kết thúc chở khách của đơn đã xoá giữ số khách, tên thay bằng «Đơn đã xoá» — van-chuyen biết qua cờ
+ * `is_trashed` của view `v_ord_order_flag` (`leg_flags`), không qua hàm này.
  */
 const LEG_TRIP_VIEW = defineSql(
   "orders",
@@ -659,7 +663,7 @@ const LEG_TRIP_VIEW = defineSql(
    JOIN order_service s ON s.id = l.order_service_id
    LEFT JOIN v_loc_location_label pl ON pl.id = l.pickup_location_id
    LEFT JOIN v_loc_location_label dl ON dl.id = l.dropoff_location_id
-   WHERE l.id IN (SELECT value FROM json_each(?1)) AND l.closed_at IS NULL AND o.status = 'confirmed'`,
+   WHERE l.id IN (SELECT value FROM json_each(?1)) AND l.closed_at IS NULL AND o.status = 'confirmed' AND ${DIEU_KIEN_DON_CON_SONG("o")}`,
 );
 export interface LegTripRow {
   id: string;
@@ -689,6 +693,8 @@ export async function legTripRows(db: D1Database, legIds: readonly string[]): Pr
  * Nguồn của `lichChungChang` — chặng CÒN MỞ của đơn ĐÃ XÁC NHẬN có NGÀY ĐÓN trong [?1, ?2], CHỈ cột phần hẹp: mã đơn, tên dịch vụ, chiều, ngày giờ, nhãn nơi,
  * id điểm danh mục, cờ đặt gấp. Đọc thêm chữ nơi CHƯA CHE (`pickup_place`, `dropoff_place`) CHỈ để tính khoá so sánh nơi (VK1-B) — hàm dựng bỏ chúng sau khi
  * băm, không trả ra. Không tiền, ghi chú, người lập, liên hệ khách (lớp thứ nhất; lớp thứ hai là hàm dựng từng khoá ở index.ts).
+ * Bỏ đơn ở Thùng rác (ADR-0238 Đ1; Task 6): chặng của đơn đã xoá không vào lịch điều phối, không xếp chuyến được; chặng có suất trên chuyến đã kết thúc rơi sang
+ * `changNgoai` (cờ view) như chặng của đơn huỷ.
  */
 const LEG_LICH_CHUNG = defineSql(
   "orders",
@@ -702,7 +708,7 @@ const LEG_LICH_CHUNG = defineSql(
    JOIN order_service s ON s.id = l.order_service_id
    LEFT JOIN v_loc_location_label pl ON pl.id = l.pickup_location_id
    LEFT JOIN v_loc_location_label dl ON dl.id = l.dropoff_location_id
-   WHERE l.closed_at IS NULL AND o.status = 'confirmed' AND l.pickup_date BETWEEN ?1 AND ?2`,
+   WHERE l.closed_at IS NULL AND o.status = 'confirmed' AND l.pickup_date BETWEEN ?1 AND ?2 AND ${DIEU_KIEN_DON_CON_SONG("o")}`,
 );
 export interface LegLichChungRow {
   id: string;
@@ -743,7 +749,8 @@ const LEG_LICH_CHUNG_NHAP = defineSql(
   "leg_lich_chung_nhap",
   `SELECT l.id, l.order_id, o.order_code, l.pickup_date, l.pickup_time, l.short_notice_reason IS NOT NULL AS dat_gap
    FROM ord_transfer_leg l JOIN orders o ON o.id = l.order_id
-   WHERE l.closed_at IS NULL AND o.status = 'draft' AND EXISTS (SELECT 1 FROM ord_confirm_request q WHERE q.order_id = o.id AND q.decided_at IS NULL) AND l.pickup_date BETWEEN ?1 AND ?2`,
+   WHERE l.closed_at IS NULL AND o.status = 'draft' AND EXISTS (SELECT 1 FROM ord_confirm_request q WHERE q.order_id = o.id AND q.decided_at IS NULL) AND l.pickup_date BETWEEN ?1 AND ?2
+     AND ${DIEU_KIEN_DON_CON_SONG("o")}`,
 );
 export interface LegLichChungNhapRow {
   id: string;
@@ -757,11 +764,11 @@ export async function legLichChungNhapRows(db: D1Database, tuNgay: string, denNg
   return (await db.prepare(LEG_LICH_CHUNG_NHAP).bind(tuNgay, denNgay).all<LegLichChungNhapRow>()).results;
 }
 
-/** Nguồn của `lienHeChoTaiXe` (ADR-0049 D3 — tài xế, TRONG ngày chạy): tên + SĐT người liên hệ chụp trên đơn ĐÃ XÁC NHẬN, theo danh sách id đơn (?1). */
+/** Nguồn của `lienHeChoTaiXe` (ADR-0049 D3 — tài xế, TRONG ngày chạy): tên + SĐT người liên hệ chụp trên đơn ĐÃ XÁC NHẬN, theo danh sách id đơn (?1). Bỏ đơn ở Thùng rác (ADR-0164 Đ3). */
 const ORDER_CONTACT_FOR_DRIVER = defineSql(
   "orders",
   "order_contact_for_driver",
-  `SELECT id, order_code, customer_name, customer_phone FROM orders WHERE id IN (SELECT value FROM json_each(?1)) AND status = 'confirmed'`,
+  `SELECT o.id, o.order_code, o.customer_name, o.customer_phone FROM orders o WHERE o.id IN (SELECT value FROM json_each(?1)) AND o.status = 'confirmed' AND ${DIEU_KIEN_DON_CON_SONG("o")}`,
 );
 export interface OrderContactRow {
   id: string;

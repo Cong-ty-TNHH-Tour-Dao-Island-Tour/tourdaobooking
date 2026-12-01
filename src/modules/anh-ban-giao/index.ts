@@ -12,9 +12,10 @@ import {
   type AnhBanGiaoDanhSachResponse, type AnhBanGiaoTomTatResponse, type AnhBanGiaoChoXoaResponse, type LoaiViec,
 } from "../../shared/anh-ban-giao";
 import {
-  anAnhStatement, anhChoXoa, anhCuaDon, anhTheoId, chenAnhStatement, chenYeuCauStatement, danhDauYeuCauStatement, demAnhGanDay, goTheoPhieuStatements, khoCuaPhieu,
+  anAnhStatement, anhChoXoa, anhCuaDon, anhTheoId, chenAnhStatement, chenYeuCauStatement, danhDauYeuCauStatement, demAnhGanDay, donDaXoaTrong, goTheoPhieuStatements, khoCuaPhieu,
   phieuDangCho, quyetGoStatement, trangThaiDon,
 } from "./repository";
+import { CAU_DA_XOA, CHU_DON_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { datAnh, docAnh, xoaAnhKhoiKho } from "./kho-anh";
 import { maBase64 } from "../../shared/tep-hien-thi";
 
@@ -28,6 +29,13 @@ const DON_CHUA_XAC_NHAN = () => error(409, "order_not_confirmed", "Chỉ gửi �
 const CHUA_CO_CHINH_SACH = () => error(409, "no_photo_policy", "Chưa gửi được ảnh bàn giao: chính sách riêng tư đang hiệu lực chưa ghi thời hạn giữ ảnh. Hãy báo Toàn quyền.");
 const QUA_TRAN_GIO = () => error(429, "rate_limited", "Ảnh chưa được gửi: bạn đã gửi quá 20 ảnh bàn giao trong một giờ. Chờ khoảng một giờ rồi gửi lại.");
 const TRANG_KHAC = () => error(403, "forbidden", "Chỉ mở được ảnh từ trang của Nền tảng.");
+/**
+ * ADR-0238 Đ1 (Task 6): ảnh đi theo đơn — đơn ở Thùng rác ⇒ 410 «Dữ liệu này đã bị xoá» cho người không phải Toàn quyền (ô `data.restore`). Gọi SAU mọi cổng xem của route
+ * (người không xem được giữ đúng mã cũ, không dò được đơn nào đã xoá) và TRƯỚC nhật ký xem, đọc kho.
+ */
+async function chanDonDaXoa(db: D1Database, staff: Parameters<typeof can>[0], orderId: string): Promise<Response | null> {
+  return !can(staff, "data.restore") && (await donDaXoaTrong(db, [orderId])).has(orderId) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+}
 
 /** Cửa sổ trần ảnh / giờ — cùng cách đếm với trigger abg_photo_rate_ins. */
 const dauCuaSo = (now: Date): string => new Date(now.getTime() - 60 * 60 * 1000).toISOString();
@@ -112,6 +120,8 @@ export const anhBanGiaoModule: AppModule = {
       const xemMoi = can(staff, "order.photo.view");
       const xemCuaMinh = can(staff, "order.photo.view", { ownerId: staff.id });
       if (!duocTai && !xemCuaMinh) return KHONG_XEM();
+      const xoa = await chanDonDaXoa(env.DB, staff, orderId);
+      if (xoa) return xoa;
       const ds = await anhCuaDon(env.DB, orderId);
       const thayAn = can(staff, "order.photo.hide");
       const soAnh = ds.filter((r) => r.stored_at !== null && (r.hidden_at === null || thayAn) && (xemMoi || r.created_by === staff.id)).length;
@@ -129,6 +139,8 @@ export const anhBanGiaoModule: AppModule = {
       if ((await trangThaiDon(env.DB, orderId)) === null) return KHONG_CO_DON();
       const kho = env.ANH_BAN_GIAO;
       if (!kho) return KHO_TAT();
+      const xoa = await chanDonDaXoa(env.DB, staff, orderId);
+      if (xoa) return xoa;
       const thayAn = can(staff, "order.photo.hide");
       const ds = (await anhCuaDon(env.DB, orderId)).filter(
         (r) => r.stored_at !== null && (r.hidden_at === null || thayAn) && can(staff, "order.photo.view", { ownerId: r.created_by }),
@@ -164,6 +176,8 @@ export const anhBanGiaoModule: AppModule = {
       const a = await anhTheoId(env.DB, anhId);
       if (!a || a.stored_at === null || a.purged_at !== null || (a.hidden_at !== null && !can(staff, "order.photo.hide"))) return KHONG_CO();
       if (!can(staff, "order.photo.view", { ownerId: a.created_by })) return KHONG_XEM();
+      const xoa = await chanDonDaXoa(env.DB, staff, a.order_id);
+      if (xoa) return xoa;
       await env.DB.batch([auditStatement(env.DB, { orderId: a.order_id, staffId: staff.id, action: "handover_photo_viewed", at: new Date().toISOString(), detail: `ảnh ${ma8(a.id)}` })]);
       const obj = await docAnh(kho, a.view_key);
       if (!obj) {
@@ -253,10 +267,13 @@ export const anhBanGiaoModule: AppModule = {
       if (!can(staff, "order.photo.purge")) return CHI_TOAN_QUYEN();
       const now = Date.now();
       const { ds, conNua } = await anhChoXoa(env.DB, new Date(now - CHUA_TAI_DUOC_SAU_MS).toISOString(), new Date(now).toISOString());
+      // ADR-0238 Đ1: ảnh của đơn ở Thùng rác vẫn phải dọn (hàng chờ giữ dòng, chỉ Toàn quyền mở) — kèm «Đơn đã xoá».
+      const daXoa = await donDaXoaTrong(env.DB, ds.map((r) => r.order_id));
       return json({
         anh: ds.map((r) => ({
           id: r.id, orderId: r.order_id, luc: r.created_at, hanGiu: r.retain_until,
           trangThai: r.purged_at !== null ? ("CHO_XOA_KHO" as const) : r.stored_at === null ? ("TAI_DO_DANG" as const) : ("QUA_HAN" as const),
+          ...(daXoa.has(r.order_id) ? { nhanDon: CHU_DON_DA_XOA } : {}),
         })),
         conNua,
       } satisfies AnhBanGiaoChoXoaResponse);

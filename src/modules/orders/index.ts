@@ -576,7 +576,7 @@ export async function donChoQuet(db: D1Database, orderId: string, serviceId: str
 }
 
 /**
- * API công khai cho GỐC LẮP RÁP (ADR-0175 §2.7, màn đối chiếu): dịch vụ của đơn ĐÃ XÁC NHẬN đi ngày `ngay` (dạng YYYY-MM-DD) với số khách hiệu lực KHÔNG gồm em bé (một nguồn với
+ * API công khai cho GỐC LẮP RÁP (ADR-0175 §2.7, màn đối chiếu): dịch vụ của đơn ĐÃ XÁC NHẬN (không ở Thùng rác) đi ngày `ngay` (dạng YYYY-MM-DD) với số khách hiệu lực KHÔNG gồm em bé (một nguồn với
  * `dichVuChoVe`). Không tên khách, không SĐT, không tiền. KHÔNG tự kiểm quyền: chỉ gọi từ hàm tiêm `dichVuChoDoiChieu`, trong thân route đã qua `can(ve.doi-chieu.view)`.
  */
 export async function dichVuChoDoiChieu(db: D1Database, ngay: string): Promise<{ serviceId: string; catalogCode: string; tenDichVu: string; soKhach: number }[]> {
@@ -590,7 +590,7 @@ export async function dichVuChoDoiChieu(db: D1Database, ngay: string): Promise<{
 
 /**
  * API công khai cho GỐC LẮP RÁP (ADR-0175 Đ1.5a, cấp bù khi lô vào kho): id các đơn ĐÃ XÁC NHẬN có dòng dịch vụ mã `catalogCode`, ngày đi ≥ `tuNgay` (hôm nay giờ Việt Nam),
- * ngày đi gần trước. Chỉ khoá đơn — «Có vé» và «còn thiếu» gốc lắp ráp lọc tiếp. KHÔNG tự kiểm quyền: chỉ gọi từ hàm tiêm, trong thân route đã qua cửa quyền của lô.
+ * ngày đi gần trước, không ở Thùng rác (ADR-0238 Đ1). Chỉ khoá đơn — «Có vé» và «còn thiếu» gốc lắp ráp lọc tiếp. KHÔNG tự kiểm quyền: chỉ gọi từ hàm tiêm, trong thân route đã qua cửa quyền của lô.
  */
 export const donXacNhanTheoMa = (db: D1Database, catalogCode: string, tuNgay: string, gioiHan: number): Promise<string[]> => docDonXacNhanTheoMa(db, catalogCode, tuNgay, gioiHan);
 
@@ -635,7 +635,7 @@ export interface ChangChoChuyen {
 }
 
 /**
- * API công khai — hàm đọc HẸP cho Vận chuyển (ADR-0047 A3): chặng CÒN MỞ của đơn ĐÃ XÁC NHẬN theo danh sách id chặng, mỗi phần tử dựng MỚI TỪNG KHOÁ (danh
+ * API công khai — hàm đọc HẸP cho Vận chuyển (ADR-0047 A3): chặng CÒN MỞ của đơn ĐÃ XÁC NHẬN, KHÔNG ở Thùng rác (ADR-0238 Đ1) theo danh sách id chặng, mỗi phần tử dựng MỚI TỪNG KHOÁ (danh
  * sách trường được phép — khuôn `pool.ts`, Hiến chương 4.4): không tiền, ghi chú, người lập, SĐT, email. Chữ tự do (nơi, tên dịch vụ) che dãy số. Liên hệ
  * cho tài xế: chờ lượt 2 (Q3). Chưa module nào gọi hàm này (hôm nay 0 nơi gọi).
  * KHÔNG tự kiểm quyền — nơi gọi phải đứng sau `can()` (bài quét nơi gọi ở src/orders-cong-bo.test.ts).
@@ -723,7 +723,7 @@ export interface ChangNhapLichChung {
 }
 
 /**
- * API công khai — hàm đọc HẸP cho LỊCH CHUNG điều phối (ADR-0049 D1, lát 1.4; kế hoạch A11): chặng CÒN MỞ của đơn ĐÃ XÁC NHẬN có ngày đón trong
+ * API công khai — hàm đọc HẸP cho LỊCH CHUNG điều phối (ADR-0049 D1, lát 1.4; kế hoạch A11): chặng CÒN MỞ của đơn ĐÃ XÁC NHẬN (không ở Thùng rác — ADR-0238 Đ1) có ngày đón trong
  * [tuNgay, denNgay] + chặng của đơn NHÁP (chỉ để đếm / duyệt đặt gấp). Dựng MỚI TỪNG KHOÁ (khuôn `pool.ts`): không tiền, ghi chú, người lập, liên hệ khách,
  * họ tên. Số người qua CÙNG `effectivePax` với `soKhachHieuLuc` (một nguồn). Hàm async vì băm khoá nơi (Web Crypto).
  * KHÔNG tự kiểm quyền — nơi gọi phải đứng sau `can()` (bài quét nơi gọi ở src/orders-cong-bo.test.ts).
@@ -779,7 +779,7 @@ export interface LienHeTaiXe {
   sdtLienHe: string;
 }
 /**
- * API công khai — tên + SĐT người liên hệ của các đơn ĐÃ XÁC NHẬN được hỏi (ADR-0049 D3: tài xế chỉ thấy TRONG ngày chạy — route van-chuyen kiểm
+ * API công khai — tên + SĐT người liên hệ của các đơn ĐÃ XÁC NHẬN (không ở Thùng rác) được hỏi (ADR-0049 D3: tài xế chỉ thấy TRONG ngày chạy — route van-chuyen kiểm
  * `trongNgayChay` trước khi gọi). Rỗng → [] (không truy vấn).
  * KHÔNG tự kiểm quyền — nơi gọi phải đứng sau `can()` (bài quét nơi gọi ở src/orders-cong-bo.test.ts).
  */

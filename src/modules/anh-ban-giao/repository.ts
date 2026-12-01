@@ -4,6 +4,8 @@
 import { defineSql } from "../../shared/sql-registry.ts";
 
 const TRANG_THAI_DON = defineSql("anh-ban-giao", "order_state_of", "SELECT status FROM v_ord_order_state WHERE id = ?1");
+// ADR-0238 Đ1 (Task 6): đơn đang ở Thùng rác — cột `is_trashed` của CÙNG view công bố (0196), không view mới. ?1 mảng JSON mã đơn.
+const DON_DA_XOA_TRONG = defineSql("anh-ban-giao", "orders_trashed_in", "SELECT id FROM v_ord_order_state WHERE is_trashed = 1 AND id IN (SELECT value FROM json_each(?1))");
 
 // Chèn MỘT dòng ảnh (trigger kiểm đơn đã xác nhận, đích thuộc đơn, trần giờ, trần mỗi đơn — chạm thì CẢ lô huỷ).
 // ?1 id, ?2 đơn, ?3 dịch vụ, ?4 lượt đón, ?5 loại việc, ?6 ghi chú, ?7 khoá ảnh nhỏ, ?8 khoá ảnh xem, ?9 cỡ nhỏ, ?10 cỡ xem, ?11 băm, ?12 hạn giữ, ?13 bây giờ, ?14 người tải.
@@ -110,6 +112,11 @@ export const ANH_CHO_XOA_MOT_LUOT = 50;
 
 export async function trangThaiDon(db: D1Database, orderId: string): Promise<string | null> {
   return (await db.prepare(TRANG_THAI_DON).bind(orderId).first<{ status: string }>())?.status ?? null;
+}
+/** Trong `orderIds`, các đơn đang ở Thùng rác (ADR-0238 Đ1). Rỗng ⇒ tập rỗng, không truy vấn. */
+export async function donDaXoaTrong(db: D1Database, orderIds: readonly string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set();
+  return new Set((await db.prepare(DON_DA_XOA_TRONG).bind(JSON.stringify([...new Set(orderIds)])).all<{ id: string }>()).results.map((r) => r.id));
 }
 export const chenAnhStatement = (
   db: D1Database,

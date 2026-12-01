@@ -226,11 +226,12 @@ export async function eventsByTrips(db: D1Database, tripIds: readonly string[]):
 }
 
 /** Cờ của chặng qua VIEW công bố của orders (I38 — lý do giữ cụ thể cho chặng rơi khỏi `lichChungChang`). */
-export interface LegFlagRow { id: string; order_id: string; order_code: string | null; is_open: number; is_confirmed: number; is_cancelled: number }
+/** `is_trashed` (ADR-0238 Đ1, cột thêm ở 0196): 1 = đơn đang ở Thùng rác — chặng rơi khỏi `lichChungChang`, suất trên chuyến đã kết thúc hiện «Đơn đã xoá» thay tên. */
+export interface LegFlagRow { id: string; order_id: string; order_code: string | null; is_open: number; is_confirmed: number; is_cancelled: number; is_trashed: number }
 const LEG_FLAGS = defineSql(
   "van-chuyen",
   "leg_flags",
-  `SELECT k.id, k.order_id, o.order_code, k.is_open, f.is_confirmed, f.is_cancelled
+  `SELECT k.id, k.order_id, o.order_code, k.is_open, f.is_confirmed, f.is_cancelled, f.is_trashed
    FROM v_ord_leg_key k JOIN v_ord_order_flag f ON f.id = k.order_id LEFT JOIN v_ord_order_label o ON o.id = k.order_id
    WHERE k.id IN (SELECT value FROM json_each(?1))`,
 );
@@ -1116,7 +1117,7 @@ export const MOC_GOI_INSERT = defineSql(
 const DON_TON_TAI = defineSql(
   "van-chuyen",
   "don_ton_tai",
-  "SELECT s.status, w.staff_id AS owner_id FROM v_ord_order_state s JOIN v_ord_order_owner w ON w.id = s.id WHERE s.id = ?1",
+  "SELECT s.status, s.is_trashed, w.staff_id AS owner_id FROM v_ord_order_state s JOIN v_ord_order_owner w ON w.id = s.id WHERE s.id = ?1",
 );
 const CHANG_MO_CUA_DON = defineSql("van-chuyen", "chang_mo_cua_don", "SELECT k.id FROM v_ord_leg_key k WHERE k.order_id = ?1 AND k.is_open = 1 ORDER BY k.id");
 export interface XeCuaDonRow {
@@ -1163,9 +1164,10 @@ const CHAN_XOA_KHACH_TREN_CHUYEN = defineSql(
   `SELECT json_extract('{}', '${DAU_CHAN_XOA.khach}') WHERE EXISTS (SELECT 1 ${DK_KHACH_TREN_CHUYEN_CHUA_XONG})`,
 );
 export const cauChanXoaKhachTrenChuyen = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(CHAN_XOA_KHACH_TREN_CHUYEN).bind(orderId);
-export async function donTonTai(db: D1Database, orderId: string): Promise<{ status: "draft" | "confirmed" | "cancelled"; ownerId: string } | null> {
-  const r = await db.prepare(DON_TON_TAI).bind(orderId).first<{ status: "draft" | "confirmed" | "cancelled"; owner_id: string }>();
-  return r ? { status: r.status, ownerId: r.owner_id } : null;
+/** `daXoa` (ADR-0238 Đ1): đơn đang ở Thùng rác (cột `is_trashed` của view công bố `v_ord_order_state`, 0196). */
+export async function donTonTai(db: D1Database, orderId: string): Promise<{ status: "draft" | "confirmed" | "cancelled"; ownerId: string; daXoa: boolean } | null> {
+  const r = await db.prepare(DON_TON_TAI).bind(orderId).first<{ status: "draft" | "confirmed" | "cancelled"; is_trashed: number; owner_id: string }>();
+  return r ? { status: r.status, ownerId: r.owner_id, daXoa: r.is_trashed === 1 } : null;
 }
 export async function changMoCuaDon(db: D1Database, orderId: string): Promise<string[]> {
   return (await db.prepare(CHANG_MO_CUA_DON).bind(orderId).all<{ id: string }>()).results.map((r) => r.id);

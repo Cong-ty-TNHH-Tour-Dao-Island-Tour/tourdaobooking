@@ -2109,6 +2109,11 @@ export interface SuatChuyenDto {
   daTra: MocTienDoDto | null;
   /** ADR-0052 D5.2 (Đợt 5): văn phòng đã báo khách huỷ (suất VẪN chiếm chỗ tới khi tài xế bấm "Khách đã huỷ"). KHÔNG người bấm. null = chưa báo. */
   vanPhongBaoHuy: VanPhongBaoHuyDto | null;
+  /**
+   * «Đơn đã xoá» (ADR-0238 Đ1, ADR-0164 Đ3): suất khách của đơn đang ở Thùng rác trên chuyến đã kết thúc — giữ số khách, chữ này thay họ tên và mã đơn (không `hoTen`,
+   * `namSinh`; `maDon` null) với mọi người xem.
+   */
+  nhanDon?: string;
 }
 /** Báo huỷ của văn phòng trên một suất (Đợt 5 D5.2): giờ báo + nhãn lý do (nhóm BAO_HUY_DIEM) — không người bấm. */
 export interface VanPhongBaoHuyDto { luc: GioVnDto; lyDoNhan: string }
@@ -2485,6 +2490,8 @@ export interface CuocChiTietResponse {
     tenDichVu?: string;
     /** ADR-0232 Đ4: mã đơn + mã lượt đón để gửi Ảnh bàn giao — cùng điều kiện với `tenDichVu` (tài xế công ty, trong ngày chạy, GET chi tiết). */
     anhBanGiao?: { donId: string; changId: string };
+    /** «Đơn đã xoá» (ADR-0238 Đ1, ADR-0164 Đ3 — màn của Tài xế cô lập): suất của đơn đang ở Thùng rác; khi có thì KHÔNG `maDon`, `hoTen`, `namSinh`, `tenDichVu`, `anhBanGiao`. */
+    nhanDon?: string;
   }[];
   lienHe?: { maDon: string; tenLienHe: string; sdtLienHe: string }[];
   dieuKienConThieu: DieuKienConThieuDto[];

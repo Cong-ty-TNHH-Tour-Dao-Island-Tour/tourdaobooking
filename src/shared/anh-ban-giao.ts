@@ -119,4 +119,5 @@ export interface AnhBanGiaoDong {
   id: string; loaiViec: LoaiViec; ghiChu: string | null; dichVuId: string | null; changId: string | null; nguoiTai: string | null; luc: string; daAn: boolean; anhNho: string | null;
 }
 export interface AnhBanGiaoDanhSachResponse { anh: AnhBanGiaoDong[]; coTheAn: boolean; coTheXoa: boolean }
-export interface AnhBanGiaoChoXoaResponse { anh: { id: string; orderId: string; luc: string; hanGiu: string; trangThai: "TAI_DO_DANG" | "CHO_XOA_KHO" | "QUA_HAN" }[]; conNua: boolean }
+/** `nhanDon` («Đơn đã xoá», ADR-0238 Đ1): ảnh của đơn đang ở Thùng rác — hàng chờ dọn kho VẪN giữ dòng (ảnh vẫn phải dọn; trang chỉ Toàn quyền mở). */
+export interface AnhBanGiaoChoXoaResponse { anh: { id: string; orderId: string; luc: string; hanGiu: string; trangThai: "TAI_DO_DANG" | "CHO_XOA_KHO" | "QUA_HAN"; nhanDon?: string }[]; conNua: boolean }

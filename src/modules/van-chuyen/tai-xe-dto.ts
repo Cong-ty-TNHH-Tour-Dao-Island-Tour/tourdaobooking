@@ -101,8 +101,9 @@ export function cuocChiTietDto(v: {
       themKhiChay: d.themKhiChay,
       ...(v.trongNgay && v.chiDuong ? { diaChiChiDuong: v.chiDuong.get(d.id) ?? d.tenNoi } : {}),
     })),
+    // ADR-0238 Đ1, ADR-0164 Đ3 (màn của Tài xế cô lập): suất của đơn ở Thùng rác (`nhanDon`) — không mã đơn với MỌI tài xế, chỉ chữ «Đơn đã xoá»; số suất giữ nguyên.
     suat: v.suat.map((s) => ({
-      id: s.id, loai: s.loai, ...(anMaDon ? {} : { maDon: s.maDon }), diemLen: s.diemLen, diemXuong: s.diemXuong, trangThai: s.trangThai, daDon: s.daDon, daTra: s.daTra, soHieuChuyenBay: s.soHieuChuyenBay,
+      id: s.id, loai: s.loai, ...(anMaDon || s.nhanDon !== undefined ? {} : { maDon: s.maDon }), ...(s.nhanDon !== undefined ? { nhanDon: s.nhanDon } : {}), diemLen: s.diemLen, diemXuong: s.diemXuong, trangThai: s.trangThai, daDon: s.daDon, daTra: s.daTra, soHieuChuyenBay: s.soHieuChuyenBay,
       vanPhongBaoHuy: s.vanPhongBaoHuy === null ? null : { luc: s.vanPhongBaoHuy.luc, lyDoNhan: s.vanPhongBaoHuy.lyDoNhan }, // giờ + lý do, không người bấm
       ...(v.trongNgay && s.hoTen !== undefined && s.namSinh !== undefined ? { hoTen: s.hoTen, namSinh: s.namSinh } : {}),
       ...(s.tenNguoiDiKem !== undefined ? { tenNguoiDiKem: s.tenNguoiDiKem } : {}), // tên HDV đi kèm — mọi lúc, chỉ tên (lời chủ 2026-10-01; T-5)

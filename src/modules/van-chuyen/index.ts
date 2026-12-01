@@ -11,6 +11,7 @@ import { MA_LOAI_GIAY_TO_RE, TRANG_THAI_XE, kiemLoaiGiayToMoi, kiemSuaLoaiGiayTo
 import { UUID_RE, error, json, kemLocation, readJson } from "../../shared/http";
 import { PARTY_ID_RE } from "../../shared/party-id";
 import { can } from "../../shared/permissions";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { route, type AppModule } from "../../shared/router";
 import { addDays, vnToday } from "../../shared/vn-date";
 import {
@@ -2403,6 +2404,8 @@ export const vanChuyenModule: AppModule = {
       const don = await donTonTai(env.DB, orderId);
       // ADR-0135 Đ1: nháp của người khác → 404 như đơn không tồn tại (nguồn đọc là view, không xét trạng thái nên phải hỏi luật thuần ở đây).
       if (!don || ketQuaXemDon({ coQuyenXem: true, status: don.status, laNguoiLap: don.ownerId === staff.id, dangCho: false, xetDuyetDuoc: false, chiXemDonDuocGiao: false }) !== "ok") return error(404, "not_found", "Không tìm thấy đơn.");
+      // ADR-0238 Đ1: đơn ở Thùng rác ⇒ 410 «Dữ liệu này đã bị xoá» SAU mọi cổng xem (ghế không xem được giữ mã cũ); Toàn quyền (data.restore) mở thẳng được.
+      if (don.daXoa && !can(staff, "data.restore")) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
       const [legIds, rows] = await Promise.all([changMoCuaDon(env.DB, orderId), xeCuaDon(env.DB, orderId)]);
       return json(xeCuaDonDto(legIds, rows) satisfies XeCuaDonResponse);
     }),

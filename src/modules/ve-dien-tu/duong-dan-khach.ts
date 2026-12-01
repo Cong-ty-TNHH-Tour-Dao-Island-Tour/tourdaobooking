@@ -1,6 +1,7 @@
 // Luật thuần của đường dẫn riêng cho khách (ADR-0153 Đ2): token ngẫu nhiên, băm, hạn, so hằng thời gian, và trang HTML công khai. Không I/O.
 // Trang khách chỉ có: ảnh vé, nhãn nhóm khách, khoảng ngày dùng. KHÔNG tên khách, mã đơn, giá, dịch vụ khác, mã vé.
 import { bamSha256 } from "../../shared/tep-dinh-kem.ts";
+import { CAU_DA_XOA } from "../../shared/thung-rac.ts";
 import { NGAY_HAN_DUONG_DAN_SAU_NGAY_DUNG } from "../../shared/ve-nhap-lo.ts";
 import { NHAN_NHOM } from "./cap-ve.ts";
 import type { Nhom } from "./rules.ts";
@@ -43,4 +44,14 @@ export function trangVeKhach(token: string, ve: readonly VeTrang[], conCho = 0):
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Vé của bạn</title>`
     + `<style>body{margin:0;padding:16px;font:16px/1.5 system-ui,sans-serif;background:#fff;color:#111}h1{font-size:20px;margin:0 0 12px}figure{margin:0 0 20px}img{display:block;max-width:100%;height:auto;border:1px solid #ddd;border-radius:8px}figcaption{margin-top:6px;color:#444}</style></head>`
     + `<body><h1>Vé của bạn</h1>${the}${cho}</body></html>`;
+}
+
+/**
+ * Trang 410 của đường dẫn khách khi ĐƠN đang ở Thùng rác (ADR-0238 Đ1, ADR-0164 Đ2 «đường dẫn vé đã gửi không còn hiệu lực»; kế hoạch Trọng tâm soát 3): MỘT câu chủ đã chốt,
+ * đọc được trên điện thoại — KHÔNG tên khách, tên dịch vụ, mã đơn, ngày, số vé (không gì của đơn). Cùng khuôn chữ với `trangVeKhach`.
+ */
+export function trangDaXoaKhach(): string {
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${CAU_DA_XOA}</title>`
+    + `<style>body{margin:0;padding:16px;font:16px/1.5 system-ui,sans-serif;background:#fff;color:#111}h1{font-size:20px;margin:0 0 12px}</style></head>`
+    + `<body><h1>${CAU_DA_XOA}</h1></body></html>`;
 }

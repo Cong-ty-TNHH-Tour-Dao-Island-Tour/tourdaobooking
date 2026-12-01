@@ -20,7 +20,8 @@ import { chuanHoaSoSeri } from "../../shared/so-seri-ve.ts";
 import { chuaMaHoacSdt } from "../../shared/text-guards.ts"; // ADR-0238 (Task 3): hàm thuần dùng chung với lý do Xoá / Khôi phục — nguyên văn, không đổi hành vi
 import { docThamSoLo, khopDieuKien } from "../../shared/loc-dich-vu-kho.ts";
 import { sinhMa } from "../../shared/ma-dinh-danh.ts";
-import { DANG_TOKEN, bamToken, hanDuongDan, soSanhHangThoiGian, taoToken, trangVeKhach } from "./duong-dan-khach.ts";
+import { DANG_TOKEN, bamToken, hanDuongDan, soSanhHangThoiGian, taoToken, trangDaXoaKhach, trangVeKhach } from "./duong-dan-khach.ts";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac.ts";
 import { NHAN_NHOM, NHAN_NHOM_LO, soanCapVe, soanTraVe, veDangGiu, type GhiNhatKy, type NhatKyVe } from "./cap-ve.ts";
 import { NGAY_LUU_ANH_LO_HUY, TOI_DA_BYTE_ANH, TOI_DA_DON_XET_CAP_BU, TOI_DA_VE_MOI_DOT, TRAN_LO_MAC_DINH, TRAN_LO_LON_NHAT, tranLoHopLe } from "../../shared/ve-nhap-lo";
 import { datVeVaoKho, donHangChoXoa, type VeChuanBi } from "./kho-tep.ts";
@@ -28,6 +29,7 @@ import { che4SoCuoi, kiemLo, kiemVeMoi } from "./nhap-lo.ts";
 import { bamDaCo, cauBoLo, cauChenLink, cauDemMoLink, cauDoiTranLo, cauRutVeCuaLo, cauThuHoiLink, docCaiDatVe, docHanCuoiCuaDon, docLinkCuaDon, docLinkTheoBam, docLinkTheoId, docVeCuaLink, dsKhoaLoTatCa, dsLoBoDuoc, dsLoTatCa, dsLoTheoId, type LoBoDuoc, dsLoDaHuy, bamDaMo, cauMoAnhVe, docVeLoHuy, maVeDaMo, type LinkKhach, cauChenGiao, cauChenLo, cauChenVe, cauDanhDauLo, conTrongCuaLo, demGiuCuaDon, docChuDon, docTrangThaiDon, docPhanBoDeXem, docPhanBoMoCuaDon, docPhanBoMoKemLo, phanBoConGiu, cauKichHoatLo, cauSuaMaTour, demVeCuaLo, docLo, maVeDaCo, thongKeKho, cauBoLuotQuet, cauChenLuotQuet, coLuotQuet, demLuotDaTinh, docLuotDaTinh, docLuotQuet, docVeQuet } from "./repository.ts";
 
 export { demVeTheoTrangThai } from "./repository.ts";
+import { donCuaPhanBo, donDaXoa } from "./repository.ts";
 import { DAU_LOI_HUY_VE, cauBoLoDaCap, cauChanHuyVe, cauChenSoSeri, cauHuyVe, cauRutVeHangNgoaiSauHuy, cauRutVeHangNgoaiSauHuyLo, tongVeTrongLo, cauHuyVeCuaLo, cauThuHoiPhanBoCuaLo, cauThuHoiPhanBoCuaVe, dieuKienLenhHuyLoThang, docVeDeHuy, docVeQuetTheoSeri, donBiTraSuatCuaLo, loTungCap, soSeriConDungDuoc, veTheoSoSeri, veTrongLo, xemTruocHuyLo, type VeTrongLoRow } from "./repository.ts";
 import { daDungTheoDichVuLo, luotDaTinhTheoNgay, nguoiQuetTheoNgay, soVeTourDao, veDaMoCuaDon as docVeDaMoCuaDon, veHangNgoaiDaMoCuaDon as docVeHangNgoaiDaMoCuaDon, soVeDaDungTheoDichVu as docSoVeDaDung, cauChanVeDaDung, cauChanDuoiSoDaDung } from "./repository.ts";
 export { cauChanVeDaDung, cauChanDuoiSoDaDung };
@@ -134,6 +136,13 @@ const loaiTuMime = (mime: string): LoaiTep => (LOAI_ANH.find((l) => LOAI_NOI_DUN
 const DAU_KHACH = { "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin", "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow" } as const;
 /** MỘT thân, MỘT bộ đầu cho mọi lý do không thấy (sai token, hết hạn, thu hồi, vé ngoài khoảng) — không phân biệt được từ ngoài. */
 const khongThayDuongDan = (): Response => new Response("Không tìm thấy.", { status: 404, headers: { ...DAU_KHACH, "content-type": "text/plain; charset=utf-8" } });
+/** CSP của trang khách (không script, chỉ ảnh cùng nguồn) — một nơi cho trang vé và trang 410. */
+const CSP_KHACH = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/**
+ * ADR-0238 Đ1, ADR-0164 Đ2 (Trọng tâm soát 3): đường dẫn ĐÚNG của đơn đang ở Thùng rác ⇒ 410 + trang một câu «Dữ liệu này đã bị xoá» (không tên khách, dịch vụ, mã đơn). Đứng SAU
+ * kiểm token (sai / hết hạn / thu hồi vẫn CÙNG 404 — không dò được) và TRƯỚC mọi câu ghi (đếm lượt mở, dấu lộ) và mọi lần đọc kho.
+ */
+const daXoaDuongDan = (): Response => new Response(trangDaXoaKhach(), { status: HTTP_DA_XOA, headers: { ...DAU_KHACH, "content-type": "text/html; charset=utf-8", "content-security-policy": CSP_KHACH } });
 /** Giới hạn tốc độ chống dò token: mỗi lần gọi đặt chỗ theo địa chỉ và theo tổng; thành công thì TRẢ chỗ (chỉ lần sai tính). Vượt ⇒ 429 (không phân biệt token đúng / sai). */
 const HAN_MUC_IP = 20;
 const HAN_MUC_TONG = 400;
@@ -195,6 +204,18 @@ const CHUA_MO_VE = (d: DonVe, staff: Parameters<typeof nguoiLapCamTien>[0], chu:
     ? error(403, "tra_sau_qua_han", cauKhoaVe({ traSauQuaHan: true, nguoiXemLaDoiTac: holdsPartner(staff), choDoiTacNop: false, nguoiLapCamTien: false }))
     : CHUA_THU_DU(d.tien, holdsPartner(staff), nguoiLapCamTien(staff, chu, d));
 const mocLoHuy = (): string => new Date(Date.now() - NGAY_LUU_ANH_LO_HUY * 864e5).toISOString();
+/**
+ * ADR-0238 Đ1 (Task 6): ảnh vé KHÔNG còn phân bổ đang giữ. Phân bổ của đơn đang ở Thùng rác (lệnh Xoá đòi mọi vé đã trả — ADR-0164 Đ2) ⇒ 410 cho người từng xem được (cùng cổng
+ * chủ đơn → `ve.cap.send` như đường thường: ai bị chặn ở cổng đó vẫn nhận ĐÚNG mã cũ, không dò được); Toàn quyền và mọi trường hợp khác ⇒ 404 như cũ (vé đã trả, không còn ảnh).
+ */
+async function anhVeDonDaXoa(db: D1Database, staff: Parameters<typeof can>[0], allocationId: string, isAssigned: (orderId: string) => Promise<boolean>): Promise<Response> {
+  const orderId = await donCuaPhanBo(db, allocationId);
+  if (orderId === null || !(await donDaXoa(db, orderId))) return VE_KHONG_THAY();
+  const [chu, assigned] = await Promise.all([docChuDon(db, orderId), isAssigned(orderId)]);
+  if (chu === null) return VE_KHONG_THAY();
+  if (!can(staff, "ve.cap.send", { ownerId: chu, assigned })) return KHONG_QUYEN_GUI();
+  return can(staff, "data.restore") ? VE_KHONG_THAY() : error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+}
 const VE_DA_NHAP_LAI = () => error(409, "ve_da_nhap_lai", "Vé này đã được nhập lại vào kho nên không mở được ảnh cũ.");
 const KHO_CHUA_BAT = () => error(503, "storage_unavailable", "Kho vé điện tử chưa được bật. Vui lòng báo người phụ trách hệ thống.");
 
@@ -753,6 +774,8 @@ export const veDienTuModule: AppModule = {
       if (chu === null || !can(staff, "order.view", { ownerId: chu, assigned })) return DON_KHONG_THAY();
       // ADR-0170 Đ1 mục 4: cổng `orders` cho cả FIELD, INTERN đi qua và `order.view` của họ ≠ none — chỉ văn phòng hoặc người có ô gửi vé trên đơn này được xem tiếp.
       if (!isOffice(staff) && !can(staff, "ve.cap.send", { ownerId: chu, assigned })) return KHONG_QUYEN_GUI();
+      // ADR-0238 Đ1: đơn ở Thùng rác ⇒ 410 SAU mọi cổng xem (người không xem được giữ mã cũ); Toàn quyền (data.restore) mở thẳng được.
+      if (!can(staff, "data.restore") && (await donDaXoa(env.DB, orderId))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
       const [dv, trangThai] = await Promise.all([dichVuChoVe(orderId), docTrangThaiDon(env.DB, orderId)]);
       const homNay = vnToday(new Date());
       const dichVu = [];
@@ -791,7 +814,7 @@ export const veDienTuModule: AppModule = {
       const id = params.allocationId!;
       if (!MA_PHAN_BO.test(id)) return VE_KHONG_THAY();
       const pb = await docPhanBoDeXem(env.DB, id);
-      if (!pb) return VE_KHONG_THAY();
+      if (!pb) return await anhVeDonDaXoa(env.DB, staff, id, isAssigned);
       const [chu, assigned] = await Promise.all([docChuDon(env.DB, pb.order_id), isAssigned(pb.order_id)]);
       if (chu === null) return VE_KHONG_THAY();
       if (!can(staff, "ve.cap.send", { ownerId: chu, assigned })) return KHONG_QUYEN_GUI();
@@ -976,6 +999,8 @@ export const veDienTuModule: AppModule = {
         const kq = ketQuaQuet(null, { homNay, quyenTinh, xacNhan });
         return json({ mau: kq.mau, ma: kq.ma, ghi: null, cau: CAU_QUET[kq.ma], ...rong });
       }
+      // ADR-0238 Đ1 (Task 6): vé mà phân bổ mới nhất thuộc đơn đang ở Thùng rác ⇒ 410, KHÔNG mã đơn, KHÔNG ghi lượt quét (trước `donChoQuet` — không đọc gì của đơn).
+      if (row.order_id !== null && (await donDaXoa(env.DB, row.order_id))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
       let dich: Awaited<ReturnType<typeof donChoQuet>> = null;
       let don: DonVe | null = null;
       if (row.order_id !== null && row.order_service_id !== null) {
@@ -1050,6 +1075,10 @@ export const veDienTuModule: AppModule = {
     route("GET", "/ve/:token", "public", async ({ env, request, params, tienDonVe, dienDoiTacCuaDon }) => {
       const kq = await mocDuongDanKhach(env, request, params.token!);
       if (kq.loi) return kq.loi;
+      if (await donDaXoa(env.DB, kq.link.order_id)) {
+        await kq.tra(); // token ĐÚNG: trả chỗ của bộ đếm chống dò như lần mở thành công
+        return daXoaDuongDan();
+      }
       const ve = await docVeCuaLink(env.DB, kq.link.order_id);
       if (ve.length === 0) return khongThayDuongDan();
       // Vé đã có dấu lộ luôn hiện (như cũ); vé chưa có dấu xét TỪNG VÉ theo nguồn (ADR-0175 Đ2.5) — chỉ đọc dữ kiện đơn khi có vé chưa lộ.
@@ -1059,7 +1088,7 @@ export const veDienTuModule: AppModule = {
       await env.DB.batch([cauDemMoLink(env.DB, kq.link.id, at), ...hien.map((x) => cauDanhDauLo(env.DB, x.v.id, at, null))]);
       await kq.tra();
       const html = trangVeKhach(params.token!, hien.map((x) => ({ slot: x.slot, nhom: x.v.pax_group as "ADULT" | "CHILD" | "SENIOR", tuNgay: x.v.valid_from, denNgay: x.v.valid_to })), ve.length - hien.length);
-      return new Response(html, { status: 200, headers: { ...DAU_KHACH, "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+      return new Response(html, { status: 200, headers: { ...DAU_KHACH, "content-type": "text/html; charset=utf-8", "content-security-policy": CSP_KHACH } });
     }),
 
     route("GET", "/api/ve-khach/:token/anh/:slot", "public", async ({ env, request, params, tienDonVe, dienDoiTacCuaDon }) => {
@@ -1067,6 +1096,10 @@ export const veDienTuModule: AppModule = {
       if (!kho) return khongThayDuongDan();
       const kq = await mocDuongDanKhach(env, request, params.token!);
       if (kq.loi) return kq.loi;
+      if (await donDaXoa(env.DB, kq.link.order_id)) {
+        await kq.tra();
+        return daXoaDuongDan(); // ADR-0238 Đ1: TRƯỚC dấu lộ và kho
+      }
       const slot = /^[1-9][0-9]{0,2}$/.test(params.slot!) ? Number(params.slot) : 0;
       const ve = await docVeCuaLink(env.DB, kq.link.order_id);
       const v = slot >= 1 ? ve[slot - 1] : undefined;

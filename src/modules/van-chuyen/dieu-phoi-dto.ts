@@ -14,6 +14,7 @@ import { NHAN_TRANG_THAI_CHANG, type TrangThaiChangRa } from "../../shared/dieu-
 import { nhanAiXuLy, lyDoTheoMoc, type LyDoGiu } from "../../shared/ly-do-giu";
 import { chuyenDuoiMoc, gioXetMocXep } from "../../shared/moc-toi-thieu";
 import { maskLongDigits } from "../../shared/text-guards";
+import { CHU_DON_DA_XOA } from "../../shared/thung-rac";
 import { chuoiDichChiDuong } from "../../shared/chi-duong";
 import { msToVnLocal, vnLocalToMs } from "../../shared/vn-date";
 import type { AllocRow, BanChupRow, EventRow, StopRow, TripRow, XeCuaDonRow, XeDieuPhoiRow } from "./chuyen-repo";
@@ -163,15 +164,21 @@ export function diemChuyenDto(
   };
 }
 
-/** Suất ĐANG MỞ của chi tiết chuyến (văn phòng): họ tên + năm sinh qua `hanhKhachChoChuyen` (route đọc sau `can(trip.view)` — R-P1). */
+/**
+ * Suất ĐANG MỞ của chi tiết chuyến (văn phòng): họ tên + năm sinh qua `hanhKhachChoChuyen` (route đọc sau `can(trip.view)` — R-P1). Đơn ở Thùng rác (cờ `daXoa` của
+ * `changNgoai`, ADR-0238 Đ1, ADR-0164 Đ3): suất vẫn đếm, `nhanDon` «Đơn đã xoá» thay họ tên VÀ mã đơn (`maDon` null) với mọi người xem — ADR-0238 Đ1 chỉ cho nội bộ thấy
+ * mã đơn ở Sổ công nợ; chuyến đã kết thúc chỉ «giữ số khách và chi phí, hiện "Đơn đã xoá" thay tên».
+ */
 export function suatChuyenDto(
   a: AllocRow,
-  v: { changLich: ReadonlyMap<string, ChangLichChung>; changNgoai: readonly { legId: string; orderCode: string }[]; ten: ReadonlyMap<string, { fullName: string; birthYear: number }>;
+  v: { changLich: ReadonlyMap<string, ChangLichChung>; changNgoai: readonly { legId: string; orderCode: string; daXoa?: boolean }[]; ten: ReadonlyMap<string, { fullName: string; birthYear: number }>;
     events: readonly EventRow[]; nhan: ReadonlyMap<string, string> | null; tenDiKem?: ReadonlyMap<string, string>; lyDoNhan: ReadonlyMap<string, string> },
 ): SuatChuyenDto {
   const ch = a.leg_id ? v.changLich.get(a.leg_id) : undefined;
-  const maDon = ch?.orderCode ?? (a.leg_id ? v.changNgoai.find((x) => x.legId === a.leg_id)?.orderCode ?? null : null);
-  const nguoi = a.passenger_key ? v.ten.get(a.passenger_key) : undefined;
+  const ngoai = !ch && a.leg_id ? v.changNgoai.find((x) => x.legId === a.leg_id) : undefined;
+  const daXoa = ngoai?.daXoa === true;
+  const maDon = daXoa ? null : (ch?.orderCode ?? ngoai?.orderCode ?? null);
+  const nguoi = a.passenger_key && !daXoa ? v.ten.get(a.passenger_key) : undefined;
   return {
     id: a.id, loai: a.kind, maDon, legId: a.leg_id, chieu: ch?.direction ?? null, diemLen: a.board_stop_id, diemXuong: a.alight_stop_id, trangThai: a.status,
     soHieuChuyenBay: ch?.soHieuChuyenBay ?? null,
@@ -185,6 +192,7 @@ export function suatChuyenDto(
     vanPhongBaoHuy: a.office_cancel_at !== null && a.office_cancel_reason_code !== null
       ? { luc: gioVn(Date.parse(a.office_cancel_at)), lyDoNhan: v.lyDoNhan.get(a.office_cancel_reason_code) ?? "Khách huỷ" }
       : null,
+    ...(daXoa ? { nhanDon: CHU_DON_DA_XOA } : {}),
   };
 }
 

@@ -491,6 +491,12 @@ const VE_HANG_NGOAI_DA_MO = defineSql(
 /** ADR-0175 Đ2.6: như `veDaMoCuaDon` nhưng CHỈ vé hãng ngoài (lô `HANG_NGOAI`) — cho cổng huỷ đơn Trả sau còn nợ của văn phòng. Kể cả phân bổ đã trả. */
 export const veHangNgoaiDaMoCuaDon = async (db: D1Database, orderId: string): Promise<boolean> => (await db.prepare(VE_HANG_NGOAI_DA_MO).bind(orderId).first()) !== null;
 export const docTrangThaiDon = async (db: D1Database, orderId: string): Promise<string | null> => (await db.prepare(TRANG_THAI_DON).bind(orderId).first<{ status: string }>())?.status ?? null;
+// ADR-0238 Đ1 (Task 6): đơn đang ở Thùng rác — cột `is_trashed` của CÙNG view công bố `v_ord_order_state` (0196), không view mới.
+const DON_DA_XOA = defineSql("ve-dien-tu", "don_da_xoa", "SELECT 1 AS co FROM v_ord_order_state WHERE id = ?1 AND is_trashed = 1");
+export const donDaXoa = async (db: D1Database, orderId: string): Promise<boolean> => (await db.prepare(DON_DA_XOA).bind(orderId).first()) !== null;
+/** Đơn của một phân bổ, KỂ CẢ phân bổ đã trả (lệnh Xoá đòi mọi vé của đơn đã trả — ADR-0164 Đ2): để ảnh vé của đơn đã xoá trả 410 chứ không 404 như phân bổ lạ. */
+const DON_CUA_PHAN_BO = defineSql("ve-dien-tu", "don_cua_phan_bo", "SELECT order_id FROM vdt_allocation WHERE id = ?1");
+export const donCuaPhanBo = async (db: D1Database, allocationId: string): Promise<string | null> => (await db.prepare(DON_CUA_PHAN_BO).bind(allocationId).first<{ order_id: string }>())?.order_id ?? null;
 
 // ---- Quét vé Tour Đảo (ADR-0175 Đ3; migration 0155) ----------------------------------------------------------------------------------------------------------------
 /** Vé theo MÃ (tham số, không vào chuỗi SQL): vé + lô + phân bổ MỚI NHẤT (vé trả về kho rồi cấp lại có nhiều phân bổ). Trả cả vé hãng ngoài: luật thuần gộp «lạ» và «hãng ngoài» thành một câu. */
@@ -557,7 +563,10 @@ const DA_DUNG_THEO_DICH_VU_LO = defineSql(
 export const daDungTheoDichVuLo = async (db: D1Database, serviceIds: readonly string[]): Promise<Map<string, number>> =>
   serviceIds.length === 0 ? new Map() : new Map((await db.prepare(DA_DUNG_THEO_DICH_VU_LO).bind(JSON.stringify(serviceIds)).all<{ service_id: string; n: number }>()).results.map((r) => [r.service_id, r.n]));
 
-/** Số lượt quét của từng người trong MỘT ngày giờ Việt Nam (?1 = YYYY-MM-DD): đã tính, chỉ xem, từ chối (chưa bỏ) và số lượt đã bỏ. Không mã vé, không tên khách. */
+/**
+ * Số lượt quét của từng người trong MỘT ngày giờ Việt Nam (?1 = YYYY-MM-DD): đã tính, chỉ xem, từ chối (chưa bỏ) và số lượt đã bỏ. Không mã vé, không tên khách.
+ * Bỏ lượt quét vé của đơn ở Thùng rác (ADR-0238 Đ1, ADR-0164 Đ3 — số đếm; đọc cột `is_trashed` của view công bố `v_ord_order_state`).
+ */
 const NGUOI_QUET_THEO_NGAY = defineSql(
   "ve-dien-tu",
   "nguoi_quet_theo_ngay",
@@ -566,7 +575,9 @@ const NGUOI_QUET_THEO_NGAY = defineSql(
           coalesce(sum(voided_at IS NULL AND ket_qua = 'CHI_XEM'), 0) AS chi_xem,
           coalesce(sum(voided_at IS NULL AND ket_qua = 'TU_CHOI'), 0) AS tu_choi,
           coalesce(sum(voided_at IS NOT NULL), 0) AS da_bo
-   FROM vdt_scan WHERE date(scanned_at, '+7 hours') = ?1 GROUP BY scanned_by ORDER BY scanned_by LIMIT 500`,
+   FROM vdt_scan WHERE date(scanned_at, '+7 hours') = ?1
+     AND NOT EXISTS (SELECT 1 FROM v_ord_order_state o WHERE o.id = vdt_scan.order_id AND o.is_trashed = 1)
+   GROUP BY scanned_by ORDER BY scanned_by LIMIT 500`,
 );
 export interface NguoiQuetRow { nguoi: string | null; da_tinh: number; chi_xem: number; tu_choi: number; da_bo: number }
 export const nguoiQuetTheoNgay = async (db: D1Database, ngay: string): Promise<NguoiQuetRow[]> => (await db.prepare(NGUOI_QUET_THEO_NGAY).bind(ngay).all<NguoiQuetRow>()).results;
@@ -593,13 +604,18 @@ const SO_VE_TOUR_DAO = defineSql(
 export interface SoVeRow { da_tao: number; trong_kho: number; da_cap_chua_mo: number; da_mo_chua_dung: number; da_dung: number; da_huy: number }
 export const soVeTourDao = async (db: D1Database): Promise<SoVeRow> => (await db.prepare(SO_VE_TOUR_DAO).first<SoVeRow>())!;
 
-/** Lượt quét tính «đã dùng» chưa bỏ của MỘT ngày giờ Việt Nam (?1) — cho Quản trị, Toàn quyền bỏ lượt quét quá 5 phút. Chỉ 4 ký tự cuối mã, tên dịch vụ in trên vé, người quét, giờ. */
+/**
+ * Lượt quét tính «đã dùng» chưa bỏ của MỘT ngày giờ Việt Nam (?1) — cho Quản trị, Toàn quyền bỏ lượt quét quá 5 phút. Chỉ 4 ký tự cuối mã, tên dịch vụ in trên vé, người quét, giờ.
+ * Bỏ lượt của đơn ở Thùng rác (ADR-0238 Đ1) — phòng thủ: vé đã dùng chặn mọi đường trả vé nên đơn có lượt «đã dùng» chưa bỏ không xoá được.
+ */
 const LUOT_DA_TINH_THEO_NGAY = defineSql(
   "ve-dien-tu",
   "luot_da_tinh_theo_ngay",
   `SELECT s.id AS id, s.scanned_at AS scanned_at, s.scanned_by AS scanned_by, b.printed_name AS dich_vu, substr(t.ticket_code, -4) AS so_cuoi
    FROM vdt_scan s JOIN vdt_ticket t ON t.id = s.ticket_id JOIN vdt_batch b ON b.id = t.batch_id
-   WHERE s.ket_qua = 'DA_TINH' AND s.voided_at IS NULL AND date(s.scanned_at, '+7 hours') = ?1 ORDER BY s.scanned_at DESC, s.id LIMIT 200`,
+   WHERE s.ket_qua = 'DA_TINH' AND s.voided_at IS NULL AND date(s.scanned_at, '+7 hours') = ?1
+     AND NOT EXISTS (SELECT 1 FROM v_ord_order_state o WHERE o.id = s.order_id AND o.is_trashed = 1)
+   ORDER BY s.scanned_at DESC, s.id LIMIT 200`,
 );
 export interface LuotDaTinhRow { id: string; scanned_at: string; scanned_by: string | null; dich_vu: string; so_cuoi: string }
 export const luotDaTinhTheoNgay = async (db: D1Database, ngay: string): Promise<LuotDaTinhRow[]> => (await db.prepare(LUOT_DA_TINH_THEO_NGAY).bind(ngay).all<LuotDaTinhRow>()).results;
