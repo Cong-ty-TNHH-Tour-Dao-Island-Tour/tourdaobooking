@@ -14,7 +14,8 @@ import { canHienLaiKhoiKhach } from "../src/shared/an-thong-tin-khach";
 import type { MauChang } from "../src/shared/chang-mac-dinh";
 import { dongDu, dongTuDto, loiDanhSachKhach, passengersNhap, type DongKhach } from "../src/shared/hanh-khach-form";
 import { soKhachDoan } from "../src/shared/hanh-khach";
-import { banHangSuaDuoc, suaChuyenDuoc, suaKhachDuoc } from "../src/shared/order-view";
+import { banHangSuaDuoc, lyDoKhongSuaBieuMau, suaChuyenDuoc, suaKhachDuoc } from "../src/shared/order-view";
+import { TRANG } from "../src/shared/muc-giao-dien";
 import { can as canNv } from "../src/shared/permissions";
 import { NHAN_NUT_XAC_NHAN } from "../src/shared/xac-nhan-hien-thi";
 import { CAU_DAI_BAO_DOI_TAC_THIEU_VAI_TRO, baoDoiTacChuaCoSdt, doiTacThieuVaiTro, gopBenDat, hienNutDienDoiTac, khoiBenDatForm, nhanSdtKhach, nhanTenKhach, noiNapBenDat, traDoiTacTheoSo, type BenDatChon, type KhoiBenDatForm } from "../src/shared/phan-doi-tac-hien-thi";
@@ -1191,9 +1192,9 @@ function khongSuaDuoc(id: string, cau: string): void {
 }
 /** Khuôn «không có quyền» chung thay cho biểu mẫu. Mã khởi động còn chạy tiếp sau chỗ gọi và tra ô của biểu mẫu bằng id, nên biểu mẫu được giữ lại trong trang,
  *  ẩn và khoá (không ai thấy, không bấm được, không gửi được). */
-function khoaToanTrang(o: TuyChonTrangThai): void {
+function khoaToanTrang(o: TuyChonTrangThai, loai: "403" | "da-xoa" = "403"): void {
   formLocked = true;
-  trangThaiToanTrang("403", o);
+  trangThaiToanTrang(loai, o);
   formEl.hidden = true;
   formEl.inert = true;
   document.querySelector("main")?.append(formEl);
@@ -1204,10 +1205,11 @@ async function loadOrder(): Promise<void> {
   renderBanner(errorEl, null);
   renderBanner(saveErrorEl, null);
   try {
-    const { order, canModify, laBanHangPhuTrach, banHangMoi } = await layDon!();
-    // `canModify` do MÁY CHỦ quyết (người lập, người phụ trách đơn — ADR-0009 — hoặc quản trị); câu này chỉ giải thích khi bị từ chối.
-    if (!canModify) return khongSuaDuoc(order.id, "Chỉ người lập đơn, Hướng dẫn viên của đơn hoặc quản trị viên mới được sửa đơn này.");
-    if (order.status !== "draft") return khongSuaDuoc(order.id, "Chỉ sửa được đơn chưa xác nhận.");
+    const { order, canModify, laBanHangPhuTrach, banHangMoi, daXoa } = await layDon!();
+    // `canModify` do MÁY CHỦ quyết (người lập, người phụ trách đơn — ADR-0009 — hoặc quản trị); câu chỉ giải thích khi bị từ chối. ADR-0238: đơn ở Thùng rác (chỉ Toàn quyền
+    // tới đây, `daXoa`) không sửa được dù `canModify` — CSDL từ chối mọi lệnh ghi; câu chỉ về trang đơn để «Khôi phục».
+    const khongSua = lyDoKhongSuaBieuMau({ canModify, status: order.status, daXoa });
+    if (khongSua) return khongSuaDuoc(order.id, khongSua);
     byId("form-title").textContent = `Sửa đơn ${order.orderCode}`;
     setBarTitle(`Sửa đơn ${order.orderCode}`);
     suaSoVe = suaChuyenDuoc(staff, order.staffId, canModify, banHangSuaDuoc(order, laBanHangPhuTrach === true)); // ADR-0142: Bán hàng phụ trách (chưa Đã giao) sửa được như người phụ trách; trước fill: thẻ dựng ô "Số người chiều về" theo cờ này
@@ -1231,6 +1233,8 @@ async function loadOrder(): Promise<void> {
       }
     }
   } catch (err) {
+    // ADR-0238 Đ1: đơn ở Thùng rác — người không phải Toàn quyền chỉ thấy câu đã chốt «Dữ liệu này đã bị xoá», không biểu mẫu (khoá + ẩn như khuôn «không có quyền»).
+    if (err instanceof ApiError && err.status === 410) return khoaToanTrang({ trangCha: { nhan: "Đơn hàng", href: TRANG.donHang.duong } }, "da-xoa");
     lockForm(banner("danger", err instanceof ApiError ? err.message : "Không tải được đơn."));
   }
 }

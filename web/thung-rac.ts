@@ -30,7 +30,7 @@ function dongDon(d: Api.DonTrongThungRacDto): HTMLElement {
   nut.addEventListener("click", () =>
     hopCoLyDo({
       tieuDe: `Khôi phục đơn ${d.maDon}?`,
-      hauQua: ["Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận, vé, mã QR đã gửi khách dùng lại được."],
+      hauQua: ["Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận và mã QR đã gửi khách dùng lại được; vé không tự cấp lại — khách vẫn đi thì mở đơn, bấm «Cấp vé»."],
       nhanLyDo: "Lý do khôi phục (bắt buộc, không ghi số điện thoại)",
       nhanNguyHiem: "Khôi phục",
       nguyHiem: false,
@@ -53,7 +53,7 @@ function dongDon(d: Api.DonTrongThungRacDto): HTMLElement {
     h(
       "span",
       { class: "dong-chu" },
-      h("span", null, h("a", { href: `/order?id=${encodeURIComponent(d.id)}` }, d.maDon), ` · ${d.tenHienThi}`),
+      h("span", null, h("a", { href: `/order?id=${encodeURIComponent(d.id)}` }, d.maDon), d.tenHienThi ? ` · ${d.tenHienThi}` : null),
       h("span", { class: "o-phu" }, `Xoá lúc ${dateTime(d.xoaLuc)}${d.nguoiXoa ? ` bởi ${d.nguoiXoa}` : ""}`),
       h("span", { class: "o-phu" }, `Lý do: ${d.lyDo}`),
     ),

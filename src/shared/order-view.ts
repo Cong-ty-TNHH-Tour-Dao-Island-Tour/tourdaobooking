@@ -119,6 +119,20 @@ export function khongQuyenSuaText(input: { ownerName: string; status: OrderStatu
   return input.suaSoKhach ? `${goc} Số khách thì bạn sửa được bằng nút “Sửa số khách dịch vụ”.` : goc;
 }
 
+/** Câu khi mở biểu mẫu sửa của đơn đang ở Thùng rác (ADR-0238 Đ1 — chỉ Toàn quyền tới được: người khác nhận 410). Chữ chờ chủ chọn (bảng tham chiếu, «cho-chon»). */
+export const CAU_SUA_DON_THUNG_RAC = "Đơn này đang ở Thùng rác nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước.";
+/**
+ * Biểu mẫu sửa đơn (`/order-form?id=`) có cho sửa không: `null` = sửa được; còn lại là câu cho khuôn «không sửa được». Đơn ở Thùng rác xét TRƯỚC — máy chủ vẫn gửi `canModify` thật
+ * cho Toàn quyền nhưng CSDL từ chối mọi lệnh ghi vào đơn đã xoá (ADR-0238; Task 7 vòng sửa 1). `canModify` do máy chủ quyết (người lập, Hướng dẫn viên của đơn — ADR-0009 —
+ * hoặc quản trị); câu chỉ giải thích khi bị từ chối.
+ */
+export function lyDoKhongSuaBieuMau(o: { canModify: boolean; status: OrderStatus; daXoa?: boolean }): string | null {
+  if (o.daXoa === true) return CAU_SUA_DON_THUNG_RAC;
+  if (!o.canModify) return "Chỉ người lập đơn, Hướng dẫn viên của đơn hoặc quản trị viên mới được sửa đơn này.";
+  if (o.status !== "draft") return "Chỉ sửa được đơn chưa xác nhận.";
+  return null;
+}
+
 /**
  * `canModify` là cờ của máy chủ (`can(order.modify, owner)`), không suy ra ở client (D4). `canEditTrip` = `suaChuyenDuoc(...)`: nút "Sửa thông tin chuyến"
  * và "Đổi khách" của đơn đã xác nhận (route PUT …/trip, PUT …/booker hỏi ô `order.trip.edit`, hẹp hơn `order.modify` — Đối tác, Thực tập: none).

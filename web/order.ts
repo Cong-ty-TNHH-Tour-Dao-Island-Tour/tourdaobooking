@@ -1645,7 +1645,8 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
           return xe && dg ? h("div", null, xe, dg) : xe ?? dg;
         }),
         // Sổ đại lý đợt 1 (Task 11): "Phần đối tác" — ẩn cho tới khi máy chủ trả dữ liệu (404 ⇒ ẩn luôn); nội dung do web/phan-doi-tac.ts dựng.
-        coXemPhanDoiTac(staff!, order) && !daXoaDon ? h("section", { class: "khoi pdt", id: "phan-doi-tac", hidden: true }) : null,
+        // ADR-0238 (điều phối 1/12, C8-1): đơn ở Thùng rác vẫn hiện khối này CHỈ ĐỌC (phần tiền giữ nguyên) — `coGhiTay` tắt bên dưới (không «Ghi mức tay», «Chụp bù»).
+        coXemPhanDoiTac(staff!, order) ? h("section", { class: "khoi pdt", id: "phan-doi-tac", hidden: true }) : null,
         // Vé điện tử (ADR-0153, Task 9b): ẩn cho tới khi máy chủ trả dữ liệu (404 / 403 / không có vé nào cần giữ ⇒ ẩn luôn); nội dung do web/ve-don.ts dựng.
         order.status === "confirmed" && can(staff!, "order.view", { ownerId: order.staffId }) && !daXoaDon ? h("section", { class: "khoi", id: "ve-don", hidden: true }) : null,
         // Ảnh bàn giao (ADR-0232): ẩn cho tới khi máy chủ trả tóm tắt (403 / 404 / chưa có ảnh và không được gửi ⇒ ẩn luôn); nội dung do web/anh-ban-giao.ts dựng.
@@ -1689,7 +1690,7 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   const anhBg = document.getElementById("anh-ban-giao");
   if (anhBg) void initAnhBanGiao(anhBg, { orderId: order.id, dichVu: order.services.map((x) => ({ id: x.id, ten: x.name })) });
   const phanDoiTac = document.getElementById("phan-doi-tac");
-  if (phanDoiTac) void initPhanDoiTac(phanDoiTac, { nutCuoi: nutCongNoDoiTac, orderId: order.id, coGhiTay: duocGhiTay(staff!, order), xemNguoiBan: coXemNguoiBan(staff!), giamGiaHieuLuc: order.giamGiaHieuLuc, daChupBu: () => void load().then(() => show(banner("info", "Đã chụp bù mức của ngày xác nhận."))) });
+  if (phanDoiTac) void initPhanDoiTac(phanDoiTac, { nutCuoi: nutCongNoDoiTac, orderId: order.id, coGhiTay: duocGhiTay(staff!, order) && !daXoaDon, xemNguoiBan: coXemNguoiBan(staff!), giamGiaHieuLuc: order.giamGiaHieuLuc, daChupBu: () => void load().then(() => show(banner("info", "Đã chụp bù mức của ngày xác nhận."))) });
 
   const btns: HTMLElement[] = [];
   // Quyền sửa/xác nhận/huỷ do MÁY CHỦ quyết (`canModify`, kể cả người phụ trách — ADR-0009); câu này chỉ giải thích cho người không có quyền.
@@ -1884,7 +1885,7 @@ function daiThungRac(order: Order): HTMLElement {
   nut?.addEventListener("click", () =>
     hopCoLyDo({
       tieuDe: `Khôi phục đơn ${order.orderCode}?`,
-      hauQua: ["Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận, vé, mã QR đã gửi khách dùng lại được."],
+      hauQua: ["Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận và mã QR đã gửi khách dùng lại được; vé không tự cấp lại — khách vẫn đi thì mở đơn, bấm «Cấp vé»."],
       nhanLyDo: "Lý do khôi phục (bắt buộc, không ghi số điện thoại)",
       nhanNguyHiem: "Khôi phục",
       nguyHiem: false,

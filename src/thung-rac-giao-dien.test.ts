@@ -83,4 +83,14 @@ test("web/order.ts: nút «Xoá» hỏi CHÍNH quyenXoaDon; 410 → trạng thá
   const tt = doc("web/trang-thai-he-thong.ts");
   assert.match(tt, /"da-xoa"/);
   assert.match(tt, /CAU_DA_XOA/);
+  // Vòng sửa 1 (điều phối 1/12, C8-1): «Phần đối tác» (phần tiền) vẫn hiện trên đơn ở Thùng rác, CHỈ ĐỌC — không «Ghi mức tay», «Chụp bù».
+  assert.match(src, /coXemPhanDoiTac\(staff!, order\) \? h\("section", \{ class: "khoi pdt", id: "phan-doi-tac"/);
+  assert.match(src, /coGhiTay: duocGhiTay\(staff!, order\) && !daXoaDon/);
+});
+
+test("vòng sửa 1: biểu mẫu sửa đơn — 410 ⇒ cả trang «Dữ liệu này đã bị xoá» (không biểu mẫu); đơn ở Thùng rác (Toàn quyền, `daXoa`) ⇒ khuôn «không sửa được» qua hàm thuần; mở màn sửa tài khoản từ ?id= một lần", () => {
+  const form = doc("web/order-form.ts");
+  assert.match(form, /if \(err instanceof ApiError && err\.status === 410\) return khoaToanTrang\(\{ trangCha: \{ nhan: "Đơn hàng", href: TRANG\.donHang\.duong \} \}, "da-xoa"\);/);
+  assert.match(form, /const khongSua = lyDoKhongSuaBieuMau\(\{ canModify, status: order\.status, daXoa \}\);\s*if \(khongSua\) return khongSuaDuoc\(order\.id, khongSua\);/);
+  assert.match(doc("web/staff.ts"), /url\.searchParams\.delete\("id"\);\s*history\.replaceState\(/, "tải lại trang Quản lý tài khoản không tự mở lại màn sửa");
 });

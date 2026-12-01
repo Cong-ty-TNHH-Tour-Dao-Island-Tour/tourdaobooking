@@ -18,7 +18,8 @@ import { fileURLToPath } from "node:url";
 import { maskSource } from "../scripts/source-mask-lib.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const NHOM_CAM = ["ADMIN", "SUPER_ADMIN", "HR", "SALES", "ACCOUNTING", "INTERN"] as const;
+// DATA_TRASH (ADR-0238 Đ3, Task 7 vòng sửa 1): ẩn / hiện nút «Xoá» phải hỏi `quyenXoaDon` / `can(…, "data.trash")`, không hỏi thẳng mã «Quyền xoá».
+const NHOM_CAM = ["ADMIN", "SUPER_ADMIN", "HR", "SALES", "ACCOUNTING", "INTERN", "DATA_TRASH"] as const;
 
 /** Ngoại lệ có lý do — mỗi dòng một câu hỏi danh tính hoặc luật mà ADR định nghĩa thẳng bằng mã (không phải ô MATRIX). */
 const CHO_PHEP: { file: string; khuon: RegExp; ma: string; lyDo: string }[] = [
@@ -27,6 +28,12 @@ const CHO_PHEP: { file: string; khuon: RegExp; ma: string; lyDo: string }[] = [
     khuon: /^export const laDoiTacTraSau = .*who\.permissions\.includes\("PARTNER"\) && !who\.permissions\.includes\("ACCOUNTING"\);$/,
     ma: "ACCOUNTING",
     lyDo: "ADR-0198 Đ1 mục 1 (theo ADR-0196 mục 1) định nghĩa «đối tác» thẳng bằng MÃ quyền: giữ Đối tác và không giữ Kế toán. Chỉ đổi chữ hiển thị và lựa chọn sẵn của Trả sau, không quyết ai được làm gì (máy chủ vẫn hỏi bảng quyền)",
+  },
+  {
+    file: "web/thung-rac.ts",
+    khuon: /^const giu = r\.staff\.filter\(\(s\) => s\.permissions\.includes\("DATA_TRASH"\)\);$/,
+    ma: "DATA_TRASH",
+    lyDo: "ADR-0238 Đ6 «phần cấp quyền»: khối «Người giữ Quyền xoá» của trang Thùng rác LIỆT KÊ tài khoản (của `GET /api/staff`) đang giữ mã — câu hỏi danh tính «ai giữ mã», không quyết người xem được làm gì (trang tự chặn bằng `moTrang`, máy chủ kiểm lại)",
   },
   {
     file: "src/shared/maintenance.ts",

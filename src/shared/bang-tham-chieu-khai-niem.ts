@@ -230,7 +230,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Hộp xác nhận «Xoá» và «Khôi phục»",
-    giaiNghia: "Hộp «Xoá đơn <mã>?»: «Đơn sẽ biến khỏi mọi màn hình, kể cả với bạn. Toàn quyền vẫn khôi phục được đơn này ở trang Thùng rác.» và «Đường dẫn biên nhận, vé và mã QR đã gửi khách sẽ hết hiệu lực cho tới khi đơn được khôi phục.», ô «Lý do xoá (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Xoá». Đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp «Xoá đơn <mã>» chỉ có câu từ chối và nút «Đóng». Hộp «Khôi phục đơn <mã>?»: «Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận, vé, mã QR đã gửi khách dùng lại được.», ô «Lý do khôi phục (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Khôi phục».",
+    giaiNghia: "Hộp «Xoá đơn <mã>?»: «Đơn sẽ biến khỏi mọi màn hình, kể cả với bạn. Toàn quyền vẫn khôi phục được đơn này ở trang Thùng rác.» và «Đường dẫn biên nhận, vé và mã QR đã gửi khách sẽ hết hiệu lực cho tới khi đơn được khôi phục.», ô «Lý do xoá (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Xoá». Đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp «Xoá đơn <mã>» chỉ có câu từ chối và nút «Đóng». Hộp «Khôi phục đơn <mã>?»: «Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận và mã QR đã gửi khách dùng lại được; vé không tự cấp lại — khách vẫn đi thì mở đơn, bấm «Cấp vé».» (khôi phục không trả lại vé — bài Hướng dẫn Kho vé), ô «Lý do khôi phục (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Khôi phục».",
     khacVoi: "",
     chuDaLoai: [],
     maNoiBo: ["hopCoLyDo", "web/hop-ly-do.ts", "nutXoa", "daiThungRac"],
@@ -239,10 +239,10 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Chữ của trang Thùng rác và dải trên đơn đã xoá",
-    giaiNghia: "Đoạn dẫn «Đơn đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn để xem đủ nội dung, bấm «Khôi phục» để đưa đơn trở lại y nguyên.»; khối «Đơn hàng» (dòng «Xoá lúc … bởi …», «Lý do: …»; rỗng: «Thùng rác chưa có đơn nào.»); khối «Người giữ Quyền xoá» («Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, ở màn sửa tài khoản.»; dòng quyền đi kèm, «đã ngưng»; rỗng: «Chưa ai được cấp Quyền xoá.»); người không phải Toàn quyền: «Chỉ Toàn quyền xem được Thùng rác.»; báo sau khi khôi phục: «Đã khôi phục đơn <mã>.» / «Đã khôi phục đơn.»; dải trên trang đơn: «Đơn này đang ở Thùng rác.»",
+    giaiNghia: "Đoạn dẫn «Đơn đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn để xem đủ nội dung, bấm «Khôi phục» để đưa đơn trở lại y nguyên.»; khối «Đơn hàng» (dòng «Xoá lúc … bởi …», «Lý do: …»; rỗng: «Thùng rác chưa có đơn nào.»); khối «Người giữ Quyền xoá» («Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, ở màn sửa tài khoản.»; dòng quyền đi kèm, «đã ngưng»; rỗng: «Chưa ai được cấp Quyền xoá.»); người không phải Toàn quyền: «Chỉ Toàn quyền xem được Thùng rác.»; báo sau khi khôi phục: «Đã khôi phục đơn <mã>.» / «Đã khôi phục đơn.»; dải trên trang đơn: «Đơn này đang ở Thùng rác.»; Toàn quyền mở biểu mẫu sửa của đơn ở Thùng rác: «Đơn này đang ở Thùng rác nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước.»",
     khacVoi: "",
     chuDaLoai: [],
-    maNoiBo: ["web/thung-rac.ts", "public/thung-rac.html", "daiThungRac"],
+    maNoiBo: ["web/thung-rac.ts", "public/thung-rac.html", "daiThungRac", "CAU_SUA_DON_THUNG_RAC"],
     trangThai: "cho-chon",
     chuChon: "AI viết 2026-12-01 (Task 7 ADR-0238), chờ chủ chọn",
   }),

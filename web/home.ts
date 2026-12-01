@@ -3,6 +3,7 @@ import { hoiXacNhan, moBangTruot } from "./bang-truot";
 import { hienBaoNgan } from "./toast";
 import { byId, h, replaceChildren, type Child } from "./dom";
 import { oMaDon } from "./o-ma-don";
+import { chuMaDon } from "../src/shared/thung-rac";
 import { initials, ngayNganHomNay, paxCountsShort, vnd, vndShort } from "./format";
 import { helpHasNews } from "./help-seen";
 import { icon, type IconName } from "./icons";
@@ -347,7 +348,7 @@ async function taiDoiChieu(staff: Staff, lamMoi = false): Promise<number | null 
     const nutNhan = nutXacNhanDoiChieu(k.loai);
     const nut = nutNhan ? h("button", { type: "button", class: "btn btn-link", "data-action": "ben-kia-da-nhan", "data-receipt-id": k.receiptId }, nutNhan) : null;
     nut?.addEventListener("click", async () => {
-      if (!(await hoiXacNhan({ tieuDe: "Xác nhận bên nhận đã nhận tiền", hauQua: `${nhanKhoanDoiChieu(k)}: đã đối chiếu, bên nhận tiền xác nhận đã nhận ${vnd(k.soTien)} (đơn ${k.maDon})?`, nhanNguyHiem: "Xác nhận đã nhận", opener: nut }))) return;
+      if (!(await hoiXacNhan({ tieuDe: "Xác nhận bên nhận đã nhận tiền", hauQua: `${nhanKhoanDoiChieu(k)}: đã đối chiếu, bên nhận tiền xác nhận đã nhận ${vnd(k.soTien)} (đơn ${chuMaDon(k)})?`, nhanNguyHiem: "Xác nhận đã nhận", opener: nut }))) return;
       nut.disabled = true;
       try {
         await api(`/api/ledger/counterparty-receipts/${encodeURIComponent(k.receiptId)}/confirm`, { method: "POST", body: {} });

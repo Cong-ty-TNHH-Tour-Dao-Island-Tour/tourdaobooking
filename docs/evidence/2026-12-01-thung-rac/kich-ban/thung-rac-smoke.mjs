@@ -102,6 +102,14 @@ try {
     assert.equal(await p.ev(noCode), "");
     await chup(p, "2-mo-thang-da-xoa-390", MOB);
     await axe(p, "đơn đã xoá 390");
+    // Vòng sửa 1: biểu mẫu sửa của đơn đã xoá — cũng chỉ câu đã chốt, biểu mẫu ẩn (không bản trống bị khoá có dải đỏ).
+    await p.send("Page.navigate", { url: `${env.base}/order-form?id=${don.id}` });
+    await p.waitFor(`!!document.querySelector('.trang-thai[data-loai="da-xoa"]')`, "biểu mẫu sửa: trạng thái đã xoá", 12000);
+    assert.equal(await p.ev(chu(".trang-thai-tieu-de")), "Dữ liệu này đã bị xoá");
+    assert.equal(await p.ev(`!!document.querySelector('form')?.getClientRects().length`), false, "biểu mẫu ẩn");
+    assert.ok(!(await p.ev("document.querySelector('main').innerText")).includes("Khách Thử Thùng Rác"), "không tên khách");
+    await chup(p, "2b-bieu-mau-da-xoa-390", MOB);
+    await axe(p, "biểu mẫu đơn đã xoá 390");
   });
   p.close();
 
@@ -133,6 +141,12 @@ try {
     await chup(p, "4-don-da-xoa-toan-quyen-390", MOB);
     assert.equal(await p.ev(noOverflowX), true);
     await axe(p, "đơn ở Thùng rác 390");
+    // Vòng sửa 1: Toàn quyền mở biểu mẫu sửa của đơn ở Thùng rác (máy chủ trả canModify thật) ⇒ khuôn «không sửa được», chỉ về trang đơn để «Khôi phục».
+    await p.send("Page.navigate", { url: `${env.base}/order-form?id=${don.id}` });
+    await p.waitFor(`(document.querySelector('main')?.innerText ?? '').includes('Đơn này đang ở Thùng rác nên không sửa được')`, "biểu mẫu sửa: không sửa được", 12000);
+    assert.equal(await p.ev(`!!document.querySelector('form')?.getClientRects().length`), false, "biểu mẫu ẩn");
+    await chup(p, "4b-bieu-mau-thung-rac-toan-quyen-390", MOB);
+    await axe(p, "biểu mẫu đơn ở Thùng rác 390");
   });
 
   // ---- 5) Khôi phục ở trang Thùng rác --------------------------------------------------------------------------------------------------------------------------------
@@ -186,6 +200,9 @@ try {
     for (const sel of ['[data-action="ghi-lan-thu"]', '[data-action="qr-thanh-toan"]', '[data-action="da-giao"]', '[data-action="cancel-order"]', '[data-action="edit-trip"]', '[data-action="xoa-don"]'])
       assert.equal(await p.ev(`!!document.querySelector(${JSON.stringify(sel)})`), false, `không mời ${sel}`);
     assert.equal(await p.ev(coNut("Sửa")), false);
+    // Vòng sửa 1 (điều phối 1/12, C8-1): «Phần đối tác» (phần tiền) hiện, CHỈ ĐỌC — không «Ghi mức tay», «Chụp bù».
+    await p.waitFor(`!!document.querySelector('#phan-doi-tac:not([hidden])')`, "khối Phần đối tác hiện", 12000);
+    for (const sel of ['[data-action="ghi-tay"]', '[data-action="chup-bu"]']) assert.equal(await p.ev(`!!document.querySelector(${JSON.stringify(sel)})`), false, `không mời ${sel}`);
     await chup(p, "7-don-co-tien-da-xoa-toan-quyen-390", MOB);
     assert.equal(await p.ev(noOverflowX), true);
     await axe(p, "đơn có tiền ở Thùng rác 390");

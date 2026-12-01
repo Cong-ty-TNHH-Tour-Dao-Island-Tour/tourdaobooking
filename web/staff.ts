@@ -715,7 +715,13 @@ else {
   // được tài khoản — cùng điều kiện nút «Sửa» của dòng). Không lệnh ghi mới: cấp / gỡ «Quyền xoá» vẫn qua đường đổi quyền có sẵn.
   const idMo = new URLSearchParams(location.search).get("id");
   const tkMo = idMo ? accounts.find((a) => a.id === idMo) : undefined;
-  if (tkMo && quanDuoc(tkMo)) void openEdit(tkMo, null);
+  if (tkMo && quanDuoc(tkMo)) {
+    void openEdit(tkMo, null);
+    // Bỏ `id` khỏi địa chỉ NGAY: tải lại trang không tự mở lại màn sửa (khuôn `moi` / `datgap` của web/order.ts).
+    const url = new URL(location.href);
+    url.searchParams.delete("id");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
   // Task 3b: khối vai dựng SAU lần nạp đầu để ô vai mang tên hiện hành (tenVai) từ máy chủ. Nút «Thêm tài khoản» chỉ hiện khi khối vai đã có (trước đó bấm Tạo không làm gì).
   if (can(staff, "account.create")) {
     setupAddForm();

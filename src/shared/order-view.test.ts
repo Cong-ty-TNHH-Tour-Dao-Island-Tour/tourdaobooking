@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { OrderItemDto, OrderServiceDto } from "./contracts.ts";
-import { banHangSuaDuoc, catalogTag, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, serviceView, suaChuyenDuoc, suaKhachDuoc, type OrderActions, cauChuaCoNgay } from "./order-view.ts";
+import { banHangSuaDuoc, catalogTag, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, serviceView, suaChuyenDuoc, suaKhachDuoc, type OrderActions, cauChuaCoNgay, lyDoKhongSuaBieuMau, CAU_SUA_DON_THUNG_RAC } from "./order-view.ts";
 import { can, PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
 import { duocGiaoTheoO } from "./ban-hang-phu-trach.ts";
 
@@ -232,4 +232,15 @@ test("cauChuaCoNgay: có dịch vụ chưa có ngày khởi hành ⇒ câu nhắ
   assert.equal(cauChuaCoNgay([{ departDate: "" }]), "Chưa chọn ngày khởi hành — chưa xác nhận được. Bấm «Sửa» để chọn ngày.");
   assert.equal(cauChuaCoNgay([{ departDate: "2026-11-01" }]), null);
   assert.equal(cauChuaCoNgay([]), null);
+});
+
+test("lyDoKhongSuaBieuMau (ADR-0238, Task 7 vòng sửa 1): đơn ở Thùng rác xét TRƯỚC — kể cả khi máy chủ gửi canModify thật (Toàn quyền mở nháp của chính mình đã xoá); rồi quyền sửa; rồi trạng thái", () => {
+  assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "draft", daXoa: true }), CAU_SUA_DON_THUNG_RAC);
+  assert.equal(lyDoKhongSuaBieuMau({ canModify: false, status: "confirmed", daXoa: true }), CAU_SUA_DON_THUNG_RAC);
+  assert.equal(lyDoKhongSuaBieuMau({ canModify: false, status: "draft" }), "Chỉ người lập đơn, Hướng dẫn viên của đơn hoặc quản trị viên mới được sửa đơn này.");
+  assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "confirmed" }), "Chỉ sửa được đơn chưa xác nhận.");
+  assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "draft" }), null);
+  assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "draft", daXoa: false }), null, "máy chủ cũ / đơn còn sống: vắng cờ = sửa được");
+  assert.match(CAU_SUA_DON_THUNG_RAC, /Thùng rác/);
+  assert.match(CAU_SUA_DON_THUNG_RAC, /«Khôi phục»/);
 });
