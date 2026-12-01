@@ -1,6 +1,6 @@
 # ADR-0238 — Nút «Xoá» (tên chờ chọn): người được Toàn quyền cấp quyền xoá một bản ghi; bản ghi rời mọi màn hình, chỉ Toàn quyền còn thấy và khôi phục
 
-- **Trạng thái:** **proposed** 2026-12-01 — AI soạn, không tự duyệt (Hiến pháp N3). Lời chủ dự án ngày 2026-12-01, nguyên văn, theo thứ tự:
+- **Trạng thái:** **proposed** 2026-12-01 — AI soạn, không tự duyệt (Hiến pháp N3). Đã qua một vòng người kiểm độc lập chỉ đọc (1/12, kết luận «chưa đạt, chỉ cần sửa chữ»; bản này đã sửa theo các phát hiện). Lời chủ dự án ngày 2026-12-01, nguyên văn, theo thứ tự:
   1. *«tạo 1 quyết đinh về thiết kế mới, cho phép sửa bản ghi của tất cả dữ liệu nhập vào hệ thống : Đơn hàng, thành viên, hàng hóa dịch vụ,.... để có thể : Thêm mới, sửa, cập nhật, xóa, lưu trữ .... Mục đích là để người dùng có thể chủ động hơn trong việc sử dụng.»*
   2. Sau khi được báo một lần rằng xoá hẳn vướng Hiến pháp: *«ok cho xóa, trái hiến pháp nhưng đây quyết định cuối cùng. Toàn quyền sẽ cấp cho thành viên khác :"QUản trị, kế toán, quản lý bán hàng" được quyền xóa dữ liệu trong bảng điều khiển của toàn quyền, audittrail vẫn hoạt động để biết ai xóa gì, sau hành động xóa , dữ liệu ẩn đi hoàn toàn khỏi tất cả màn hiển thị của mọi vai tương ứng với quyền dữ liệu đó nhưng luôn hiển thị được ở màn của Toàn quyền (tức toàn quyền sẽ là người được permantly xóa sau đó với nút hành động cụ thể )»*
   3. Chọn trong ba cách làm: *«Chọn cách 1, làm hai đợt , chia ra 2 phiên phụ làm song song»*. Cách 1: Đợt 1 là quyết định này (xoá vào chỗ chỉ Toàn quyền thấy, làm được ngay theo luật hiện hành); Đợt 2 là nút xoá vĩnh viễn của Toàn quyền, cần sửa Hiến pháp ở kho luật gốc trước, soạn ở một quyết định riêng song song.
@@ -9,13 +9,15 @@
 - **Cửa:** hai chiều. Mỗi lần xoá khôi phục được về đúng nguyên trạng; không dòng nghiệp vụ nào bị xoá hay sửa. Mã quyền mới gỡ được, nhưng gỡ phải báo lại cho người đang giữ.
 - **Số quyết định chạm quyền/dữ liệu trong lượt duyệt này: 1.** Đợt 2 (xoá vĩnh viễn) duyệt ở lượt riêng. Trang ghép: mục «Trang ghép» trong ADR này.
 - **Thay (chỉ các câu sau, không sửa chữ ADR cũ — `CLAUDE.md` §8):**
-  - [ADR-0164](ADR-0164-toan-quyen-an-du-lieu-vo-hieu-hoa-va-co-lap.md) **Đ1** (ai làm: «Chỉ Toàn quyền, qua thao tác mới `data.hide`») → Đ2 và Đ3 dưới đây.
-  - ADR-0164 **Đ5** và mục «Việc kèm khi thi công»: các **tên** «Ẩn», «Hiện lại», «Dữ liệu đã ẩn» → tên chờ chọn ở mục «Tên gọi». Nội dung Đ5 (khôi phục không tự bật lại) giữ nguyên.
-  - [ADR-0166](ADR-0166-doi-12-ten-nut-ra-soat-2026-11-04.md) **câu 12**, chỉ phần nút mới của Toàn quyền («Ẩn» / «Hiện lại», trang «Dữ liệu đã ẩn»). Phần nút của Quản trị («Ngừng bán» / «Mở bán lại», nhãn «Đã ngừng bán») giữ nguyên.
-  - [ADR-0165](ADR-0165-an-don-co-tien-bang-dao-tien.md): chữ «Đơn đã ẩn» → tên chờ chọn. Mọi luật tiền của ADR-0165 giữ nguyên.
-- **Giữ nguyên:** ADR-0164 Đ2 (điều kiện xoá được và danh sách không xoá được), Đ3 (cô lập), Đ4 (máy giữ ở cơ sở dữ liệu, view, đăng nhập, bộ quét route đọc, `audit-invariants`), nội dung Đ5, «Hệ quả chủ cần biết»; ADR-0165 Đ1–Đ4. Cả hai ADR đã duyệt 2026-11-04 nhưng **chưa có mã** (kiểm 2026-12-01: không có `data.hide` trong `src/`), nên thay trước khi thi công không đụng hành vi nào đang chạy.
-- **Xây trên lỗ đang hở: HC-5.19** (chưa diễn tập khôi phục; quyết định này cần migration cho trạng thái đã xoá và trigger). Với khuyến nghị ở Câu 1, phần người được cấp **không** chạm đơn có tiền, nên vùng sổ tiền (**HC-4.2**) không rộng hơn ADR-0165 đã được cho phép. Chủ chọn phương án (b) hoặc (c) ở Câu 1 thì phải thêm HC-4.2. Theo `CLAUDE.md` §3, khi duyệt chủ nói rõ «Cho phép, có ghi lý do» cho từng mã; người soạn **không** suy ra điều đó từ chữ «Duyệt».
-- **Áp luật:** Hiến chương 1.2 (lệnh → kiểm luật và quyền → một lô ghi + dấu vết), 4.1, 4.2 (sổ không bị lọc, không bị sửa), 5.1 (bất biến ở cơ sở dữ liệu lẫn máy chủ), 5.3 (module chủ giữ trạng thái, đọc xuyên qua view), 5.5 (không xoá cứng: «Xoá» ở đây là đặt trạng thái), 5.8 và 5.28 (quyền một bảng, cộng gộp; tách nhiệm vụ theo vai trên đối tượng), 5.12 và 5.20 (nhật ký không mang dữ liệu cá nhân), 5.24 (phiếu xoá dữ liệu cá nhân vẫn tới được bản ghi đã xoá), 5.27 (tên do chủ chọn). Hiến pháp N5: không dòng nào bị xoá hay sửa, không bất biến nào bị phá. Xoá thật thuộc Đợt 2.
+  - [ADR-0164](ADR-0164-toan-quyen-an-du-lieu-vo-hieu-hoa-va-co-lap.md):
+    - **Đ1**, câu «Chỉ Toàn quyền, qua thao tác mới `data.hide` (mọi quyền khác là `none`)» → Đ2 và Đ3 dưới đây. Ô `data.hide` không dựng; thay bằng hai ô `data.trash`, `data.restore`.
+    - **Tiêu chí nghiệm thu 1**, «Mọi quyền trừ Toàn quyền gọi lệnh ẩn hoặc hiện lại đều bị từ chối» → tiêu chí 1, 2, 12 dưới đây.
+    - **Mọi tên** trong Đ3, Đ5 và «Việc kèm khi thi công»: «Ẩn», «Hiện lại», trang «Dữ liệu đã ẩn», câu «Dữ liệu này đã ẩn» (người mở thẳng đường dẫn), chữ «Đơn đã ẩn» (chuyến đã kết thúc) → tên chờ chọn ở mục «Tên gọi». Nội dung các điều đó giữ nguyên.
+  - [ADR-0166](ADR-0166-doi-12-ten-nut-ra-soat-2026-11-04.md): ở **câu 12**, phần nói về nút mới của Toàn quyền, và câu ở mục ghi chú «Nút «Ẩn» mới của Toàn quyền (ADR-0164…) … khi làm sẽ giữ «Ẩn» / «Hiện lại»» → tên chờ chọn. Phần nút của Quản trị («Ngừng bán» / «Mở bán lại», nhãn «Đã ngừng bán») giữ nguyên.
+  - [ADR-0165](ADR-0165-an-don-co-tien-bang-dao-tien.md): **mọi chữ dùng làm tên nút hay tên trạng thái** — «Ẩn», «ẩn», «Hiện lại», «Đơn đã ẩn» — đọc thành tên mới (nút xoá, nút khôi phục, «Đơn đã xoá» chờ chọn). Mọi luật tiền của ADR-0165 giữ nguyên.
+- **Giữ nguyên:** ADR-0164 Đ2 (điều kiện xoá được và danh sách không xoá được), Đ3 (cô lập, kể cả ba thứ không bị cô lập), Đ4 (máy giữ ở cơ sở dữ liệu, view, đăng nhập, bộ quét route đọc, `audit-invariants`), nội dung Đ5, «Hệ quả chủ cần biết», tiêu chí 2–7; ADR-0165 Đ1–Đ4 và tiêu chí. Cả hai ADR đã duyệt 2026-11-04 nhưng **chưa có mã** (kiểm 2026-12-01: không có `data.hide` trong `src/`), nên thay trước khi thi công không đụng hành vi nào đang chạy.
+- **Xây trên lỗ đang hở: HC-5.19** (chưa diễn tập khôi phục; quyết định này cần migration cho trạng thái đã xoá, trigger và mã quyền mới). Với khuyến nghị ở Câu 1, phần người được cấp **không** chạm đơn có tiền, nên vùng sổ tiền (**HC-4.2**) không rộng hơn ADR-0165 đã được cho phép. Chủ chọn phương án (b) hoặc (c) ở Câu 1 thì phải thêm HC-4.2. Theo `CLAUDE.md` §3, khi duyệt chủ nói rõ «Cho phép, có ghi lý do» cho từng mã; người soạn **không** suy ra điều đó từ chữ «Duyệt».
+- **Áp luật:** Hiến chương 1.2 (lệnh → kiểm luật và quyền → một lô ghi + dấu vết), 4.1, 4.2 (sổ không bị lọc, không bị sửa), 5.1 (bất biến ở cơ sở dữ liệu lẫn máy chủ), 5.3 (module chủ giữ trạng thái, đọc xuyên qua view), 5.5 (không xoá cứng: «Xoá» ở đây là đặt trạng thái), 5.8 và 5.28 (quyền một bảng, cộng gộp; tách nhiệm vụ theo vai trên đối tượng), 5.12 và 5.20 (nhật ký không mang dữ liệu cá nhân), 5.24 (phiếu xoá dữ liệu cá nhân vẫn tới được bản ghi đã xoá), 5.27 (tên do chủ chọn); ADR-0090 đ1 (tài khoản giữ quyền tiền chỉ Toàn quyền chạm); ADR-0074 điều 7 (yếu tố đăng nhập lớp hai theo quyền). Hiến pháp N5: không dòng nào bị xoá hay sửa, không bất biến nào bị phá. Xoá thật thuộc Đợt 2.
 
 ## Bối cảnh
 
@@ -24,8 +26,9 @@ Hôm nay Nền tảng đã cho sửa khá nhiều. Đơn nháp sửa tự do; đ
 ## Đ1 — «Xoá» nghĩa là gì
 
 - Lệnh xoá đặt bản ghi vào **trạng thái đã xoá** (thay cho «đã ẩn» của ADR-0164). Không dòng nghiệp vụ nào bị xoá hay sửa (HC 5.5).
-- Toàn bộ phần cô lập của ADR-0164 Đ3 áp dụng, **kể cả với chính người vừa xoá** (lời chủ: «ẩn đi hoàn toàn khỏi tất cả màn hiển thị của mọi vai»). Màn thường của Toàn quyền cũng không hiện bản ghi đã xoá; Toàn quyền thấy nó ở **một trang riêng** (Đ6) và mở thẳng đường dẫn được. Người soạn hiểu câu «luôn hiển thị được ở màn của Toàn quyền» là trang riêng đó; chủ muốn bản ghi đã xoá vẫn hiện lẫn trong danh sách thường của Toàn quyền thì nói lại.
-- Mỗi lần xoá **bắt buộc lý do** và ghi **một dòng nhật ký trong cùng lô**: ai, lúc nào, lý do, loại bản ghi, mã bản ghi. Không ghi tên khách, số điện thoại hay dữ liệu cá nhân nào (HC 5.12, 5.20). Nhật ký đầy đủ hôm nay chỉ Toàn quyền đọc (ô `audit.view`), đúng ý «audit trail để biết ai xoá gì».
+- Toàn bộ phần cô lập của ADR-0164 Đ3 áp dụng, **kể cả với chính người vừa xoá** (lời chủ: «ẩn đi hoàn toàn khỏi tất cả màn hiển thị của mọi vai»). Người không phải Toàn quyền mở thẳng đường dẫn của bản ghi đã xoá thì chỉ thấy một câu báo (tên chờ chọn, khuyến nghị «Dữ liệu này đã bị xoá»), không có nội dung. Màn thường của Toàn quyền cũng không hiện bản ghi đã xoá; Toàn quyền thấy nó ở **một trang riêng** (Đ6) và mở thẳng đường dẫn được. Người soạn hiểu câu «luôn hiển thị được ở màn của Toàn quyền» là trang riêng đó; chủ muốn bản ghi đã xoá vẫn hiện lẫn trong danh sách thường của Toàn quyền thì nói lại.
+- **Hai chỗ vẫn còn một dòng nhắc, có chủ ý** (giữ từ ADR-0164 Đ3 và ADR-0165 Đ3): Sổ công nợ vẫn hiện dòng tiền của đơn đã xoá với chữ «Đơn đã xoá» thay tên (nhân viên nội bộ thấy kèm mã đơn; Đối tác không thấy mã), vì sổ không được lọc (HC 4.2); chuyến xe đã kết thúc giữ số khách và chi phí, hiện «Đơn đã xoá» thay tên. Vì thế lời chủ «ẩn hoàn toàn» đúng với mọi danh sách, tìm kiếm, ô chọn, số đếm, nhưng **không** đúng tuyệt đối với Sổ công nợ và chuyến đã chạy.
+- Mỗi lần xoá **bắt buộc lý do** và ghi **một dòng nhật ký trong cùng lô**: ai, lúc nào, lý do, loại bản ghi, mã bản ghi. Không ghi tên khách, số điện thoại hay dữ liệu cá nhân nào (HC 5.12, 5.20). Nhật ký đầy đủ hôm nay chỉ Toàn quyền đọc (ô `audit.view`), đúng ý «audit trail để biết ai xoá gì». Nhật ký cũ của bản ghi (có thể mang họ tên — ngoại lệ đã có ở HC 5.20) cũng chỉ Toàn quyền đọc.
 - **Nhật ký không bao giờ bị xoá** bởi lệnh này, và không thuộc loại bản ghi xoá được (đề xuất 4 của người soạn, chủ chưa bác).
 
 ## Đ2 — Ai được xoá: Toàn quyền cấp riêng từng người bằng một mã quyền mới
@@ -34,27 +37,32 @@ Hôm nay Nền tảng đã cho sửa khá nhiều. Đơn nháp sửa tự do; đ
   - `data.trash` (xoá): cột mã mới `any`, Toàn quyền `any`, mọi cột khác `none`;
   - `data.restore` (khôi phục): chỉ Toàn quyền (`chiToanQuyen()`).
   Mọi hàng cũ nhận cột mới với giá trị `none`.
-- **Chỉ Toàn quyền cấp hoặc gỡ mã này**, qua đúng đường đổi quyền có sẵn của tài khoản (không dựng lệnh thứ hai). Chặn ở `highPermissionProblem` của `src/shared/roles.ts` (luật LC-4 cho mọi đường đổi quyền, kể cả tạo tài khoản), **kể cả nhánh Quản trị**: ADR-0176 cho Quản trị đổi mọi quyền trừ Toàn quyền, nên mã mới phải là ngoại lệ thứ hai của nhánh đó. Khai mã trong một danh sách riêng theo khuôn `QUAN_TRI_GRANTED`. **Không** thêm vào `SUPER_ADMIN_GRANTED`: `canManageAccount` đọc danh sách đó, và Quản trị sẽ mất quyền quản lý mọi tài khoản mang mã (kể cả Kế toán, Quản lý bán hàng cấp dưới).
-- **Mã chỉ đứng cùng ít nhất một trong `ADMIN`, `ACCOUNTING`, `SALES_MANAGER`.** Cặp không được cùng tồn tại khai ở `src/shared/roles.ts`, máy chủ chặn lúc gán (HC 5.28). Một lần đổi vai làm tài khoản mất cả ba quyền đó mà vẫn giữ mã xoá thì máy chủ từ chối, với câu nói phải gỡ quyền xoá trước (theo khuôn câu `CAU_GO_QUAN_TRI_SANG_DOI_TAC`) — đề xuất của người soạn; kế hoạch có thể chọn gỡ mã cùng lô, nhưng phải ghi rõ và không bao giờ để tài khoản giữ mã mà thiếu cả ba.
+- **Chỉ Toàn quyền cấp hoặc gỡ mã này**, qua đúng đường đổi quyền có sẵn của tài khoản (không dựng lệnh thứ hai). Phải chặn ở **cả hai chỗ** của `src/shared/roles.ts`:
+  - `highPermissionProblem` (luật LC-4, so quyền hiệu lực trước và sau, dùng cho mọi đường đổi quyền kể cả tạo tài khoản), **kể cả nhánh Quản trị**: ADR-0176 cho Quản trị đổi mọi quyền trừ Toàn quyền, nên mã mới phải là ngoại lệ thứ hai của nhánh đó;
+  - nhánh Quản trị của `roleAssignmentProblem` (so dòng chỉnh tay thêm / bớt): hôm nay nhánh này chỉ canh dòng chỉnh tay của Toàn quyền, nên một dòng chỉnh tay «ngủ» mang mã mới sẽ lọt qua `highPermissionProblem`. Khuôn `QUAN_TRI_GRANTED` đã canh đúng chỗ này cho Quản lý bán hàng; mã mới làm tương tự ở nhánh Quản trị.
+  Khai mã trong một danh sách riêng theo khuôn `QUAN_TRI_GRANTED`. **Không** thêm vào `SUPER_ADMIN_GRANTED`: `canManageAccount` đọc danh sách đó, nên Quản trị sẽ mất quyền quản lý mọi tài khoản mang mã (ví dụ một Quản lý bán hàng được cấp quyền xoá). Nhân sự cũng không cấp, không gỡ được mã.
+- **Luật kéo theo (mới):** tài khoản giữ mã xoá thì **phải** giữ ít nhất một trong `ADMIN`, `ACCOUNTING`, `SALES_MANAGER`. Đây là dạng luật mới cạnh danh sách «cặp không được cùng tồn tại» ở `src/shared/roles.ts` (HC 5.28 chỉ nêu dạng cặp), máy chủ chặn lúc gán. Một lần đổi vai làm tài khoản mất cả ba quyền đó mà vẫn giữ mã thì **máy chủ từ chối**, với câu nói phải nhờ Toàn quyền gỡ quyền xoá trước (theo khuôn câu `CAU_GO_QUAN_TRI_SANG_DOI_TAC`). Không gỡ mã ngầm cùng lô, vì như thế Quản trị gỡ được mã gián tiếp, trái câu «chỉ Toàn quyền gỡ». Hệ quả: Quản trị muốn hạ vai một người đang giữ mã thì phải chờ Toàn quyền gỡ mã trước.
+- **Đăng nhập lớp hai (đề xuất của người soạn):** người giữ mã xoá chỉ được dùng ứng dụng xác thực (TOTP), như Quản trị, Toàn quyền, Kế toán hôm nay (`allowedFactors`, ADR-0074 điều 7). Nếu không thêm, mã mới tự rơi vào nhóm «TOTP hoặc email», và một Quản lý bán hàng được cấp quyền xoá chỉ cần mã gửi qua email. Việc này siết thêm; người đang dùng email phải chuyển sang ứng dụng xác thực trước khi nhận mã.
 - Không phải mã bên ngoài: không vào `EXTERNAL_PERMISSIONS`, trigger LC-1 không đổi.
 - Toàn quyền tự có mọi ô (`any`, ADR-0014 điều 2), nên xoá được mọi loại mà không cần mã mới.
 - **Vì sao một mã quyền:** HC 5.28 nói «thêm vai trò = thêm cột, thêm việc = thêm hàng, không viết điều kiện quyền ở nơi khác». Cấp theo từng người bằng một mã quyền giữ mọi điều kiện quyền trong một bảng, và dùng lại sẵn màn đổi quyền cùng đường ghi quyền có sẵn của module tài khoản (mỗi dòng quyền mang người cấp và lúc cấp). Việc đóng phiên đang mở khi quyền bị gỡ: **chưa kiểm** hôm nay có hay không; kế hoạch phải kiểm và nói rõ.
 
 ## Đ3 — Mỗi người xoá được gì (đề xuất 1 của người soạn, chủ chưa bác)
 
-Một người xoá được một bản ghi khi **đủ cả bốn**: (i) có ô `data.trash`; (ii) có ô quản lý loại bản ghi đó, **đúng phạm vi** (`own` / `assigned` / `any`) — tức là hai lần hỏi cùng một bảng quyền; (iii) bản ghi đạt điều kiện của ADR-0164 Đ2; (iv) không thuộc danh sách không xoá được. Bốn điều kiện nằm trong **một hàm thuần duy nhất**, dùng cho mọi route xoá, khai vào `GUARDS` của `src/route-write-guard.test.ts`; giao diện chỉ ẩn/hiện nút bằng chính hàm đó.
+Một người xoá được một bản ghi khi **đủ cả bốn**: (i) có ô `data.trash`; (ii) có ô quản lý loại bản ghi đó, **đúng phạm vi** (`own` / `assigned` / `any`) và các luật cấp bậc đi kèm ô đó — tức là hai lần hỏi cùng một bảng quyền; (iii) bản ghi đạt điều kiện của ADR-0164 Đ2; (iv) không thuộc danh sách không xoá được. Bốn điều kiện nằm trong **một hàm thuần duy nhất**, dùng cho mọi route xoá, khai vào `GUARDS` của `src/route-write-guard.test.ts`; giao diện chỉ ẩn/hiện nút bằng chính hàm đó.
 
-Bảng áp dụng (đối chiếu lại từng ô khi lập kế hoạch; giá trị dưới đây đọc từ `permissions.ts` ngày 2026-12-01):
+Bảng áp dụng (đối chiếu lại từng ô khi lập kế hoạch; giá trị dưới đây đọc từ `permissions.ts` và `roles.ts` ngày 2026-12-01, người kiểm độc lập đã đối chiếu):
 
-| Loại bản ghi | Ô quản lý dùng ở (ii) | Quản trị | Kế toán | Quản lý bán hàng |
+| Loại bản ghi | Điều kiện ở (ii) | Quản trị | Kế toán | Quản lý bán hàng |
 |---|---|---|---|---|
 | Đơn chưa có tiền | `order.modify` | mọi đơn | **không** (ô `none`) | đơn mình lập hoặc đang phụ trách (qua quyền Bán hàng đi kèm, `ownOrAssigned`) |
 | Đơn đã có tiền | — | **chỉ Toàn quyền** theo khuyến nghị Câu 1 | | |
 | Hồ sơ không gắn tài khoản (khách, đại lý, đối tác) | `party.write` | có | có | có |
-| Tài khoản và hồ sơ gắn tài khoản | `account.edit` + cấp bậc (`canManageAccount`) | tài khoản cấp dưới | không | không |
+| Tài khoản và hồ sơ gắn tài khoản | `account.edit` + `canManageAccount` (cấp bậc) + `chamTaiKhoanTienDuoc` (ADR-0090 đ1) | tài khoản cấp dưới **không** giữ quyền tiền | không | không |
 | Dịch vụ | `catalog.hidden.write` | có | không | có |
 | Loại đối tác, cấp, mức hoa hồng | `partner.commission.write` | có | có | không |
 
+- **Tài khoản giữ quyền tiền** (Kế toán, Toàn quyền) chỉ Toàn quyền xoá, đúng ADR-0090 đ1 như mọi cổng chạm tài khoản khác (đặt lại PIN, tắt bảo mật hai lớp).
 - **Nhân sự** giữ `account.edit` nhưng không nhận được mã xoá, nên không xoá tài khoản.
 - **Chỗ đảo chiều có chủ ý:** Kế toán và Quản lý bán hàng không ngưng được hồ sơ (`party.deactivate` chỉ Quản trị) nhưng xoá được hồ sơ không gắn tài khoản. Lý do: ADR-0164 Đ2 chỉ cho xoá hồ sơ **không còn đơn chưa xoá và không còn số dư**, và Toàn quyền khôi phục được; nếu đòi `party.deactivate` thì Kế toán chỉ còn xoá được cấu hình hoa hồng, trái ý chủ muốn mở việc xoá cho cả ba vai.
 - **Cấu hình** (dịch vụ, loại đối tác, cấp, mức hoa hồng) vẫn phải **tắt hoặc ngừng bằng nút có sẵn trước** (ADR-0164 Đ2), nên ô ở (ii) chính là ô của nút tắt/ngừng đó.
@@ -80,7 +88,7 @@ Bảng áp dụng (đối chiếu lại từng ô khi lập kế hoạch; giá t
 - **Trang riêng, chỉ Toàn quyền** (tên chờ chọn, khuyến nghị «Thùng rác»): danh sách mọi bản ghi đã xoá, lọc theo loại; mỗi dòng hiện loại, mã, tên (Toàn quyền xem đủ), ai xoá, lúc nào, lý do; mở được bản ghi đầy đủ.
 - **Khôi phục** (đề xuất 3 của người soạn, chủ chưa bác): chỉ Toàn quyền (ô `data.restore`), bắt buộc lý do, ghi nhật ký. Nội dung ADR-0164 Đ5 giữ nguyên: khôi phục **không tự bật lại** — tài khoản vẫn ngưng, cấu hình vẫn tắt, phải bật bằng nút có sẵn.
 - **Phần cấp quyền** («bảng điều khiển của toàn quyền» theo lời chủ): trang có danh sách người đang giữ mã xoá và lối cấp / gỡ. Lối này gọi **đúng lệnh đổi quyền có sẵn**, không phải lệnh thứ hai (đề xuất của người soạn).
-- **Chỗ dành cho Đợt 2:** nút xoá vĩnh viễn, nếu được duyệt, chỉ áp cho bản ghi đang nằm ở trang này. Quyết định đó soạn song song, không thuộc ADR này và không được suy ra từ ADR này.
+- **Chỗ dành cho Đợt 2:** nút xoá vĩnh viễn, nếu được duyệt, chỉ áp cho bản ghi đang nằm ở trang này. Quyết định đó soạn song song, không thuộc ADR này và không được suy ra từ ADR này. Theo Hiến pháp bản đang ghim (mục 5.8), điều cấm phá bất biến (N5) áp trên dữ liệu đã phát hành thuộc **hạng tuyệt đối**, không dùng được cơ chế «Nợ hiến pháp» để bẻ tạm; muốn xoá thật thì phải sửa chính Hiến pháp ở kho luật gốc theo Điều 9 — việc của Đợt 2.
 - Người đã xoá **không** thấy và **không** tự khôi phục được bản ghi mình xoá; xoá nhầm phải nhờ Toàn quyền.
 - Không gửi tin cho ai khi có lần xoá (đề xuất của người soạn; khớp ADR-0165 Đ4).
 
@@ -94,11 +102,12 @@ Tên mới chưa chốt thì khai «chờ chọn» ở bảng tham chiếu (`src
 
 | Chỗ dùng | Khuyến nghị | Phương án khác | Va chạm đã thấy trong bảng tham chiếu |
 |---|---|---|---|
-| Nút xoá trên bản ghi | **«Xoá»** (chữ của chủ, quen thuộc) | «Bỏ vào thùng rác»; «Gỡ khỏi danh sách» | biểu tượng thùng rác ở form Tạo đơn đang mang nghĩa «Xoá dịch vụ» khỏi form chưa lưu, nên nút mới dùng chữ, không chỉ biểu tượng; «Xoá hẳn ảnh» là xoá thật (có chữ «hẳn») |
-| Trang của Toàn quyền | **«Thùng rác»** | «Dữ liệu đã xoá»; «Đã xoá» | không |
+| Nút xoá trên bản ghi đã lưu | **«Xoá»** (chữ của chủ; giống điện thoại: «Xoá» bỏ vào thùng rác, «Xoá vĩnh viễn» mới mất hẳn) | «Bỏ vào thùng rác» (không va chạm nào, nhưng dài cho nút trên điện thoại); «Gỡ khỏi danh sách» | chữ «Xoá» đã dùng cho việc **bỏ dòng khỏi form chưa lưu**: «Xoá dòng», biểu tượng thùng rác «Xoá dịch vụ» ở form Tạo đơn, nút «Xoá» tên khách trên form nháp (ghi ở mục «Bỏ khỏi danh sách»); và cho việc **xoá thật**: «Xoá hẳn ảnh», «Xoá ảnh đã chọn», trang «Xoá dữ liệu cá nhân». Chọn «Xoá» thì bảng tham chiếu phải chia nghĩa theo ngữ cảnh (form chưa lưu / bản ghi đã lưu / xoá thật có chữ «hẳn» hoặc «vĩnh viễn»), và nút mới dùng chữ, không chỉ biểu tượng |
+| Trang của Toàn quyền | **«Thùng rác»** | «Dữ liệu đã xoá»; «Đã xoá» | biểu tượng thùng rác ở form Tạo đơn (chỉ là biểu tượng, không phải tên trang) |
 | Nút lấy lại | **«Khôi phục»** | «Lấy lại»; «Hiện lại» (tên cũ của ADR-0164) | «Khôi phục mặc định» ở màn Giao diện là việc khác |
 | Tên mã quyền mới | **«Quyền xoá»** | «Dọn dữ liệu»; «Được xoá» | không dùng «Xoá dữ liệu»: trùng tên trang «Xoá dữ liệu cá nhân» (HC 5.24) |
-| Chữ thay tên trên sổ (ADR-0165) | **«Đơn đã xoá»** | «Đơn trong thùng rác» | không |
+| Chữ thay tên trên sổ và chuyến (ADR-0165, ADR-0164 Đ3) | **«Đơn đã xoá»** | «Đơn trong thùng rác» | không |
+| Câu khi mở đường dẫn của bản ghi đã xoá | **«Dữ liệu này đã bị xoá»** | «Không còn dữ liệu này» | không |
 
 **Hộp xác nhận của nút xoá** phải nói hai điều bằng lời thường: Toàn quyền khôi phục được bản ghi; đường dẫn biên nhận, vé, mã QR đã gửi khách sẽ hết hiệu lực (ADR-0164 «Việc kèm»).
 
@@ -111,22 +120,26 @@ Tên mới chưa chốt thì khai «chờ chọn» ở bảng tham chiếu (`src
 
 ## Trang ghép (`CLAUDE.md` §9; nội dung theo `docs/adr/README.md`)
 
-1. **Bảng nào nhận loại dữ liệu mới.** Trạng thái đã xoá do **từng module chủ** giữ cho bản ghi gốc của mình và công bố qua view `v_<tiền tố>_*` (ADR-0164 Đ4): đơn (`orders`), hồ sơ (`parties`), tài khoản, dịch vụ (`catalog`), loại đối tác/cấp/mức (`pricing`). Bảng điều chỉnh quyền của tài khoản nhận thêm một giá trị mã mới.
-2. **Dòng bản đồ quyền chạm.** Thêm `data.trash`, `data.restore`; thêm một cột cho mọi hàng (mặc định `none`). Hàm quyền xoá **đọc kèm** `order.modify`, `party.write`, `account.edit`, `catalog.hidden.write`, `partner.commission.write` — các hàng này không đổi giá trị. `audit.view` không đổi (chỉ Toàn quyền).
-3. **Cổng nào canh cửa nào.** Route xoá đứng sau cổng văn phòng và hỏi hàm quyền xoá trong thân xử lý (mặc định từ chối). Trang riêng và route khôi phục đứng sau ô chỉ Toàn quyền. Đường đổi quyền giữ cổng cũ, thêm luật ở `highPermissionProblem`. **Chỗ giao diện ẩn/hiện bị đổi nghĩa:** nút xoá trên mỗi màn chỉ hiện khi hàm quyền xoá cho phép — giao diện không phải cổng; ô tick quyền ở màn tài khoản hiện mã mới chỉ cho Toàn quyền.
+1. **Bảng nào nhận loại dữ liệu mới.** Trạng thái đã xoá do **từng module chủ** giữ cho bản ghi gốc của mình và công bố qua view `v_<tiền tố>_*` (ADR-0164 Đ4): đơn (`orders`), hồ sơ (`parties`), tài khoản, dịch vụ (`catalog`), loại đối tác/cấp/mức (`pricing`). Bảng loại quyền (`stf_permission_type`) và bảng quyền của tài khoản nhận thêm một mã mới.
+2. **Dòng bản đồ quyền chạm.** Thêm `data.trash`, `data.restore`; thêm một cột cho mọi hàng (mặc định `none`). Hàm quyền xoá **đọc kèm** `order.modify`, `party.write`, `account.edit`, `catalog.hidden.write`, `partner.commission.write` cùng `canManageAccount`, `chamTaiKhoanTienDuoc` — các hàng và hàm này không đổi giá trị. `audit.view` không đổi (chỉ Toàn quyền).
+3. **Cổng nào canh cửa nào.** Route xoá đứng sau cổng văn phòng và hỏi hàm quyền xoá trong thân xử lý (mặc định từ chối). Trang riêng và route khôi phục đứng sau ô chỉ Toàn quyền. Đường đổi quyền giữ cổng cũ, thêm luật ở `highPermissionProblem` và nhánh Quản trị của `roleAssignmentProblem`. **Chỗ giao diện ẩn/hiện bị đổi nghĩa:** nút xoá trên mỗi màn chỉ hiện khi hàm quyền xoá cho phép — giao diện không phải cổng; ô tick quyền ở màn tài khoản hiện mã mới chỉ cho Toàn quyền.
 
 ## Phương án bị loại
 
 - **Danh sách người được xoá lưu riêng** (khuôn thành viên nhóm hỗ trợ, ADR-0119): thành nguồn quyền thứ hai ngoài bản đồ quyền, lệch HC 5.28 (ADR-0119 có trước điều 5.28), đúng dạng lỗi 2026-09-24 «bản đồ được đọc nhầm là đang thi hành».
 - **Cho cả ba vai xoá mà không cấp riêng** (ô `any` cho ba cột): trái lời chủ «Toàn quyền sẽ cấp cho thành viên khác».
 - **Người xoá vẫn thấy và tự khôi phục trong một thời hạn:** trái lời chủ «ẩn đi hoàn toàn khỏi tất cả màn hiển thị».
-- **Xoá thật ngay ở lệnh này:** thuộc Đợt 2, cần sửa Hiến pháp (mục 5.8) ở kho luật gốc trước.
+- **Gỡ mã xoá ngầm khi tài khoản mất cả ba quyền:** Quản trị sẽ gỡ được mã gián tiếp, trái «chỉ Toàn quyền gỡ».
+- **Xoá thật ngay ở lệnh này:** thuộc Đợt 2, cần sửa Hiến pháp ở kho luật gốc trước (Đ6).
 
 ## Hệ quả chủ cần biết
 
 - **Chữ «Xoá» nhưng dữ liệu vẫn còn** cho tới khi có Đợt 2. Hộp xác nhận phải nói rõ, để người dùng không tưởng đã mất hẳn.
+- **Sổ công nợ và chuyến xe đã chạy vẫn còn một dòng «Đơn đã xoá»** (nhân viên nội bộ thấy kèm mã đơn), có chủ ý, vì sổ tiền không được lọc (ADR-0165, ADR-0164 Đ3).
 - **Xoá nhầm chỉ Toàn quyền cứu được**; người xoá không còn thấy bản ghi.
-- **Kế toán không xoá được đơn** theo đề xuất 1, vì hôm nay Kế toán không sửa đơn. Kế toán xoá được hồ sơ không gắn tài khoản và cấu hình hoa hồng.
+- **Kế toán không xoá được đơn** theo đề xuất 1, vì hôm nay Kế toán không sửa đơn. Kế toán xoá được hồ sơ không gắn tài khoản và cấu hình hoa hồng. **Tài khoản Kế toán chỉ Toàn quyền xoá.**
+- **Quản trị không hạ vai được người đang giữ quyền xoá** cho tới khi Toàn quyền gỡ quyền xoá trước.
+- **Quản lý bán hàng được cấp quyền xoá phải dùng ứng dụng xác thực** khi đăng nhập lớp hai, không dùng mã email (đề xuất ở Đ2).
 - **Đường dẫn đã gửi khách sẽ chết** khi đơn bị xoá, cho tới khi Toàn quyền khôi phục (ADR-0164).
 - **Hồ sơ đã xoá không hiện khi tra trùng**, nên có thể tạo hồ sơ trùng; khôi phục rồi phải gộp (ADR-0164).
 - **Thêm một mã quyền làm mọi bài kiểm «tập con quyền» chạy gấp đôi** (từ 2^11 lên 2^12 tập — `src/modules/parties/CLAUDE.md`); kế hoạch phải đo thời gian bộ kiểm.
@@ -135,25 +148,35 @@ Tên mới chưa chốt thì khai «chờ chọn» ở bảng tham chiếu (`src
 
 ## Việc kèm khi thi công
 
-Như ADR-0164 «Việc kèm», cộng: mã quyền mới ở `PERMISSION_CODES` và `PERMISSION_LABEL`; danh sách chỉ-Toàn-quyền-cấp và luật cặp ở `src/shared/roles.ts`; hai hàng ở `src/shared/permissions.ts` và bài ghim từng ô; ô tick ở màn tài khoản; tên chờ chọn ở `src/shared/bang-tham-chieu*.ts`; `docs/SO-HANG-RAO.md` (hàm quyền xoá trong `GUARDS`, trigger); `docs/data-dictionary.json` + `npm run dict`; cột chi tiết dòng 4, 5, 12 của `docs/kernel-18.md`. Lúc nhập vào bản chính: dòng mục lục của ADR-0164, ADR-0165, ADR-0166 trong `docs/adr/README.md` thêm chỉ dẫn sang ADR-0238.
+Như ADR-0164 «Việc kèm», cộng:
+
+- **Mã quyền mới:** `PERMISSION_CODES`, `PERMISSION_LABEL`; danh sách chỉ-Toàn-quyền-cấp và luật kéo theo ở `src/shared/roles.ts` (`highPermissionProblem`, nhánh Quản trị của `roleAssignmentProblem`); `allowedFactors` ở `src/modules/auth/mfa-rules.ts`; ô tick ở màn tài khoản.
+- **Migration** (khuôn `migrations/0140_quan_ly_ban_hang.sql`): một dòng `stf_permission_type` (bảng quyền của tài khoản có khoá ngoại bắt buộc tới đó — `migrations/0012`); một dòng công tắc trợ lý theo mã quyền (`tl_vai`, như `0140`); rà ràng buộc `acting_role` của «Xem như vai trò khác» (`migrations/0145_xem_nhu_vai.sql`) — mã mới có thuộc nhóm xem như được hay không; luật kéo theo ở cơ sở dữ liệu nếu làm được (HC 5.1), không thì ghi «dựa vào kỷ luật» và thêm luật `audit-invariants`.
+- **Bản đồ quyền:** hai hàng ở `src/shared/permissions.ts` và bài ghim từng ô; hàm quyền xoá trong `GUARDS` của `src/route-write-guard.test.ts`.
+- **Tên:** dòng chờ chọn ở `src/shared/bang-tham-chieu*.ts`, chia nghĩa «Xoá» theo ngữ cảnh.
+- **Sổ và tờ khai:** `docs/SO-HANG-RAO.md` (hàm quyền xoá trong `GUARDS`, trigger); `docs/data-dictionary.json` + `npm run dict`; cột chi tiết dòng 4, 5, 12 của `docs/kernel-18.md`.
+- **Lúc nhập vào bản chính:** dòng mục lục của ADR-0164, ADR-0165, ADR-0166 trong `docs/adr/README.md` thêm chỉ dẫn sang ADR-0238.
 
 ## Tiêu chí nghiệm thu
 
-1. Quản trị, Kế toán, Quản lý bán hàng **chưa** được cấp mã gọi lệnh xoá → từ chối (403). Được cấp → xoá được đúng các ô ở bảng Đ3; ngoài phạm vi (ví dụ Quản lý bán hàng xoá đơn của người khác, Kế toán xoá đơn) → 403.
-2. Không gán được mã xoá cho tài khoản thiếu cả `ADMIN`, `ACCOUNTING`, `SALES_MANAGER` (gồm Nhân sự, Bán hàng thuần, Đối tác) → máy chủ từ chối lúc gán. Quản trị cấp hoặc gỡ mã cho người khác, kể cả khi tạo tài khoản mới mang mã → 403.
-3. Bỏ quyền cuối cùng trong ba quyền khi tài khoản còn mã xoá → bị từ chối (hoặc mã gỡ cùng lô, theo kế hoạch). Không bao giờ có tài khoản giữ mã mà thiếu cả ba — có luật kiểm ở `audit-invariants`.
-4. Sau khi xoá, **người xoá** và mọi vai khác (kể cả Đối tác, Tài xế) không thấy bản ghi ở bất kỳ route đọc nào (bộ quét của ADR-0164 Đ4). Thêm cố ý một route không lọc → bài quét đỏ; hoàn nguyên → xanh (ghi sổ hàng rào).
+1. Quản trị, Kế toán, Quản lý bán hàng **chưa** được cấp mã gọi lệnh xoá → từ chối (403). Được cấp → xoá được đúng các ô ở bảng Đ3; ngoài phạm vi (ví dụ Quản lý bán hàng xoá đơn của người khác, Kế toán xoá đơn, Quản trị xoá tài khoản Kế toán) → 403.
+2. Không gán được mã xoá cho tài khoản thiếu cả `ADMIN`, `ACCOUNTING`, `SALES_MANAGER` (gồm Nhân sự, Bán hàng thuần, Đối tác) → máy chủ từ chối lúc gán. Quản trị hoặc Nhân sự cấp hoặc gỡ mã cho người khác → 403, ở **cả ba đường**: gán vai (kể cả dòng chỉnh tay thêm / bớt), đường đổi quyền cũ `PUT …/permissions`, tạo tài khoản mới mang mã.
+3. Đổi vai làm tài khoản mất quyền cuối cùng trong ba quyền khi còn mã xoá → bị từ chối với câu hướng dẫn nhờ Toàn quyền gỡ mã. Không bao giờ có tài khoản giữ mã mà thiếu cả ba — có luật kiểm ở `audit-invariants`.
+4. Sau khi xoá, **người xoá** và mọi vai khác (kể cả Đối tác, Tài xế) không thấy bản ghi ở bất kỳ danh sách, tìm kiếm, ô chọn, số đếm hay màn chi tiết nào (bộ quét của ADR-0164 Đ4), **trừ hai chỗ có chủ ý** ở Đ1: dòng «Đơn đã xoá» trên Sổ công nợ và trên chuyến đã kết thúc. Thêm cố ý một route không lọc → bài quét đỏ; hoàn nguyên → xanh (ghi sổ hàng rào).
 5. Toàn quyền thấy bản ghi ở trang riêng, với ai xoá, lúc nào, lý do. Dòng nhật ký có mã bản ghi, không có tên, số điện thoại, email.
 6. Nếu chủ chọn khuyến nghị Câu 1: người được cấp xoá đơn đã có tiền → từ chối với câu nói rõ lý do; Toàn quyền xoá được, và mọi tiêu chí của ADR-0165 đạt.
 7. Khôi phục: chỉ Toàn quyền; mọi dòng của bản ghi giống hệt trước khi xoá; `audit-invariants` đạt trước khi xoá, sau khi xoá và sau khi khôi phục; tài khoản vẫn ngưng, cấu hình vẫn tắt.
 8. Không xoá được chính mình, tài khoản Toàn quyền cuối cùng, hồ sơ công ty chủ.
 9. Xoá một dịch vụ rồi chạy đồng bộ Sheet (dòng còn trên Sheet, kể cả khi Sheet đổi giá) → dịch vụ vẫn không hiện cho người lập đơn.
 10. Mọi nút và trang mới có dòng ở bảng tham chiếu (chờ chọn được); bài so chữ nút xanh.
+11. Hàm quyền xoá là **một** hàm thuần, có trong `GUARDS`: thêm cố ý một route xoá không hỏi hàm đó → `src/route-write-guard.test.ts` đỏ; hoàn nguyên → xanh.
+12. Người đã xoá (có mã xoá, không phải Toàn quyền) gọi lệnh khôi phục chính bản ghi mình vừa xoá → 403.
+13. Người giữ mã xoá chỉ bật được bảo mật hai lớp bằng ứng dụng xác thực; yếu tố email không còn được tính (nếu chủ không bác đề xuất ở Đ2).
 
 ## Câu cần chủ chọn (trả lời «theo khuyến nghị» được cho cả ba)
 
 1. **Đơn đã có tiền ai được xoá?** Khuyến nghị (a): chỉ Toàn quyền; người được cấp chỉ xoá đơn chưa có tiền. Phương án (b), (c) ở Đ4. Vì sao hỏi: câu này quyết định có mở thêm vùng sổ tiền đang hở (HC-4.2) hay không.
 2. **Đợt 1 có giữ bốn nhóm dữ liệu của quyết định 4/11 không?** Khuyến nghị: giữ bốn nhóm (đơn, hồ sơ, tài khoản, cấu hình hoa hồng và dịch vụ); loại khác thêm sau bằng quyết định ngắn. Vì sao hỏi: chủ nói «tất cả dữ liệu», còn bốn nhóm chưa phải tất cả.
-3. **Tên gọi:** khuyến nghị «Xoá», «Thùng rác», «Khôi phục», mã quyền «Quyền xoá», chữ trên sổ «Đơn đã xoá» (bảng ở mục «Tên gọi»). Vì sao hỏi: tên trên màn hình chỉ chủ chọn (HC 5.27).
+3. **Tên gọi:** khuyến nghị «Xoá», «Thùng rác», «Khôi phục», mã quyền «Quyền xoá», chữ trên sổ «Đơn đã xoá», câu «Dữ liệu này đã bị xoá» (bảng ở mục «Tên gọi»). Vì sao hỏi: tên trên màn hình chỉ chủ chọn (HC 5.27).
 
 **Câu duyệt mẫu:** «Duyệt ADR-0238 theo khuyến nghị; cho phép xây trên HC-5.19, có ghi lý do.»
