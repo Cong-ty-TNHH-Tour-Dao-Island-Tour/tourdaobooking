@@ -1200,7 +1200,7 @@ button.xm-the { min-height: var(--tap-min); cursor: pointer; }
 .hdv-cancel-text { margin: 0 0 var(--s4); font-weight: var(--fw-semibold); line-height: 1.5; }
 .hdv-nowrap { white-space: nowrap; }
 .hdv-sheet-foot { display: flex; gap: var(--s2); }
-.sheet-foot.hdv-sheet-foot .btn { flex: 1; min-height: var(--h-hdv-btn); font-weight: var(--fw-heavy); border-radius: var(--radius-md); }
+.sheet-foot.hdv-sheet-foot :is(.btn, .nut) { flex: 1; min-height: var(--h-hdv-btn); font-weight: var(--fw-heavy); border-radius: var(--radius-md); }
 button.row-link.danger { color: var(--c-danger); font-weight: var(--fw-bold); }
 
 html { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; touch-action: pan-x pan-y; } /* chủ quyết 30/9 "khoá chức năng phóng": pan-x pan-y = chỉ cuộn, không phóng to (cả chạm đúp lẫn hai ngón); kèm viewport user-scalable=no + chặn gesturestart ở web/pwa.ts vì iOS có thể bỏ qua viewport */
@@ -4557,7 +4557,8 @@ body[data-khung-goc] .nut[data-cap="nguy-hiem"] { color: var(--c-danger-text); b
 @media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-soft); } }
 /* Nút chốt việc không hoàn tác trong khung hỏi lại ngay trên trang (Huỷ đơn, Bỏ lượt, Trả lại…): nền đỏ đặc như hộp xác nhận chung (gỡ lớp cũ, đợt G2 1/12/2026). */
 body[data-khung-goc] .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
-body[data-khung-goc] .nut.hk-xoa { color: var(--c-danger); } /* «Bỏ khỏi danh sách» giữ chữ đỏ như trước khi gỡ lớp cũ */
+body[data-khung-goc] .nut.hk-xoa { color: var(--c-danger); }
+body[data-khung-goc] .nut.dqdt-dong { white-space: normal; } /* tên bên đặt dài xuống dòng như nút .btn cũ */ /* «Bỏ khỏi danh sách» giữ chữ đỏ như trước khi gỡ lớp cũ */
 @media (hover: hover) { body[data-khung-goc] .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .o { min-height: var(--kg-cao-o); margin: 0; padding: 0 var(--s3); font-size: var(--fs-field); border-color: var(--c-input-border); border-radius: var(--kg-bo-nho); }
 body[data-khung-goc] .o[data-loai="nhieu-dong"] { padding: var(--s3); }

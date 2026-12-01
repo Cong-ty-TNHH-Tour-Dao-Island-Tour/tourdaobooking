@@ -36,6 +36,7 @@ const MAN = [
   { so: 16, tk: "ctv", url: `/order?id=${DON_DT}`, ten: "doi-tac-cong-no", bam: ['[data-action="cong-no-dai-ly"]'] },
   { so: 17, tk: "sales", url: "/order-form", ten: "tao-don", ca: true },
   { so: 18, tk: "sales", url: `/order?id=${DON}`, ten: "huy-don-da-chon", bam: ['[data-action="cancel-order"]', 'input[name="huy-ly-do"]'], cuon: 'button[type="submit"]' },
+  { so: 19, tk: "hdv", url: "/viec-cua-toi", ten: "tu-choi-hdv", bam: ['[data-action="tu-choi"]'] },
 ].filter((m) => !chon || chon.has(m.so));
 
 const thu = join(ra, "anh", nhan);
