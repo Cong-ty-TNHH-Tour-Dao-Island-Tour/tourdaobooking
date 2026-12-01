@@ -492,7 +492,7 @@ export async function initShell(): Promise<Staff> {
     // Khung thật: ô chữ cái đầu là NÚT mở menu tên tài khoản (cùng menu với tên ở chân thanh bên — chủ dự án 8/11); khung tạm giữ ô trang trí như cũ.
     let avatar: HTMLElement;
     if (st) {
-      const nut = h("button", { class: "bar-avatar", type: "button", "aria-label": `Tài khoản: ${st.fullName}` }, tat);
+      const nut = h("button", { class: "bar-avatar", type: "button", "aria-label": `${tat}, ${st.fullName}` }, tat); // tên đọc chứa chữ đang hiện (WCAG 2.5.3; src/bar-avatar-ten-doc.test.ts); bỏ chữ «Tài khoản» để gói trang không vượt trần
       ganMenuTaiKhoan(nut, st, () => void logout());
       avatar = nut;
     } else avatar = h("span", { class: "bar-avatar", "aria-hidden": "true" }, tat);

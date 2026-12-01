@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Rà soát cuối phiên menu Thiết lập (01/12): máy đo giao diện bắt axe label-content-name-mismatch ở nút chữ cái đầu thanh trên (mọi trang, điện thoại).
+    // Nhánh claude/cai-dat-lap-don. Không migration, không đổi quyền. Số 3.58 = sau 3.57 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.58",
+    date: "2026-12-01",
+    items: [
+      { kind: "sua", text: "Điện thoại: nút chữ cái đầu ở thanh trên được máy đọc màn hình đọc kèm đúng chữ đang hiện, dễ gọi bằng giọng nói." },
+    ],
+  },
+  {
     // Trang riêng «Cài đặt lập đơn» (đặc tả 2026-11-26 menu Thiết lập nhiều tầng, câu 3; chủ duyệt «Duyệt cả ba»). Nhánh claude/cai-dat-lap-don. Không migration, không đổi quyền.
     // Số 3.57 = sau 3.56 (đợt E khung gốc, đã gộp vào main trên máy); nhánh khác nhập trước thì bước A.0 đặt lại số và ngày.
     version: "3.57",

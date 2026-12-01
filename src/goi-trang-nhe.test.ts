@@ -135,7 +135,8 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // nguyên văn «duyệt, nhưng đơn có dòng nhập tay vẫn được trả lúc checkin», trả lời điều 1 «nới trần dung lượng trang Đơn hàng thêm 109 byte»). Trần = đúng số đo.
 // Nới 119.629 → 119.881 (+252, trang riêng «Cài đặt lập đơn» — đặc tả 2026-11-26-menu-thiet-lap-nhieu-tang câu 3, chủ duyệt 26/11 «Duyệt cả ba»): một dòng `TRANG` (kèm `moTrang`),
 // một dòng `tl()` nhóm Hệ thống và một dòng `TRANG_TOI`, tên có dấu thành \uXXXX. Chỉ điều hướng. Đo thật trên nền main 953c81fc7. Chủ duyệt riêng con số này 01/12/2026, nguyên văn «Duyệt nâng trần 252 byte». Trần = đúng số đo.
-const TRAN_ORDERS = 119_881;
+// Hạ 119.881 → 119.868 (−13, 01/12/2026): tên đọc nút chữ cái đầu thanh trên bỏ chữ «Tài khoản: » (WCAG 2.5.3, src/bar-avatar-ten-doc.test.ts). Trần = đúng số đo.
+const TRAN_ORDERS = 119_868;
 
 function dung(trang: string) {
   const r = buildSync({
