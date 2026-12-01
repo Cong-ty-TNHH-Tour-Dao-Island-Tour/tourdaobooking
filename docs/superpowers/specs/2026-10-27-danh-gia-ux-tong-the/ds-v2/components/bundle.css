@@ -45,6 +45,7 @@ body.sheet-open { overflow: hidden; }
 .nut[data-cap="phu"] { color: var(--c-primary); background: var(--c-btn-soft-bg); border-color: var(--c-btn-soft-border); }
 .nut[data-cap="loi"] { color: var(--c-primary); background: transparent; border-color: transparent; }
 .nut[data-co="lon"] { min-height: var(--h-control-lon); }
+.nut[data-rong="day"] { display: flex; width: 100%; } /* nút trải hết bề ngang (thay .btn-block khi gỡ lớp cũ, 01/12/2026) */
 .nut[data-tong="san-ho"] { color: var(--c-on-dark); background: var(--c-accent); border-color: var(--c-accent); }
 .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
 .nut:focus-visible { outline: var(--focus-ring) solid var(--c-focus); outline-offset: var(--vanh-cach); }
@@ -861,6 +862,16 @@ body[data-khung-goc] .dau-trang > .day-phai { margin-left: auto; }
 /* -- Đợt E (30/11/2026) — trang Tôi: mục con trong khối «Cài đặt lập đơn»; dòng gập trong khối đủ vùng chạm 44. -- */
 body[data-khung-goc] .muc-con > p { margin: 0; }
 body[data-khung-goc] .khoi summary { display: flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
+/* -- Gỡ lớp cũ đợt G1 (thành phần dùng chung, 01/12/2026): các luật ngữ cảnh trước đây gắn vào .btn, nay cho .nut. Chỉ token. -- */
+body[data-khung-goc] .nut.topbar-new { display: none; } /* .nut khai sau .topbar-new nên phải ẩn lại: «Tạo đơn» ở thanh trên chỉ hiện từ 900px (dưới đó nằm ở thanh tab) */
+@media (min-width: 900px) { body[data-khung-goc]:not([data-title="Tạo đơn"]) .nut.topbar-new { display: inline-flex; } } /* trang Tạo đơn không lặp nút «Tạo đơn» ở thanh trên (luật body[data-title="Tạo đơn"] .topbar-new) — kiểm độc lập G1 */
+@media (hover: hover) { body[data-khung-goc] .sheet-foot-xac-nhan .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
+body[data-khung-goc] .hh-tim-ket-qua .nut { justify-content: flex-start; white-space: normal; text-align: left; } /* danh sách đối tác tìm được: tên canh trái, tên dài xuống dòng */
+body[data-khung-goc] .nut.tl-ve-goc { font-size: var(--fs-label); }
+body[data-khung-goc] :is(.nut.tl-ve-goc, .nut.tl-cuoc-moi) { text-decoration: underline; text-underline-offset: var(--s1); } /* hai lối chữ nhỏ của Trợ lý giữ gạch chân như cũ, kẻo trông như chữ thường */
+body[data-khung-goc] .hh-dong-nut > .nut { flex: 1 1 auto; } /* hộp kết thúc mức (sổ đại lý): hai nút chia đều bề ngang như cũ */
+body[data-khung-goc] .cot-cap .nut { white-space: normal; text-align: left; justify-content: flex-start; } /* ô cấp trong bảng Quản lý tài khoản: chữ «Đại lý cấp 2 (cấp riêng)» xuống dòng trong nút, không đẩy bảng tràn khối (đo khung 1360) */
+body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 /* Trang Tôi (đợt E, 30/11/2026): liên kết «Chưa xác minh» ở khối Hồ sơ của tôi đủ vùng chạm 44 (luật riêng của trang, ngoài phần khung). */
 #ho-so-cua-toi a.dau-xm { min-height: var(--tap-min); }
