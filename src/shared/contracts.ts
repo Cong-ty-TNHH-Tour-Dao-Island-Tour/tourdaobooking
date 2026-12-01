@@ -2780,11 +2780,14 @@ export interface UnpaidSummaryResponse {
 
 /** Một dòng "Sổ của tôi" (`GET /api/ledger/mine`): mã đơn, ngày, loại, số tiền (dương = mình giữ thêm), số dư sau dòng — KHÔNG tên/SĐT khách. */
 export interface SoCuaToiDongDto {
+  /** null = dòng không gắn đơn, HOẶC dòng của đơn đã xoá mà người xem giữ quyền Đối tác (ADR-0165 Đ3 — không nhận mã đơn). */
   maDon: string | null;
   ngay: string;
   loai: string;
   soTien: number;
   soDu: number;
+  /** Chỉ có khi đơn của dòng đang ở Thùng rác (ADR-0238 Đ1, ADR-0165 Đ3): chữ «Đơn đã xoá» thay tên đơn; dòng và số giữ nguyên. */
+  nhanDon?: string;
 }
 export interface SoCuaToiResponse {
   /** Tiền đang giữ, KHÔNG gồm khoản phân định (ADR-0116). `dong[].soDu` là số dư sổ, gồm cả khoản. */
@@ -2855,7 +2858,7 @@ export interface SoCongNoDonDto {
   /** null = dòng sổ không gắn đơn. */
   orderId: string | null;
   maDon: string | null;
-  /** Nhãn tiếng Việt (`trangThaiHienThi`; đơn huỷ còn tiền bên này giữ: «Đã huỷ — cọc còn giữ»). */
+  /** Nhãn tiếng Việt (`trangThaiHienThi`; đơn huỷ còn tiền bên này giữ: «Đã huỷ — cọc còn giữ»; đơn đang ở Thùng rác: «Đơn đã xoá» — ADR-0165 Đ3). */
   trangThai: string;
   /** Ngày phát sinh của dòng sổ gần nhất trên đơn (YYYY-MM-DD) — KHÔNG phải ngày đi (billing không đọc được ngày đi qua view công bố). */
   ngayGanNhat: string;

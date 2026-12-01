@@ -60,7 +60,12 @@ const LINE_COLS = `l.id, l.posting_id, l.debtor_party_id, l.creditor_party_id, l
   p.kind_code AS posting_kind, p.occurred_date, p.reason, ol.order_code`;
 const LINE_JOIN = `FROM bil_debt_line l JOIN bil_posting p ON p.id = l.posting_id LEFT JOIN v_ord_order_label ol ON ol.id = l.order_id`;
 const LINES_OF_ORDER = defineSql("billing", "lines_of_order", `SELECT ${LINE_COLS} ${LINE_JOIN} WHERE l.order_id = ?1 ORDER BY l.rowid`);
-const LINES_OF_PARTY = defineSql("billing", "lines_of_party", `SELECT ${LINE_COLS} ${LINE_JOIN} WHERE l.debtor_party_id = ?1 OR l.creditor_party_id = ?1 ORDER BY l.rowid`);
+// ADR-0165 Đ3, ADR-0238 Đ1 (Task 5): sổ của một bên giữ MỌI dòng, kể cả của đơn đã xoá — cột `don_da_xoa` (1 = đơn đang ở Thùng rác, view công bố của orders) để thay tên bằng «Đơn đã xoá».
+const LINES_OF_PARTY = defineSql(
+  "billing",
+  "lines_of_party",
+  `SELECT ${LINE_COLS}, (l.order_id IN (SELECT order_id FROM v_ord_order_trash)) AS don_da_xoa ${LINE_JOIN} WHERE l.debtor_party_id = ?1 OR l.creditor_party_id = ?1 ORDER BY l.rowid`,
+);
 const LINES_OF_RECEIPT = defineSql("billing", "lines_of_receipt", `SELECT ${LINE_COLS} ${LINE_JOIN} WHERE l.receipt_id = ?1 ORDER BY l.rowid`);
 const LINE_BY_ID = defineSql("billing", "line_by_id", `SELECT ${LINE_COLS} ${LINE_JOIN} WHERE l.id = ?1`);
 const LINE_REVERSED = defineSql("billing", "line_reversed", `SELECT id FROM bil_debt_line WHERE reverses_line_id = ?1`);
@@ -82,7 +87,8 @@ export interface LineDbRow {
   order_code: string | null;
 }
 export const linesOfOrder = async (db: D1Database, orderId: string): Promise<LineDbRow[]> => (await db.prepare(LINES_OF_ORDER).bind(orderId).all<LineDbRow>()).results;
-export const linesOfParty = async (db: D1Database, partyId: string): Promise<LineDbRow[]> => (await db.prepare(LINES_OF_PARTY).bind(partyId).all<LineDbRow>()).results;
+export const linesOfParty = async (db: D1Database, partyId: string): Promise<(LineDbRow & { don_da_xoa: number | null })[]> =>
+  (await db.prepare(LINES_OF_PARTY).bind(partyId).all<LineDbRow & { don_da_xoa: number | null }>()).results;
 export const linesOfReceipt = async (db: D1Database, receiptId: string): Promise<LineDbRow[]> => (await db.prepare(LINES_OF_RECEIPT).bind(receiptId).all<LineDbRow>()).results;
 export const lineById = (db: D1Database, id: string): Promise<LineDbRow | null> => db.prepare(LINE_BY_ID).bind(id).first<LineDbRow>();
 export const lineReversed = async (db: D1Database, id: string): Promise<boolean> => (await db.prepare(LINE_REVERSED).bind(id).first()) !== null;
@@ -276,10 +282,11 @@ export const balanceOfParty = async (db: D1Database, partyId: string): Promise<n
 const ORDER_STATES_OF_PARTY = defineSql(
   "billing",
   "order_states_of_party",
-  `SELECT s.id, s.status, s.delivered_at, s.completed_at FROM v_ord_order_state s
+  `SELECT s.id, s.status, s.delivered_at, s.completed_at, s.is_trashed FROM v_ord_order_state s
    WHERE s.id IN (SELECT l.order_id FROM bil_debt_line l WHERE l.debtor_party_id = ?1 OR l.creditor_party_id = ?1)`,
 );
-export type OrderStateRow = { id: string; status: "draft" | "confirmed" | "cancelled"; delivered_at: string | null; completed_at: string | null };
+/** `is_trashed` (ADR-0238 Đ1): 1 = đơn đang ở Thùng rác — sổ giữ dòng, thay nhãn bằng «Đơn đã xoá» (ADR-0165 Đ3). */
+export type OrderStateRow = { id: string; status: "draft" | "confirmed" | "cancelled"; delivered_at: string | null; completed_at: string | null; is_trashed: number };
 export const orderStatesOfParty = async (db: D1Database, partyId: string): Promise<OrderStateRow[]> =>
   (await db.prepare(ORDER_STATES_OF_PARTY).bind(partyId).all<OrderStateRow>()).results;
 

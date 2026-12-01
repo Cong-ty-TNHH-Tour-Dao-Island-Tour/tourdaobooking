@@ -39,7 +39,7 @@ import {
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
 } from "./modules/parties";
 import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
-import { demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, ngayChupGanNhat, ordersModule } from "./modules/orders";
+import { demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { accountOfParty, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh } from "./modules/staff";
 import { dayGoCua, dayGoCuaDoi, dongChuyenTheoId, tatMayCuaCacPhienStatement, tatMayCuaPhienStatement, tatMayStatement, tatMayTruPhienStatement, thongbaoModule } from "./modules/thongbao";
 import { troLyModule } from "./modules/tro-ly";
@@ -311,11 +311,14 @@ const APP_OPTIONS: AppOptions = {
       // ADR-0142: loại báo cần biết Bán hàng phụ trách / lời mời HIỆN TẠI (hai lần đọc thêm); các loại khác không đọc gì thêm.
       const canBanHang = !LOAI_KHONG_CAN_BAN_HANG.has(e.thayDoi);
       const bhNoi = banHangNoi(env.DB);
-      const [ref, handlerSau, banHangMap, loiMo] = await Promise.all([
+      const [ref, handlerSau, banHangMap, loiMo, daXoa] = await Promise.all([
         findOrderRef(env.DB, e.orderId), handlerOf(env.DB, e.orderId),
         canBanHang ? bhNoi.banHangCuaDon([e.orderId]) : null, canBanHang ? bhNoi.loiMoiMoCua(e.orderId) : null,
+        donTrongThungRac(env.DB, e.orderId),
       ]);
-      if (!ref) return;
+      // ADR-0164 Đ3, ADR-0238 Đ1 (Task 5): đơn đang ở Thùng rác — không sự kiện Bảng tin, không báo đẩy (lệnh sổ ADR-0165 Đ3 vẫn chạy trên đơn đó và vẫn gọi tới đây).
+      // Lệnh Xoá không gọi tới đây (ADR-0165 Đ4): màn đang mở thấy đơn đã xoá ở lần tải / bấm kế tiếp (410).
+      if (!ref || daXoa) return;
       const banHang = banHangMap?.get(e.orderId)?.staffId ?? null;
       const nguoiDuocMoi = loiMo?.staffId ?? null;
       const loiMoi = loiMo && nguoiDuocMoi !== null ? { staffId: nguoiDuocMoi, hanIso: loiMo.hanIso } : null;

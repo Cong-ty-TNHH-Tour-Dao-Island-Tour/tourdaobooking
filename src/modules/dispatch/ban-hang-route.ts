@@ -13,7 +13,7 @@ import { tripDeparted } from "../../shared/trip-rules";
 import { vnToday } from "../../shared/vn-date";
 import { banHangThang, banHangCuaDon, cauDoiBanHang, cauMoBanHangNeuTrong, cauKhepLoiMoiSauNhan, cauThemChinhSach, cauTuChoiLoiMoi, khungGioHanhChinh, moiNhatChinhSach } from "./ban-hang";
 import { danhSachBanHangMoi, kiemBanHangMoi, loiMoiMoCua } from "./ban-hang-moi";
-import { findHandledOrderIds, orderDelivered } from "./repository";
+import { donDaXoaTrong, findHandledOrderIds, orderDelivered } from "./repository";
 import { parseOrderIds } from "./rules";
 
 /** Số đơn tối đa của một lần tra `GET /api/dispatch/ban-hang` (trang Danh sách đơn). */
@@ -58,18 +58,21 @@ export const banHangRoutes = [
     if (!parsed.ok) return error(400, "invalid_input", parsed.message);
     if (parsed.ids.length > TOI_DA_TRA_BAN_HANG) return error(400, "invalid_input", `Chỉ tra được tối đa ${TOI_DA_TRA_BAN_HANG} đơn mỗi lần.`);
     const ra: BanHangCuaDonResponse = {};
-    if (parsed.ids.length === 0) return json(ra);
+    // ADR-0238 Đ1 (Task 5): đơn đã xoá như đơn không có (bỏ khỏi kết quả).
+    const daXoa = await donDaXoaTrong(env.DB, parsed.ids);
+    const ids = parsed.ids.filter((id) => !daXoa.has(id));
+    if (ids.length === 0) return json(ra);
     const [chu, cua, daPhuTrach, dangCho] = await Promise.all([
-      Promise.all(parsed.ids.map((id) => findOrderOwner(env.DB, id))),
-      banHangCuaDon(env.DB, parsed.ids),
+      Promise.all(ids.map((id) => findOrderOwner(env.DB, id))),
+      banHangCuaDon(env.DB, ids),
       findHandledOrderIds(env.DB, staff.id).then((a) => new Set(a)),
-      donDangChoXacNhan(env.DB, parsed.ids), // đơn nháp ĐANG CHỜ xác nhận: người xét (`order.confirm.review`) được tra để vẽ khối Người phụ trách
+      donDangChoXacNhan(env.DB, ids), // đơn nháp ĐANG CHỜ xác nhận: người xét (`order.confirm.review`) được tra để vẽ khối Người phụ trách
     ]);
     const nguoiXet = can(staff, "order.confirm.review");
     const hep = holdsPartner(staff) || holdsIntern(staff); // chỉ tên
     const khung = hep ? null : await khungGioHanhChinh(env.DB);
     const nowIso = new Date().toISOString();
-    for (const [i, id] of parsed.ids.entries()) {
+    for (const [i, id] of ids.entries()) {
       const o = chu[i];
       if (!o) continue;
       const choXet = o.status === "draft" && o.staffId !== staff.id && dangCho.has(id) && nguoiXet; // nháp của người khác: CHỈ khi đang chờ xác nhận VÀ người gọi là người xét

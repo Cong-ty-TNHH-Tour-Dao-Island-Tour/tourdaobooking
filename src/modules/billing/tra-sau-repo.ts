@@ -183,11 +183,13 @@ export const ghiNhacStatement = (db: D1Database, v: { orderId: string; loai: str
  * Đơn Trả sau đã xác nhận còn mốc hạn trả (ứng viên nhắc) — lọc nợ ở JS bằng cùng hàm tính nợ. GỒM CẢ đơn đã tới bước «Khách đã trả đủ» (ADR-0181 Đ1): đối tác ghi đủ tiền mà chưa nộp
  * thì đơn vẫn còn nợ (ADR-0177) và vẫn được nhắc; ADR-0173 Đ3 mục 2 chỉ bỏ đơn ĐÃ TRẢ ĐỦ. Danh sách lớn dần theo mọi đơn Trả sau đã xong (ADR-0181 Hệ quả, xem lại khi lớn).
  */
+// ADR-0164 Đ3, ADR-0238 Đ1 (Task 5): CHỈ đường đọc của Cron nhắc hạn — bỏ đơn đang ở Thùng rác TRƯỚC khi ghi tin (trigger 0196 chặn `bil_credit_reminder` của đơn đó; thiếu
+// điều kiện này thì một đơn đã xoá làm lượt Cron ném giữa vòng). Số nợ / hạn mức Trả sau KHÔNG lọc (chủ chọn C2) — các câu khác đọc v_ord_don_tra_sau giữ nguyên.
 const DON_CO_HAN = defineSql(
   "billing",
   "credit_orders_with_due",
   `SELECT id, order_code, booker_party_id, status, delivered_at, credit_due_at, credit_grace_until, credit_basis FROM v_ord_don_tra_sau
-   WHERE status = 'confirmed' AND credit_due_at IS NOT NULL AND booker_party_id IS NOT NULL ORDER BY credit_due_at`,
+   WHERE status = 'confirmed' AND credit_due_at IS NOT NULL AND booker_party_id IS NOT NULL AND id NOT IN (SELECT order_id FROM v_ord_order_trash) ORDER BY credit_due_at`,
 );
 export const donCoHanTra = async (db: D1Database): Promise<DonTraSauRow[]> => (await db.prepare(DON_CO_HAN).all<DonTraSauRow>()).results;
 /** Tài khoản ĐANG HOẠT ĐỘNG của các hồ sơ bên đặt (người nhận tin nhắc) — view công bố của staff, một câu cho nhiều hồ sơ. */

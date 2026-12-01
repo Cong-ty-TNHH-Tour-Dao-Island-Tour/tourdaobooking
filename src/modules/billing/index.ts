@@ -4,7 +4,7 @@
 // Mỗi route hỏi `can()` với ô của MATRIX TRƯỚC khi đọc thân / ghi (cổng router chỉ lọc thô — ADR-0019). Bảng tin (ADR-0022, ADR-0025 đ8): route ghi dưới
 // /api/orders/* báo `baoThayDoi` ĐÚNG MỘT lần, chỉ ở nhánh thành công, sau khi lô ghi xong (hàng rào src/bang-tin-guard.test.ts phủ tệp này).
 import type {
-  BienLaiChayLaiResponse, BienLaiChoXoaResponse, KenhThuDoiTacDto, CocDemResponse, CocDoiChieuResponse, CocListResponse, ConDuocDungTraSauResponse, DonNoTraSauResponse, GoiYTraSauResponse, HanMucTraSauListResponse, TraSauCuaToiResponse, TraSauHoSoResponse, KySoResponse, LedgerBalancesResponse, NhapKeToanResponse, OrderPaymentsResponse, ReceiptDto, SoCongNoBenResponse, SoCongNoResponse, SoCuaToiResponse,
+  BienLaiChayLaiResponse, BienLaiChoXoaResponse, DonNoTraSauDto, KenhThuDoiTacDto, CocDemResponse, CocDoiChieuResponse, CocListResponse, ConDuocDungTraSauResponse, DonNoTraSauResponse, GoiYTraSauResponse, HanMucTraSauListResponse, TraSauCuaToiResponse, TraSauHoSoResponse, KySoResponse, LedgerBalancesResponse, NhapKeToanResponse, OrderPaymentsResponse, ReceiptDto, SoCongNoBenResponse, SoCongNoResponse, SoCuaToiResponse,
   TaoYeuCauDieuChinhResponse, TuGhiDemResponse, TuGhiListResponse, UnpaidSummaryResponse, YeuCauDieuChinhListResponse, KhoanNopChoResponse,
 } from "../../shared/contracts";
 import { UUID_RE, error, json, kemLocation, readJson, trangDon } from "../../shared/http";
@@ -17,7 +17,8 @@ import { vnToday } from "../../shared/vn-date";
 import { dongTien } from "../../shared/tra-sau";
 import { docGhiChuKy, khoaKyStatements, kiemKhoaKy, thangDaKhoa } from "../ky-so";
 import { auditStatement } from "../audit";
-import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, phanThuongMaiCuaDon, thongTinGiaoDon } from "../orders";
+import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThungRac, locDonConSong, phanThuongMaiCuaDon, thongTinGiaoDon } from "../orders";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
 import { danhSachYeuCau, duyetYeuCau, ruYeuCau, taoYeuCau, tuChoiYeuCau } from "./dieu-chinh";
 import { donChoNhapKeToan, docNhapKeToan, ghiNhapKeToan } from "./nhap-ke-toan";
@@ -34,7 +35,7 @@ import { traSauDichVuRoutes } from "./tra-sau-dich-vu-route";
 import { cocChoBienNhan, cocCuaDon, danhSachCoc, demCoc, doiChieuCoc, ghiChiHoan, ghiChuyen, ghiDuyet, ghiHoanNgoai, ghiHuyDuyet, xacNhanHoanNgoai } from "./coc";
 import {
   MAX_SO_TIEN, PARTY_ID_RE, docLyDo, loiTrigger,
-  daGiao, ghiDieuChinh, ghiHoanKhach, ghiLanThu, ghiQuyetToan, hoanThanh, kySoResponse, soCongNo, soCongNoBen, soCuaToi, tienCuaDon, tienNhieuDon, toReceiptRow, xacNhanBenKia, xacNhanCongTyNhan, type NguoiGoi,
+  boMaDonDaXoa, daGiao, ghiDieuChinh, ghiHoanKhach, ghiLanThu, ghiQuyetToan, hoanThanh, kySoResponse, soCongNo, soCongNoBen, soCuaToi, tienCuaDon, tienNhieuDon, toReceiptRow, xacNhanBenKia, xacNhanCongTyNhan, type NguoiGoi,
 } from "./service";
 import { ghiThayLanThu } from "./thay-lan-thu";
 import { daoKhoan, danhSachPhanDinh, doiBenChiu, ghiTheoPhanDinh, khoanCuaToi, phanDinh, phanHoi, taoDeNghi } from "./phan-dinh";
@@ -50,6 +51,22 @@ import { CAU_BIEN_LAI_QUA_CO, LY_DO_GO_BIEN_LAI, TOI_DA_THAN_KHOAN_THU_CO_ANH } 
 import { CHUA_TAI_DUOC_SAU_MS, dauPhanHoiTepChung } from "../../shared/tep-dinh-kem";
 
 const NOT_FOUND = () => error(404, "not_found", "Không tìm thấy đơn.");
+/**
+ * ADR-0238 Đ1 (Task 5): đường dẫn ĐỌC gắn một đơn đã xoá (tiền của đơn, dấu nhập phần mềm kế toán, ảnh biên lai) ⇒ 410 «Dữ liệu này đã bị xoá», không nội dung. Gọi SAU mọi cổng
+ * xem của route (ghế không mở được đơn khi còn sống giữ đúng mã cũ — không dò được đơn nào đã xoá); Toàn quyền (ô `data.restore`) mở thẳng được. Lệnh SỔ (nộp, quyết toán, đảo,
+ * phân định, cọc…) KHÔNG đi qua đây — ADR-0165 Đ3: sổ vẫn làm việc với đơn đã xoá.
+ */
+async function chanDonDaXoa(db: D1Database, staff: PermissionHolder, orderId: string): Promise<Response | null> {
+  return !can(staff, "data.restore") && (await donTrongThungRac(db, orderId)) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+}
+/**
+ * Chủ chọn C2 (1/12): nợ / hạn mức Trả sau VẪN tính đơn đã xoá (số đọc từ khoản thu + dòng sổ, ADR-0165 Đ2) — chỉ DÒNG của đơn đã xoá rời DANH SÁCH đơn nợ (Trọng tâm soát 4).
+ * Tổng (`dangNo`, `conDuocDung`, `coDonQuaHan`) không đổi. Một truy vấn cho cả danh sách.
+ */
+async function boDongDonDaXoa(db: D1Database, don: readonly DonNoTraSauDto[]): Promise<DonNoTraSauDto[]> {
+  const song = await locDonConSong(db, don.map((d) => d.orderId));
+  return don.filter((d) => song.has(d.orderId));
+}
 const FORBIDDEN_VIEW = () => error(403, "forbidden", "Tài khoản này không được xem thông tin này.");
 const DRAFT_NO_PAYMENT = () => error(409, "order_draft_no_payment", "Đơn chưa xác nhận, chưa ghi thu được.");
 const CANNOT_RECEIVE = () => error(403, "forbidden", "Tài khoản này không được ghi tiền cho đơn này.");
@@ -168,6 +185,8 @@ export const billingModule: AppModule = {
       const xem = ketQuaXemDon({ coQuyenXem: can(staff, "order.view", scopeXem), status: info.status, laNguoiLap: info.ownerId === staff.id, dangCho: false, xetDuyetDuoc: false, chiXemDonDuocGiao: seesOnlyAssignedOrders(staff) });
       if (xem !== "ok") return xem === "404" || (await donThanhVienCungToChuc(env.DB, staff, id, tuCachCuaToi)) ? NOT_FOUND() : FORBIDDEN_VIEW(); // Q3 (chủ 17/11): thành viên cùng tổ chức ⇒ 404
       if (!can(staff, "money.view", scopeXem)) return FORBIDDEN_VIEW();
+      const daXoa = await chanDonDaXoa(env.DB, staff, id);
+      if (daXoa) return daXoa;
       // ADR-0089: khối cọc của đơn huỷ — cờ nút theo ĐÚNG ô của route ghi; tên người giữ tiền chỉ cho `ledger.view` phạm vi any.
       const coc = info.status === "cancelled"
         ? await cocCuaDon(env.DB, id, {
@@ -247,6 +266,8 @@ export const billingModule: AppModule = {
       if (!can(staff, "payment.proof.view", { ownerId: info.ownerId, quanLyBenDat })) return (await donThanhVienCungToChuc(env.DB, staff, id, tuCachCuaToi)) ? BIEN_LAI_NOT_FOUND() : BIEN_LAI_FORBIDDEN(); // Q3 (chủ 17/11)
       const anh = await anhCuaKhoan(env.DB, id, rid);
       if (!anh || anh.stored_at === null || anh.purged_at !== null) return BIEN_LAI_NOT_FOUND();
+      const daXoa = await chanDonDaXoa(env.DB, staff, id); // ảnh đi theo đơn (ADR-0165 Đ2): trước nhật ký xem và đọc kho
+      if (daXoa) return daXoa;
       await env.DB.batch([
         auditStatement(env.DB, { orderId: id, staffId: staff.id, action: "payment_proof_viewed", at: new Date().toISOString(), detail: `ảnh ${anh.id.slice(0, 8)}` }),
       ]);
@@ -325,6 +346,8 @@ export const billingModule: AppModule = {
       if (!xemDuoc) return (await donThanhVienCungToChuc(env.DB, staff, id, tuCachCuaToi)) ? BIEN_LAI_NOT_FOUND() : BIEN_LAI_FORBIDDEN(); // Q3 (chủ 17/11)
       const anh = await anhCuaKhoanNop(env.DB, id, nid);
       if (!anh || anh.stored_at === null || anh.purged_at !== null) return BIEN_LAI_NOT_FOUND();
+      const daXoa = await chanDonDaXoa(env.DB, staff, id); // ảnh đi theo đơn (ADR-0165 Đ2): trước nhật ký xem và đọc kho
+      if (daXoa) return daXoa;
       await env.DB.batch([
         auditStatement(env.DB, { orderId: id, staffId: staff.id, action: "agent_remittance_proof_viewed", at: new Date().toISOString(), detail: `ảnh ${anh.id.slice(0, 8)}` }),
       ]);
@@ -529,6 +552,8 @@ export const billingModule: AppModule = {
       const xem = ketQuaXemDon({ coQuyenXem: can(staff, "order.view", scope), status: don.status, laNguoiLap: don.ownerId === staff.id, dangCho: false, xetDuyetDuoc: false, chiXemDonDuocGiao: seesOnlyAssignedOrders(staff) });
       if (xem !== "ok") return xem === "404" || (await donThanhVienCungToChuc(env.DB, staff, id, tuCachCuaToi)) ? NOT_FOUND() : FORBIDDEN_VIEW(); // Q3 (chủ 17/11): thành viên cùng tổ chức ⇒ 404 // ADR-0135 Đ1
       if (!can(staff, "accounting.entry.view", scope)) return FORBIDDEN_VIEW();
+      const daXoa = await chanDonDaXoa(env.DB, staff, id);
+      if (daXoa) return daXoa;
       return json((await docNhapKeToan(env.DB, id, { coTheGhi: can(staff, "accounting.entry.mark"), status: don.status })) satisfies NhapKeToanResponse);
     }),
 
@@ -560,7 +585,9 @@ export const billingModule: AppModule = {
       if (!Array.isArray(raw) || raw.length > 100 || raw.some((x) => typeof x !== "string" || !UUID_RE.test(x))) {
         return error(400, "invalid_input", "Danh sách đơn không hợp lệ (tối đa 100 mã).");
       }
-      const ids = [...new Set(raw as string[])];
+      // ADR-0238 Đ1, ADR-0165 Đ2 (Task 5): số tiền theo đơn đi theo đơn — mã của đơn đã xoá bị bỏ khỏi kết quả như mã không có thật (mọi ghế, kể cả Toàn quyền: đây là danh sách).
+      const song = await locDonConSong(env.DB, raw as string[]);
+      const ids = [...new Set(raw as string[])].filter((id) => song.has(id));
       const [owners, handled, trangThai, toChuc] = await Promise.all([orderOwners(env.DB, ids), myHandledOrderIds(), orderStatuses(env.DB, ids), toChucToiQuanLy()]);
       const phuTrach = new Set(handled);
       // ADR-0213 Đ5 (Task 12): người quản lý có hiệu lực — tiền của đơn đã gửi lên có bên đặt thuộc tổ chức mình quản lý (cùng tập với «Đơn của tôi»). Không quản lý ai ⇒ không truy vấn bên đặt.
@@ -593,7 +620,10 @@ export const billingModule: AppModule = {
     // chủ: ba ô KHÔNG ngữ cảnh (xem được mọi đơn, mọi tiền).
     route("GET", "/api/ledger/unpaid-summary", "orders", async ({ env, staff }) => {
       if (!can(staff, "order.view") || !can(staff, "money.view")) return FORBIDDEN_VIEW();
-      const don = await donDangThuTien(env.DB);
+      const tatCa = await donDangThuTien(env.DB);
+      // ADR-0165 Đ2 (Task 5): «Còn thiếu tiền» tính từ đơn ⇒ không còn tính đơn đã xoá (sổ vẫn đòi — hệ quả có chủ ý).
+      const song = await locDonConSong(env.DB, [...tatCa.keys()]);
+      const don = new Map([...tatCa].filter(([id]) => song.has(id)));
       // ADR-0226 Đ3: Kế toán thuần — ô này không cộng số bán lẻ của đơn đối tác (cùng luật với danh sách và «Chuyến đón»).
       const daiLy = keToanThuan(staff) && don.size > 0 ? await donDaiLyTrongTap(env.DB, [...don.keys()]) : new Set<string>();
       const tien = await tienNhieuDon(env.DB, [...don.keys()].filter((id) => !daiLy.has(id)));
@@ -612,7 +642,8 @@ export const billingModule: AppModule = {
     // "Sổ của tôi" (ADR-0026 đ7): ô `ledger.view` phạm vi của mình — mọi tài khoản nội bộ (Đối tác, tài xế: none). Cổng "staff" (HDV không qua cổng office).
     route("GET", "/api/ledger/mine", "staff", async ({ env, staff }) => {
       if (!can(staff, "ledger.view", { ownerId: staff.id })) return FORBIDDEN_VIEW();
-      return json((await soCuaToi(env.DB, staff.partyId)) satisfies SoCuaToiResponse);
+      const so = await soCuaToi(env.DB, staff.partyId);
+      return json((holdsPartner(staff) ? boMaDonDaXoa(so) : so) satisfies SoCuaToiResponse); // ADR-0165 Đ3: Đối tác (kể cả tài khoản lai) không nhận mã đơn đã xoá
     }),
 
     // Sổ công nợ của Kế toán (ADR-0026 đ7): ô `ledger.view` KHÔNG ngữ cảnh (= any — Kế toán, Toàn quyền).
@@ -928,7 +959,7 @@ export const billingModule: AppModule = {
       const ten = PARTY_ID_RE.test(partyId) ? (await partyLabels(env.DB, [partyId])).get(partyId) : undefined;
       if (!ten) return error(404, "not_found", "Không tìm thấy hồ sơ.");
       const no = await noCuaBenDat(env.DB, partyId);
-      const res: DonNoTraSauResponse = { partyId, ten: ten.label, don: [...no.don].sort((a, b) => b.no - a.no || a.maDon.localeCompare(b.maDon)) };
+      const res: DonNoTraSauResponse = { partyId, ten: ten.label, don: (await boDongDonDaXoa(env.DB, no.don)).sort((a, b) => b.no - a.no || a.maDon.localeCompare(b.maDon)) };
       return json(res);
     }),
     // Trả sau của MỘT hồ sơ — ô «Trả sau» ở màn Cấp độ đại lý (ADR-0172 Đ1 mục 2): hạn mức đang bật (để mở bảng), số đang nợ. Số gợi ý theo cấp đọc ở `/api/tra-sau/goi-y`.
@@ -1061,7 +1092,7 @@ export const billingModule: AppModule = {
         const [h, no] = await Promise.all([hanMucHieuLuc(env.DB, party), noCuaBenDat(env.DB, party)]);
         return {
           coHanMuc: h !== null, hanMuc: h?.hanMuc ?? null, gioTra: h?.gioTra ?? null, gioAnHan: h?.gioAnHan ?? null, dangNo: no.tongHanMuc, dangNoDichVu: no.tongDichVu, conDuocDung: h ? Math.max(0, h.hanMuc - no.tongHanMuc) : null,
-          don: [...no.don].sort((a, b) => (a.hanTra ?? "").localeCompare(b.hanTra ?? "") || a.maDon.localeCompare(b.maDon)),
+          don: (await boDongDonDaXoa(env.DB, no.don)).sort((a, b) => (a.hanTra ?? "").localeCompare(b.hanTra ?? "") || a.maDon.localeCompare(b.maDon)),
         };
       };
       const toChuc = await Promise.all((await toChucToiQuanLy()).map(async (party) => ({ partyId: party, ...(await soCua(party)) })));

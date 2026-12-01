@@ -45,6 +45,9 @@ const MIEN: { route: string; lyDo: string }[] = [
   { route: "POST /api/dispatch/han-muc-tu-choi/chinh-sach", lyDo: "đổi cài đặt hạn mức Từ chối toàn hệ thống (ADR-0032 điều 7), không ghi đơn nào" },
   { route: "POST /api/dispatch/han-muc-tu-choi/dat-lai", lyDo: "đặt lại số lần Từ chối của hướng dẫn viên (ADR-0032 điều 7) — dòng RESET không gắn đơn" },
   { route: "POST /api/orders/:id/cancel-reason", lyDo: "chỉ đơn đã huỷ — đơn đã Đã giao không bao giờ huỷ được (ADR-0025 đ1), route trả 409 invalid_state" },
+  // ADR-0238 (Task 3 thêm route, Task 5 xếp ở đây): Xoá / Khôi phục không sửa nội dung đơn — chỉ thêm / đóng dòng Thùng rác (bảng riêng ord_order_trash, HC 5.5).
+  { route: "POST /api/orders/:id/xoa", lyDo: "ADR-0165 Đ1: Toàn quyền xoá được cả đơn đã Đã giao (đơn có tiền) — lệnh chỉ thêm dòng Thùng rác, không sửa dòng nào của đơn" },
+  { route: "POST /api/orders/:id/khoi-phuc", lyDo: "ADR-0238 Đ6 (Trọng tâm soát 5): khôi phục y nguyên mọi đơn đã xoá, kể cả đơn đã Đã giao — chỉ đóng dòng Thùng rác, không sửa đơn" },
 ];
 
 const SA = "55555555-5555-4555-8555-555555555555";

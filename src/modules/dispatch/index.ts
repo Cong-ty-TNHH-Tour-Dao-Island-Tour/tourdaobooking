@@ -7,7 +7,7 @@
 // Chiều phụ thuộc (ADR-0006 điều 8): dispatch → orders, staff, audit. `orders` KHÔNG import `dispatch` và không đọc view `v_dsp_*` (ADR-0030 S20-13,
 // `src/architecture.test.ts` canh): gốc lắp ráp (src/index.ts) tiêm `isOrderHandler`, `newOrderHandler`, `ordersWithHandler` và `handledOrderIdsOf`
 // vào ctx (ADR-0007 điều 4(b)). Ghi nhật ký và đổi dữ liệu trong cùng một db.batch() (`handlerChangeStatements`, `newOrderHandlerStatements`).
-import { cancelOrderByHandler, donThanhVienCungToChuc, editMoneyAsHandler, findOrderDepartDates, findOrderOwner, getMyAssignments } from "../orders";
+import { cancelOrderByHandler, donThanhVienCungToChuc, donTrongThungRac, editMoneyAsHandler, findOrderDepartDates, findOrderOwner, getMyAssignments } from "../orders";
 import { auditStatement, donDuocTraLai } from "../audit";
 import { getStaffAccount, listStaffAccounts } from "../staff";
 import type {
@@ -18,6 +18,7 @@ import { assigneeRoleLabel } from "../../shared/assignee-pick";
 import { duocGiaoTheoO } from "../../shared/ban-hang-phu-trach";
 import { thayDoiCuaHandler, type TrangThaiPhuTrach } from "../../shared/bang-tin";
 import { UUID_RE, error, json, readJson } from "../../shared/http";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { can, hasPermission, holdsPartner, MATRIX } from "../../shared/permissions";
 import { chanDoiTacHuy, chanDoiTacSuaSoKhach } from "../../shared/chan-doi-tac-huy";
 import { lyDoHuyCuaHdv } from "../../shared/ly-do-huy";
@@ -26,7 +27,7 @@ import { chiNguoiLapGhiNhap } from "../../shared/xem-don-nhap";
 import { route, type AppModule, type BanHangNoi, type NewOrderHandler } from "../../shared/router";
 import { tripDeparted, tuChoiQuaMuon } from "../../shared/trip-rules";
 import { vnToday } from "../../shared/vn-date";
-import { findHandledOrderIds, findHandlerOf, findHandlersOf, guardHandlerStatement, isHandler, orderDelivered, soDonDangPhuTrach, type HandlerRow } from "./repository";
+import { donDaXoaTrong, findHandledOrderIds, findHandlerOf, findHandlersOf, guardHandlerStatement, isHandler, orderDelivered, soDonDangPhuTrach, type HandlerRow } from "./repository";
 import {
   CANCEL_REASON_LABEL, checkAssignee, handlerChangeVerdict, isDeliveredLock, isOpenHandlerCollision, parseCancelReason, parseOrderIds, parseSetHandler,
 } from "./rules";
@@ -50,6 +51,13 @@ const FORBIDDEN = () =>
   error(403, "forbidden", "Chỉ người lập đơn, Hướng dẫn viên hiện tại hoặc quản trị viên mới được đổi Hướng dẫn viên. Đơn chưa có Hướng dẫn viên thì nhân viên bán hàng hoặc hướng dẫn viên nhận cho chính mình được.");
 /** Từ chối XEM (người phụ trách của mọi đơn, liên hệ khách của "Việc của tôi" — ADR-0019 điều 2). */
 const VIEW_FORBIDDEN = () => error(403, "forbidden", "Tài khoản này không được xem thông tin này.");
+/**
+ * ADR-0238 Đ1 (Task 5): đường dẫn ĐỌC của đơn đã xoá («còn N lần Từ chối», lần Từ chối trước) ⇒ 410 «Dữ liệu này đã bị xoá». Gọi SAU mọi cổng của route (ghế không mở được đơn khi còn sống
+ * giữ đúng mã cũ — không dò được); Toàn quyền (ô `data.restore`) mở thẳng được.
+ */
+async function chanDonDaXoa(db: D1Database, staff: Parameters<typeof can>[0], orderId: string): Promise<Response | null> {
+  return !can(staff, "data.restore") && (await donTrongThungRac(db, orderId)) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+}
 const NO_CHANGE = () => error(409, "no_change", "Người này đang phụ trách đơn rồi.");
 const STALE = () => error(409, "stale", "Hướng dẫn viên của đơn vừa được người khác đổi, hãy tải lại rồi thử lại.");
 const CANCEL_FORBIDDEN = () => error(403, "forbidden", "Chỉ hướng dẫn viên đang phụ trách đơn mới huỷ được đơn theo cách này.");
@@ -192,18 +200,21 @@ export const dispatchModule: AppModule = {
       if (!can(staff, "order.view")) return VIEW_FORBIDDEN();
       const parsed = parseOrderIds(url.searchParams.get("orderIds"));
       if (!parsed.ok) return error(400, "invalid_input", parsed.message);
-      const tatCa = parsed.ids.length ? await findHandlersOf(env.DB, parsed.ids) : [];
+      // ADR-0238 Đ1 (Task 5): mã của đơn đã xoá bị bỏ HẲN khỏi kết quả (khoá của `handlers` là chính mã đơn); mã lạ vẫn nhận null như trước.
+      const daXoa = await donDaXoaTrong(env.DB, parsed.ids);
+      const ids = parsed.ids.filter((id) => !daXoa.has(id));
+      const tatCa = ids.length ? await findHandlersOf(env.DB, ids) : [];
       // ADR-0135 Đ2: người phụ trách CHỌN SẴN trên đơn NHÁP của người khác không trả (như đơn không tồn tại); người lập vẫn thấy.
       const chu = await Promise.all(tatCa.map((r) => findOrderOwner(env.DB, r.order_id)));
       const rows = tatCa.filter((_, i) => chu[i] !== null && chiNguoiLapGhiNhap({ status: chu[i]!.status, laNguoiLap: chu[i]!.staffId === staff.id }));
       const byOrder = new Map(rows.map((r) => [r.order_id, r]));
       const handlers: Record<string, HandlerDto | null> = {};
-      for (const id of parsed.ids) {
+      for (const id of ids) {
         const row = byOrder.get(id);
         handlers[id] = row ? toDto(row) : null;
       }
       // ADR-0030 điều 3: cờ «được trả lại» chỉ cho đơn CHƯA có người — đọc qua hàm công bố của audit (dispatch không đọc audit_log trực tiếp).
-      const choNhan = parsed.ids.filter((id) => handlers[id] === null);
+      const choNhan = ids.filter((id) => handlers[id] === null);
       const traLai = [...(await donDuocTraLai(env.DB, choNhan))].filter((id) => choNhan.includes(id));
       return json({ handlers, traLai } satisfies HandlersResponse);
     }),
@@ -230,8 +241,9 @@ export const dispatchModule: AppModule = {
     route("GET", "/api/dispatch/mine", "staff", async ({ env, staff }) => {
       if (!can(staff, "contact.view", { assigned: true })) return VIEW_FORBIDDEN();
       if (!can(staff, "money.view", { assigned: true })) return VIEW_FORBIDDEN();
-      const orderIds = await findHandledOrderIds(env.DB, staff.id);
-      const assignments = await getMyAssignments(env.DB, orderIds);
+      const dangPhuTrach = await findHandledOrderIds(env.DB, staff.id);
+      const daXoa = await donDaXoaTrong(env.DB, dangPhuTrach); // ADR-0164 Đ3 «Việc của bạn»: đơn đã xoá không còn hiện (dòng phụ trách giữ nguyên — C3)
+      const assignments = await getMyAssignments(env.DB, dangPhuTrach.filter((id) => !daXoa.has(id)));
       return json({ assignments } satisfies MyAssignmentsResponse);
     }),
 
@@ -510,6 +522,8 @@ export const dispatchModule: AppModule = {
       if (!chiNguoiLapGhiNhap({ status: order.status, laNguoiLap: order.staffId === staff.id })) return NOT_FOUND();
       const current = await findHandlerOf(env.DB, orderId);
       if (current === null || current.staff_id !== staff.id) return REFUSE_FORBIDDEN();
+      const xoa = await chanDonDaXoa(env.DB, staff, orderId);
+      if (xoa) return xoa;
       const luc = new Date();
       const d = await demTuChoiCua(env.DB, { partyId: current.party_id, orderId, dauTuan: dauTuanIso(luc), luc: luc.toISOString() });
       return json({ conLai: d ? conLai(d.cs, d.dem, biGioiHanTuChoi(staff.permissions)) : null } satisfies ConLaiTuChoiResponse);
@@ -525,6 +539,8 @@ export const dispatchModule: AppModule = {
       if (!chiNguoiLapGhiNhap({ status: order.status, laNguoiLap: order.staffId === staff.id })) return NOT_FOUND(); // ADR-0135 Đ2
       const assigned = duocGiaoTheoO("dispatch.assign", { laNguoiPhuTrach: dangPhuTrach, laBanHangPhuTrach: laBanHang }); // ADR-0142: danh sách trắng
       if (!can(staff, "dispatch.assign", { ownerId: order.staffId, assigned })) return (await donThanhVienCungToChuc(env.DB, staff, orderId, tuCachCuaToi)) ? NOT_FOUND() : FORBIDDEN(); // Q3 (chủ 17/11)
+      const xoa = await chanDonDaXoa(env.DB, staff, orderId);
+      if (xoa) return xoa;
       const tuChoi: TuChoiTruocResponse["tuChoi"] = {};
       for (const r of await tuChoiCuaDon(env.DB, orderId)) tuChoi[r.party_id] ??= { luc: r.occurred_at, lyDo: r.reason_code as MaLyDoTuChoi };
       return json({ tuChoi } satisfies TuChoiTruocResponse);

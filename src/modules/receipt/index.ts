@@ -3,18 +3,27 @@
 // rồi dựng `ReceiptDto` theo danh sách trắng (`rules.ts`); sổ đại lý đợt 2: chia phần theo người bán (bản chụp của orders). Chiều phụ thuộc: receipt → orders, billing, parties, company.
 import type { PhieuCongNoResponse, QrKhongCoResponse, QrThanhToanResponse, ReceiptResponse } from "../../shared/contracts";
 import { UUID_RE, error, json } from "../../shared/http";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { can, seesOnlyAssignedOrders } from "../../shared/permissions";
 import { CAU_PHIEU_CHUA_XAC_NHAN, coPhieuNopTien, laTaiKhoanDoiTac, xemDuocPhieuCongNo } from "../../shared/cong-no-dai-ly";
 import { route, type AppModule } from "../../shared/router";
 import { donDaGuiLen, ketQuaXemDon } from "../../shared/xem-don-nhap";
 import { congTyNhanTienKhach, khoanNopDto, soNopCuaDon, soTienBienNhan, soTienChoQr } from "../billing";
 import { congTyChoBienNhan } from "../company";
-import { donChoBienNhan, donThanhVienCungToChuc, hienRiengPhiDonBienNhan, nguoiLapDoiTacThuan, phanThuongMaiCuaDon } from "../orders";
+import { donChoBienNhan, donThanhVienCungToChuc, donTrongThungRac, hienRiengPhiDonBienNhan, nguoiLapDoiTacThuan, phanThuongMaiCuaDon } from "../orders";
 import { taiKhoanNhanTienHienHanh } from "../parties";
 import { dungBienNhan, dungPhieuCongNo, dungQrThanhToan, kiemSoTienQr } from "./rules";
 
 const NOT_FOUND = () => error(404, "not_found", "Không tìm thấy đơn.");
 const FORBIDDEN_VIEW = () => error(403, "forbidden", "Tài khoản này không được xem thông tin này.");
+/**
+ * ADR-0238 Đ1 (Task 5): biên nhận, QR, phiếu công nợ đại lý của đơn đã xoá ⇒ 410 «Dữ liệu này đã bị xoá», không nội dung (không tên khách). Gọi ở nhánh TRẢ 200, sau mọi cổng có
+ * thể trả mã khác (xem, tiền, trạng thái, thiếu tài khoản nhận tiền): ghế không mở được đơn khi còn sống giữ đúng mã cũ, không dò được đơn nào đã xoá. Toàn quyền (ô `data.restore`)
+ * mở thẳng được như chi tiết đơn.
+ */
+async function chanDonDaXoa(db: D1Database, staff: Parameters<typeof can>[0], orderId: string): Promise<Response | null> {
+  return !can(staff, "data.restore") && (await donTrongThungRac(db, orderId)) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+}
 
 export const receiptModule: AppModule = {
   name: "receipt",
@@ -40,7 +49,8 @@ export const receiptModule: AppModule = {
       // ADR-0089 NT-5: thiếu số tiền thì báo, KHÔNG đoán "còn lại = tổng đơn" (đơn huỷ từng bị ghi "còn nợ" vì dự phòng này).
       if (!tien) return error(503, "money_unavailable", "Chưa đọc được số tiền của đơn — tải lại rồi thử lại.");
       const ban = phan ? { chup: phan.chup, ten: phan.ten, congTyChuId: phan.congTyChuId } : null;
-      return json({ receipt: dungBienNhan(order, company, tien, ban, laDoiTacThuan, hienRiengPhi) } satisfies ReceiptResponse);
+      // ADR-0238 Đ1 (Task 5): đơn đã xoá ⇒ 410 ngay trước khi dựng biên nhận (đường dẫn biên nhận đã gửi khách chết tới khi khôi phục — ADR-0165 «Hệ quả»).
+      return (await chanDonDaXoa(env.DB, staff, id)) ?? json({ receipt: dungBienNhan(order, company, tien, ban, laDoiTacThuan, hienRiengPhi) } satisfies ReceiptResponse);
     }),
 
     // QR thanh toán của MỘT đơn (ADR-0108 đ3; đặc tả QR §7): cổng `orders` (HDV, Đối tác, Thực tập vào được — cổng office sẽ chặn họ). `order.view` TRƯỚC
@@ -59,10 +69,12 @@ export const receiptModule: AppModule = {
       if (!can(staff, "money.view", scopeXem)) return FORBIDDEN_VIEW();
       // ADR-0135 Đ8: QR chỉ cho đơn ĐÃ XÁC NHẬN (mọi đơn); đặt sau kiểm quyền xem để người không xem được vẫn nhận 404/403.
       if (order.status !== "confirmed") return error(409, "qr_requires_confirmed", "Đơn chưa xác nhận, chưa có mã QR thanh toán.");
+      // ADR-0238 Đ1 (Task 5): đơn đã xoá ⇒ 410 ở MỌI nhánh trả 200 (kể cả «không có QR»); các mã lỗi giữa chừng (thiếu tài khoản nhận tiền, số tiền lạ…) giữ như cũ.
+      const traVe = async (res: Response): Promise<Response> => (await chanDonDaXoa(env.DB, staff, id)) ?? res;
       // ADR-0182 Đ2 mục 3: tài khoản Đối tác (ADR-0196 mục 1) không nhận QR giá bán lẻ — số đó lớn hơn số đại lý thật phải nộp. Đại lý dùng phiếu công nợ (QR giá đại lý). Trước mọi đọc số tiền / tài khoản.
-      if (laTaiKhoanDoiTac(staff)) return json({ coQr: false } satisfies QrKhongCoResponse);
+      if (laTaiKhoanDoiTac(staff)) return traVe(json({ coQr: false } satisfies QrKhongCoResponse));
       // ADR-0178 Đ1 mục 2: đơn mang dấu Tắt (khách trả cho đối tác đã lập đơn) ⇒ không có QR vào tài khoản công ty. Trước mọi đọc số tiền / tài khoản.
-      if (!(await congTyNhanTienKhach(env.DB, id))) return json({ coQr: false } satisfies QrKhongCoResponse);
+      if (!(await congTyNhanTienKhach(env.DB, id))) return traVe(json({ coQr: false } satisfies QrKhongCoResponse));
       const tien = await soTienChoQr(env.DB, id);
       if (!tien) return error(503, "money_unavailable", "Chưa đọc được số tiền của đơn — tải lại rồi thử lại.");
       const so = kiemSoTienQr({ daGiao: tien.daGiao, conLai: tien.conLai, soTienRaw: url.searchParams.get("soTien") });
@@ -71,7 +83,7 @@ export const receiptModule: AppModule = {
       if (!tk) return error(409, "bank_account_missing", "Công ty chưa cài tài khoản nhận tiền — báo người phụ trách hệ thống.");
       const qr = dungQrThanhToan({ maDon: order.orderCode, soTien: so.soTien, conLai: tien.conLai, tk });
       if (!qr.ok) return error(409, "bank_account_invalid", "Tài khoản nhận tiền của công ty chưa đúng dạng — báo người phụ trách hệ thống.");
-      return json({ qr: qr.dto } satisfies QrThanhToanResponse);
+      return traVe(json({ qr: qr.dto } satisfies QrThanhToanResponse));
     }),
 
     // Phiếu công nợ với Tour Đảo của MỘT đơn đại lý (ADR-0182 Đ2 mục 2; accepted 12/11). Cổng `orders`; `order.view` TRƯỚC (khuôn route QR — không dò được đơn), rồi ô xem phiếu
@@ -105,7 +117,7 @@ export const receiptModule: AppModule = {
       const tk = so.tran > 0 ? await taiKhoanNhanTienHienHanh(env.DB) : null;
       const p = dungPhieuCongNo({ maDon: order.orderCode, phieu: so.phieu, hanTra: so.hanTra, tk, nop });
       if (!p.ok) return error(409, "bank_account_invalid", "Tài khoản nhận tiền của công ty chưa đúng dạng — báo người phụ trách hệ thống.");
-      return json({ phieu: p.dto } satisfies PhieuCongNoResponse);
+      return (await chanDonDaXoa(env.DB, staff, id)) ?? json({ phieu: p.dto } satisfies PhieuCongNoResponse); // ADR-0238 Đ1: đơn đã xoá ⇒ 410 thay phiếu
     }),
   ],
 };

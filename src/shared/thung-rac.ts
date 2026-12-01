@@ -10,6 +10,11 @@ export const MA_DA_XOA = "da_xoa";
 export const HTTP_DA_XOA = 410;
 /** Câu chủ đã chốt (ADR-0238 «Tên gọi»): người không phải Toàn quyền mở đường dẫn của bản ghi đã xoá chỉ thấy câu này, không nội dung. */
 export const CAU_DA_XOA = "Dữ liệu này đã bị xoá";
+/**
+ * Chữ thay TÊN của đơn đã xoá ở hai chỗ có chủ ý còn giữ dòng (ADR-0238 «Tên gọi», ADR-0165 Đ3, ADR-0164 Đ3): sổ công nợ và các hàng chờ của sổ, chuyến đã kết thúc.
+ * Nhân viên nội bộ thấy kèm mã đơn; Đối tác, Tài xế đối tác không nhận mã đơn lẫn mã nội bộ của đơn.
+ */
+export const CHU_DON_DA_XOA = "Đơn đã xoá";
 
 /** Độ dài lý do Xoá / Khôi phục, tính sau khi cắt khoảng trắng hai đầu. */
 export const LY_DO_MIN = 3;

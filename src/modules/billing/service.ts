@@ -6,6 +6,7 @@ import { cauTriggerKhoa, kyCua, kyDaKhoaTu, ngayCuoiThang, thangDaKhoa, thangKho
 import { datGiaoStatement, hoanThanhStatement, phaiThuNhieuDon, thongTinGiaoDon, type PhanThuongMai, type ThongTinGiaoDon } from "../orders";
 import type { CocDonDto, KySoResponse, LanThuDto, LanThuInput, LyDoGiuDonDto, OrderPaymentsResponse, SoCongNoBenResponse, SoCongNoResponse, SoCuaToiResponse } from "../../shared/contracts";
 import { nhanDonTrongSo } from "../../shared/so-cong-no-hien-thi";
+import { CHU_DON_DA_XOA } from "../../shared/thung-rac";
 import { UUID_RE, error, json } from "../../shared/http";
 import { vnToday } from "../../shared/vn-date";
 import { NHAN_DAT_COC } from "../../shared/dat-coc-truoc";
@@ -1188,7 +1189,11 @@ const LOAI_DONG: Record<string, string> = {
   ADJUSTMENT: "Điều chỉnh", REVERSAL: "Huỷ", REPLACEMENT: "Sửa khoản thu đã ghi", ATTRIBUTION: "Phân định trách nhiệm",
 };
 
-/** "Sổ của tôi" (ADR-0026 điều 7): nợ của CHÍNH hồ sơ mình với công ty — mã đơn, ngày, loại, số tiền, số dư; không tên/SĐT khách (NT-S2). */
+/**
+ * "Sổ của tôi" (ADR-0026 điều 7): nợ của CHÍNH hồ sơ mình với công ty — mã đơn, ngày, loại, số tiền, số dư; không tên/SĐT khách (NT-S2).
+ * ADR-0165 Đ3 (Task 5): dòng của đơn đã xoá GIỮ NGUYÊN (số không đổi), kèm nhãn «Đơn đã xoá» (`nhanDon`). Người giữ quyền Đối tác không nhận mã đơn của dòng đó — route bỏ
+ * bằng `boMaDonDaXoa` (kể cả tài khoản lai, khuôn «có quyền Đối tác là áp»).
+ */
 export async function soCuaToi(db: D1Database, partyId: string | null): Promise<SoCuaToiResponse> {
   const congTyId = await ownerCompanyId(db);
   if (!partyId || !congTyId) return { dangGiu: 0, khoanPhanDinh: 0, dong: [] };
@@ -1203,11 +1208,15 @@ export async function soCuaToi(db: D1Database, partyId: string | null): Promise<
     const d = theoDon.get(l.order_id ?? "") ?? { giuHo: 0, nop: 0, khac: 0, khoan: 0 };
     congVaoTach(d, l.kind_code, so);
     theoDon.set(l.order_id ?? "", d);
-    dong.push({ maDon: l.order_code, ngay: l.occurred_date, loai: LOAI_DONG[l.posting_kind] ?? "Khác", soTien: so, soDu: du });
+    const daXoa = l.don_da_xoa === 1;
+    dong.push({ maDon: l.order_code, ngay: l.occurred_date, loai: LOAI_DONG[l.posting_kind] ?? "Khác", soTien: so, soDu: du, ...(daXoa ? { nhanDon: CHU_DON_DA_XOA } : {}) });
   }
   const tach = [...theoDon.values()].map((d) => tachKhoanPhanDinh(d));
   return { dangGiu: tach.reduce((s, t) => s + t.dangGiu, 0), khoanPhanDinh: tach.reduce((s, t) => s + t.phaiNop, 0), dong };
 }
+
+/** ADR-0165 Đ3: «Sổ của tôi» cho người giữ quyền Đối tác — dòng của đơn đã xoá (có `nhanDon`) không mang mã đơn. Dòng, số giữ nguyên. */
+export const boMaDonDaXoa = (so: SoCuaToiResponse): SoCuaToiResponse => ({ ...so, dong: so.dong.map((d) => (d.nhanDon ? { ...d, maDon: null } : d)) });
 
 /** Loại khoản chờ xác nhận cho màn Kế toán (nút nào xác nhận nó): «Công ty thu» / khách trả cho bên đặt / khách trả tại quầy nhà cung cấp (ADR-0132). */
 export const loaiCho = (vai: "COMPANY" | "BOOKER" | "SUPPLIER"): "cong_ty" | "ben_dat" | "nha_cung_cap" => (vai === "BOOKER" ? "ben_dat" : vai === "SUPPLIER" ? "nha_cung_cap" : "cong_ty");
@@ -1251,9 +1260,11 @@ export async function soCongNoBen(db: D1Database, partyId: string): Promise<SoCo
   const [lines, soDu, trangThai, nhan] = await Promise.all([linesOfParty(db, partyId), balanceOfParty(db, partyId), orderStatesOfParty(db, partyId), partyLabels(db, [partyId])]);
   if (lines.length === 0 || !nhan.has(partyId)) return null;
   const nhom = nhomDonCuaBen(lines.map((l) => ({ orderId: l.order_id, maDon: l.order_code, ngay: l.occurred_date, debtorPartyId: l.debtor_party_id, creditorPartyId: l.creditor_party_id, amount: l.amount, kind: l.kind_code })), partyId, congTyId);
-  const tt = new Map(trangThai.map((r) => [r.id, { status: r.status, deliveredAt: r.delivered_at, completedAt: r.completed_at }]));
+  const tt = new Map(trangThai.map((r) => [r.id, { status: r.status, deliveredAt: r.delivered_at, completedAt: r.completed_at, daXoa: r.is_trashed === 1 }]));
+  // ADR-0165 Đ3 (Task 5): đơn đã xoá giữ dòng (số không đổi); nhãn trạng thái thành «Đơn đã xoá» — màn chỉ dành Kế toán, Toàn quyền (nội bộ) nên giữ mã đơn.
   const dto = (benDangGiu: boolean) => (d: (typeof nhom.dangGiu)[number]) => ({
-    orderId: d.orderId, maDon: d.maDon, ngayGanNhat: d.ngayGanNhat, soTien: d.soTien, daHuy: !!d.orderId && tt.get(d.orderId)?.status === "cancelled", trangThai: nhanDonTrongSo(d.orderId ? tt.get(d.orderId) ?? null : null, benDangGiu),
+    orderId: d.orderId, maDon: d.maDon, ngayGanNhat: d.ngayGanNhat, soTien: d.soTien, daHuy: !!d.orderId && tt.get(d.orderId)?.status === "cancelled",
+    trangThai: d.orderId && tt.get(d.orderId)?.daXoa ? CHU_DON_DA_XOA : nhanDonTrongSo(d.orderId ? tt.get(d.orderId) ?? null : null, benDangGiu),
   });
   const congCacDon = nhom.x - nhom.y + nhom.z;
   return {

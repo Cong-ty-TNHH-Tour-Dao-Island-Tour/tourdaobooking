@@ -55,9 +55,13 @@ const nguoiGiuHopLe = (p: string) => `EXISTS (SELECT 1 FROM v_stf_staff_label gx
 
 const COLS = `t.id, t.seq, t.kind_code, k.name AS kind_name, t.status_code, st.name AS status_name, t.title, t.context, t.submitter_id,
   s.label AS submitter_name, t.assignee_id, a.label AS assignee_name, CASE WHEN t.assignee_id IS NOT NULL AND ${nguoiGiuHopLe("t")} THEN 1 ELSE 0 END AS assignee_active, t.resolved_in, t.last_activity_at, t.last_public_reply_at, t.notified_at,
-  t.created_at, t.updated_at, t.team_id, tm.name AS team_name, tm.sensitive AS team_sensitive, t.priority, t.order_id, t.order_code`;
+  t.created_at, t.updated_at, t.team_id, tm.name AS team_name, tm.sensitive AS team_sensitive, t.priority,
+  CASE WHEN od.is_trashed = 1 THEN NULL ELSE t.order_id END AS order_id, CASE WHEN od.is_trashed = 1 THEN NULL ELSE t.order_code END AS order_code`;
+// ADR-0238 Đ1, Đ5 (Task 5): phiếu KHÔNG bị xoá theo đơn; đơn gắn phiếu đang ở Thùng rác ⇒ phiếu trả như phiếu không gắn đơn (mã đơn, id null — mọi người, kể cả Toàn quyền: phiếu
+// là danh sách của hỗ trợ, không phải trang Thùng rác). Cột is_trashed của view công bố v_ord_order_state (một trong ba view ADR-0127), không thêm view, không nới hàng rào.
+// GIỚI HẠN: chữ người gửi tự gõ (nội dung, tin, `context.orderCode` / `context.path` trình duyệt gửi kèm) không lọc — là lời của người dùng, như chép mã đơn vào tin nhắn.
 const FROM = `FROM fbk_ticket t JOIN fbk_kind k ON k.code = t.kind_code JOIN fbk_status st ON st.code = t.status_code JOIN fbk_team tm ON tm.id = t.team_id
-  LEFT JOIN v_stf_staff_label s ON s.id = t.submitter_id LEFT JOIN v_stf_staff_label a ON a.id = t.assignee_id`;
+  LEFT JOIN v_stf_staff_label s ON s.id = t.submitter_id LEFT JOIN v_stf_staff_label a ON a.id = t.assignee_id LEFT JOIN v_ord_order_state od ON od.id = t.order_id`;
 
 // "Chưa đọc" theo người xem: người gửi → có phản hồi công khai mới hơn lần xem của họ (submitter_seen_at);
 // người xử lý (thành viên nhóm, Toàn quyền) → RIÊNG từng người (ADR-0119): chưa có mốc ở fbk_ticket_read, hoặc mốc cũ hơn hoạt động cuối. ?1 = người xem.
@@ -202,8 +206,9 @@ const LIST_ASSIGNABLE = defineSql(
 // Bài siết ở src/architecture.test.ts: SQL của feedback nhắc view v_ord_* nào khác (hay đọc thẳng bảng orders) ⇒ đỏ.
 // «Đơn do chính người gọi lập» quyết ở MỘT đoạn dưới đây (`o.staff_id = ?1`), dùng chung cho danh sách chọn (my-orders) và kiểm lúc gửi phiếu.
 // Quyền xem đơn (ô order.view của chính người gọi) do route hỏi bằng can() TRƯỚC khi gọi hai hàm này.
+// ADR-0238 Đ1 (Task 5): đơn đã xoá không vào ô chọn và không gắn được vào phiếu mới (`s.is_trashed = 0` — cùng một đoạn cho hai câu; trigger 0196 chặn ở CSDL).
 const DON_CUA_NGUOI = `SELECT o.id, l.order_code, s.status FROM v_ord_order_owner o JOIN v_ord_order_label l ON l.id = o.id JOIN v_ord_order_state s ON s.id = o.id
-   WHERE o.staff_id = ?1`;
+   WHERE o.staff_id = ?1 AND s.is_trashed = 0`;
 /** Mã đơn dạng TD-YYYYMMDD-NNNN ⇒ thứ tự mã là thứ tự thời gian. ?1 người gọi, ?2 giới hạn. */
 const MY_ORDERS = defineSql("feedback", "my_orders", `${DON_CUA_NGUOI} ORDER BY l.order_code DESC LIMIT ?2`);
 /** ?1 người gửi, ?2 id đơn. Không thấy = không tồn tại HOẶC không phải của người gửi (route trả cùng một câu). */

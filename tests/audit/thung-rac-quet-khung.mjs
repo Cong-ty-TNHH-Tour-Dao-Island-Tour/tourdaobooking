@@ -90,16 +90,7 @@ const GIA = "0d238400-0000-4000-8000-0000000000ff";
 
 /** Route CÒN LỘ đơn đã xoá (dấu vết hoặc số). Chỉ co lại: route có tên mà không còn lộ ⇒ đỏ. Task 5 (tiền, biên nhận, phụ trách, hỗ trợ, thông báo), Task 6 (vận chuyển, vé, ảnh). */
 export const CHUA_LOC_DON = [
-  // Task 5 — tiền (billing), biên nhận (receipt): đường dẫn của đơn, số theo đơn, sổ giữ dòng nhưng chưa ghi «Đơn đã xoá»
-  "GET /api/ledger/ben/:partyId", "GET /api/ledger/mine", "GET /api/ledger/unpaid-summary", "POST /api/ledger/balances",
-  "GET /api/orders/:id/nhap-ke-toan", "GET /api/orders/:id/payments", "GET /api/tra-sau/cua-toi", "GET /api/tra-sau/han-muc/:partyId/don",
-  "GET /api/orders/:id/cong-no-dai-ly", "GET /api/orders/:id/qr-thanh-toan", "GET /api/orders/:id/receipt",
-  // Task 5 — phụ trách (dispatch)
-  "GET /api/dispatch/ban-hang", "GET /api/dispatch/handlers", "GET /api/dispatch/mine", "GET /api/orders/:id/han-muc-tu-choi", "GET /api/orders/:id/tu-choi-truoc",
-  // Task 5 — hỗ trợ (feedback): mã đơn gắn phiếu, ô chọn đơn
-  "GET /api/feedback", "GET /api/feedback/:id", "GET /api/feedback/mine", "GET /api/feedback/my-orders", "GET /api/feedback/queue",
-  // Task 5 — thông báo (thongbao)
-  "GET /api/thong-bao", "GET /api/thong-bao/moi-nhat", "GET /api/thong-bao/tom-tat",
+  // Task 5 xong (1/12): tiền, biên nhận, phụ trách, hỗ trợ, thông báo — các route đó chuyển sang PHAI_NHAY (bài quét đỏ nếu gieo thôi tới).
   // Task 6 — vận chuyển (van-chuyen): tên hành khách trên chuyến đã kết thúc chưa thay bằng «Đơn đã xoá»; xe của đơn
   "GET /api/van-chuyen/ban-xe", "GET /api/van-chuyen/chuyen/:id", "GET /api/van-chuyen/chuyen/:id/chi-phi", "GET /api/van-chuyen/cuoc-cua-toi", "GET /api/van-chuyen/cuoc-cua-toi/:id",
   "GET /api/van-chuyen/lich", "GET /api/van-chuyen/xe-cua-don/:orderId",
@@ -154,11 +145,27 @@ export const KHAC_HOP_LE = {};
  */
 export const SO_GIU_NGUYEN = ["GET /api/tra-sau/han-muc", "GET /api/tra-sau/han-muc/:partyId", "GET /api/tra-sau/con-duoc-dung", "GET /api/ledger"];
 
+/**
+ * DANH SÁCH rời đi, SỐ ở lại (chủ chọn C2 cho Trả sau): route có `soDuocDoi` (tổng nợ được khác lượt trước khi gieo) nên phép (b) không bắt được một DÒNG còn sót chỉ mang số tiền
+ * (không mã đơn, không id). Phép riêng: các mảng danh sách lấy ra bằng hàm dưới (thân đã chuẩn hoá) phải S2 == S0′ ở mọi (biến thể, ghế) 2xx; chống bài rỗng — có ghế mà mảng ở S1
+ * khác S0′ (đơn sẽ xoá có trong danh sách khi còn sống). Người soát Task 4 nêu; Task 5 thêm.
+ */
+export const DANH_SACH_ROI_DI = {
+  "GET /api/tra-sau/cua-toi": (j) => [j.don, ...(j.toChuc ?? []).map((t) => t.don)],
+  "GET /api/tra-sau/han-muc/:partyId/don": (j) => [j.don],
+};
+
 /** Route PHẢI thấy đơn sẽ xoá ở lượt nhạy S1 (dấu vết hoặc khác S0′) với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY = [
   "GET /api/orders", "GET /api/orders/:id", "GET /api/orders/dashboard", "GET /api/orders/dem-nhap", "GET /api/orders/pool", "GET /api/orders/cho-chup-bu", "GET /api/orders/nguoi-lap",
   "GET /api/orders/:id/passengers", "GET /api/orders/:id/thuong-mai", "GET /api/to-chuc/:id/nhap-thanh-vien", "GET /api/orders/cho-xac-nhan", "GET /api/orders/chua-co-ban-hang",
   "GET /api/ledger/unpaid-summary", "POST /api/ledger/balances", "GET /api/tra-sau/cua-toi",
+  // Task 5 (1/12): route đã lọc — phải còn thấy đơn ở lượt nhạy, không thì «đã lọc» không chứng minh gì.
+  "GET /api/ledger/ben/:partyId", "GET /api/ledger/mine", "GET /api/orders/:id/nhap-ke-toan", "GET /api/orders/:id/payments", "GET /api/tra-sau/han-muc/:partyId/don",
+  "GET /api/orders/:id/cong-no-dai-ly", "GET /api/orders/:id/qr-thanh-toan", "GET /api/orders/:id/receipt",
+  "GET /api/dispatch/ban-hang", "GET /api/dispatch/handlers", "GET /api/dispatch/mine", "GET /api/orders/:id/han-muc-tu-choi", "GET /api/orders/:id/tu-choi-truoc",
+  "GET /api/feedback", "GET /api/feedback/:id", "GET /api/feedback/mine", "GET /api/feedback/my-orders", "GET /api/feedback/queue",
+  "GET /api/thong-bao", "GET /api/thong-bao/moi-nhat", "GET /api/thong-bao/tom-tat",
 ];
 
 /**
@@ -749,6 +756,11 @@ export async function kiemPhan(phan) {
     if (r0 !== undefined && !r2.ganDon && !r2.sinhSau && !KHAC_HOP_LE[k] && !(ngoaiLe && ngoaiLe.soDuocDoi) && r2.chuan !== r0.chuan) {
       ghiLoi(k, `${ghe}${r2.bien ? ` (?${r2.bien})` : ""}: thân khác lượt trước khi gieo (số đếm / số tiền / danh sách còn tính đơn đã xoá)`);
     }
+    // DANH SÁCH rời đi, số ở lại (C2): mảng danh sách S2 == S0′ — một dòng sót chỉ mang số tiền cũng đỏ.
+    const layDs = DANH_SACH_ROI_DI[k];
+    if (layDs && r0 !== undefined && r2.status >= 200 && r2.status < 300 && JSON.stringify(layDs(JSON.parse(r2.chuan))) !== JSON.stringify(layDs(JSON.parse(r0.chuan)))) {
+      ghiLoi(k, `${ghe}${r2.bien ? ` (?${r2.bien})` : ""}: danh sách đơn khác lượt trước khi gieo (dòng của đơn đã xoá còn trong danh sách — chủ chọn C2: chỉ số được giữ)`);
+    }
     // ngoại lệ GIỮ DÒNG (dauVetDuocPhep khác rỗng): thấy đơn ở S1 mà S2 vẫn trả 2xx ⇒ phải có «Đơn đã xoá» ở chỗ tên (mọi ghế, kể cả ghế bên ngoài không nhận mã)
     if (ngoaiLe && ngoaiLe.dauVetDuocPhep.length > 0 && vetS1 && r2.status >= 200 && r2.status < 300 && !r2.text.includes("Đơn đã xoá")) {
       ghiLoi(k, `${ghe}: ngoại lệ giữ dòng mà thân không có chữ «Đơn đã xoá» ở chỗ tên`);
@@ -786,6 +798,14 @@ export async function kiemPhan(phan) {
     // Chống bài rỗng: số phải THỰC SỰ tính đơn sẽ xoá khi đơn còn sống (S1 khác S0′ với ít nhất một ghế / biến thể) — không thì «giữ nguyên» chẳng chứng minh gì.
     const rong = SO_GIU_NGUYEN.filter((k) => routes.includes(k) && ![...s1].some(([khoa, r]) => r.k === k && s0b.has(khoa) && s0b.get(khoa).chuan !== r.chuan));
     assert.deepEqual(rong, [], "route này không đổi khi gieo đơn — gieo không đủ để kiểm «giữ nguyên»");
+  });
+
+  test(`${nhan} danh sách rời đi, số ở lại (C2): ${Object.keys(DANH_SACH_ROI_DI).filter((k) => routes.includes(k)).join(", ") || "không route nào ở phần này"} — chống bài rỗng: đơn sẽ xoá có trong danh sách ở lượt nhạy`, () => {
+    const rong = Object.keys(DANH_SACH_ROI_DI).filter((k) => routes.includes(k)).filter((k) => ![...s1].some(([khoa, r]) => {
+      const r0 = s0b.get(khoa);
+      return r.k === k && r0 !== undefined && r.status >= 200 && r.status < 300 && JSON.stringify(DANH_SACH_ROI_DI[k](JSON.parse(r.chuan))) !== JSON.stringify(DANH_SACH_ROI_DI[k](JSON.parse(r0.chuan)));
+    }));
+    assert.deepEqual(rong, [], "danh sách của route này không có đơn sẽ xoá ngay cả khi đơn còn sống — phép «danh sách rời đi» rỗng nghĩa");
   });
 
   test(`${nhan} CHUA_NHAY chỉ co lại: route có tên mà đã thấy đơn sẽ xoá ở lượt nhạy ⇒ đỏ (chuyển sang PHAI_NHAY); KHONG_VOI_TOI không bao giờ thấy đơn`, () => {
@@ -905,7 +925,7 @@ function kiemTinh() {
     for (const k of can) assert.ok(!THAM_SO[k](gia, gia.x1).duong.split("?")[0].includes(":"), `${k}: còn tham số chưa thay`);
   });
   test("[tĩnh] danh sách: tên ở CHUA_LOC_DON, NGOAI_LE_CO_CHU_Y, KHAC_HOP_LE, PHAI_NHAY, TRUY_VAN là route quét có thật; CHUA_LOC_DON không trùng; số tính từ đơn không vào ngoại lệ", () => {
-    for (const [ten, ds] of [["CHUA_LOC_DON", CHUA_LOC_DON], ["NGOAI_LE_CO_CHU_Y", Object.keys(NGOAI_LE_CO_CHU_Y)], ["KHAC_HOP_LE", Object.keys(KHAC_HOP_LE)], ["PHAI_NHAY", PHAI_NHAY], ["TRUY_VAN", Object.keys(TRUY_VAN)], ["SO_GIU_NGUYEN", SO_GIU_NGUYEN], ["CHUA_NHAY", Object.keys(CHUA_NHAY)], ["KHONG_VOI_TOI", Object.keys(KHONG_VOI_TOI)], ["KHONG_DOC_DON", Object.keys(KHONG_DOC_DON)], ["TRANG_TOAN_QUYEN", Object.keys(TRANG_TOAN_QUYEN)]]) {
+    for (const [ten, ds] of [["CHUA_LOC_DON", CHUA_LOC_DON], ["NGOAI_LE_CO_CHU_Y", Object.keys(NGOAI_LE_CO_CHU_Y)], ["DANH_SACH_ROI_DI", Object.keys(DANH_SACH_ROI_DI)], ["KHAC_HOP_LE", Object.keys(KHAC_HOP_LE)], ["PHAI_NHAY", PHAI_NHAY], ["TRUY_VAN", Object.keys(TRUY_VAN)], ["SO_GIU_NGUYEN", SO_GIU_NGUYEN], ["CHUA_NHAY", Object.keys(CHUA_NHAY)], ["KHONG_VOI_TOI", Object.keys(KHONG_VOI_TOI)], ["KHONG_DOC_DON", Object.keys(KHONG_DOC_DON)], ["TRANG_TOAN_QUYEN", Object.keys(TRANG_TOAN_QUYEN)]]) {
       assert.deepEqual(ds.filter((k) => !ROUTE_QUET.includes(k)), [], `${ten}: tên không phải route quét`);
     }
     assert.equal(new Set(CHUA_LOC_DON).size, CHUA_LOC_DON.length, "CHUA_LOC_DON có tên trùng");

@@ -5,6 +5,8 @@ import { defineSql } from "../../shared/sql-registry.ts";
 import type { DongDichDanh, DongDieuChinh, DongDon, DongThuCong } from "../../shared/thong-bao.ts";
 import { HANH_DONG_TIN_KHACH, HANH_DONG_TIN_THUONG, type DonCuaTin, type DongChuyenTho } from "../../shared/tin-chuyen.ts";
 
+// ADR-0164 Đ3, ADR-0238 Đ1 (Task 5): tin của đơn đang ở Thùng rác không còn trong hộp thông báo, số chưa đọc, báo đẩy — MỌI câu đọc tin gắn đơn dưới đây bỏ đơn đó
+// (`st.is_trashed = 0` của v_ord_order_state, hoặc view công bố v_ord_order_trash). Khôi phục ⇒ tin hiện lại như cũ (không ghi gì khi xoá — ADR-0165 Đ4).
 const LIST_DON = defineSql("thongbao", "list_don", `
   SELECT e.id, e.order_id, o.order_code AS ma_don, e.action, e.staff_id AS actor_id, s.label AS ten_nguoi_lam, e.created_at AS luc,
          w.staff_id AS owner_id, (h.order_id IS NOT NULL) AS co_nguoi, h.staff_id AS handler_staff_id,
@@ -23,7 +25,7 @@ const LIST_DON = defineSql("thongbao", "list_don", `
   LEFT JOIN v_dsp_sales_owner bh ON bh.order_id = e.order_id
   LEFT JOIN v_dsp_sales_invite_open lm ON lm.order_id = e.order_id
   LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id
-  WHERE e.created_at >= ?1
+  WHERE e.created_at >= ?1 AND st.is_trashed = 0
   ORDER BY e.created_at DESC LIMIT 3000`);
 // ADR-0062 Đ1 + ADR-0052 D6.2 MQ-07: dòng ĐỔI (v_aud_order_change — CHỈ module này đọc, có `detail`) từ max(cửa sổ 30 ngày ?1, mốc bắt đầu ?2).
 // "Sau xác nhận" TÍNH từ nhật ký: có dòng `confirmed` của đơn TRƯỚC dòng đổi (v_aud_order_event, KHÔNG cửa sổ — đơn xác nhận 40 ngày trước vẫn đúng).
@@ -39,14 +41,14 @@ const DOI_CHON = `
   LEFT JOIN v_dsp_sales_owner bh ON bh.order_id = e.order_id
   LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id`;
 const LIST_DOI = defineSql("thongbao", "list_doi", `${DOI_CHON}
-  WHERE e.created_at >= ?1 AND e.created_at >= ?2
+  WHERE e.created_at >= ?1 AND e.created_at >= ?2 AND st.is_trashed = 0
   ORDER BY e.created_at DESC LIMIT 3000`);
 // Gõ cửa (ADR-0062 Đ4): LÔ dòng đổi MỚI NHẤT của người vừa làm trên đơn này, ghi từ ?3 — gốc lắp ráp gọi ngay sau lệnh đổi (route không truyền chữ nhật ký).
 // G17: trả MỌI dòng ở mốc mới nhất (một lô = cùng đơn + người làm + mốc, đúng định nghĩa lô của locHopThongBao) — `PUT /trip` ghi `trip_updated` + một
 // `order_leg_updated` mỗi chặng đổi ngày / giờ cùng mốc; đọc MỘT dòng thì tài xế của các chặng khác không được gõ cửa. Mốc mới nhất (không phải mọi dòng từ ?3):
 // hai lệnh chồng nhau của cùng người (hai tab) không gộp thành một lô. Trần 500 > lô lớn nhất (1 + 20 dịch vụ × 10 chặng). Thứ tự `e.id` để lần đọc nào cũng như nhau.
 const DOI_VUA_GHI = defineSql("thongbao", "doi_vua_ghi", `${DOI_CHON}
-  WHERE e.order_id = ?1 AND e.staff_id = ?2 AND e.created_at >= ?3
+  WHERE e.order_id = ?1 AND e.staff_id = ?2 AND e.created_at >= ?3 AND st.is_trashed = 0
     AND e.created_at = (SELECT MAX(x.created_at) FROM v_aud_order_change x WHERE x.order_id = ?1 AND x.staff_id = ?2 AND x.created_at >= ?3)
   ORDER BY e.id LIMIT 500`);
 const LIST_THU_CONG = defineSql("thongbao", "list_thu_cong", `
@@ -260,7 +262,7 @@ const TIN_CHUYEN_THEO_ID = defineSql("thongbao", "tin_chuyen_theo_id",
 const DON_CHO_TIN = defineSql("thongbao", "don_cho_tin", `
   SELECT o.id AS order_id, o.order_code AS ma_don, w.staff_id AS owner_id, h.staff_id AS handler_staff_id
   FROM v_ord_order_label o JOIN v_ord_order_owner w ON w.id = o.id LEFT JOIN v_dsp_order_handler h ON h.order_id = o.id
-  WHERE o.id IN (SELECT value FROM json_each(?1))`);
+  WHERE o.id IN (SELECT value FROM json_each(?1)) AND NOT EXISTS (SELECT 1 FROM v_ord_order_trash x WHERE x.order_id = o.id)`);
 
 interface TinChuyenRow { id: string; trip_id: string; actor_id: string | null; action: string; luc: string }
 const tho = (r: TinChuyenRow): DongChuyenTho => ({ id: r.id, tripId: r.trip_id, actorId: r.actor_id, action: r.action, luc: r.luc });
@@ -292,7 +294,7 @@ export async function listTinTaiKhoan(db: D1Database, tu: string): Promise<TinTa
 const LIST_TIN_DIEU_CHINH = defineSql("thongbao", "list_tin_dieu_chinh", `
   SELECT e.id, o.order_code AS ma_don, e.action, e.target_type AS muc_loai, e.target_id AS muc_id, e.staff_id AS actor_id, s.label AS ten_nguoi_lam, e.created_at AS luc
   FROM v_aud_ledger_event e JOIN v_ord_order_label o ON o.id = e.order_id LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id
-  WHERE e.created_at >= ?1 AND ((e.target_type = 'staff' AND e.target_id = ?2) OR (?3 = 1 AND e.target_type = 'ledger') OR (?4 = 1 AND e.target_type = 've' AND e.target_id = 'TOUR_DAO') OR (?5 = 1 AND e.target_type = 've' AND e.target_id = 'HANG_NGOAI'))
+  WHERE e.created_at >= ?1 AND NOT EXISTS (SELECT 1 FROM v_ord_order_trash x WHERE x.order_id = e.order_id) AND ((e.target_type = 'staff' AND e.target_id = ?2) OR (?3 = 1 AND e.target_type = 'ledger') OR (?4 = 1 AND e.target_type = 've' AND e.target_id = 'TOUR_DAO') OR (?5 = 1 AND e.target_type = 've' AND e.target_id = 'HANG_NGOAI'))
   ORDER BY e.created_at DESC LIMIT 200`);
 /**
  * `ve` (ADR-0175 Đ1.5a): tin thiếu vé lọc theo NGUỒN ngay ở SQL — `tourDao` (giữ `ve.phat-hanh`) kéo dòng ('ve','TOUR_DAO'), `hangNgoai` (giữ `ve.kho.manage`) kéo dòng
@@ -314,7 +316,7 @@ export async function donChoTin(db: D1Database, orderIds: readonly string[]): Pr
 const LIST_DICH_DANH = defineSql("thongbao", "list_dich_danh", `
   SELECT e.id, e.order_id, o.order_code AS ma_don, e.action, e.staff_id AS actor_id, e.target_id, e.created_at AS luc
   FROM v_aud_order_notice_direct e JOIN v_ord_order_label o ON o.id = e.order_id
-  WHERE e.created_at >= ?1 AND e.target_id = ?2
+  WHERE e.created_at >= ?1 AND e.target_id = ?2 AND NOT EXISTS (SELECT 1 FROM v_ord_order_trash x WHERE x.order_id = e.order_id)
     -- «đang chờ bạn xác nhận» chỉ còn khi CHÍNH lần gửi đó còn mở (dòng mở cùng mốc) và nháp còn là nháp — rút lại / trả lại / gửi lên / huỷ ⇒ hết tin (khuôn yeuCauDaKhep, chủ 27/10).
     AND (e.action <> 'order_member_submitted' OR EXISTS (SELECT 1 FROM v_ord_member_submit_open m JOIN v_ord_order_state st ON st.id = m.order_id
                                                          WHERE m.order_id = e.order_id AND m.opened_at = e.created_at AND st.status = 'draft'))

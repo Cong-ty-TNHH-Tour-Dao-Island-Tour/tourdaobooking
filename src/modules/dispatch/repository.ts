@@ -88,6 +88,21 @@ export async function findHandledOrderIds(db: D1Database, staffId: string): Prom
   return results.map((r) => r.order_id);
 }
 
+const DON_DA_XOA_TRONG = defineSql(
+  "dispatch",
+  "don_da_xoa_trong",
+  `SELECT order_id FROM v_ord_order_trash WHERE order_id IN (SELECT value FROM json_each(?1))`,
+);
+/**
+ * ADR-0238 Đ1 (Task 5): trong `orderIds`, các đơn ĐANG ở Thùng rác (view công bố của orders). Route đọc theo danh sách mã (người phụ trách, Bán hàng phụ trách, «Việc của tôi») bỏ
+ * hẳn các mã này khỏi kết quả — mã lạ (không có đơn) vẫn theo hợp đồng cũ của từng route. Mảng rỗng ⇒ tập rỗng, không truy vấn.
+ */
+export async function donDaXoaTrong(db: D1Database, orderIds: readonly string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set();
+  const { results } = await db.prepare(DON_DA_XOA_TRONG).bind(JSON.stringify([...new Set(orderIds)])).all<{ order_id: string }>();
+  return new Set(results.map((r) => r.order_id));
+}
+
 /** Dòng HANDLE mới. `at` (UTC) = lúc có hiệu lực; `actorId` = người thao tác (cột WHO). */
 export interface NewHandler {
   id: string;
