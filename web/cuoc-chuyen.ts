@@ -197,8 +197,8 @@ async function lenhDeNghi(nut: HTMLButtonElement, url: string, than: Record<stri
 /** V9 2: Không nhận → chọn lý do (nhóm Không nhận của danh mục) → gửi. */
 function moKhongNhan(opener: HTMLElement, d: DeNghiDto): void {
   let lyDo: string | null = null;
-  const chinh = h("button", { type: "button", class: "vc-btn btn btn-primary", disabled: true, "data-action": "khong-nhan-gui" }, "Gửi lý do") as HTMLButtonElement;
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Quay lại");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "chinh", disabled: true, "data-action": "khong-nhan-gui" }, "Gửi lý do") as HTMLButtonElement;
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Quay lại");
   const bang = moBangTruot({
     title: "Không nhận đề nghị",
     body: [
@@ -239,8 +239,8 @@ async function moNhoXe(opener: HTMLButtonElement, o: { phamVi: "STOP" | "ONBOARD
   let chon: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
   const noiGap = o.phamVi === "ONBOARD" ? (h("input", { id: "cc-noi-gap", class: "vc-input", type: "text", autocomplete: "off", maxlength: "200", "aria-required": "true" }) as HTMLInputElement) : null;
-  const guiNut = h("button", { type: "button", class: "vc-btn btn btn-accent", disabled: true, "data-action": "de-nghi-gui" }, "Gửi đề nghị") as HTMLButtonElement;
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Quay lại");
+  const guiNut = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "san-ho", disabled: true, "data-action": "de-nghi-gui" }, "Gửi đề nghị") as HTMLButtonElement;
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Quay lại");
   const xe = ds.xe.map((x) => ({ x, d: dongXeNhan(x, o.soKhach) }));
   const duoc = xe.filter((v) => v.d.du);
   const bang = moBangTruot({
@@ -393,8 +393,8 @@ function moBoSungTen(d: SuatTenDong, opener: HTMLButtonElement): void {
   const ten = h("input", { id: "cc-bs-ten", class: "vc-input", type: "text", autocomplete: "off", maxlength: "120", "aria-required": "true" }) as HTMLInputElement;
   const nam = h("input", { id: "cc-bs-nam", class: "vc-input", type: "text", inputmode: "numeric", maxlength: "4", "aria-required": "true" }) as HTMLInputElement;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const luu = h("button", { type: "button", class: "vc-btn btn btn-primary", "data-action": "bo-sung-ten-luu" }, "Lưu") as HTMLButtonElement;
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Đóng");
+  const luu = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "chinh", "data-action": "bo-sung-ten-luu" }, "Lưu") as HTMLButtonElement;
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const bang = moBangTruot({
     title: `Bổ sung tên — ${d.nhanNgan}`,
     body: [
@@ -533,7 +533,7 @@ function ve(): void {
   const viec = chayDuoc ? viecChinh(nhom, kq.duoc) : null;
   const chung = {
     diem: r.diem, suat: r.suat, trangThai: c.trangThai, ngayXem: ngay, coNut: chayDuoc, onLenh: lenhDiem, choGui: new Set([...choGui.keys()]), vuaGhi, phuDiem, khoa: dangGui,
-    choVang: chayDuoc, nutChinhODay: new Set(viec && viec.loai !== "ket-thuc" ? [viec.buoc.diem.id] : []), khung: true,
+    choVang: chayDuoc, nutChinhODay: new Set(viec && viec.loai !== "ket-thuc" ? [viec.buoc.diem.id] : []),
     phuKhach: chuTra(chuTraCuaKhach(r.diem, r.suat, congTy)), // đề xuất 25/10 Q2 a: "Trả khách ở: <nơi>" khi chuyến có từ hai điểm trả (chỉ tài xế công ty)
   };
   const idsSau = new Set(nhom.sau.map((x) => x.diem.id));
@@ -776,8 +776,8 @@ function ghiVua(suatId: string, lenh: LenhVuaGhi, ten: string): void {
 
 /** Bảng trượt xác nhận dùng chung cho lệnh chốt (Kết thúc chuyến, Đã trả cả điểm) — nội dung từ hàm thuần, giao diện chỉ vẽ. */
 function moXacNhan(opener: HTMLElement, hop: HopXacNhan, ten: string, lam: () => void): void {
-  const chinh = h("button", { type: "button", class: "vc-btn btn btn-accent", "data-action": `${ten}-xac-nhan` }, hop.nutXacNhan);
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary", "data-action": `${ten}-dong` }, "Chưa, quay lại");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "san-ho", "data-action": `${ten}-xac-nhan` }, hop.nutXacNhan);
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu", "data-action": `${ten}-dong` }, "Chưa, quay lại");
   const bang = moBangTruot({
     title: hop.tieuDe,
     body: [
@@ -817,8 +817,8 @@ function moGianDoan(opener: HTMLElement): void {
   const conTren = chiSuatKhach(r.suat).filter((s) => s.trangThai === "BOARDED").length;
   const chuaDon = chiSuatKhach(r.suat).filter((s) => s.trangThai === "WAITING").length;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "vc-btn vc-btn-danger", disabled: true, "data-action": "gian-doan-gui" }, "Kết thúc gián đoạn");
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Đóng");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "gian-doan-gui" }, "Kết thúc gián đoạn");
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const bang = moBangTruot({
     title: "Kết thúc gián đoạn",
     body: [
@@ -872,7 +872,6 @@ function veDiemTruoc(r: CuocChiTietResponse): HTMLElement[] {
       return { duoi: [...bayCua(b, r.suat), ...dichVuCua(b), h("div", { class: "dp-note dp-cc-so-nguoi" }, `${hen}${d.soNguoi} khách`), ...lienHeCua(b, k.lienHe), ...chiDuongCua(b, r)] };
     },
     phuKhach: chuTra(chuTraCuaKhach(r.diem, k.suat, congTy)),
-    khung: true,
   });
 }
 
@@ -904,8 +903,8 @@ function moTuChoi(opener: HTMLElement): void {
   const c = r.chuyen;
   let lyDo: string | null = null;
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
-  const chinh = h("button", { type: "button", class: "vc-btn vc-btn-danger", disabled: true, "data-action": "tu-choi-gui" }, "Xác nhận từ chối");
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary" }, "Đóng");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "nguy-hiem", disabled: true, "data-action": "tu-choi-gui" }, "Xác nhận từ chối");
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu" }, "Đóng");
   const bang = moBangTruot({
     title: "Từ chối chuyến",
     body: [
@@ -1024,8 +1023,8 @@ function moXacNhanXuatBen(opener: HTMLElement): void {
   const r = duLieu!;
   const c = r.chuyen;
   const hop = hopXuatBen({ ma: c.ma, ngayChay: c.gioBatDau.ngay, gioDuKien: c.gioBatDau.gio, bienSo: c.bienSo, soKhach: chiSuatKhach(r.suat).length }, vnToday(new Date()));
-  const chinh = h("button", { type: "button", class: "vc-btn btn btn-accent", "data-action": "xuat-ben-xac-nhan" }, hop.nutXacNhan);
-  const dong = h("button", { type: "button", class: "vc-btn vc-btn-ghost-primary", "data-action": "xuat-ben-dong" }, "Chưa, quay lại");
+  const chinh = h("button", { type: "button", class: "nut", "data-co": "lon", "data-tong": "san-ho", "data-action": "xuat-ben-xac-nhan" }, hop.nutXacNhan);
+  const dong = h("button", { type: "button", class: "nut", "data-co": "lon", "data-cap": "phu", "data-action": "xuat-ben-dong" }, "Chưa, quay lại");
   const bang = moBangTruot({
     title: hop.tieuDe,
     body: [

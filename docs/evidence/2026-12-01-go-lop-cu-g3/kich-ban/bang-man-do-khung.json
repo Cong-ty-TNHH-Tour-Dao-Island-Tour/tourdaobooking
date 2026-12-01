@@ -1,0 +1,47 @@
+[
+ {
+  "khoa": "cuoc",
+  "tk": "taixe",
+  "trang": "/cuoc"
+ },
+ {
+  "khoa": "cuoc-chuyen",
+  "tk": "taixe",
+  "trang": "/cuoc-chuyen?id=a392dfae-6448-4fb4-a78d-782728ee4105"
+ },
+ {
+  "khoa": "cuoc-chuyen-dt",
+  "tk": "taixedt",
+  "trang": "/cuoc-chuyen?id=4d6060c7-83ef-454b-8395-b3ad5f7cbe76"
+ },
+ {
+  "khoa": "cuoc-chuyen-chay",
+  "tk": "taixe",
+  "trang": "/cuoc-chuyen?id=2f85bc5c-37c8-4ca3-8fe0-c08ba1c8e82b"
+ },
+ {
+  "khoa": "cuoc-chuyen-chay-dt",
+  "tk": "taixedt",
+  "trang": "/cuoc-chuyen?id=3ade1e17-447e-49d8-8234-2e407a6e1470"
+ },
+ {
+  "khoa": "dieu-phoi",
+  "tk": "quantri",
+  "trang": "/dieu-phoi?ngay=2026-11-13"
+ },
+ {
+  "khoa": "chuyen",
+  "tk": "quantri",
+  "trang": "/chuyen?id=4d6060c7-83ef-454b-8395-b3ad5f7cbe76"
+ },
+ {
+  "khoa": "chuyen-chay",
+  "tk": "quantri",
+  "trang": "/chuyen?id=2f85bc5c-37c8-4ca3-8fe0-c08ba1c8e82b"
+ },
+ {
+  "khoa": "xe-chi-tiet",
+  "tk": "quantri",
+  "trang": "/xe-chi-tiet?id=b297adae-d7e8-46f9-a84a-c616b73bb58a"
+ }
+]

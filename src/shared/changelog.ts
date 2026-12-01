@@ -19,11 +19,20 @@ export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // Đợt G4 gỡ lớp kiểu cũ (ADR-0222 Đ4, kế hoạch khung gốc mục 4; chủ duyệt ảnh 1/12 «Duyệt cả bốn» qua phiên điều phối, ba điều theo khuyến nghị + luật nút đỏ chung):
     // Tôi, Hỗ trợ, Đăng nhập, Trang chủ và ba khối Hàng chờ xác minh / Phiếu xoá / Người quản lý tổ chức dùng bộ thành phần chung. Nhánh claude/go-lop-cu-g4-3e7782.
-    // Không migration, không đổi quyền, không đổi luồng đăng nhập. Số 3.60 = sau 3.59 đang chạy thật; đợt G khác nhập trước thì bước A.0 đặt lại số.
-    version: "3.60",
+    // Không migration, không đổi quyền, không đổi luồng đăng nhập. Số 3.61 = sau 3.60 (đợt G3, nhập trước).
+    version: "3.61",
     date: "2026-12-01",
     items: [
       { kind: "doi", text: "Trang Tôi, Hỗ trợ, bước nhập mã hai lớp: nút và nhãn trạng thái theo kiểu chung của Nền tảng; nút chốt việc không hoàn tác có nền đỏ." },
+    ],
+  },
+  {
+    // Gỡ lớp kiểu cũ đợt G3 (họ Vận chuyển; chủ duyệt ảnh 1/12 «Duyệt cả bốn», «Duyệt, làm tiếp»): nút chân hộp trượt của Chuyến, Cuốc, tiến độ, Giấy tờ sang
+    // bộ nút chung .nut. Nhánh claude/go-lop-cu-g3-d8e29c. Không migration, không đổi quyền. Số 3.60 = sau 3.59 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.60",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Vận chuyển: nút ở chân các hộp của Chuyến, Cuốc của tôi và Giấy tờ dùng cùng kiểu nút với các trang khác; nút chưa bấm được hiện mờ thay vì ô xám." },
     ],
   },
   {

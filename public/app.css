@@ -2569,7 +2569,7 @@ body:has(.buoc-thanh) .toast-vung { bottom: auto; top: calc(var(--toast-tren, va
 .vc-reason[aria-checked="true"] .vc-radio-dot { border: var(--vc-radio-on) solid var(--c-primary); }
 .vc-fix-note { font-size: var(--fs-label); line-height: 1.5; color: var(--c-text-muted); }
 .vc-fix-void { margin: 0; padding: var(--s3); font-size: var(--fs-label); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-danger-text); background: var(--c-danger-soft); border-radius: var(--radius-sm); }
-.vc-sheet-foot .vc-btn { width: 100%; min-height: var(--h-field); font-size: var(--fs-vc-md); }
+.vc-sheet-foot > .nut { width: 100%; } /* nút Lưu của hộp Giấy tờ (web/giay-to-ui.ts) kín bề ngang; cao 52px nhờ data-co="lon" — gỡ lớp cũ đợt G3, 1/12/2026 */
 .vc-sheet-foot { padding-bottom: calc(var(--s5) + env(safe-area-inset-bottom)); }
 
 /* 04 Giấy tờ của một người (hồ sơ ở Danh bạ) */
