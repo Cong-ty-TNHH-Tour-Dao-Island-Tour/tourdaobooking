@@ -1574,7 +1574,7 @@ Toàn quyền chọn Hiện / Ẩn / Bắt buộc theo màn × trường × nhó
 **Sửa theo thứ tự:**
 1. `public/<trang>.html`: `<body data-khung-goc="danh-sach | chi-tiet | bieu-mau | thiet-lap | tong-quan | trang-doc | trang-thai">`, `data-rong` khớp khuôn (danh sách, tổng quan: `rong`; chi tiết, thiết lập: `vua`; biểu mẫu: `hep` hoặc `vua`; trang đọc: `hep`). Trang đang lệch bảng đó: trình chủ dự án bằng ảnh, rồi đổi mức hoặc ghi một mục `muc-rong` vào sổ ngoại lệ.
 2. `web/<trang>.ts`: dựng bằng `khoi`, `luoi` + `truong` (số cột 3, 4, 6, 8), `cap`, `thanhNut`, `thanhViec`, `thanhLoc`, `dauTrang`, `thanhDay`, `haiCot`, `dsDong`; bảng danh sách khai cột bằng tên của thang (`khuonCot`, `datKhuonBang`, `o`). Nút viết thẳng `h("button", { type: "button", class: "nut", "data-cap": "chinh" | "phu" | "loi" | "nguy-hiem" }, "Chữ")` để máy so chữ nút đọc được. Không tự đặt bề rộng, số cột, khoảng cách.
-3. Chuyển màn cũ: gỡ tên tệp khỏi `TRANG_CHUA_CHUYEN` (`src/shared/khung-goc.ts`); luật kiểu cũ không còn tệp nào dùng thì gỡ khỏi `public/app.css`; đo lại `npm run do-khung -- --dem` rồi **hạ trần** ở `src/khung-goc.test.ts` về đúng số đo.
+3. Mọi trang đã khai khuôn (danh sách «chưa chuyển» bỏ 1/12/2026 — trang mới không khai khuôn là bài kiểm đỏ). Gỡ lớp cũ khỏi một màn: luật kiểu cũ không còn tệp nào dùng thì gỡ khỏi `public/app.css`; đo lại `npm run do-khung -- --dem` rồi **hạ trần** ở `src/khung-goc.test.ts` về đúng số đo.
 4. Phần không dựng được bằng bộ có sẵn: bọc trong `.vung-tu-do` và ghi một mục vào `SO_NGOAI_LE` (màn, phần, lý do, ngày chủ duyệt, tệp). Không có mục thì bài kiểm đỏ.
 5. Màn đã chuyển: thêm một dòng vào bảng màn của lệnh đo (`--bang`, mẫu `docs/evidence/2026-11-21-khung-goc-thi-cong/bang-man.json`).
 

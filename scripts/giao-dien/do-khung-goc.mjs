@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { KHUON, TRANG_CHI_CHUYEN_HUONG, TRANG_CHUA_CHUYEN, docThanTrang, duongCuaTrang } from "../../src/shared/khung-goc.ts";
+import { KHUON, TRANG_CHI_CHUYEN_HUONG, docThanTrang, duongCuaTrang } from "../../src/shared/khung-goc.ts";
 import { DO_TRONG_TRANG, chamO, dayBeRong, trangDoThieu } from "./cham-khung-goc.mjs";
 import { demTepKieu, lopCuTrongHtml, lopCuTrongTs } from "./dem-khung-goc.mjs";
 
@@ -28,12 +28,12 @@ if (co("--dem")) {
   const so = demTepKieu(readFileSync("public/app.css", "utf8"));
   const tepWeb = readdirSync("web").filter((t) => t.endsWith(".ts") && !t.endsWith(".d.ts"));
   const lopCu = tepWeb.filter((t) => lopCuTrongTs(readFileSync(join("web", t), "utf8")).length).length + trang.filter((t) => lopCuTrongHtml(t.html).length).length;
-  console.log("Năm con số «chưa theo khung» (ADR-0222 Đ7a) — trần ở src/khung-goc.test.ts, chỉ được hạ:");
+  console.log("Bốn con số «chưa theo khung» (ADR-0222 Đ7a) — trần ở src/khung-goc.test.ts, chỉ được hạ:");
   console.log(`  1. luật bề rộng, chia cột, khoảng cách ngoài phần khung: ${so.luatBoCucRieng} (bề rộng ${so.chiTiet.beRong} + chia cột ${so.chiTiet.chiaCot} + khoảng cách ${so.chiTiet.khoangCach})`);
   console.log(`  2. token bề rộng riêng (--w-*): ${so.tokenBeRongRieng}`);
   console.log(`  3. chỗ dùng mốc cửa sổ lẻ: ${so.mocLe} (các mốc: ${so.mocLeGiaTri.join(", ")})`);
   console.log(`  4. tệp còn dùng lớp cũ (.btn, .card, .badge): ${lopCu}`);
-  console.log(`  5. trang chưa chuyển khuôn: ${TRANG_CHUA_CHUYEN.length} (đã chuyển ${daChuyen.length}: ${daChuyen.map((t) => `${duongCuaTrang(t.ten)} = ${KHUON[t.khuon]?.ten ?? t.khuon}`).join("; ") || "chưa trang nào"})`);
+  console.log(`  (mọi trang khai khuôn — danh sách chưa chuyển đã bỏ 1/12/2026; trang có khuôn để đo ${daChuyen.length}: ${daChuyen.map((t) => `${duongCuaTrang(t.ten)} = ${KHUON[t.khuon]?.ten ?? t.khuon}`).join("; ") || "chưa trang nào"})`);
   process.exit(0);
 }
 

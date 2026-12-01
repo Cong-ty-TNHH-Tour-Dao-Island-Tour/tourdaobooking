@@ -2,14 +2,14 @@
 //  (1) tệp kiểu có ĐÚNG MỘT phần khung; luật trong đó chỉ áp cho trang đã khai khuôn, chỉ dùng hai mốc cửa sổ (641, 900) và ba mốc bên trong (560, 800, 1040);
 //  (2) mỗi trang khai đúng một trong bảy khuôn, hoặc còn tên trong danh sách chưa chuyển (danh sách đó chỉ được bớt); mức bề rộng khớp khuôn theo bảng lưới 15/11;
 //  (3) sổ ngoại lệ: mục nào cũng đủ lý do và ngày chủ duyệt; «vùng tự do» chỉ có ở màn có tên trong sổ;
-//  (4) năm con số «chưa theo khung» có trần, TRẦN CHỈ ĐƯỢC HẠ (khuôn bài `src/ratchet-confirm-alert.test.ts`).
+//  (4) bốn con số «chưa theo khung» (thứ năm — trang chưa chuyển — bỏ 1/12/2026, mọi trang phải khai khuôn) có trần, TRẦN CHỈ ĐƯỢC HẠ (khuôn bài `src/ratchet-confirm-alert.test.ts`).
 // Phép đếm: `scripts/giao-dien/dem-khung-goc.mjs` (một nguồn, lệnh `npm run do-khung` in cùng con số). Khai báo: `src/shared/khung-goc.ts`.
 // Bài này chỉ đọc chữ trong tệp; hành vi thật trên trình duyệt (khối thẳng mép, không chữ bị bóp…) do lệnh đo `npm run do-khung` kiểm (Đ7b).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { MOC_CHINH, MOC_DAU, MOC_HET, MOC_TRONG, catKhung, demTepKieu, lopCuTrongHtml, lopCuTrongTs, mocCuaSo, tachLuat } from "../scripts/giao-dien/dem-khung-goc.mjs";
-import { KHUON, SO_NGOAI_LE, THUOC_TINH_KHUON, TRANG_CHUA_CHUYEN, docThanTrang, duongCuaTrang, soatNgoaiLe, soatTrang, type NgoaiLe } from "./shared/khung-goc.ts";
+import { KHUON, SO_NGOAI_LE, THUOC_TINH_KHUON, docThanTrang, duongCuaTrang, soatNgoaiLe, soatTrang, type NgoaiLe } from "./shared/khung-goc.ts";
 import { PAGES } from "./shared/sw-policy.ts";
 
 const GOC = new URL("../", import.meta.url);
@@ -20,7 +20,7 @@ const trang = readdirSync(new URL("public/", GOC)).filter((t) => t.endsWith(".ht
 const tepWeb = readdirSync(new URL("web/", GOC)).filter((t) => t.endsWith(".ts") && !t.endsWith(".d.ts")).sort();
 const homNay = new Date().toISOString().slice(0, 10);
 
-/** Năm con số «chưa theo khung» (ADR-0222 Đ7a). TRẦN CHỈ ĐƯỢC HẠ: chuyển xong một họ màn thì đo lại (`npm run do-khung -- --dem`) và hạ trần về đúng số đo.
+/** Bốn con số «chưa theo khung» (ADR-0222 Đ7a). TRẦN CHỈ ĐƯỢC HẠ: chuyển xong một họ màn thì đo lại (`npm run do-khung -- --dem`) và hạ trần về đúng số đo.
  *  Không bao giờ nâng. Việc mới cần bố cục thì dùng lớp của khung (web/khung.ts), không viết thêm luật bề rộng, chia cột, khoảng cách ngoài phần khung.
  *  Lúc lập luật 21/11/2026 (trước khi chuyển bốn màn mẫu): 2597 · 128 · 16 · 154 · 65.
  *  Sau đợt bốn màn mẫu (Đơn hàng, Chi tiết đơn, Sửa xe, Địa điểm), 21/11/2026: 2558 · 122 · 15 · 148 · 61.
@@ -33,19 +33,8 @@ const homNay = new Date().toISOString().slice(0, 10);
  *  Sau đợt E (8 trang Trợ giúp, Của tôi, Đối tác bên ngoài + Thiết lập), 30/11/2026: 2068 · 118 · 13 · 63 · 6 (gỡ 50 luật kiểu cũ, bỏ 10 bộ chọn chết).
  *  Sau đợt F (Trang chủ, Đăng nhập, Không có trang, Ngoài mạng + 2 trang chuyển hướng), 1/12/2026: 2055 · 118 · 13 · 61 · 0 (luật riêng đo lại — đợt E đã còn 2055;
  *  HTML Trang chủ và Đăng nhập đổi lớp cũ sang tên riêng của trang gắn vào cùng luật, hình không đổi; hết trang chưa chuyển). */
-const TRAN = { luatBoCucRieng: 2055, tokenBeRongRieng: 118, mocLe: 13, tepLopCu: 61, trangChuaChuyen: 0 };
+const TRAN = { luatBoCucRieng: 2055, tokenBeRongRieng: 118, mocLe: 13, tepLopCu: 61 }; // trần «trang chưa chuyển» = 0 vĩnh viễn: danh sách đã bỏ (1/12/2026)
 
-/** Trang có lúc lập luật 21/11/2026 — ĐÓNG BĂNG, không sửa. Danh sách chưa chuyển chỉ được là tập con của nó, nên trang mới không thể «xin» chưa chuyển. */
-const TRANG_LUC_LAP_LUAT = new Set([
-  "404.html", "account.html", "audit.html", "ban.html", "bang-gia-xe.html", "bang-ke-xe.html", "cap-dai-ly.html", "catalog.html", "chinh-sach-dieu-phoi.html",
-  "cho-xac-nhan.html", "chup-bu.html", "chuyen-sua.html", "chuyen.html", "cuoc-chuyen.html", "cuoc.html", "dac-diem-dich-vu.html", "dang-ky.html",
-  "danh-muc-giay-to.html", "de-nghi.html", "dieu-chinh-cong-no.html", "dieu-kien-xuat-ben.html", "dieu-phoi.html", "feedback.html", "giao-dien.html",
-  "giay-to-sap-het-han.html", "gui-thong-bao.html", "han-muc-tra-sau.html", "help.html", "hoa-hong-gioi-han.html", "hoa-hong.html", "home.html",
-  "huong-dan.html", "index.html", "khoa-thang.html", "lich-xe-ban.html", "loai-giay-to-nguoi.html", "loai-giay-to-xe.html", "locations.html", "login.html",
-  "luat-ban.html", "ly-do-dieu-phoi.html", "ngoai-mang.html", "nguoi-ban.html", "order-form.html", "order.html", "orders.html", "parties.html",
-  "phan-dinh.html", "phi-don.html", "phieu-dang-ky.html", "quet-ve.html", "sessions.html", "so-cong-no.html", "staff.html", "tai-xe.html", "thiet-lap.html",
-  "to-chuc.html", "tro-ly-cai-dat.html", "ve-cai-dat.html", "ve-doi-chieu.html", "ve-kho.html", "xe-chi-tiet.html", "xe-dang-chay.html", "xe-sua.html", "xe.html",
-]);
 
 // ---------- (1) Phần khung của tệp kiểu ----------
 
@@ -92,31 +81,28 @@ test("phần khung: chỉ dùng số của thang (không token bề rộng riên
 
 // ---------- (2) Mỗi trang một khuôn ----------
 
-test("mỗi trang khai đúng một trong bảy khuôn, hoặc còn tên trong danh sách chưa chuyển; mức bề rộng khớp khuôn", () => {
+test("MỌI trang khai đúng một trong bảy khuôn (không còn danh sách chưa chuyển); mức bề rộng khớp khuôn", () => {
   assert.ok(trang.length >= 60, `chỉ thấy ${trang.length} trang trong public/: bộ lọc hỏng`);
-  assert.deepEqual(trang.flatMap((t) => soatTrang(t.ten, t.html, TRANG_CHUA_CHUYEN, SO_NGOAI_LE)), []);
+  assert.deepEqual(trang.flatMap((t) => soatTrang(t.ten, t.html, SO_NGOAI_LE)), []);
 });
 
-test("danh sách trang chưa chuyển: không trùng, trang nào cũng có thật, chưa khai khuôn, và có từ lúc lập luật (trang mới không được thêm vào)", () => {
-  assert.equal(new Set(TRANG_CHUA_CHUYEN).size, TRANG_CHUA_CHUYEN.length, "danh sách có tên trùng");
-  const coThat = new Set(trang.map((t) => t.ten));
-  assert.deepEqual(TRANG_CHUA_CHUYEN.filter((t) => !coThat.has(t)), [], "tên không còn tệp trong public/: gỡ khỏi danh sách");
-  assert.deepEqual(TRANG_CHUA_CHUYEN.filter((t) => !TRANG_LUC_LAP_LUAT.has(t)), [], "trang mới phải khai khuôn ngay, không được thêm vào danh sách chưa chuyển");
+test("không còn cửa «chưa chuyển»: khung-goc.ts không xuất danh sách đó, máy soát không nhận tham số cho nó (kế hoạch khung gốc mục 4, 1/12/2026)", async () => {
+  const kg = await import("./shared/khung-goc.ts");
+  assert.ok(!("TRANG_CHUA_CHUYEN" in kg), "danh sách trang chưa chuyển xuất hiện lại");
+  assert.equal(soatTrang.length, 3, "soatTrang nhận thêm tham số — đừng mở lại cửa ngoại lệ");
 });
 
 test("máy soát trang bắt được: thiếu khuôn, khuôn lạ, mức bề rộng lệch khuôn; ngoại lệ mức bề rộng có trong sổ thì qua", () => {
   const than = (thuocTinh: string): string => `<!doctype html><html><body ${thuocTinh}><main></main></body></html>`;
-  assert.match(soatTrang("moi.html", than('data-rong="vua"'), [], [])[0] ?? "", /chưa khai khuôn/);
-  assert.deepEqual(soatTrang("cu.html", than('data-rong="vua"'), ["cu.html"], []), []);
-  assert.match(soatTrang("moi.html", than('data-khung-goc="bang-dieu-khien" data-rong="rong"'), [], [])[0] ?? "", /không thuộc bảy khuôn/);
-  assert.match(soatTrang("moi.html", than('data-khung-goc="danh-sach" data-rong="vua"'), [], [])[0] ?? "", /không khớp khuôn Danh sách/);
-  assert.match(soatTrang("moi.html", than('data-khung-goc="chi-tiet"'), [], [])[0] ?? "", /\(thiếu\)/);
-  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="danh-sach" data-rong="rong"'), [], []), []);
-  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="bieu-mau" data-rong="hep" data-khuon="bieu-mau"'), [], []), []);
-  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="trang-thai"'), [], []), []);
+  assert.match(soatTrang("moi.html", than('data-rong="vua"'), [])[0] ?? "", /chưa khai khuôn/);
+  assert.match(soatTrang("moi.html", than('data-khung-goc="bang-dieu-khien" data-rong="rong"'), [])[0] ?? "", /không thuộc bảy khuôn/);
+  assert.match(soatTrang("moi.html", than('data-khung-goc="danh-sach" data-rong="vua"'), [])[0] ?? "", /không khớp khuôn Danh sách/);
+  assert.match(soatTrang("moi.html", than('data-khung-goc="chi-tiet"'), [])[0] ?? "", /\(thiếu\)/);
+  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="danh-sach" data-rong="rong"'), []), []);
+  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="bieu-mau" data-rong="hep" data-khuon="bieu-mau"'), []), []);
+  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="trang-thai"'), []), []);
   const mucRong: NgoaiLe = { man: "Thử", trang: "/moi", phan: "mức bề rộng", loai: "muc-rong", lyDo: "thử", ngayDuyet: "2026-11-21", nguon: "thử", tep: [] };
-  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="danh-sach" data-rong="vua"'), [], [mucRong]), []);
-  assert.match(soatTrang("cu.html", than('data-khung-goc="danh-sach" data-rong="rong"'), ["cu.html"], [])[0] ?? "", /còn tên trong TRANG_CHUA_CHUYEN/);
+  assert.deepEqual(soatTrang("moi.html", than('data-khung-goc="danh-sach" data-rong="vua"'), [mucRong]), []);
   // Thuộc tính cũ `data-khuon` (dải nhắc bảo mật) KHÔNG được đọc nhầm thành khuôn trang.
   assert.equal(docThanTrang(than('data-khuon="bieu-mau" data-rong="hep"')).khuon, null);
   assert.equal(duongCuaTrang("index.html"), "/");
@@ -159,7 +145,7 @@ test("«vùng tự do» chỉ được dựng ở tệp có tên trong sổ ngo�
   assert.deepEqual(trang.filter((t) => /\bclass="[^"]*\bvung-tu-do\b/.test(t.html) && !trangDuocPhep.has(duongCuaTrang(t.ten))).map((t) => t.ten), []);
 });
 
-// ---------- (4) Năm con số «chưa theo khung»: trần chỉ được hạ ----------
+// ---------- (4) Bốn con số «chưa theo khung»: trần chỉ được hạ ----------
 
 const so = demTepKieu(css);
 const NHAC = "Trần chỉ được hạ, không nâng (ADR-0222 Đ7a). Bố cục mới dùng lớp của khung (web/khung.ts: khối, lưới 12 cột, cặp nhãn và giá trị, thanh nút) thay vì viết luật riêng.";
@@ -180,10 +166,6 @@ test("số chỗ dùng mốc cửa sổ lẻ (ngoài 641 và 900) không vượt
 test("số tệp còn dùng lớp thế hệ cũ (.btn, .card, .badge) không vượt trần", () => {
   const conDung = [...tepWeb.filter((t) => lopCuTrongTs(doc(`web/${t}`)).length).map((t) => `web/${t}`), ...trang.filter((t) => lopCuTrongHtml(t.html).length).map((t) => `public/${t.ten}`)];
   assert.ok(conDung.length <= TRAN.tepLopCu, `${conDung.length} tệp còn dùng lớp cũ > trần ${TRAN.tepLopCu}. Nút dùng .nut[data-cap], khối dùng .khoi, huy hiệu dùng .huy-hieu. ${NHAC}\n${conDung.join("\n")}`);
-});
-
-test("số trang chưa chuyển khuôn không vượt trần", () => {
-  assert.ok(TRANG_CHUA_CHUYEN.length <= TRAN.trangChuaChuyen, `${TRANG_CHUA_CHUYEN.length} trang chưa chuyển > trần ${TRAN.trangChuaChuyen}. ${NHAC}`);
 });
 
 test("máy đếm tệp kiểu: luật riêng thêm ngoài phần khung làm con số tăng, luật trong phần khung thì không", () => {

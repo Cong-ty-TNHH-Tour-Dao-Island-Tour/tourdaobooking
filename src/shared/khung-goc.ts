@@ -1,5 +1,5 @@
 // Khung gốc giao diện (ADR-0222) — phần KHAI BÁO: bảy khuôn trang, mức bề rộng mỗi khuôn được khai (bảng loại trang của lưới 15/11),
-// sổ ngoại lệ (Đ5d) và danh sách trang chưa chuyển khuôn (Đ7a). Tệp thuần, không nhập gì; không tệp nào ở web/ nhập nó (không vào gói trang).
+// sổ ngoại lệ (Đ5d); mọi trang phải khai khuôn (danh sách «chưa chuyển» đã bỏ 1/12/2026). Tệp thuần, không nhập gì; không tệp nào ở web/ nhập nó (không vào gói trang).
 // Người đọc: bài `src/khung-goc.test.ts` (máy canh trong `npm test`) và lệnh `npm run do-khung` (đo trên trang thật).
 // Hình của từng khuôn và các con số của thang đo do chủ dự án duyệt bằng ảnh (ADR-0222 Đ8); nơi ghi: `docs/superpowers/plans/2026-11-21-khung-goc-giao-dien-thi-cong-nhat-ky.md`.
 
@@ -72,17 +72,15 @@ export function docThanTrang(html: string): { khuon: string | null; rong: string
 /** Đường dẫn của trang từ tên tệp trong `public/` (`index.html` là `/`). */
 export const duongCuaTrang = (tenTep: string): string => (tenTep === "index.html" ? "/" : `/${tenTep.replace(/\.html$/, "")}`);
 
-/** Soát một trang: khai đúng một khuôn hợp lệ (hoặc còn tên trong danh sách chưa chuyển), mức bề rộng khớp khuôn (hoặc có mục `muc-rong` trong sổ ngoại lệ).
+/** Soát một trang: khai đúng một khuôn hợp lệ (mọi trang, không ngoại lệ), mức bề rộng khớp khuôn (hoặc có mục `muc-rong` trong sổ ngoại lệ).
  *  Trả các câu lỗi; mảng rỗng = đạt. */
-export function soatTrang(tenTep: string, html: string, chuaChuyen: readonly string[], soNgoaiLe: readonly NgoaiLe[]): string[] {
+export function soatTrang(tenTep: string, html: string, soNgoaiLe: readonly NgoaiLe[]): string[] {
   const { khuon, rong } = docThanTrang(html);
-  const conTen = chuaChuyen.includes(tenTep);
   if (khuon === null) {
-    return conTen ? [] : [`${tenTep}: chưa khai khuôn. Thêm ${THUOC_TINH_KHUON}="…" vào <body> (bảy khuôn: ${Object.keys(KHUON).join(", ")}) và dựng trang bằng hàm của web/khung.ts.`];
+    return [`${tenTep}: chưa khai khuôn. Thêm ${THUOC_TINH_KHUON}="…" vào <body> (bảy khuôn: ${Object.keys(KHUON).join(", ")}) và dựng trang bằng hàm của web/khung.ts.`];
   }
   const loi: string[] = [];
-  if (conTen) loi.push(`${tenTep}: đã khai khuôn «${khuon}» mà còn tên trong TRANG_CHUA_CHUYEN (src/shared/khung-goc.ts). Gỡ tên khỏi danh sách và hạ trần «trang chưa chuyển».`);
-  if (!Object.hasOwn(KHUON, khuon)) return [...loi, `${tenTep}: khuôn «${khuon}» không thuộc bảy khuôn (${Object.keys(KHUON).join(", ")}).`];
+  if (!Object.hasOwn(KHUON, khuon)) return [`${tenTep}: khuôn «${khuon}» không thuộc bảy khuôn (${Object.keys(KHUON).join(", ")}).`];
   const k: Khuon = KHUON[khuon as MaKhuon];
   if (k.rong !== null && (rong === null || !(k.rong as readonly string[]).includes(rong))) {
     const coNgoaiLe = soNgoaiLe.some((m) => m.loai === "muc-rong" && m.trang === duongCuaTrang(tenTep));
@@ -118,6 +116,5 @@ export function soatNgoaiLe(so: readonly NgoaiLe[], trangCo: readonly string[], 
  *  kiểm GitHub bỏ qua; bài `src/do-khung-ci.test.ts` soát chúng thật chỉ chuyển hướng (đợt F, 1/12/2026). */
 export const TRANG_CHI_CHUYEN_HUONG: readonly string[] = ["danh-muc-giay-to.html", "home.html"];
 
-/** Trang CHƯA chuyển khuôn (tên tệp trong `public/`). Chỉ được bớt: chuyển xong một trang thì khai `data-khung-goc` ở `<body>` và gỡ tên khỏi đây.
- *  Trang mới không được thêm vào đây: phải khai khuôn ngay từ đầu (ADR-0222, «việc giao diện mới trong lúc chuyển phải dùng khung ngay»). */
-export const TRANG_CHUA_CHUYEN: readonly string[] = [];
+/* Danh sách «trang chưa chuyển» (TRANG_CHUA_CHUYEN) đã bỏ ngày 1/12/2026 khi đợt F xong (kế hoạch khung gốc mục 4): MỌI trang phải khai khuôn, không còn cửa
+ * xin ngoại lệ «chưa chuyển». */
