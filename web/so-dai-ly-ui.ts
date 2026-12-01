@@ -230,7 +230,7 @@ export function taoTimDoiTac(o: { choPhep: boolean; id: string }): TimDoiTac {
       replaceChildren(trangThai);
       return;
     }
-    const bo = h("button", { type: "button", class: "btn btn-link" }, "Bỏ chọn");
+    const bo = h("button", { type: "button", class: "nut", "data-cap": "loi" }, "Bỏ chọn");
     bo.addEventListener("click", () => {
       chonRoi = null;
       o_tim.value = "";
@@ -254,7 +254,7 @@ export function taoTimDoiTac(o: { choPhep: boolean; id: string }): TimDoiTac {
       replaceChildren(
         ketQua,
         ...r.ketQua.map((k) => {
-          const nut = h("button", { type: "button", class: "btn", "data-party": k.partyId }, k.ten, " ", h("span", { class: "hh-nhan-nho" }, k.loai === "PERSON" ? "Cá nhân" : "Tổ chức"));
+          const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-party": k.partyId }, k.ten, " ", h("span", { class: "hh-nhan-nho" }, k.loai === "PERSON" ? "Cá nhân" : "Tổ chức"));
           nut.addEventListener("click", () => {
             chonRoi = { partyId: k.partyId, ten: k.ten };
             replaceChildren(ketQua);
@@ -321,8 +321,8 @@ export interface ThongTinHopDong {
 export function veHopDong(khu: HTMLElement, t: ThongTinHopDong): void {
   const ngay = h("input", { id: "dong-den-ngay", type: "date", value: ngayDongMacDinh(t.homNay, t.tuNgay), min: t.tuNgay });
   const loi = h("p", { class: "field-error", role: "alert", hidden: true });
-  const xacNhan = h("button", { type: "button", class: "btn btn-primary btn-chinh", id: "dong-xac-nhan" }, t.nhanXacNhan);
-  const thoi = h("button", { type: "button", class: "btn" }, "Thôi");
+  const xacNhan = h("button", { type: "button", class: "nut", "data-cap": "chinh", id: "dong-xac-nhan" }, t.nhanXacNhan);
+  const thoi = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Thôi");
   const tat = (v: boolean): void => {
     xacNhan.disabled = v;
     thoi.disabled = v;
@@ -351,7 +351,7 @@ export function veHopDong(khu: HTMLElement, t: ThongTinHopDong): void {
     t.canhBao !== null && h("p", null, h("strong", null, t.canhBao)),
     h("label", null, "Ngày kết thúc", ngay),
     loi,
-    h("div", { class: "maint-actions" }, xacNhan, thoi),
+    h("div", { class: "maint-actions hh-dong-nut" }, xacNhan, thoi),
   );
   replaceChildren(khu, hop);
   hop.focus({ preventScroll: true });

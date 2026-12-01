@@ -141,11 +141,11 @@ export function openConfirmationDialog(o: ConfirmationDialogOptions): void {
   let blobUrl: string | null = null;
   let sharing = false;
 
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
   const scrim = h("div", { class: "sheet-scrim" });
   const stage = h("div", { class: "confirm-stage" });
   const noteSlot = h("div", { class: "confirm-note-slot" });
-  const downloadEl = h("a", { class: "btn btn-primary btn-block confirm-download", hidden: true }, "Tải ảnh về máy");
+  const downloadEl = h("a", { class: "nut confirm-download", "data-cap": "chinh", "data-rong": "day", hidden: true }, "Tải ảnh về máy");
   const shareSlot = h("div", { class: "confirm-share-slot" });
   const dialog = h(
     "div",
@@ -190,7 +190,7 @@ export function openConfirmationDialog(o: ConfirmationDialogOptions): void {
   }
 
   function showError(e: unknown): void {
-    const retry = h("button", { type: "button", class: "btn confirm-retry" }, "Thử lại");
+    const retry = h("button", { type: "button", class: "nut confirm-retry", "data-cap": "phu" }, "Thử lại");
     retry.addEventListener("click", () => void run());
     replaceChildren(
       stage,
@@ -208,7 +208,7 @@ export function openConfirmationDialog(o: ConfirmationDialogOptions): void {
     downloadEl.hidden = false;
     const file = shareFile(made);
     if (file) {
-      const shareBtn = h("button", { type: "button", class: "btn btn-block confirm-share" }, "Chia sẻ");
+      const shareBtn = h("button", { type: "button", class: "nut confirm-share", "data-cap": "phu", "data-rong": "day" }, "Chia sẻ");
       shareBtn.addEventListener("click", () => {
         if (sharing) return; // iOS ném lỗi nếu mở bảng chia sẻ khi bảng trước chưa xong
         clearNote();

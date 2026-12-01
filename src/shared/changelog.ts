@@ -20,10 +20,14 @@ export const CHANGELOG: readonly ReleaseNote[] = [
     // Đợt G4 gỡ lớp kiểu cũ (ADR-0222 Đ4, kế hoạch khung gốc mục 4; chủ duyệt ảnh 1/12 «Duyệt cả bốn» qua phiên điều phối, ba điều theo khuyến nghị + luật nút đỏ chung):
     // Tôi, Hỗ trợ, Đăng nhập, Trang chủ và ba khối Hàng chờ xác minh / Phiếu xoá / Người quản lý tổ chức dùng bộ thành phần chung. Nhánh claude/go-lop-cu-g4-3e7782.
     // Không migration, không đổi quyền, không đổi luồng đăng nhập. Số 3.61 = sau 3.60 (đợt G3, nhập trước).
+    // GỘP MỘT LẦN NHẬP (chủ 1/12: «gộp 5 phiên vào thành 1 lần gộp với 1 lần chạy duy nhất»): mục này gom cả G1 (dùng chung + quản trị, nhánh claude/go-lop-cu-g1-6db9af)
+    // và G2 (họ Đơn hàng, nhánh claude/go-lop-cu-g2-b4018e) — một lần triển khai thì một số phiên bản; nhánh gộp claude/go-lop-cu-gop-g124.
     version: "3.61",
     date: "2026-12-01",
     items: [
       { kind: "doi", text: "Trang Tôi, Hỗ trợ, bước nhập mã hai lớp: nút và nhãn trạng thái theo kiểu chung của Nền tảng; nút chốt việc không hoàn tác có nền đỏ." },
+      { kind: "doi", text: "Nút ở hộp hỏi xác nhận, bảng thông báo, Trợ lý và các màn quản trị cùng kiểu với trang khác: chữ nút phụ mảnh hơn, nút «Kết thúc» có viền đỏ." },
+      { kind: "doi", text: "Huy hiệu «Đang áp dụng», «Sắp áp dụng», «Đã ngừng» ở phần lịch sử có thêm hình nhỏ để dễ phân biệt." },
     ],
   },
   {

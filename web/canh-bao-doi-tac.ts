@@ -30,8 +30,8 @@ export function canhBaoDoiTac(o: { onDung: (d: DoiTacTrung) => void }): CanhBaoD
       an();
       return;
     }
-    const dung = h("button", { type: "button", class: "btn", "data-action": "canh-bao-dung" }, `Đúng, qua ${d.ten}`);
-    const khong = h("button", { type: "button", class: "btn", "data-action": "canh-bao-khong" }, "Không");
+    const dung = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "canh-bao-dung" }, `Đúng, qua ${d.ten}`);
+    const khong = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "canh-bao-khong" }, "Không");
     dung.addEventListener("click", () => {
       an();
       o.onDung(d);

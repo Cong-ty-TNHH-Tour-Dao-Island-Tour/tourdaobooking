@@ -669,7 +669,7 @@ a { color: var(--c-primary); }
 
 #topbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: calc(var(--s3) + env(safe-area-inset-top)) max(var(--s4), env(safe-area-inset-right)) var(--s3) max(var(--s4), env(safe-area-inset-left)); background: var(--c-bar-bg); color: var(--c-on-bar); }
 @media (min-width: 900px) { #topbar { box-sizing: border-box; min-height: calc(var(--bar-h) + env(safe-area-inset-top)); } } /* bước 1 khung chung (N10, 13/11): thanh trên máy tính cao sẵn như khi khung đã dựng — trước đó thanh rỗng chỉ 24 px rồi nở ra, đẩy cả trang xuống (nhảy bố cục ở mọi trang) */
-#topbar a:not(.btn) { color: var(--c-on-bar); text-decoration: none; } /* :not(.btn): luật theo id thắng màu chữ của nút — từng làm nút san hô "Tạo đơn" ở thanh trên máy tính chữ xanh trên nền đỏ (1,73:1, axe 2026-10-02) */
+#topbar a:not(.btn):not(.nut) { color: var(--c-on-bar); text-decoration: none; } /* :not(.nut) thêm khi gỡ lớp cũ (đợt G1, 01/12/2026) — «Tạo đơn» nay là .nut. :not(.btn): luật theo id thắng màu chữ của nút — từng làm nút san hô "Tạo đơn" ở thanh trên máy tính chữ xanh trên nền đỏ (1,73:1, axe 2026-10-02) */
 .brand { display: flex; align-items: center; gap: var(--s2); font-weight: var(--fw-heavy); font-size: var(--fs-h2); } .brand span { font-weight: var(--fw-regular); opacity: .8; }
 .brand .brand-name { min-width: 0; font-weight: inherit; line-height: 1.25; opacity: 1; } /* chữ tên app là MỘT khối: "Island Booking System" hẹp chỗ thì ngắt dòng như câu (sidebar máy tính), không tách "System" thành cột riêng */
 .brand-logo { width: var(--logo-bar); height: var(--logo-bar); border-radius: var(--radius-pill); display: block; } /* Đợt D Task 7: sửa cho khớp bản mẫu 00 Trang chu v2.dc.html (dòng 44 VÀ 280 đều vẽ logo tròn hết cỡ) — luật gốc trước đây bo góc nhẹ (--radius-sm), chỉ thanh bên máy tính được sửa tròn riêng (:310), bỏ sót thanh đầu trang điện thoại */
@@ -3859,6 +3859,7 @@ body[data-khung-goc] table.bang.hh-muc-cap thead th { white-space: normal; } /* 
 .nut[data-cap="phu"] { color: var(--c-primary); background: var(--c-btn-soft-bg); border-color: var(--c-btn-soft-border); }
 .nut[data-cap="loi"] { color: var(--c-primary); background: transparent; border-color: transparent; }
 .nut[data-co="lon"] { min-height: var(--h-control-lon); }
+.nut[data-rong="day"] { display: flex; width: 100%; } /* nút trải hết bề ngang (thay .btn-block khi gỡ lớp cũ, 01/12/2026) */
 .nut[data-tong="san-ho"] { color: var(--c-on-dark); background: var(--c-accent); border-color: var(--c-accent); }
 .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
 .nut:focus-visible { outline: var(--focus-ring) solid var(--c-focus); outline-offset: var(--vanh-cach); }
@@ -4678,6 +4679,16 @@ body[data-khung-goc] .dau-trang > .day-phai { margin-left: auto; }
 /* -- Đợt E (30/11/2026) — trang Tôi: mục con trong khối «Cài đặt lập đơn»; dòng gập trong khối đủ vùng chạm 44. -- */
 body[data-khung-goc] .muc-con > p { margin: 0; }
 body[data-khung-goc] .khoi summary { display: flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
+/* -- Gỡ lớp cũ đợt G1 (thành phần dùng chung, 01/12/2026): các luật ngữ cảnh trước đây gắn vào .btn, nay cho .nut. Chỉ token. -- */
+body[data-khung-goc] .nut.topbar-new { display: none; } /* .nut khai sau .topbar-new nên phải ẩn lại: «Tạo đơn» ở thanh trên chỉ hiện từ 900px (dưới đó nằm ở thanh tab) */
+@media (min-width: 900px) { body[data-khung-goc]:not([data-title="Tạo đơn"]) .nut.topbar-new { display: inline-flex; } } /* trang Tạo đơn không lặp nút «Tạo đơn» ở thanh trên (luật body[data-title="Tạo đơn"] .topbar-new) — kiểm độc lập G1 */
+@media (hover: hover) { body[data-khung-goc] .sheet-foot-xac-nhan .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
+body[data-khung-goc] .hh-tim-ket-qua .nut { justify-content: flex-start; white-space: normal; text-align: left; } /* danh sách đối tác tìm được: tên canh trái, tên dài xuống dòng */
+body[data-khung-goc] .nut.tl-ve-goc { font-size: var(--fs-label); }
+body[data-khung-goc] :is(.nut.tl-ve-goc, .nut.tl-cuoc-moi) { text-decoration: underline; text-underline-offset: var(--s1); } /* hai lối chữ nhỏ của Trợ lý giữ gạch chân như cũ, kẻo trông như chữ thường */
+body[data-khung-goc] .hh-dong-nut > .nut { flex: 1 1 auto; } /* hộp kết thúc mức (sổ đại lý): hai nút chia đều bề ngang như cũ */
+body[data-khung-goc] .cot-cap .nut { white-space: normal; text-align: left; justify-content: flex-start; } /* ô cấp trong bảng Quản lý tài khoản: chữ «Đại lý cấp 2 (cấp riêng)» xuống dòng trong nút, không đẩy bảng tràn khối (đo khung 1360) */
+body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 /* Trang Tôi (đợt E, 30/11/2026): liên kết «Chưa xác minh» ở khối Hồ sơ của tôi đủ vùng chạm 44 (luật riêng của trang, ngoài phần khung). */
 #ho-so-cua-toi a.dau-xm { min-height: var(--tap-min); }

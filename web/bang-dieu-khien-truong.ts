@@ -61,9 +61,9 @@ export async function dungBangDieuKhienTruong(goc: HTMLElement, baoLoi: (cau: st
   const dsTruong = h("div", { id: "bdk-truong" });
   const xemTruoc = h("p", { id: "bdk-xem-truoc", class: "muted", "aria-live": "polite" });
   const loi = h("p", { class: "alert", role: "alert", hidden: true });
-  const luu = h("button", { type: "button", class: "btn btn-primary", id: "bdk-luu", disabled: true }, "Lưu cho màn này") as HTMLButtonElement;
-  const bo = h("button", { type: "button", class: "btn", id: "bdk-bo", disabled: true }, "Bỏ thay đổi") as HTMLButtonElement;
-  const khoiPhuc = h("button", { type: "button", class: "btn", id: "bdk-khoi-phuc" }, "Khôi phục mặc định") as HTMLButtonElement;
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "bdk-luu", disabled: true }, "Lưu cho màn này") as HTMLButtonElement;
+  const bo = h("button", { type: "button", class: "nut", "data-cap": "loi", id: "bdk-bo", disabled: true }, "Bỏ thay đổi") as HTMLButtonElement;
+  const khoiPhuc = h("button", { type: "button", class: "nut", "data-cap": "phu", id: "bdk-khoi-phuc" }, "Khôi phục mặc định") as HTMLButtonElement;
 
   const bangDong = (): DongChinhSach[] => {
     const ra: DongChinhSach[] = [];

@@ -99,7 +99,7 @@ export function thanNgoaiMang(thuLai: () => void): HTMLElement {
     h("h2", null, CAU_MAT_MANG_TIEU_DE),
     h("p", null, CAU_MAT_MANG_CHUA_TAI),
     h("p", { class: "trang-thai-phu" }, CAU_MAT_MANG_TU_THU),
-    h("button", { class: "btn btn-primary", type: "button", onclick: thuLai }, NHAN_THU_LAI),
+    h("button", { class: "nut", "data-cap": "chinh", type: "button", onclick: thuLai }, NHAN_THU_LAI),
   );
 }
 

@@ -99,7 +99,7 @@ function moKhung(fab: HTMLElement, khung: Api.TroLyKhungResponse): void {
   if (!tin.length || !cuocTroChuyen) cuocTroChuyen = maMoi();
   const ds = h("ol", { class: "tl-ds", "aria-live": "polite", "aria-label": "Hỏi đáp" });
   const o = h("textarea", { class: "tl-o", rows: 2, maxlength: 500, placeholder: "Hãy hỏi Mai tại đây nhé!", "aria-label": "Câu hỏi" });
-  const gui = h("button", { class: "btn btn-primary tl-gui", type: "submit" }, "Gửi");
+  const gui = h("button", { class: "nut tl-gui", "data-cap": "chinh", type: "submit" }, "Gửi");
   const form = h("form", { class: "tl-form" }, o, gui);
   const mau = (): HTMLElement | null =>
     tin.length || !khung.cauHoiMau.length
@@ -131,9 +131,9 @@ function moKhung(fab: HTMLElement, khung: Api.TroLyKhungResponse): void {
     { class: "tl-keo", role: "button", tabindex: 0, "aria-label": "Di chuyển khung Trợ lý: kéo thanh này, hoặc dùng phím mũi tên" },
     h("h2", { id: "tl-khung-tieu-de", class: "tl-tieu-de" }, "Trợ lý"),
   );
-  const veGoc = h("button", { class: "btn btn-link tl-ve-goc", type: "button" }, "Đặt lại khung");
-  const dong = h("button", { class: "btn btn-link tl-dong", type: "button", "aria-label": "Đóng" }, icon("close", 20));
-  const nutMoi = h("button", { class: "btn btn-link tl-cuoc-moi", type: "button" }, "Cuộc trò chuyện mới");
+  const veGoc = h("button", { class: "nut tl-ve-goc", "data-cap": "loi", type: "button" }, "Đặt lại khung");
+  const dong = h("button", { class: "nut tl-dong", "data-cap": "loi", type: "button", "aria-label": "Đóng" }, icon("close", 20));
+  const nutMoi = h("button", { class: "nut tl-cuoc-moi", "data-cap": "loi", type: "button" }, "Cuộc trò chuyện mới");
   const dau = h("div", { class: "tl-dau" }, co, keoThanh, veGoc, dong);
   const hop = h(
     "div",

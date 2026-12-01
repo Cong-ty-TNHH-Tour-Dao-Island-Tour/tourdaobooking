@@ -7,6 +7,8 @@ import { CAP_THEO_DONG_TU, capTheoChu } from "./shared/cap-nut.ts";
 
 /** Đo 24/11/2026 (đợt gốc ngôn ngữ thị giác, chưa đổi màn nào). */
 const TRAN_LECH = 21;
+// Đợt G1 gỡ lớp cũ (01/12/2026) giữ dáng cũ cho bốn nút lệch bảng: «Ngừng bán theo ngày» (chinh), «Lưu mức tăng tối đa» (phu), «Lưu cho màn này» (phu), «Về mặc định» (loi).
+// Chủ duyệt 01/12/2026 «1A, 2 và 3 đồng ý» (điều 2: giữ dáng cũ, nới máy đếm đúng số nút đó). Trên nhánh G1 số đếm = 20 ≤ 21 nên chưa phải nới; ghép với đợt khác thì cộng đúng 4.
 
 /** Mọi lời gọi `h("button"|"a", { … }, "Chữ")`: dò cặp ngoặc nhọn cân nhau (tham số có hàm `() => { … }` bên trong vẫn bắt được — soát độc lập 24/11). */
 export function nutTrongMa(ma: string): Array<{ thamSo: string; chu: string }> {

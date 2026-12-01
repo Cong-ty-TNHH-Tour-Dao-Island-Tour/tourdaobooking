@@ -32,7 +32,7 @@ export function moBangTruot(o: {
   const id = `vc-sheet-${++dem}`;
   let busy = false;
   let closed = false;
-  const closeBtn = h("button", { type: "button", class: "btn btn-link sheet-close", "aria-label": "Đóng" }, icon("close", 20));
+  const closeBtn = h("button", { type: "button", class: "nut sheet-close", "data-cap": "loi", "aria-label": "Đóng" }, icon("close", 20));
   const scrim = h("div", { class: "sheet-scrim" });
   const body = h("div", { class: "sheet-body" }, ...o.body);
   const foot = h("div", { class: `sheet-foot ${o.footClass ?? ""}`.trim() }, ...o.foot);
@@ -84,8 +84,8 @@ export function moBangTruot(o: {
 /** Hộp hỏi xác nhận một chiều thay `confirm()`: Esc / chạm nền / nút giữ → false; nút nguy hiểm → true; đang mở bảng khác → false (không làm gì), nên đừng gọi từ bên trong một bảng đang mở. */
 export function hoiXacNhan(o: { tieuDe: string; hauQua: string; nhanNguyHiem: string; nhanGiu?: string; opener?: HTMLElement | null }): Promise<boolean> {
   return new Promise((resolve) => {
-    const giu = h("button", { type: "button", class: "btn" }, o.nhanGiu ?? "Giữ nguyên");
-    const nguy = h("button", { type: "button", class: "btn btn-danger" }, o.nhanNguyHiem);
+    const giu = h("button", { type: "button", class: "nut", "data-cap": "phu" }, o.nhanGiu ?? "Giữ nguyên");
+    const nguy = h("button", { type: "button", class: "nut", "data-tong": "nguy-hiem" }, o.nhanNguyHiem);
     let kq = false;
     const bang = moBangTruot({
       title: o.tieuDe,
