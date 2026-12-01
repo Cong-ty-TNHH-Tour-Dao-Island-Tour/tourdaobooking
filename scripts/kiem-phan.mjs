@@ -33,7 +33,9 @@ export const BUOC_RIENG = ["buoc-0", "typecheck", TEP_DO_GIO];
 // (máy thử tay vẫn bước 20) — xem docs/SO-HANG-RAO.md dòng «Lệnh đo khung gốc».
 export const BUOC_KHUNG_CI = 20;
 // Lượt 45541773422 (3 mảnh xoay vòng): mảnh đo 119–207 giây + ~55 giây dựng máy thử, mảnh 1 cả việc 4,8 phút ⇒ 4 mảnh cân theo giây.
-export const SO_MANH_KHUNG = 4;
+// 30/11/2026 (khung gốc đợt E, lượt 46449313666): 68 màn trên 4 mảnh ⇒ mảnh 4 đo 16 màn, quá trần HAN_PHUT_KHUNG, wrangler dev chậm dần rồi treo (hai lần chạy hỏng hai chỗ khác nhau)
+// ⇒ 5 mảnh (~14 màn mỗi mảnh như lúc chạy ổn); nhường một việc npm test (7 → 6) để giữ trần 20 việc.
+export const SO_MANH_KHUNG = 5;
 // Đo 25/11 trên Mac, mảnh 5 màn (395 ô): 4 thẻ 85 giây, 8 thẻ 46 giây — phần lớn là chờ trang tải, nên thêm thẻ gần như nhân tốc độ.
 export const THE_KHUNG = 8;
 /** Trần giờ của một mảnh đo (phút): treo thì đỏ sớm, không chờ GitHub huỷ. */
@@ -53,7 +55,7 @@ export const CO_TRAN_TEP = `--test-timeout=${TRAN_TEP_MS}`;
 // SO_MAY_E2E việc e2e (SO_PHAN_E2E phần) + SO_MANH_KHUNG việc đo khung (mảnh 1 gánh cả phần riêng). Mức tối thiểu ADR (≥ 4, ≥ 6) do MIN_* canh. Kho công
 // khai: mỗi lượt ≤ 20 việc chạy cùng lúc (bài src/kiem-phan.test.ts khoá). Danh sách việc ghi thẳng ở ma trận của .github/workflows/kiem.yml — đổi số ở đây
 // thì đổi cả ở đó.
-export const SO_PHAN_TEST = 7;
+export const SO_PHAN_TEST = 6;
 // Lượt 45559378918: phần 1 (chỉ «dispatch», kịch bản dài nhất) chung máy với một phần ~180 giây ⇒ dispatch 212 giây, máy 4,5 phút trong khi các máy khác ~3 phút
 // ⇒ 17 phần: phần 1 (nặng nhất — chiaNhom xếp kịch bản nặng nhất vào phần 1) chạy MỘT MÌNH một máy, 16 phần còn lại hai phần mỗi máy.
 // Lượt 45564677884, 45566632142: «chuyen-khach» (nặng nhì) chung máy với một phần khác ⇒ 225–233 giây, máy 5,2–5,5 phút ⇒ 16 phần: HAI phần nặng nhất mỗi phần

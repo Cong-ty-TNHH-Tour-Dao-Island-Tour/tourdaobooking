@@ -10,6 +10,7 @@ import { world, seedStaff, fakeD1 } from "../../../tests/audit/harness.mjs";
 // index.ts nhập "../audit" (không đuôi) nên node không nạp trực tiếp; hàm công bố nằm ở phi-don-repo.ts và index.ts chỉ xuất lại.
 import { docBangPhiDonChoDon, tinhPhiDonChoDon } from "./phi-don-repo.ts";
 import { tinhPhiDonThuan, type ChangDauVao } from "./phi-don-rules.ts";
+import { vnToday } from "../../shared/vn-date.ts";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
 const SALES = "11111111-1111-4111-8111-111111111111";
@@ -500,7 +501,7 @@ test("GET phi-don trả vungThieuMucChung: vùng chưa có dòng chung hôm nay,
   assert.deepEqual(((await lay(c)).json.vungThieuMucChung as any[]).find((v) => v.code === "BAC"), { code: "BAC", name: "Bắc Nha Trang" });
   // bảng mẫu có dòng chung bắt đầu 2026-12-01 (tương lai so với hôm nay): chưa bật ngày áp ⇒ hôm nay vẫn thiếu
   await gieo(c);
-  const homNay = new Date().toISOString().slice(0, 10);
+  const homNay = vnToday(new Date()); // ngày theo giờ Việt Nam như máy chủ — ngày UTC lệch một ngày từ 0 giờ tới 7 giờ sáng
   if (homNay < NGAY_AP) assert.ok((await thieu()).includes("BAC"), "hôm nay chưa có dòng chung của BAC");
 });
 
