@@ -136,7 +136,11 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // Nới 119.629 → 119.881 (+252, trang riêng «Cài đặt lập đơn» — đặc tả 2026-11-26-menu-thiet-lap-nhieu-tang câu 3, chủ duyệt 26/11 «Duyệt cả ba»): một dòng `TRANG` (kèm `moTrang`),
 // một dòng `tl()` nhóm Hệ thống và một dòng `TRANG_TOI`, tên có dấu thành \uXXXX. Chỉ điều hướng. Đo thật trên nền main 953c81fc7. Chủ duyệt riêng con số này 01/12/2026, nguyên văn «Duyệt nâng trần 252 byte». Trần = đúng số đo.
 // Hạ 119.881 → 119.868 (−13, 01/12/2026): tên đọc nút chữ cái đầu thanh trên bỏ chữ «Tài khoản: » (WCAG 2.5.3, src/bar-avatar-ten-doc.test.ts). Trần = đúng số đo.
-const TRAN_ORDERS = 119_868;
+// Nới 119.868 → 120.148 (+280, ADR-0238 Phần 1 «Quyền xoá», Thùng rác của đơn), đo thật trên nhánh ADR-0238 (Task 1, 3, 7): +100 là mã quyền DATA_TRASH trong bảng quyền dùng
+// chung (mã, nhãn «Quyền xoá», cột thứ 12 `none` của `row()`, hằng `MA_VAI` qua `xem-nhu-vai.ts`); +58 là hai ô quyền `data.trash` / `data.restore`; +122 là một dòng `TRANG` (kèm
+// `moTrang`) và một dòng `tl()` của trang /thung-rac ở `muc-giao-dien.ts`. Không mã giao diện Thùng rác nào vào gói Đơn hàng. Chủ dự án duyệt 01/12/2026 (chat ở phiên youthful-hertz,
+// chuyển qua phiên điều phối), nguyên văn «Duyệt nâng trần gói trang Đơn hàng lên 120.148 byte.» Trần = đúng số đo.
+const TRAN_ORDERS = 120_148;
 
 function dung(trang: string) {
   const r = buildSync({
