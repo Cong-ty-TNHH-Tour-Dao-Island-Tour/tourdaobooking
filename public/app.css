@@ -4343,11 +4343,12 @@ body[data-khung-goc] main:where(:not(.vung-tu-do)) > * { margin: 0; }
 /* Vùng vẽ: phần tử gốc mà mã trang vẽ lại nhiều lần; con của nó xếp như con trực tiếp của main. */
 body[data-khung-goc] main > .vung-ve { display: contents; }
 body[data-khung-goc] main > .vung-ve > * { margin: 0; }
-/* Khuôn Trạng thái (đợt F): một cột giữa trang — vòng hình, câu chính, câu phụ, tối đa một nút chính ngay dưới. Cùng hình cho mọi trang khi vẽ trạng thái cả trang
-   (403, 404, thiếu mã, mất mạng). main nhận tiêu điểm bằng mã (để máy đọc màn hình đọc câu báo), không phải chỗ bấm: không vẽ viền tiêu điểm quanh cả vùng nội dung. */
-body[data-khung-goc] main[tabindex="-1"]:focus { outline: none; }
-body[data-khung-goc] .trang-thai { gap: var(--kg-khe); align-self: center; width: 100%; max-width: var(--kg-doan); }
-body[data-khung-goc] .trang-thai > :is(h2, p) { margin: 0; }
+/* Khuôn Trạng thái (đợt F): trạng thái CẢ TRANG (403, 404, thiếu mã, mất mạng — phần tử .trang-thai là con trực tiếp của main) xếp một cột giữa trang: vòng hình,
+   câu chính, câu phụ, tối đa một nút chính ngay dưới. Trạng thái nằm TRONG một khối (rỗng, lỗi máy chủ) không đổi. Khi vẽ trạng thái cả trang, main nhận tiêu
+   điểm bằng mã (để máy đọc màn hình đọc câu báo), không phải chỗ bấm: không vẽ viền quanh cả vùng nội dung; lối «Bỏ qua tới nội dung chính» ở trang thường giữ viền. */
+body[data-khung-goc][data-trang-thai] main[tabindex="-1"]:focus { outline: none; }
+body[data-khung-goc] main > .trang-thai { gap: var(--kg-khe); align-self: center; width: 100%; max-width: var(--kg-doan); }
+body[data-khung-goc] main > .trang-thai > :is(h2, p) { margin: 0; }
 /* Phần tử bọc không tham gia bố cục (gop): con của nó xếp như con của phần tử bao ngoài — dùng cho lớp bọc mà mã cần giữ (chỗ thay nút bằng một biểu mẫu nhỏ, h1 ẩn khỏi mắt). */
 body[data-khung-goc] .gop { display: contents; }
 /* Tên trang (h1): việc ẩn hiện do khung ngoài quyết như trước — máy tính có thanh bên thì tên nằm ở thanh trên, h1 ẩn khỏi mắt; điện thoại chỉ ẩn khi trang khai

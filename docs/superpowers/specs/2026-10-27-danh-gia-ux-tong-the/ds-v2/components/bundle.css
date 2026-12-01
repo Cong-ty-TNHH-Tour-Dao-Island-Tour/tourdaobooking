@@ -512,11 +512,19 @@ body.login-bao-tri:not(.login-mo-form) .login-dang-ky { display: none; }
    main thành vùng chứa nên là khối chứa của con `position: fixed`: trang đã chuyển không đặt phần tử fixed trong main (bảng trượt, toast gắn vào body). */
 
 /* -- Tầng 3: khuôn trang -- */
-body[data-khung-goc] main { container: trang / inline-size; display: flex; flex-direction: column; gap: var(--kg-nhip); }
-body[data-khung-goc] main > * { margin: 0; }
+body[data-khung-goc] main { container: trang / inline-size; }
+/* main là «vùng tự do» (Trang chủ, Đăng nhập — sổ ngoại lệ, cả vùng nội dung): khung chỉ giữ khung ngoài, bố cục bên trong theo bản vẽ riêng của trang. */
+body[data-khung-goc] main:where(:not(.vung-tu-do)) { display: flex; flex-direction: column; gap: var(--kg-nhip); }
+body[data-khung-goc] main:where(:not(.vung-tu-do)) > * { margin: 0; }
 /* Vùng vẽ: phần tử gốc mà mã trang vẽ lại nhiều lần; con của nó xếp như con trực tiếp của main. */
 body[data-khung-goc] main > .vung-ve { display: contents; }
 body[data-khung-goc] main > .vung-ve > * { margin: 0; }
+/* Khuôn Trạng thái (đợt F): trạng thái CẢ TRANG (403, 404, thiếu mã, mất mạng — phần tử .trang-thai là con trực tiếp của main) xếp một cột giữa trang: vòng hình,
+   câu chính, câu phụ, tối đa một nút chính ngay dưới. Trạng thái nằm TRONG một khối (rỗng, lỗi máy chủ) không đổi. Khi vẽ trạng thái cả trang, main nhận tiêu
+   điểm bằng mã (để máy đọc màn hình đọc câu báo), không phải chỗ bấm: không vẽ viền quanh cả vùng nội dung; lối «Bỏ qua tới nội dung chính» ở trang thường giữ viền. */
+body[data-khung-goc][data-trang-thai] main[tabindex="-1"]:focus { outline: none; }
+body[data-khung-goc] main > .trang-thai { gap: var(--kg-khe); align-self: center; width: 100%; max-width: var(--kg-doan); }
+body[data-khung-goc] main > .trang-thai > :is(h2, p) { margin: 0; }
 /* Phần tử bọc không tham gia bố cục (gop): con của nó xếp như con của phần tử bao ngoài — dùng cho lớp bọc mà mã cần giữ (chỗ thay nút bằng một biểu mẫu nhỏ, h1 ẩn khỏi mắt). */
 body[data-khung-goc] .gop { display: contents; }
 /* Tên trang (h1): việc ẩn hiện do khung ngoài quyết như trước — máy tính có thanh bên thì tên nằm ở thanh trên, h1 ẩn khỏi mắt; điện thoại chỉ ẩn khi trang khai
