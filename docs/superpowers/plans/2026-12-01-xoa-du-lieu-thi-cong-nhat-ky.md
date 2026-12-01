@@ -10,9 +10,11 @@
 |---|---|---|
 | 0 | Người kiểm độc lập soát kế hoạch trước thi công | **xong** 1/12: 5 Nghiêm trọng, 13 Quan trọng, 19 Nhỏ; kế hoạch sửa ở `9acdabbec` |
 | 1 | Mã quyền «Quyền xoá» (`DATA_TRASH`), luật cấp / gỡ, luật kéo theo | **xong** `d5330fdc7`, soát duyệt; còn đỏ đúng một bài: trần gói trang Đơn hàng (+100 byte, C5) |
-| 1b | Chia bài «mọi tổ hợp quyền» 4 → 8 tệp (C1) | chưa làm |
-| 2 | Thùng rác của đơn ở cơ sở dữ liệu (bảng, view, trigger) | thi công xong `7f84bcf1f` + `06aefbe24`; đang soát |
-| 3–8 | Lệnh xoá / khôi phục, bài quét, lọc, giao diện, hàng rào | chưa làm |
+| 1b | Chia bài «mọi tổ hợp quyền» 4 → 8 tệp (C1) | **xong** `82d2ac861`, `ba4237c59`, `f721cf2a8`, soát duyệt: đường nặng `GET /api/staff` cắt lát theo tập; tệp dài nhất ~150 giây GitHub; vẫn 20 việc |
+| 2 | Thùng rác của đơn ở cơ sở dữ liệu (bảng, view, trigger) | **xong** `7f84bcf1f`, `06aefbe24`, `63f61c004` (vòng sửa: «Đổi bên đặt» lọt — tách trigger theo cột), soát duyệt |
+| 3 | Lệnh «Xoá» / «Khôi phục» đơn ở máy chủ | **xong** `1f0e2a2f4`, `17567cd70` (vòng sửa: câu gác khách / vé / tiền trong cùng lô Xoá), soát duyệt |
+| 4 | Bài quét đường đọc; lọc 12 route của module đơn | thi công `f19b77fc9`, vòng sửa `249419828` (danh sách `CHUA_NHAY`); đang soát lại |
+| 5–8 | Lọc tiền / vận chuyển / vé, giao diện, hàng rào | chưa làm |
 
 ## Lời chủ dự án
 
@@ -23,6 +25,8 @@
   - **C3** (luật kiểm dữ liệu ADR-0164 Đ4): hiểu HẸP — chỉ cấm khách trên chuyến chưa chạy và vé chưa đóng; dòng phụ trách giữ nguyên.
   - **C4** (chữ hai câu lỗi cấp Quyền xoá): giữ «Toàn quyền»; câu «Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá.» đã chốt.
   - **C5** (trần gói trang Đơn hàng vượt +100 byte sau Task 1): đo con số cuối sau Task 7 rồi trình **một lần** nâng trần đúng bằng số đó. Chỉ duyệt cách làm, **chưa duyệt con số** — không tự nâng trần.
+- 1/12, qua phiên gốc, nguyên văn «theo khuyến nghị» — trả lời **C6** (ADR-0135 «nháp riêng tư» va ADR-0238 «chỉ Toàn quyền thấy đơn đã xoá»): chọn (a). Nháp do **chính người lập** xoá vẫn hiện ở «Thùng rác», kèm tên khách như mọi đơn đã xoá, và Toàn quyền khôi phục được — **ngoại lệ có tên của ADR-0135**, chỉ áp cho nháp đã bị chính người lập xoá. Lệnh Xoá với nháp của người khác vẫn trả 404 (kể cả Toàn quyền), như mọi lệnh ghi nháp.
+- 1/12, báo thêm (phiên gốc đã trình, chủ không phản đối): đơn còn **vé điện tử chưa thu hồi** (kể cả vé khách đã dùng) không xoá được, kể cả Toàn quyền — phải thu hồi vé trước. Đây là đọc chặt điều kiện «không còn vé đã cấp chưa đóng» của ADR-0164 Đ2; giữ cho Phần 1, luật kiểm dữ liệu Task 8 dùng chung định nghĩa này.
 
 ## Ruling của người điều phối (đảo ngược được)
 
@@ -33,7 +37,8 @@
 - **Trần gói**: Task 1 lưu với đúng một bài đỏ (trần gói) — điều kiện dừng chỉ chặn phát hành, không chặn task máy chủ (`CLAUDE.md` §3).
 - **«Quyền xoá» không phải vai**: hằng `MA_VAI`; trợ lý, hiển thị trường, nhóm nhận thông báo, «Xem như» bỏ qua `DATA_TRASH`; dòng `tl_vai` vẫn gieo bật như `0140`.
 - **Đổi chữ cho chủ xem**: hai câu «chỉ dùng ứng dụng xác thực» thêm «và người giữ Quyền xoá» (chỉ dùng tên đã chốt).
-- **Đua đọc «chưa có tiền» → ghi dòng thùng rác** (cửa sổ vài mili giây): rủi ro chấp nhận ở quy mô ~30 nhân viên.
+- **Đua đọc → ghi của lệnh Xoá** (khách trên chuyến, vé, tiền): **đã đóng** ở vòng sửa Task 3 — `van-chuyen`, `ve-dien-tu`, `billing`, `orders` công bố câu gác chưa chạy (khuôn `cauChanDuoiSoDaDung`), gốc lắp ráp tiêm, đặt trước câu chèn dòng Thùng rác trong cùng lô. Rủi ro M19 của kế hoạch không còn.
+- **«Đổi bên đặt» trên đơn đã xoá**: trigger chặn sửa tách theo cột (`UPDATE OF` mọi cột trừ bên đặt / giờ sửa) để chỉ câu gộp hồ sơ (SET đúng hai cột đó) đi qua; bài quét mã ghim chỉ `orders/nguoi-dat-gop-repo.ts` có dạng câu đó. Dấu «hồ sơ đã gộp» chắc hơn cần `parties` công bố `merged_into_id` — đổi hợp đồng, chưa làm.
 - **Đường dẫn của đơn đã xoá (Task 4):** chỉ trả 410 «Dữ liệu này đã bị xoá» cho ghế **từng xem được** đơn trước khi xoá (kiểm SAU mọi cổng xem của route — ở chi tiết đơn là sau cổng `money.view` / `contact.view`, như route hành khách); ghế không bao giờ xem được giữ nguyên 403 / 404 cũ (không ai dò được đơn nào đã xoá — cùng tinh thần ADR-0135 Đ2: nháp người khác vẫn 404). Toàn quyền mở thẳng được, kèm `daXoa: true`. Bài quét ép cả hai vế cho mọi đường dẫn gắn đơn.
 
 ## Số đo

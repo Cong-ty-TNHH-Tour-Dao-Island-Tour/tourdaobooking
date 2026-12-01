@@ -239,6 +239,8 @@
 - Sửa: `src/shared/bang-tham-chieu-khai-niem.ts`, `src/shared/bang-tham-chieu-viec.ts` (sáu tên «đã chốt»; dòng nút «Xoá», «Khôi phục» với `noiDat`; chữ hộp xác nhận «chờ chọn»; hai câu lỗi cấp Quyền xoá «đã chốt» — chủ đã chọn (C4)), rồi `npm run tham-chieu`
 - Bài: `src/thung-rac-giao-dien.test.ts` (mục menu chỉ hiện cho ô `data.restore`; trang có trong `PAGES` và `build:web`), các bài menu theo «Ghi chú Task 1»
 
+**Nháp đã xoá (chủ đã chọn C6 = (a)):** trang «Thùng rác» hiện cả nháp do chính người lập xoá; Toàn quyền mở được nháp đó từ trang (cổng nháp ADR-0135 ở `GET /api/orders/:id` phải nhường cho ngoại lệ này — chỉ khi nháp đang ở Thùng rác) và khôi phục được. Thêm bài ghim: Toàn quyền mở nháp người khác **chưa xoá** → vẫn 404; nháp người lập đã xoá → 200 `daXoa: true`; người khác không phải Toàn quyền → 404/410 như cũ.
+
 **Nội dung trang «Thùng rác»:** bảng đơn đã xoá (mã, tên hiển thị, ai xoá, lúc nào, lý do, nút «Khôi phục» mở `hopCoLyDo`); khối «Người giữ Quyền xoá» đọc `GET /api/staff`, lọc theo `DATA_TRASH`, mỗi dòng có liên kết mở màn sửa tài khoản có sẵn (không lệnh ghi mới). Hộp xác nhận nút «Xoá» nói hai điều: Toàn quyền khôi phục được; đường dẫn biên nhận, vé, mã QR đã gửi khách sẽ hết hiệu lực.
 
 - [ ] **Bước 1: Viết bài đỏ** `src/thung-rac-giao-dien.test.ts` + chạy → FAIL.
@@ -286,7 +288,10 @@ Mỗi phần dùng lại khung của Phần 1 (`quyen-xoa.ts`, `thung-rac.ts`, `
 - **C4 — Hai câu lỗi về cấp Quyền xoá:** giữ «Toàn quyền» — câu «Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá.» đã chốt, nguồn lời chủ 2026-12-01.
 - **C5 — Trần gói trang Đơn hàng:** đo con số cuối sau Task 7, rồi trình chủ **MỘT lần** nâng trần đúng bằng số đó. Lời này chỉ duyệt **cách làm**, chưa duyệt con số: không tự nâng trần; chủ duyệt con số lúc trình. Số đo sau Task 1: `web/orders.ts` 119.968 byte / trần 119.868 (+100).
 
+- **C6 — Nháp trong «Thùng rác»** (2026-12-01, qua phiên gốc, nguyên văn «theo khuyến nghị»): (a) — nháp do chính người lập xoá vẫn hiện ở «Thùng rác» kèm tên khách, Toàn quyền khôi phục được; **ngoại lệ có tên của ADR-0135**, chỉ cho nháp người lập tự xoá. Lệnh Xoá với nháp của người khác vẫn 404, kể cả Toàn quyền.
+- **Vé điện tử** (báo thêm, chủ không phản đối): đơn còn vé chưa thu hồi (kể cả vé đã dùng) không xoá được, kể cả Toàn quyền — đọc chặt ADR-0164 Đ2, giữ cho Phần 1.
+
 ## Còn chờ chủ
 
-- **Con số nâng trần gói trang Đơn hàng** (C5): trình sau Task 7.
+- **Con số nâng trần gói trang Đơn hàng** (C5): trình sau Task 7. Sau Task 3: +158 byte.
 - **Phát hành trước hay sau diễn tập khôi phục** (HC-5.19): hỏi lúc phát hành.
