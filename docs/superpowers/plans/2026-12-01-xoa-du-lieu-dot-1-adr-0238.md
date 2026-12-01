@@ -67,12 +67,13 @@
   - `mfa-rules.test.ts`: `allowedFactors(["SALES","SALES_MANAGER","DATA_TRASH"])` → `["TOTP"]`.
   - `permissions.test.ts`: hàng `data.trash` = `DATA_TRASH` và `SUPER_ADMIN` `any`, mọi cột khác `none`; `data.restore` = chỉ `SUPER_ADMIN`.
   - `audit-invariants.test.ts`: `R-STF-XOA-1` xanh với dữ liệu khoẻ, đỏ khi có tài khoản giữ `DATA_TRASH` (dòng `stf_permission` mở) mà không có `ADMIN`/`ACCOUNTING`/`SALES_MANAGER` mở; `R-AUT-MFA-4` đỏ khi tài khoản giữ `DATA_TRASH` còn yếu tố EMAIL sống.
-  - `src/quyen-xoa-cap-go.test.ts` (harness): Quản trị gọi `PUT /api/staff/:id/roles` thêm `DATA_TRASH` → 403; Toàn quyền gọi `PUT /api/staff/:id/permissions` thêm `DATA_TRASH` cho tài khoản chỉ có `SALES` → 400; Toàn quyền cấp cho một Quản lý bán hàng đang có yếu tố EMAIL → 200, sau đó EMAIL đã kết thúc và mọi `aut_session` của người đó đã đóng (hành vi có sẵn của `haiLopSauDoiQuyen`).
+  - `src/quyen-xoa-cap-go.test.ts` (harness): Quản trị gọi `PUT /api/staff/:id/roles` thêm `DATA_TRASH` → 403; Toàn quyền gọi `PUT /api/staff/:id/permissions` thêm `DATA_TRASH` cho tài khoản chỉ có quyền `SALES` → 400 với đúng câu `CAU_QUYEN_XOA_THIEU_GOC` (route này chỉ nhận tài khoản **chưa có vai**, nên gieo tài khoản không vai, không thì 400 đến từ luật khác); Toàn quyền cấp cho một Quản lý bán hàng đang có yếu tố EMAIL → 200, sau đó EMAIL đã kết thúc và mọi `aut_session` của người đó đã đóng (hành vi có sẵn của `haiLopSauDoiQuyen`).
 - [ ] **Bước 2: Chạy, thấy đỏ.** `node --test src/shared/roles.test.ts src/shared/permissions.test.ts src/modules/auth/mfa-rules.test.ts src/quyen-xoa-cap-go.test.ts` → FAIL (mã chưa có).
 - [ ] **Bước 3: Làm.** Thêm mã, hai hàng, hai danh sách và hàm ở trên. Gắn `quyenXoaThieuGocProblem` vào `roleAssignmentProblem` (sau khi tính quyền hiệu lực, trước `highPermissionProblem`) và vào route `PUT /api/staff/:id/permissions`, `POST /api/staff`. Nhánh Quản trị: so dòng chỉnh tay `TOAN_QUYEN_GRANTED` như biến `tayToanQuyen`; nhánh còn lại: theo phép so của `QUAN_TRI_GRANTED`. Migration 0195; `R-AUT-MFA-4` thêm `'DATA_TRASH'`; `R-STF-XOA-1` mới (`level: "fail"`).
 - [ ] **Bước 4: Sửa các bài đếm cứng** (Ghi chú Task 1), sinh lại bản chụp `node scripts/chup-muc-giao-dien.mjs --ghi src/muc-giao-dien-hien-trang.json`, chạy `npm run tham-chieu`.
 - [ ] **Bước 5: Chạy lại** các bài ở Bước 2 cùng `src/bang-tham-chieu.test.ts src/roles-schema.test.ts src/migrations-tro-ly-bang-dieu-khien.test.ts src/goi-trang-nhe.test.ts src/audit-invariants.test.ts` và các bài ở Ghi chú Task 1 → PASS. `goi-trang-nhe` đỏ vì trần gói → **dừng, báo số byte, chờ chủ**.
-- [ ] **Bước 6: Lưu** `git commit` — «Quyền xoá (ADR-0238 Đ2): mã quyền chỉ Toàn quyền cấp, luật kéo theo, chỉ ứng dụng xác thực».
+- [ ] **Bước 6: Đo giờ.** Số tập con quyền tăng gấp đôi (2048 → 4096): đo thời gian `npm test` trước và sau Task 1 trên cùng máy, ghi vào sổ nhật ký thi công. Lượt kiểm GitHub mà chủ đã chốt là khoảng 5 phút; nếu ước tính vượt 6 phút → dừng, báo con số, chờ chủ (như trần gói).
+- [ ] **Bước 7: Lưu** `git commit` — «Quyền xoá (ADR-0238 Đ2): mã quyền chỉ Toàn quyền cấp, luật kéo theo, chỉ ứng dụng xác thực».
 
 **Ghi chú Task 1 — bài đếm cứng phải sửa** (kiểm kê 1/12; tìm lại bằng `grep -rn "PERMISSION_CODES.length\|2048\|mười một quyền\|11 mã quyền" src tests scripts`): `src/bang-tham-chieu.test.ts` (bài «mười một quyền» → mười hai), `src/shared/tin-chuyen.test.ts` (`2048` → `4096`), `src/shared/han-muc-tu-choi.test.ts`, `src/migrations-tro-ly-bang-dieu-khien.test.ts`, `src/roles-schema.test.ts`, các bài «tập con quyền» ở `src/` và `src/shared/` (danh sách đầy đủ trong commit thêm `SALES_MANAGER` — `git show 5f504c335 --stat`), `tests/audit/muc-hien-mo-duoc-khung.mjs`. Mã mới **không** vào «Xem như vai trò khác» (đề xuất ADR-0238 «Việc kèm»): đưa vào thì phải dựng lại bảng `aut_session`.
 
@@ -99,9 +100,10 @@
   - Chèn dòng thùng rác mở thứ hai cho cùng đơn → lỗi ràng buộc duy nhất; `DELETE FROM ord_order_trash` → `da_xoa:`; đặt `restored_at` lần hai → `da_xoa:`.
   - Sau khi đặt `restored_at`: `UPDATE orders` và chèn `order_service` lại được.
 - [ ] **Bước 2: Chạy** `node --test src/migrations-thung-rac-don.test.ts` → FAIL.
-- [ ] **Bước 3: Viết migration 0196** đúng khuôn trigger có sẵn (`BEFORE … WHEN … BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;`, không viết `CASE … END)` trong thân trigger). **Trước khi viết:** dò từng lệnh sổ tiền ADR-0165 Đ3 xem có `UPDATE orders` không; có thì `orders_trash_frozen_update` chỉ canh `UPDATE OF` các cột còn lại, và ghi tên lệnh được miễn vào chú thích migration.
-- [ ] **Bước 4: Chạy lại** bài Bước 2 cùng `src/architecture.test.ts src/hang-du-lieu.test.ts src/migrations-orders-da-giao.test.ts` → PASS.
-- [ ] **Bước 5: Lưu** — «Thùng rác của đơn ở cơ sở dữ liệu (ADR-0238, ADR-0164 Đ4): bảng riêng, trigger chặn ghi».
+- [ ] **Bước 3: Dò mọi lệnh ghi chạm nhiều đơn hoặc chạm đơn từ việc khác.** Tìm mọi câu `UPDATE orders` và mọi câu `INSERT` hàng loạt vào bảng có cột trỏ đơn (`grep -rn "UPDATE orders" src/modules`, cùng các câu ghi theo bên đặt, theo tổ chức, theo chuyến). Với từng câu, quyết một trong hai và ghi vào chú thích migration: **miễn theo cột** (`UPDATE OF …` của trigger không gồm cột đó) hoặc **câu tự bỏ đơn đã xoá**. Đã biết hai chỗ: các lệnh sổ tiền ADR-0165 Đ3, và **gộp hồ sơ** (ADR-0068) — `orders/nguoi-dat-gop-repo.ts` đổi `booker_party_id` của mọi đơn của hồ sơ phụ trong một câu. Gộp hồ sơ phải **miễn theo cột** `booker_party_id` (đơn đã xoá cũng phải trỏ sang hồ sơ còn lại, không thì khôi phục xong đơn trỏ vào hồ sơ đã gộp). Thêm bài đỏ: gộp hai hồ sơ khi hồ sơ phụ có một đơn trong thùng rác → gộp thành công, đơn đó trỏ sang hồ sơ còn lại.
+- [ ] **Bước 4: Viết migration 0196** đúng khuôn trigger có sẵn (`BEFORE … WHEN … BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;`, không viết `CASE … END)` trong thân trigger), theo kết quả Bước 3.
+- [ ] **Bước 5: Chạy lại** bài Bước 2 cùng `src/architecture.test.ts src/hang-du-lieu.test.ts src/migrations-orders-da-giao.test.ts` và bài sẵn có của gộp hồ sơ (`grep -l "gop" src/*.test.ts src/modules/parties/*.test.ts`) → PASS.
+- [ ] **Bước 6: Lưu** — «Thùng rác của đơn ở cơ sở dữ liệu (ADR-0238, ADR-0164 Đ4): bảng riêng, trigger chặn ghi».
 
 ---
 
@@ -130,6 +132,7 @@
   - tiêu chí 1, 6, 12 của ADR-0238 (403 đúng mã cho từng ca; người xoá gọi khôi phục → 403);
   - đơn có khách trên chuyến chưa kết thúc → 409 `don_con_khach_tren_chuyen`; đơn có vé đã cấp chưa đóng → 409 `don_con_ve_mo`;
   - xoá hai lần liên tiếp → lần hai 409 `da_xoa`, chỉ một dòng mở;
+  - Toàn quyền gọi `GET /api/orders/thung-rac` → 200 và có đơn vừa xoá (chắc router không bắt nhầm «thung-rac» làm `:id` của `GET /api/orders/:id`);
   - nhật ký có `order_trashed` với mã đơn và lý do, không có tên hay SĐT khách;
   - Trọng tâm soát 5: đơn có ngày đi đã qua và dịch vụ đã ngừng bán → khôi phục 200; mọi dòng `orders`, `order_service`, `order_item` giống hệt trước khi xoá.
   - Tiêu chí 7: chạy mọi luật của `scripts/audit-checks.mjs` trên cơ sở dữ liệu của harness (khuôn `violations(db, check)` ở `src/audit-invariants.test.ts`) trước khi xoá, sau khi xoá, sau khi khôi phục → 0 vi phạm cả ba lần, kể cả với đơn có tiền do Toàn quyền xoá.
@@ -148,7 +151,7 @@
 
 **Giao diện:**
 - Bài quét lấy danh sách route thật như `src/route-access.test.ts` làm; với mỗi route GET (và `POST /api/ledger/balances`, `POST /api/ve/quet` — chỉ đọc), mỗi ghế vai trong `GHE = ["SALES chủ đơn", "SALES_MANAGER", "ACCOUNTING", "ADMIN", "FIELD được giao", "PARTNER bên đặt + người quản lý tổ chức", "DRIVER của chuyến", "DRIVER_PARTNER", "HR", "INTERN"]`, thay tham số `:id`, `:orderId` bằng mã đơn đã xoá, tham số khác bằng mã gieo sẵn; route danh sách gọi thêm `?q=<mã đơn>`. Đỏ khi thân trả về chứa **dấu vết** của đơn đã xoá: mã đơn, `id`, tên khách «Khách Thử Xoá Zq7», tên dịch vụ riêng của đơn đó.
-- `NGOAI_LE_CO_CHU_Y: Record<string, string>` (route → lý do): các route `/api/ledger*` và Sổ cọc (ADR-0165 Đ3: được hiện mã đơn cho nội bộ, **không** được hiện tên khách), `/api/audit` (chỉ Toàn quyền), chi tiết chuyến đã kết thúc (giữ số khách, hiện «Đơn đã xoá»).
+- `NGOAI_LE_CO_CHU_Y: Record<string, { lyDo: string; dauVetDuocPhep: ("maDon" | "id")[] }>`: các route `/api/ledger*` và Sổ cọc (ADR-0165 Đ3), chi tiết chuyến đã kết thúc (ADR-0164 Đ3), `/api/audit` (chỉ Toàn quyền). Route ngoại lệ **vẫn bị quét**, chỉ với tập dấu vết hẹp hơn: tên khách, tên dịch vụ riêng **không bao giờ** được hiện; mã đơn và `id` chỉ được hiện cho ghế nội bộ, **không** cho ghế Đối tác và Tài xế đối tác; thân trả về phải chứa chữ «Đơn đã xoá» ở chỗ tên.
 - `CHUA_LOC_DON: readonly string[]` — route còn lộ, **chỉ được co lại**: route có tên trong danh sách mà không còn lộ → đỏ («chưa lọc thừa»). Hết Task 6, danh sách phải rỗng.
 - Ghế `SUPER_ADMIN`: danh sách và số đếm không chứa đơn đã xoá; `GET /api/orders/:id` trả 200 kèm `daXoa: true`.
 
@@ -156,7 +159,8 @@
 - [ ] **Bước 2: Viết bài đỏ** cho Trọng tâm soát 1: đơn bị xoá giữa lúc đọc và lúc lưu → `PUT /api/orders/:id` (nháp), `PUT /api/orders/:id/trip` → 410 `da_xoa`, dòng đơn không đổi.
 - [ ] **Bước 3: Lọc 11 route của module `orders`**: câu danh sách / đếm ghép `DIEU_KIEN_DON_CON_SONG("o")`; route chi tiết theo mã: `donTrongThungRac` đúng và không có `data.restore` → 410 `{ error: { code: "da_xoa", message: CAU_DA_XOA } }`. Bỏ 11 route khỏi `CHUA_LOC_DON`.
 - [ ] **Bước 4: Chạy** `node --test src/thung-rac-quet-duong-doc.test.ts src/thung-rac-don.test.ts` và các bài sẵn có của `orders` (`node --test src/modules/orders/`) → PASS.
-- [ ] **Bước 5: Lưu** — «Bài quét đường đọc của đơn đã xoá; lọc 11 route của module đơn».
+- [ ] **Bước 5: Đo giờ bài quét** (khoảng 600 route × 10 ghế). Ghi số giây vào sổ nhật ký thi công. Bài quét làm lượt kiểm GitHub ước tính vượt 6 phút → dừng, báo con số, chờ chủ; cách giảm có thể là chỉ quét route có tham số đơn hoặc route danh sách, nhưng phải được duyệt vì làm hẹp hàng rào.
+- [ ] **Bước 6: Lưu** — «Bài quét đường đọc của đơn đã xoá; lọc 11 route của module đơn».
 
 ---
 
@@ -196,7 +200,7 @@
 
 **Tệp:**
 - Tạo: `web/hop-ly-do.ts` (`hopCoLyDo({ tieuDe, hauQua: string[], nhanNguyHiem, nhanLyDo, gui: (lyDo) => Promise<string | null> }): void` — rút từ `hopHuyCoLyDo` ở `web/ve-kho-huy.ts`, nơi đó gọi lại hàm mới; id ô sinh theo `nhanLyDo`)
-- Tạo: `web/thung-rac.ts`, `public/thung-rac.html`; sửa `package.json` (`build:web`), `src/shared/sw-policy.ts` (`PAGES`, `PRECACHE`), `src/shared/muc-giao-dien.ts` (`thungRac: { duong: "/thung-rac", hien: ve("data.restore"), moTrang: ve("data.restore") }`, thanh bên nhóm `TL_HT`), `src/shared/muc-giao-dien-goi.ts`, `src/shared/so-do-trang.ts`
+- Tạo: `web/thung-rac.ts`, `public/thung-rac.html`; sửa `package.json` (`build:web`), `scripts/giao-dien/do-khung-ci.mjs` (thêm `{ khoa: "thung-rac", trang: "/thung-rac", bo: "SUPER_ADMIN" }`) **và** `scripts/giao-dien/thoi-gian-khung.json` (số giây ước của màn mới, đo như «cai-dat-lap-don»; thiếu số giây thì một mảnh đo trên GitHub dồn màn và treo), `src/shared/sw-policy.ts` (`PAGES`, `PRECACHE`), `src/shared/muc-giao-dien.ts` (`thungRac: { duong: "/thung-rac", hien: ve("data.restore"), moTrang: ve("data.restore") }`, thanh bên nhóm `TL_HT`), `src/shared/muc-giao-dien-goi.ts`, `src/shared/so-do-trang.ts`
 - Sửa: `web/order.ts` (nút «Xoá» hiện khi `quyenXoaDon` cho phép — đơn có tiền thì nút vẫn hiện cho người có mã nhưng hộp báo «chỉ Toàn quyền xoá»; dải «Đơn này đang ở Thùng rác» + nút «Khôi phục» cho Toàn quyền; nhận 410 → `trangThaiToanTrang` loại mới `"da-xoa"` ở `web/trang-thai-he-thong.ts`)
 - Sửa: `src/shared/bang-tham-chieu-khai-niem.ts`, `src/shared/bang-tham-chieu-viec.ts` (sáu tên «đã chốt»; dòng nút «Xoá», «Khôi phục» với `noiDat`; chữ hộp xác nhận «chờ chọn»), rồi `npm run tham-chieu`
 - Bài: `src/thung-rac-giao-dien.test.ts` (mục menu chỉ hiện cho ô `data.restore`; trang có trong `PAGES` và `build:web`), các bài menu theo «Ghi chú Task 1»
@@ -243,4 +247,5 @@ Mỗi phần dùng lại khung của Phần 1 (`quyen-xoa.ts`, `thung-rac.ts`, `
 ## Còn chờ chủ
 
 - **Trần gói trang Đơn hàng:** mã quyền mới, hai ô, mục menu «Thùng rác» làm gói lớn lên; bài trần đỏ thì người thi công dừng và trình số byte.
+- **Thời gian lượt kiểm GitHub:** bài tập con quyền gấp đôi và bài quét đường đọc; ước tính vượt 6 phút thì dừng và trình con số (Task 1 Bước 6, Task 4 Bước 5).
 - **Phát hành trước hay sau diễn tập khôi phục** (HC-5.19): hỏi lúc phát hành.
