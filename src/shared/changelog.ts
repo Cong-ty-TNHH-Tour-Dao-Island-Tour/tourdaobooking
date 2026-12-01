@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Gỡ lớp kiểu cũ đợt G3 (họ Vận chuyển; chủ duyệt ảnh 1/12 «Duyệt cả bốn», «Duyệt, làm tiếp»): nút chân hộp trượt của Chuyến, Cuốc, tiến độ, Giấy tờ sang
+    // bộ nút chung .nut. Nhánh claude/go-lop-cu-g3-d8e29c. Không migration, không đổi quyền. Số 3.60 = sau 3.59 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.60",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Vận chuyển: nút ở chân các hộp của Chuyến, Cuốc của tôi và Giấy tờ dùng cùng kiểu nút với các trang khác; nút chưa bấm được hiện mờ thay vì ô xám." },
+    ],
+  },
+  {
     // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
     // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.59 = sau 3.58 (rà soát Cài đặt lập đơn) đã ở bản chính.
     version: "3.59",
