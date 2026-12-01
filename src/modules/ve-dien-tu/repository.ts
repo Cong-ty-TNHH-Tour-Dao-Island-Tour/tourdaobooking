@@ -501,14 +501,15 @@ export const donCuaPhanBo = async (db: D1Database, allocationId: string): Promis
 // ---- Quét vé Tour Đảo (ADR-0175 Đ3; migration 0155) ----------------------------------------------------------------------------------------------------------------
 /** Vé theo MÃ (tham số, không vào chuỗi SQL): vé + lô + phân bổ MỚI NHẤT (vé trả về kho rồi cấp lại có nhiều phân bổ). Trả cả vé hãng ngoài: luật thuần gộp «lạ» và «hãng ngoài» thành một câu. */
 const SELECT_VE_QUET = `SELECT t.id AS ticket_id, t.serial AS so_seri, t.status AS ve_status, t.valid_from, t.valid_to, substr(t.ticket_code, -4) AS cuoi, b.source AS nguon, b.printed_name, b.pax_group AS nhom_lo,
-          a.id AS allocation_id, a.order_id, a.order_service_id, a.pax_group AS nhom, a.revealed_at
+          a.id AS allocation_id, a.order_id, a.order_service_id, a.pax_group AS nhom, a.revealed_at, a.released_at
    FROM vdt_ticket t JOIN vdt_batch b ON b.id = t.batch_id
    LEFT JOIN vdt_allocation a ON a.id = (SELECT x.id FROM vdt_allocation x WHERE x.ticket_id = t.id ORDER BY x.allocated_at DESC, x.id DESC LIMIT 1)`;
 const DOC_VE_QUET = defineSql("ve-dien-tu", "doc_ve_quet", `${SELECT_VE_QUET}\n   WHERE t.ticket_code = ?1`);
 /** ADR-0217 Đ2: cùng câu trả, tra theo SỐ SÊ-RI (không bí mật) thay cho mã QR. */
 const DOC_VE_QUET_THEO_SERI = defineSql("ve-dien-tu", "doc_ve_quet_theo_seri", `${SELECT_VE_QUET}\n   WHERE t.serial = ?1`);
 export const docVeQuetTheoSeri = (db: D1Database, soSeri: string): Promise<VeQuetRow | null> => db.prepare(DOC_VE_QUET_THEO_SERI).bind(soSeri).first<VeQuetRow>();
-export interface VeQuetRow { ticket_id: string; so_seri: string | null; ve_status: string; valid_from: string; valid_to: string; cuoi: string; nguon: NguonVe; printed_name: string; nhom_lo: string; allocation_id: string | null; order_id: string | null; order_service_id: string | null; nhom: string | null; revealed_at: string | null }
+export interface VeQuetRow { ticket_id: string; so_seri: string | null; ve_status: string; valid_from: string; valid_to: string; cuoi: string; nguon: NguonVe; printed_name: string; nhom_lo: string; allocation_id: string | null; order_id: string | null; order_service_id: string | null; nhom: string | null; revealed_at: string | null;
+  /** ADR-0238 (Task 6 vòng sửa 1): phân bổ mới nhất đã trả chưa — vé đã về kho mà phân bổ cũ thuộc đơn đã xoá thì quét như vé trong kho (không đơn). */ released_at: string | null }
 export const docVeQuet = (db: D1Database, ma: string): Promise<VeQuetRow | null> => db.prepare(DOC_VE_QUET).bind(ma).first<VeQuetRow>();
 
 /** Lượt DA_TINH chưa bỏ gần nhất của vé. Tên người quét do route hỏi `ctx.nhanNhanVien` (module này không đọc `staff`). */

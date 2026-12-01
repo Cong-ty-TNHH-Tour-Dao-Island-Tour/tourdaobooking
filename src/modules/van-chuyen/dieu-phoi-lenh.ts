@@ -10,6 +10,7 @@ import { NHAN_NHOM_LY_DO, type ChangVao, type KetQuaKiem, type MaLuatPhaLe } fro
 import type { CanhBaoGioLai } from "../../shared/gio-lai";
 import { dungLichChung } from "../../shared/dieu-phoi-lich-chung";
 import { error } from "../../shared/http";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { lyDoGiu, type LyDoGiu } from "../../shared/ly-do-giu";
 import { batDauSomNhatSauDoiGio, gioXetMocXep, gioXetSuaChuyen, kiemMocXep, type LenhVuotMoc } from "../../shared/moc-toi-thieu";
 import { addDays, msToVnLocal, vnLocalToMs } from "../../shared/vn-date";
@@ -290,11 +291,15 @@ async function lenhXepLo(
 }
 
 type NguCanh = Awaited<ReturnType<typeof docNguCanh>>;
-/** Chặng không có trong lichChungChang (đơn nháp / đã huỷ / chặng đóng / ngoài khoảng ngày) → 409 lý do CỤ THỂ theo cờ view (I38), không đoán. */
+/**
+ * Chặng không có trong lichChungChang (đơn nháp / đã huỷ / chặng đóng / ngoài khoảng ngày) → 409 lý do CỤ THỂ theo cờ view (I38), không đoán. Chặng của đơn ở Thùng rác (ADR-0238 Đ1;
+ * Task 6 vòng sửa 1) → 410 «Dữ liệu này đã bị xoá» TRƯỚC khi dựng lý do: không mã đơn, không lý do sai «dời ngày» (như trigger 0196 trả trước khi `lichChungChang` lọc đơn đã xoá).
+ */
 async function loiChangNgoai(db: D1Database, nc: NguCanh, legIds: readonly string[]): Promise<Response | null> {
   const ngoai = legIds.filter((id) => !nc.chang.has(id));
   if (ngoai.length === 0) return null;
   const flags = await legFlags(db, ngoai);
+  if (flags.some((f) => f.is_trashed === 1)) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
   return loi409("chang_khong_hop_le", ngoai.map((id) => {
     const f = flags.find((x) => x.id === id);
     return f ? lyDoGiu(lyDoChangNgoai(f), f.order_code ?? undefined) : lyDoGiu("CHANG_KHONG_HOP_LE");
@@ -507,6 +512,7 @@ export async function lenhDoi(
   const ngoai = legIds.filter((id) => !nc.chang.has(id));
   if (ngoai.length > 0) {
     const flags = await legFlags(db, ngoai);
+    if (flags.some((f) => f.is_trashed === 1)) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA); // ADR-0238 Đ1 — như `loiChangNgoai`
     return loi409("chang_khong_hop_le", ngoai.map((id) => {
       const f = flags.find((x) => x.id === id);
       return f ? lyDoGiu(lyDoChangNgoai(f), f.order_code ?? undefined) : lyDoGiu("CHANG_KHONG_HOP_LE");
@@ -746,7 +752,7 @@ export async function dungLichNgay(
   const khacNgoai = khac.filter((t) => !ids.includes(t.id));
   const ra = dungLichChung({
     chang: changNgay.map(changVao),
-    changNgoai: flags.map((f) => ({ legId: f.id, orderCode: f.order_code ?? "", lyDo: lyDoChangNgoai(f) })),
+    changNgoai: flags.map((f) => ({ legId: f.id, orderCode: f.is_trashed === 1 ? "" : (f.order_code ?? ""), lyDo: lyDoChangNgoai(f) })), // ADR-0238 Đ1: không mã đơn đã xoá
     nhap: lich.nhap.filter((n) => n.pickupDate === ngay).map((n) => ({ legId: n.legId, orderId: n.orderId, orderCode: n.orderCode, ngayDon: n.pickupDate, gioDon: n.pickupTime, datGap: n.datGap })),
     chuyen,
     suat: [...allocs.map(suatVao), ...moCuaChang.filter((a) => !ids.includes(a.trip_id)).map(suatVao)],

@@ -993,14 +993,19 @@ export const veDienTuModule: AppModule = {
       // ADR-0217 Đ2: chuỗi đúng dạng số sê-ri (VE_ + 8 chữ cái, sau khi bỏ khoảng trắng và đổi chữ hoa) thì tra theo số sê-ri và coi là GÕ TAY; ngược lại tra theo mã QR như cũ.
       const soSeriGo = chuanHoaSoSeri(raw.ma);
       const nhapTay = soSeriGo !== null;
-      const row = nhapTay ? await docVeQuetTheoSeri(env.DB, soSeriGo) : ma.length > 0 && ma.length <= 100 ? await docVeQuet(env.DB, ma) : null;
+      let row = nhapTay ? await docVeQuetTheoSeri(env.DB, soSeriGo) : ma.length > 0 && ma.length <= 100 ? await docVeQuet(env.DB, ma) : null;
       const rong = { dichVu: "", nhomKhach: "", ngayDi: null, soCuoi: "" };
       if (row === null || row.nguon === "HANG_NGOAI") {
         const kq = ketQuaQuet(null, { homNay, quyenTinh, xacNhan });
         return json({ mau: kq.mau, ma: kq.ma, ghi: null, cau: CAU_QUET[kq.ma], ...rong });
       }
-      // ADR-0238 Đ1 (Task 6): vé mà phân bổ mới nhất thuộc đơn đang ở Thùng rác ⇒ 410, KHÔNG mã đơn, KHÔNG ghi lượt quét (trước `donChoQuet` — không đọc gì của đơn).
-      if (row.order_id !== null && (await donDaXoa(env.DB, row.order_id))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+      // ADR-0238 Đ1 (Task 6): phân bổ mới nhất của vé thuộc đơn đang ở Thùng rác (trước `donChoQuet` — không đọc gì của đơn):
+      //  - phân bổ còn giữ, hoặc vé đã huỷ (vé từng gửi khách của đơn đó) ⇒ 410, KHÔNG mã đơn, KHÔNG ghi lượt quét;
+      //  - phân bổ đã trả và vé đã về kho (vòng sửa 1, m1) ⇒ quét như vé trong kho chưa cấp: bỏ mọi khoá của đơn cũ (lượt quét «chưa giao» không gắn đơn, không mã đơn).
+      if (row.order_id !== null && (await donDaXoa(env.DB, row.order_id))) {
+        if (row.released_at === null || row.ve_status === "VOID") return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+        row = { ...row, allocation_id: null, order_id: null, order_service_id: null, nhom: null, revealed_at: null, released_at: null };
+      }
       let dich: Awaited<ReturnType<typeof donChoQuet>> = null;
       let don: DonVe | null = null;
       if (row.order_id !== null && row.order_service_id !== null) {

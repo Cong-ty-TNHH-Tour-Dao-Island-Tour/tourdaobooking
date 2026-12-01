@@ -57,6 +57,7 @@ export const BAI_VIEC: readonly BaiViec[] = [
 - Vé Tour Đảo đã quét thì dòng «Đã dùng» của dịch vụ trên đơn tăng lên. Đơn có vé đã dùng không huỷ được; phải bỏ lượt quét trước.
 - Mỗi vé Tour Đảo có **số sê-ri** dạng VE_ và tám chữ cái, in trên ảnh vé và hiện ở danh sách vé của lô. Số này không bí mật nên gọi tên vé được, nhưng một mình nó không cho khách đi: mã trong QR mới là bí mật.
 - Huỷ vé hay huỷ lô mà vé đã gửi khách thì khách còn cầm vé cũ, vé đó quét ra đỏ «Vé đã huỷ». Máy cấp vé thay từ kho nhưng không tự báo ai: bạn phải gửi lại vé thay cho khách.
+- Đơn còn giữ vé thì chưa **Xoá** được: huỷ vé hoặc huỷ đơn trước (vé chưa gửi khách về lại kho, vé đã gửi bị vô hiệu). Sau khi đơn bị xoá, đường dẫn đã gửi khách chỉ hiện «Dữ liệu này đã bị xoá», và quét vé đã gửi của đơn đó cũng ra câu này. Khôi phục đơn không trả lại vé: mở đơn rồi bấm [[Cấp vé]] nếu khách vẫn đi.
 
 ### Khi gặp sự cố
 | Gặp | Làm gì |
@@ -130,6 +131,7 @@ export const BAI_VIEC: readonly BaiViec[] = [
 ### Điều dễ sai
 - Chênh lệch dương không có nghĩa là khách vắng: có thể khách chưa quét hoặc quét chưa kịp. Hỏi người phụ trách trước khi kết luận.
 - Đơn đã huỷ không có trong bảng; vé đã mở rồi mà đơn bị huỷ, hoặc đơn bị dời sang ngày vé không còn hợp, nằm ở «Đã huỷ» của sổ vé.
+- Đơn đã xoá không có trong bảng nào ở màn này, kể cả lượt quét vé của đơn đó ở **Người quét trong ngày**. Vé của đơn đã xoá vẫn được tính trong **Sổ vé Tour Đảo**: vé đã gửi khách nằm ở «Đã huỷ».
 - Sổ vé tính cả kho, không đổi theo ngày chọn.`,
   },
   {

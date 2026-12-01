@@ -5,6 +5,7 @@
 import type { ChangChoChuyen } from "../orders";
 import { cauDieuChinh, coTienDoSauXuatBen, kiemDieuChinh } from "../../shared/dieu-chinh-suat";
 import { error } from "../../shared/http";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { legFlags, lyDoDangDung, type TripRow } from "./chuyen-repo";
 import { loChoChayThieu, loDieuChinh, loThuHoiXuatBen, type LenhChung } from "./dieu-phoi";
 import type { NenChuyen } from "./dieu-phoi-doc";
@@ -58,6 +59,7 @@ export async function lenhDieuChinhSuat(
   const kd = kiemDieuChinh(a.status, b.trangThai, { diemLen: trangThaiDiem(a.board_stop_id) ?? "PENDING", diemXuong: trangThaiDiem(a.alight_stop_id) });
   if (kd) return loi409(kd.ma === "ngoai_bang" ? "dieu_chinh_ngoai_bang" : "diem_da_xong", [], {}, kd.cau);
   const co = a.leg_id ? (await legFlags(db, [a.leg_id]))[0] : undefined;
+  if (co?.is_trashed === 1) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA); // ADR-0238 Đ1 (Task 6 vòng sửa 1): không mã đơn trong nhật ký / lý do
   if (!co || co.is_open !== 1 || co.is_confirmed !== 1 || co.is_cancelled !== 0) return loi409("don_khong_con");
   let passengerRowId: string | null = null;
   if (a.passenger_key !== null) {

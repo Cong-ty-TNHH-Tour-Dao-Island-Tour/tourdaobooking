@@ -2,7 +2,8 @@
 // migrations). Ba bài riêng (bài quét đường đọc tests/audit/thung-rac-quet-khung.mjs không quét lệnh ghi và chỉ gọi trang công khai theo luật chung):
 //   1. Trọng tâm soát 3 — đường dẫn vé đã gửi khách của đơn đã xoá: trang 410 đọc được («Dữ liệu này đã bị xoá»), không tên khách, không tên dịch vụ, không mã đơn, không 500; KHÔNG
 //      nới 410 sang đơn còn sống đã trả vé (vẫn 404 như cũ) hay token sai (404).
-//   2. `POST /api/ve/quet` vé của đơn đã xoá: 410, không mã đơn, KHÔNG ghi lượt quét — cả khi gỡ trigger 0196 của `vdt_scan` (cổng ở route, không dựa vào trigger).
+//   2. `POST /api/ve/quet` vé của đơn đã xoá: 410, không mã đơn, KHÔNG ghi lượt quét — cả khi gỡ trigger 0196 của `vdt_scan` (cổng ở route, không dựa vào trigger); vé đã về kho
+//      mà phân bổ cũ thuộc đơn đã xoá thì quét như vé trong kho (vòng sửa 1, m1).
 //   3. Cấp bù khi lô vào kho (`donXacNhanTheoMa` của orders — việc mang sang từ Task 2): bỏ đơn đã xoá, không lỗi nào bị nuốt.
 // Tên khách, số điện thoại ở đây là dữ liệu GIẢ.
 import { mock, test } from "node:test";
@@ -120,6 +121,28 @@ test("POST /api/ve/quet vé của đơn đã xoá → 410 «Dữ liệu này đ�
     }
   }
   assert.equal(luot(), 1, "không ghi thêm lượt quét nào cho vé của đơn đã xoá");
+});
+
+test("vòng sửa 1 (m1): vé ĐÃ VỀ KHO mà phân bổ cũ (đã trả) thuộc đơn đã xoá ⇒ quét như vé trong kho chưa giao (200 «chưa giao», không mã đơn, lượt quét không gắn đơn) — không 410", async () => {
+  const w = the();
+  const MA = ["TD1.MMMMMMMMMMMMMMMMMMMMMMMMMM", "TD1.NNNNNNNNNNNNNNNNNNNNNNNNNN"];
+  await loVe(w, MA);
+  const d = await lap(w, A, [svc("ZA1", inDays(3))]);
+  assert.equal((await w.xacNhanDon(d.id, A)).status, 200);
+  assert.equal(dem(w, "SELECT count(*) AS n FROM vdt_allocation WHERE order_id = ? AND released_at IS NULL AND revealed_at IS NULL", d.id), 2, "giữ hai vé, chưa gửi khách");
+  const huy = await w.call("POST", `/api/orders/${d.id}/status`, { as: A, body: { status: "cancelled", lyDo: "KHACH_DOI_Y" } });
+  assert.equal(huy.status, 200, huy.text);
+  assert.equal(dem(w, "SELECT count(*) AS n FROM vdt_ticket WHERE ticket_code IN (?, ?) AND status = 'AVAILABLE'", MA[0], MA[1]), 2, "vé chưa gửi về lại kho");
+  await xoa(w, d.id);
+  for (const as of [ADM, H]) {
+    const r = await w.call("POST", "/api/ve/quet", { as, body: { ma: MA[0] } });
+    assert.equal(r.status, 200, `${as}: ${r.text.slice(0, 200)}`);
+    assert.equal(r.json.ma, "CHUA_GIAO");
+    assert.equal(r.json.maDon, undefined, "không mã đơn");
+    assert.ok(!r.text.includes(d.orderCode) && !r.text.includes(d.id), "không mã / id đơn đã xoá");
+  }
+  assert.equal(dem(w, "SELECT count(*) AS n FROM vdt_scan WHERE order_id = ?", d.id), 0, "không lượt quét nào gắn đơn đã xoá");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM vdt_scan s JOIN vdt_ticket t ON t.id = s.ticket_id WHERE t.ticket_code = ? AND s.order_id IS NULL AND s.ket_qua = 'TU_CHOI'", MA[0]), 2, "lượt «chưa giao» ghi như vé trong kho");
 });
 
 test("cấp bù khi lô vào kho (donXacNhanTheoMa): bỏ đơn đã xoá — chỉ đơn còn sống được giữ vé, không lỗi cấp vé nào bị nuốt", async () => {

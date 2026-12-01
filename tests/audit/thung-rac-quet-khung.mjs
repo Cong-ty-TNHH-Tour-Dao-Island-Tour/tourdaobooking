@@ -32,6 +32,9 @@
 //   KHONG_DOC_DON / TRANG_TOAN_QUYEN. Chưa xếp ⇒ đỏ.
 //   Giới hạn của cách tự xếp: chỉ thấy NHÁNH đã chạy ở S1 — câu đọc đơn nằm ở nhánh chưa chạy (tham số khác, dữ liệu chưa gieo) thì máy không thấy.
 //
+// DẤU VẾT KHÔNG GỒM MÃ CHẶNG (`legId`, Task 6 vòng sửa 1, m3): chuyến đã kết thúc giữ suất của đơn đã xoá (ADR-0164 Đ3) và suất mang `legId` — mã mờ của dòng chặng, không mang tên,
+// mã đơn hay số của đơn; không route ĐỌC nào nhận `legId` làm tham số (danh sách THAM_SO), route GHI nhận chặng của đơn đã xoá trả 410 (bài src/modules/van-chuyen/xep-don-da-xoa.test.ts).
+// Coi `legId` là dấu vết thì phải bỏ cả suất — trái «giữ số khách». Mã chặng của đơn đã xoá vẫn rời lịch (DANH_SACH_ROI_DI) và cứu hộ (số so với S0′).
 // GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở CHUA_NHAY — route đọc dữ liệu đơn mà chưa thấy đơn ở S1 — và KHONG_VOI_TOI): tham số ghi «giả» ở THAM_SO là mã không có
 // thật (route trả 404 với mọi ghế); route trả 503 / 426 vì khung thử tắt Face ID / Bảng tin; `POST /api/ve/quet` không quét ở đây (có nhánh ghi — bài riêng src/thung-rac-ve.test.ts,
 // cùng Trọng tâm soát 3 và cấp bù). Task 5 đã gieo (X1 khoản nộp, yêu cầu điều chỉnh, tự ghi; X3 ảnh biên lai, khoản lùi về tháng trước; X8 đơn huỷ cũ giữ cọc; X9 đơn đã giao có phân
@@ -174,6 +177,15 @@ export const SO_GIU_NGUYEN = [
   // Task 6 (ADR-0164 Đ3 «chuyến đã kết thúc giữ số khách và chi phí»): bàn xe, danh sách chuyến của tài xế — không tên, không mã đơn — y nguyên khi xoá đơn có khách trên chuyến.
   "GET /api/van-chuyen/ban-xe", "GET /api/van-chuyen/cuoc-cua-toi",
 ];
+
+/**
+ * SỐ CỦA CHUYẾN ĐÃ KẾT THÚC giữ nguyên khi xoá (ADR-0164 Đ3 «giữ số khách và chi phí»; Task 6 vòng sửa 1, m2): chi tiết chuyến (văn phòng, tài xế) mang nhãn «Đơn đã xoá» thay tên nên cả
+ * thân không so S2 == S1 được; trích riêng SỐ — số suất, số người từng điểm — và so S2 == S1 ở mọi (biến thể, ghế) mà hai lượt cùng 2xx. Chống rỗng: có cặp nào số suất > 0.
+ */
+export const SO_CHUYEN_GIU_NGUYEN = {
+  "GET /api/van-chuyen/chuyen/:id": (j) => [j.suat.length, j.diem.map((d) => d.soNguoi)],
+  "GET /api/van-chuyen/cuoc-cua-toi/:id": (j) => [j.suat.length, j.diem.map((d) => d.soNguoi)],
+};
 
 /**
  * DANH SÁCH rời đi, SỐ ở lại (chủ chọn C2 cho Trả sau): route có `soDuocDoi` (tổng nợ được khác lượt trước khi gieo) nên phép (b) không bắt được một DÒNG còn sót chỉ mang số tiền
@@ -1032,6 +1044,24 @@ export async function kiemPhan(phan) {
     assert.deepEqual(rong, [], "route này không đổi khi gieo đơn — gieo không đủ để kiểm «giữ nguyên»");
   });
 
+  const soChuyen = Object.keys(SO_CHUYEN_GIU_NGUYEN).filter((k) => routes.includes(k));
+  if (soChuyen.length > 0) {
+    test(`${nhan} số của chuyến đã kết thúc giữ nguyên khi xoá (ADR-0164 Đ3): ${soChuyen.join(", ")} — số suất, số người từng điểm S2 == S1`, () => {
+      let coSuat = 0;
+      const lech = [];
+      for (const [khoa, r2] of s2) {
+        const trich = SO_CHUYEN_GIU_NGUYEN[r2.k];
+        const r1 = s1.get(khoa);
+        if (!trich || !r1 || r1.status < 200 || r1.status >= 300 || r2.status < 200 || r2.status >= 300) continue;
+        const [a, b] = [trich(JSON.parse(r1.text)), trich(JSON.parse(r2.text))];
+        if (a[0] > 0) coSuat++;
+        if (JSON.stringify(a) !== JSON.stringify(b)) lech.push(`${khoa}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+      }
+      assert.deepEqual(lech, [], "số khách của chuyến đã kết thúc đổi khi xoá đơn");
+      assert.ok(coSuat > 0, "chống bài rỗng: không chuyến nào có suất ở lượt nhạy");
+    });
+  }
+
   test(`${nhan} danh sách rời đi, số ở lại (C2): ${Object.keys(DANH_SACH_ROI_DI).filter((k) => routes.includes(k)).join(", ") || "không route nào ở phần này"} — chống bài rỗng: đơn sẽ xoá có trong danh sách ở lượt nhạy`, () => {
     const rong = Object.keys(DANH_SACH_ROI_DI).filter((k) => routes.includes(k)).filter((k) => ![...s1].some(([khoa, r]) => {
       const r0 = s0b.get(khoa);
@@ -1171,7 +1201,7 @@ function kiemTinh() {
     for (const k of can) assert.ok(!THAM_SO[k](gia, gia.x1).duong.split("?")[0].includes(":"), `${k}: còn tham số chưa thay`);
   });
   test("[tĩnh] danh sách: tên ở CHUA_LOC_DON, NGOAI_LE_CO_CHU_Y, KHAC_HOP_LE, PHAI_NHAY, TRUY_VAN là route quét có thật; CHUA_LOC_DON không trùng; số tính từ đơn không vào ngoại lệ", () => {
-    for (const [ten, ds] of [["CHUA_LOC_DON", CHUA_LOC_DON], ["NGOAI_LE_CO_CHU_Y", Object.keys(NGOAI_LE_CO_CHU_Y)], ["DANH_SACH_ROI_DI", Object.keys(DANH_SACH_ROI_DI)], ["KHAC_HOP_LE", Object.keys(KHAC_HOP_LE)], ["PHAI_NHAY", PHAI_NHAY], ["TRUY_VAN", Object.keys(TRUY_VAN)], ["SO_GIU_NGUYEN", SO_GIU_NGUYEN], ["CHUA_NHAY", Object.keys(CHUA_NHAY)], ["KHONG_VOI_TOI", Object.keys(KHONG_VOI_TOI)], ["KHONG_DOC_DON", Object.keys(KHONG_DOC_DON)], ["TRANG_TOAN_QUYEN", Object.keys(TRANG_TOAN_QUYEN)]]) {
+    for (const [ten, ds] of [["CHUA_LOC_DON", CHUA_LOC_DON], ["NGOAI_LE_CO_CHU_Y", Object.keys(NGOAI_LE_CO_CHU_Y)], ["DANH_SACH_ROI_DI", Object.keys(DANH_SACH_ROI_DI)], ["SO_CHUYEN_GIU_NGUYEN", Object.keys(SO_CHUYEN_GIU_NGUYEN)], ["KHAC_HOP_LE", Object.keys(KHAC_HOP_LE)], ["PHAI_NHAY", PHAI_NHAY], ["TRUY_VAN", Object.keys(TRUY_VAN)], ["SO_GIU_NGUYEN", SO_GIU_NGUYEN], ["CHUA_NHAY", Object.keys(CHUA_NHAY)], ["KHONG_VOI_TOI", Object.keys(KHONG_VOI_TOI)], ["KHONG_DOC_DON", Object.keys(KHONG_DOC_DON)], ["TRANG_TOAN_QUYEN", Object.keys(TRANG_TOAN_QUYEN)]]) {
       assert.deepEqual(ds.filter((k) => !ROUTE_QUET.includes(k)), [], `${ten}: tên không phải route quét`);
     }
     assert.equal(new Set(CHUA_LOC_DON).size, CHUA_LOC_DON.length, "CHUA_LOC_DON có tên trùng");
