@@ -5,6 +5,7 @@
 //   2. `POST /api/ve/quet` vé của đơn đã xoá: 410, không mã đơn, KHÔNG ghi lượt quét — cả khi gỡ trigger 0196 của `vdt_scan` (cổng ở route, không dựa vào trigger); vé đã về kho
 //      mà phân bổ cũ thuộc đơn đã xoá thì quét như vé trong kho (vòng sửa 1, m1).
 //   3. Cấp bù khi lô vào kho (`donXacNhanTheoMa` của orders — việc mang sang từ Task 2): bỏ đơn đã xoá, không lỗi nào bị nuốt.
+//   4. Chủ C7(a) (Task 5b): «Người quét trong ngày» giữ lượt quét của đơn đã xoá (số theo người y nguyên trước / sau lệnh Xoá) — bài quét chỉ giữ phép dấu vết cho route này.
 // Tên khách, số điện thoại ở đây là dữ liệu GIẢ.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -143,6 +144,37 @@ test("vòng sửa 1 (m1): vé ĐÃ VỀ KHO mà phân bổ cũ (đã trả) thu�
   }
   assert.equal(dem(w, "SELECT count(*) AS n FROM vdt_scan WHERE order_id = ?", d.id), 0, "không lượt quét nào gắn đơn đã xoá");
   assert.equal(dem(w, "SELECT count(*) AS n FROM vdt_scan s JOIN vdt_ticket t ON t.id = s.ticket_id WHERE t.ticket_code = ? AND s.order_id IS NULL AND s.ket_qua = 'TU_CHOI'", MA[0]), 2, "lượt «chưa giao» ghi như vé trong kho");
+});
+
+test("chủ C7(a) (1/12): «Người quét trong ngày» GIỮ lượt quét của đơn đã xoá — số mỗi người y nguyên trước / sau lệnh Xoá; không mã / id đơn; lượt «đã dùng có thể bỏ» vẫn bỏ đơn đã xoá", async () => {
+  const w = the();
+  const MA = ["TD1.PPPPPPPPPPPPPPPPPPPPPPPPPP", "TD1.QQQQQQQQQQQQQQQQQQQQQQQQQQ"];
+  await loVe(w, MA);
+  const x = await donCoDuongDan(w);
+  // Lượt «đã dùng» rồi bỏ (vé đã dùng chặn trả vé — điều kiện Xoá); trả vé; quét lại vé đã huỷ ⇒ lượt «từ chối». Đơn đã xoá không bao giờ còn lượt «đã dùng» chưa bỏ.
+  const q = await w.call("POST", "/api/ve/quet", { as: ADM, body: { ma: MA[0], xacNhan: { lechNgay: true, chuaThu: true, vuotKhach: true } } });
+  assert.equal(q.json?.ghi, "DA_TINH", q.text);
+  const bo = await w.call("POST", `/api/ve/quet/${q.json.lanQuetId}/bo`, { as: ADM, body: { lyDo: "Quét nhầm khi thử" } });
+  assert.equal(bo.status, 200, bo.text);
+  await traVe(w, x.seri);
+  const tc = await w.call("POST", "/api/ve/quet", { as: H, body: { ma: MA[1] } });
+  assert.equal(tc.status, 200, tc.text);
+  const ngay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const doc = async () => {
+    const r = await w.call("GET", `/api/ve/nguoi-quet?ngay=${ngay}`, { as: ADM });
+    assert.equal(r.status, 200, r.text);
+    return r;
+  };
+  const truoc = await doc();
+  const dong = truoc.json.dong as { daTinh: number; chiXem: number; tuChoi: number; daBo: number }[];
+  assert.ok(dong.some((d) => d.daBo >= 1) && dong.some((d) => d.tuChoi >= 1), `chống bài rỗng: số có lượt bỏ và lượt từ chối của đơn sẽ xoá — ${truoc.text}`);
+  await xoa(w, x.id);
+  const sau = await doc();
+  assert.deepEqual(sau.json, truoc.json, "lượt quét là việc đã làm: số mỗi người không đổi khi đơn bị xoá");
+  assert.ok(!sau.text.includes(x.code) && !sau.text.includes(x.id), "không mã / id đơn đã xoá");
+  const luot = await w.call("GET", `/api/ve/luot-quet?ngay=${ngay}`, { as: ADM });
+  assert.equal(luot.status, 200, luot.text);
+  assert.ok(!luot.text.includes(x.code) && !luot.text.includes(x.id), "danh sách lượt để bỏ: không mã / id đơn đã xoá");
 });
 
 test("cấp bù khi lô vào kho (donXacNhanTheoMa): bỏ đơn đã xoá — chỉ đơn còn sống được giữ vé, không lỗi cấp vé nào bị nuốt", async () => {

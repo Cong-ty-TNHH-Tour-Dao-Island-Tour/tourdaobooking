@@ -490,3 +490,33 @@ test("tiêu chí 5 (Q4, đường thật): đơn chụp hôm nay ⇒ Ngừng t�
   batBienSach(w);
   batBienSach(w2);
 });
+
+// Chủ C7(b) (2026-12-01, «theo khuyến nghị cả bốn»; ADR-0238 Phần 1, Task 5b): mức giá / hoa hồng đã chụp vào đơn đã xoá VẪN khoá sửa — đơn khôi phục được, bản chụp phải giữ đúng
+// (Hiến chương 5.6). «Đã chụp chưa» (`ngayChupGanNhat` của orders, tiêm vào `ctx.hoiDaChup`) KHÔNG lọc đơn ở Thùng rác.
+test("C7(b): mức đã chụp vào đơn đã xoá VẪN khoá sửa — ba loại dòng (mức theo loại, gắn loại, gắn đối tác): xoá đơn DUY NHẤT đã chụp ⇒ xem trước vẫn «từ ngày» 30/10, Sửa từ hôm nay vẫn 400", async (t) => {
+  dongHo(t);
+  for (const loaiDong of ["hoa-hong", "muc-ta/gan", "muc-rieng"] as const) {
+    const w = setup();
+    const loai = await themLoai(w, "Lễ tân");
+    let id: string;
+    let than: Record<string, unknown>;
+    if (loaiDong === "hoa-hong") {
+      id = await themDongLoai(w, loai, 1000, "2026-10-01");
+      than = { kieu: "RATE", tyLeBp: 1200, tuNgay: HN, lyDo: LY_DO };
+    } else {
+      const ta1 = await taoMuc(w, "TA1", 1000);
+      const ta2 = await taoMuc(w, "TA2", 1200);
+      id = loaiDong === "muc-ta/gan" ? await ganLoai(w, loai, ta1, "2026-10-01") : await ganRieng(w, ta1, "2026-10-01");
+      than = { muc: ta2, tuNgay: HN, lyDo: LY_DO };
+    }
+    const don = await xacNhan(w);
+    assert.equal(chup(w, don)[0].commission_rate_bp, 1000, `${loaiDong}: đơn đã chụp đúng dòng này`);
+    const truoc = (await ok(xem(w, loaiDong, id), 200, `${loaiDong}: xem trước`)).json;
+    assert.deepEqual(truoc, { homNay: HN, duong: "TU_NGAY", tuNgaySomNhat: "2026-10-30", denNgayToiDa: null }, `${loaiDong}: chống bài rỗng — dòng đã bị khoá trước khi xoá`);
+    await ok(w.call("POST", `/api/orders/${don}/xoa`, { as: SA, body: { lyDo: "Nhập trùng đơn, xoá thử" } }), 200, "Toàn quyền xoá đơn duy nhất đã chụp");
+    assert.equal(dem(w, "SELECT count(*) n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", don), 1);
+    assert.deepEqual((await ok(xem(w, loaiDong, id), 200, `${loaiDong}: xem trước sau khi xoá`)).json, truoc, `${loaiDong}: xoá đơn không mở khoá sửa`);
+    const x = await sua(w, loaiDong, id, than);
+    assert.deepEqual([x.status, x.json.error?.message], [400, "Đã có đơn dùng mức này — phần sửa chỉ áp được từ ngày 30/10/2026; đơn cũ giữ mức cũ."], `${loaiDong}: ${x.text}`);
+  }
+});

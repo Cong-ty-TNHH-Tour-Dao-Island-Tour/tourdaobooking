@@ -566,7 +566,8 @@ export const daDungTheoDichVuLo = async (db: D1Database, serviceIds: readonly st
 
 /**
  * Số lượt quét của từng người trong MỘT ngày giờ Việt Nam (?1 = YYYY-MM-DD): đã tính, chỉ xem, từ chối (chưa bỏ) và số lượt đã bỏ. Không mã vé, không tên khách.
- * Bỏ lượt quét vé của đơn ở Thùng rác (ADR-0238 Đ1, ADR-0164 Đ3 — số đếm; đọc cột `is_trashed` của view công bố `v_ord_order_state`).
+ * GIỮ lượt quét vé của đơn ở Thùng rác (chủ C7(a) 2026-12-01, «theo khuyến nghị cả bốn»: lượt quét là việc người quét đã làm, như lượt Từ chối) — chỉ số theo người, không mã đơn.
+ * Danh sách lượt «đã dùng» để bỏ (`luot_da_tinh_theo_ngay`) vẫn bỏ đơn đã xoá.
  */
 const NGUOI_QUET_THEO_NGAY = defineSql(
   "ve-dien-tu",
@@ -577,7 +578,6 @@ const NGUOI_QUET_THEO_NGAY = defineSql(
           coalesce(sum(voided_at IS NULL AND ket_qua = 'TU_CHOI'), 0) AS tu_choi,
           coalesce(sum(voided_at IS NOT NULL), 0) AS da_bo
    FROM vdt_scan WHERE date(scanned_at, '+7 hours') = ?1
-     AND NOT EXISTS (SELECT 1 FROM v_ord_order_state o WHERE o.id = vdt_scan.order_id AND o.is_trashed = 1)
    GROUP BY scanned_by ORDER BY scanned_by LIMIT 500`,
 );
 export interface NguoiQuetRow { nguoi: string | null; da_tinh: number; chi_xem: number; tu_choi: number; da_bo: number }

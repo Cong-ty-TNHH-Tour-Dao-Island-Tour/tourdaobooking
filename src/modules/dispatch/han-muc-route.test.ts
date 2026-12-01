@@ -570,3 +570,38 @@ test("H5: thua đua vì bị ĐỔI NGƯỜI (không còn phụ trách) — 409 
   assert.deepEqual(nhieuLan, []);
   assert.equal(cham(w).length, 0, "không nhật ký hạn mức khi thua vì đổi người");
 });
+
+// ---- Chủ C7(a) (2026-12-01, «theo khuyến nghị cả bốn»): đơn đã xoá VẪN đếm vào hạn mức «Từ chối» — lần từ chối đã xảy ra thật (ADR-0238 Phần 1, Task 5b) ----
+test("C7(a): xoá đơn KHÔNG trả lại lượt Từ chối — Chặn 2/15: từ chối A, B rồi Toàn quyền xoá A, B ⇒ bảng số lần y nguyên, «còn N lần» của đơn C y nguyên (0), từ chối C vẫn 409 refuse_limit", async () => {
+  const w = setup();
+  datCaiDat(w, "BLOCK");
+  const da = [];
+  for (let i = 0; i < 2; i++) {
+    const k = await nhanVaTuChoi(w, FIELD);
+    assert.equal(k.r.status, 200, k.r.text);
+    da.push(k.id);
+  }
+  const c = await donCho(w);
+  assert.equal((await nhan(w, c, FIELD)).status, 200);
+  const doc = async () => {
+    const bang = await w.call("GET", "/api/dispatch/han-muc-tu-choi", { as: ADM });
+    assert.equal(bang.status, 200, bang.text);
+    const con = await w.call("GET", `/api/orders/${c}/han-muc-tu-choi`, { as: FIELD });
+    assert.equal(con.status, 200, con.text);
+    return { bang: bang.json, con: con.json };
+  };
+  const truoc = await doc();
+  const dong = truoc.bang.nguoi.find((n: any) => n.partyId === `pty-${FIELD}`);
+  // Bảng của văn phòng: «liên tiếp» đã về 0 vì HDV vừa nhận C (mốc cắt); «còn N lần» của chính C không tính C ⇒ liên tiếp còn 0.
+  assert.deepEqual([dong.tuChoiTuan, truoc.con.conLai?.lienTiep, truoc.con.conLai?.tuan], [2, 0, 13], "chống bài rỗng: hai lần từ chối được đếm trước khi xoá");
+  for (const id of da) {
+    const x = await w.call("POST", `/api/orders/${id}/xoa`, { as: SUP, body: { lyDo: "Nhập trùng đơn, xoá thử" } });
+    assert.equal(x.status, 200, x.text);
+  }
+  assert.equal(w.q("SELECT count(*) n FROM ord_order_trash WHERE restored_at IS NULL")[0].n, 2, "hai đơn đã ở Thùng rác");
+  assert.deepEqual(await doc(), truoc, "bảng số lần và «còn N lần» không đổi khi xoá đơn đã bị từ chối");
+  const r = await tuChoi(w, c, FIELD);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(r.json.error.code, "refuse_limit", "cổng chặn dùng cùng số — xoá đơn không mở lại lượt");
+  assert.equal(soRefuse(w, FIELD), 2);
+});

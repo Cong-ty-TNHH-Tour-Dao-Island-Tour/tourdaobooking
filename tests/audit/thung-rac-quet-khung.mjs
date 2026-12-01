@@ -9,9 +9,10 @@
 //   3. Gieo các đơn SẼ XOÁ (dấu «Zq7»; X1 đủ mặt: bên đặt là tổ chức ghế Đối tác quản lý + Trả sau + dịch vụ nhập tay riêng + khoản thu + hành khách trên chuyến đã kết thúc của ghế
 //      Tài xế + Hướng dẫn viên phụ trách + Bán hàng phụ trách + ảnh bàn giao đã lưu và ảnh tải dở; X2 nháp; X3 chờ nhận, chưa có Bán hàng phụ trách; X4 nháp chờ văn phòng; X5 nháp
 //      thành viên chờ người quản lý; X7 có chặng đón chưa lên chuyến — chặng đó vừa bị gián đoạn trên chuyến xe hỏng — và dịch vụ vé Tour Đảo ZV2; X6 đơn cũ chưa có bản chụp thương mại;
-//      X8, X9 sổ của Task 5; X10 giữ hai vé ZV1, đã tạo đường dẫn cho khách, một vé đã quét «đã dùng»). Lượt S1 = lượt NHẠY: (route, ghế) nào thấy X khi X còn sống — route ở
+//      X8, X9 sổ của Task 5; X10 giữ hai vé ZV1, đã tạo đường dẫn cho khách, một vé đã quét «đã dùng»; X11, X12 bên đặt là tổ chức riêng, chụp ba dòng mức: mức theo loại và gắn
+//      loại (X11), gắn đối tác (X12) — Task 5b; một lần Từ chối của ghế Hướng dẫn viên trên X3 — Task 5b). Lượt S1 = lượt NHẠY: (route, ghế) nào thấy X khi X còn sống — route ở
 //      PHAI_NHAY không thấy thì đỏ «gieo không đủ».
-//   4. Xoá (X1, X3, X6–X10 qua route thật của Toàn quyền — X10 trả vé qua Kho vé trước; nháp chèn thẳng dòng Thùng rác — Toàn quyền nhận 404 với nháp người khác, ADR-0135 Đ2). Lượt S2.
+//   4. Xoá (X1, X3, X6–X12 qua route thật của Toàn quyền — X10 trả vé qua Kho vé trước; nháp chèn thẳng dòng Thùng rác — Toàn quyền nhận 404 với nháp người khác, ADR-0135 Đ2). Lượt S2.
 //   Biến thể mỗi route: route không tham số gọi thêm `?q=Zq7` (tìm theo tên khách — biết trước khi gieo nên so được ba lượt), `?q=<mã đơn X1>` (chỉ S1 / S2, chỉ quét dấu vết) và các chuỗi
 //   ở TRUY_VAN; route gắn đơn gọi với TỪNG đơn đã xoá; route công khai gọi một lần, không phiên.
 //   ĐỎ khi (route, ghế) sau khi xoá:
@@ -38,7 +39,8 @@
 // GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở CHUA_NHAY — route đọc dữ liệu đơn mà chưa thấy đơn ở S1 — và KHONG_VOI_TOI): tham số ghi «giả» ở THAM_SO là mã không có
 // thật (route trả 404 với mọi ghế); route trả 503 / 426 vì khung thử tắt Face ID / Bảng tin; `POST /api/ve/quet` không quét ở đây (có nhánh ghi — bài riêng src/thung-rac-ve.test.ts,
 // cùng Trọng tâm soát 3 và cấp bù). Task 5 đã gieo (X1 khoản nộp, yêu cầu điều chỉnh, tự ghi; X3 ảnh biên lai, khoản lùi về tháng trước; X8 đơn huỷ cũ giữ cọc; X9 đơn đã giao có phân
-// định; tin thủ công thật); Task 6 gieo vé (X10, X7), ảnh bàn giao (X1), chuyến gián đoạn (X7). Còn chờ chủ: số lần Từ chối và khoá «đã chụp» của mức giá (cổng luật, không chỉ là màn).
+// định; tin thủ công thật); Task 6 gieo vé (X10, X7), ảnh bàn giao (X1), chuyến gián đoạn (X7). Task 5b (chủ C7 «theo khuyến nghị cả bốn»): số lần Từ chối, khoá «đã chụp» của ba dòng
+// mức (X11, X12) và số lượt quét theo người GIỮ đơn đã xoá — ngoại lệ có chủ ý, hai thứ đầu so S2 == S1 (SO_GIU_NGUYEN); CHUA_NHAY rỗng.
 // Task 6 KHÔNG gieo (máy tự xếp «không đọc đơn» — đã đọc mã: câu SQL của nhánh có dòng cũng không chạm nguồn đơn): đề nghị chuyển khách (`de-nghi`, `de-nghi-cua-toi` — chỉ chuyến,
 // điểm, số khách) và bảng kê chi phí xe (`chi-phi` — chuyến, dòng chi phí). Tài xế đối tác không lái chuyến nào được gieo: suất của đơn đã xoá không mang mã đơn ở hàm dựng chung
 // (`suatChuyenDto`) nên DTO mọi tài xế đều thiếu mã — bài quét chỉ chứng thực qua ghế Tài xế công ty.
@@ -97,6 +99,9 @@ const QUAN_TRI = G.ADMIN;
 /** Thành viên của tổ chức (không phải ghế): lập nháp tư cách thành viên cho X5. */
 const THANH_VIEN = idCua(20);
 const TO_CHUC = "0d238400-0000-4000-8000-0000000000a1";
+/** Hai tổ chức riêng của X11, X12 (Task 5b): cùng một loại đối tác mới; ba dòng mức của riêng chúng — không đơn nào khác chụp. Tổ chức «gắn riêng» là bên đặt của X12. */
+const TO_CHUC_MUC = "0d238400-0000-4000-8000-0000000000a2";
+const TO_CHUC_GAN_RIENG = "0d238400-0000-4000-8000-0000000000a3";
 const LOC = "a941dd7d-faab-4098-9ab9-1df7fa6dd551"; // Bến tàu du lịch Nha Trang (migration 0010)
 const AT = "2026-10-01T00:00:00.000Z";
 /** Mã giả (không có thật) cho tham số chưa gieo được đối tượng. */
@@ -126,6 +131,7 @@ const TRA_SAU = "chủ chọn C2 (1/12): nợ / hạn mức Trả sau VẪN tín
 const CHUYEN = "ADR-0164 Đ3, ADR-0238 Đ1: chuyến đã kết thúc giữ số khách và chi phí, «Đơn đã xoá» thay tên và mã đơn của hành khách (không mã đơn với mọi ghế); chuyến của đơn sinh SAU lượt trước khi gieo nên số khác là đúng";
 // Task 6: kho vé là sổ của VÉ, không của đơn. Đơn chỉ xoá được khi mọi vé đã trả (ADR-0164 Đ2) — vé đã giao khách thành vé huỷ, vé chưa giao về kho — nên số của kho vé đổi ở BƯỚC TRẢ
 // VÉ trước lệnh Xoá, không đổi vì lệnh Xoá; bài quét không tách được hai bước ⇒ chỉ giữ phép dấu vết (không mã / id đơn ở ghế nào).
+const C7_GIU = "chủ C7 (1/12, «theo khuyến nghị cả bốn»; Task 5b)";
 const SO_VE = "ADR-0164 Đ2 («chuyến xe, vé … riêng lẻ không thuộc quyết định này»): số và trạng thái của kho vé đếm VÉ, không đếm đơn; vé của đơn đã xoá đã trả TRƯỚC lệnh Xoá (vé đã giao thành vé huỷ) nên số đổi ở bước trả vé; không mã đơn, không id đơn với mọi ghế";
 export const NGOAI_LE_CO_CHU_Y = {
   "GET /api/ledger": { lyDo: `Sổ công nợ — ${SO}`, dauVetDuocPhep: ["maDon", "id"], soDuocDoi: true },
@@ -159,6 +165,15 @@ export const NGOAI_LE_CO_CHU_Y = {
   "GET /api/ve/lo": { lyDo: `danh sách lô vé — ${SO_VE} (lô sinh sau lượt trước khi gieo; lô từng giữ vé cho đơn mang cờ «đã cấp»)`, dauVetDuocPhep: [], soDuocDoi: true },
   "GET /api/ve/tim": { lyDo: `tìm vé theo số sê-ri — ${SO_VE} (vé đã trả không còn mang mã đơn)`, dauVetDuocPhep: [], soDuocDoi: true },
   "GET /api/ve/doi-chieu": { lyDo: `đối chiếu vé theo ngày đi — năm ô «sổ vé» theo ${SO_VE}; danh sách số khách theo đơn PHẢI rời (DANH_SACH_ROI_DI)`, dauVetDuocPhep: [], soDuocDoi: true },
+  // Task 5b — chủ C7(a), C7(b) (1/12, «theo khuyến nghị cả bốn»): số là việc đã xảy ra / khoá của bản chụp — GIỮ đơn đã xoá (không mã, không id ở ghế nào).
+  "GET /api/dispatch/han-muc-tu-choi": { lyDo: `${C7_GIU} — lần Từ chối đã xảy ra thật: bảng số lần (và cổng chặn Từ chối dùng cùng số) vẫn đếm đơn đã xoá`, dauVetDuocPhep: [], soDuocDoi: true },
+  "GET /api/pricing/hoa-hong/:id/sua": { lyDo: `${C7_GIU} — mức đã chụp vào đơn đã xoá vẫn khoá sửa (đơn khôi phục được, bản chụp phải giữ đúng)`, dauVetDuocPhep: [], soDuocDoi: true },
+  "GET /api/pricing/muc-ta/gan/:id/sua": { lyDo: `${C7_GIU} — gắn loại đã có đơn chụp (kể cả đơn đã xoá) vẫn khoá sửa`, dauVetDuocPhep: [], soDuocDoi: true },
+  "GET /api/pricing/muc-rieng/:id/sua": { lyDo: `${C7_GIU} — gắn đối tác đã có đơn chụp (kể cả đơn đã xoá) vẫn khoá sửa`, dauVetDuocPhep: [], soDuocDoi: true },
+  "GET /api/ve/nguoi-quet": {
+    lyDo: `${C7_GIU} — lượt quét là việc người quét đã làm: số theo người giữ lượt của đơn đã xoá. Không vào SO_GIU_NGUYEN: lượt «đã dùng» của X10 phải BỎ trước lệnh Xoá (vé đã dùng chặn trả vé) nên số đổi ở bước đó; bài riêng src/thung-rac-ve.test.ts so ngay trước / sau lệnh Xoá`,
+    dauVetDuocPhep: [], soDuocDoi: true,
+  },
   "GET /api/anh-ban-giao/cho-xoa": {
     lyDo: "hàng chờ dọn kho ảnh bàn giao (chỉ Toàn quyền, ô order.photo.purge): ảnh của đơn đã xoá VẪN phải dọn (ADR-0164 Đ4 miễn tác vụ dọn ảnh) — giữ dòng kèm «Đơn đã xoá»; mã đơn (id) cho Toàn quyền mở thẳng đơn",
     dauVetDuocPhep: ["id"], soDuocDoi: true,
@@ -176,6 +191,8 @@ export const SO_GIU_NGUYEN = [
   "GET /api/tra-sau/han-muc", "GET /api/tra-sau/han-muc/:partyId", "GET /api/tra-sau/con-duoc-dung", "GET /api/ledger",
   // Task 6 (ADR-0164 Đ3 «chuyến đã kết thúc giữ số khách và chi phí»): bàn xe, danh sách chuyến của tài xế — không tên, không mã đơn — y nguyên khi xoá đơn có khách trên chuyến.
   "GET /api/van-chuyen/ban-xe", "GET /api/van-chuyen/cuoc-cua-toi",
+  // Task 5b (chủ C7(a), C7(b)): số lần Từ chối và khoá «đã chụp» của ba dòng mức — y nguyên khi xoá đơn.
+  "GET /api/dispatch/han-muc-tu-choi", "GET /api/pricing/hoa-hong/:id/sua", "GET /api/pricing/muc-ta/gan/:id/sua", "GET /api/pricing/muc-rieng/:id/sua",
 ];
 
 /**
@@ -223,6 +240,8 @@ export const PHAI_NHAY = [
   "GET /api/ve/don/:orderId", "GET /api/ve/anh/:allocationId", "GET /ve/:token", "GET /api/ve-khach/:token/anh/:slot", "GET /api/ve/kho", "GET /api/ve/lo", "GET /api/ve/lo/:id/ve-trong-lo",
   "GET /api/ve/tim", "GET /api/ve/doi-chieu", "GET /api/ve/nguoi-quet", "GET /api/ve/luot-quet",
   "GET /api/anh-ban-giao/don/:orderId", "GET /api/anh-ban-giao/don/:orderId/tom-tat", "GET /api/anh-ban-giao/anh/:anhId", "GET /api/anh-ban-giao/cho-xoa",
+  // Task 5b (chủ C7): lần Từ chối của ghế Hướng dẫn viên trên X3; ba dòng mức X11, X12 chụp.
+  "GET /api/dispatch/han-muc-tu-choi", "GET /api/pricing/hoa-hong/:id/sua", "GET /api/pricing/muc-ta/gan/:id/sua", "GET /api/pricing/muc-rieng/:id/sua",
 ];
 
 /**
@@ -230,10 +249,7 @@ export const PHAI_NHAY = [
  * ở S1 ⇒ đỏ «đã nhạy — chuyển sang PHAI_NHAY» (để không ai bỏ gieo mà bài vẫn xanh). Mỗi dòng: cần gieo gì (và ghế nào thấy). Task 5 / Task 6 gieo rồi chuyển dòng sang PHAI_NHAY.
  */
 export const CHUA_NHAY = {
-  "GET /api/dispatch/han-muc-tu-choi": "lần từ chối / trả đơn (dsp_release_event) của đơn — số đếm theo người ở trang hạn mức từ chối — Quản trị, Toàn quyền. CHỜ CHỦ (Task 5): cùng số này là cổng chặn Từ chối (demTuChoiCua) — lọc thì nới luật, chỉ lọc màn thì màn và cổng nói hai số; chưa gieo tới khi chủ chọn giữ (như sổ) hay bỏ",
-  "GET /api/pricing/hoa-hong/:id/sua": "mức hoa hồng thật (:id thật) đã được đơn chụp — «đã chụp chưa» đọc bản chụp của đơn (hàm tiêm hoiDaChup) — văn phòng. CHỜ CHỦ (Task 5): «đã chụp» là khoá sửa mức (đơn khôi phục vẫn trỏ mức đó) — bỏ đơn đã xoá thì mở khoá; chưa gieo tới khi chủ chọn",
-  "GET /api/pricing/muc-ta/gan/:id/sua": "dòng gán mức theo tổ chức thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng. CHỜ CHỦ (Task 5): như GET /api/pricing/hoa-hong/:id/sua",
-  "GET /api/pricing/muc-rieng/:id/sua": "mức riêng thật (:id thật) đã được đơn chụp — hoiDaChup — văn phòng. CHỜ CHỦ (Task 5): như GET /api/pricing/hoa-hong/:id/sua",
+  // Task 5b (1/12): chủ trả lời C7 — bốn route chờ chủ đã gieo tới và chuyển sang PHAI_NHAY (số giữ nguyên). Danh sách RỖNG; bài «CHUA_NHAY rỗng» giữ nó rỗng.
 };
 
 /** Trang của Toàn quyền ĐƯỢC thấy đơn đã xoá (ADR-0238 Đ1, Đ6): miễn phép (a)(b) cho ghế Toàn quyền; ghế khác vẫn quét. Kèm bài riêng. */
@@ -349,11 +365,11 @@ export const THAM_SO = {
   "GET /api/parties/:id/tai-khoan-nhan-tien": () => ({ duong: `/api/parties/${TO_CHUC}/tai-khoan-nhan-tien` }),
   "GET /api/to-chuc/:id": () => ({ duong: `/api/to-chuc/${TO_CHUC}` }),
   "GET /api/parties/:id/to-chuc": () => ({ duong: `/api/parties/pty-${DOI_TAC}/to-chuc` }),
-  "GET /api/pricing/hoa-hong/:id/sua": () => ({ duong: `/api/pricing/hoa-hong/${GIA}/sua` }), // giả
-  "GET /api/pricing/muc-ta/gan/:id/sua": () => ({ duong: `/api/pricing/muc-ta/gan/${GIA}/sua` }), // giả
+  "GET /api/pricing/hoa-hong/:id/sua": (f) => ({ duong: `/api/pricing/hoa-hong/${f.mucHoaHong ?? GIA}/sua` }), // mức theo loại thật, X11 chụp (Task 5b)
+  "GET /api/pricing/muc-ta/gan/:id/sua": (f) => ({ duong: `/api/pricing/muc-ta/gan/${f.ganLoai ?? GIA}/sua` }), // gắn loại thật, X11 chụp (Task 5b)
   "GET /api/pricing/cap-cua-to-chuc/:id": () => ({ duong: `/api/pricing/cap-cua-to-chuc/${TO_CHUC}` }),
   "GET /api/pricing/ho-so/:id/hoa-hong": () => ({ duong: `/api/pricing/ho-so/${TO_CHUC}/hoa-hong` }),
-  "GET /api/pricing/muc-rieng/:id/sua": () => ({ duong: `/api/pricing/muc-rieng/${GIA}/sua` }), // giả
+  "GET /api/pricing/muc-rieng/:id/sua": (f) => ({ duong: `/api/pricing/muc-rieng/${f.ganRieng ?? GIA}/sua` }), // gắn đối tác thật, X12 chụp (Task 5b)
   "GET /api/orders/:id/receipt": (_f, x) => don(x, "/receipt"),
   "GET /api/orders/:id/qr-thanh-toan": (_f, x) => don(x, "/qr-thanh-toan"),
   "GET /api/orders/:id/cong-no-dai-ly": (_f, x) => don(x, "/cong-no-dai-ly"),
@@ -627,6 +643,9 @@ export async function dungTheGioi() {
   // Task 6: hai dịch vụ có vé Tour Đảo (ZV1 «Có vé» — đơn X10 giữ vé; ZV2 chỉ nguồn vé — đối chiếu) có từ trước S0.
   w.sqlite.exec(`INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZV1', 'Tour có vé', 'perPax', 500000, 1, '2026-01-01', '2026-01-01'),
      ('ZV2', 'Tour vé đảo', 'perPax', 500000, 1, '2026-01-01', '2026-01-01')`);
+  // Task 5b: ZM1 (X11 chụp dòng của chính sách gắn loại), ZM2 (X12 chụp dòng của chính sách gắn đối tác) có từ trước S0.
+  w.sqlite.exec(`INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZM1', 'Tour mức một', 'perPax', 300000, 1, '2026-01-01', '2026-01-01'),
+     ('ZM2', 'Tour mức hai', 'perPax', 300000, 1, '2026-01-01', '2026-01-01')`);
   w.sqlite.exec(`INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('quet-co-ve-zv1', 'SERVICE', 'ZV1', 1, '${AT}', '${AT}', '${AT}')`);
   w.sqlite.exec(`INSERT INTO ctl_service_ticket_source (id, code, source, valid_from_at, created_at, updated_at) VALUES ('quet-nguon-zv1', 'ZV1', 'TOUR_DAO', '${AT}', '${AT}', '${AT}'),
      ('quet-nguon-zv2', 'ZV2', 'TOUR_DAO', '${AT}', '${AT}', '${AT}')`);
@@ -645,12 +664,13 @@ export async function dungTheGioi() {
   const y = await donDayDu(w, "Ykw");
   // Task 6: chuyến «Kết thúc gián đoạn» KHÔNG khách, có từ trước S0 (màn cứu hộ trả 200, rỗng) — gieo thêm suất đã đóng của X7 sau S0.
   const gianDoan = chuyenDaChay(w, null, null, "CX-QUET-GD", "15:00", true);
+  const muc = await nenMuc(w); // Task 5b: ba dòng mức có từ trước S0, chưa đơn nào chụp
   // Y lập 3 ngày trước (ô «gần nhất» của «Người lập» phải đổi khi có đơn mới hôm nay — ADR-0067).
   const truoc = new Date(Date.now() - 3 * 86400e3).toISOString();
   w.sqlite.prepare("UPDATE orders SET created_at = ? WHERE id = ?").run(truoc, y.id);
   const cookie = Object.fromEntries(await Promise.all(TAT_CA_GHE.map(async (g) => [g, `td_session=${await w.token(DINH_NGHIA[g].id)}`])));
   await w.token(THANH_VIEN); // phiên của mọi tài khoản dùng lúc gieo có TRƯỚC lượt S0 (màn «Phiên đăng nhập» không đổi vì việc gieo)
-  return { w, cookie, f: { y, phieu: p.json?.id ?? p.json?.ticket?.id, xe: y.xe, tin, gianDoan, chuyenGianDoan: gianDoan.id } };
+  return { w, cookie, f: { y, phieu: p.json?.id ?? p.json?.ticket?.id, xe: y.xe, tin, gianDoan, chuyenGianDoan: gianDoan.id, ...muc } };
 }
 
 // ---- Gieo dữ liệu SỔ của đơn sẽ xoá (Task 5: hàng chờ của sổ, ảnh biên lai, khoản nộp, cọc, phân định, khoá tháng — ADR-0165 Đ2–Đ3) -----------------------------------
@@ -802,6 +822,49 @@ async function gieoAnhBanGiao(w, x) {
   return { anh };
 }
 
+// ---- Gieo Task 5b (chủ C7 «theo khuyến nghị cả bốn»): ba dòng mức đã chụp (X11, X12), một lần Từ chối (X3) -----------------------------------------------------
+/**
+ * Hai tổ chức riêng mang CÙNG một loại đối tác mới + BA dòng mức của riêng chúng, có TRƯỚC S0 (xem trước «Sửa» của cả ba là «huỷ–thay» — chưa đơn nào chụp): mức theo loại chỉ cho ZB1
+ * (bậc 4); gắn loại ↔ chính sách A (dòng mọi dịch vụ — bậc 9); gắn đối tác (chỉ tổ chức thứ hai) ↔ chính sách B (dòng chỉ ZM2 — bậc 10). Có gắn riêng thì mức của loại bị bỏ hẳn
+ * (`chonMuc`, src/modules/pricing/rules.ts) ⇒ gắn loại và gắn đối tác cần hai đơn khác bên đặt: X11 (ZB1 + ZM1), X12 (ZM2).
+ */
+async function nenMuc(w) {
+  const loai = chac(await goi(w, "POST", "/api/pricing/loai-doi-tac", KE_TOAN, { ten: "Đại lý quét mức" }), [201], "thêm loại đối tác").json.loai.code;
+  for (const [id, ten] of [[TO_CHUC_MUC, "Đại lý Mức Quét"], [TO_CHUC_GAN_RIENG, "Đại lý Gắn Riêng Quét"]]) {
+    w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', ?, 1, ?, ?)").run(id, ten, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_organization (party_id, created_at, updated_at) VALUES (?, ?, ?)").run(id, AT, AT);
+    chac(await goi(w, "POST", `/api/parties/${id}/roles`, QUAN_TRI, { roleTypeCode: loai }), [201], `gắn loại cho ${ten}`);
+  }
+  const mucHoaHong = chac(await goi(w, "POST", "/api/pricing/hoa-hong", KE_TOAN, { doiTuong: { loai: "VAI", code: loai }, phamVi: "SERVICE", catalogCode: "ZB1", kieu: "RATE", tyLeBp: 1000, tuNgay: "2026-01-01" }), [201], "mức theo loại").json.dong.id;
+  const chinhSach = async (ten, dong) => {
+    const code = chac(await goi(w, "POST", "/api/pricing/muc-ta", KE_TOAN, { ten }), [201], `chính sách ${ten}`).json.muc.code;
+    chac(await goi(w, "POST", `/api/pricing/muc-ta/${code}/dong`, KE_TOAN, { kieu: "RATE", tuNgay: "2026-01-01", ...dong }), [201], `dòng của ${ten}`);
+    return code;
+  };
+  const taA = await chinhSach("Chính sách quét A", { phamVi: "ALL", tyLeBp: 800 });
+  const taB = await chinhSach("Chính sách quét B", { phamVi: "SERVICE", catalogCode: "ZM2", tyLeBp: 600 });
+  const ganLoai = chac(await goi(w, "POST", "/api/pricing/muc-ta/gan", KE_TOAN, { loai, muc: taA, tuNgay: "2026-01-01" }), [201], "gắn loại").json.gan.id;
+  chac(await goi(w, "POST", `/api/pricing/ho-so/${TO_CHUC_GAN_RIENG}/muc-rieng`, KE_TOAN, { muc: taB, tuNgay: "2026-01-01" }), [201], "gắn đối tác");
+  const ganRieng = w.q("SELECT id FROM prc_party_tier WHERE party_id = ? AND voided_at IS NULL", TO_CHUC_GAN_RIENG)[0].id;
+  return { mucHoaHong, ganLoai, ganRieng };
+}
+/** Đơn đã xác nhận của ghế «SALES chủ đơn», bên đặt `benDat`, các dịch vụ `ma` — lúc xác nhận mỗi dịch vụ chụp một dòng mức (bài gieo kiểm đủ, không thiếu mức). */
+async function donCoMuc(w, dau, benDat, ma) {
+  const dv = (m) => ({ kind: "catalog", pickupChoice: "KHONG_DON", catalogCode: m, pax: { adult: 2, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 300000 }, departDate: NGAY, legs: [] });
+  const r = chac(await goi(w, "POST", "/api/orders", CHU, { customerName: `Khách Có Mức ${dau}`, customerPhone: "0912345676", bookerPartyId: benDat, services: ma.map(dv) }), [201], `lập đơn có mức ${dau}`);
+  const id = r.json.order.id;
+  chac(await goi(w, "POST", `/api/orders/${id}/status`, CHU, { status: "confirmed" }), [200], `xác nhận đơn có mức ${dau}`);
+  const chup = w.q("SELECT s.catalog_code AS ma, t.commission_status AS s, t.missing_reason AS ly, t.commission_rule_id AS r FROM ord_service_terms t JOIN order_service s ON s.id = t.order_service_id WHERE t.order_id = ?", id);
+  assert.ok(chup.length === ma.length && chup.every((c) => c.s === "SET"), `gieo: ${dau} chụp đủ dòng mức — ${JSON.stringify(chup)}`);
+  return { id, code: r.json.order.orderCode, chup };
+}
+/** Một lần Từ chối của ghế Hướng dẫn viên trên X3 (tuần này) — chèn thẳng: Từ chối qua route cần ghế đó đang phụ trách X3, mà nhận rồi từ chối đổi cả hàng chờ nhận của X3. */
+function tuChoiX3(w, x3) {
+  const at = new Date().toISOString();
+  w.sqlite.prepare(`INSERT INTO dsp_release_event (id, seq, party_id, order_id, kind_code, reason_code, occurred_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, (SELECT coalesce(max(seq), 0) + 1 FROM dsp_release_event), ?, ?, 'REFUSE', 'BAN_LICH', ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), `pty-${HDV}`, x3.id, at, at, HDV, at, HDV);
+}
+
 /** Gieo các đơn SẼ XOÁ (còn sống). */
 export async function gieoDonSeXoa(w, f) {
   const x1 = await donDayDu(w, "Zq7");
@@ -822,11 +885,15 @@ export async function gieoDonSeXoa(w, f) {
   const x9 = await donCoPhanDinh(w, "Zq7 Chín");
   const loVe = await loVeQuet(w);
   const x10 = await donCoVe(w, "Zq7 Mười");
-  return { ...f, x1, chuyenX: x1.chuyen, loVe, veToken: x10.veToken, xoa: [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10] };
+  const x11 = await donCoMuc(w, "Zq7 Mười Một", TO_CHUC_MUC, ["ZB1", "ZM1"]); // mức theo loại (ZB1) + gắn loại (ZM1)
+  assert.ok(x11.chup.some((c) => c.r === f.mucHoaHong), "gieo: X11 chụp đúng dòng mức theo loại");
+  const x12 = await donCoMuc(w, "Zq7 Mười Hai", TO_CHUC_GAN_RIENG, ["ZM2"]); // gắn đối tác
+  tuChoiX3(w, x3);
+  return { ...f, x1, chuyenX: x1.chuyen, loVe, veToken: x10.veToken, xoa: [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12] };
 }
-/** Xoá: X1 (có tiền), X3, X6, X7, X8 (đã huỷ, còn giữ cọc), X9 (đã giao, có phân định) qua route thật của Toàn quyền; ba nháp chèn thẳng dòng Thùng rác. */
+/** Xoá: X1 (có tiền), X3, X6, X7, X8 (đã huỷ, còn giữ cọc), X9 (đã giao, có phân định), X10 (đã trả vé), X11, X12 (có mức đã chụp) qua route thật của Toàn quyền; ba nháp chèn thẳng dòng Thùng rác. */
 export async function xoaDon(w, f) {
-  const [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10] = f.xoa;
+  const [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12] = f.xoa;
   // X10 (Task 6): trả vé trước khi xoá (ADR-0164 Đ2 «không còn vé đã cấp chưa đóng») qua route thật của Kho vé, đơn GIỮ trạng thái đã xác nhận (huỷ đơn thì các route của đơn trả
   // mã của đơn huỷ chứ không phải của đơn đã xoá): bỏ lượt quét «đã dùng» (vé đã dùng chặn mọi đường trả vé), rồi huỷ từng vé (vé đã gửi khách — gõ bốn chữ cuối số sê-ri; kho hết
   // vé nên máy không cấp vé thay). Các số của kho vé đổi ở BƯỚC NÀY chứ không ở lệnh Xoá — bài quét không tách được hai bước, nên các route kho vé là ngoại lệ «sổ vé» (SO_VE).
@@ -835,7 +902,7 @@ export async function xoaDon(w, f) {
     chac(await goi(w, "POST", "/api/ve/huy-ve", KE_TOAN, { soSeri: seri, lyDo: "Khách đổi ý không đi nữa", xacNhanBonCuoi: seri.slice(-4) }), [200], `huỷ vé ${seri}`);
   }
   assert.equal(w.q("SELECT count(*) AS n FROM vdt_allocation WHERE order_id = ? AND released_at IS NULL", x10.id)[0].n, 0, "gieo: vé của đơn có vé đã trả");
-  for (const x of [x1, x3, x6, x7, x8, x9, x10]) chac(await goi(w, "POST", `/api/orders/${x.id}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }), [200], `xoá ${x.code}`);
+  for (const x of [x1, x3, x6, x7, x8, x9, x10, x11, x12]) chac(await goi(w, "POST", `/api/orders/${x.id}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }), [200], `xoá ${x.code}`);
   for (const x of [x2, x4, x5]) xoaThang(w, x.id);
 }
 
@@ -1170,6 +1237,10 @@ function kiemTinh() {
   // Kế hoạch Task 6 Bước 2: hết Task 6 không còn route đọc nào ĐANG LỘ đơn đã xoá. Thêm route mới mà lộ ⇒ bài «không lộ ở route đọc nào» đỏ; không được thêm tên vào đây để qua.
   test("CHUA_LOC_DON rỗng", () => {
     assert.deepEqual(CHUA_LOC_DON, []);
+  });
+  // Task 5b (chủ trả lời C7, 1/12): không còn route đọc đơn nào mà bài quét chưa làm cho thấy đơn sẽ xoá. Route mới đọc đơn mà gieo chưa tới ⇒ phải gieo, không ghi tên vào đây.
+  test("CHUA_NHAY rỗng", () => {
+    assert.deepEqual(CHUA_NHAY, {});
   });
   const bangNguon = [...NGUON_DON].filter((x) => !x.startsWith("v_")).length;
   test(`[tĩnh] nguồn dữ liệu đơn tính từ lược đồ: ${bangNguon} bảng + ${NGUON_DON.size - bangNguon} view; bảng cấu hình ord_* (${BANG_CAU_HINH_DON.size}): ${[...BANG_CAU_HINH_DON].sort().join(", ")} — bộ xếp «đọc đơn» nhận đủ ba loại`, () => {

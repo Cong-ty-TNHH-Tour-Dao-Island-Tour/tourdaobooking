@@ -131,7 +131,7 @@ export const BAI_VIEC: readonly BaiViec[] = [
 ### Điều dễ sai
 - Chênh lệch dương không có nghĩa là khách vắng: có thể khách chưa quét hoặc quét chưa kịp. Hỏi người phụ trách trước khi kết luận.
 - Đơn đã huỷ không có trong bảng; vé đã mở rồi mà đơn bị huỷ, hoặc đơn bị dời sang ngày vé không còn hợp, nằm ở «Đã huỷ» của sổ vé.
-- Đơn đã xoá không có trong bảng nào ở màn này, kể cả lượt quét vé của đơn đó ở **Người quét trong ngày**. Vé của đơn đã xoá vẫn được tính trong **Sổ vé Tour Đảo**: vé đã gửi khách nằm ở «Đã huỷ».
+- Đơn đã xoá không còn ở bảng **Khách theo đơn và vé đã dùng** và **Lượt đã dùng có thể bỏ**. Lượt quét vé của đơn đó vẫn được đếm ở **Người quét trong ngày** (cột «Chỉ xem», «Từ chối», «Đã bỏ»), vì đó là việc người quét đã làm; bảng này không có mã đơn. Vé của đơn đã xoá vẫn được tính trong **Sổ vé Tour Đảo**: vé đã gửi khách nằm ở «Đã huỷ».
 - Sổ vé tính cả kho, không đổi theo ngày chọn.`,
   },
   {

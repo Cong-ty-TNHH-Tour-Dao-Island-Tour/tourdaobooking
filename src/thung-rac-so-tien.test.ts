@@ -267,7 +267,7 @@ const LENH_SO: { ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>;
     truoc: async (w) => { const k = await daGiaoVaQuyet(w, "T4"); return { id: k.d.id, x: { ruling: k.ruling, cu: khoanThu(w, k.d.id), con: k.d.tong - 100_000 } }; },
     lam: (w, _id, x) => w.call("POST", `/api/ledger/phan-dinh/${x.ruling}/ghi`, { as: ACC, body: { thay: { cu: [x.cu], moi: [{ soTien: x.con, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "Khách thật sự chỉ trả ngần này" } } }),
     mong: 410,
-    ghiChu: "chờ chủ C8-2 — nếu chủ cho phép thì đổi thành 201 và sửa trigger 0196 (thay_receipt_moi): lô Thay chèn khoản thu MỚI của khách, trigger chặn",
+    ghiChu: "chủ CHO PHÉP C8-2 (1/12) nhưng CHƯA thi hành — lúc chèn, khoản thu thay thế chỉ khác khoản thu mới ở replacement_id do người gọi tự đặt; chờ quyết dấu phân biệt (Task 5b)",
   },
   {
     ten: "phân định: đổi bên chịu, ghi lại",
@@ -374,7 +374,7 @@ const LENH_SO: { ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>;
     },
     lam: (w, id, rc) => w.call("POST", "/api/ledger/receipt-replacements", { as: ACC, body: { orderId: id, cu: [rc], moi: [{ soTien: 250_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "khách đưa thiếu, sửa lại cho đúng" } }),
     mong: 410,
-    ghiChu: "chờ chủ C8-2 — nếu chủ cho phép thì đổi thành 201 và sửa trigger 0196 (thay_receipt_moi): khoản thu thay thế là khoản thu MỚI của khách, trigger chặn",
+    ghiChu: "chủ CHO PHÉP C8-2 (1/12) nhưng CHƯA thi hành — lúc chèn, khoản thu thay thế chỉ khác khoản thu mới ở replacement_id do người gọi tự đặt; chờ quyết dấu phân biệt (Task 5b)",
   },
 ];
 
@@ -399,6 +399,35 @@ for (const l of LENH_SO) {
     assert.equal(w.q("SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", t.id)[0].n, 1, "đơn vẫn ở Thùng rác");
   });
 }
+
+// Chủ C8-1 = (a), kéo theo C7(c) = (a) (2026-12-01, «theo khuyến nghị cả bốn»): ảnh chứng từ của đơn đã xoá chỉ Toàn quyền mở. Lệnh trên màn Sổ công nợ Kế toán vẫn làm
+// được trên đơn đã xoá — đã ghim ở bảng LENH_SO phía trên (mọi lệnh do Kế toán gọi qua route của sổ), không lặp lại ở đây.
+test("C8-1 = (a), C7(c) = (a): ảnh chứng từ của đơn đã xoá — Kế toán 410 «Dữ liệu này đã bị xoá» (ảnh khoản thu, ảnh khoản nộp), Toàn quyền 200 mở được ảnh; trước khi xoá Kế toán 200", async () => {
+  const w = setup();
+  const k = await donCoKhoanNop(w);
+  const d = await donXacNhan(w);
+  await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 100_000, hinhThuc: "CASH", nguoiThu: "cong_ty" } }), 201, "công ty thu");
+  const rc = khoanThu(w, d.id);
+  // Ảnh chèn thẳng (người tải = người ghi khoản — trigger 0158; khuôn gieoAnhBienLai của bài quét): route tải chỉ nhận ảnh của khoản do tài khoản Đối tác ghi (ADR-0196 Đ1).
+  const khoa = `bln/${"d".repeat(32)}`;
+  const at = new Date().toISOString();
+  w.sqlite.prepare(`INSERT INTO bil_receipt_proof (id, receipt_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 'png', ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), rc, khoa, PNG.length, "f".repeat(64), at, at, ACC, at, ACC);
+  await w.env.BIEN_LAI.put(khoa, PNG, { httpMetadata: { contentType: "image/png" } });
+  const anh = [
+    { ten: "ảnh khoản thu", id: d.id, duong: `/api/orders/${d.id}/payments/${rc}/bien-lai` },
+    { ten: "ảnh khoản nộp", id: k.id, duong: `/api/orders/${k.id}/khoan-nop/${k.nop}/bien-lai` },
+  ];
+  for (const a of anh) assert.equal((await w.call("GET", a.duong, { as: ACC })).status, 200, `${a.ten}: Kế toán mở được khi đơn còn sống (chống bài rỗng)`);
+  for (const a of anh) await ok(xoa(w, a.id), 200, `xoá đơn có ${a.ten}`);
+  for (const a of anh) {
+    const kt = await w.call("GET", a.duong, { as: ACC });
+    assert.deepEqual([kt.status, kt.json], [410, { error: { code: "da_xoa", message: CAU_DA_XOA } }], `${a.ten}: Kế toán — ${kt.text.slice(0, 200)}`);
+    const tq = await w.call("GET", a.duong, { as: SUP });
+    assert.equal(tq.status, 200, `${a.ten}: Toàn quyền mở được ảnh của đơn đã xoá — ${tq.text.slice(0, 200)}`);
+    assert.match(tq.headers.get("content-type") ?? "", /^image\//, `${a.ten}: thân là ảnh`);
+  }
+});
 
 test("tiêu chí 4: khoản thu MỚI của khách trên đơn đã xoá bị chặn ở CSDL (quan sát chặn thật) và route trả 410 «Dữ liệu này đã bị xoá»; chuyển cọc VÀO đơn đã xoá bị chặn", async () => {
   const w = setup();
