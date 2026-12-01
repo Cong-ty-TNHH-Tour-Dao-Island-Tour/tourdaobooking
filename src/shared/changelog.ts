@@ -17,6 +17,16 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Đợt G4 gỡ lớp kiểu cũ (ADR-0222 Đ4, kế hoạch khung gốc mục 4; chủ duyệt ảnh 1/12 «Duyệt cả bốn» qua phiên điều phối, ba điều theo khuyến nghị + luật nút đỏ chung):
+    // Tôi, Hỗ trợ, Đăng nhập, Trang chủ và ba khối Hàng chờ xác minh / Phiếu xoá / Người quản lý tổ chức dùng bộ thành phần chung. Nhánh claude/go-lop-cu-g4-3e7782.
+    // Không migration, không đổi quyền, không đổi luồng đăng nhập. Số 3.60 = sau 3.59 đang chạy thật; đợt G khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.60",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Trang Tôi, Hỗ trợ, bước nhập mã hai lớp: nút và nhãn trạng thái theo kiểu chung của Nền tảng; nút chốt việc không hoàn tác có nền đỏ." },
+    ],
+  },
+  {
     // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
     // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.59 = sau 3.58 (rà soát Cài đặt lập đơn) đã ở bản chính.
     version: "3.59",

@@ -1483,7 +1483,7 @@ Chữ ĐANG HIỆN là tên hiện hành; máy vẫn canh chữ đó. Khi chủ 
 
 | Tên | Màn hình | Thật sự làm gì | Hỏi lại | Hoàn tác | Đường lệnh, nhật ký | Nơi đặt nút | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| **Gỡ ứng dụng xác thực · Gỡ email** | Tôi › Bảo mật đăng nhập › Gỡ ứng dụng xác thực / Gỡ email nhận mã | Cần nhập mã hiện có (6 số hoặc mã dự phòng) rồi gỡ một cách xác thực. Tài khoản nội bộ không gỡ được cách cuối cùng (máy chủ 409). Tài khoản bên ngoài gỡ cách cuối thì mất luôn mã dự phòng và máy được tin. | có hộp nhập mã | một phần: bật lại được; mã dự phòng cũ không lấy lại | `/api/account/mfa/remove`<br>nhật ký `mfa_removed` | `web/account.ts`: ⟪{ nhanO: nhanMaHienCo, duPhong: true, nhanNut, nutCls: "btn btn-danger", ghiChu: kin⟫ | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
+| **Gỡ ứng dụng xác thực · Gỡ email** | Tôi › Bảo mật đăng nhập › Gỡ ứng dụng xác thực / Gỡ email nhận mã | Cần nhập mã hiện có (6 số hoặc mã dự phòng) rồi gỡ một cách xác thực. Tài khoản nội bộ không gỡ được cách cuối cùng (máy chủ 409). Tài khoản bên ngoài gỡ cách cuối thì mất luôn mã dự phòng và máy được tin. | có hộp nhập mã | một phần: bật lại được; mã dự phòng cũ không lấy lại | `/api/account/mfa/remove`<br>nhật ký `mfa_removed` | `web/account.ts`: ⟪{ nhanO: nhanMaHienCo, duPhong: true, nhanNut, nutCap: "nguy-hiem", ghiChu: kind ===⟫ | tên hiện tại, chủ chưa chọn riêng (rà soát 2026-11-04: tên đúng) |
 
 ### Mã dự phòng
 
@@ -2020,7 +2020,7 @@ Nút máy dò là ghi dữ liệu hay nút chính nhưng thực ra không phải
 | `web/phieu-xoa.ts` | ⟪p.tenHoSo⟫ / ⟪nhanHan(p)⟫ / Gửi lúc ‹…› / ⟪p.lyDoKhong⟫ | thẻ mở chi tiết phiếu xoá (chỉ mở, không ghi) |
 | `web/xac-minh-hang-cho.ts` | Đang chờ | nút chuyển thẻ Đang chờ ở Hàng chờ xác minh |
 | `web/xac-minh-hang-cho.ts` | Đã xử lý | nút chuyển thẻ Đã xử lý |
-| `web/xac-minh-hang-cho.ts` | ⟪nhanLoaiPhieu(p.loai)⟫ / ⟪p.tenHoSo⟫ / Chuyển Toàn quyền / Gửi lúc ‹…› / ⟪p.lyDoKhong⟫ | thẻ mở chi tiết phiếu xác minh (chỉ mở) |
+| `web/xac-minh-hang-cho.ts` | ⟪nhanLoaiPhieu(p.loai)⟫ / ⟪p.tenHoSo⟫ / [biểu tượng alertCircle] / Chuyển Toàn quyền / Gửi lúc ‹…› / ⟪p.lyDoKhong⟫ | thẻ mở chi tiết phiếu xác minh (chỉ mở) |
 | `public/parties.html` | Tìm | nút Tìm ở bộ lọc Danh bạ, chỉ đọc |
 | `public/giao-dien.html` | Về mặc định toàn bộ | nút «Về mặc định toàn bộ» của Giao diện chỉ đưa bản ĐANG CHỈNH trên máy này về mặc định, không ghi gì (ghi là nút «Áp dụng cho mọi người»); mang dáng nguy hiểm theo khuôn Thiết lập đợt D3 nên máy quét coi là nút ghi |
 | `web/giao-dien.ts` | Lưu | nút «Lưu» mẫu trong khung xem trước Giao diện, không có tác dụng (chỉ để xem màu) |
