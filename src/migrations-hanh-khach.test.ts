@@ -168,9 +168,10 @@ test("(h) view v_ord_order_flag và v_ord_leg_key: chỉ khoá + cờ, cột đ�
   db.prepare("UPDATE ord_transfer_leg SET closed_at = ?, close_reason_code = 'WRONG_ENTRY' WHERE id = 'l2'").run(AT);
   setStatus(db, "o1", "confirmed");
   setStatus(db, "o2", "cancelled");
+  // 0196 (ADR-0238, Thùng rác của đơn) thêm cờ is_trashed vào cuối — đổi hợp đồng view có chủ đích; ba cột cũ giữ nguyên tên, nghĩa, thứ tự.
   assert.deepEqual(rows(db, "SELECT * FROM v_ord_order_flag ORDER BY id"), [
-    { id: "o1", is_confirmed: 1, is_cancelled: 0 },
-    { id: "o2", is_confirmed: 0, is_cancelled: 1 },
+    { id: "o1", is_confirmed: 1, is_cancelled: 0, is_trashed: 0 },
+    { id: "o2", is_confirmed: 0, is_cancelled: 1, is_trashed: 0 },
   ]);
   assert.deepEqual(rows(db, "SELECT * FROM v_ord_leg_key ORDER BY id"), [
     { id: "l1", order_id: "o1", order_service_id: "svc-o1", is_open: 1 },

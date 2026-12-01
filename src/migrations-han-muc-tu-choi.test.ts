@@ -58,7 +58,10 @@ test("1. đúng một tệp *_han_muc_tu_choi.sql; ba bảng, năm chỉ mục, 
   assert.deepEqual(ten("index").filter((x) => !String(x).startsWith("sqlite_autoindex")), [
     "dsp_release_event_order_ix", "dsp_release_event_party_at_ix", "dsp_release_event_party_kind_ix", "dsp_release_event_party_order_ix", "dsp_release_event_seq_uq",
   ]);
-  assert.deepEqual(ten("trigger"), ["dsp_refuse_policy_no_delete", "dsp_refuse_policy_no_update", "dsp_release_event_no_delete", "dsp_release_event_no_update"]);
+  // + dsp_release_event_khong_ghi_don_da_xoa: 0196 (ADR-0238, Thùng rác của đơn) chặn sự kiện mới trỏ đơn đã xoá — bài riêng ở src/migrations-thung-rac-don.test.ts.
+  assert.deepEqual(ten("trigger"), [
+    "dsp_refuse_policy_no_delete", "dsp_refuse_policy_no_update", "dsp_release_event_khong_ghi_don_da_xoa", "dsp_release_event_no_delete", "dsp_release_event_no_update",
+  ]);
 });
 
 test("2. dsp_release_kind đúng năm mã theo thứ tự sort_order", () => {

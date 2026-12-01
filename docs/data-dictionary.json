@@ -353,6 +353,12 @@
       "note": "nháp của thành viên tổ chức «chờ người quản lý» (ADR-0213 Đ8.2, Đ8.4; migration 0176, Task 16): MO (đang chờ) → DA_GUI_LEN (người quản lý gửi lên Tour Đảo) | TRA_LAI (người quản lý trả lại, reason_code SAI_DICH_VU | SAI_NGAY | SAI_SO_KHACH | KHONG_DAT_NUA | KHAC) | DA_RUT (thành viên rút lại) | DON_HUY (Đơn đã huỷ — đơn bị huỷ khi dòng còn mở, đóng trong cùng lô huỷ; chủ duyệt 17/11/2026); một chiều, đúng một lần, không xoá (trigger); một dòng MO mỗi đơn (chỉ mục duy nhất có điều kiện). Không thuộc XOA_CUNG_NHAP: lưu nháp không xoá dòng này. member_staff_id, org_party_id, closed_by là tham chiếu logic (không khoá ngoại)"
     },
     {
+      "name": "ord_order_trash",
+      "module": "orders",
+      "kind": "table",
+      "note": "Thùng rác của đơn (ADR-0238 Đ1, ADR-0164 Đ4; migration 0196): đơn «đã xoá» ⇔ có MỘT dòng mở (restored_at NULL — chỉ mục duy nhất một phần ord_order_trash_open_uq). Không thêm cột vào orders, không dòng nghiệp vụ nào bị xoá hay sửa. Lý do xoá bắt buộc (reason, chữ tự do — không SĐT, máy chủ kiểm ở Task 3); khôi phục đặt ba cột restored_at / restored_by / restore_reason từ NULL đúng một lần (trigger ord_order_trash_restore_once), không xoá dòng (ord_order_trash_no_delete) — lịch sử xoá / khôi phục giữ mãi. deleted_by, restored_by là id tài khoản (tham chiếu logic, không khoá ngoại). Đọc xuyên module qua v_ord_order_trash và cột is_trashed của v_ord_order_flag; trigger <bảng>_khong_ghi_don_da_xoa chặn ghi vào đơn đã xoá (miễn và lý do: MIEN_CHAN_DON_DA_XOA ở src/migrations-thung-rac-don.test.ts)"
+    },
+    {
       "name": "ord_service_confirm_flag",
       "module": "orders",
       "kind": "table",
@@ -1750,9 +1756,11 @@
       "columns": [
         "id",
         "is_confirmed",
-        "is_cancelled"
+        "is_cancelled",
+        "is_trashed"
       ]
     },
+    { "name": "v_ord_order_trash", "module": "orders", "columns": ["order_id", "deleted_at"] },
     {
       "name": "v_ord_kenh_thu",
       "module": "orders",
@@ -2271,6 +2279,7 @@
     "ord_checkin_payment": { "id": "N1", "order_id": "N1", "enabled": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ord_cancel_reason": { "id": "N1", "order_id": "N1", "reason_code": "N1", "group_code": "N1", "note": "N2", "cancelled_date": "N1", "reclassifies_id": "N1", "legacy": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ord_manual_service_policy": { "id": "N1", "enabled": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
+    "ord_order_trash": { "id": "N1", "order_id": "N1", "deleted_at": "N1", "deleted_by": "N1", "reason": "N2", "restored_at": "N1", "restored_by": "N1", "restore_reason": "N2", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ord_member_submit": { "id": "N1", "order_id": "N1", "member_staff_id": "N1", "org_party_id": "N1", "status": "N1", "reason_code": "N1", "opened_at": "N1", "closed_at": "N1", "closed_by": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "ord_confirm_request": { "id": "N1", "order_id": "N1", "submitted_at": "N1", "submitted_by": "N1", "deadline_at": "N1", "decided_at": "N1", "decided_by": "N1", "outcome": "N1", "ticket": "N1", "note": "N2", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1", "pickup_time_required": "N1", "transfer_fee_missing": "N1" },
     "ctl_service_detail": { "id": "N1", "code": "N1", "display_name": "N1", "description": "N1", "image_key": "N1", "sheet_name_at": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
@@ -2421,7 +2430,8 @@
     "v_ord_cancel_state": { "order_id": "N1", "group_code": "N1", "reason_code": "N1", "cancelled_date": "N1", "legacy": "N1", "depart_last_date": "N1", "refund_deadline": "N1" },
     "v_ord_leg_commit": { "id": "N1", "order_id": "N1", "exclusive_vehicle": "N1", "min_vehicle_seats": "N1" },
     "v_ord_leg_key": { "id": "N1", "order_id": "N1", "order_service_id": "N1", "is_open": "N1" },
-    "v_ord_order_flag": { "id": "N1", "is_confirmed": "N1", "is_cancelled": "N1" },
+    "v_ord_order_flag": { "id": "N1", "is_confirmed": "N1", "is_cancelled": "N1", "is_trashed": "N1" },
+    "v_ord_order_trash": { "order_id": "N1", "deleted_at": "N1" },
     "v_ord_order_label": { "id": "N1", "order_code": "N1" },
     "v_ord_order_owner": { "id": "N1", "staff_id": "N1" },
     "v_ord_order_acting": { "order_id": "N1", "acting_party_id": "N1" },

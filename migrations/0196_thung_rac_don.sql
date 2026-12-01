@@ -1,0 +1,217 @@
+-- Migration 0196 — Thùng rác của đơn ở cơ sở dữ liệu (ADR-0238 Đ1, chủ duyệt 2026-12-01; phần giữ nguyên của ADR-0164 Đ2–Đ4; ADR-0165 Đ3). Kế hoạch
+-- docs/superpowers/plans/2026-12-01-xoa-du-lieu-dot-1-adr-0238.md, Task 2. Xây trên lỗ đang hở HC-5.19 — chủ cho phép (docs/quyen-hoan.json, khoá xay_tren_cho_phep_adr_0238).
+-- CHỈ THÊM: bảng ord_order_trash, chỉ mục, view v_ord_order_trash, trigger. TẠO LẠI (giữ tên, giữ ba cột cũ đúng thứ tự) view v_ord_order_flag, thêm cột is_trashed
+-- cho trigger của van-chuyen (view này đã nằm trong VIEW_CHO_TRIGGER_VC của src/architecture.test.ts — không nới hàng rào). KHÔNG thêm cột vào orders, không sửa dòng nào.
+-- «Xoá» = có một dòng MỞ (restored_at NULL) ở ord_order_trash. Không dòng nghiệp vụ nào bị xoá hay sửa (HC 5.5). Lịch sử xoá / khôi phục giữ mãi (không xoá, khôi phục một lần).
+--
+-- CHẶN GHI (ADR-0164 Đ4): mọi lời báo mở đầu «da_xoa: » (máy chủ dịch ra 410 — Task 3).
+--   (1) BEFORE INSERT trên MỌI bảng có cột trỏ đơn (order_id, target_order_id) — trigger <bảng>_khong_ghi_don_da_xoa đọc view công bố v_ord_order_trash
+--       (module chủ của bảng có cạnh tới orders ở ALLOWED_EDGES). Bài src/migrations-thung-rac-don.test.ts quét lược đồ: bảng mới có cột trỏ đơn mà thiếu trigger ⇒ đỏ.
+--   (2) BEFORE UPDATE trên orders (orders_trash_frozen_update): chặn MỌI câu sửa đơn đã xoá, trừ đúng hình gộp hồ sơ (miễn theo cột — xem khảo sát dưới).
+--       Không chặn UPDATE ở bảng con (dọn dẹp của chuyến đã chạy, sổ tiền vẫn cần). Lô sửa bảng con nào dùng câu đẩy updated_at của orders làm khoá lạc quan
+--       (order_touch, order_touch_draft…) thì vẫn bị chặn ở câu đó; câu sửa bảng con chạy riêng không qua khoá ấy thì CSDL không chặn — máy chủ chặn (Task 4).
+--   (3) Ba bảng vận chuyển trỏ đơn GIÁN TIẾP (vc_trip_allocation.leg_id, vc_trip_manifest.allocation_id / passenger_row_id, vc_leg_appt_ack.leg_id): trigger MỚI
+--       vc_*_khong_ghi_don_da_xoa chỉ đọc v_ord_leg_key, v_ord_passenger_row, v_ord_order_flag (cột is_trashed). Không tạo lại trigger cũ của 0042 / 0043, vì một trigger gộp
+--       điều kiện chỉ báo được lời cũ (lc09_leg:) chứ không ra «da_xoa: ». Trigger cũ vc_leg_appt_ack_active bỏ qua dòng XEP nên không gắn điều kiện vào đó được.
+--
+-- MIỄN (ADR-0164 Đ4: nhật ký, chính lệnh Xoá / Khôi phục, các lệnh sổ tiền ADR-0165 Đ3 — nộp, quyết toán, hoàn khách, đảo, điều chỉnh, xác nhận công ty đã nhận,
+-- phân định, các lệnh cọc). Luật: một bảng.cột được miễn khi và chỉ khi một lệnh trong danh sách đó THẬT SỰ chèn vào nó. Danh sách và lý do ở MIEN_CHAN_DON_DA_XOA
+-- của bài kiểm: audit_log.order_id, ord_order_trash.order_id, bil_adjustment_request.order_id, bil_agent_remittance.order_id, bil_attribution.order_id,
+-- bil_debt_line.order_id, bil_posting.order_id, bil_deposit_approval.order_id, bil_outside_refund.order_id; fbk_ticket.order_id CHỜ QUYẾT (hàng rào ADR-0127 chỉ cho
+-- feedback đọc ba view của đơn — trigger đọc view thứ tư là nới hàng rào, cần chủ duyệt).
+--   Chặn MỘT PHẦN: bil_payment_receipt chỉ chặn khoản thu MỚI của khách (kind_code = 'CUSTOMER_PAYMENT' AND reverses_id IS NULL — khuôn 0079, 0088); trả lại khách
+--   (CUSTOMER_REFUND) và dòng đảo (chép kind_code gốc, đặt reverses_id — câu receipt_reversal) đi qua. bil_deposit_approval chặn chiều ĐÍCH target_order_id (chuyển
+--   cọc VÀO đơn đã xoá là khoản thu mới của khách); dòng huỷ duyệt có target NULL nên đi qua.
+--   Chặn hẳn (không lệnh nào của danh sách miễn chèn vào): bil_accounting_entry (đánh dấu đã nhập phần mềm kế toán), bil_soat_tu_ghi (soát tự ghi), bil_credit_reminder
+--   (tin nhắc hạn Trả sau — ADR-0164 Đ3 tác vụ lịch không nói về đơn đã xoá).
+--
+-- KHẢO SÁT LỆNH GHI CHẠM NHIỀU ĐƠN / CHẠM ĐƠN TỪ VIỆC KHÁC (Bước 3) — câu → quyết định:
+--   orders/nguoi-dat-gop-repo.ts doi_nguoi_dat_gop (gộp hồ sơ ADR-0068: UPDATE orders SET booker_party_id, updated_at của MỌI đơn chưa giao của hồ sơ phụ) → MIỄN THEO CỘT:
+--     orders_trash_frozen_update cho qua câu đổi bên đặt sang giá trị KHÁC (không NULL) mà mọi cột khác trừ updated_at giữ nguyên — đơn đã xoá cũng trỏ sang hồ sơ còn lại.
+--     Câu chỉ đẩy updated_at (order_touch, order_touch_draft, khoá lạc quan của lô sửa bảng con) KHÔNG được miễn.
+--   Mọi câu UPDATE orders khác đều theo MỘT đơn và là thao tác trên đơn → CHẶN: sửa nháp / sửa chuyến (repository.ts), xác nhận (order_confirm), huỷ (huy_don),
+--     Đã giao / Hoàn thành (dat_giao, hoan_thanh — billing ghép vào lô, phiếu DELIVERED / COMPLETED cùng lô nên cũng không ghi), chụp hạn Trả sau (tra-sau-cong.ts),
+--     lùi hạn Trả sau (order_credit_extend), chụp bù (thuong-mai-repo.ts), lời mời Bán hàng (order_sales_invitee_write). Không lệnh nào thuộc danh sách ADR-0165 Đ3.
+--   Câu chèn hàng loạt nhiều đơn trong MỘT câu: không có (đã quét mọi INSERT … SELECT vào bảng có cột trỏ đơn: dispatch, billing, ve-dien-tu, anh-ban-giao, feedback,
+--     orders, van-chuyen — đều theo một đơn / một suất mỗi câu). Vòng lặp nhiều đơn, mỗi đơn một lô, sẽ VẤP trigger nếu nguồn đọc chưa lọc (đọc lọc là việc Task 4–6):
+--     Cron nhắc hạn Trả sau (billing/tra-sau-nhac.ts, đọc v_ord_don_tra_sau KHÔNG lọc — chờ chủ C2) → lô của đơn đã xoá ném lỗi, dừng cả lượt (Task 5 phải lọc);
+--     cấp bù vé khi lô vào kho (donChoCapBu → donXacNhanTheoMa) → Task 6 phải lọc; xếp chuyến theo lichChungChang → Task 6 phải lọc.
+--   Lệnh chuyến (xuất bến, chuyển khách, điều chỉnh) chèn suất / bản chốt theo từng suất → chặn suất của đơn đã xoá; điều kiện xoá của Task 3 (không còn khách trên
+--     chuyến chưa kết thúc) làm việc này chỉ xảy ra khi đua.
+
+CREATE TABLE ord_order_trash (
+  id             TEXT PRIMARY KEY,
+  order_id       TEXT NOT NULL REFERENCES orders(id),
+  deleted_at     TEXT NOT NULL,
+  deleted_by     TEXT NOT NULL,
+  reason         TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+  restored_at    TEXT,
+  restored_by    TEXT,
+  restore_reason TEXT CHECK (restore_reason IS NULL OR length(trim(restore_reason)) > 0),
+  created_at     TEXT NOT NULL,
+  created_by     TEXT,
+  updated_at     TEXT NOT NULL,
+  updated_by     TEXT,
+  CHECK ((restored_at IS NULL) = (restored_by IS NULL) AND (restored_at IS NULL) = (restore_reason IS NULL))
+);
+-- Mỗi đơn tối đa MỘT dòng mở: hai người cùng xoá ⇒ người sau vấp chỉ mục (Task 3 trả 409 da_xoa).
+CREATE UNIQUE INDEX ord_order_trash_open_uq ON ord_order_trash(order_id) WHERE restored_at IS NULL;
+
+-- View công bố: đơn đang ở Thùng rác (chỉ khoá + mốc xoá; không người xoá, không lý do).
+CREATE VIEW v_ord_order_trash AS
+  SELECT order_id, deleted_at FROM ord_order_trash WHERE restored_at IS NULL;
+
+-- Tạo lại v_ord_order_flag: ba cột cũ giữ nguyên tên, nghĩa, thứ tự; thêm is_trashed (1 = có dòng Thùng rác mở).
+DROP VIEW v_ord_order_flag;
+CREATE VIEW v_ord_order_flag AS
+  SELECT o.id AS id, o.status = 'confirmed' AS is_confirmed, o.status = 'cancelled' AS is_cancelled,
+         EXISTS (SELECT 1 FROM ord_order_trash t WHERE t.order_id = o.id AND t.restored_at IS NULL) AS is_trashed
+  FROM orders o;
+
+-- Dòng Thùng rác: không xoá; chỉ một lần khôi phục (đặt ba cột khôi phục từ NULL, kèm giờ sửa / người sửa); mọi cột khác không đổi.
+CREATE TRIGGER ord_order_trash_no_delete BEFORE DELETE ON ord_order_trash
+BEGIN SELECT RAISE(ABORT, 'da_xoa: không xoá được dòng Thùng rác, lịch sử xoá và khôi phục được giữ mãi'); END;
+
+CREATE TRIGGER ord_order_trash_restore_once BEFORE UPDATE ON ord_order_trash
+WHEN OLD.restored_at IS NOT NULL
+  OR NEW.restored_at IS NULL OR NEW.restored_by IS NULL OR NEW.restore_reason IS NULL
+  OR NEW.id IS NOT OLD.id OR NEW.order_id IS NOT OLD.order_id OR NEW.deleted_at IS NOT OLD.deleted_at OR NEW.deleted_by IS NOT OLD.deleted_by
+  OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
+BEGIN SELECT RAISE(ABORT, 'da_xoa: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
+
+-- Đơn đã xoá: chặn mọi câu sửa, trừ đúng hình gộp hồ sơ (đổi bên đặt sang giá trị khác, không NULL; mọi cột khác trừ updated_at giữ nguyên).
+-- Thêm cột vào orders thì PHẢI tạo lại trigger này liệt kê cột đó (bài cotLotThungRac của src/migrations-thung-rac-don.test.ts bắt).
+CREATE TRIGGER orders_trash_frozen_update BEFORE UPDATE ON orders
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = OLD.id)
+  AND NOT (NEW.booker_party_id IS NOT NULL AND NEW.booker_party_id IS NOT OLD.booker_party_id
+    AND NEW.id IS OLD.id AND NEW.order_code IS OLD.order_code AND NEW.staff_id IS OLD.staff_id AND NEW.status IS OLD.status
+    AND NEW.customer_name IS OLD.customer_name AND NEW.customer_phone IS OLD.customer_phone AND NEW.customer_email IS OLD.customer_email
+    AND NEW.customer_note IS OLD.customer_note AND NEW.subtotal IS OLD.subtotal AND NEW.discount IS OLD.discount AND NEW.total IS OLD.total
+    AND NEW.deposit_amount IS OLD.deposit_amount AND NEW.deposit_method IS OLD.deposit_method AND NEW.remaining_amount IS OLD.remaining_amount
+    AND NEW.payment_note IS OLD.payment_note AND NEW.created_at IS OLD.created_at AND NEW.confirmed_at IS OLD.confirmed_at
+    AND NEW.delivered_at IS OLD.delivered_at AND NEW.delivered_by IS OLD.delivered_by AND NEW.completed_at IS OLD.completed_at AND NEW.completed_by IS OLD.completed_by
+    AND NEW.manifest_exempt IS OLD.manifest_exempt AND NEW.declared_deposit IS OLD.declared_deposit AND NEW.sales_invitee_party_id IS OLD.sales_invitee_party_id
+    AND NEW.payment_term IS OLD.payment_term AND NEW.credit_due_date IS OLD.credit_due_date
+    AND NEW.credit_due_at IS OLD.credit_due_at AND NEW.credit_grace_until IS OLD.credit_grace_until
+    AND NEW.company_collects_snapshot IS OLD.company_collects_snapshot
+    AND NEW.acting_party_id IS OLD.acting_party_id AND NEW.acting_link_kind IS OLD.acting_link_kind
+    AND NEW.partner_cash_only IS OLD.partner_cash_only AND NEW.credit_basis IS OLD.credit_basis)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (1) Bảng của orders.
+CREATE TRIGGER order_service_khong_ghi_don_da_xoa BEFORE INSERT ON order_service
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER order_item_khong_ghi_don_da_xoa BEFORE INSERT ON order_item
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER order_money_adjustment_khong_ghi_don_da_xoa BEFORE INSERT ON order_money_adjustment
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_transfer_leg_khong_ghi_don_da_xoa BEFORE INSERT ON ord_transfer_leg
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_passenger_khong_ghi_don_da_xoa BEFORE INSERT ON ord_passenger
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_service_terms_khong_ghi_don_da_xoa BEFORE INSERT ON ord_service_terms
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_cancel_reason_khong_ghi_don_da_xoa BEFORE INSERT ON ord_cancel_reason
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_checkin_payment_khong_ghi_don_da_xoa BEFORE INSERT ON ord_checkin_payment
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_confirm_request_khong_ghi_don_da_xoa BEFORE INSERT ON ord_confirm_request
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_member_submit_khong_ghi_don_da_xoa BEFORE INSERT ON ord_member_submit
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER ord_xac_nhan_phi_gac_khong_ghi_don_da_xoa BEFORE INSERT ON ord_xac_nhan_phi_gac
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (1) Bảng của dispatch (cạnh dispatch → orders). dsp_release_event dòng RESET có order_id NULL nên đi qua.
+CREATE TRIGGER dsp_assignment_khong_ghi_don_da_xoa BEFORE INSERT ON dsp_assignment
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_sales_owner_khong_ghi_don_da_xoa BEFORE INSERT ON dsp_sales_owner
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_sales_invite_khong_ghi_don_da_xoa BEFORE INSERT ON dsp_sales_invite
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER dsp_release_event_khong_ghi_don_da_xoa BEFORE INSERT ON dsp_release_event
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (1) Bảng của billing (cạnh billing → orders): chặn một phần / chặn hẳn như đầu tệp.
+CREATE TRIGGER bil_payment_receipt_khong_ghi_don_da_xoa BEFORE INSERT ON bil_payment_receipt
+WHEN NEW.kind_code = 'CUSTOMER_PAYMENT' AND NEW.reverses_id IS NULL
+  AND EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER bil_deposit_approval_khong_ghi_don_da_xoa BEFORE INSERT ON bil_deposit_approval
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.target_order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER bil_accounting_entry_khong_ghi_don_da_xoa BEFORE INSERT ON bil_accounting_entry
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER bil_soat_tu_ghi_khong_ghi_don_da_xoa BEFORE INSERT ON bil_soat_tu_ghi
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER bil_credit_reminder_khong_ghi_don_da_xoa BEFORE INSERT ON bil_credit_reminder
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (1) Bảng của ve-dien-tu và anh-ban-giao (cạnh → orders).
+CREATE TRIGGER vdt_allocation_khong_ghi_don_da_xoa BEFORE INSERT ON vdt_allocation
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER vdt_guest_link_khong_ghi_don_da_xoa BEFORE INSERT ON vdt_guest_link
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER vdt_scan_khong_ghi_don_da_xoa BEFORE INSERT ON vdt_scan
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER abg_photo_khong_ghi_don_da_xoa BEFORE INSERT ON abg_photo
+WHEN EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+-- (3) Vận chuyển: chỉ đọc bảng vc_ và view đã liệt kê ở VIEW_CHO_TRIGGER_VC (cột is_trashed của v_ord_order_flag).
+CREATE TRIGGER vc_trip_allocation_khong_ghi_don_da_xoa BEFORE INSERT ON vc_trip_allocation
+WHEN NEW.leg_id IS NOT NULL AND EXISTS (
+  SELECT 1 FROM v_ord_leg_key k JOIN v_ord_order_flag f ON f.id = k.order_id WHERE k.id = NEW.leg_id AND f.is_trashed = 1)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER vc_trip_manifest_khong_ghi_don_da_xoa BEFORE INSERT ON vc_trip_manifest
+WHEN EXISTS (
+  SELECT 1 FROM vc_trip_allocation a JOIN v_ord_leg_key k ON k.id = a.leg_id JOIN v_ord_order_flag f ON f.id = k.order_id
+   WHERE a.id = NEW.allocation_id AND f.is_trashed = 1)
+  OR EXISTS (SELECT 1 FROM v_ord_passenger_row r JOIN v_ord_order_flag f ON f.id = r.order_id WHERE r.id = NEW.passenger_row_id AND f.is_trashed = 1)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
+
+CREATE TRIGGER vc_leg_appt_ack_khong_ghi_don_da_xoa BEFORE INSERT ON vc_leg_appt_ack
+WHEN EXISTS (SELECT 1 FROM v_ord_leg_key k JOIN v_ord_order_flag f ON f.id = k.order_id WHERE k.id = NEW.leg_id AND f.is_trashed = 1)
+BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;

@@ -58,6 +58,17 @@ test("Review Focus 2: đơn có updated_at BẰNG hoặc SAU mốc lô → vẫn
   assert.equal(w.sqlite.prepare("UPDATE orders SET customer_name = 'X' WHERE id = 'o1' AND updated_at = ?").run(at).changes, 0, "lần lưu mang mốc cũ bị khoá lạc quan chặn");
 });
 
+test("ADR-0238 (Thùng rác, migration 0196): hồ sơ phụ có đơn trong Thùng rác → gộp vẫn thành công, đơn đó trỏ sang hồ sơ còn lại; sau gộp đơn vẫn khoá", async () => {
+  const w = nen();
+  w.sqlite.prepare(`INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+    VALUES ('tr-o2', 'o2', ?, ?, 'Đơn thử nhập trùng', ?, ?, ?, ?)`).run(AT, SA, AT, SA, AT, SA);
+  const at = "2026-10-01T02:00:00.000Z";
+  const [r] = await w.env.DB.batch([cauDoiNguoiDat(w.env.DB, "pa", "pb", at)]);
+  assert.equal(r.meta.changes, 2, "đơn nháp o1 + đơn đã xoá o2 đều đổi người đặt");
+  assert.deepEqual([booker(w, "o2").b, booker(w, "o2").u], ["pb", at]);
+  assert.throws(() => w.sqlite.prepare("UPDATE orders SET payment_note = 'x' WHERE id = 'o2'").run(), /da_xoa:/, "gộp không mở khoá đơn đã xoá");
+});
+
 test("lính gác: A đã ngưng (lô khác vừa gộp) → câu đổi không chạm dòng nào", async () => {
   const w = nen();
   w.sqlite.prepare("UPDATE pty_party SET active = 0 WHERE id = 'pa'").run();
