@@ -986,6 +986,7 @@ button.xm-the { min-height: var(--tap-min); cursor: pointer; }
 .passkey-row { display: grid; gap: var(--s1); padding: var(--s3) 0; border-bottom: 1px solid var(--c-border); }
 .passkey-row:last-child { border-bottom: 0; }
 .passkey-row .nut { justify-self: start; }
+#passkeys > .nut { justify-self: center; } /* «Gỡ tất cả» đứng giữa như liên kết cũ, không kéo hết bề ngang khối */
 /* trang "Góp ý" */
 /* Góp ý: khối trạng thái có màu + thanh bước + nhãn màu ở danh sách (chủ duyệt ảnh phác c, 30/9). Chỉ token. */
 
