@@ -4690,6 +4690,7 @@ body[data-khung-goc] .nut.topbar-new { display: none; } /* .nut khai sau .topbar
 @media (hover: hover) { body[data-khung-goc] .sheet-foot-xac-nhan .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .hh-tim-ket-qua .nut { justify-content: flex-start; white-space: normal; text-align: left; } /* danh sách đối tác tìm được: tên canh trái, tên dài xuống dòng */
 body[data-khung-goc] .nut.tl-ve-goc { font-size: var(--fs-label); }
+body[data-khung-goc] .cot-cap .nut { white-space: normal; text-align: left; justify-content: flex-start; } /* ô cấp trong bảng Quản lý tài khoản: chữ «Đại lý cấp 2 (cấp riêng)» xuống dòng trong nút, không đẩy bảng tràn khối (đo khung 1360) */
 body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */
 /* Trang Tôi (đợt E, 30/11/2026): liên kết «Chưa xác minh» ở khối Hồ sơ của tôi đủ vùng chạm 44 (luật riêng của trang, ngoài phần khung). */
