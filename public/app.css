@@ -1669,8 +1669,8 @@ body.sheet-open { overflow: hidden; }
 .handler-name .chip { display: inline-block; padding: var(--s1) var(--s3); font-size: var(--fs-label); }
 .handler-unknown { margin: 0 0 var(--s3); color: var(--c-text-muted); }
 .handler-actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
-.handler-actions .btn { min-height: var(--tap-min); }
-@media (max-width: 640px) { .handler-actions .btn { flex: 1 1 auto; } }
+.handler-actions :is(.btn, .nut) { min-height: var(--tap-min); }
+@media (max-width: 640px) { .handler-actions :is(.btn, .nut) { flex: 1 1 auto; } }
 .pick-hint { margin: 0 0 var(--s3); font-size: var(--fs-label); color: var(--c-text-muted); }
 .pick-list { min-width: 0; margin: 0; padding: 0; border: 0; }
 .pick-legend { padding: 0; margin-bottom: var(--s2); font-size: var(--fs-label); font-weight: var(--fw-semibold); color: var(--c-text-muted); }
@@ -4555,6 +4555,9 @@ body[data-khung-goc] .nut { text-decoration: none; white-space: nowrap; }
 body[data-khung-goc] .nut[data-cap="loi"] { padding-inline: var(--s2); }
 body[data-khung-goc] .nut[data-cap="nguy-hiem"] { color: var(--c-danger-text); background: var(--c-surface); border-color: var(--c-danger); }
 @media (hover: hover) { body[data-khung-goc] .nut[data-cap="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-soft); } }
+/* Nút chốt việc không hoàn tác trong khung hỏi lại ngay trên trang (Huỷ đơn, Bỏ lượt, Trả lại…): nền đỏ đặc như hộp xác nhận chung (gỡ lớp cũ, đợt G2 1/12/2026). */
+body[data-khung-goc] .nut[data-tong="nguy-hiem"] { color: var(--c-on-dark); background: var(--c-danger); border-color: var(--c-danger); }
+@media (hover: hover) { body[data-khung-goc] .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .o { min-height: var(--kg-cao-o); margin: 0; padding: 0 var(--s3); font-size: var(--fs-field); border-color: var(--c-input-border); border-radius: var(--kg-bo-nho); }
 body[data-khung-goc] .o[data-loai="nhieu-dong"] { padding: var(--s3); }
 /* Bộ đếm − số +: hai nút vuông cao bằng ô nhập */

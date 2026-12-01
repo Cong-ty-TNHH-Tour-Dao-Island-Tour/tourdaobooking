@@ -26,7 +26,7 @@ function lech(): string[] {
   for (const tep of readdirSync(thu).filter((t) => t.endsWith(".ts")).sort()) {
     for (const { thamSo, chu } of nutTrongMa(readFileSync(new URL(tep, thu), "utf8"))) {
       const dung = capTheoChu(chu);
-      if (!dung || /"data-tong":\s*"san-ho"/.test(thamSo)) continue;
+      if (!dung || /"data-tong":\s*"(san-ho|nguy-hiem)"/.test(thamSo)) continue; // nút san hô và nút chốt đỏ đặc của khung hỏi lại không theo bảng (đợt G2 1/12/2026, chờ chủ duyệt)
       const cap = /"data-cap":\s*"([a-z-]+)"/.exec(thamSo)?.[1] ?? "(không cấp)";
       if (cap !== dung) ra.push(`${tep}: «${chu}» là ${cap}, bảng là ${dung}`);
     }
