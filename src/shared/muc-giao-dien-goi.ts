@@ -50,6 +50,7 @@ export const GOI_CHINH = {
   guiThongBao: "GET /api/thong-bao/da-gui",
   troLy: "GET /api/tro-ly/cai-dat",
   giaoDien: "GET /api/giao-dien",
+  caiDatLapDon: "GET /api/cai-dat/nhap-tay",
   trangTaiXe: "GET /api/parties/documents/mine",
   cuoc: "GET /api/van-chuyen/cuoc-cua-toi",
   ban: "GET /api/van-chuyen/ban/cua-toi",

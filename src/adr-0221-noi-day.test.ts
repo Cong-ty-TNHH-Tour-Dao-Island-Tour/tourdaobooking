@@ -10,9 +10,9 @@ import { maskSource } from "../scripts/source-mask-lib.mjs";
 const tho = (tep: string): string => readFileSync(fileURLToPath(new URL(`../${tep}`, import.meta.url)), "utf8");
 const doc = (tep: string): string => maskSource(tho(tep), { strings: false, comments: true });
 
-test("công tắc ở trang Tôi: khối riêng, chỉ dựng khi giữ ô settings.ops, đọc và ghi đúng route, chỉ hiện khi máy chủ trả doiDuoc", () => {
-  assert.match(tho("public/account.html"), /<section id="noi-don-cai-dat" class="muc-con" aria-labelledby="noi-don-heading" hidden><\/section>/);
-  assert.match(doc("web/account.ts"), /if \(can\(staff, "settings\.ops"\)\) void ganCaiDatNoiDon\(byId\("noi-don-cai-dat"\)\);/);
+test("công tắc ở trang Cài đặt lập đơn (trước ở trang Tôi; dời 30/11/2026): khối riêng, chỉ dựng khi giữ ô settings.ops, đọc và ghi đúng route, chỉ hiện khi máy chủ trả doiDuoc", () => {
+  assert.match(tho("public/cai-dat-lap-don.html"), /<section id="noi-don-cai-dat" class="muc-con" aria-labelledby="noi-don-heading" hidden><\/section>/);
+  assert.match(doc("web/cai-dat-lap-don.ts"), /if \(can\(staff, "settings\.ops"\)\) void ganCaiDatNoiDon\(byId\("noi-don-cai-dat"\)\);/);
   const ct = doc("web/noi-don-cai-dat.ts");
   assert.match(ct, /const URL = "\/api\/cai-dat\/noi-don-doi-tac";/);
   assert.match(ct, /if \(!s\.doiDuoc\) return;/);

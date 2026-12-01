@@ -17,8 +17,8 @@ test("phiếu chưa có ô bằng lái ⇒ khối chỉ đọc: nút khoá, khô
   assert.doesNotMatch(khoi, /\bapi[<(]/, "không gọi máy chủ");
 });
 
-test("nối dây trang Tôi: hai khối hiện theo ô settings.ops (chỉ Toàn quyền — chủ 26/11 «không thay đổi quyền của Quản trị»)", () => {
-  const acc = doc("web/account.ts");
+test("nối dây trang Cài đặt lập đơn (trước ở trang Tôi; dời 30/11/2026): hai khối hiện theo ô settings.ops (chỉ Toàn quyền — chủ 26/11 «không thay đổi quyền của Quản trị»)", () => {
+  const acc = doc("web/cai-dat-lap-don.ts");
   assert.match(acc, /if \(can\(staff, "settings\.ops"\)\) void ganCaiDatODatCoc\(byId\("o-dat-coc-cai-dat"\)\);/);
   assert.match(acc, /if \(can\(staff, "settings\.ops"\)\) ganCaiDatOBangLai\(byId\("o-bang-lai-cai-dat"\)\);/);
 });

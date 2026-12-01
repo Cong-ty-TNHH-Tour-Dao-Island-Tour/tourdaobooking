@@ -133,7 +133,9 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // Nới 119.520 → 119.629 (+109, ADR-0237 «Trả lúc check-in» theo dịch vụ): hai ô quyền `checkin.service_rule.write/view` trong bảng quyền dùng chung (đã viết bằng hằng chung
 // cho nhỏ nhất; phép thử: hoàn riêng src/shared/permissions.ts về main thì bài đạt). Đo thật sau gộp main 30/11 (có đợt D2). Chủ dự án duyệt 30/11/2026 (chat ở phiên thi công,
 // nguyên văn «duyệt, nhưng đơn có dòng nhập tay vẫn được trả lúc checkin», trả lời điều 1 «nới trần dung lượng trang Đơn hàng thêm 109 byte»). Trần = đúng số đo.
-const TRAN_ORDERS = 119_629;
+// Nới 119.629 → 119.881 (+252, trang riêng «Cài đặt lập đơn» — đặc tả 2026-11-26-menu-thiet-lap-nhieu-tang câu 3, chủ duyệt 26/11 «Duyệt cả ba»): một dòng `TRANG` (kèm `moTrang`),
+// một dòng `tl()` nhóm Hệ thống và một dòng `TRANG_TOI`, tên có dấu thành \uXXXX. Chỉ điều hướng. Đo thật trên nền main 953c81fc7. CHƯA có lời duyệt riêng của chủ cho con số này. Trần = đúng số đo.
+const TRAN_ORDERS = 119_881;
 
 function dung(trang: string) {
   const r = buildSync({

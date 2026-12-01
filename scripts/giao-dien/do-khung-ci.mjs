@@ -96,9 +96,10 @@ export const BANG_CI = [
   { khoa: "help", trang: "/help", bo: "SUPER_ADMIN" },
   { khoa: "quet-ve", trang: "/quet-ve", bo: "SUPER_ADMIN" },
   { khoa: "thiet-lap", trang: "/thiet-lap", bo: "SUPER_ADMIN" },
+  { khoa: "cai-dat-lap-don", trang: "/cai-dat-lap-don", bo: "SUPER_ADMIN" },
   // Đợt F (1/12/2026): Trang chủ và Đăng nhập — main là vùng tự do (sổ ngoại lệ), đo khung ngoài; Không có trang, Ngoài mạng — khuôn Trạng thái.
   // «KHACH» = người chưa đăng nhập (không dựng tài khoản, không gắn cookie). Hai trang chỉ chuyển hướng (home, danh-muc-giay-to) không có giao diện: không đo,
-  // bài src/do-khung-ci.test.ts kê riêng và soát chúng thật chỉ chuyển hướng.
+  // danh sách TRANG_CHI_CHUYEN_HUONG (src/shared/khung-goc.ts), bài src/do-khung-ci.test.ts soát chúng thật chỉ chuyển hướng.
   { khoa: "trang-chu", trang: "/", bo: "SALES" },
   { khoa: "dang-nhap", trang: "/login", bo: "KHACH" },
   { khoa: "khong-co-trang", trang: "/404", bo: "SALES" },

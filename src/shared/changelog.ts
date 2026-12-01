@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Trang riêng «Cài đặt lập đơn» (đặc tả 2026-11-26 menu Thiết lập nhiều tầng, câu 3; chủ duyệt «Duyệt cả ba»). Nhánh claude/cai-dat-lap-don. Không migration, không đổi quyền.
+    // Số 3.57 = sau 3.56 (đợt E khung gốc, đã gộp vào main trên máy); nhánh khác nhập trước thì bước A.0 đặt lại số và ngày.
+    version: "3.57",
+    date: "2026-11-30",
+    items: [
+      { kind: "doi", text: "Toàn quyền: các công tắc lập đơn chuyển từ trang Tôi sang trang riêng «Cài đặt lập đơn» ở nhóm Thiết lập › Hệ thống." },
+    ],
+  },
+  {
     // Đợt E khung gốc (ADR-0222, ADR-0234; chủ duyệt ảnh 30/11 «E duyệt theo khuyến nghị»): 8 trang Trợ giúp, Của tôi, Đối tác bên ngoài + Thiết lập; khuôn Trang đọc lần đầu;
     // Hướng dẫn cùng bề rộng với Yêu cầu của tôi (phương án B). Nhánh claude/khung-goc-dot-e-b7cd70. Không migration, không đổi quyền. Số 3.56 = sau 3.55 (ADR-0237) đã ở bản chính.
     version: "3.56",
