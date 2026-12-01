@@ -6,13 +6,15 @@
 //   4) Toàn quyền bấm mã đơn (nháp người lập đã tự xoá — ngoại lệ C6) → trang đơn có dải «Đơn này đang ở Thùng rác» + «Khôi phục», KHÔNG có «Sửa», «Xoá», «Huỷ đơn».
 //   5) Toàn quyền «Khôi phục» ở trang Thùng rác → dòng biến mất.
 //   6) Quản trị (người lập) mở lại đơn: không còn dải Thùng rác, có lại nút «Xoá», đơn hiện lại ở «Đơn hàng».
+//   7) Đơn ĐÃ CÓ TIỀN (Bán hàng lập, xác nhận, ghi một khoản thu) — Toàn quyền xoá rồi mở lại: danh sách khoản thu và nút sổ của Kế toán còn (C8-1 = (a)); không «Nhập khoản thu»,
+//      QR, «Xác nhận khách đã trả đủ», «Sửa», «Huỷ đơn», «Sửa thông tin chuyến», «Xoá».
 // Trình duyệt dùng chung kho cookie: mỗi bước mở trang bằng tài khoản của bước đó (env.as đặt cookie riêng trước khi mở) — trang của tài khoản nào thì mở SAU CÙNG cho tài khoản đó.
 // Chạy từ GỐC repo, sau `npm run build:web`:
 //   AXE_JS=$PWD/node_modules/axe-core/axe.min.js CHROME_BIN=$PWD/docs/evidence/2026-09-20-a2/kich-ban/chrome-wrap.sh OUT=<thư mục ảnh, ngoài kho> node docs/evidence/2026-12-01-thung-rac/kich-ban/thung-rac-smoke.mjs
 import "./dat-out.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHU, MOB, OUT, assert, axeNote, boDem, click, dungMoiTruong, fetchTrang, noCode, noOverflowX, sleep, vnDate } from "../../2026-09-29-adr-0049/kich-ban/dp-lib.mjs";
+import { ACCOUNTS, CHU, MOB, OUT, assert, axeNote, boDem, click, dungMoiTruong, fetchTrang, noCode, noOverflowX, sleep, vnDate } from "../../2026-09-29-adr-0049/kich-ban/dp-lib.mjs";
 
 // axe bỏ qua thanh trên `#topbar` (nút ảnh đại diện — đỏ ở MỌI trang có thanh trên, đã ghi ở đợt D1; khuôn bản chép đợt E).
 const _AXE = process.env.AXE_JS ? readFileSync(process.env.AXE_JS, "utf8") : null;
@@ -159,6 +161,35 @@ try {
     assert.ok(ds.text.includes(don.ma), "đơn hiện lại ở «Đơn hàng» của người lập");
     await chup(p, "6-don-da-khoi-phuc-390", MOB);
     loiConsole(p, "Quản trị sau khôi phục");
+  });
+  p.close();
+
+  // ---- 7) Đơn ĐÃ CÓ TIỀN ở Thùng rác: Toàn quyền vẫn làm lệnh sổ trên đơn, không việc sửa đơn (lời chủ C8-1 = (a)) ----------------------------------------------------------
+  const r7 = await call(ACCOUNTS.salesA, "POST", "/api/orders", {
+    customerName: "Khách Thử Có Tiền", customerPhone: "0903 781 002", customerEmail: "", customerNote: "", discount: 0, depositAmount: 0, depositMethod: null, paymentNote: "",
+    services: [{ kind: "catalog", catalogCode: "TTB06", pickupChoice: "DON", pax: { adult: 2, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 800000 }, departDate: vnDate(6),
+      legs: [{ direction: "OUT", pickupDate: vnDate(6), pickupTime: "08:00", pickupLocationId: null, pickupPlace: "Khách sạn Thử Có Tiền", dropoffLocationId: LOC, dropoffPlace: "" }] }],
+    passengers: [],
+  });
+  dung(r7, 201, "Bán hàng lập đơn có tiền");
+  const coTien = { id: r7.json.order.id, ma: r7.json.order.orderCode };
+  dung(await call(ACCOUNTS.salesA, "POST", `/api/orders/${coTien.id}/status`, { status: "confirmed" }), 200, "xác nhận đơn có tiền");
+  dung(await call(ACCOUNTS.salesA, "POST", `/api/orders/${coTien.id}/payments`, { soTien: 300_000, hinhThuc: "CASH", nguoiThu: "toi" }), 201, "ghi khoản thu");
+  p = await env.as(CHU, `/order?id=${coTien.id}`, MOB);
+  await b.step("7", `390 Toàn quyền xoá đơn đã có tiền rồi mở lại: khoản thu và nút sổ của Kế toán còn; không «Nhập khoản thu», QR, «Xác nhận khách đã trả đủ», «Sửa», «Huỷ đơn»${axeNote()}`, async () => {
+    await p.waitFor(`!!document.querySelector('[data-khoi="lan-thu"]')`, "khoản thu trên đơn còn sống", 12000);
+    dung(await fetchTrang(p, "POST", `/api/orders/${coTien.id}/xoa`, { lyDo: "Thử lệnh sổ trên đơn đã xoá" }), 200, "Toàn quyền xoá đơn có tiền");
+    await p.send("Page.reload", {});
+    await p.waitFor(`!!document.querySelector('[data-khoi="thung-rac"]')`, "dải Thùng rác", 12000);
+    assert.ok(await p.ev(`!!document.querySelector('[data-khoi="lan-thu"]')`), "danh sách khoản thu còn");
+    assert.ok(await p.ev(`!!document.querySelector('[data-action="dao-lan-thu"], [data-action="thay-lan-thu"], [data-action="xac-nhan-ck"]')`), "nút sổ của Kế toán trên khoản thu còn");
+    for (const sel of ['[data-action="ghi-lan-thu"]', '[data-action="qr-thanh-toan"]', '[data-action="da-giao"]', '[data-action="cancel-order"]', '[data-action="edit-trip"]', '[data-action="xoa-don"]'])
+      assert.equal(await p.ev(`!!document.querySelector(${JSON.stringify(sel)})`), false, `không mời ${sel}`);
+    assert.equal(await p.ev(coNut("Sửa")), false);
+    await chup(p, "7-don-co-tien-da-xoa-toan-quyen-390", MOB);
+    assert.equal(await p.ev(noOverflowX), true);
+    await axe(p, "đơn có tiền ở Thùng rác 390");
+    loiConsole(p, "Toàn quyền đơn có tiền");
   });
   p.close();
 } catch (e) {

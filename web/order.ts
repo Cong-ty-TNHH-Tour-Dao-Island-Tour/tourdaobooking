@@ -728,7 +728,7 @@ function tienCard(order: Order): HTMLElement {
   // NT-F11 (Hiến chương 5.7): lý do đơn đang bị giữ + ai phải xử lý — hiện NGAY, không đợi bấm nút mới báo lỗi. Đơn nháp / huỷ không cần dòng này.
   const lyDo = t ? (t.deliveredAt ? t.lyDoChuaHoanThanh : t.lyDoChuaGiao) : null;
   const giu =
-    lyDo && lyDo.ma !== "not_confirmed" && lyDo.ma !== "cancelled"
+    lyDo && lyDo.ma !== "not_confirmed" && lyDo.ma !== "cancelled" && !daXoaDon // ADR-0238: lý do giữ nói về bước chốt của ĐƠN — đơn ở Thùng rác không có bước đó
       ? h("p", { class: "dg-lock dg-lock-note", "data-khoi": "ly-do-giu" }, `Đang giữ đơn: ${lyDo.cau} Ai xử lý: ${lyDo.aiXuLy}.`, lyDoCanTaiLai(lyDo.ma) ? nutTaiLaiDon() : null)
       : null;
   const keToan = t?.keToan && !t.completedAt ? khoiKeToan(order, t) : null;
