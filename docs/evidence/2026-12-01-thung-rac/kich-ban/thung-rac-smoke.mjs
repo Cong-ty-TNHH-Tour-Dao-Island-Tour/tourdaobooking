@@ -8,6 +8,7 @@
 //   6) Quản trị (người lập) mở lại đơn: không còn dải Thùng rác, có lại nút «Xoá», đơn hiện lại ở «Đơn hàng».
 //   7) Đơn ĐÃ CÓ TIỀN (Bán hàng lập, xác nhận, ghi một khoản thu) — Toàn quyền xoá rồi mở lại: danh sách khoản thu và nút sổ của Kế toán còn (C8-1 = (a)); không «Nhập khoản thu»,
 //      QR, «Xác nhận khách đã trả đủ», «Sửa», «Huỷ đơn», «Sửa thông tin chuyến», «Xoá».
+//   8) Chưa ai giữ «Quyền xoá» (gỡ bằng SQL trên D1 tạm): khối trống có nút «Quản lý tài khoản» sang trang Quản lý tài khoản (đợt sửa cuối 02/12, g4) — 390 + 1280.
 // Trình duyệt dùng chung kho cookie: mỗi bước mở trang bằng tài khoản của bước đó (env.as đặt cookie riêng trước khi mở) — trang của tài khoản nào thì mở SAU CÙNG cho tài khoản đó.
 // Chạy từ GỐC repo, sau `npm run build:web`:
 //   AXE_JS=$PWD/node_modules/axe-core/axe.min.js CHROME_BIN=$PWD/docs/evidence/2026-09-20-a2/kich-ban/chrome-wrap.sh OUT=<thư mục ảnh, ngoài kho> node docs/evidence/2026-12-01-thung-rac/kich-ban/thung-rac-smoke.mjs
@@ -207,6 +208,26 @@ try {
     assert.equal(await p.ev(noOverflowX), true);
     await axe(p, "đơn có tiền ở Thùng rác 390");
     loiConsole(p, "Toàn quyền đơn có tiền");
+  });
+  p.close();
+
+  // ---- 8) Chưa ai giữ «Quyền xoá»: khối trống có lối sang «Quản lý tài khoản» (đợt sửa cuối 02/12, g4 — docs/BANG-THAM-CHIEU.md mục «Thùng rác»: «lối sang màn sửa tài khoản») ----
+  // Gỡ «Quyền xoá» của Quản trị thử bằng SQL trên D1 TẠM (khép dòng quyền như đường gỡ quyền) — chỉ để dựng trạng thái rỗng; trang Toàn quyền mở SAU CÙNG.
+  env.sql(`UPDATE stf_permission SET valid_to_at = '${new Date().toISOString()}', updated_at = '${new Date().toISOString()}' WHERE permission_type_code = 'DATA_TRASH' AND valid_to_at IS NULL AND staff_id IN (SELECT id FROM staff WHERE phone = '${QTX.phone}')`);
+  p = await env.as(CHU, "/thung-rac", MOB);
+  await b.step("8", `390 + 1280 Toàn quyền, chưa ai giữ «Quyền xoá»: khối trống «Chưa ai được cấp Quyền xoá.» có nút «Quản lý tài khoản» → sang trang Quản lý tài khoản${axeNote()}`, async () => {
+    await p.waitFor(`(document.querySelector('#tr-quyen-trang-thai')?.innerText ?? '').includes('Chưa ai được cấp Quyền xoá.')`, "khối Người giữ Quyền xoá trống", 12000);
+    assert.equal(await p.ev(coNut("Quản lý tài khoản", "#tr-quyen-trang-thai")), true, "lối sang màn sửa tài khoản trong trạng thái rỗng");
+    assert.equal(await p.ev(noOverflowX), true);
+    await chup(p, "8a-thung-rac-chua-ai-giu-quyen-390", MOB);
+    await axe(p, "Thùng rác chưa ai giữ Quyền xoá 390");
+    await doiKhung(p, RONG);
+    await p.waitFor(`(document.querySelector('#tr-quyen-trang-thai')?.innerText ?? '').includes('Chưa ai được cấp Quyền xoá.')`, "1280 khối trống", 12000);
+    await chup(p, "8b-thung-rac-chua-ai-giu-quyen-1280", RONG);
+    await axe(p, "Thùng rác chưa ai giữ Quyền xoá 1280");
+    await p.ev(`[...document.querySelectorAll('#tr-quyen-trang-thai button, #tr-quyen-trang-thai a.nut')].find((x) => x.innerText.trim() === 'Quản lý tài khoản').click()`);
+    await p.waitFor(`location.pathname === '/staff'`, "sang trang Quản lý tài khoản", 12000);
+    loiConsole(p, "Toàn quyền khối trống");
   });
   p.close();
 } catch (e) {

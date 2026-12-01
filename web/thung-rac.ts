@@ -3,11 +3,11 @@
 //   - «Đơn hàng»: `GET /api/orders/thung-rac` — mỗi đơn đã xoá một dòng (mã đơn mở trang đơn — Toàn quyền mở thẳng được, kể cả nháp người lập đã tự xoá (C6); tên khách; ai xoá;
 //     lúc nào; lý do), nút «Khôi phục» mở hộp có ô lý do (`hopCoLyDo`, `POST /api/orders/:id/khoi-phuc`). Đợt 1 Phần 1 chỉ có đơn hàng nên chưa có bộ lọc theo loại (Đ6).
 //   - «Người giữ Quyền xoá»: `GET /api/staff`, lọc tài khoản giữ mã `DATA_TRASH` (câu hỏi DANH TÍNH — ai đang giữ mã, không phải «được làm gì»); mỗi dòng có lối sang màn sửa
-//     tài khoản có sẵn (`/staff?id=…`) — cấp / gỡ đi qua đúng lệnh đổi quyền có sẵn, không lệnh ghi mới (Đ6 «phần cấp quyền»).
+//     tài khoản có sẵn (`/staff?id=…`) — cấp / gỡ đi qua đúng lệnh đổi quyền có sẵn, không lệnh ghi mới (Đ6 «phần cấp quyền»); chưa ai giữ thì khối trống có nút «Quản lý tài khoản».
 // Khuôn Danh sách của khung gốc (ADR-0222): rỗng / đang tải / lỗi là khuôn trạng thái chung trong khối. Không innerHTML.
 import { ApiError, api, type Api } from "./api";
-import { moTrang } from "../src/shared/muc-giao-dien";
-import { PERMISSION_LABEL } from "../src/shared/permissions";
+import { TRANG, moTrang } from "../src/shared/muc-giao-dien";
+import { PERMISSION_LABEL, can } from "../src/shared/permissions";
 import { homeRedirect } from "../src/shared/start-page";
 import { byId, h, replaceChildren } from "./dom";
 import { dateTime } from "./format";
@@ -92,7 +92,10 @@ async function taiNguoiGiu(): Promise<void> {
         ),
       ),
     );
-    replaceChildren(quyenTt, giu.length === 0 ? trangThaiHeThong("rong", { cau: "Chưa ai được cấp Quyền xoá." }) : null);
+    // Chưa ai giữ: vẫn có lối sang màn sửa tài khoản (docs/BANG-THAM-CHIEU.md mục «Thùng rác»; đợt sửa cuối 02/12, g4) — nút mang đúng tên màn «Quản lý tài khoản» đã có ở bảng;
+    // ẩn / hiện hỏi bảng quyền (ô `account.view` — cùng ô `TRANG.taiKhoan.hien`), không gọi `moTrang` cho khoá của trang khác (bài «một nguồn» của muc-hien-mo-duoc).
+    const sangTaiKhoan = can(staff, "account.view") ? { nhan: "Quản lý tài khoản", khiBam: () => location.assign(TRANG.taiKhoan.duong) } : undefined;
+    replaceChildren(quyenTt, giu.length === 0 ? trangThaiHeThong("rong", { cau: "Chưa ai được cấp Quyền xoá.", nut: sangTaiKhoan }) : null);
   } catch (err) {
     quyenDs.hidden = true;
     replaceChildren(quyenTt, trangThaiHeThong("loi-may-chu", { loi: err instanceof ApiError ? err : null, thuLai: () => void taiNguoiGiu() }));
