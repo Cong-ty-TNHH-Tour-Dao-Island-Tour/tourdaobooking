@@ -320,7 +320,7 @@ test("bảng giây npm test là ĐỒNG HỒ TƯỜNG cả tệp đo trên GitHu
   // muc-hien-mo-duoc-1/2/3 gọi hàng trăm đường × mọi tập quyền TRƯỚC khi khai bài: giây các bài ≈ 0 nhưng đồng hồ tường 67–93 giây trên GitHub.
   // Bảng cũ (giây các bài, đo ở máy) coi chúng là 0 ⇒ dồn vào cùng phần ⇒ phần 9 chạy 12 phút.
   const tg = JSON.parse(readFileSync(new URL("../scripts/thoi-gian-test.json", import.meta.url), "utf8")) as Record<string, number>;
-  for (const k of [1, 2, 3]) assert.ok((tg[`src/muc-hien-mo-duoc-${k}.test.ts`] ?? 0) >= 30, `muc-hien-mo-duoc-${k}: ${tg[`src/muc-hien-mo-duoc-${k}.test.ts`]}`);
+  for (const k of [1, 2, 3, 4, 5, 6, 7, 8]) assert.ok((tg[`src/muc-hien-mo-duoc-${k}.test.ts`] ?? 0) >= 30, `muc-hien-mo-duoc-${k}: ${tg[`src/muc-hien-mo-duoc-${k}.test.ts`]}`);
   // KHÔNG đòi mọi tệp có số đo: tệp kiểm mới (vd 5 tệp Trả sau nhập từ main 6/11) rơi về ước lượng theo cỡ tệp đúng thiết kế; đòi đủ thì mỗi tệp
   // mới làm npm test đỏ. Chỉ chặn bảng mục nát: phần lớn tệp phải có số đo (đo lại khi tụt dưới 90 %).
   const ds = lib.danhSachTest().filter((t) => t !== lib.TEP_DO_GIO);

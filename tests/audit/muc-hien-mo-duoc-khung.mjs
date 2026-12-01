@@ -48,7 +48,7 @@ import { O_TOI, O_TRANG_CHU, nhomMayTinh } from "../../src/shared/trang-chu-o.ts
 // Đường gọi chính tách khỏi TRANG (Ruling R-P27, sổ đại lý đợt 2 Task 12): cùng giá trị, chỉ đổi nguồn.
 import { GOI_CHINH } from "../../src/shared/muc-giao-dien-goi.ts";
 
-export const SO_PHAN = 4;
+export const SO_PHAN = 8;
 const SO_TAP = 1 << PERMISSION_CODES.length;
 const TAP = Array.from({ length: SO_TAP }, (_, m) => m);
 const idCua = (m) => `00000000-0000-4000-8000-${String(m).padStart(12, "0")}`;
