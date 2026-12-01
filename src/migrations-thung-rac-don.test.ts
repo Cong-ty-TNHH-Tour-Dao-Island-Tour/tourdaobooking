@@ -573,6 +573,34 @@ test("C8-2: lô «Thay lần thu» có dòng đảo (N ≥ 1) trên đơn trong 
   chan(() => thuMangDau(db, { order: xoa, amount: 50_000, collector: nv.party, dau: "m-xoa" }), "dấu của lô đã khép không dùng lại được để lách");
 });
 
+// Vòng sửa 1 (người soát Task 5b, QUAN TRỌNG 1; phán quyết điều phối (a)): lô Thay N ≥ 1 mà TĂNG tiền (đảo 300.000, ghi 5.000.000) là khoản thu mới của khách (ADR-0165 Đ3).
+// Phiếu đánh dấu của đơn đã xoá so tổng khoản thu MỚI của khách mang dấu với tổng khoản thu CỦA KHÁCH bị đảo cùng dấu (số tiền luôn dương — CHECK amount > 0; dòng đảo chép số
+// của dòng gốc): lớn hơn → da_xoa. Đảo một khoản TRẢ LẠI khách trong lô không được tính để bù (đảo khoản trả lại vẫn làm được bằng lệnh đảo thường).
+test("C8-2 (vòng sửa 1): lô Thay trên đơn đã xoá không được làm TĂNG tiền thu — mới > bị đảo → da_xoa, cả lô đổ; bằng, nhỏ hơn, tách hai khoản cùng tổng → qua; đảo khoản trả lại khách không bù được; đơn còn sống: tăng → qua", () => {
+  const db = openDb();
+  const nv = nhanVien(db);
+  const loThay = (o: string, goc: readonly string[], moi: readonly number[], dau: string) => lo(db, () => {
+    for (const amount of moi) thuMangDau(db, { order: o, amount, collector: nv.party, dau });
+    for (const g of goc) daoMangDau(db, g, dau);
+    phieuThay(db, o, dau);
+  });
+  // Sinh đôi trên đơn còn sống: lô tăng tiền qua (trước Đã giao không ràng số — sửa khoản thu ghi thiếu).
+  const song = donXacNhanTho(db, nv.id);
+  loThay(song, [khoanThu(db, { order: song, amount: 300_000, collector: nv.party })], [5_000_000], "t-song");
+  assert.equal(demDau(db, "t-song"), 2);
+  const xoa = donXacNhanTho(db, nv.id);
+  const g = [300_000, 300_000, 300_000, 200_000].map((amount) => khoanThu(db, { order: xoa, amount, collector: nv.party }));
+  const tra = khoanThu(db, { order: xoa, amount: 100_000, kind: "CUSTOMER_REFUND", collector: nv.party });
+  thungRac(db, xoa);
+  chan(() => loThay(xoa, [g[0]!], [5_000_000], "t-tang"), "đảo 300.000, ghi 5.000.000 trên đơn đã xoá là khoản thu mới");
+  assert.equal(demDau(db, "t-tang"), 0, "cả lô đổ");
+  chan(() => loThay(xoa, [g[3]!, tra], [300_000], "t-tra"), "đảo khoản trả lại khách (100.000) không bù được: khoản thu mới 300.000 > khoản thu bị đảo 200.000");
+  loThay(xoa, [g[0]!], [300_000], "t-bang");
+  loThay(xoa, [g[1]!], [250_000], "t-nho");
+  loThay(xoa, [g[2]!], [100_000, 200_000], "t-tach");
+  assert.deepEqual(["t-bang", "t-nho", "t-tach"].map((d) => demDau(db, d)), [2, 2, 3], "bằng, nhỏ hơn, tách hai khoản cùng tổng: qua");
+});
+
 test("C8-2: lô Thay KHÔNG dòng đảo (N = 0 — ghi bù, huỷ khoản phân định: tiền mới thật) trên đơn Đã giao trong Thùng rác → da_xoa ở phiếu đánh dấu, cả lô đổ; đơn còn sống → qua", () => {
   const db = openDb();
   const nv = nhanVien(db);
@@ -673,6 +701,9 @@ const maMayChu = (): string[] => {
   return di(SRC).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"));
 };
 const demChu = (ma: string, chu: string) => ma.split(chu).length - 1;
+/** Câu GHI vào bil_payment_receipt, chịu khoảng trắng bất kỳ: INSERT INTO, INSERT OR <x> INTO, REPLACE INTO. Dùng CHUNG để chọn tệp, đếm chữ và lọc câu đã đăng ký (vòng sửa 1). */
+const GHI_KHOAN_THU = /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO)\s+bil_payment_receipt\b/gi;
+const demGhi = (ma: string) => [...ma.matchAll(GHI_KHOAN_THU)].length;
 /** Đường đặt dấu replacement_id (tệp → hàm → nơi gọi) — bài dưới kiểm đúng danh sách này; báo cáo Task 5b trích lại. */
 const DUONG_DAT_DAU = {
   cau: ["billing.thay_receipt_dao", "billing.thay_receipt_moi"],
@@ -684,12 +715,12 @@ test(`C8-2 (ghim miễn): chỉ lô Thay mang dấu replacement_id — câu ${DU
   const tep = maMayChu();
   const doc = (f: string) => readFileSync(f, "utf8");
   // (1) Mọi câu chèn bil_payment_receipt đi qua defineSql (billing là module nghiêm) và có danh sách cột tường minh; chỉ hai câu của lô Thay có cột replacement_id.
-  const tepGhi = tep.filter((f) => doc(f).includes("INSERT INTO bil_payment_receipt"));
+  const tepGhi = tep.filter((f) => demGhi(doc(f)) > 0);
   for (const f of tepGhi) await import(pathToFileURL(f).href);
-  const cau = registeredSql().filter((e) => /\bINSERT\s+INTO\s+bil_payment_receipt\b/i.test(e.sql));
-  assert.equal(cau.length, tepGhi.reduce((s, f) => s + demChu(doc(f), "INSERT INTO bil_payment_receipt"), 0), "câu chèn bil_payment_receipt không qua defineSql — bài này không đọc được cột");
+  const cau = registeredSql().filter((e) => demGhi(e.sql) > 0);
+  assert.equal(cau.reduce((s, e) => s + demGhi(e.sql), 0), tepGhi.reduce((s, f) => s + demGhi(doc(f)), 0), "câu ghi bil_payment_receipt không qua defineSql — bài này không đọc được cột");
   assert.ok(cau.length >= 10, `chống bài rỗng: chỉ thấy ${cau.length} câu chèn bil_payment_receipt`);
-  const cot = (sql: string) => /INSERT\s+INTO\s+bil_payment_receipt\s*\(([^)]*)\)/i.exec(sql)?.[1];
+  const cot = (sql: string) => /(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO)\s+bil_payment_receipt\s*\(([^)]*)\)/i.exec(sql)?.[1];
   assert.deepEqual(cau.filter((e) => cot(e.sql) === undefined).map((e) => e.name), [], "câu chèn không liệt kê cột (chép cả dòng) có thể mang dấu");
   assert.deepEqual(cau.filter((e) => /\breplacement_id\b/.test(cot(e.sql)!)).map((e) => `${e.module}.${e.name}`).sort(), DUONG_DAT_DAU.cau);
   assert.ok(!tep.some((f) => /UPDATE\s+bil_payment_receipt\s+SET[^`]*replacement_id/i.test(doc(f))), "không câu sửa nào đặt dấu (khoản thu chỉ-thêm)");
@@ -707,6 +738,12 @@ test(`C8-2 (ghim miễn): chỉ lô Thay mang dấu replacement_id — câu ${DU
     }
   }
   assert.deepEqual(hamDung, DUONG_DAT_DAU.hamDung, "hàm dựng câu mang dấu được gọi ở chỗ mới — xem lại miễn C8-2 của 0196");
+  // Không lách bằng tên khác (vòng sửa 1): chỉ thay-lan-thu.ts nhắc tới hai hàm dựng; không bí danh, không nhập / xuất lại cả khối hai tệp lô Thay.
+  const nhac = (re: RegExp) => tep.filter((f) => re.test(doc(f))).map(goc).sort();
+  assert.deepEqual(nhac(/\breceiptThay(?:Moi|Dao)Statement\b/), ["modules/billing/thay-lan-thu-repo.ts", "modules/billing/thay-lan-thu.ts"], "hàm dựng câu mang dấu được nhắc ở tệp mới");
+  assert.deepEqual(nhac(/\b(?:receiptThay(?:Moi|Dao)Statement|chuanBiLoThay)\s+as\b|(?:import|export)\s+\*\s+(?:as\s+\w+\s+)?from\s+["'][^"']*thay-lan-thu(?:-repo)?(?:\.ts)?["']/), [],
+    "bí danh / nhập hay xuất lại cả khối làm bài đếm lời gọi mất dấu");
+  assert.deepEqual(nhac(/\bchuanBiLoThay\b/), Object.keys(DUONG_DAT_DAU.noiGoi).sort(), "chuanBiLoThay được nhắc (nhập / xuất lại) ở tệp mới");
   const thay = doc(join(SRC, "modules/billing/thay-lan-thu.ts"));
   const than = thay.slice(thay.indexOf("export async function chuanBiLoThay("));
   assert.ok(than.length > 0 && !/\nexport /.test(than), "chuanBiLoThay phải là hàm cuối tệp (bài cắt thân tới hết tệp)");
@@ -716,6 +753,7 @@ test(`C8-2 (ghim miễn): chỉ lô Thay mang dấu replacement_id — câu ${DU
   // Câu chèn phiếu đứng ở mức thân hàm (thụt hai dấu cách, đầu dòng): không nằm trong nhánh điều kiện nào.
   assert.match(than, /\n {2}stmts\.push\(postingPlainStatement\(db, \{ id: markerId, kind: "REPLACEMENT"/, "phiếu REPLACEMENT mang CÙNG dấu, cùng danh sách câu, không điều kiện");
   assert.match(than, /return \{ ok: true, value: \{ stmts,/, "trả TRỌN danh sách câu");
+  assert.equal(demChu(than, "return { ok: true"), 1, "chuanBiLoThay chỉ có MỘT đường trả thành công (danh sách câu có phiếu)");
   // (3) Nơi gọi chuanBiLoThay: đúng danh sách, mỗi nơi đưa trọn danh sách câu vào lô (không lọc / cắt).
   const noiGoi: Record<string, number> = {};
   for (const f of tep) {

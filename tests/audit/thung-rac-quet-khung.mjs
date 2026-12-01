@@ -36,7 +36,7 @@
 // DẤU VẾT KHÔNG GỒM MÃ CHẶNG (`legId`, Task 6 vòng sửa 1, m3): chuyến đã kết thúc giữ suất của đơn đã xoá (ADR-0164 Đ3) và suất mang `legId` — mã mờ của dòng chặng, không mang tên,
 // mã đơn hay số của đơn; không route ĐỌC nào nhận `legId` làm tham số (danh sách THAM_SO), route GHI nhận chặng của đơn đã xoá trả 410 (bài src/modules/van-chuyen/xep-don-da-xoa.test.ts).
 // Coi `legId` là dấu vết thì phải bỏ cả suất — trái «giữ số khách». Mã chặng của đơn đã xoá vẫn rời lịch (DANH_SACH_ROI_DI) và cứu hộ (số so với S0′).
-// GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở CHUA_NHAY — route đọc dữ liệu đơn mà chưa thấy đơn ở S1 — và KHONG_VOI_TOI): tham số ghi «giả» ở THAM_SO là mã không có
+// GIỚI HẠN (ghi để người sau biết bài KHÔNG phủ gì; máy ghi ở KHONG_VOI_TOI — CHUA_NHAY, route đọc dữ liệu đơn mà chưa thấy đơn ở S1, đã rỗng từ Task 5b): tham số ghi «giả» ở THAM_SO là mã không có
 // thật (route trả 404 với mọi ghế); route trả 503 / 426 vì khung thử tắt Face ID / Bảng tin; `POST /api/ve/quet` không quét ở đây (có nhánh ghi — bài riêng src/thung-rac-ve.test.ts,
 // cùng Trọng tâm soát 3 và cấp bù). Task 5 đã gieo (X1 khoản nộp, yêu cầu điều chỉnh, tự ghi; X3 ảnh biên lai, khoản lùi về tháng trước; X8 đơn huỷ cũ giữ cọc; X9 đơn đã giao có phân
 // định; tin thủ công thật); Task 6 gieo vé (X10, X7), ảnh bàn giao (X1), chuyến gián đoạn (X7). Task 5b (chủ C7 «theo khuyến nghị cả bốn»): số lần Từ chối, khoá «đã chụp» của ba dòng
@@ -260,7 +260,7 @@ export const TRANG_TOAN_QUYEN = {
 
 /**
  * Route ĐÃ ĐỌC và KHÔNG đọc dữ liệu đơn — ghi TAY kèm lý do, CHỈ cho route máy không tự xếp được (xem «cổng đủ danh sách» trong kiemPhan: không ghế nào được 2xx ở S1, hoặc câu SQL
- * có nhắc nguồn đơn mà thân không mang dữ liệu đơn). Khi không chắc thì ghi CHUA_NHAY (kèm cần gieo gì), không ghi ở đây. Route có tên mà thấy đơn ở S1 ⇒ đỏ; route máy tự xếp được ⇒ đỏ «thừa».
+ * có nhắc nguồn đơn mà thân không mang dữ liệu đơn). Khi không chắc thì GIEO cho route thấy đơn ở S1 rồi ghi PHAI_NHAY (CHUA_NHAY đã rỗng, có bài giữ rỗng — Task 5b), không ghi ở đây. Route có tên mà thấy đơn ở S1 ⇒ đỏ; route máy tự xếp được ⇒ đỏ «thừa».
  */
 export const KHONG_DOC_DON = {
   "GET /api/account/passkeys": "khoá Face ID của chính người gọi (khung thử tắt Face ID ⇒ 503)",
@@ -1145,13 +1145,13 @@ export async function kiemPhan(phan) {
   });
 
   // CỔNG ĐỦ DANH SÁCH (ADR-0164 Đ4 «thêm route mới mà quên lọc thì bài này bắt»): route không thấy đơn ở S1 thì phải được XẾP — máy tự xếp «không đọc đơn» khi có ghế nhận 2xx ở S1
-  // và MỌI câu SQL các lời gọi S1 của route đã chạy không nhắc nguồn đơn (docDuLieuDon); còn lại phải có tên ở một danh sách. Route mới đọc đơn mà gieo chưa tới ⇒ đỏ, buộc ghi CHUA_NHAY.
+  // và MỌI câu SQL các lời gọi S1 của route đã chạy không nhắc nguồn đơn (docDuLieuDon); còn lại phải có tên ở một danh sách. Route mới đọc đơn mà gieo chưa tới ⇒ đỏ, buộc gieo tới rồi ghi PHAI_NHAY (CHUA_NHAY rỗng — Task 5b).
   const s1Cua = (k) => [...s1.values()].filter((r) => r.k === k);
   const tuXep = routes.filter((k) => !nhay.has(k) && s1Cua(k).some((r) => r.status >= 200 && r.status < 300) && !s1Cua(k).some((r) => r.docDon));
   test(`${nhan} cổng đủ danh sách: mọi route quét được xếp — thấy đơn ở S1 (${routes.filter((k) => nhay.has(k)).length}), máy tự xếp «không đọc đơn» (${tuXep.length}: có ghế 2xx ở S1, mọi câu SQL không nhắc nguồn đơn — ${NGUON_DON.size} bảng / view tính từ lược đồ, trừ ${BANG_CAU_HINH_DON.size} bảng cấu hình ord_*), hoặc có tên ở PHAI_NHAY / CHUA_NHAY / KHONG_VOI_TOI / KHONG_DOC_DON / TRANG_TOAN_QUYEN`, () => {
     const coTen = (k) => PHAI_NHAY.includes(k) || CHUA_NHAY[k] !== undefined || KHONG_VOI_TOI[k] !== undefined || KHONG_DOC_DON[k] !== undefined || TRANG_TOAN_QUYEN[k] !== undefined;
     const chuaXep = routes.filter((k) => !nhay.has(k) && !tuXep.includes(k) && !coTen(k));
-    assert.deepEqual(chuaXep, [], "route chưa được xếp: đọc đơn mà gieo chưa tới ⇒ CHUA_NHAY (kèm cần gieo gì); chắc chắn không đọc đơn ⇒ KHONG_DOC_DON (kèm lý do)");
+    assert.deepEqual(chuaXep, [], "route chưa được xếp: đọc đơn mà gieo chưa tới ⇒ gieo cho route thấy đơn ở S1 rồi ghi PHAI_NHAY (CHUA_NHAY phải rỗng); chắc chắn không đọc đơn ⇒ KHONG_DOC_DON (kèm lý do)");
     const thua = Object.keys(KHONG_DOC_DON).filter((k) => routes.includes(k) && tuXep.includes(k));
     assert.deepEqual(thua, [], "KHONG_DOC_DON thừa: máy đã tự xếp route này — bỏ dòng ghi tay");
     const sai = Object.keys(KHONG_DOC_DON).filter((k) => routes.includes(k) && nhay.has(k));

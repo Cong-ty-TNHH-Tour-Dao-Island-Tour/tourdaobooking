@@ -27,7 +27,8 @@
 --   (CUSTOMER_REFUND) và dòng đảo (chép kind_code gốc, đặt reverses_id — câu receipt_reversal) đi qua. «Thay lần thu» (chủ C8-2 2026-12-01 «theo khuyến nghị cả bốn»:
 --   sửa sổ = đảo + ghi lại, không phải khoản thu mới; phương án A của người điều phối, cùng khuôn miễn gộp hồ sơ — miễn theo HÌNH lô): khoản thu mang dấu replacement_id
 --   của lô ĐANG GHI (phiếu REPLACEMENT cùng id chưa có — lô chèn phiếu cuối) đi qua; phiếu REPLACEMENT của đơn đã xoá đòi ít nhất một dòng ĐẢO cùng dấu, cùng đơn đã chèn
---   trước trong lô (bil_posting_thay_lan_thu_don_da_xoa) ⇒ lô N = 0 (ghi bù, huỷ khoản phân định — tiền mới thật) đổ cả lô. Dấu của lô đã khép không dùng lại được.
+--   trước trong lô và tổng khoản thu mới không lớn hơn tổng khoản thu bị đảo (bil_posting_thay_lan_thu_don_da_xoa) ⇒ lô N = 0 (ghi bù, huỷ khoản phân định — tiền mới thật)
+--   và lô tăng tiền đổ cả lô. Dấu của lô đã khép không dùng lại được.
 --   Lỗ còn lại (một lô chèn dòng mang dấu mà không chèn phiếu): bài quét mã «chỉ lô Thay mang dấu…» của src/migrations-thung-rac-don.test.ts ghim mọi đường đặt
 --   replacement_id đều chèn phiếu cùng lô. bil_deposit_approval chặn chiều ĐÍCH target_order_id (chuyển
 --   cọc VÀO đơn đã xoá là khoản thu mới của khách); chuyển cọc RA khỏi đơn đã xoá sang đơn còn sống và dòng huỷ duyệt (target NULL) đi qua.
@@ -197,12 +198,18 @@ WHEN NEW.kind_code = 'CUSTOMER_PAYMENT' AND NEW.reverses_id IS NULL
   AND EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
--- C8-2: phiếu đánh dấu của lô «Thay lần thu» trên đơn đã xoá chỉ qua khi lô đã chèn ít nhất một dòng ĐẢO cùng dấu, cùng đơn (sửa sổ = đảo + ghi lại). Lô N = 0 → da_xoa,
--- cả lô đổ (kể cả khoản thu mang dấu vừa được miễn ở trigger trên). bil_posting.order_id vẫn được miễn chung (MIEN_CHAN_DON_DA_XOA) — trigger này chỉ xét phiếu REPLACEMENT.
+-- C8-2: phiếu đánh dấu của lô «Thay lần thu» trên đơn đã xoá chỉ qua khi lô đã chèn ít nhất một dòng ĐẢO cùng dấu, cùng đơn (sửa sổ = đảo + ghi lại) VÀ lô không làm tăng tiền
+-- thu của khách: tổng khoản thu MỚI của khách mang dấu không lớn hơn tổng khoản thu CỦA KHÁCH bị đảo cùng dấu (vòng sửa 1 của người soát Task 5b — phán quyết điều phối (a);
+-- số tiền luôn dương, dòng đảo chép số của dòng gốc; đảo một khoản trả lại khách không được tính để bù). Lô N = 0 hoặc lô tăng tiền → da_xoa, cả lô đổ (kể cả khoản thu mang dấu
+-- vừa được miễn ở trigger trên). bil_posting.order_id vẫn được miễn chung (MIEN_CHAN_DON_DA_XOA) — trigger này chỉ xét phiếu REPLACEMENT.
 CREATE TRIGGER bil_posting_thay_lan_thu_don_da_xoa BEFORE INSERT ON bil_posting
 WHEN NEW.kind_code = 'REPLACEMENT'
   AND EXISTS (SELECT 1 FROM v_ord_order_trash t WHERE t.order_id = NEW.order_id)
-  AND NOT EXISTS (SELECT 1 FROM bil_payment_receipt d WHERE d.replacement_id = NEW.id AND d.order_id = NEW.order_id AND d.reverses_id IS NOT NULL)
+  AND (NOT EXISTS (SELECT 1 FROM bil_payment_receipt d WHERE d.replacement_id = NEW.id AND d.order_id = NEW.order_id AND d.reverses_id IS NOT NULL)
+    OR COALESCE((SELECT SUM(n.amount) FROM bil_payment_receipt n
+                  WHERE n.replacement_id = NEW.id AND n.order_id = NEW.order_id AND n.reverses_id IS NULL AND n.kind_code = 'CUSTOMER_PAYMENT'), 0)
+     > COALESCE((SELECT SUM(d.amount) FROM bil_payment_receipt d
+                  WHERE d.replacement_id = NEW.id AND d.order_id = NEW.order_id AND d.reverses_id IS NOT NULL AND d.kind_code = 'CUSTOMER_PAYMENT'), 0))
 BEGIN SELECT RAISE(ABORT, 'da_xoa: Dữ liệu này đã bị xoá'); END;
 
 CREATE TRIGGER bil_deposit_approval_khong_ghi_don_da_xoa BEFORE INSERT ON bil_deposit_approval

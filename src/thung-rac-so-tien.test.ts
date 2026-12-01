@@ -482,6 +482,26 @@ test("C8-2: trên đơn đã xoá, lô Thay KHÔNG đảo khoản thu nào (N = 
   assert.deepEqual(anhSo(w).dem, truoc, "bị chặn thì không ghi dòng nào (cả lô đổ, kể cả khoản thu mang dấu)");
 });
 
+// Vòng sửa 1 (người soát Task 5b, QUAN TRỌNG 1; phán quyết điều phối (a)): «Thay lần thu» làm TĂNG tiền thu (đảo 300.000, ghi 5.000.000) là khoản thu mới của khách — máy chủ
+// không chặn (trước Đã giao không ràng số), CSDL chặn ở phiếu đánh dấu. Bằng / nhỏ hơn: bảng LENH_SO (300.000 → 250.000; T4).
+test("C8-2 (vòng sửa 1): «Sửa khoản thu đã ghi» làm TĂNG tiền thu trên đơn đã xoá ⇒ 410 «Dữ liệu này đã bị xoá», không ghi gì; đơn còn sống ⇒ 201", async () => {
+  const w = setup();
+  const coTien = async () => {
+    const d = await donXacNhan(w);
+    await ok(w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 300_000, hinhThuc: "CASH", nguoiThu: "cong_ty" } }), 201, "công ty thu");
+    return { id: d.id, rc: khoanThu(w, d.id) };
+  };
+  const tang = (x: { id: string; rc: string }) =>
+    w.call("POST", "/api/ledger/receipt-replacements", { as: ACC, body: { orderId: x.id, cu: [x.rc], moi: [{ soTien: 5_000_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "khách đưa thêm, sửa lại cho đúng" } });
+  await ok(tang(await coTien()), 201, "sinh đôi: đơn còn sống sửa tăng được");
+  const x = await coTien();
+  await ok(xoa(w, x.id), 200, "Toàn quyền xoá đơn có tiền");
+  const truoc = anhSo(w).dem;
+  const r = await tang(x);
+  assert.deepEqual([r.status, r.json], [410, { error: { code: "da_xoa", message: CAU_DA_XOA } }], r.text.slice(0, 200));
+  assert.deepEqual(anhSo(w).dem, truoc, "cả lô đổ — không dòng đảo, không khoản thu mang dấu, không phiếu");
+});
+
 test("tiêu chí 4: khoản thu MỚI của khách trên đơn đã xoá bị chặn ở CSDL (quan sát chặn thật) và route trả 410 «Dữ liệu này đã bị xoá»; chuyển cọc VÀO đơn đã xoá bị chặn", async () => {
   const w = setup();
   // Khoản thu mới của khách (đơn đã xác nhận, CHƯA giao — đơn đã giao thì máy chủ trả 409 «Khách đã trả đủ» trước): route trả 410 (máy chủ dịch lỗi CSDL) — không 500, không ghi gì.
