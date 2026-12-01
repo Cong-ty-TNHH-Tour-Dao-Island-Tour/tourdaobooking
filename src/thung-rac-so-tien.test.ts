@@ -1,7 +1,8 @@
 // ADR-0165 tiêu chí nghiệm thu 1–7 (đọc bằng tên mới của ADR-0238 «Tên gọi»: Ẩn → Xoá, Hiện lại → Khôi phục, «Đơn đã ẩn» → «Đơn đã xoá») — Task 5 kế hoạch 2026-12-01, với đơn CÓ TIỀN
 // do Toàn quyền xoá qua route thật. Bài quét đường đọc (tests/audit/thung-rac-quet-khung.mjs) giữ phần «không lộ» của mọi route; bài này giữ phần SỐ và LỆNH SỔ:
 //   1. mọi bảng bil_* có đúng số dòng như trước; số dư từ v_bil_party_balance giống hệt;   2. kiểm dữ liệu (audit-checks) 0 vi phạm mức fail trước / sau, kể cả đơn đã giao;
-//   3. «Doanh thu của tôi» và số đếm giảm đúng đơn đó;   4. Kế toán nộp, đảo được dòng của đơn đã xoá; khoản thu MỚI của khách bị CSDL từ chối (và route trả 410 rõ ràng —
+//   3. «Doanh thu của tôi» và số đếm giảm đúng đơn đó;   4. Kế toán nộp, đảo, «Thay lần thu» (C8-2) được trên đơn đã xoá; khoản thu MỚI của khách — kể cả ghi bù N = 0
+//      và huỷ khoản phân định (đòi được khách) — bị CSDL từ chối (và route trả 410 rõ ràng —
 //      cả «Khách đã trả bạn X» kèm khoản nộp của đại lý);   5. xoá rồi khôi phục: mọi con số như cũ;   6. tài khoản giữ quyền Đối tác thấy «Đơn đã xoá» mà không nhận mã đơn
 //      lẫn id của đơn; Đối tác không mở được đơn;   7. đơn huỷ còn giữ cọc sau khi xoá vẫn ở Sổ cọc với hạn hoàn đúng.
 // Tên người, SĐT là GIẢ.
@@ -143,11 +144,24 @@ async function donCoKhoanNop(w: W) {
   return { id, nop: nop.id, soTien: nop.amount };
 }
 type Ket = { status: number; text: string; json: any };
+/** Hiệu ứng của một lô «Thay lần thu» trên đơn đã xoá (C8-2): khoản thu cũ có dòng đảo, khoản thu thay thế đúng số, cả hai mang dấu = id phiếu REPLACEMENT duy nhất của đơn. */
+function thayDaGhi(w: W, id: string, cu: string, soMoi: number, viec: string): void {
+  const phieu = w.q("SELECT id FROM bil_posting WHERE order_id = ? AND kind_code = 'REPLACEMENT'", id) as { id: string }[];
+  assert.equal(phieu.length, 1, `${viec}: một phiếu đánh dấu`);
+  const dau = phieu[0]!.id;
+  assert.equal(w.q("SELECT count(*) AS n FROM bil_payment_receipt WHERE reverses_id = ? AND replacement_id = ?", cu, dau)[0].n, 1, `${viec}: khoản thu cũ có dòng đảo mang dấu`);
+  assert.deepEqual(w.q("SELECT amount FROM bil_payment_receipt WHERE order_id = ? AND reverses_id IS NULL AND replacement_id = ?", id, dau).map((r: any) => Number(r.amount)), [soMoi], `${viec}: khoản thu thay thế đúng số, mang dấu`);
+  assert.equal(w.q("SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", id)[0].n, 1, `${viec}: đơn vẫn ở Thùng rác`);
+}
 /**
  * Bảng lệnh sổ: `truoc` dựng đơn có tiền khi đơn CÒN SỐNG (trả đơn sẽ xoá + dữ kiện cho lệnh), bài xoá đơn bằng route thật của Toàn quyền, rồi `lam` gọi lệnh qua route thật.
  * `mong`: mã mong đợi — 2xx (lệnh sổ vẫn chạy, ADR-0165 Đ3) hoặc 410 (đang chặn, có ghi lý do).
  */
-const LENH_SO: { ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>; lam: (w: W, id: string, x: any) => Promise<Ket>; mong: 200 | 201 | 410; ghiChu?: string }[] = [
+const LENH_SO: {
+  ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>; lam: (w: W, id: string, x: any) => Promise<Ket>; mong: 200 | 201 | 410; ghiChu?: string;
+  /** Kiểm hiệu ứng riêng của lệnh (sau 2xx) — ngoài phép «có ghi» chung. */
+  hieuUng?: (w: W, id: string, x: any) => void;
+}[] = [
   {
     ten: "quyết toán «nộp về công ty»",
     truoc: async (w) => {
@@ -266,8 +280,9 @@ const LENH_SO: { ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>;
     ten: "phân định: ghi sổ T4 «ghi nhầm» (lô Thay khoản thu)",
     truoc: async (w) => { const k = await daGiaoVaQuyet(w, "T4"); return { id: k.d.id, x: { ruling: k.ruling, cu: khoanThu(w, k.d.id), con: k.d.tong - 100_000 } }; },
     lam: (w, _id, x) => w.call("POST", `/api/ledger/phan-dinh/${x.ruling}/ghi`, { as: ACC, body: { thay: { cu: [x.cu], moi: [{ soTien: x.con, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "Khách thật sự chỉ trả ngần này" } } }),
-    mong: 410,
-    ghiChu: "chủ CHO PHÉP C8-2 (1/12) nhưng CHƯA thi hành — lúc chèn, khoản thu thay thế chỉ khác khoản thu mới ở replacement_id do người gọi tự đặt; chờ quyết dấu phân biệt (Task 5b)",
+    mong: 201,
+    ghiChu: "chủ C8-2 (1/12): lô Thay có dòng đảo là sửa sổ — trigger 0196 miễn khoản thu mang dấu của lô đang ghi, phiếu đánh dấu đòi dòng đảo cùng dấu",
+    hieuUng: (w, id, x) => thayDaGhi(w, id, x.cu, x.con, "phân định T4: giảm trừ + lô Thay"),
   },
   {
     ten: "phân định: đổi bên chịu, ghi lại",
@@ -373,8 +388,9 @@ const LENH_SO: { ten: string; truoc: (w: W) => Promise<{ id: string; x?: any }>;
       return { id: d.id, x: khoanThu(w, d.id) };
     },
     lam: (w, id, rc) => w.call("POST", "/api/ledger/receipt-replacements", { as: ACC, body: { orderId: id, cu: [rc], moi: [{ soTien: 250_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "khách đưa thiếu, sửa lại cho đúng" } }),
-    mong: 410,
-    ghiChu: "chủ CHO PHÉP C8-2 (1/12) nhưng CHƯA thi hành — lúc chèn, khoản thu thay thế chỉ khác khoản thu mới ở replacement_id do người gọi tự đặt; chờ quyết dấu phân biệt (Task 5b)",
+    mong: 201,
+    ghiChu: "chủ C8-2 (1/12): «Thay lần thu» là sửa sổ (đảo + ghi lại), không phải khoản thu mới — trigger 0196 miễn theo hình lô",
+    hieuUng: (w, id, rc) => thayDaGhi(w, id, rc, 250_000, "sửa khoản thu đã ghi"),
   },
 ];
 
@@ -395,6 +411,7 @@ for (const l of LENH_SO) {
       // Chống bài rỗng: lệnh có ghi — thêm dòng ở một bảng bil_* (lệnh tiền) hoặc dòng nhật ký của đơn (lệnh chỉ đổi trạng thái, như từ chối khoản nộp).
       const sau = anhSo(w).dem;
       assert.ok(Object.keys(sau).some((k) => sau[k] !== truoc[k]) || nhatKy() > nk0, "lệnh sổ có ghi (chống bài rỗng)");
+      l.hieuUng?.(w, t.id, t.x);
     }
     assert.equal(w.q("SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", t.id)[0].n, 1, "đơn vẫn ở Thùng rác");
   });
@@ -427,6 +444,42 @@ test("C8-1 = (a), C7(c) = (a): ảnh chứng từ của đơn đã xoá — Kế
     assert.equal(tq.status, 200, `${a.ten}: Toàn quyền mở được ảnh của đơn đã xoá — ${tq.text.slice(0, 200)}`);
     assert.match(tq.headers.get("content-type") ?? "", /^image\//, `${a.ten}: thân là ảnh`);
   }
+});
+
+// Chủ C8-2 (1/12) cho phép «Thay lần thu» vì đó là sửa sổ (đảo + ghi lại). Hai lệnh cùng dùng lô Thay nhưng KHÔNG đảo khoản thu nào (N = 0) thì ghi tiền MỚI của khách:
+// «ghi bù» khoản thu của đơn Đã giao đang lệch, và «huỷ khoản phân định» khi đòi được khách — vẫn bị chặn trên đơn đã xoá (phiếu đánh dấu đòi dòng đảo cùng dấu — 0196).
+test("C8-2: trên đơn đã xoá, lô Thay KHÔNG đảo khoản thu nào (N = 0) là tiền mới của khách — «ghi bù» khoản thu và «huỷ khoản phân định» (đòi được khách) ⇒ 410, không ghi gì; đơn còn sống ⇒ 201", async () => {
+  const w = setup();
+  /** Đơn Đã giao lệch từ trước: khoản thu bị đảo đơn lẻ (dữ liệu cũ trước 0083 — CHỈ CSDL thử: gỡ trigger, chèn dòng đảo, dựng lại đúng câu cũ). */
+  const daGiaoLech = async () => {
+    const d = await donDaGiao(w);
+    const t = String(w.q("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'bil_receipt_after_delivered'")[0].sql);
+    w.sqlite.exec("DROP TRIGGER bil_receipt_after_delivered");
+    w.sqlite.prepare(`INSERT INTO bil_payment_receipt (id, order_id, kind_code, amount, collector_party_id, collector_role_code, method_code, collected_for_party_id, stage_code, occurred_date,
+      reverses_id, created_at, updated_at) SELECT ?, order_id, kind_code, amount, collector_party_id, collector_role_code, method_code, collected_for_party_id, stage_code, occurred_date, id, ?, ?
+      FROM bil_payment_receipt WHERE id = ?`).run(crypto.randomUUID(), new Date().toISOString(), new Date().toISOString(), khoanThu(w, d.id));
+    w.sqlite.exec(t);
+    return d;
+  };
+  const ghiBu = (d: { id: string; tong: number }) => w.call("POST", "/api/ledger/receipt-replacements", { as: ACC, body: { orderId: d.id, cu: [], moi: [{ soTien: d.tong, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "Ghi bù khoản thu bị đảo nhầm" } });
+  /** Đơn Đã giao, phân định T4 «khách thật sự chưa trả» đã ghi sổ (lô Thay khi đơn còn sống) — trả mã dòng POSTED để huỷ khoản khi đòi được khách. */
+  const daPhanDinhT4 = async () => {
+    const k = await daGiaoVaQuyet(w, "T4");
+    await ok(w.call("POST", `/api/ledger/phan-dinh/${k.ruling}/ghi`, { as: ACC, body: { thay: { cu: [khoanThu(w, k.d.id)], moi: [{ soTien: k.d.tong - 100_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }], lyDo: "Khách thật sự chỉ trả ngần này" } } }), 201, "ghi sổ T4");
+    return { id: k.d.id, goc: String(w.q("SELECT id FROM bil_attribution WHERE order_id = ? AND step_code = 'POSTED'", k.d.id)[0].id) };
+  };
+  const huyKhoan = (goc: string) => w.call("POST", `/api/ledger/phan-dinh/${goc}/huy`, { as: ACC, body: { soTien: 100_000, lyDo: "Khách đã trả lại tiền còn thiếu", moi: [{ soTien: 100_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }] } });
+  // Sinh đôi trên đơn còn sống: hai lệnh qua (gieo đúng luật tiền, luật lô Thay).
+  await ok(ghiBu(await daGiaoLech()), 201, "ghi bù trên đơn còn sống");
+  await ok(huyKhoan((await daPhanDinhT4()).goc), 201, "huỷ khoản phân định trên đơn còn sống");
+  const bu = await daGiaoLech();
+  const pd = await daPhanDinhT4();
+  for (const id of [bu.id, pd.id]) await ok(xoa(w, id), 200, "Toàn quyền xoá đơn có tiền");
+  const truoc = anhSo(w).dem;
+  for (const [viec, r] of [["ghi bù", await ghiBu(bu)], ["huỷ khoản phân định", await huyKhoan(pd.goc)]] as const) {
+    assert.deepEqual([r.status, r.json], [410, { error: { code: "da_xoa", message: CAU_DA_XOA } }], `${viec}: ${r.text.slice(0, 200)}`);
+  }
+  assert.deepEqual(anhSo(w).dem, truoc, "bị chặn thì không ghi dòng nào (cả lô đổ, kể cả khoản thu mang dấu)");
 });
 
 test("tiêu chí 4: khoản thu MỚI của khách trên đơn đã xoá bị chặn ở CSDL (quan sát chặn thật) và route trả 410 «Dữ liệu này đã bị xoá»; chuyển cọc VÀO đơn đã xoá bị chặn", async () => {
