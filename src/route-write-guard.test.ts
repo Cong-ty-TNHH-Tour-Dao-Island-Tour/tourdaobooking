@@ -62,6 +62,8 @@ const GUARDS: { name: string; file: string; hoiBang: boolean }[] = [
   // ADR-0213 Đ6; chủ duyệt 16/11 "Duyệt cả hai" (phương án (b), tiền lệ quyenPhieu ADR-0119): vai trên ĐỐI TƯỢNG của người gọi với tổ chức (người quản lý có hiệu lực / thành viên
   // đang mở) cho ba route /api/to-chuc/:id/*. Đ6 nói việc này KHÔNG qua hàng quyền nào ⇒ hàm không hỏi MATRIX (hoiBang: false, như luật cấp bậc mayManage).
   { name: "quyenToChuc", file: "src/modules/parties/quyen-to-chuc.ts", hoiBang: false },
+  // ADR-0238 Đ3 (kế hoạch 2026-12-01 Task 3): quyền xoá đơn — MỘT hàm thuần hỏi bảng hai lần (`data.trash`, rồi `order.modify` đúng phạm vi) và luật đơn có tiền (`data.restore`).
+  { name: "quyenXoaDon", file: "src/shared/quyen-xoa.ts", hoiBang: true },
 ];
 const GUARD_CALL_RE = new RegExp(`\\b(?:${GUARDS.map((g) => g.name).join("|")})\\s*\\(|\\bMATRIX\\[`, "g");
 
@@ -160,7 +162,7 @@ export function hasAdminDenial(rawBody: string, re: RegExp = ADMIN_DENIAL_RE): b
  * Tệp route NGOÀI `index.ts` mà bài kiểm này cũng đọc (siết, ADR-0136 Task 3.3: `orders/xac-nhan-route.ts` — nếu không đọc thì chín route của bước xác nhận đứng ngoài hàng rào 2 và
  * luật (4)). Tệp khác trong src/modules có `route("` mà không có tên ở đây ⇒ bài "mọi tệp route đều được đọc" ở dưới đỏ — không tệp route nào được trốn khỏi hàng rào.
  */
-const TEP_ROUTE_PHU: Record<string, string[]> = { orders: ["xac-nhan-route.ts", "thanh-vien-route.ts", "checkin-dich-vu-route.ts"], catalog: ["dac-diem-route.ts", "co-ve-route.ts", "nguon-ve-route.ts", "so-ho-tro-route.ts", "ngung-ban-ngay-route.ts", "gia-mua-vu-route.ts", "chi-tiet-route.ts", "anh-route.ts"], dispatch: ["ban-hang-route.ts"], pricing: ["phi-don-route.ts", "giam-phi-don-route.ts", "chuong-trinh-phi-don-route.ts"], billing: ["tra-sau-dich-vu-route.ts"] }; // billing: tra-sau-dich-vu-route.ts — ADR-0230 Đ1 (dấu Trả sau theo dịch vụ); // orders: thanh-vien-route.ts — ADR-0213 Đ8 (Task 16); catalog: ADR-0152 T7 (route đặc điểm dịch vụ); ADR-0175 Đ1.2 (ô «Vé do ai phát»); ADR-0231 (ô «Hotline trên vé»); ADR-0201 Đ1 (chi tiết dịch vụ)
+const TEP_ROUTE_PHU: Record<string, string[]> = { orders: ["xac-nhan-route.ts", "thanh-vien-route.ts", "checkin-dich-vu-route.ts", "thung-rac-route.ts"], catalog: ["dac-diem-route.ts", "co-ve-route.ts", "nguon-ve-route.ts", "so-ho-tro-route.ts", "ngung-ban-ngay-route.ts", "gia-mua-vu-route.ts", "chi-tiet-route.ts", "anh-route.ts"], dispatch: ["ban-hang-route.ts"], pricing: ["phi-don-route.ts", "giam-phi-don-route.ts", "chuong-trinh-phi-don-route.ts"], billing: ["tra-sau-dich-vu-route.ts"] }; // orders: thung-rac-route.ts — ADR-0238 Đ6 (Xoá / Khôi phục / Thùng rác); // billing: tra-sau-dich-vu-route.ts — ADR-0230 Đ1 (dấu Trả sau theo dịch vụ); // orders: thanh-vien-route.ts — ADR-0213 Đ8 (Task 16); catalog: ADR-0152 T7 (route đặc điểm dịch vụ); ADR-0175 Đ1.2 (ô «Vé do ai phát»); ADR-0231 (ô «Hotline trên vé»); ADR-0201 Đ1 (chi tiết dịch vụ)
 
 function collectRoutes(): RouteInfo[] {
   const out: RouteInfo[] = [];
@@ -481,4 +483,56 @@ test("hàng rào 2 (1c): TU_PHUC_VU_STAFF không thừa — mỗi mục là rout
     assert.equal(r!.guarded, false, `${k}: đã hỏi bảng quyền — bỏ khỏi danh sách ngoại lệ (siết)`);
     assert.ok(lyDo.trim().length >= 20, `${k}: thiếu lý do`);
   }
+});
+
+// ---- Luật ROUTE_XOA (ADR-0238 Đ3, tiêu chí 11; kế hoạch 2026-12-01 Task 3 — SIẾT, Hiến pháp Điều 9.4) ---------------------------------------------------------------
+// Mọi route «Xoá» (đường dẫn kết thúc `/xoa`) phải hỏi MỘT hàm quyền xoá `quyenXoa<Loại>(…)` trong thân handler và DÙNG kết quả (cùng nghĩa «dùng» của `isGuardedBody`: lời gọi
+// đứng trơ thành câu lệnh riêng không tính). `can(staff, "data.trash")` một mình KHÔNG đủ: thiếu ô thứ hai (phạm vi loại bản ghi) và luật đơn có tiền. Che chú thích / chuỗi trước
+// khi tìm (chữ `quyenXoa…(` trong chú thích hay chuỗi không tính). GIỚI HẠN như hàng rào 2: canh QUÊN, không canh CỐ Ý; không biết hàm có đúng loại bản ghi không.
+// Ngoại lệ CÓ TÊN, chỉ co lại: route đường `/xoa` có từ trước, là XOÁ THẬT (gỡ kho tệp), không phải đưa vào Thùng rác — mỗi mục phải là route có thật, KHÔNG gọi `quyenXoa…`.
+const XOA_THAT_KHONG_QUA_THUNG_RAC: Record<string, string> = {
+  "POST /api/anh-ban-giao/anh/:anhId/xoa": "ADR-0232 Đ7, Đ8: gỡ HẲN ảnh bàn giao (xoá kho tệp) — ô order.photo.purge, chỉ Toàn quyền; không phải Thùng rác của ADR-0238",
+  "POST /api/parties/anh-can-xoa/xoa": "ADR-0126 đ6: xoá HẲN ảnh giấy tờ hết lý do giữ (kho tệp) — ô admin.manage + party.erasure.process; không phải Thùng rác của ADR-0238",
+};
+const QUYEN_XOA_CALL_RE = /\bquyenXoa\w*\s*\(/g;
+/** Thân handler (đã che chuỗi + chú thích) có lời gọi `quyenXoa…(` mà kết quả được dùng (ký tự đứng trước không phải `;`, `{`, `}`). */
+export function hoiQuyenXoa(maskedBody: string): boolean {
+  for (const m of maskedBody.matchAll(QUYEN_XOA_CALL_RE)) {
+    let k = m.index! - 1;
+    while (k >= 0 && /\s/.test(maskedBody[k]!)) k--;
+    const before = k >= 0 ? maskedBody[k]! : "{";
+    if (before !== ";" && before !== "{" && before !== "}") return true;
+  }
+  return false;
+}
+const laRouteXoa = (r: RouteInfo): boolean => r.path.endsWith("/xoa");
+
+test("ROUTE_XOA (ADR-0238 Đ3, tiêu chí 11): mọi route đường kết thúc /xoa hỏi hàm quyenXoa…(…) và dùng kết quả — trừ ngoại lệ xoá thật có tên", () => {
+  const xoa = routes.filter(laRouteXoa);
+  assert.ok(xoa.some((r) => key(r.method, r.path) === "POST /api/orders/:id/xoa"), "chống bài rỗng: không bóc được POST /api/orders/:id/xoa");
+  const thieu = xoa
+    .filter((r) => XOA_THAT_KHONG_QUA_THUNG_RAC[key(r.method, r.path)] === undefined && !hoiQuyenXoa(maskSource(r.body)))
+    .map((r) => `${r.method} ${r.path} (${r.module})`);
+  assert.deepEqual(thieu, [], `Route xoá không hỏi hàm quyền xoá: ${thieu.join("; ")}. Gọi quyenXoa<Loại>(staff, …) trong thân và DÙNG kết quả (không chỉ can(staff, "data.trash")).`);
+});
+
+test("ROUTE_XOA: ngoại lệ xoá thật không thừa — mỗi mục là route /xoa CÓ THẬT, KHÔNG hỏi quyenXoa…, có lý do", () => {
+  for (const [k, lyDo] of Object.entries(XOA_THAT_KHONG_QUA_THUNG_RAC)) {
+    const r = routes.find((x) => key(x.method, x.path) === k);
+    assert.ok(r, `${k}: không còn là route — gỡ mục`);
+    assert.ok(laRouteXoa(r!), `${k}: không phải route /xoa — gỡ mục`);
+    assert.equal(hoiQuyenXoa(maskSource(r!.body)), false, `${k}: đã hỏi quyenXoa… — gỡ khỏi ngoại lệ (siết)`);
+    assert.ok(lyDo.trim().length >= 20, `${k}: thiếu lý do`);
+  }
+});
+
+test("ROUTE_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn lách (tự kiểm trên đoạn mã mẫu)", () => {
+  const thu = (body: string) => hoiQuyenXoa(maskSource(body));
+  assert.equal(thu(`{ const q = quyenXoaDon(staff, d); if (!q.duoc) return F(q.ma); }`), true);
+  assert.equal(thu(`{ if (!quyenXoaHoSo(staff, h).duoc) return F(); }`), true, "hàm quyền xoá của loại khác cũng tên quyenXoa…");
+  assert.equal(thu(`{ quyenXoaDon(staff, d); return json({ ok: true }); }`), false, "lời gọi trơ thành câu lệnh riêng không tính");
+  assert.equal(thu(`{ if (!can(staff, "data.trash")) return F(); return json({}); }`), false, "chỉ hỏi ô data.trash không đủ");
+  assert.equal(thu(`{ // const q = quyenXoaDon(staff, d);\n return json({}); }`), false, "trong chú thích");
+  assert.equal(thu("{ const s = `const q = quyenXoaDon(staff, d)`; return json({}); }"), false, "trong khuôn mẫu chuỗi");
+  assert.equal(thu(`{ const s = "x = quyenXoaDon(staff, d)"; return json({}); }`), false, "trong chuỗi");
 });

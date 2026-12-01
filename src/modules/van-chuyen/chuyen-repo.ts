@@ -1139,6 +1139,22 @@ const XE_CUA_DON = defineSql(
    GROUP BY a.leg_id, t.id
    ORDER BY a.leg_id, t.planned_start_ms, t.code`,
 );
+/**
+ * ADR-0164 Đ2 (giữ nguyên ở ADR-0238): «không còn khách trên chuyến chưa kết thúc» — số SUẤT KHÁCH đang mở (`kind = 'PASSENGER'`, `valid_to_at IS NULL`, mọi trạng thái suất,
+ * kể cả suất chưa có tên) trên chuyến PLANNED / RUNNING, theo MỌI chặng của đơn (kể cả chặng đã đóng — thận trọng). CHỈ gốc lắp ráp gọi qua hàm công bố
+ * `soKhachTrenChuyenChuaXong` (tiêm `ctx.donConKhachTrenChuyenMo` cho lệnh Xoá đơn). Luật kiểm dữ liệu R-ORD-XOA-1 (Task 8) phải dùng ĐÚNG định nghĩa này.
+ */
+const KHACH_TREN_CHUYEN_CHUA_XONG = defineSql(
+  "van-chuyen",
+  "khach_tren_chuyen_chua_xong",
+  `SELECT count(*) AS n FROM v_ord_leg_key k
+   JOIN vc_trip_allocation a ON a.leg_id = k.id AND a.kind = 'PASSENGER' AND a.valid_to_at IS NULL
+   JOIN vc_trip t ON t.id = a.trip_id AND t.status IN ('PLANNED', 'RUNNING')
+   WHERE k.order_id = ?1`,
+);
+export async function soKhachTrenChuyenChuaXong(db: D1Database, orderId: string): Promise<number> {
+  return (await db.prepare(KHACH_TREN_CHUYEN_CHUA_XONG).bind(orderId).first<{ n: number }>())?.n ?? 0;
+}
 export async function donTonTai(db: D1Database, orderId: string): Promise<{ status: "draft" | "confirmed" | "cancelled"; ownerId: string } | null> {
   const r = await db.prepare(DON_TON_TAI).bind(orderId).first<{ status: "draft" | "confirmed" | "cancelled"; owner_id: string }>();
   return r ? { status: r.status, ownerId: r.owner_id } : null;

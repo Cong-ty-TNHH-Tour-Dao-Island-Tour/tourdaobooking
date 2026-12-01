@@ -569,3 +569,34 @@ const BANK_TXN_CUTOFF = defineSql("billing", "bank_txn_cutoff", "SELECT cutoff_a
 export async function mocMaGiaoDich(db: D1Database): Promise<string | null> {
   return (await db.prepare(BANK_TXN_CUTOFF).first<{ cutoff_at: string }>())?.cutoff_at ?? null;
 }
+
+/**
+ * ADR-0238 Đ4 (kế hoạch 2026-12-01 Task 3, phán quyết điều phối): «ĐƠN ĐÃ CÓ TIỀN» = có ít nhất một dòng ở BẤT KỲ bảng `bil_*` nào trỏ đơn — kể cả dòng đã huỷ, đã đảo, tin nhắc hạn
+ * Trả sau, và cọc chuyển VÀO đơn (`bil_deposit_approval.target_order_id`). Danh sách (bảng, cột) đọc ở MỘT hằng; bài src/modules/billing/don-da-co-dong-tien.test.ts quét lược đồ thật
+ * (mọi bảng `bil_*` có cột `order_id` / `*_order_id`) và so bằng hằng này — bảng tiền mới mà quên thêm ở đây thì đỏ. Không gồm `ord_checkin_payment` (dấu chọn, không tiền — orders),
+ * `order_money_adjustment` (đổi giá — orders); lời khai đặt cọc `orders.declared_deposit` do orders tự xét. Gốc lắp ráp tiêm thành `ctx.donDaCoTien`.
+ */
+export const BANG_TIEN_CUA_DON: readonly (readonly [bang: string, cot: string])[] = [
+  ["bil_accounting_entry", "order_id"],
+  ["bil_adjustment_request", "order_id"],
+  ["bil_agent_remittance", "order_id"],
+  ["bil_attribution", "order_id"],
+  ["bil_credit_reminder", "order_id"],
+  ["bil_debt_line", "order_id"],
+  ["bil_deposit_approval", "order_id"],
+  ["bil_deposit_approval", "target_order_id"],
+  ["bil_outside_refund", "order_id"],
+  ["bil_payment_receipt", "order_id"],
+  ["bil_posting", "order_id"],
+  ["bil_soat_tu_ghi", "order_id"],
+];
+const DON_DA_CO_DONG_TIEN = defineSql(
+  "billing",
+  "don_da_co_dong_tien",
+  `SELECT (${BANG_TIEN_CUA_DON.map(([bang, cot]) => `EXISTS (SELECT 1 FROM ${bang} WHERE ${cot} = ?1)`).join("\n     OR ")}) AS co`,
+);
+/** Đơn đã từng có dòng tiền chưa. Không đọc được dòng kết quả ⇒ `true` (từ chối kín: chỉ Toàn quyền xoá). */
+export async function donDaCoDongTien(db: D1Database, orderId: string): Promise<boolean> {
+  const r = await db.prepare(DON_DA_CO_DONG_TIEN).bind(orderId).first<{ co: number }>();
+  return r ? r.co !== 0 : true;
+}

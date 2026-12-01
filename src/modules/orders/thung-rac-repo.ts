@@ -1,0 +1,101 @@
+// TỆP SQL "NỬA NGHIÊM" của module orders cho THÙNG RÁC CỦA ĐƠN (ADR-0238 Đ1, Đ6; migration 0196 — bảng `ord_order_trash`; hằng `NUA_NGHIEM` ở src/architecture.test.ts).
+// Mọi câu đăng ký bằng `defineSql` (câu TĨNH, tham số ?N) và chịu bài EXPLAIN: chỉ chạm bảng của orders và view công bố `v_stf_staff_label` (tên người xoá). KHÔNG bao giờ nhắc
+// bảng tiền của billing — «đơn đã có tiền» tới qua `ctx.donDaCoTien` do gốc lắp ráp tiêm; tệp này chỉ xét lời khai đặt cọc của chính đơn (`orders.declared_deposit`).
+// Import kèm đuôi .ts, KHÔNG import module khác lúc chạy (bài kiểm kiến trúc nạp tệp này thẳng bằng Node): câu nhật ký (`auditStatement`) do route ghép vào lô.
+//
+// KHUÔN LÔ (rút từ vòng soát Task 2): «Xoá» = MỘT câu chèn dòng mở (lính gác «chưa có dòng mở» TRONG câu; chỉ mục duy nhất một phần là lưới thứ hai) rồi nhật ký `changes() > 0`.
+// Không lô nào ở đây sửa `orders` hay chèn bảng bị trigger `*_khong_ghi_don_da_xoa` canh: lô xoá chèn dòng Thùng rác SAU mọi câu như thế (hôm nay không có câu nào), lô khôi phục
+// sửa dòng Thùng rác TRƯỚC mọi câu như thế — đơn ra khỏi Thùng rác y nguyên (Trọng tâm soát 5: không đổi cả `orders.updated_at`).
+import { defineSql } from "../../shared/sql-registry.ts";
+
+const BIET_DANH = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/**
+ * Đoạn điều kiện «đơn còn sống» (không có dòng Thùng rác mở) để ghép vào câu cũ của orders — `bietDanh` = bí danh của bảng `orders` trong câu đó. CHỈ dùng trong module orders
+ * (đọc thẳng bảng `ord_order_trash`); KHÔNG xuất qua `index.ts` — module khác lọc bằng view công bố `v_ord_order_trash` hoặc `locDonConSong` / `donTrongThungRac`.
+ */
+export function DIEU_KIEN_DON_CON_SONG(bietDanh: string): string {
+  if (!BIET_DANH.test(bietDanh)) throw new Error(`DIEU_KIEN_DON_CON_SONG: bí danh không hợp lệ «${bietDanh}»`);
+  return `NOT EXISTS (SELECT 1 FROM ord_order_trash t_xoa WHERE t_xoa.order_id = ${bietDanh}.id AND t_xoa.restored_at IS NULL)`;
+}
+
+// ---- Đọc ------------------------------------------------------------------------------------------------------------------------------------------
+
+export interface DonDeXoaRow {
+  id: string;
+  order_code: string;
+  staff_id: string;
+  status: "draft" | "confirmed" | "cancelled";
+  declared_deposit: number;
+}
+/** Dữ kiện của MỘT đơn cho lệnh Xoá / Khôi phục: người lập (ô `order.modify` của người xoá), trạng thái (nháp chỉ người lập ghi — ADR-0135 Đ2), lời khai đặt cọc (ADR-0238 Đ4). */
+const DON_DE_XOA = defineSql("orders", "thung_rac_don_de_xoa", "SELECT o.id, o.order_code, o.staff_id, o.status, o.declared_deposit FROM orders o WHERE o.id = ?1");
+export const donDeXoa = (db: D1Database, orderId: string): Promise<DonDeXoaRow | null> => db.prepare(DON_DE_XOA).bind(orderId).first<DonDeXoaRow>();
+
+const TRONG_THUNG_RAC = defineSql(
+  "orders",
+  "thung_rac_co_dong_mo",
+  "SELECT EXISTS (SELECT 1 FROM ord_order_trash t WHERE t.order_id = ?1 AND t.restored_at IS NULL) AS co",
+);
+/** Đơn đang ở Thùng rác (có dòng mở). Một truy vấn. */
+export async function donTrongThungRac(db: D1Database, orderId: string): Promise<boolean> {
+  return ((await db.prepare(TRONG_THUNG_RAC).bind(orderId).first<{ co: number }>())?.co ?? 0) !== 0;
+}
+
+const DON_CON_SONG_TRONG = defineSql(
+  "orders",
+  "thung_rac_don_con_song_trong",
+  `SELECT o.id FROM orders o WHERE o.id IN (SELECT value FROM json_each(?1)) AND ${DIEU_KIEN_DON_CON_SONG("o")}`,
+);
+/** Trong `orderIds`, các đơn CÓ THẬT và KHÔNG ở Thùng rác. Mảng rỗng ⇒ tập rỗng, không truy vấn. Một truy vấn, một tham số (mảng JSON). */
+export async function locDonConSong(db: D1Database, orderIds: readonly string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set();
+  const rows = (await db.prepare(DON_CON_SONG_TRONG).bind(JSON.stringify([...new Set(orderIds)])).all<{ id: string }>()).results;
+  return new Set(rows.map((r) => r.id));
+}
+
+export interface DonTrongThungRacRow {
+  id: string;
+  order_code: string;
+  customer_name: string;
+  nguoi_xoa: string;
+  deleted_at: string;
+  reason: string;
+}
+/** Trang «Thùng rác» (ADR-0238 Đ6 — chỉ Toàn quyền, route hỏi `data.restore`): mọi đơn đang có dòng mở, mới xoá trước. Tên khách đủ (Toàn quyền xem đủ); người xoá = tên hiển thị. */
+const DANH_SACH = defineSql(
+  "orders",
+  "thung_rac_danh_sach",
+  `SELECT t.order_id AS id, o.order_code, o.customer_name, COALESCE(s.label, '') AS nguoi_xoa, t.deleted_at, t.reason
+   FROM ord_order_trash t JOIN orders o ON o.id = t.order_id LEFT JOIN v_stf_staff_label s ON s.id = t.deleted_by
+   WHERE t.restored_at IS NULL
+   ORDER BY t.deleted_at DESC, t.order_id`,
+);
+export async function danhSachThungRac(db: D1Database): Promise<DonTrongThungRacRow[]> {
+  return (await db.prepare(DANH_SACH).all<DonTrongThungRacRow>()).results;
+}
+
+// ---- Ghi (câu CHƯA CHẠY — route ghép vào một `db.batch` cùng nhật ký) -----------------------------------------------------------------------------
+
+/** Xoá: chèn dòng mở CHỈ KHI đơn chưa có dòng mở (?2). Thua đua ⇒ `changes() = 0` (hoặc va chỉ mục `ord_order_trash_open_uq`) — route trả 409 `da_xoa`. */
+const CHEN = defineSql(
+  "orders",
+  "thung_rac_chen",
+  `INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+   SELECT ?1, ?2, ?3, ?4, ?5, ?3, ?4, ?3, ?4
+   WHERE NOT EXISTS (SELECT 1 FROM ord_order_trash t WHERE t.order_id = ?2 AND t.restored_at IS NULL)`,
+);
+export const cauChenThungRac = (db: D1Database, v: { id: string; orderId: string; at: string; by: string; lyDo: string }): D1PreparedStatement =>
+  db.prepare(CHEN).bind(v.id, v.orderId, v.at, v.by, v.lyDo);
+
+/** Khôi phục: đặt ba cột khôi phục (một lần — trigger `ord_order_trash_restore_once`) của dòng ĐANG MỞ. Không có dòng mở ⇒ `changes() = 0` — route trả 409. */
+const KHOI_PHUC = defineSql(
+  "orders",
+  "thung_rac_khoi_phuc",
+  `UPDATE ord_order_trash SET restored_at = ?2, restored_by = ?3, restore_reason = ?4, updated_at = ?2, updated_by = ?3
+   WHERE order_id = ?1 AND restored_at IS NULL`,
+);
+export const cauKhoiPhucThungRac = (db: D1Database, v: { orderId: string; at: string; by: string; lyDo: string }): D1PreparedStatement =>
+  db.prepare(KHOI_PHUC).bind(v.orderId, v.at, v.by, v.lyDo);
+
+/** Lỗi va chỉ mục «một dòng mở mỗi đơn» (hai lệnh Xoá cùng lúc). Lỗi khác ⇒ false, để không nuốt lỗi thật. */
+export const laVaDongMoThungRac = (e: unknown): boolean => /UNIQUE constraint failed: ord_order_trash\.order_id/.test(e instanceof Error ? e.message : String(e));

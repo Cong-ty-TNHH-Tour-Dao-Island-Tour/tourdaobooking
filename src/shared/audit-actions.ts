@@ -62,6 +62,9 @@ export const AUDIT_ACTIONS = {
   sales_invite_refused: { label: "Từ chối phụ trách đơn", group: "order" },
   cancelled: { label: "Huỷ đơn", group: "order" },
   order_cancelled_by_field: { label: "Huỷ đơn (hướng dẫn viên đang phụ trách)", group: "order" },
+  // ADR-0238 Đ1, Đ6: đưa đơn vào Thùng rác / lấy ra. `detail` = «<mã đơn> · <lý do>» (lý do đã chặn số điện thoại, mã vé — kiemLyDoXoa); KHÔNG tên, SĐT, email khách (HC 5.12, 5.20).
+  order_trashed: { label: "Xoá đơn", group: "order" },
+  order_restored: { label: "Khôi phục đơn", group: "order" },
   order_cancel_reason_classified: { label: "Phân loại lý do huỷ", group: "order" },
   // ADR-0062 Đ1-a: `doiSoKhach: true` = hành động ghi dòng `order_money_adjustment` (một cửa insertMoneyAdjustment) — tự vào tập nguồn tin "đơn đổi sau xác
   // nhận". `detail` dòng mới: "số khách: <phần đổi> · lý do: <lý do>" (khuôn có hàm đọc canh — src/shared/tin-doi-don.ts).

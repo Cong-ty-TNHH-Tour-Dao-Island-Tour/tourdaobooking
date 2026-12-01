@@ -452,6 +452,10 @@ export const MATRIX = {
   // ADR-0085 Q1 điều 3: đặt chính sách đăng nhập (quyền nào Một máy / Nhiều máy) — chỉ Toàn quyền. Route GET/PUT /api/sessions/policy (+ xem trước) hỏi ô này
   // trong handler; giao diện hỏi đúng ô này (không dùng chung auth.session.viewAll — luật 1.52).
   "auth.session.policy": chiToanQuyen(),
+  // ADR-0238 Đ2 (chủ duyệt 2026-12-01): «Xoá» — đưa bản ghi vào Thùng rác: người được Toàn quyền cấp «Quyền xoá» (cột DATA_TRASH) và Toàn quyền; ô thứ hai (phạm vi loại bản ghi) và
+  // luật đơn có tiền do MỘT hàm thuần `quyenXoaDon` (src/shared/quyen-xoa.ts) hỏi. «Khôi phục» và trang «Thùng rác»: chỉ Toàn quyền.
+  "data.trash": { ...chiToanQuyen(), DATA_TRASH: "any" },
+  "data.restore": chiToanQuyen(),
 } as const satisfies Record<string, Row>;
 
 export type OperationCode = keyof typeof MATRIX;

@@ -848,6 +848,27 @@ export interface OrderDetailResponse {
    * Chỉ có ở đơn Trả sau đã xác nhận (người xem đã qua `money.view`); null = không đọc được số nợ.
    */
   traSau?: { no: number; trangThai: TrangThaiHanTraSau; coQuyenAnHan: boolean } | null;
+  /**
+   * ADR-0238 Đ1, Đ6: đơn đang ở Thùng rác. CHỈ có (= true) khi Toàn quyền (ô `data.restore`) mở thẳng đường dẫn đơn đã xoá — người khác nhận 410 «Dữ liệu này đã bị xoá»,
+   * không nội dung. Vắng khoá = đơn còn sống (hoặc máy chủ cũ). Giao diện hiện dải «Đơn này đang ở Thùng rác» + nút «Khôi phục» theo cờ này.
+   */
+  daXoa?: true;
+}
+/** ADR-0238 Đ6: một dòng của trang «Thùng rác» (`GET /api/orders/thung-rac`, chỉ Toàn quyền) — tên hiển thị đủ (Toàn quyền xem đủ), ai xoá (tên hiển thị), lúc nào (ISO UTC), lý do. */
+export interface DonTrongThungRacDto {
+  id: string;
+  maDon: string;
+  tenHienThi: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string;
+}
+export interface ThungRacDonResponse {
+  don: DonTrongThungRacDto[];
+}
+/** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (lý do 3–300 ký tự, không số điện thoại — `kiemLyDoXoa`). */
+export interface LenhThungRacInput {
+  lyDo: string;
 }
 /**
  * `yeuCau` = yêu cầu xác nhận ĐANG MỞ của đơn (null = chưa gửi / đã rút). `canXacNhan` = đơn thuộc diện phải qua bước xác nhận (chỉ tính cho người lập; người khác false).

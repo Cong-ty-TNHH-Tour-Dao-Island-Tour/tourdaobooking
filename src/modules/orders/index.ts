@@ -78,6 +78,7 @@ import type { ChanKhaiLai } from "../../shared/dat-coc-kieu";
 import { CAN_YEU_CAU, GIA_DANH_MUC, MOC_CHUA_CO, NOT_ACTING_FOR_ORG, RACED, chanGhiNhap, conThayMatToChuc, quyenGhiNhap, STALE, BAN_CU, TRANSFER_DISABLED, TRANSFER_FEE_NOT_ALLOWED, TRAN_GIAM_GIA, catChoXetDuyet, chanChuaGioSatNgay, chanDoanXacNhan, changDangLuu, chayLoNoiChuyen, cocChoXacNhan, dichLoiXacNhan, kemChupXacNhan, khoaKhiCho, kiemCongXacNhan, laThuaChotPhiDon, nguoiLapLaNguoiBam, tienChoHoaHong, tinhCanXacNhan, xacNhanTrenDon, type KetQuaLenhDon } from "./xac-nhan-chung";
 import { PHAI_GUI_DON, phaiGuiDon, xacNhanRoutes } from "./xac-nhan-route";
 import { thanhVienRoutes } from "./thanh-vien-route";
+import { thungRacRoutes } from "./thung-rac-route";
 import { congCungMua, congLuatBan, congNgungBanNgay } from "./cong-ban";
 import { congDoiBenDatTraSau, congHuyTraSau, congSuaTangTraSau, congTraSauKhiLuu, dichLoiLoHuy, dichLoiTraSau, VE_CHUA_SOAN_DUOC, type HamNoTraSau, type HamTraSau, type NguoiGuiTraSau } from "./tra-sau-cong";
 import { thanLapDonKhiAn, thanNhapKhiAn, type AnKhach } from "./an-thong-tin-khach";
@@ -495,6 +496,12 @@ function failure(f: Failure): Response {
  * (để `dispatch` truyền vào khoá lạc quan khi tự ghi qua `cancelOrderByHandler` — khoá theo CẢ `status` VÀ `updated_at`, T1d). Chỉ trả các trường này,
  * không lộ gì khác của đơn; null nếu không có đơn.
  */
+/**
+ * ADR-0238 Đ1 (Task 3): đơn đang ở Thùng rác (`donTrongThungRac`) và lọc danh sách id còn sống (`locDonConSong` — trả các mã CÓ THẬT, KHÔNG ở Thùng rác) cho module khác lọc đường đọc
+ * (Task 5, 6). Đoạn điều kiện SQL `DIEU_KIEN_DON_CON_SONG` CHỈ dùng trong orders (đọc thẳng bảng ord_order_trash) — không xuất ở đây; module có cạnh tới orders đọc view `v_ord_order_trash`.
+ */
+export { donTrongThungRac, locDonConSong } from "./thung-rac-repo";
+
 export async function findOrderOwner(db: D1Database, id: string): Promise<{ staffId: string; status: OrderStatus; updatedAt: string } | null> {
   const meta = await getMeta(db, id);
   return meta ? { staffId: meta.staffId, status: meta.status, updatedAt: meta.updatedAt } : null;
@@ -1093,6 +1100,8 @@ export const ordersModule: AppModule = {
   name: "orders",
   routes: [
     // ADR-0136 (Task 3.3): Gửi xác nhận / Rút lại / Quyết định / danh sách chờ / cài đặt cờ. ĐỨNG ĐẦU mảng: `GET /api/orders/cho-xac-nhan` phải thắng `GET /api/orders/:id` (router lấy route ĐẦU TIÊN khớp).
+    // ADR-0238 Đ6 (Task 3): Xoá / Khôi phục / trang Thùng rác. ĐỨNG ĐẦU mảng: `GET /api/orders/thung-rac` phải thắng `GET /api/orders/:id`.
+    ...thungRacRoutes(),
     ...xacNhanRoutes(xetDatGapSua satisfies XetDatGapSua),
     ...checkinDichVuRoutes(), // ADR-0237: dấu «Trả lúc check-in» theo nhóm / dịch vụ — thân ở checkin-dich-vu-route.ts
     ...thanhVienRoutes(), // ADR-0213 Đ8 (mốc B2 Task 16): gửi người quản lý / rút lại / trả lại — thân ở thanh-vien-route.ts

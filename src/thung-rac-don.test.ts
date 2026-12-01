@@ -1,0 +1,353 @@
+// ADR-0238 Đ1, Đ3, Đ4, Đ6 (kế hoạch 2026-12-01 Phần 1, Task 3): lệnh «Xoá» và «Khôi phục» đơn ở MÁY CHỦ, qua ROUTE THẬT (khung tests/audit/harness.mjs — router + mọi module
+// trên SQLite dựng từ migrations). Tiêu chí 1, 5, 6, 7, 11 (phần máy chủ), 12 của ADR-0238; điều kiện xoá của ADR-0164 Đ2 (khách trên chuyến chưa kết thúc, vé đã cấp chưa đóng);
+// ADR-0165 (đơn có tiền chỉ Toàn quyền, sổ không đổi); Trọng tâm soát 2 (xoá hai lần) và 5 (khôi phục khi ngày đi đã qua, dịch vụ đã ngừng bán).
+// Tên khách, số điện thoại ở đây là dữ liệu GIẢ.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
+import { seedStaff, world } from "../tests/audit/harness.mjs";
+import { A, ACC, ADM, B, LOC, PARTNER, SUP, inDays, lap, leg, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { gieoMocXep } from "../tests/audit/gieo-vc.mjs";
+import { CAU_DA_XOA } from "./shared/thung-rac.ts";
+import { CAU_TU_CHOI_XOA } from "./shared/quyen-xoa.ts";
+
+interface Check { code: string; sql: string; level: string; mode?: "rows"; dem?: (rows: unknown[]) => number }
+const { CHECKS, demViPham } = (await import(new URL("../scripts/audit-checks.mjs", import.meta.url).href)) as {
+  CHECKS: Check[];
+  demViPham: (c: Check, rows: unknown[]) => number;
+};
+
+const QT = "0d238300-0000-4000-8000-000000000001"; // Quản trị + Quyền xoá
+const KT = "0d238300-0000-4000-8000-000000000002"; // Kế toán + Quyền xoá
+const QL = "0d238300-0000-4000-8000-000000000003"; // Quản lý bán hàng + Quyền xoá (gieo thẳng)
+const QL2 = "0d238300-0000-4000-8000-000000000004"; // Quản lý bán hàng — Toàn quyền cấp / gỡ Quyền xoá qua đường đổi quyền có sẵn
+const KHOA = Buffer.alloc(32, 7).toString("base64");
+const LY_DO = "Nhập trùng đơn, đơn thật đã lập lại";
+
+/**
+ * Thế giới thử: nhân viên mẫu của tests/audit/xac-nhan-khung.mjs (cùng mã, cùng hai dịch vụ ZA1 «Có vé», ZB1) — TRỪ tài khoản lai kiểu cũ (Bán hàng + Đối tác, không vai trò đối tác):
+ * dữ liệu đó tự nó là một vi phạm mức fail của R-LC-1c, mà tiêu chí 7 đòi 0 vi phạm fail trước khi xoá. Thêm bốn tài khoản của Thùng rác.
+ */
+function setup() {
+  const w = world();
+  seedStaff(w.sqlite, { id: A, phone: "0900000001", name: "An", perms: ["SALES"] });
+  seedStaff(w.sqlite, { id: B, phone: "0900000002", name: "Bình", perms: ["SALES"] });
+  seedStaff(w.sqlite, { id: ADM, phone: "0900000003", name: "Quản trị", perms: ["ADMIN"] });
+  seedStaff(w.sqlite, { id: ACC, phone: "0900000005", name: "Kế toán", perms: ["ACCOUNTING"] });
+  seedStaff(w.sqlite, { id: SUP, phone: "0900000007", name: "Chủ", perms: ["SUPER_ADMIN"] });
+  seedStaff(w.sqlite, { id: PARTNER, phone: "0900000008", name: "Đối tác", perms: ["PARTNER"] });
+  w.sqlite.exec("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZA1', 'Tour đảo', 'perPax', 500000, 1, '2026-01-01', '2026-01-01')");
+  w.sqlite.exec("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZB1', 'Tour thường', 'perPax', 300000, 1, '2026-01-01', '2026-01-01')");
+  w.sqlite.exec("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('co-ve-za1', 'SERVICE', 'ZA1', 1, '2026-01-01T00:00:00.000Z', '2026-01-01', '2026-01-01')");
+  w.env.MFA_ENCRYPTION_KEY = KHOA;
+  w.env.FEEDBACK_MAIL_FROM = "no-reply@tourdao.vn";
+  w.env.EMAIL = { send: async () => {} };
+  seedStaff(w.sqlite, { id: QT, phone: "0907238301", name: "Quản Trị Xoá", perms: ["ADMIN", "DATA_TRASH"] });
+  seedStaff(w.sqlite, { id: KT, phone: "0907238302", name: "Kế Toán Xoá", perms: ["ACCOUNTING", "DATA_TRASH"] });
+  seedStaff(w.sqlite, { id: QL, phone: "0907238303", name: "Quản Lý Xoá", perms: ["SALES", "SALES_MANAGER", "DATA_TRASH"], vai: "SALES_MANAGER" });
+  seedStaff(w.sqlite, { id: QL2, phone: "0907238304", name: "Quản Lý Hai", perms: ["SALES", "SALES_MANAGER"], vai: "SALES_MANAGER" });
+  return w;
+}
+type W = ReturnType<typeof setup>;
+const xoa = (w: W, as: string, id: string, lyDo: unknown = LY_DO, headers?: Record<string, string>) => w.call("POST", `/api/orders/${id}/xoa`, { as: headers ? undefined : as, body: { lyDo }, headers });
+const khoiPhuc = (w: W, as: string, id: string, lyDo: unknown = "Xoá nhầm, lấy lại") => w.call("POST", `/api/orders/${id}/khoi-phuc`, { as, body: { lyDo } });
+const dem = (w: W, sql: string, ...a: unknown[]): number => Number((w.q(sql, ...a)[0] as { n: number }).n);
+const soDongMo = (w: W, id: string) => dem(w, "SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", id);
+const soNhatKy = (w: W, id: string, action: string) => dem(w, "SELECT count(*) AS n FROM audit_log WHERE order_id = ? AND action = ?", id, action);
+const ma = (r: { json: any }) => r.json?.error?.code;
+
+/** Đơn đã xác nhận do `as` lập (ZB1 — không vé), không khoản thu. */
+async function donXacNhan(w: W, as: string, services = [svc("ZB1", inDays(3))]): Promise<{ id: string; code: string }> {
+  const d = await lap(w, as, services);
+  const r = await w.xacNhanDon(d.id, as);
+  assert.equal(r.status, 200, r.text);
+  return { id: d.id, code: d.orderCode };
+}
+
+test("tiêu chí 1, 12: không mã → khong_co_quyen_xoa; Kế toán có mã → ngoai_pham_vi; Quản lý bán hàng: đơn người khác → ngoai_pham_vi, đơn mình → được; Quản trị có mã → được; người xoá gọi khôi phục → 403", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  for (const as of [ADM, ACC, A]) {
+    const r = await xoa(w, as, d.id);
+    assert.equal(r.status, 403, `${as}: ${r.text}`);
+    assert.equal(ma(r), "khong_co_quyen_xoa", as);
+    assert.equal(r.json.error.message, CAU_TU_CHOI_XOA.khong_co_quyen_xoa);
+  }
+  const kt = await xoa(w, KT, d.id);
+  assert.equal(kt.status, 403, kt.text);
+  assert.equal(ma(kt), "ngoai_pham_vi");
+  const ql = await xoa(w, QL, d.id);
+  assert.equal(ql.status, 403, ql.text);
+  assert.equal(ma(ql), "ngoai_pham_vi");
+  const doiTac = await xoa(w, PARTNER, d.id);
+  assert.equal(doiTac.status, 403, "Đối tác không qua cổng văn phòng");
+  assert.equal(soDongMo(w, d.id), 0, "mọi lần bị từ chối không ghi dòng Thùng rác");
+  assert.equal(soNhatKy(w, d.id, "order_trashed"), 0);
+
+  const cuaQl = await donXacNhan(w, QL);
+  const okQl = await xoa(w, QL, cuaQl.id);
+  assert.equal(okQl.status, 200, okQl.text);
+  assert.deepEqual(okQl.json, { ok: true });
+  assert.equal(soDongMo(w, cuaQl.id), 1);
+
+  const okQt = await xoa(w, QT, d.id);
+  assert.equal(okQt.status, 200, okQt.text);
+  assert.equal(soDongMo(w, d.id), 1);
+
+  // Tiêu chí 12: người đã xoá (có mã, không phải Toàn quyền) không tự khôi phục.
+  for (const [as, id] of [[QT, d.id], [QL, cuaQl.id]] as const) {
+    const r = await khoiPhuc(w, as, id);
+    assert.equal(r.status, 403, r.text);
+    assert.equal(soDongMo(w, id), 1, "vẫn trong Thùng rác");
+  }
+  assert.equal(soNhatKy(w, d.id, "order_restored"), 0);
+});
+
+test("đơn nháp của NGƯỜI KHÁC → 404 như mọi lệnh ghi nháp (ADR-0135 Đ2: nháp chỉ người lập thấy và ghi); nháp của chính mình → được; mã đơn sai dạng / không có → 404", async () => {
+  const w = setup();
+  const nhapA = await lap(w, A);
+  const r = await xoa(w, QT, nhapA.id);
+  assert.equal(r.status, 404, r.text);
+  assert.equal(soDongMo(w, nhapA.id), 0);
+  const nhapQt = await lap(w, QT);
+  assert.equal((await xoa(w, QT, nhapQt.id)).status, 200);
+  assert.equal((await xoa(w, QT, "khong-phai-uuid")).status, 404);
+  assert.equal((await xoa(w, QT, "0d238300-0000-4000-8000-0000000000ff")).status, 404);
+});
+
+test("gỡ «Quyền xoá» có hiệu lực NGAY: Toàn quyền gỡ qua đường đổi quyền có sẵn → phiên cũ của người đó gọi Xoá → 403 khong_co_quyen_xoa", async () => {
+  const w = setup();
+  const cap = await w.call("PUT", `/api/staff/${QL2}/roles`, { as: SUP, body: { roles: ["SALES_MANAGER"], adds: ["DATA_TRASH"], removes: [], reason: "Cho xoá đơn nháp sai" } });
+  assert.equal(cap.status, 200, cap.text);
+  const d1 = await donXacNhan(w, QL2);
+  const d2 = await donXacNhan(w, QL2);
+  const tok = await w.token(QL2);
+  const phien = { cookie: `td_session=${tok}` };
+  const truoc = await xoa(w, QL2, d1.id, LY_DO, phien);
+  assert.equal(truoc.status, 200, `đối chứng: đang giữ mã thì xoá được — ${truoc.text}`);
+  const go = await w.call("PUT", `/api/staff/${QL2}/roles`, { as: SUP, body: { roles: ["SALES_MANAGER"] } });
+  assert.equal(go.status, 200, go.text);
+  const sau = await xoa(w, QL2, d2.id, LY_DO, phien);
+  assert.equal(sau.status, 403, sau.text);
+  assert.equal(ma(sau), "khong_co_quyen_xoa");
+  assert.equal(soDongMo(w, d2.id), 0);
+});
+
+/** Chuyến PLANNED của công ty chủ (một xe, một tài xế, điểm đón chữ tự do + điểm trả danh mục) ngày `ngay` — khuôn src/migrations-thung-rac-don.test.ts. */
+function chuyenChuaChay(w: W, ngay: string): { id: string; di: string; tra: string } {
+  const at = new Date().toISOString();
+  const chu = (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;
+  const xe = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO vc_vehicle (id, plate_number, plate_key, chassis_number, chassis_key, name, model_year, passenger_capacity, owner_party_id, status, valid_from_date,
+     created_at, updated_at) VALUES (?, '79B23801', '79B23801', 'KHUNG23801', 'KHUNG23801', 'Xe thử', 2020, 15, ?, 'active', '2026-09-01', ?, ?)`).run(xe, chu, at, at);
+  const taiXe = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', 'Tài xế thử', 1, ?, ?)").run(taiXe, at, at);
+  w.sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES (?, 'Tài xế thử', ?, ?)").run(taiXe, at, at);
+  const id = crypto.randomUUID();
+  const tu = Date.parse(`${ngay}T07:00:00.000+07:00`);
+  w.sqlite.prepare(`INSERT INTO vc_trip (id, code, vehicle_id, carrier_party_id, service_date, planned_start_ms, planned_end_ms, earliest_start_ms, rest_minutes_snapshot, rented, last_cmd_id,
+     created_at, updated_at) VALUES (?, 'CX-THUNG-RAC', ?, ?, ?, ?, ?, ?, 30, 0, ?, ?, ?)`).run(id, xe, chu, ngay, tu, tu + 2 * 3_600_000, tu, crypto.randomUUID(), at, at);
+  w.sqlite.prepare("INSERT INTO vc_trip_driver (id, trip_id, driver_party_id, valid_from_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), id, taiXe, at, at, at);
+  const diem = (kind: string, seq: number, loc: string | null, text: string | null, key: string) => {
+    const s = crypto.randomUUID();
+    w.sqlite.prepare("INSERT INTO vc_trip_stop (id, trip_id, seq, kind, location_id, place_text, place_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(s, id, seq, kind, loc, text, key, at, at);
+    return s;
+  };
+  return { id, di: diem("PICKUP", 1, null, "Khách sạn A", `T:${"a".repeat(64)}`), tra: diem("DROPOFF", 2, LOC, null, `L:${LOC}`) };
+}
+
+test("ADR-0164 Đ2: đơn có khách trên chuyến chưa kết thúc → 409 don_con_khach_tren_chuyen («Còn 1 khách trên chuyến chưa chạy xong»); khách rời chuyến → xoá được", async () => {
+  const w = setup();
+  const ngay = inDays(3);
+  const d = await donXacNhan(w, A, [svc("ZB1", ngay, [leg(ngay, "09:00")])]);
+  const legId = (w.q("SELECT id FROM ord_transfer_leg WHERE order_id = ? AND closed_at IS NULL", d.id)[0] as { id: string }).id;
+  const c = chuyenChuaChay(w, ngay);
+  gieoMocXep(w.sqlite, legId, { ngay });
+  const at = new Date().toISOString();
+  const suat = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO vc_trip_allocation (id, trip_id, kind, leg_id, passenger_key, board_stop_id, alight_stop_id, status, valid_from_at, created_at, updated_at)
+     VALUES (?, ?, 'PASSENGER', ?, NULL, ?, ?, 'WAITING', ?, ?, ?)`).run(suat, c.id, legId, c.di, c.tra, at, at, at);
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "don_con_khach_tren_chuyen");
+  assert.equal(r.json.error.message, "Còn 1 khách trên chuyến chưa chạy xong.");
+  assert.equal(soDongMo(w, d.id), 0);
+  w.sqlite.prepare("UPDATE vc_trip_allocation SET valid_to_at = ?, close_reason = 'REMOVED', updated_at = ? WHERE id = ?").run(at, at, suat);
+  const ok = await xoa(w, QT, d.id);
+  assert.equal(ok.status, 200, `đối chứng: khách đã rời chuyến thì xoá được — ${ok.text}`);
+});
+
+test("ADR-0164 Đ2: đơn có vé đã cấp chưa đóng → 409 don_con_ve_mo («Còn 1 vé đã cấp chưa đóng»); vé đã trả về kho → xoá được", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  const at = new Date().toISOString();
+  const dv = (w.q("SELECT id FROM order_service WHERE order_id = ?", d.id)[0] as { id: string }).id;
+  w.sqlite.prepare("INSERT INTO vdt_batch (id, catalog_code, pax_group, printed_name, status, created_at, updated_at) VALUES ('lo-tr', 'ZB1', 'ADULT', 'Vé thử', 'ACTIVE', ?, ?)").run(at, at);
+  w.sqlite.prepare(`INSERT INTO vdt_ticket (id, batch_id, ticket_code, valid_from, valid_to, storage_key, content_kind, byte_size, content_hash, stored_at, status, created_at, updated_at)
+     VALUES ('ve-tr', 'lo-tr', 'BI.MAT.TR', '2026-01-01', '2099-12-31', 'k', 'image/png', 10, 'h', ?, 'AVAILABLE', ?, ?)`).run(at, at, at);
+  w.sqlite.prepare("UPDATE vdt_ticket SET status = 'ALLOCATED' WHERE id = 've-tr'").run();
+  w.sqlite.prepare(`INSERT INTO vdt_allocation (id, ticket_id, order_id, order_service_id, pax_group, slot_no, allocated_at, created_at, updated_at) VALUES ('pb-tr', 've-tr', ?, ?, 'ADULT', 1, ?, ?, ?)`)
+    .run(d.id, dv, at, at, at);
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "don_con_ve_mo");
+  assert.equal(r.json.error.message, "Còn 1 vé đã cấp chưa đóng.");
+  assert.equal(soDongMo(w, d.id), 0);
+  w.sqlite.prepare("UPDATE vdt_allocation SET released_at = ?, release_reason = 'THU_HOI', updated_at = ? WHERE id = 'pb-tr'").run(at, at);
+  const ok = await xoa(w, QT, d.id);
+  assert.equal(ok.status, 200, `đối chứng: vé đã trả thì xoá được — ${ok.text}`);
+});
+
+test("lý do có số điện thoại / quá ngắn → 400 ly_do, không dòng Thùng rác, không nhật ký", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  for (const body of [{ lyDo: "Khách gọi 0905123456 huỷ" }, { lyDo: "Khách gọi 0905 123 456" }, { lyDo: "ab" }, { lyDo: "" }, {}, { lyDo: 12345 }]) {
+    const r = await w.call("POST", `/api/orders/${d.id}/xoa`, { as: QT, body });
+    assert.equal(r.status, 400, `${JSON.stringify(body)}: ${r.text}`);
+    assert.equal(ma(r), "ly_do");
+  }
+  assert.equal(dem(w, "SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ?", d.id), 0);
+  assert.equal(soNhatKy(w, d.id, "order_trashed"), 0);
+});
+
+test("Trọng tâm 2: xoá hai lần liên tiếp → lần hai 409 da_xoa, chỉ MỘT dòng mở, MỘT dòng nhật ký", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  assert.equal((await xoa(w, QT, d.id)).status, 200);
+  const lan2 = await xoa(w, SUP, d.id);
+  assert.equal(lan2.status, 409, lan2.text);
+  assert.equal(ma(lan2), "da_xoa");
+  assert.equal(lan2.json.error.message, CAU_DA_XOA);
+  assert.equal(soDongMo(w, d.id), 1);
+  assert.equal(soNhatKy(w, d.id, "order_trashed"), 1);
+  // Khôi phục đơn KHÔNG ở Thùng rác → 409; khôi phục đúng → 200; lần hai → 409.
+  const khac = await donXacNhan(w, A);
+  const k0 = await khoiPhuc(w, SUP, khac.id);
+  assert.equal(k0.status, 409, k0.text);
+  assert.equal((await khoiPhuc(w, SUP, d.id)).status, 200);
+  assert.equal((await khoiPhuc(w, SUP, d.id)).status, 409);
+  assert.equal(soNhatKy(w, d.id, "order_restored"), 1);
+});
+
+test("tiêu chí 5: Toàn quyền GET /api/orders/thung-rac → 200 có đơn vừa xoá (ai xoá, lúc nào, lý do); router không bắt «thung-rac» làm :id; người khác → 403; nhật ký có mã đơn + lý do, không tên / SĐT khách", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  const conSong = await donXacNhan(w, A);
+  assert.equal((await xoa(w, QT, d.id)).status, 200);
+  const r = await w.call("GET", "/api/orders/thung-rac", { as: SUP });
+  assert.equal(r.status, 200, r.text);
+  assert.ok(Array.isArray(r.json.don), r.text);
+  const dong = r.json.don.find((x: { id: string }) => x.id === d.id);
+  assert.ok(dong, "có đơn vừa xoá");
+  assert.equal(dong.maDon, d.code);
+  assert.equal(dong.tenHienThi, "Khách Thử");
+  assert.equal(dong.nguoiXoa, "Quản Trị Xoá");
+  assert.equal(dong.lyDo, LY_DO);
+  assert.match(dong.xoaLuc, /^\d{4}-\d{2}-\d{2}T/);
+  assert.ok(!r.json.don.some((x: { id: string }) => x.id === conSong.id), "đơn còn sống không ở Thùng rác");
+  for (const as of [QT, ADM, A]) assert.equal((await w.call("GET", "/api/orders/thung-rac", { as })).status, 403, as);
+  const nk = w.q("SELECT detail, target_id, staff_id FROM audit_log WHERE order_id = ? AND action = 'order_trashed'", d.id) as { detail: string; target_id: string; staff_id: string }[];
+  assert.equal(nk.length, 1);
+  assert.equal(nk[0]!.staff_id, QT);
+  assert.equal(nk[0]!.target_id, d.id);
+  assert.ok(nk[0]!.detail.includes(d.code), nk[0]!.detail);
+  assert.ok(nk[0]!.detail.includes(LY_DO), nk[0]!.detail);
+  assert.ok(!nk[0]!.detail.includes("Khách Thử") && !nk[0]!.detail.includes("0912345678"), "không tên, không SĐT khách");
+});
+
+test("Trọng tâm 5: đơn có ngày đi đã qua và dịch vụ đã ngừng bán → khôi phục 200; mọi dòng orders, order_service, order_item giống hệt trước khi xoá", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  w.sqlite.prepare("UPDATE order_service SET depart_date = '2026-01-05' WHERE order_id = ?").run(d.id);
+  w.sqlite.prepare("INSERT INTO catalog_override (code, hidden, updated_at) VALUES ('ZB1', 1, ?)").run(new Date().toISOString());
+  const chup = () => ({
+    orders: w.q("SELECT * FROM orders WHERE id = ?", d.id),
+    dichVu: w.q("SELECT * FROM order_service WHERE order_id = ? ORDER BY id", d.id),
+    dong: w.q("SELECT * FROM order_item WHERE order_id = ? ORDER BY id", d.id),
+  });
+  const truoc = chup();
+  assert.equal((await xoa(w, QT, d.id)).status, 200);
+  assert.deepEqual(chup(), truoc, "xoá không sửa dòng nào");
+  const k = await khoiPhuc(w, SUP, d.id);
+  assert.equal(k.status, 200, k.text);
+  assert.deepEqual(chup(), truoc, "khôi phục: y nguyên");
+  assert.equal(soDongMo(w, d.id), 0);
+  assert.equal(dem(w, "SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_by = ?", d.id, SUP), 1);
+});
+
+test("tiêu chí 6, 7: đơn đã có tiền — người có mã → 403 don_co_tien; Toàn quyền xoá được; kiểm dữ liệu: 0 vi phạm mức fail và số cảnh báo không đổi trước xoá / sau xoá / sau khôi phục; sổ tiền giữ nguyên", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  const thu = await w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 200000, hinhThuc: "CASH", nguoiThu: "cong_ty" } });
+  assert.equal(thu.status, 201, thu.text);
+  const kiem = () => {
+    let fail = 0;
+    let canhBao = 0;
+    const loi: string[] = [];
+    for (const c of CHECKS) {
+      const n = demViPham(c, w.sqlite.prepare(c.sql.replace(/\s+/g, " ").trim()).all());
+      if (c.level === "fail") {
+        fail += n;
+        if (n > 0) loi.push(`${c.code}: ${n}`);
+      } else canhBao += n;
+    }
+    return { fail, canhBao, loi };
+  };
+  const soTien = () => ({
+    thu: w.q("SELECT * FROM bil_payment_receipt WHERE order_id = ? ORDER BY id", d.id),
+    so: w.q("SELECT * FROM bil_debt_line WHERE order_id = ? ORDER BY id", d.id),
+  });
+  const k0 = kiem();
+  assert.equal(k0.fail, 0, `trước khi xoá: ${k0.loi.join("; ")}`);
+  const tien0 = soTien();
+
+  for (const as of [QT, QL]) {
+    const r = await xoa(w, as, d.id);
+    assert.equal(r.status, 403, r.text);
+    assert.equal(ma(r), as === QT ? "don_co_tien" : "ngoai_pham_vi");
+  }
+  const tuChoi = await xoa(w, QT, d.id);
+  assert.equal(tuChoi.json.error.message, CAU_TU_CHOI_XOA.don_co_tien);
+  assert.equal(soDongMo(w, d.id), 0);
+
+  const ok = await xoa(w, SUP, d.id);
+  assert.equal(ok.status, 200, ok.text);
+  const k1 = kiem();
+  assert.equal(k1.fail, 0, `sau khi xoá: ${k1.loi.join("; ")}`);
+  assert.equal(k1.canhBao, k0.canhBao, "số cảnh báo không đổi sau khi xoá");
+  assert.deepEqual(soTien(), tien0, "sổ tiền không đổi (ADR-0165)");
+
+  assert.equal((await khoiPhuc(w, SUP, d.id)).status, 200);
+  const k2 = kiem();
+  assert.equal(k2.fail, 0, `sau khi khôi phục: ${k2.loi.join("; ")}`);
+  assert.equal(k2.canhBao, k0.canhBao, "số cảnh báo không đổi sau khi khôi phục");
+  assert.deepEqual(soTien(), tien0);
+});
+
+test("ADR-0238 Đ4 (đọc thận trọng «khoản cọc»): nháp có lời khai đặt cọc > 0 → người có mã nhận 403 don_co_tien", async () => {
+  const w = setup();
+  const d = await lap(w, QT);
+  w.sqlite.prepare("UPDATE orders SET declared_deposit = 100000 WHERE id = ?").run(d.id);
+  const r = await xoa(w, QT, d.id);
+  assert.equal(r.status, 403, r.text);
+  assert.equal(ma(r), "don_co_tien");
+  assert.equal(soDongMo(w, d.id), 0);
+});
+
+test("đối chứng phạm vi: Bán hàng B (không mã) và Quản trị không mã không xoá được đơn của A dù có quyền sửa", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  assert.equal(ma(await xoa(w, B, d.id)), "khong_co_quyen_xoa");
+  assert.equal(ma(await xoa(w, ADM, d.id)), "khong_co_quyen_xoa");
+});
+
+test("router dịch lỗi «da_xoa:» của trigger 0196 thành 410 câu đã chốt (không 500, không lộ chữ CSDL): ghi khoản thu mới vào đơn vừa bị xoá", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  assert.equal((await xoa(w, QT, d.id)).status, 200);
+  const truoc = dem(w, "SELECT count(*) AS n FROM bil_payment_receipt WHERE order_id = ?", d.id);
+  const r = await w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: 100000, hinhThuc: "CASH", nguoiThu: "cong_ty" } });
+  assert.equal(r.status, 410, r.text);
+  assert.deepEqual(r.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  assert.equal(dem(w, "SELECT count(*) AS n FROM bil_payment_receipt WHERE order_id = ?", d.id), truoc, "cả lô đã huỷ");
+});

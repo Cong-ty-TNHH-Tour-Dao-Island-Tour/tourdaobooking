@@ -127,6 +127,8 @@ export const LICH_SU_NOI_BO_AN = [
   // ADR-0213 Đ8 (Task 16): chế độ thành viên (không thuộc đơn) và ba bước nháp của thành viên qua người quản lý — loại dòng MỚI, mặc định ẩn khỏi lịch sử đơn cho tới khi chủ xếp loại;
   // người nhận thấy qua hộp thông báo (tin đích danh), trang Nhật ký (Toàn quyền) vẫn đọc được.
   "org_member_mode_set", "order_member_submitted", "order_member_returned", "order_member_forwarded", "order_member_withdrawn",
+  // ADR-0238 Đ1, Đ6: Xoá / Khôi phục đơn — đơn đã xoá rời mọi màn của mọi vai (kể cả người xoá); «audit trail để biết ai xoá gì» chỉ Toàn quyền đọc ở trang Nhật ký. Ẩn khỏi lịch sử đơn.
+  "order_trashed", "order_restored",
 ] as const satisfies readonly AuditAction[];
 
 /** Hành động mới trong `AUDIT_ACTIONS` chưa có ở danh sách nội bộ nào ⇒ kiểu này khác `never` và dòng ngay dưới không biên dịch (`npm run typecheck` đỏ). */

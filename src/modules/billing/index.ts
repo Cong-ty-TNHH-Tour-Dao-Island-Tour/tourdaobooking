@@ -1160,6 +1160,9 @@ export const nhapKeToanCuaDon = (db: D1Database, orderIds: readonly string[]): P
  */
 export const daThuCuaDon = async (db: D1Database, orderId: string): Promise<number | null> => (await tienNhieuDon(db, [orderId])).get(orderId)?.daThu ?? null;
 
+/** ADR-0238 Đ4: «đơn đã có tiền» cho lệnh Xoá đơn — gốc lắp ráp tiêm vào `ctx.donDaCoTien` (orders không đọc bảng bil_). KHÔNG tự kiểm quyền; route của orders hỏi `can(` trước. */
+export { donDaCoDongTien } from "./repository";
+
 export { cauDatCocKhiXacNhan, chanKhaiCocLai, tienDonVe } from "./dat-coc";
 // Trả sau theo hạn mức (ADR-0168): hàm công bố cho gốc lắp ráp tiêm vào `ctx` của orders / ve-dien-tu (orders không import billing).
 export { cauGacPhienBan, cauTangPhienBan, hanMucHieuLuc, kiemTraSau, maDonTraSauDaXacNhan, noCuaBenDat, traSauCuaDon } from "./tra-sau";

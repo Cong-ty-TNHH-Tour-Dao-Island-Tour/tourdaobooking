@@ -17,6 +17,7 @@ import { veMoDuocTheoVe } from "../../shared/mo-ve-theo-ve.ts";
 import { CAU_HOP_LE, CAU_QUET, canXacNhanQuet, ketQuaQuet, type VeQuet } from "../../shared/ket-qua-quet.ts";
 import { canVe, choDoiTacNop, thuDu, NHAN_TINH_TRANG_VE, quyetHuyVe, tinhTrangVe } from "./rules.ts";
 import { chuanHoaSoSeri } from "../../shared/so-seri-ve.ts";
+import { chuaMaHoacSdt } from "../../shared/text-guards.ts"; // ADR-0238 (Task 3): hàm thuần dùng chung với lý do Xoá / Khôi phục — nguyên văn, không đổi hành vi
 import { docThamSoLo, khopDieuKien } from "../../shared/loc-dich-vu-kho.ts";
 import { sinhMa } from "../../shared/ma-dinh-danh.ts";
 import { DANG_TOKEN, bamToken, hanDuongDan, soSanhHangThoiGian, taoToken, trangVeKhach } from "./duong-dan-khach.ts";
@@ -38,6 +39,12 @@ export const veDaMoCuaDon = async (db: D1Database, orderId: string): Promise<boo
 export const veHangNgoaiDaMoCuaDon = async (db: D1Database, orderId: string): Promise<boolean | null> => {
   try { return await docVeHangNgoaiDaMoCuaDon(db, orderId); } catch (e) { console.error("ve_hang_ngoai_da_mo_loi", orderId, e instanceof Error ? e.name : "loi"); return null; }
 };
+
+/**
+ * ADR-0238 (ADR-0164 Đ2 «không còn vé đã cấp chưa đóng»): số phân bổ vé ĐANG GIỮ của đơn (`vdt_allocation.released_at IS NULL` — mọi loại vé, đã mở hay chưa) cho gốc lắp ráp tiêm
+ * `ctx.donConVeMo` của lệnh Xoá đơn. Luật kiểm dữ liệu R-ORD-XOA-2 (Task 8) phải dùng ĐÚNG định nghĩa này. Lỗi đọc thì NÉM — router đổi thành `null` (lệnh Xoá chặn 503).
+ */
+export const veDaCapChuaDongCuaDon = (db: D1Database, orderId: string): Promise<number> => demGiuCuaDon(db, orderId);
 
 /** ADR-0175 Đ3 mục 3: số khách đã dùng vé theo dòng dịch vụ của đơn (lượt quét DA_TINH chưa bỏ) — chặn sửa số khách xuống dưới số này. Không đọc được ⇒ `null` (bên gọi chặn, không đoán «chưa dùng»). */
 export const soVeDaDungTheoDichVu = async (db: D1Database, orderId: string): Promise<Map<string, number> | null> => {
@@ -73,11 +80,6 @@ const gioVn = (iso: string): string => {
   return `${gio.slice(0, 5)} ngày ${ngayNgan(ngay, ngay)}`;
 };
 const NHAN_GHI_QUET = { DA_TINH: "tính đã dùng", CHI_XEM: "chỉ xem", TU_CHOI: "từ chối" } as const;
-/** Lý do bỏ lượt không được mang mã vé hay số điện thoại: so SAU khi bỏ khoảng trắng, gạch ngang, dấu chấm và đổi hoa (chống tách chuỗi để lọt). */
-const chuaMaHoacSdt = (chu: string): boolean => {
-  const gon = chu.replace(/[\s\-._]/g, "").toUpperCase();
-  return /TD1[A-Z2-7]{26}/.test(gon) || /\d{9,}/.test(gon);
-};
 /** Người quét tự bỏ lượt trong khoảng này kể từ lúc quét (ADR-0175 Đ3 mục 7); Quản trị, Toàn quyền bất kỳ lúc nào. */
 const PHUT_TU_BO_LUOT = 5;
 const dauNghin = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");

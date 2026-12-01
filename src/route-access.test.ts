@@ -385,6 +385,10 @@ const SNAPSHOT: RouteSnapshot[] = sortRoutes([
   { method: "POST", path: "/api/cai-dat/ban-hang-phu-trach", access: "admin" }, // như trên; chỉ Toàn quyền ghi
   { method: "GET", path: "/api/orders/cho-xac-nhan", access: "orders" }, // ADR-0136 Đ6: danh sách chờ (không tên / SĐT / email khách) — thân hỏi can(order.confirm.review); đứng TRƯỚC /api/orders/:id // ADR-0136 Đ3: người lập rút lại — thân hỏi can(order.modify) + chỉ người lập
   { method: "POST", path: "/api/orders/:id/cancel-reason", access: "orders" }, // ADR-0089 đ8: phân loại lý do huỷ — tự kiểm can(order.cancel.classify) bên trong
+  // ADR-0238 Đ1, Đ3, Đ4, Đ6 (kế hoạch 2026-12-01 Task 3): Thùng rác của đơn — cổng office; thân hỏi can(data.trash) + quyenXoaDon / can(data.restore). GET đứng TRƯỚC /api/orders/:id.
+  { method: "GET", path: "/api/orders/thung-rac", access: "office" },
+  { method: "POST", path: "/api/orders/:id/xoa", access: "office" },
+  { method: "POST", path: "/api/orders/:id/khoi-phuc", access: "office" },
   // ADR-0089 (cọc đơn huỷ, migration 0079): sáu lệnh ghi văn phòng (tự kiểm ô bên trong) + ba route đọc của Kế toán (ledger.view any).
   { method: "POST", path: "/api/orders/:id/coc/duyet", access: "office" },
   { method: "POST", path: "/api/orders/:id/coc/duyet/:duyetId/huy", access: "office" },
@@ -956,6 +960,7 @@ test("mức truy cập của 560 route hiện có khớp ảnh chụp đã duy�
   // Gộp main vào nhánh Việc 10 lần ba (23/11/2026, ADR-0229 Giá mùa vụ): + 5 route /api/catalog/gia-mua-vu* (office) = 606.
   // ADR-0236 (26/11/2026): + GET (orders), POST (admin) /api/cai-dat/o-dat-coc-doi-tac = 608.
   // ADR-0237 (30/11/2026): + GET (office), GET …/cho-form (orders), POST (office), POST …/go (office) /api/tra-luc-checkin/dich-vu = 612.
-  assert.equal(actual.length, 612, "số route thực tế lệch 612 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
-  assert.equal(SNAPSHOT.length, 612,"SNAPSHOT phải có đúng 612 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
+  // ADR-0238 (1/12/2026, Task 3): + GET /api/orders/thung-rac, POST /api/orders/:id/xoa, POST /api/orders/:id/khoi-phuc (office) = 615.
+  assert.equal(actual.length, 615, "số route thực tế lệch 615 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
+  assert.equal(SNAPSHOT.length, 615,"SNAPSHOT phải có đúng 615 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
 });

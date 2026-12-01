@@ -19,6 +19,7 @@ import type { ChuyenChoTin, HoiChuyenChoTin } from "./tin-chuyen.ts";
 import type { KetQuaLoiMoi, KhungGioHanhChinh } from "./ban-hang-phu-trach.ts";
 import { canAccessOrders, isOffice, passesAccountsGate, passesAdminGate, type PermissionCode } from "./permissions.ts";
 import { quyenThat } from "./xem-nhu-vai.ts";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "./thung-rac.ts";
 import type { TruongDaGiai } from "./ui-truong.ts";
 import { chonTuCach, type KetQuaChonTuCach, type TuCachDong } from "./booker.ts";
 
@@ -412,6 +413,15 @@ export interface Ctx<A extends Access = Access> {
   veDaMoCuaDon: (orderId: string) => Promise<boolean | null>;
   /** ADR-0175 Đ2.6: như `veDaMoCuaDon` nhưng CHỈ vé hãng ngoài — cổng huỷ đơn Trả sau còn nợ của văn phòng (`congHuyTraSau`). `null` = không tiêm / không đọc được ⇒ cổng chặn 503. */
   veHangNgoaiDaMoCuaDon: (orderId: string) => Promise<boolean | null>;
+  /**
+   * THÙNG RÁC (ADR-0238 Đ3, Đ4; ADR-0164 Đ2) — ba câu hỏi do gốc lắp ráp tiêm: `orders` không đọc bảng `bil_` / `vc_` / `vdt_`, không import billing / van-chuyen / ve-dien-tu
+   * (khuôn `isAssigned`, `veDaMoCuaDon`). `donDaCoTien`: đơn đã từng có dòng ở bất kỳ bảng tiền `bil_*` nào (kể cả dòng đã huỷ, đã đảo — billing `donDaCoDongTien`); `null` = không tiêm
+   * hoặc đọc lỗi ⇒ route coi như CÓ tiền (từ chối kín, chỉ Toàn quyền xoá). `donConKhachTrenChuyenMo`: số suất khách đang mở trên chuyến chưa kết thúc (van-chuyen);
+   * `donConVeMo`: số vé đã cấp chưa đóng (ve-dien-tu). `null` = không tiêm / đọc lỗi ⇒ route chặn 503 (không đoán «0»).
+   */
+  donDaCoTien: (orderId: string) => Promise<boolean | null>;
+  donConKhachTrenChuyenMo: (orderId: string) => Promise<number | null>;
+  donConVeMo: (orderId: string) => Promise<number | null>;
   /** ADR-0175 Đ3 mục 3: số khách đã dùng vé (lượt quét DA_TINH chưa bỏ) theo id dòng dịch vụ của đơn — chặn sửa số khách xuống dưới số này. Không tiêm ⇒ bảng rỗng (khung thử không có kho vé); `null` = đã tiêm mà không đọc được ⇒ route chặn 503. */
   soVeDaDungTheoDichVu: (orderId: string) => Promise<Map<string, number> | null>;
   /** Câu gác CHƯA CHẠY nối vào lô sửa số khách: có lượt quét DA_TINH chen vào làm số đã dùng của dòng dịch vụ vượt số khách mới ⇒ cả lô lui (409 `duoi_so_ve_da_dung`). Không tiêm ⇒ `null` (không câu gác). */
@@ -654,6 +664,11 @@ export interface AppOptions {
     veDaMoCuaDon: (env: Env, orderId: string) => Promise<boolean | null>;
     /** ADR-0175 Đ2.6: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`); thiếu → `null` ⇒ cổng huỷ Trả sau chặn 503. */
     veHangNgoaiDaMoCuaDon: (env: Env, orderId: string) => Promise<boolean | null>;
+    /** ADR-0238 Đ4. BẮT BUỘC trong mã chạy thật (`src/index.ts`: billing `donDaCoDongTien`); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route coi như có tiền). */
+    donDaCoTien: (env: Env, orderId: string) => Promise<boolean>;
+    /** ADR-0164 Đ2 (ADR-0238). BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
+    donConKhachTrenChuyenMo: (env: Env, orderId: string) => Promise<number>;
+    donConVeMo: (env: Env, orderId: string) => Promise<number>;
     /** ADR-0175 Đ3 mục 3: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
     soVeDaDungTheoDichVu: (env: Env, orderId: string) => Promise<Map<string, number> | null>;
     /** Đi đôi với `soVeDaDungTheoDichVu`: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
@@ -921,6 +936,19 @@ export function createApp(opts: AppOptions) {
         if (typeof opts.injected.dienDoiTacCuaDon !== "function") return null;
         try { return await opts.injected.dienDoiTacCuaDon(envH, id); } catch { return null; }
       },
+      // ADR-0238: ba câu hỏi của lệnh Xoá đơn — thiếu tiêm hoặc ném lỗi ⇒ null (route từ chối kín; chỉ ghi TÊN lỗi, không dữ liệu).
+      donDaCoTien: async (id) => {
+        if (typeof opts.injected.donDaCoTien !== "function") return null;
+        try { return await opts.injected.donDaCoTien(envH, id); } catch (e) { console.error("don_da_co_tien_loi", e instanceof Error ? e.name : "loi"); return null; }
+      },
+      donConKhachTrenChuyenMo: async (id) => {
+        if (typeof opts.injected.donConKhachTrenChuyenMo !== "function") return null;
+        try { return await opts.injected.donConKhachTrenChuyenMo(envH, id); } catch (e) { console.error("don_con_khach_tren_chuyen_loi", e instanceof Error ? e.name : "loi"); return null; }
+      },
+      donConVeMo: async (id) => {
+        if (typeof opts.injected.donConVeMo !== "function") return null;
+        try { return await opts.injected.donConVeMo(envH, id); } catch (e) { console.error("don_con_ve_mo_loi", e instanceof Error ? e.name : "loi"); return null; }
+      },
       donChoQuet: async (orderId, serviceId, staffId) => {
         if (!who || who.id !== staffId || typeof opts.injected.donChoQuet !== "function") return null;
         try { return await opts.injected.donChoQuet(envH, who, orderId, serviceId); } catch { return null; }
@@ -1031,6 +1059,12 @@ export function createApp(opts: AppOptions) {
         if (/\border_(delivered|completed):/.test(msg)) {
           console.warn(JSON.stringify({ level: "warn", event: "order_delivered_race", requestId, method: request.method, path: new URL(request.url).pathname }));
           return json({ error: { code: "order_delivered", message: "Đơn đã ở bước Khách đã trả đủ (vừa có người bấm) — không sửa được nữa. Tải lại để xem đơn mới nhất." } }, 409);
+        }
+        // ADR-0238 / ADR-0164 Đ4 (Trọng tâm soát 1): lệnh ghi vào bản ghi đã ở Thùng rác (người khác vừa xoá giữa lúc đọc và lúc ghi) → trigger 0196 RAISE `da_xoa: …`, cả lô đã huỷ.
+        // Trả 410 câu đã chốt (không lộ chữ thô của CSDL), không 500 chung.
+        if (/\bda_xoa:/.test(msg)) {
+          console.warn(JSON.stringify({ level: "warn", event: "da_xoa_race", requestId, method: request.method, path: new URL(request.url).pathname }));
+          return json({ error: { code: MA_DA_XOA, message: CAU_DA_XOA } }, HTTP_DA_XOA);
         }
         const err = e instanceof Error ? { name: e.name, message: e.message, stack: e.stack } : { message: String(e) };
         console.error(JSON.stringify({ level: "error", event: "unhandled", requestId, method: request.method, path: new URL(request.url).pathname, error: err }));

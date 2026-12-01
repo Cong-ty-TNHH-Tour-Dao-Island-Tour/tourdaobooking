@@ -48,6 +48,16 @@ export function maskLongDigits(text: string | null): string | null {
   return text.replace(DIGIT_RUN, (run) => (run.replace(/\D/g, "").length >= MIN_LONG_DIGIT_RUN ? run.replace(/\d/g, MASK_CHAR) : run));
 }
 
+/**
+ * Lý do bỏ lượt không được mang mã vé hay số điện thoại: so SAU khi bỏ khoảng trắng, gạch ngang, dấu chấm và đổi hoa (chống tách chuỗi để lọt).
+ * Chuyển NGUYÊN VĂN về đây từ `src/modules/ve-dien-tu/index.ts` (ADR-0238, kế hoạch 2026-12-01 Task 3 — chủ chọn dùng CHUNG một hàm thuần): ba nơi dùng —
+ * lý do huỷ vé / lô vé và lý do bỏ lượt quét của Kho vé (hành vi giữ nguyên), lý do Xoá / Khôi phục của Thùng rác (`src/shared/thung-rac.ts` `kiemLyDoXoa`).
+ */
+export const chuaMaHoacSdt = (chu: string): boolean => {
+  const gon = chu.replace(/[\s\-._]/g, "").toUpperCase();
+  return /TD1[A-Z2-7]{26}/.test(gon) || /\d{9,}/.test(gon);
+};
+
 // Ký tự điều khiển ASCII + dấu tách dòng/đoạn Unicode (U+2028/2029 — giả xuống dòng) + dấu điều hướng hai chiều (U+200E/F, 202A–202E, 2066–2069 — đảo chiều chữ).
 // Cố ý KHÔNG bỏ U+200B–200D (khoảng trắng/nối độ rộng 0): cần cho emoji ghép.
 const UNICODE_LAYOUT = "\\u2028\\u2029\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069";
