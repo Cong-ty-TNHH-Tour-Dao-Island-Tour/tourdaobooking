@@ -136,7 +136,9 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // Nới 119.629 → 119.881 (+252, trang riêng «Cài đặt lập đơn» — đặc tả 2026-11-26-menu-thiet-lap-nhieu-tang câu 3, chủ duyệt 26/11 «Duyệt cả ba»): một dòng `TRANG` (kèm `moTrang`),
 // một dòng `tl()` nhóm Hệ thống và một dòng `TRANG_TOI`, tên có dấu thành \uXXXX. Chỉ điều hướng. Đo thật trên nền main 953c81fc7. Chủ duyệt riêng con số này 01/12/2026, nguyên văn «Duyệt nâng trần 252 byte». Trần = đúng số đo.
 // Hạ 119.881 → 119.868 (−13, 01/12/2026): tên đọc nút chữ cái đầu thanh trên bỏ chữ «Tài khoản: » (WCAG 2.5.3, src/bar-avatar-ten-doc.test.ts). Trần = đúng số đo.
-const TRAN_ORDERS = 119_868;
+// Nới 119.868 → 120.094 (+226, 01/12/2026, đợt G2 gỡ lớp cũ họ Đơn hàng): huy hiệu trạng thái đơn theo bộ chung có hình (`web/huy-hieu-don.ts`) và nút `.nut[data-cap]` ở
+// thẻ đơn. Trần = đúng số đo trên mã đã ghép main f37b73644. Chủ dự án duyệt 1/12/2026 («Duyệt cả bốn», điều 3A trang ảnh G2: nới trần đúng bằng số đo).
+const TRAN_ORDERS = 120_094;
 
 function dung(trang: string) {
   const r = buildSync({

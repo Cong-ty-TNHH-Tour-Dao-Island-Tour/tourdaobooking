@@ -17,6 +17,16 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Đợt G2 gỡ lớp kiểu cũ (kế hoạch khung gốc mục 4; chủ duyệt ảnh 1/12 «Duyệt cả bốn», ba điều A): 25 tệp họ Đơn hàng sang nút, huy hiệu của bộ chung.
+    // Nhánh claude/go-lop-cu-g2-b4018e. Không migration, không đổi quyền, không đổi số tiền. Số 3.60 = sau 3.59 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số.
+    version: "3.60",
+    date: "2026-12-01",
+    items: [
+      { kind: "doi", text: "Đơn hàng: nút xác nhận việc không làm lại được (Huỷ đơn, Bỏ lượt, Bỏ khỏi danh sách, Trả lại, Từ chối khoản nộp) có nền đỏ đặc, dễ nhận ra hơn." },
+      { kind: "doi", text: "Đơn hàng: nhãn trạng thái đơn (Nháp, Đã xác nhận, Khách đã trả đủ…) có thêm hình nhỏ; nút trong các bảng sửa đơn theo cùng một kiểu." },
+    ],
+  },
+  {
     // Đợt F khung gốc (ADR-0222; chủ duyệt ảnh 1/12 «Duyệt F»): khuôn Trạng thái (Không có trang, Ngoài mạng, không có quyền); Trang chủ và Đăng nhập khai khuôn, giữ
     // bản vẽ riêng (main là vùng tự do). Hết trang chưa chuyển khuôn. Nhánh claude/khung-goc-dot-f-b7cd70. Không migration, không đổi quyền. Số 3.59 = sau 3.58 (rà soát Cài đặt lập đơn) đã ở bản chính.
     version: "3.59",

@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { CAP_THEO_DONG_TU, capTheoChu } from "./shared/cap-nut.ts";
 
-/** Đo 24/11/2026 (đợt gốc ngôn ngữ thị giác, chưa đổi màn nào). */
-const TRAN_LECH = 21;
+/** Đo 24/11/2026 (đợt gốc ngôn ngữ thị giác, chưa đổi màn nào): 21. Hạ 21 → 20 (đợt G2 gỡ lớp cũ họ Đơn hàng, 1/12/2026): đúng số đo sau khi ghép main f37b73644;
+ * 20 gồm bốn nút «Tạo lại mã», «Tạo đường dẫn cho khách», «Gửi Zalo», «Tạo hồ sơ mới» giữ nút viền — chủ dự án duyệt 1/12/2026 («Duyệt cả bốn», điều 2A trang ảnh G2). */
+const TRAN_LECH = 20;
 
 /** Mọi lời gọi `h("button"|"a", { … }, "Chữ")`: dò cặp ngoặc nhọn cân nhau (tham số có hàm `() => { … }` bên trong vẫn bắt được — soát độc lập 24/11). */
 export function nutTrongMa(ma: string): Array<{ thamSo: string; chu: string }> {
