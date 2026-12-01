@@ -141,7 +141,7 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // Nới 119.868 → 120.094 (+226, 01/12/2026, đợt G2 gỡ lớp cũ họ Đơn hàng): huy hiệu trạng thái đơn theo bộ chung có hình (`web/huy-hieu-don.ts`) và nút `.nut[data-cap]` ở
 // thẻ đơn. Trần = đúng số đo trên mã đã ghép main f37b73644. Chủ dự án duyệt 1/12/2026 («Duyệt cả bốn», điều 3A trang ảnh G2: nới trần đúng bằng số đo).
 // Nhánh gộp G1+G2+G4 (01/12/2026): trần = đúng số đo sau khi ghép đủ (G1 +105, G2 +226 cộng dồn trên cùng gói); chủ đã duyệt cả hai lần nới, không thêm mã.
-const TRAN_ORDERS = 120_094;
+const TRAN_ORDERS = 120_199;
 
 function dung(trang: string) {
   const r = buildSync({
