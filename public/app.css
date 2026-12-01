@@ -4690,6 +4690,8 @@ body[data-khung-goc] .nut.topbar-new { display: none; } /* .nut khai sau .topbar
 @media (hover: hover) { body[data-khung-goc] .sheet-foot-xac-nhan .nut[data-tong="nguy-hiem"]:not([disabled]):hover { background: var(--c-danger-text); border-color: var(--c-danger-text); } }
 body[data-khung-goc] .hh-tim-ket-qua .nut { justify-content: flex-start; white-space: normal; text-align: left; } /* danh sách đối tác tìm được: tên canh trái, tên dài xuống dòng */
 body[data-khung-goc] .nut.tl-ve-goc { font-size: var(--fs-label); }
+body[data-khung-goc] :is(.nut.tl-ve-goc, .nut.tl-cuoc-moi) { text-decoration: underline; text-underline-offset: var(--s1); } /* hai lối chữ nhỏ của Trợ lý giữ gạch chân như cũ, kẻo trông như chữ thường */
+body[data-khung-goc] .hh-dong-nut > .nut { flex: 1 1 auto; } /* hộp kết thúc mức (sổ đại lý): hai nút chia đều bề ngang như cũ */
 body[data-khung-goc] .cot-cap .nut { white-space: normal; text-align: left; justify-content: flex-start; } /* ô cấp trong bảng Quản lý tài khoản: chữ «Đại lý cấp 2 (cấp riêng)» xuống dòng trong nút, không đẩy bảng tràn khối (đo khung 1360) */
 body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 /* ---------- Hết khung gốc giao diện (ADR-0222) ---------- */

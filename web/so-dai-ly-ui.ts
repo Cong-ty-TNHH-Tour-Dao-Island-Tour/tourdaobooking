@@ -351,7 +351,7 @@ export function veHopDong(khu: HTMLElement, t: ThongTinHopDong): void {
     t.canhBao !== null && h("p", null, h("strong", null, t.canhBao)),
     h("label", null, "Ngày kết thúc", ngay),
     loi,
-    h("div", { class: "maint-actions" }, xacNhan, thoi),
+    h("div", { class: "maint-actions hh-dong-nut" }, xacNhan, thoi),
   );
   replaceChildren(khu, hop);
   hop.focus({ preventScroll: true });

@@ -6,6 +6,7 @@
 // Lỗi đọc KHÔNG chặn bảng tài khoản: ô hiện «—». Lỗi lúc lưu hiện ngay trong bảng bấm. Không confirm / alert / innerHTML; dựng bằng h().
 import { ApiError, api, type Api, type StaffAccount } from "./api";
 import { moBangTruot } from "./bang-truot";
+import { icon } from "./icons";
 import { h } from "./dom";
 import { hienBaoNgan } from "./toast";
 import { CHU_CAP, cauDungTheoVaiTro, cauNgayMacDinh, macDinhBangCap, nhanTheoVaiTu, ngayMayLucMo, nutMoBang, oCapCuaDong, oCapCuaHoSo, thucHienLenhGhiCap, type OCap, type DuongGhiCap, type YDinhGhiCap } from "../src/shared/cap-hien-hanh-hien-thi";
@@ -81,7 +82,7 @@ function dungO(o: OCap, partyId: string | null, ten: string, coTaiKhoan: boolean
     "div",
     { class: "cot-cap", tabindex: -1, "data-party": partyId ?? "", "data-nguon": v?.nguon ?? "CHUA_CO_VAI_TRO" },
     h("div", null, chinh),
-    o.coMucRieng && h("div", null, h("a", { class: "huy-hieu", "data-tong": "cat", href: TRANG_HOA_HONG }, CHU_CAP.coMucRieng)),
+    o.coMucRieng && h("div", null, h("a", { class: "huy-hieu", "data-tong": "cat", href: TRANG_HOA_HONG }, icon("money", 14), CHU_CAP.coMucRieng)),
     o.theoVaiTu !== null && h("div", { class: "muted" }, nhanTheoVaiTu(o.theoVaiTu)),
     o.troHoaHong && h("div", null, h("a", { href: TRANG_HOA_HONG }, CHU_CAP.troHoaHong)),
     loi,
@@ -111,7 +112,7 @@ async function moBangDatCap(ten: string, coTaiKhoan: boolean, v: CapHienHanhDto,
   const loi = h("div", { class: "vc-field-error", role: "alert", hidden: true });
   const oMuc = h("select", { id: "cap-chon", class: "vc-input" }, h("option", { value: "" }, CHU_CAP.chonCap), ...bat.map((c) => h("option", { value: c.code }, c.ten)));
   const oTu = h("input", { id: "cap-tu-ngay", class: "vc-input", type: "date", value: m.tuNgay, min: m.tuNgay });
-  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-co": "lon" }, CHU_CAP.luu);
+  const luu = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-co": "lon", "data-rong": "day" }, CHU_CAP.luu);
   const dung = m.dungTheoVaiDuoc ? h("button", { type: "button", id: "cap-dung-theo-vai-tro", class: "nut", "data-cap": "phu" }, CHU_CAP.dungTheoVaiTro) : null;
   const bang = moBangTruot({
     title: `${CHU_CAP.chonCapRieng}: ${ten}`,
