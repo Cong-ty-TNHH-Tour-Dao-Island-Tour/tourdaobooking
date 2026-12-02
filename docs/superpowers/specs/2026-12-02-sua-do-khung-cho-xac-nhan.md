@@ -16,12 +16,14 @@ Lượt kiểm 46780368759 (bản 8b985c342, chỉ đổi tài liệu so với b
 `do-khung-goc.mjs`: mỗi thẻ đo giữ **một** tab — đổi bộ quyền thì đóng tab (và ngăn cookie) cũ rồi mới mở tab mới; cookie phiên vẫn dùng chung theo bộ, không đăng nhập lại. In «Tab đo mở cùng lúc nhiều nhất: N» cuối mỗi lượt để soát (phải ≤ số thẻ). Tám điều đo, ngưỡng, bảng màn giữ nguyên.
 
 ## Xong khi
-- Linux (Docker như trên, bản sửa): mảnh 1/5 xanh **3 lần liền**, «tab mở cùng lúc nhiều nhất» ≤ 8, bộ nhớ đỉnh thấp hơn rõ so với bản cũ.
+- Linux (Docker như trên, bản sửa): mảnh 1/5 xanh **3 lần liền**, «tab mở cùng lúc nhiều nhất» ≤ 8. **Kết quả 2/12:** mảnh 1 xanh 3/3 (218–228 giây), mảnh 2 và 4 mỗi mảnh xanh 1/1; tiến trình vẽ trang đứng ở 25 (bản cũ leo tới 73). Bộ nhớ đã dùng đỉnh của cả máy chỉ giảm ~300–400 MB (bản cũ 7.896–7.935, bản sửa 7.527–7.654 trên 7.936 MB) — vẫn sát trần máy thử 8 GB; một lần đầu dò gọi máy chủ hết 10 giây ở lần 4 dù lượt đo vẫn xanh.
 - Mac: mảnh 1/5 xanh; `npm test`, `npm run typecheck` xanh.
 - Người kiểm độc lập (chỉ đọc) báo ĐẠT.
 - Sau khi chủ đẩy lên: lượt kiểm GitHub của lần đẩy đó xanh **cả 5 mảnh đo khung ở lần chạy đầu** (không chạy lại). Theo dõi thêm hai lượt kế tiếp: nếu còn đỏ cùng chữ ký thì mở lại việc này.
 
 ## Giả định, chưa chắc
 - Máy Docker là arm64, 8 GB; máy GitHub là x64, 16 GB — khắc nghiệt hơn, nên bản sửa xanh ở đây là dấu hiệu tốt nhưng chưa phải bằng chứng trên GitHub.
+- **Còn mở — nguồn áp lực thứ hai:** máy chủ thử (`wrangler dev`/`workerd`) giữ rất nhiều kết nối và tệp mở trong lúc đo (đầu dò bản sửa: 528–1.573 kết nối tới wrangler, 7.688–9.325 fd của workerd); lần đỏ bản cũ đi kèm tải CPU ~14. Bản sửa bỏ được phần tab thừa, chưa chắc là toàn bộ gốc. Nếu GitHub còn đỏ cùng chữ ký thì điều tra hướng này (chưa làm).
+- Số lần chứng minh còn mỏng (bản cũ đỏ 2/2, bản sửa xanh 5/5 trên hai cấu hình máy khác GitHub); chỉ coi là xong khi lượt GitHub xanh như mục «Xong khi».
 - Hai Chrome thừa do `startEnv`/`moi-truong.mjs` bật mà không dùng (~300 MB) để nguyên; ghi làm việc tồn đọng nhỏ.
 - Bài e2e `anh-ban-giao` chập chờn không thuộc việc này.

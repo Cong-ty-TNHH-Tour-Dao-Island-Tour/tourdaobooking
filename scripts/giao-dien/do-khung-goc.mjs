@@ -102,10 +102,8 @@ try {
         if (i >= viec.length) return;
         const { m, w } = viec[i];
         if (!nganCua[m.tk]) {
-          // Mỗi thẻ đo giữ MỘT tab: đổi bộ quyền thì đóng tab của bộ cũ trước khi mở tab mới (sửa 2/12/2026). Trước đây thẻ giữ tab của MỌI bộ đã gặp ⇒ 8 thẻ ×
-          // 5–6 bộ ≈ 48 tab sống cùng lúc (~90 MB mỗi tab ở bề rộng lớn) ⇒ máy GitHub cạn bộ nhớ sau ~4–7 phút, máy thử ngừng trả lời («trang chưa tải xong»,
-          // «CDP … không trả lời sau 45 s») ở màn nào đang đo lúc đó. Tái hiện trên Linux (Docker, 4 nhân): 66 tiến trình vẽ trang, 5,7 GB — đặc tả
-          // docs/superpowers/specs/2026-12-02-sua-do-khung-cho-xac-nhan.md. Cookie phiên vẫn dùng chung theo bộ (cookieCua), không đăng nhập lại.
+          // Mỗi thẻ đo giữ MỘT tab: đổi bộ quyền thì đóng tab của bộ cũ trước khi mở tab mới (giữ tab của mọi bộ đã gặp làm máy GitHub cạn bộ nhớ — lý do và
+          // số đo: docs/superpowers/specs/2026-12-02-sua-do-khung-cho-xac-nhan.md). Cookie phiên vẫn dùng chung theo bộ (cookieCua), không đăng nhập lại.
           for (const [tkCu, n] of Object.entries(nganCua)) { delete nganCua[tkCu]; await n.dong().catch(() => {}); tabDangMo--; }
           nganCua[m.tk] = await chrome.moNgan();
           tabDangMo++; tabToiDa = Math.max(tabToiDa, tabDangMo);
