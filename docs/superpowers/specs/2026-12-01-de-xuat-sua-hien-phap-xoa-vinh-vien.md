@@ -1,13 +1,16 @@
 # Đề xuất sửa Hiến pháp và Hiến chương hệ thống: ranh giới «xoá vĩnh viễn có tên»
 
 > **Hai vòng kiểm độc lập 2026-12-01** (người kiểm chỉ đọc). Vòng một trên lần lưu `5b3c54eef`: sửa câu sai về tag của kho gốc (B.1), ghi rõ «ngày 0» là cách hiểu của người soạn (B.2), và tạm bỏ phần sửa Hiến chương để đi đường lệch có chủ ý. Vòng hai trên `9f036f20d`: không thấy sai sự thật, nhưng chỉ ra đường lệch có chủ ý dựa vào một cách đọc còn tranh cãi giữa Hiến pháp 3.1 và 9.7, và vướng Hiến chương 6.4. Bản này **đưa lại phần sửa thẳng Hiến chương**, nay gồm cả 5.5 và 4.2a (A.3), sửa điều kiện (4) cho khớp việc giữ dòng gốc, và chuyển đường lệch xuống phương án đã loại (A.6 mục 7). Vòng ba trên `963e3ab2e`, chỉ đọc các đoạn đổi sau vòng hai: không thấy sai sự thật, Phần A chép sang kho gốc được; đã sửa theo đó điều kiện (4) cho khớp chữ Hiến chương 5.5 (giữ dòng gốc không điều kiện), A.2 «cho N5», A.4, A.6 mục 7 (đủ chữ 6.4, nhãn cách hiểu), A.7 (nêu hai cách đọc của 3.1 và 9.7). Vòng bốn trên `5e3b99afa`, chỉ đọc năm chỗ sửa đó: cả năm đạt, Phần A chép sang kho gốc được; theo hai điểm nhỏ của vòng này, A.6 mục 7 bỏ chữ «chỉ» (3.1 không có chữ đó) và A.7 trích thêm cụm «ngoại lệ duy nhất» của 9.7, để phần trình bày hai cách đọc trung tính.
+>
+> **Sửa nhãn 2026-12-02, sau lời duyệt tạm của chủ.** Bốn vòng trên đều đọc bản `main` trên máy của kho luật gốc, chậm 10 lần lưu so với GitHub, nên ghi nhầm Hiến chương hệ thống là v1.1.0; bản hiện hành trên GitHub là v2.0.0 (B.1). Lần sửa này chỉ đổi nhãn ở A.2 (v1.1.0 thành v2.0.0) và A.4 (v1.1.0 lên v2.0.0 thành v2.0.0 lên v3.0.0); chữ đề xuất ở A.3 và mọi chữ khác của Phần A giữ nguyên. Mọi câu trích của Phần A đã so lại với `origin/main` của kho gốc và đều có nguyên văn ở đó. Lần sửa này được giao một lượt kiểm hẹp riêng (nhãn phiên bản, câu trích so với bản GitHub, Phần A chỉ khác nhãn so với `407de1b02`).
 
 - **Ngày:** 2026-12-01. **Người soạn:** AI, phiên phụ Đợt 2 của tourdao-sales (vai soạn đề xuất; không phê chuẩn, không ghi vào kho luật gốc).
-- **Trạng thái:** dự thảo. **Chưa ghi nhận ở kho luật gốc, nên chưa bắt đầu đếm 7 ngày** (Hiến pháp 9.2). Bước ghi nhận: mục B.2.
+- **Trạng thái:** chủ dự án **duyệt tạm Phần A ngày 2026-12-02** (nguyên văn ở dưới và ở B.6). **Chưa ghi nhận ở kho luật gốc, nên chưa bắt đầu đếm 7 ngày** (Hiến pháp 9.2). Bước ghi nhận: mục B.2.
 - **Lời chủ dự án (nguyên văn):**
   - 2026-12-01, sau khi được báo một lần rằng xoá hẳn dữ liệu đã dùng thật đang bị Hiến pháp chặn: *«ok cho xóa, trái hiến pháp nhưng đây quyết định cuối cùng. Toàn quyền sẽ cấp cho thành viên khác :"QUản trị, kế toán, quản lý bán hàng" được quyền xóa dữ liệu trong bảng điều khiển của toàn quyền, audittrail vẫn hoạt động để biết ai xóa gì, sau hành động xóa , dữ liệu ẩn đi hoàn toàn khỏi tất cả màn hiển thị của mọi vai tương ứng với quyền dữ liệu đó nhưng luôn hiển thị được ở màn của Toàn quyền (tức toàn quyền sẽ là người được permantly xóa sau đó với nút hành động cụ thể )»*.
   - Cùng ngày, chọn đường làm: *«Chọn cách 1, làm hai đợt , chia ra 2 phiên phụ làm song song»* (cách 1: Đợt 1 nút «Xoá» vào chỗ Toàn quyền giữ, làm ngay; Đợt 2 nút xoá vĩnh viễn, chờ Hiến pháp sửa xong).
   - Cùng ngày, trả lời hai câu của Đợt 2 ở phiên gốc (phiên gốc chuyển nguyên văn): *«Đợt 2 theo khuyến nghị cả hai câu»*. Xem B.6.
+  - 2026-12-02, duyệt tạm, gõ ở phiên điều phối (phiên gốc chuyển nguyên văn): *«Duyệt tạm Phần A đề xuất xoá vĩnh viễn, gồm A.8 mục 3; chốt sau 7 ngày nếu tôi không rút; cho ghi vào kho luật gốc.»* Xem B.6.
 - **Cách dùng tệp:** **Phần A** viết theo văn phong của kho luật gốc, không nhắc dự án nào, để chép nguyên vào `specs/inbox/` của kho đó. **Phần B** chỉ dành cho tourdao-sales, **không chép** sang kho gốc.
 - **Quyết định kèm theo ở tourdao-sales:** [ADR-0239](../../adr/ADR-0239-toan-quyen-xoa-vinh-vien-tu-cho-cho.md) (proposed, chờ bản sửa này); Đợt 1 là ADR-0238 (phiên song song, chưa duyệt lúc soạn).
 
@@ -25,8 +28,8 @@
 |---|---|---|---|
 | Hiến pháp v4.1.0 | N5 | thêm phần Ranh giới, theo cách N9 đã có phần Ranh giới | nới |
 | Hiến pháp v4.1.0 | 5.8 | câu hạng tuyệt đối trỏ tới phần Ranh giới của N5 | nới |
-| Hiến chương hệ thống v1.1.0 | 5.5 | thêm ngoại lệ có tên cho «không xoá cứng», «không xoá dây chuyền» và cho câu «không sửa và không xoá» của 4.2a | nới |
-| Hiến chương hệ thống v1.1.0 | 4.2a | thêm một câu trỏ về ngoại lệ ở 5.5 | nới |
+| Hiến chương hệ thống v2.0.0 | 5.5 | thêm ngoại lệ có tên cho «không xoá cứng», «không xoá dây chuyền» và cho câu «không sửa và không xoá» của 4.2a | nới |
+| Hiến chương hệ thống v2.0.0 | 4.2a | thêm một câu trỏ về ngoại lệ ở 5.5 | nới |
 
 Không đổi: N5 phần còn lại, mọi điều cấm khác, Hiến chương 4.1, 4.2, 4.5, 5.1, 5.12, 5.14, Mô hình dữ liệu lõi.
 
@@ -66,7 +69,7 @@ Thêm vào cuối:
 
 ### A.4 Phân loại và lịch (9.2, 9.3)
 
-- Thay đổi lớn: nới một điều cấm (N5, cùng câu 5.8 trỏ tới nó) và hai điều của Hiến chương. Hiến pháp v4.1.0 lên v5.0.0; Hiến chương hệ thống v1.1.0 lên v2.0.0; tag kho mới do kho gốc đặt số.
+- Thay đổi lớn: nới một điều cấm (N5, cùng câu 5.8 trỏ tới nó) và hai điều của Hiến chương. Hiến pháp v4.1.0 lên v5.0.0; Hiến chương hệ thống v2.0.0 lên v3.0.0; tag kho mới do kho gốc đặt số.
 - 7 ngày cân nhắc kể từ ngày đề xuất được ghi nhận, chạy chung cho cả hai văn bản. Không có lý do khẩn cấp về an toàn hay bảo mật để rút ngắn.
 - Ghi CHANGELOG trước khi có hiệu lực (9.6). Không hồi tố (9.5).
 
@@ -107,11 +110,12 @@ Thêm vào cuối:
 
 ## Phần B. Riêng tourdao-sales (không chép sang kho gốc)
 
-### B.1 Hiện trạng đã kiểm (2026-12-01)
+### B.1 Hiện trạng đã kiểm (2026-12-01; kho luật gốc kiểm lại 2026-12-02)
 
 - tourdao-sales ghim **Hiến pháp v2.3.0** chép từ dòng Core (`playbook/PIN-README.md`), không phải từ kho luật gốc. Ở bản đó, 5.8 cũng xếp N5 trên dữ liệu đã phát hành vào hạng tuyệt đối, nên bản ghim hiện tại chặn giống bản mới. 9.7 của v2.3.0 **không có** ngoại lệ cho Hiến chương; ở bản ghim, đường lệch có chủ ý duy nhất là Phần I 6.1 của `docs/ARCHITECTURE.md` (đã dùng cho `XOA_CUNG_NHAP`). Tiền lệ của dự án khi nới 5.5 là sửa chữ Phần I bằng một ngoại lệ có tên (5.24, ADR-0126), không phải khai lệch.
-- Kho luật gốc: Hiến pháp **v4.1.0**, Hiến chương hệ thống **v1.1.0**. Tag mới nhất `v2.0.0` trỏ đúng commit cuối `8fae544` (2026-10-05) và đã chứa cả hai bản đó (`git rev-parse v2.0.0^{commit}` = HEAD; `git show v2.0.0:CONSTITUTION.md` ghi v4.1.0). `specs/inbox/` trống.
-- Lộ trình nâng ghim ngày 2026-10-05 (`docs/superpowers/specs/2026-10-05-doi-chieu-bo-luat-v2.md` mục 6): **bước 4** (phiên hợp nhất luật thi hành ở kho gốc: đưa `FRAMEWORK.md`, cổng QA1, QA2, tiêu chí PQ lên kho gốc) **chưa làm**; **bước 5** (môi trường thử giống thật, Hiến pháp v4 N2 đòi trước khi nâng ghim) **chưa xong**.
+- Kho luật gốc, kiểm lại 2026-12-02 trên bản GitHub: `git ls-remote origin refs/heads/main` = `bcda65e`, bằng `origin/main` trên máy. Ở đó: Hiến pháp **v4.1.0**; Hiến chương hệ thống **v2.0.0** (hiệu lực 2026-10-12; nới 5.12 cho ghi họ tên người trong nhật ký; chữ 5.5, 4.2a, 6.2, 6.4 không đổi so với v1.1.0); phần hợp nhất luật thực thi (GOVERNANCE v1.4.0 khôi phục cổng QA1, QA2 và PQ1–PQ6; PLAYBOOK v1.2.0), gộp ngày 2026-10-06 (PR #3). Tag mới nhất vẫn là `v2.0.0` = `8fae544` (2026-10-05), chưa chứa các bản trên; CHANGELOG có dòng «v2.1.0 (tag kho, chờ chủ dự án gắn)» liệt kê chúng. `specs/inbox/` chỉ có `.gitkeep`.
+- Bản `main` trên máy của kho gốc đứng ở `8fae544`, chậm 10 lần lưu. Bốn vòng kiểm ngày 2026-12-01 đọc bản chậm đó nên ghi nhầm Hiến chương là v1.1.0. Ngày 2026-12-02 đã so lại mọi câu trích của Phần A với `origin/main`: tất cả có nguyên văn ở đó; chỉ nhãn phiên bản Hiến chương ở A.2, A.4 phải sửa. Kiểm kho gốc về sau dùng `origin/main` hoặc `git ls-remote`, không dùng `main` trên máy.
+- Lộ trình nâng ghim ngày 2026-10-05 (`docs/superpowers/specs/2026-10-05-doi-chieu-bo-luat-v2.md` mục 6, hồ sơ có ngày nên vẫn ghi «Chưa làm»): **bước 4** (phiên hợp nhất luật thực thi ở kho gốc) **đã gộp vào main kho gốc trên GitHub ngày 2026-10-06, chưa gắn tag**; việc sửa Hiến chương 5.12 về họ tên trong nhật ký cũng đã xong (v2.0.0). **Bước 5** (môi trường thử giống thật, Hiến pháp v4 N2 đòi trước khi nâng ghim) **chưa xong**.
 - Bản Development (ADR-0162) **chưa dựng xong**: `wrangler.dev.jsonc` còn mã cơ sở dữ liệu toàn số 0, tức Task 7 của kế hoạch `docs/superpowers/plans/2026-11-04-ban-development-adr-0162.md` (chủ tạo tài nguyên) chưa làm. Theo `docs/HANDOFF-N1.md`, chủ đã tạo kho tệp của bản Development ngày 12/11.
 
 ### B.2 Ghi nhận ở đâu để bắt đầu đếm 7 ngày
@@ -123,7 +127,7 @@ Thêm vào cuối:
 
 Lưu ý từ cùng tiền lệ (`archive/2026-09-26-phieu-quyet-dinh.md`, đoạn về ngoại lệ): một thay đổi làm đổi chữ của nguyên tắc hay điều cấm so với bản đã ghi nhận là đề xuất mới, đồng hồ 7 ngày chạy lại. Vì vậy chữ ở A.3 nên được chủ đọc và chốt **trước** ngày 0.
 
-Phiên này **không ghi** vào kho gốc (chủ chưa nêu nơi đó). Việc của chủ: mở một phiên đứng ở thư mục `Master-Project-Framework`, giao việc «chép Phần A của tệp đề xuất vào `specs/inbox/`, ghi lời duyệt tạm của tôi, lưu», rồi ghi ngày. Sớm nhất ngày thứ 7 sau đó thì chốt; sau chốt, phiên ở kho gốc ghi CHANGELOG, chép chữ đã duyệt vào các văn bản (N9 phần Ranh giới cho phép) và gắn tag.
+Phiên này **không ghi** vào kho gốc. Chủ duyệt tạm và cho ghi vào kho gốc ngày 2026-12-02 (B.6); phiên điều phối mở một phiên đứng ở thư mục `Master-Project-Framework` để chép Phần A của tệp đề xuất vào `specs/inbox/`, ghi lời duyệt tạm nguyên văn, lưu, rồi ghi ngày. Phiên đó làm trên bản mới nhất từ GitHub, không trên `main` đang chậm của máy (B.1). Sớm nhất ngày thứ 7 sau đó thì chốt; sau chốt, phiên ở kho gốc ghi CHANGELOG, chép chữ đã duyệt vào các văn bản (N9 phần Ranh giới cho phép) và gắn tag.
 
 ### B.3 Đường để luật đã sửa có hiệu lực cho tourdao-sales
 
@@ -131,8 +135,10 @@ Sửa ở kho gốc chưa đủ: luật chỉ áp cho tourdao-sales khi `playboo
 
 | Phương án | Làm gì | Được | Mất | Ước thời gian |
 |---|---|---|---|---|
-| **A (chủ đã chọn)** | Một lần phát hành gộp ở kho gốc (tag mới): bản sửa này + phiên hợp nhất luật thi hành (bước 4) + việc sửa Hiến chương 5.12 về họ tên trong nhật ký mà chủ đã quyết 5/10 (mục 7 của bản đối chiếu, chưa làm); song song chủ dựng xong Development (Task 7); rồi nâng ghim một lần và rút Phần I `docs/ARCHITECTURE.md` theo Hiến chương chung (bước 6, 7) | đúng luật trọn vẹn; trả luôn món nợ nâng ghim treo từ 5/10; không mất công cụ nào | lâu nhất | sàn 7 ngày; tổng **ước 3–5 tuần, chưa kiểm** (bước 4 chưa ai ước) |
+| **A (chủ đã chọn)** | Một lần phát hành gộp ở kho gốc (tag mới): bản sửa này + phần đã nằm trên main kho gốc mà chưa có tag (phiên hợp nhất luật thực thi ở bước 4, Hiến chương v2.0.0 với 5.12 về họ tên trong nhật ký; cả hai đã gộp trên GitHub từ tháng 10, B.1); song song chủ dựng xong Development (Task 7); rồi nâng ghim một lần và rút Phần I `docs/ARCHITECTURE.md` theo Hiến chương chung (bước 6, 7) | đúng luật trọn vẹn; trả luôn món nợ nâng ghim treo từ 5/10; không mất công cụ nào | lâu nhất | sàn 7 ngày; ngày 2026-12-01 ước 3–5 tuần khi tưởng bước 4 chưa làm; nay bước 4 và 5.12 đã xong trên GitHub nên **ngắn hơn, chưa ước lại** |
 | B (không chọn) | Phát hành tag mới chỉ gồm bản sửa này, nâng ghim ngay khi chốt, bỏ qua bước 4 | nhanh hơn | `playbook/` mất `FRAMEWORK.md` mà `CLAUDE.md` trỏ tới ở nhiều chỗ, mất cổng QA1, QA2 và tiêu chí PQ; trái lời chủ 5/10 (làm bước 4 trước) | **ước 2–3 tuần, chưa kiểm** |
+
+Ghi 2026-12-02: dòng B viết lúc tưởng bước 4 chưa làm; nay bước 4 đã nằm trên main kho gốc (B.1) nên cột «Mất» của B không còn đúng nguyên như trên. Không ước lại và không hỏi lại, vì chủ đã chọn A.
 
 Khi nâng ghim, các ngoại lệ riêng đang có của dự án với «không xoá cứng» (5.24 xoá theo yêu cầu chủ thể, `XOA_CUNG_NHAP` của đơn nháp) phải được xử lý như các chỗ lỏng khác ở mục 3.3 của bản đối chiếu.
 
@@ -160,3 +166,5 @@ Chủ trả lời 2026-12-01 ở phiên gốc, phiên gốc chuyển nguyên vă
 2. **Đợt 2 – câu 2. Đường hiệu lực.** **Chủ chọn phương án A** ở B.3.
 
 Còn một điểm chủ xác nhận cùng lúc chốt chữ Phần A trước ngày 0, không phải câu hỏi riêng: A.8 mục 3 (đi đường sửa thẳng Hiến chương 5.5 và 4.2a). Câu trả lời 1/12 có trước điểm này nên không tính là đã xác nhận nó.
+
+**Duyệt tạm 2026-12-02.** Chủ gõ ở phiên điều phối, phiên gốc chuyển nguyên văn: *«Duyệt tạm Phần A đề xuất xoá vĩnh viễn, gồm A.8 mục 3; chốt sau 7 ngày nếu tôi không rút; cho ghi vào kho luật gốc.»* Câu này xác nhận A.8 mục 3 và cho phép ghi vào kho gốc. Lời duyệt đọc trên Phần A của lần lưu `407de1b02`; lần sửa sau đó chỉ đổi nhãn phiên bản Hiến chương ở A.2 và A.4 (B.1), không đổi chữ đề xuất.
