@@ -34,6 +34,12 @@
 - 1/12, qua phiên gốc, nguyên văn «theo khuyến nghị cả bốn» — trả lời **C7** và **C8**: (C7a) đơn đã xoá vẫn đếm vào hạn mức «Từ chối» — cùng lý, màn theo dõi lượt quét vé giữ lượt quét của đơn đã xoá; (C7b) mức giá / hoa hồng đã chụp vào đơn đã xoá vẫn khoá sửa; (C8-1 = a, kéo theo C7c = a) lệnh sổ tiền trên trang đơn đã xoá do Toàn quyền làm (hoặc khôi phục rồi Kế toán làm), ảnh chứng từ chỉ Toàn quyền mở, lệnh trên Sổ công nợ Kế toán vẫn làm; (C8-2) cho phép «Thay lần thu» trên đơn đã xoá — sửa sổ, không phải khoản thu mới.
 - 1/12, báo thêm (phiên gốc đã trình, chủ không phản đối): đơn còn **vé điện tử chưa thu hồi** (kể cả vé khách đã dùng) không xoá được, kể cả Toàn quyền — phải thu hồi vé trước. Đây là đọc chặt điều kiện «không còn vé đã cấp chưa đóng» của ADR-0164 Đ2; giữ cho Phần 1, luật kiểm dữ liệu Task 8 dùng chung định nghĩa này.
 - 1/12, chat ở phiên youthful-hertz, chuyển qua phiên điều phối, nguyên văn «Duyệt nâng trần gói trang Đơn hàng lên 120.148 byte.» — trả lời C5 (con số). Task 8 đo lại `node --test src/goi-trang-nhe.test.ts`: đúng 120.148 byte ⇒ `TRAN_ORDERS` 119.868 → 120.148 (+280: mã quyền DATA_TRASH +100, hai ô `data.trash` / `data.restore` +58, trang /thung-rac ở bảng mục +122), lần lưu riêng.
+- 2/12, chat trực tiếp ở phiên serene-wilbur, nguyên văn «Duyệt trần +280 byte, theo khuyến nghị cả ba câu» — trả lời ba câu của báo cáo cho chủ (thư mục ghi chú chung, `ADR-0238-phan-1-bao-cao-cho-chu.md`):
+  - **Câu 1**: phát hành SAU diễn tập khôi phục; diễn tập chạy trên bản chính chưa nhập Phần 1. Ghi ở khoá `xay_tren_cho_phep_adr_0238` (`docs/quyen-hoan.json`).
+  - **Câu 2**: trần gói trang Đơn hàng = 120.479 (đo trên mã đã gộp main `a528bfaa6`, đúng 120.199 + 280). Lần lưu `f732b81b7`.
+  - **Câu 3**: 410 chỉ cho người từng xem được bản ghi — mục «Bổ sung sau duyệt» của ADR-0238 (lần lưu `c1dfdadbb`), không sửa chữ Đ1.
+  - Điểm xác nhận mặc định theo khuyến nghị (chủ không nói khác): Toàn quyền cũng 410; ba nhóm miễn giữ; **ẩn ảnh bàn giao phải Khôi phục trước** — sửa ở `aac786d44` (bài đỏ 200 → xanh 410, lệnh ẩn rời nhóm miễn, `TRAN_MIEN` 35 → 34). Câu chặn gộp hồ sơ (m3): không có tên khuyến nghị nên chưa đổi, chờ chủ chọn.
+  - Thêm mục nhật ký phiên bản 3.62 (bước A.0) cùng lần lưu `f732b81b7`.
 
 ## Ruling của người điều phối (đảo ngược được)
 
