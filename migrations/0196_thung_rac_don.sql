@@ -24,7 +24,7 @@
 --         bil_payment_receipt, bil_deposit_approval, bil_credit_reminder — sổ tiền (ADR-0165 Đ3: mọi lệnh sổ tiền vẫn chạy trên đơn đã xoá, trừ ghi khoản thu mới — đã chặn ở INSERT);
 --         vdt_allocation, vdt_guest_link, vdt_scan — vé thuộc sổ vé (ADR-0164 Đ2): lệnh trên VÉ vẫn chạy (huỷ vé theo số sê-ri, mở lại vé của lô đã huỷ, bỏ lượt
 --           quét); lệnh gắn đơn (cấp, giao, tạo / thu hồi đường dẫn cho khách) đi qua cổng máy chủ;
---         abg_photo — ảnh bàn giao còn việc ẩn và gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8);
+--         abg_photo — ảnh bàn giao còn việc gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8); lệnh ẩn đi qua cổng máy chủ (Khôi phục trước rồi mới ẩn, chủ 2026-12-02);
 --         fbk_ticket — phiếu hỗ trợ thuộc người gửi: nhận, chuyển, đóng phiếu đã có vẫn chạy;
 --         vc_trip_allocation, vc_trip_manifest, vc_leg_appt_ack — một chuyến chở khách của nhiều đơn: trigger sửa ở đây làm đổ cả lô lệnh CẢ CHUYẾN (ADR-0164 Đ3
 --           giữ chuyến đã kết thúc); đơn đã xoá không còn khách trên chuyến chưa kết thúc (điều kiện Xoá + câu gác) nên lệnh cả chuyến không với tới; lệnh gắn suất /

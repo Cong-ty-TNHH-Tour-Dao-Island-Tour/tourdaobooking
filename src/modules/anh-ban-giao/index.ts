@@ -189,7 +189,8 @@ export const anhBanGiaoModule: AppModule = {
     }),
 
     // ẨN (Đ7): chỉ Toàn quyền, BẮT BUỘC lý do (lý do nằm ở dòng ảnh; nhật ký chỉ mã). Một chiều; tệp vẫn ở kho.
-    route("POST", "/api/anh-ban-giao/anh/:anhId/an", "office", async ({ env, request, params, staff }) => {
+    // Đơn ở Thùng rác ⇒ 410, kể cả Toàn quyền: ẩn là một chiều nên phải Khôi phục đơn trước (ADR-0238, chủ 2/12 «theo khuyến nghị»). Gỡ hẳn (route dưới) vẫn miễn.
+    route("POST", "/api/anh-ban-giao/anh/:anhId/an", "office", async ({ chanGhiDonDaXoa, env, request, params, staff }) => {
       if (!can(staff, "order.photo.hide")) return CHI_TOAN_QUYEN();
       const anhId = params.anhId!;
       if (!UUID_RE.test(anhId)) return KHONG_CO();
@@ -197,6 +198,7 @@ export const anhBanGiaoModule: AppModule = {
       if (!lyDo) return error(400, "invalid_input", "Ghi lý do ẩn (từ 3 đến 300 ký tự).");
       const a = await anhTheoId(env.DB, anhId);
       if (!a || a.purged_at !== null) return KHONG_CO();
+      { const xoa = await chanGhiDonDaXoa(a.order_id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
       const DA_AN = () => error(409, "conflict", "Ảnh này đã được ẩn.");
       if (a.hidden_at !== null) return DA_AN();
       const at = new Date().toISOString();

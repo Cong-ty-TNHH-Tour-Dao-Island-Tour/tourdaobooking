@@ -32,14 +32,13 @@ const KHOI_PHUC = "chính lệnh Khôi phục (ADR-0164 Đ4, ADR-0238 Đ6) — c
 const SO_TIEN = "lệnh sổ tiền trên đơn (nộp, cọc, hoàn ngoài, gỡ biên lai, dấu đã nhập phần mềm kế toán) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy … trừ ghi khoản thu mới của khách» (khoản thu mới chặn ở trigger 0196); chủ C8-1: trên trang đơn đã xoá do Toàn quyền làm";
 const SO_CONG_NO = "lệnh trên Sổ công nợ (quyết toán, hoàn, điều chỉnh, xác nhận đã nhận, phân định, Thay lần thu, soát tự ghi) — ADR-0165 Đ3; ADR-0238 Đ1 chỉ Sổ công nợ thấy mã đơn đã xoá";
 const GOP_HO_SO = "gộp hồ sơ (ADR-0068): đổi bên đặt của MỌI đơn của hồ sơ phụ, kể cả đơn đã xoá — miễn theo cột ở trigger orders_trash_frozen_* (0196), bài «chỉ câu gộp hồ sơ…»";
-const ANH = "ảnh bàn giao: ẩn và gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8), chỉ Toàn quyền — ảnh của đơn đã xoá vẫn phải dọn (hàng chờ giữ dòng, Task 6); cùng lý do abg_photo không có trigger UPDATE";
+const ANH = "ảnh bàn giao: gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8), chỉ Toàn quyền — ảnh của đơn đã xoá vẫn phải dọn (hàng chờ giữ dòng, Task 6); cùng lý do abg_photo không có trigger UPDATE. Lệnh ẨN ảnh thì qua cổng: ẩn là một chiều nên phải Khôi phục đơn trước (chủ 2026-12-02 «theo khuyến nghị»)";
 const SO_VE = "sổ vé: huỷ vé theo số sê-ri, bỏ lượt quét — lệnh trên VÉ / LƯỢT QUÉT, không trên đơn (ADR-0164 Đ2; chủ C7a giữ lượt quét của đơn đã xoá); cùng lý do vdt_* không có trigger UPDATE";
 
 /** Trần số mục miễn — chỉ được GIẢM (thêm mục miễn = nới hàng rào, phải nâng trần ở đây và trình người điều phối). */
-export const TRAN_MIEN = 35;
+export const TRAN_MIEN = 34;
 
 export const MIEN_CONG_DON_DA_XOA = {
-  "POST /api/anh-ban-giao/anh/:anhId/an": ANH,
   "POST /api/anh-ban-giao/anh/:anhId/xoa": ANH,
   "POST /api/parties/:id/merge": GOP_HO_SO,
   "POST /api/orders/:id/khoi-phuc": KHOI_PHUC,

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { world, seedStaff } from "../../../tests/audit/harness.mjs";
 import { gieoBanChup } from "../../../tests/audit/gieo-ban-chup.mjs";
 import { doNhatKyHang } from "../../../tests/audit/nhat-ky-hang.mjs";
+import { CAU_DA_XOA } from "../../shared/thung-rac.ts";
 
 const SALES = "11111111-1111-4111-8111-111111111111";
 const KT = "44444444-4444-4444-8444-444444444444";
@@ -191,6 +192,26 @@ test("ẩn: chỉ Toàn quyền, BẮT BUỘC lý do; ẩn rồi biến khỏi d
   const row = w.q("SELECT view_key, purged_at FROM abg_photo WHERE id = ?", anhId)[0];
   assert.equal(row.purged_at, null);
   assert.ok(w.r2AnhBanGiao.co(row.view_key));
+});
+
+test("ẩn ảnh của đơn ở Thùng rác: Toàn quyền cũng nhận 410, ảnh và nhật ký không đổi; Khôi phục đơn rồi mới ẩn được (ADR-0238, chủ 2/12 «theo khuyến nghị»)", async () => {
+  const w = setup();
+  const d = don(w);
+  const anhId = (await tai(w, HDV, d.id)).json.id;
+  // Chuyến thô của `don` còn chở lượt đón ⇒ lệnh Xoá chặn «còn khách trên chuyến»; gỡ suất (không phải điều đang kiểm).
+  w.sqlite.prepare("DELETE FROM vc_trip_allocation WHERE leg_id = ?").run(d.leg);
+  const xoa = await w.call("POST", `/api/orders/${d.id}/xoa`, { as: SA, body: { lyDo: "Nhập trùng đơn, đơn thật đã lập lại" } });
+  assert.equal(xoa.status, 200, xoa.text);
+  const truoc = w.q("SELECT * FROM abg_photo WHERE id = ?", anhId);
+  const an = await w.call("POST", `/api/anh-ban-giao/anh/${anhId}/an`, { as: SA, body: { lyDo: "Chụp nhầm đơn" } });
+  assert.equal(an.status, 410, an.text);
+  assert.deepEqual(an.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  assert.deepEqual(w.q("SELECT * FROM abg_photo WHERE id = ?", anhId), truoc);
+  assert.equal(soNhatKy(w, "handover_photo_hidden"), 0);
+  const kp = await w.call("POST", `/api/orders/${d.id}/khoi-phuc`, { as: SA, body: { lyDo: "Xoá nhầm, khôi phục lại" } });
+  assert.equal(kp.status, 200, kp.text);
+  assert.equal((await w.call("POST", `/api/anh-ban-giao/anh/${anhId}/an`, { as: SA, body: { lyDo: "Chụp nhầm đơn" } })).status, 200);
+  assert.equal(soNhatKy(w, "handover_photo_hidden"), 1);
 });
 
 test("xoá: chỉ Toàn quyền; HET_HAN trước hạn ⇒ 409 (trigger hạn giữ); ảnh lọt giấy tờ ⇒ xoá ngay, kho sạch; khách báo qua kênh liên hệ ⇒ xoá ngay, có yêu cầu nguồn KHACH", async () => {
