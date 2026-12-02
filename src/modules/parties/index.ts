@@ -47,7 +47,7 @@ import {
   datHoatDongLoaiDoiTacStatement, suaLoaiDoiTacStatement, hoSoMangNhan, openRoleCodesFor, themLoaiDoiTacStatement, ownerCompanyRows, relationshipEnds, renamePersonStatements, reopenRoleStatement, roleRowOf, roleTypeOf, updatePartyStatements, vaiDangMo,
   type BankAccountRow, type BankRow, type GopDocRow, type PartyListRow, type PartyRow, type ContactRow, type PersonDocFull, type PersonDocRow, type PersonDocValues, type RelationshipRow, type RoleRow,
 } from "./repository";
-import { chanCo, keHoachGop, type CongViecGop, type GiayToGop, type HoSoGop, type KeHoachGop, type NhomVai, veDonDaXoa } from "./gop";
+import { chanCo, keHoachGop, type CongViecGop, type GiayToGop, type HoSoGop, type KeHoachGop, type NhomVai } from "./gop";
 import { loGop } from "./gop-lo";
 import { anTruongRiengTu, ghiDuocRiengTu, laLienHeRiengTu, xemDuocRiengTu, type NguoiXem } from "./rieng-tu";
 import { docTaiKhoanNhanTien } from "./tai-khoan-nhan-tien";
@@ -623,7 +623,7 @@ const MERGE_STALE = () => error(409, "merge_stale", "Dữ liệu vừa thay đ�
 // đơn nào nên nêu các đơn lô định đổi người đặt (đọc lại sau khi lô huỷ); không đọc được thì câu chung.
 const MERGE_ORDER_INVALID = (maDon: string[]) =>
   error(409, "merge_order_invalid", maDon.length > 0
-    ? `Có đơn của hồ sơ phụ đang lệch số tiền nên chưa đổi được người đặt — một trong các đơn: ${maDon.join(", ")}. Sửa đơn đó trước khi gộp${veDonDaXoa(maDon)}.`
+    ? `Có đơn của hồ sơ phụ đang lệch số tiền nên chưa đổi được người đặt — một trong các đơn: ${maDon.join(", ")}. Sửa đơn đó trước khi gộp.`
     : "Có đơn của hồ sơ phụ đang lệch số tiền nên chưa đổi được người đặt — sửa đơn đó trước khi gộp.");
 /**
  * Tên ràng buộc / trigger trong câu lỗi CSDL, để ghi log khi lô gộp hỏng vì lý do lạ — CHỈ tên (chữ thường, gạch dưới, dấu chấm), KHÔNG BAO GIỜ giá trị
