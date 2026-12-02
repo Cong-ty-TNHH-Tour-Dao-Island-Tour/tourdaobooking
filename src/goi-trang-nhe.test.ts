@@ -147,7 +147,9 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // chuyển qua phiên điều phối), nguyên văn «Duyệt nâng trần gói trang Đơn hàng lên 120.148 byte.» Trần = đúng số đo.
 // Gộp main vào nhánh ADR-0238 (02/12/2026, đợt sửa cuối): giữ ĐÚNG trần của main 120.199 (hai lần nới bên trên cộng dồn trên cùng gói đo ở hai nhánh khác nhau, chưa đo chung);
 // KHÔNG nâng — số đo sau gộp chờ chủ duyệt (Câu 2 của người điều phối).
-const TRAN_ORDERS = 120_199;
+// Nới 120.199 → 120.479 (+280, cùng 280 byte của ADR-0238 Phần 1 ở trên, nay đo trên mã đã gộp main a528bfaa6): Câu 2 trình chủ «+280 byte trên trần của bản chính lúc gộp,
+// trần = đúng số đo». Chủ dự án duyệt 02/12/2026 (chat trực tiếp ở phiên serene-wilbur), nguyên văn «Duyệt trần +280 byte, theo khuyến nghị cả ba câu». Trần = đúng số đo.
+const TRAN_ORDERS = 120_479;
 
 function dung(trang: string) {
   const r = buildSync({
