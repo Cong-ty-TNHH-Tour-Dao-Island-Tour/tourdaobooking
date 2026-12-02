@@ -8,7 +8,7 @@
 // Mỗi trang khai `data-khung-goc` phải có một dòng trong BANG_CI dưới đây; thiếu dòng ⇒ lệnh đo báo ĐO THIẾU (mã 2) ⇒ lượt kiểm đỏ. Chuyển thêm một màn sang
 // khung gốc thì thêm dòng ở đây (và gieo dữ liệu nếu trang cần mã bản ghi).
 // Mã thoát (giữ nguyên của do-khung-goc.mjs): 0 = mọi ô đạt và không đo thiếu; 1 = có ô không đạt; 2 = không chạy được hoặc ĐO THIẾU.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -333,7 +333,15 @@ async function chay() {
       const ra = join(tam, `so-do-${i + 1}`);
       console.log(`▶ Lượt ${i + 1}/${cacLuot.length}${l.sauGieo ? " (sau khi gieo đơn chờ xác nhận)" : ""}: đo ${l.bang.length} màn, bề rộng 360–1.920 bước ${buoc}`);
       // Mỗi lượt chỉ là một phần bảng màn nên do-khung-goc tự báo «đo thiếu» (mã 2): mã thoát từng lượt KHÔNG dùng; kết luận đọc từ tệp số đo của mọi lượt (gopLuot).
-      spawnSync(process.execPath, ["scripts/giao-dien/do-khung-goc.mjs", "--base", moi.base, "--tk", tepTk, "--bang", tepBang, "--ra", ra, "--buoc", String(buoc), "--song-song", songSong], { stdio: "inherit" });
+      // Chạy lệnh đo BẤT ĐỒNG BỘ (không spawnSync): tiến trình này giữ ống nhật ký của `wrangler dev` (startEnv đọc bằng on("data")); chặn vòng sự kiện
+      // vài phút thì ống không được đọc, wrangler tụt lại khi nhận nhật ký từng yêu cầu ⇒ workerd dồn hàng nghìn kết nối chờ, máy thử treo (đo trên Linux
+      // 2/12/2026: 7.636 kết nối, tải 8 so với ≤ 376, tải 2 — đặc tả docs/superpowers/specs/2026-12-02-sua-do-khung-cho-xac-nhan.md). Đồng hồ `--han-phut`
+      // của moi-truong.mjs cũng chỉ chạy được khi vòng sự kiện rảnh.
+      await new Promise((xong) => {
+        const con = spawn(process.execPath, ["scripts/giao-dien/do-khung-goc.mjs", "--base", moi.base, "--tk", tepTk, "--bang", tepBang, "--ra", ra, "--buoc", String(buoc), "--song-song", songSong], { stdio: "inherit" });
+        con.on("exit", xong);
+        con.on("error", (e) => { console.log(`  ✗ không chạy được lệnh đo: ${String(e?.message ?? e).slice(0, 200)}`); xong(); });
+      });
       const tepSo = join(ra, "do-khung-goc.json");
       kqLuot.push({ ketQua: existsSync(tepSo) ? JSON.parse(readFileSync(tepSo, "utf8")).ketQua : null });
     }
