@@ -87,6 +87,8 @@ const mo = async (ngan, url) => {
 const songSong = Math.max(1, Number(lay("--song-song", "1")) || 1);
 const viec = bang.flatMap((m) => beRong.map((w) => ({ m, w })));
 const oCua = new Map();
+/** Số tab đo đang mở / cao nhất cùng lúc — in ra cuối lệnh để soát luật «mỗi thẻ một tab» (≤ --song-song). */
+let tabDangMo = 0, tabToiDa = 0;
 const chrome = await moChrome();
 try {
   const cookieCua = {};
@@ -100,7 +102,11 @@ try {
         if (i >= viec.length) return;
         const { m, w } = viec[i];
         if (!nganCua[m.tk]) {
+          // Mỗi thẻ đo giữ MỘT tab: đổi bộ quyền thì đóng tab của bộ cũ trước khi mở tab mới (giữ tab của mọi bộ đã gặp làm máy GitHub cạn bộ nhớ — lý do và
+          // số đo: docs/superpowers/specs/2026-12-02-sua-do-khung-cho-xac-nhan.md). Cookie phiên vẫn dùng chung theo bộ (cookieCua), không đăng nhập lại.
+          for (const [tkCu, n] of Object.entries(nganCua)) { delete nganCua[tkCu]; await n.dong().catch(() => {}); tabDangMo--; }
           nganCua[m.tk] = await chrome.moNgan();
+          tabDangMo++; tabToiDa = Math.max(tabToiDa, tabDangMo);
           await nganCua[m.tk].s("Page.addScriptToEvaluateOnNewDocument", { source: DEM_FETCH });
           // DK_CHAM_CPU=N (chẩn đoán): làm chậm CPU của thẻ N lần — tái hiện trên Mac máy GitHub bận (đo trang dở chỉ lộ khi máy chậm).
           if (Number(process.env.DK_CHAM_CPU) > 1) await nganCua[m.tk].s("Emulation.setCPUThrottlingRate", { rate: Number(process.env.DK_CHAM_CPU) });
@@ -126,7 +132,7 @@ try {
         oCua.set(i, { man: m.khoa, trang: m.trang.split("?")[0], khuon, rong: w, ...o, loi, ms: Date.now() - batO });
       }
     } finally {
-      for (const n of Object.values(nganCua)) await n.dong().catch(() => {});
+      for (const n of Object.values(nganCua)) { await n.dong().catch(() => {}); tabDangMo--; }
     }
   };
   await Promise.all(Array.from({ length: Math.min(songSong, viec.length) }, tho));
@@ -142,6 +148,6 @@ for (const m of bang) {
 mkdirSync(ra, { recursive: true });
 const tep = join(ra, "do-khung-goc.json");
 writeFileSync(tep, JSON.stringify({ luc: new Date().toISOString(), base, beRong: [beRong[0], beRong.at(-1), beRong.length], doThieu: thieu, ketQua: kq }));
-console.log(`Ghi ${tep}: ${kq.length} ô (${bang.length} màn × ${beRong.length} bề rộng), ${hong} ô không đạt.`);
+console.log(`Ghi ${tep}: ${kq.length} ô (${bang.length} màn × ${beRong.length} bề rộng), ${hong} ô không đạt. Tab đo mở cùng lúc nhiều nhất: ${tabToiDa} (${songSong} thẻ).`);
 if (thieu.length || chon) console.log(`ĐO THIẾU: ${[chon ? "chỉ đo vài màn theo --man" : "", thieu.length ? `trang đã chuyển khuôn mà bảng màn không có: ${thieu.join(", ")}` : ""].filter(Boolean).join("; ")}. Kết quả này không được coi là đạt.`);
 process.exit(hong ? 1 : thieu.length || chon ? 2 : 0);

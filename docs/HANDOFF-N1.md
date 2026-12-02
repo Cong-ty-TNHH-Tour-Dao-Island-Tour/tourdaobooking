@@ -2,7 +2,22 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.59 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.58 rà soát cuối Cài đặt lập đơn — nút chữ cái đầu thanh trên đọc đúng chữ; 3.59 khung gốc đợt F — khuôn Trạng thái cho Không có trang, Ngoài mạng, không có quyền; Trang chủ và Đăng nhập khai khuôn, giữ bản vẽ riêng; hết trang chưa chuyển khuôn) — không migration — triển khai 2026-12-01 11:26 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.61 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.60 gỡ lớp kiểu cũ đợt G3 Vận chuyển; 3.61 nhánh gộp G1 dùng chung + quản trị, G2 họ Đơn hàng, G4 Tôi / Hỗ trợ / Đăng nhập / Trang chủ — hết tệp giao diện dùng lớp `.btn`/`.card`/`.badge`, trần 0) — không migration — triển khai 2026-12-02 06:51 giờ Việt Nam
+
+Ghi bởi phiên thi công khung gốc D3 → F và điều phối gỡ lớp cũ, chép từ khối «DÁN VÀO» trong ô Terminal của chủ. Chủ ra lệnh 01/12: «gộp 5 phiên vào thành 1 lần gộp với 1 lần chạy duy nhất» — G3 đã nhập trước (f04d9ff51), ba đợt còn lại vào một nhánh gộp `claude/go-lop-cu-gop-g124`, một lần day-len, một lần trien-khai cho cả 3.60 và 3.61.
+
+- Ngày giờ: 2026-12-02 06:51 (giờ Việt Nam)
+- Commit: b0fec5e14 Nhánh gộp G1+G2+G4: ghi sổ thi công (giải xung đột, lệch ảnh có chủ ý ở bảng trượt Việc của tôi); sửa chú thích phân rã trần nút lệch theo kiểm độc lập
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-01T16:01:56Z
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/46684725222
+- Migration đã áp: không có
+- Worker Version ID: 318c5e35-47e0-43e0-bf49-62118c63dc46
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT
+- Phiên bản: 3.61; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: day-len 7 phút 53 giây (chờ GitHub kiểm 7 phút 46 giây); trien-khai 0 phút 42 giây; TỔNG 8 phút 35 giây.
+- Kiểm sau triển khai (GET công khai, 02/12): `/api/auth/config` báo 3.61; `/app.css` có luật `.sheet-foot.hdv-sheet-foot :is(.btn, .nut)` của nhánh gộp. Chế độ bảo trì vẫn BẬT (tới 03/12 12:08), không do lần này.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.59 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.58 rà soát cuối Cài đặt lập đơn — nút chữ cái đầu thanh trên đọc đúng chữ; 3.59 khung gốc đợt F — khuôn Trạng thái cho Không có trang, Ngoài mạng, không có quyền; Trang chủ và Đăng nhập khai khuôn, giữ bản vẽ riêng; hết trang chưa chuyển khuôn) — không migration — triển khai 2026-12-01 11:26 giờ Việt Nam
 
 Ghi bởi phiên thi công khung gốc D3 → F, chép từ khối «DÁN VÀO» trong ô Terminal của chủ.
 

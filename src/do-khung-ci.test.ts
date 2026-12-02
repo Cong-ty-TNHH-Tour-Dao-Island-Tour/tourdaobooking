@@ -93,3 +93,10 @@ test("gopManh: mảnh đạt chỉ khi mọi lượt chạy được, mọi ô �
   assert.equal(ci.gopManh([{ ketQua: [o("a", "/x")] }, { ketQua: null }], ["a"]).maThoat, 2, "lượt hai không chạy được");
   assert.deepEqual(ci.gopManh([{ ketQua: [o("a", "/x"), o("a", "/x")] }], ["a"]).trang, ["/x"]);
 });
+
+test("lệnh đo khung gốc không chặn vòng sự kiện khi máy thử đang chạy (sửa 2/12/2026: spawnSync làm wrangler dev dồn kết nối rồi treo trên máy GitHub)", () => {
+  // Tiến trình do-khung-ci giữ ống nhật ký của `wrangler dev` và đồng hồ `--han-phut`; chạy lệnh con kiểu đồng bộ thì cả hai đứng (đặc tả
+  // docs/superpowers/specs/2026-12-02-sua-do-khung-cho-xac-nhan.md). Bỏ chú thích ra trước khi soát để lời giải thích không làm bài đỏ.
+  const ma = readFileSync(new URL("../scripts/giao-dien/do-khung-ci.mjs", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
+  for (const cam of ["spawnSync", "execSync", "execFileSync"]) assert.ok(!ma.includes(cam), `scripts/giao-dien/do-khung-ci.mjs dùng ${cam}: chạy lệnh con bất đồng bộ (spawn + chờ «exit»)`);
+});
