@@ -182,3 +182,11 @@ Như ADR-0164 «Việc kèm», cộng:
 3. **Tên gọi** → «Xoá», «Thùng rác», «Khôi phục», mã quyền «Quyền xoá», chữ trên sổ «Đơn đã xoá», câu «Dữ liệu này đã bị xoá» (mục «Tên gọi»).
 
 **Chủ đã duyệt 2026-12-01** bằng đúng câu duyệt mẫu: «Duyệt ADR-0238; cho phép xây trên HC-5.19, có ghi lý do.» Bước kế tiếp: kế hoạch thi công ở `docs/superpowers/plans/`.
+
+## Bổ sung sau duyệt (2026-12-02)
+
+Chủ dự án trả lời ba câu lúc phát hành Phần 1, nguyên văn *«Duyệt trần +280 byte, theo khuyến nghị cả ba câu»* (chat trực tiếp ở phiên thi công serene-wilbur). Không sửa chữ các mục trên; các điểm sau đọc kèm:
+
+- **Đ1, câu «Dữ liệu này đã bị xoá»** (Câu 3): câu này (mã 410) chỉ trả cho người **từng xem được** bản ghi. Người vốn không xem được vẫn nhận đúng câu «không tìm thấy» / «không có quyền» như với bản ghi còn sống, để không ai dò được bản ghi nào đã xoá.
+- **Phát hành** (Câu 1): Phần 1 phát hành **sau** buổi diễn tập khôi phục dữ liệu (HC-5.19); buổi diễn tập chạy trên bản chính chưa có Phần 1. Ghi ở khoá `xay_tren_cho_phep_adr_0238` của `docs/quyen-hoan.json`.
+- **Điểm xác nhận theo khuyến nghị mặc định** (báo cáo cho chủ 2026-12-02 ghi «mặc định theo khuyến nghị nếu bạn không nói gì»; chủ không nói khác): Toàn quyền cũng không sửa được đơn đã xoá, phải «Khôi phục» trước (ADR-0164 Đ4). Ba nhóm lệnh vẫn chạy trên đơn đã xoá: gộp hồ sơ, gỡ hẳn ảnh bàn giao theo hạn giữ, huỷ vé và bỏ lượt quét. Riêng lệnh **ẩn** ảnh bàn giao (ADR-0232 Đ7) phải «Khôi phục» đơn trước, vì ẩn là một chiều.
