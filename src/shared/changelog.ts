@@ -25,7 +25,8 @@ export const CHANGELOG: readonly ReleaseNote[] = [
     items: [
       { kind: "moi", text: "Toàn quyền cấp được «Quyền xoá» cho từng người giữ Quản trị, Kế toán hoặc Quản lý bán hàng." },
       { kind: "moi", text: "Người có «Quyền xoá» bấm «Xoá» trên đơn trong phạm vi mình quản lý và ghi lý do; đơn đã có tiền thì chỉ Toàn quyền xoá được." },
-      { kind: "moi", text: "Đơn đã xoá rời mọi màn hình; Toàn quyền xem ở trang «Thùng rác» và bấm «Khôi phục» để đưa đơn trở lại y nguyên." },
+      { kind: "moi", text: "Đơn còn khách trên chuyến xe chưa chạy xong, hoặc còn vé điện tử chưa thu hồi, thì chưa xoá được." },
+      { kind: "moi", text: "Đơn đã xoá không còn hiện ở các màn hình làm việc; Toàn quyền xem ở trang «Thùng rác» và bấm «Khôi phục» để đưa đơn trở lại y nguyên." },
       { kind: "doi", text: "Sổ công nợ vẫn giữ tiền của đơn đã xoá và ghi «Đơn đã xoá» ở chỗ mã đơn." },
     ],
   },
