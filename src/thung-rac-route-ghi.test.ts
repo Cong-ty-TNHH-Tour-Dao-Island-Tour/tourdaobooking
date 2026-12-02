@@ -161,6 +161,8 @@ test("lệnh miễn vẫn chạy trên đơn ở Thùng rác: Khôi phục (Toà
 // ---- Gộp hồ sơ (lệnh miễn có tên — ADR-0068; trigger orders_trash_frozen_* miễn theo cột) và A4 của đợt sửa cuối: câu chặn / câu lỗi của gộp không nêu mã đơn đã xoá ------------------
 // ADR-0238 Đ1: chỉ Sổ công nợ (và trang Thùng rác của Toàn quyền) thấy mã đơn đã xoá ⇒ ở màn gộp hồ sơ (Quản trị) mã đơn đã xoá thay bằng «Đơn đã xoá», việc chặn gộp giữ nguyên.
 const TEN_GOP = "Nguyễn Gộp Thử";
+/** m3 (chủ được báo 02/12, thêm 03/12): đơn đã xoá không sửa được ⇒ câu chặn nói thêm cách gỡ. */
+const VE_KHOI_PHUC_TRUOC = " trước khi gộp; đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước.";
 async function haiHoSo(w: W): Promise<{ phu: string; chinh: string }> {
   const tao = async (so: string | null) => {
     const r = await w.call("POST", "/api/parties", { as: ADM, body: { kind: "PERSON", fullName: TEN_GOP, contacts: so ? [{ kind: "PHONE", value: so }] : [] } });
@@ -195,6 +197,18 @@ test("A4: xem trước gộp hồ sơ — đơn ĐÃ XOÁ lệch số tiền v�
   assert.ok(!r.text.includes(x.code) && !r.text.includes(x.id), `lộ mã đơn đã xoá: ${chan!.message}`);
   assert.match(chan!.message, /Đơn đã xoá/);
   assert.match(chan!.message, new RegExp(y.code), "đơn còn sống vẫn nêu mã");
+  assert.ok(chan!.message.endsWith(VE_KHOI_PHUC_TRUOC), `có đơn đã xoá thì câu chặn chỉ thêm cách gỡ: ${chan!.message}`);
+});
+
+test("A4 (m3): chỉ có đơn CÒN SỐNG lệch số tiền — câu chặn gộp giữ nguyên, không nhắc «Khôi phục»", async () => {
+  const w = setup();
+  const { phu, chinh } = await haiHoSo(w);
+  const y = await donDay(w);
+  datBenDat(w, y.id, phu, "tong");
+  const r = await w.call("POST", `/api/parties/${phu}/merge/preview`, { as: ADM, body: { intoPartyId: chinh } });
+  assert.equal(r.status, 200, r.text);
+  const chan = (r.json.chan as { code: string; message: string }[]).find((c) => c.code === "merge_order_invalid");
+  assert.equal(chan?.message, `Có đơn của hồ sơ phụ đang lệch số tiền: ${y.code} — sửa đơn trước khi gộp.`);
 });
 
 test("A4: lô gộp đổ vì đơn ĐÃ XOÁ lệch ở cột cọc cũ (merge_order_invalid của câu lỗi lô) — câu lỗi không nêu mã đơn đã xoá; hồ sơ, đơn không đổi", async () => {
@@ -208,6 +222,7 @@ test("A4: lô gộp đổ vì đơn ĐÃ XOÁ lệch ở cột cọc cũ (merge_
   assert.equal(r.status, 409, r.text);
   assert.equal(r.json.error.code, "merge_order_invalid");
   assert.ok(!r.text.includes(x.code) && !r.text.includes(x.id), `lộ mã đơn đã xoá: ${r.text}`);
+  assert.ok((r.json.error.message as string).endsWith(VE_KHOI_PHUC_TRUOC), `câu lỗi của lô cũng chỉ cách gỡ: ${r.json.error.message}`);
   assert.deepEqual(chup(w, x.id), truoc);
 });
 

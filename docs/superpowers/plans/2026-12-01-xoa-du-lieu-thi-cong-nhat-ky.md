@@ -38,8 +38,10 @@
   - **Câu 1**: phát hành SAU diễn tập khôi phục; diễn tập chạy trên bản chính chưa nhập Phần 1. Ghi ở khoá `xay_tren_cho_phep_adr_0238` (`docs/quyen-hoan.json`).
   - **Câu 2**: trần gói trang Đơn hàng = 120.479 (đo trên mã đã gộp main `a528bfaa6`, đúng 120.199 + 280). Lần lưu `f732b81b7`.
   - **Câu 3**: 410 chỉ cho người từng xem được bản ghi — mục «Bổ sung sau duyệt» của ADR-0238 (lần lưu `c1dfdadbb`), không sửa chữ Đ1.
-  - Điểm xác nhận mặc định theo khuyến nghị (chủ không nói khác): Toàn quyền cũng 410; ba nhóm miễn giữ; **ẩn ảnh bàn giao phải Khôi phục trước** — sửa ở `aac786d44` (bài đỏ 200 → xanh 410, lệnh ẩn rời nhóm miễn, `TRAN_MIEN` 35 → 34). Câu chặn gộp hồ sơ (m3): không có tên khuyến nghị nên chưa đổi, chờ chủ chọn.
+  - Điểm xác nhận áp theo quy ước «mặc định theo khuyến nghị» (chủ chưa nói riêng, đã báo lại chủ 02/12): Toàn quyền cũng 410; ba nhóm miễn giữ; **ẩn ảnh bàn giao phải Khôi phục trước** — sửa ở `aac786d44` (bài đỏ 200 → xanh 410, lệnh ẩn rời nhóm miễn, `TRAN_MIEN` 35 → 34). Câu chặn gộp hồ sơ (m3): 02/12 chưa đổi; 03/12 đã thêm vế (dòng dưới).
   - Thêm mục nhật ký phiên bản 3.62 (bước A.0) cùng lần lưu `f732b81b7`.
+- 3/12, diễn tập khôi phục phần cơ sở dữ liệu **ĐẠT** (chủ chạy, phiên điều phối chuyển đầu ra) ⇒ điều kiện của Câu 1 thoả. Ghi ở `docs/HANDOFF-N1.md` mục «Diễn tập khôi phục», `docs/SO-HANG-RAO.md`, `docs/quyen-hoan.json` (khoá `dien_tap_2026_12_03`). `HC-5.19` giữ mở: còn thời hạn Time Travel, kho tệp R2, lịch sao lưu.
+- 3/12, m3: câu «sửa đơn trước khi gộp» thêm vế «; đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước» **chỉ khi** danh sách có «Đơn đã xoá» (hàm `veDonDaXoa` ở `src/modules/parties/gop.ts`, dùng cho cả xem trước lẫn câu lỗi của lô; câu của đơn còn sống giữ nguyên). Căn cứ: chữ bề mặt, đảo được, chỉ ghép tên đã có trong bảng từ; đã báo chủ 02/12 là sẽ thêm ở lượt nhập, chủ chưa có lời riêng. Đỏ trước (hai bài A4), xanh sau. Chưa đụng câu `merge_credit_debt` («chờ thanh toán xong rồi gộp»): chưa kiểm đường trả nợ của đơn Trả sau đã xoá có cần Khôi phục trước không.
 
 ## Ruling của người điều phối (đảo ngược được)
 
@@ -82,7 +84,7 @@
 
 > Mọi mục dưới đây đã làm ở Task 5–8 (bảng việc ở trên); giữ lại làm hồ sơ. Việc còn mở sau Task 8: phát hành trước hay sau diễn tập khôi phục (HC-5.19) — mục «Còn chờ chủ» của kế hoạch; con số trần gói (C5) chủ đã duyệt, xem «Lời chủ dự án», hai tên đã bỏ «Dọn dữ liệu», «Được xoá» chưa vào `chuDaLoai` (chủ quyết).
 
-**Còn chờ chủ sau đợt sửa cuối (02/12)** — chủ đã trả lời chiều 02/12 (mục «Lời chủ dự án»); khối dưới giữ làm hồ sơ, trừ câu gộp hồ sơ (m3) vẫn chờ chủ chọn tên:
+**Còn chờ chủ sau đợt sửa cuối (02/12)** — chủ đã trả lời chiều 02/12 (mục «Lời chủ dự án»); khối dưới giữ làm hồ sơ, kể cả câu gộp hồ sơ (m3, thêm vế 03/12):
 - **Câu 2** — trần gói trang Đơn hàng sau gộp main: 120.479 / 120.199 (+280). Chưa nâng.
 - Xác nhận **ba nhóm miễn thêm ngoài đề bài** ở bài quét route ghi (`tests/audit/thung-rac-route-ghi-ds.mjs`): (1) gộp hồ sơ — đổi bên đặt của mọi đơn của hồ sơ phụ, kể cả đơn đã xoá, để đơn đã xoá trỏ sang hồ sơ còn lại (miễn theo cột ở trigger `orders_trash_frozen_*`); (2) ẩn / xoá hẳn ảnh bàn giao — chỉ Toàn quyền, theo hạn giữ ADR-0232 Đ7, Đ8, ảnh của đơn đã xoá vẫn phải dọn; (3) huỷ vé theo số sê-ri / hoàn tác (bỏ) lượt quét — lệnh trên vé và lượt quét của sổ vé (ADR-0164 Đ2; C7a giữ lượt quét của đơn đã xoá), không trên đơn.
 - **Toàn quyền cũng nhận 410** với mọi lệnh ghi không được miễn trên đơn đã xoá — phải Khôi phục trước (suy từ ADR-0164 Đ4 và C8-1; chủ chưa có lời riêng).

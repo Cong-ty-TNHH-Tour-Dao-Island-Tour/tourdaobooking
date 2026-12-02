@@ -19,9 +19,9 @@ export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // ADR-0238 Đợt 1 Phần 1: nút «Xoá», trang «Thùng rác», nút «Khôi phục» cho đơn (chủ duyệt 1/12 «Duyệt ADR-0238; cho phép xây trên HC-5.19, có ghi lý do.»; trần gói
     // và ba câu phát hành 2/12 «Duyệt trần +280 byte, theo khuyến nghị cả ba câu»). Nhánh claude/serene-wilbur-77ba2b. Có migration 0195, 0196. Phát hành SAU buổi diễn tập
-    // khôi phục dữ liệu (Câu 1). Số 3.62 = sau 3.61 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày.
+    // khôi phục dữ liệu (Câu 1; ĐẠT 03/12). Số 3.62 = sau 3.61 đang chạy thật; nhánh khác nhập trước thì bước A.0 đặt lại số và ngày.
     version: "3.62",
-    date: "2026-12-02",
+    date: "2026-12-03",
     items: [
       { kind: "moi", text: "Toàn quyền cấp được «Quyền xoá» cho từng người giữ Quản trị, Kế toán hoặc Quản lý bán hàng." },
       { kind: "moi", text: "Người có «Quyền xoá» bấm «Xoá» trên đơn trong phạm vi mình quản lý và ghi lý do; đơn đã có tiền thì chỉ Toàn quyền xoá được." },

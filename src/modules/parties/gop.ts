@@ -4,6 +4,7 @@
 // Hệ quả (phán quyết F16): các đường đọc cũ dùng `>= hôm nay`, nên dòng của A đóng đúng hôm nay vẫn hiện là hiệu lực trong ngày ở đó — chấp nhận được vì A bị ẩn sau khi gộp.
 
 import { vaiMoChoHoSoKhongTaiKhoan } from "../../shared/roles.ts";
+import { CHU_DON_DA_XOA } from "../../shared/thung-rac.ts";
 import { laLienKetToChuc } from "../../shared/to-chuc.ts";
 
 export type NhomVai = "INTERNAL" | "EXTERNAL" | "OTHER";
@@ -52,6 +53,11 @@ export interface KeHoachGop {
   benThu3: string[];
 }
 
+/**
+ * Vế thêm của câu «sửa đơn trước khi gộp» khi danh sách có «Đơn đã xoá» (m3 của ADR-0238 Phần 1): đơn ở Thùng rác không sửa được (410) nên phải Khôi phục trước.
+ * Danh sách chỉ có đơn còn sống ⇒ chuỗi rỗng, câu giữ nguyên. Dùng chung cho kế hoạch gộp (xem trước) và câu lỗi của lô (index.ts).
+ */
+export const veDonDaXoa = (maDon: readonly string[]): string => (maDon.includes(CHU_DON_DA_XOA) ? "; đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước" : "");
 const CAU: Record<Exclude<MaChanGop, "merge_source_busy" | "merge_order_invalid" | "merge_credit_debt">, string> = {
   merge_same: "Hồ sơ phụ và hồ sơ chính phải là hai hồ sơ khác nhau.",
   merge_not_person: "Chỉ gộp được hai hồ sơ cá nhân (chưa gộp được hồ sơ tổ chức).",
@@ -141,7 +147,7 @@ export function keHoachGop(a: HoSoGop, b: HoSoGop, ngoai: NgoaiGop, homNay: stri
     chan.push(chanCo("merge_source_future_row"));
   }
   if (ngoai.donLechTien.length > 0) {
-    chan.push({ code: "merge_order_invalid", message: `Có đơn của hồ sơ phụ đang lệch số tiền: ${ngoai.donLechTien.join(", ")} — sửa đơn trước khi gộp.` }); // mã đơn đã xoá tới đây đã thành «Đơn đã xoá» (gốc lắp ráp / orders — A4)
+    chan.push({ code: "merge_order_invalid", message: `Có đơn của hồ sơ phụ đang lệch số tiền: ${ngoai.donLechTien.join(", ")} — sửa đơn trước khi gộp${veDonDaXoa(ngoai.donLechTien)}.` }); // mã đơn đã xoá tới đây đã thành «Đơn đã xoá» (gốc lắp ráp / orders — A4)
   }
   // ADR-0168 Đ2 mục 6: hồ sơ đang đứng tên đơn Trả sau còn nợ thì không gộp (nợ và hạn mức gắn với hồ sơ này; dời đơn sang hồ sơ khác làm mất dấu).
   if ((ngoai.donConNoTraSau ?? []).length > 0) {
