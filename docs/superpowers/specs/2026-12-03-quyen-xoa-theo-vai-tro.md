@@ -1,42 +1,84 @@
-# Đặc tả ngắn — cấp «Quyền xoá» theo vai trò (đề xuất ADR-0240, CHỜ chủ duyệt)
+# Đặc tả — «Quyền xoá» theo vai trò và trang «Dữ liệu đã xoá»
 
-Nền đọc: main `d3d807c9a` (bản 3.64). Chưa sửa mã nào.
+Đi cùng đề xuất ADR-0240 (`2026-12-03-DE-XUAT-ADR-0240-quyen-xoa-theo-vai-tro.md`), thay bản đặc tả một trang sáng 3/12 (lần lưu `78b742691`). Nền đọc: main `d3d807c9a` (bản 3.64). **Chờ chủ duyệt, chưa có mã.** Tên «Dữ liệu đã xoá» dùng ở đây là tên khuyến nghị; chủ chọn tên khác thì thay một lượt.
 
 ## 1. Việc gì, cho ai, vì sao
-Lời chủ 3/12: «tôi muốn cấp quyền xóa tài khoản này cho vai trò cụ thể (ví dụ quản lý bán hàng, quản trị, kế toán) theo đúng cách Oracle như toàn dự án». Hôm nay Toàn quyền phải mở từng tài khoản để cộng «Quyền xoá» (ADR-0238 Đ2). Đề xuất: Toàn quyền bật «Quyền xoá» cho cả vai trò; ai giữ vai trò thì có quyền, rời vai trò thì mất. Đây là cách Oracle (quyền gắn vào trách nhiệm, người nhận quyền qua trách nhiệm) và khớp ADR-0018 điều 3 (vai sinh quyền, cộng tay và bớt tay cho ngoại lệ).
+Toàn quyền bật «Quyền xoá» một lần cho cả vai trò, thay cho mở từng tài khoản. Trang chứa bản ghi đã xoá mang tên chuẩn hơn và nằm đúng nhóm «Tài khoản & an toàn».
 
-Người soạn hiểu «quyền xóa tài khoản này» là «Quyền xoá» nói chung. Xoá **tài khoản nhân viên** là Phần 2 của ADR-0238, chưa có mã; khi có thì dùng chung quyền này.
+## 2. Màn hình
 
-## 2. Xong khi
-- Toàn quyền mở Thiết lập → Hệ thống → Thùng rác, khối «Người giữ Quyền xoá», thấy ba công tắc: Quản trị, Kế toán, Quản lý bán hàng. Cả ba **tắt** lúc phát hành: không tài khoản nào đổi quyền.
-- Bật «Quản lý bán hàng»: hộp xác nhận nêu số người sẽ được quyền và số người sẽ bị đăng xuất vì đang dùng mã email. Đồng ý ⇒ mọi Quản lý bán hàng thấy nút «Xoá» ở đơn trong phạm vi của mình; đơn có tiền vẫn bị từ chối.
-- Gán vai Quản lý bán hàng cho người mới ⇒ có luôn quyền. Đổi sang vai không bật ⇒ mất quyền ngay, không bị chặn.
-- Tắt công tắc ⇒ người có quyền nhờ vai mất quyền; người được cộng tay riêng thì giữ.
-- Một người cụ thể không nên có: ở màn Sửa tài khoản, «Bớt đi → Quyền xoá» ⇒ không có dù vai đang bật.
-- Tài khoản nhiều vai trò: có quyền nếu ít nhất một vai đang bật (cộng gộp, Hiến chương 5.28).
-- Quản trị, Nhân sự gọi thẳng lệnh đổi công tắc ⇒ 403. Mỗi lần đổi có nhật ký: ai, vai nào, bật hay tắt.
+**2.1. Quản lý tài khoản, khối «Quyền xoá theo vai trò»** (chỉ Toàn quyền thấy, trên danh sách tài khoản):
+- Ba dòng: Quản trị, Kế toán, Quản lý bán hàng. Mỗi dòng: công tắc, số người đang có quyền nhờ vai trò, người đổi và lúc đổi gần nhất.
+- Gạt công tắc mở hộp xác nhận, nêu: số người sẽ có thêm, số người sẽ mất, số người bị đăng xuất vì đang dùng mã email, số tài khoản kiểu cũ không áp được. Chỉ lưu khi bấm xác nhận.
+- Dưới ba dòng: «Người giữ Quyền xoá» (chuyển từ trang Thùng rác), mỗi người ghi nguồn: «theo vai trò» hoặc «cấp riêng»; nút «Sửa» như hôm nay.
+- Màn Sửa tài khoản giữ chỗ «Chỉnh riêng cho người này»; dòng xem trước quyền tính cả công tắc.
 
-## 3. Không làm lần này
-Không mở màn sửa mọi quyền của mọi vai. Không đổi ai xoá được gì (ADR-0238 Đ3, Đ4). Không mở cho vai khác ngoài ba vai.
+**2.2. Trang «Dữ liệu đã xoá»** (đường dẫn `/thung-rac` giữ nguyên): chỉ còn danh sách bản ghi và «Khôi phục», kèm một lối sang khối ở 2.1.
 
-## 4. Loại việc
-Việc lớn (dữ liệu, quyền): ADR-0240 do chủ duyệt, migration chỉ thêm một bảng có hiệu lực theo ngày, người kiểm độc lập. Thay phần «cấp riêng từng người» của ADR-0238 Đ2; giữ phần còn lại. **Ngoại lệ có tên của ADR-0018:** ADR đó đã bỏ phương án «Toàn quyền sửa bảng vai → quyền ngay trong app» vì một lần chỉnh đổi quyền nhiều người. Đề xuất chỉ mở cho đúng một quyền, ba vai, có hộp nêu số người.
+**2.3. Chữ đổi** (nguồn: `src/shared/bang-tham-chieu*.ts`; chữ mới khai «chờ chọn» trừ tên trang):
 
-Xây trên HC-5.19 (kho ảnh chưa sao lưu, lịch sao lưu tuần chưa tự chạy lần nào): cần chủ cho phép riêng. Kernel 18: người thi công xác định dòng chạm và ghi vào ADR.
+| Chữ hôm nay | Chữ mới |
+|---|---|
+| Thùng rác (menu, tiêu đề, nhóm bảng tham chiếu) | Dữ liệu đã xoá |
+| Thùng rác chưa có đơn nào. | Chưa có đơn nào đã xoá. |
+| Chỉ Toàn quyền xem được Thùng rác. | Chỉ Toàn quyền xem được dữ liệu đã xoá. |
+| Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác. | Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá. |
+| Đơn này đang ở Thùng rác. | Đơn này đã bị xoá. |
+| Đơn này đang ở Thùng rác nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước. | Đơn này đã bị xoá nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước. |
+| Đơn này không nằm trong Thùng rác (có thể vừa được khôi phục). Tải lại để xem. | Đơn này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem. |
+| Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, ở màn sửa tài khoản. | Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, theo vai trò hoặc cho từng người. |
+| Quyền xoá chỉ cấp cho người có quyền Quản trị, Kế toán hoặc Quản lý bán hàng. Nhờ Toàn quyền gỡ Quyền xoá trước khi bỏ các quyền đó. | giữ nguyên; chỉ còn gặp khi «Quyền xoá» được cấp riêng |
 
-Trang ghép (quyết định này ghép với ADR-0238): bảng mới chỉ chứa «vai trò × Quyền xoá»; `stf_permission` vẫn chứa quyền hiệu lực của từng tài khoản; `can()` và cửa Xoá không đổi; chỗ giao diện đổi là khối «Người giữ Quyền xoá» và dòng xem trước quyền ở màn Sửa tài khoản.
+Đổi cùng lượt: hướng dẫn Quản trị, kho trợ lý và sơ đồ trang (máy sinh), tên việc ở `tro-ly-cau-truc-ten.ts`. **Không đổi** mục nhật ký phiên bản cũ, ADR đã duyệt, migration đã áp, dòng nhật ký thao tác đã ghi, và các đặc tả, kế hoạch có ngày. Biểu tượng thùng rác của nút giữ nguyên.
 
-## 5. Câu hỏi cho chủ
-1. **Công tắc trong Nền tảng hay ghi cứng trong mã?** Khuyến nghị công tắc: bạn tự bật tắt, không phải chờ phát hành. Ghi cứng thì ít mã hơn và đúng nguyên chữ ADR-0018, nhưng mỗi lần đổi là một lần triển khai.
-2. **Quản trị gán vai đang bật cho người khác thì người đó có luôn «Quyền xoá»?** Khuyến nghị có, như Oracle. Toàn quyền vẫn là người duy nhất quyết định vai nào có. Nếu không, Quản trị sẽ không gán được vai Quản lý bán hàng khi công tắc bật.
+## 3. Dữ liệu
+Bảng mới `stf_role_grant_policy` (module `staff`), chỉ thêm. Cột: `id`, `root_permission_code`, `granted_permission_code`, `enabled` (0/1), `valid_from_at`, bốn cột WHO. Trigger cấm sửa, cấm xoá. Dòng hiệu lực của một cặp là dòng có `valid_from_at` lớn nhất; không có dòng nào là **tắt**. Khoá duy nhất theo cặp và mốc, để hai lần lưu cùng mốc thì một lần bị từ chối. Danh sách mã hợp lệ kiểm ở máy chủ (`GOC_CUA_QUYEN_XOA`, `TOAN_QUYEN_GRANTED`), không `CHECK` liệt kê.
 
-## 6. Điều AI tự quyết (chủ bác được)
-- Ba vai trò tính theo quyền gốc Quản trị, Kế toán, Quản lý bán hàng (`GOC_CUA_QUYEN_XOA`). Giám đốc, Điều hành chung giữ quyền Quản trị nên đi theo công tắc Quản trị.
-- Bật hoặc tắt thì máy ghi lại quyền của những người liên quan trong cùng một lô, để mọi chỗ đang đọc `stf_permission` (đăng nhập hai lớp, kiểm dữ liệu) không phải sửa. Quyền nhờ vai và quyền cộng tay phân biệt bằng `stf_permission_adjustment`.
-- Chỉ dùng ứng dụng xác thực khi giữ quyền (ADR-0238 Đ2) giữ nguyên.
-- Chữ công tắc và hộp xác nhận: đưa chủ chọn cùng ảnh, trước khi nhập.
+Migration chỉ tạo bảng và trigger, không gieo dòng «bật», không đổi quyền của ai. Số migration: kế tiếp số lớn nhất trên mọi nhánh lúc thi công (lúc soạn lớn nhất là 0196).
 
-## 7. Chưa kiểm
-- Số người đang dùng mã email trên bản chạy thật.
-- Tài khoản kiểu cũ (có quyền nhưng chưa gán vai): kế hoạch phải có ca thử.
-- Kế hoạch Phần 2, 3 ở `claude/youthful-hertz-bc23c1` có chạm cùng tệp `src/shared/roles.ts` hay không; người thi công so trước.
+## 4. Luật ở máy chủ
+- **L1. Một hàm tính quyền.** `effectivePermissions` nhận thêm chính sách hiện hành: tính vai, cộng, bớt như cũ; rồi thêm `DATA_TRASH` khi tập kết quả có quyền gốc đang bật, không có `SUPER_ADMIN`, và `DATA_TRASH` không nằm trong phần bớt. Mọi nơi gọi phải truyền chính sách; tham số bắt buộc, để quên là lỗi kiểu.
+- **L2. Đổi công tắc** (`PUT /api/staff/quyen-xoa-theo-vai`, cổng `admin`, ô `admin.manage.superadmin`): đọc người liên quan, tính lại bằng L1, ghi **một lô**: dòng chính sách, `stf_permission`, câu của `haiLopSauDoiQuyen` cho người mất mã email, nhật ký `role_grant_policy_changed` (vai, bật hay tắt, số người; không tên, không số điện thoại). Sau lô, đóng Bảng tin của người bị đăng xuất. Người tự đổi công tắc không bị đổi quyền của chính mình (L1 loại `SUPER_ADMIN`).
+- **L3. Xem trước** (`GET …/xem-truoc`) dùng cùng hàm với L2, không ghi gì. Route lưu nhận lại các con số đã xem; lệch thì 409, bắt xem lại.
+- **L4. Chỉ Toàn quyền đổi dòng cộng, bớt riêng** `DATA_TRASH` (giữ phép so đầu `roleAssignmentProblem`). Phép so quyền hiệu lực trong `highPermissionProblem` bỏ qua phần chênh `DATA_TRASH` **do vai trò sinh ra**, chỉ trên đường gán vai. Đường quyền cũ `PUT …/permissions` và tạo tài khoản không vai giữ chặt như hôm nay.
+- **L5. Luật kéo theo** (`quyenXoaThieuGocProblem`) giữ nguyên: mất hết quyền gốc mà còn dòng «cấp riêng» thì 400.
+- **L6. Đua nhau.** Lô gán vai mang điều kiện «chính sách vẫn là bản vừa đọc»; không còn thì 409, tải lại. Bất biến mới `R-STF-XOA-2` (mức fail) là lưới sau cùng: quyền `DATA_TRASH` đang mở của tài khoản có vai phải đúng bằng kết quả L1.
+- **L7. Áp ngay.** Mỗi yêu cầu đọc lại quyền từ CSDL, nên người mất quyền bị từ chối ở lần bấm kế tiếp, không cần đăng nhập lại.
+
+## 5. Xong khi
+1. Sau phát hành, trước khi bật: tập quyền mọi tài khoản y như trước (so bằng lệnh chỉ đọc).
+2. Toàn quyền bật «Quản lý bán hàng»: người giữ vai thấy «Xoá» ở đơn trong phạm vi của mình và xoá được đơn chưa có tiền; đơn có tiền hoặc ngoài phạm vi vẫn 403. Kế toán không đổi gì.
+3. Quản trị gán vai Quản lý bán hàng khi công tắc bật: thành công, người nhận có «Quyền xoá». Gỡ vai: mất, không bị chặn.
+4. Quản trị, Nhân sự đổi công tắc, hoặc đổi dòng cộng, bớt `DATA_TRASH`: 403, không dòng nào đổi.
+5. «Bớt đi» cho một người: không có quyền dù vai đang bật; tắt rồi bật lại vẫn không có.
+6. Người «Cộng thêm» riêng: tắt công tắc vẫn giữ.
+7. Người giữ hai vai, một bật một tắt: có. Tài khoản Toàn quyền: không thêm dòng `DATA_TRASH`.
+8. Quản lý bán hàng có mã email lúc bật: yếu tố email kết thúc, mọi phiên đóng trong cùng lô; `R-AUT-MFA-4` sạch.
+9. Con số ở xem trước bằng số người đổi thật; dữ liệu đổi giữa hai bước: 409.
+10. Tài khoản kiểu cũ: không đổi quyền, được đếm ở xem trước.
+11. Phá thử, mỗi cái đỏ rồi hoàn nguyên xanh: bỏ điều kiện L6; bỏ loại trừ «Bớt đi» ở L1; cho Quản trị gọi L2.
+12. Không còn chữ «Thùng rác» ở chữ người dùng thấy (trừ nhật ký phiên bản cũ): bài quét, có danh sách miễn nêu lý do.
+13. Menu: «Dữ liệu đã xoá» ở nhóm «Tài khoản & an toàn» cạnh «Nhật ký»; đường dẫn cũ vẫn mở.
+
+## 6. Không làm
+Không mở cho vai trò khác hay quyền khác. Không đổi điều kiện xoá (ADR-0238 Đ3, Đ4). Không làm xoá hồ sơ, tài khoản, cấu hình (Phần 2, 3) hay xoá vĩnh viễn (ADR-0239). Không đổi mã máy.
+
+## 7. Tài liệu và hàng rào phải cập nhật cùng lượt
+`docs/data-dictionary.json` + `npm run dict`; bảng tham chiếu (sửa mục «Quyền xoá», «Thùng rác», hai mục chữ; thêm khối mới) rồi sinh lại; `docs/SO-HANG-RAO.md` (L4, L6, bài quét chữ); `docs/SYSTEM-DESIGN.md`; `docs/CHANGE-GUIDE.md`; `docs/kernel-18.md` dòng 4, 12; bài hướng dẫn Quản trị; nhật ký phiên bản (bước A.0); mục lục ADR; tờ `quyen-hoan.json` (lời cho phép HC-5.19).
+
+## 8. Thứ tự thi công (một phiên, một nhánh, hai phần nhập chung)
+1. **Phần A, quyền:** migration và luật thuần L1 (đỏ trước, xanh sau) → route L2, L3 → L4, L6 và bất biến → khối màn hình.
+2. **Phần B, tên và chỗ đặt:** chữ, menu, bảng tham chiếu, hướng dẫn, bài quét chữ.
+3. Đủ bộ kiểm và e2e một lần cuối; người kiểm độc lập; người đánh giá giao diện; ảnh 390 và 1280 cho chủ duyệt; một lệnh nhập, một lệnh triển khai (có một migration).
+
+**Trùng việc:** kế hoạch Phần 2, 3 ở nhánh `claude/youthful-hertz-bc23c1` dùng tên «Thùng rác» và chạm cùng vùng mã. Làm việc này **trước** Phần 2, rồi Phần 2 đổi tên theo. Đề xuất ADR-0239 gọi là «chỗ chờ» nên không vướng.
+
+## 9. Điều AI tự quyết (chủ bác được)
+- Khối công tắc đặt ở Quản lý tài khoản, không ở trang dữ liệu đã xoá: một nơi cấp quyền, một nơi khôi phục.
+- Giữ đường dẫn `/thung-rac` và mã máy: đổi thì phải sửa migration đã áp và gần trăm tệp mà người dùng không thấy khác.
+- Gạt công tắc không bắt ghi lý do; nhật ký có ai, lúc nào, vai nào, bao nhiêu người.
+
+## 10. Chưa kiểm
+- Số Quản lý bán hàng đang dùng mã email, số tài khoản kiểu cũ trên bản chạy thật (xem trước sẽ cho biết).
+- Cỡ gói trang Đơn hàng sau khi đổi tên menu. Trần hiện hành 120.479 byte; vượt thì trình chủ.
+- Cỡ lô ghi khi số người đông: quy mô khoảng 30 nhân viên; người thi công đo số câu trong lô.
