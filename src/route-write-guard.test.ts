@@ -549,10 +549,15 @@ test("ROUTE_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn lách 
 // GIỚI HẠN (như hàng rào 2): canh QUÊN, không canh CỐ Ý — không biết mã đơn đưa vào cổng có đúng đơn của route không; «sau lời hỏi quyền đầu tiên» không bảo đảm sau MỌI cổng xem
 // (route hỏi quyền nhiều bước — bài chạy thật src/thung-rac-route-ghi.test.ts ép vế «ghế không thấy giữ 403 / 404» cho các route đã gieo).
 const CONG_DON_DA_XOA_RE = /\bchanGhiDonDaXoa\s*\(/g;
-/** Vị trí lời gọi cổng đầu tiên mà kết quả được DÙNG (ký tự đứng trước không phải `;`, `{`, `}`), hoặc -1. Thân đã che chuỗi + chú thích. */
+/**
+ * Vị trí lời gọi cổng đầu tiên mà kết quả được DÙNG, hoặc -1. Thân đã che chuỗi + chú thích. «Dùng» = ký tự đứng trước không phải `;`, `{`, `}`; từ khoá `await` ngay trước lời gọi
+ * được bỏ qua trước khi xét (siết 2026-12-03, người kiểm độc lập ADR-0238: `await chanGhiDonDaXoa(id);` đứng trơ chạy cổng mà bỏ câu trả lời 410 — cổng là hàm async nên đây là
+ * dạng quên dễ gặp nhất). Trả vị trí của tên hàm, không phải của `await`.
+ */
 export function viTriCongDonDaXoa(maskedBody: string): number {
   for (const m of maskedBody.matchAll(CONG_DON_DA_XOA_RE)) {
-    let k = m.index! - 1;
+    const truoc = maskedBody.slice(0, m.index!).replace(/(?<![\w$.])await\s+$/, "");
+    let k = truoc.length - 1;
     while (k >= 0 && /\s/.test(maskedBody[k]!)) k--;
     const before = k >= 0 ? maskedBody[k]! : "{";
     if (before !== ";" && before !== "{" && before !== "}") return m.index!;
@@ -609,6 +614,12 @@ test("CONG_DON_DA_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn 
   assert.equal(thu(`{ if (!can(staff, "x")) return F(); { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } }`), true);
   assert.equal(thu(`{ const xoa = await chanGhiDonDaXoa(...(await donCuaSuat(db, nen, [aid]))); if (xoa) return xoa; }`), true, "nhiều mã đơn");
   assert.equal(thu(`{ chanGhiDonDaXoa(id); return json({}); }`), false, "lời gọi trơ thành câu lệnh riêng không tính");
+  assert.equal(thu(`{ await chanGhiDonDaXoa(id); return json({}); }`), false, "có await mà đứng trơ (bỏ kết quả) không tính");
+  assert.equal(thu(`{ if (!can(staff, "x")) return F(); await chanGhiDonDaXoa(id); return json({}); }`), false, "await trơ sau `;`");
+  assert.equal(thu(`{ if (a) { b(); } await  \n  chanGhiDonDaXoa(id); return json({}); }`), false, "await trơ sau `}`, cách nhau xuống dòng");
+  assert.equal(thu(`{ await chanGhiDonDaXoa(a); const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; }`), true, "lời gọi trơ đứng trước không che lời gọi có dùng kết quả");
+  assert.equal(thu(`{ return await chanGhiDonDaXoa(id); }`), true, "trả thẳng kết quả");
+  assert.equal(thu(`{ if (await chanGhiDonDaXoa(id)) return F(); }`), true, "kết quả ở điều kiện");
   assert.equal(thu(`{ // const x = await chanGhiDonDaXoa(id);\n return json({}); }`), false, "trong chú thích");
   assert.equal(thu(`{ const s = "x = chanGhiDonDaXoa(id)"; return json({}); }`), false, "trong chuỗi");
   assert.ok(MANG_MA_DON.test("/api/orders/:id/legs/:legId/short-notice") && MANG_MA_DON.test("/api/anh-ban-giao/don/:orderId") && MANG_MA_DON.test("/api/van-chuyen/chang/:legId/da-goi-bao"));
