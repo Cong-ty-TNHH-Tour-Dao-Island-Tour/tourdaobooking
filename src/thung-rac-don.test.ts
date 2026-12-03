@@ -224,16 +224,32 @@ test("ADR-0164 Đ2: đơn có vé đã cấp chưa đóng → 409 don_con_ve_mo 
   assert.equal(ok.status, 200, `đối chứng: vé đã trả thì xoá được — ${ok.text}`);
 });
 
-test("lý do có số điện thoại / quá ngắn → 400 ly_do, không dòng Thùng rác, không nhật ký", async () => {
+test("lý do có số điện thoại / email / không phải chữ → 400 ly_do, không dòng Thùng rác, không nhật ký", async () => {
   const w = setup();
   const d = await donXacNhan(w, A);
-  for (const body of [{ lyDo: "Khách gọi 0905123456 huỷ" }, { lyDo: "Khách gọi 0905 123 456" }, { lyDo: "ab" }, { lyDo: "" }, {}, { lyDo: 12345 }]) {
+  for (const body of [{ lyDo: "Khách gọi 0905123456 huỷ" }, { lyDo: "Khách gọi 0905 123 456" }, { lyDo: "gửi an.nguyen@gmail.com" }, { lyDo: "x".repeat(301) }, { lyDo: 12345 }]) {
     const r = await w.call("POST", `/api/orders/${d.id}/xoa`, { as: QT, body });
     assert.equal(r.status, 400, `${JSON.stringify(body)}: ${r.text}`);
     assert.equal(ma(r), "ly_do");
   }
   assert.equal(dem(w, "SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ?", d.id), 0);
   assert.equal(soNhatKy(w, d.id, "order_trashed"), 0);
+});
+
+test("Xoá KHÔNG bắt buộc lý do (chủ 3/12): để trống / thiếu ô / hai ký tự → 200; Thùng rác và nhật ký ghi «Không nêu lý do» khi trống, ghi đúng chữ khi có; Khôi phục vẫn bắt buộc lý do", async () => {
+  const w = setup();
+  for (const [body, luu] of [[{ lyDo: "" }, "Không nêu lý do"], [{ lyDo: "   " }, "Không nêu lý do"], [{}, "Không nêu lý do"], [{ lyDo: "ab" }, "ab"]] as const) {
+    const d = await donXacNhan(w, A);
+    const r = await w.call("POST", `/api/orders/${d.id}/xoa`, { as: QT, body });
+    assert.equal(r.status, 200, `${JSON.stringify(body)}: ${r.text}`);
+    assert.equal(w.q("SELECT reason FROM ord_order_trash WHERE order_id = ?", d.id)[0].reason, luu);
+    assert.match(String(w.q("SELECT detail FROM audit_log WHERE order_id = ? AND action = 'order_trashed'", d.id)[0].detail), new RegExp(` · ${luu}$`));
+    for (const trong of [{ lyDo: "" }, {}]) {
+      const k = await w.call("POST", `/api/orders/${d.id}/khoi-phuc`, { as: SUP, body: trong });
+      assert.equal(k.status, 400, `Khôi phục ${JSON.stringify(trong)}: ${k.text}`);
+      assert.equal(ma(k), "ly_do");
+    }
+  }
 });
 
 test("Trọng tâm 2: xoá hai lần liên tiếp → lần hai 409 da_xoa, chỉ MỘT dòng mở, MỘT dòng nhật ký", async () => {

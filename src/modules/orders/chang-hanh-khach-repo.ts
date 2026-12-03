@@ -1125,7 +1125,7 @@ const CONFIRMED_COUNT_BY_CODE_DATE = defineSql(
   "orders",
   "confirmed_count_by_code_date",
   `SELECT COUNT(DISTINCT s.order_id) AS n FROM order_service s JOIN orders o ON o.id = s.order_id
-   WHERE o.status = 'confirmed' AND s.catalog_code IN (SELECT value FROM json_each(?1)) AND s.depart_date >= ?2 AND s.depart_date <= ?3`,
+   WHERE o.status = 'confirmed' AND s.catalog_code IN (SELECT value FROM json_each(?1)) AND s.depart_date >= ?2 AND s.depart_date <= ?3 AND ${DIEU_KIEN_DON_CON_SONG("o")}`,
 );
 export async function demDonXacNhanTheoMaVaNgay(db: D1Database, codes: readonly string[], tuNgay: string, denNgay: string): Promise<number> {
   if (codes.length === 0) return 0;

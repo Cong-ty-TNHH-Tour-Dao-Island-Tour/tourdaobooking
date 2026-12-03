@@ -217,6 +217,28 @@ test("C3 (a): còn đơn nháp đứng tên ⇒ gỡ vai cuối 409 role_end_has
   assert.equal((await go(w, ORG, rid)).status, 200);
 });
 
+test("C3 (a) với Thùng rác (chủ 3/12): nháp ĐÃ XOÁ không chặn gỡ vai cuối, không được đếm, không nêu mã; còn một nháp sống thì vẫn chặn và chỉ nói nháp sống; nháp đã KHÔI PHỤC lại chặn", async () => {
+  const w = setup();
+  const rid = await ganId(w, ORG, "TRAVEL_AGENCY");
+  const daXoa = don(w, ORG, "draft", true);
+  const conSong = don(w, ORG, "draft", true);
+  const idCua = (m: string) => String(w.q("SELECT id FROM orders WHERE order_code = ?", m)[0].id);
+  const boThungRac = (m: string) =>
+    w.sqlite.prepare("INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 'thử', ?, ?, ?, ?)").run(uuid(), idCua(m), AT, SALES, AT, SALES, AT, SALES);
+  boThungRac(daXoa);
+  const r = await go(w, ORG, rid);
+  assert.equal(maLoi(r), "role_end_has_open_work", r.text);
+  assert.match(r.json.error.message, /còn: 1 đơn chưa xác nhận \(1 đơn do /);
+  assert.ok(r.json.error.message.includes(conSong) && !r.text.includes(daXoa), r.json.error.message);
+  boThungRac(conSong);
+  w.sqlite.prepare("UPDATE ord_order_trash SET restored_at = ?, restored_by = ?, restore_reason = 'thử', updated_at = ? WHERE order_id = ?").run(AT, SALES, AT, idCua(daXoa));
+  const r2 = await go(w, ORG, rid);
+  assert.equal(maLoi(r2), "role_end_has_open_work", `nháp đã khôi phục chặn lại: ${r2.text}`);
+  assert.ok(r2.json.error.message.includes(daXoa) && !r2.text.includes(conSong), r2.json.error.message);
+  boThungRac(daXoa);
+  assert.equal((await go(w, ORG, rid)).status, 200, "mọi nháp đã xoá ⇒ gỡ được");
+});
+
 test("C3 (a): câu nêu tối đa 5 mã đơn chờ xác nhận và tổng số", async () => {
   const w = setup();
   const rid = await ganId(w, ORG, "COLLABORATOR");

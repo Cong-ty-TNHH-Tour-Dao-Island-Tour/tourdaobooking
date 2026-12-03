@@ -161,6 +161,8 @@ test("lệnh miễn vẫn chạy trên đơn ở Thùng rác: Khôi phục (Toà
 // ---- Gộp hồ sơ (lệnh miễn có tên — ADR-0068; trigger orders_trash_frozen_* miễn theo cột) và A4 của đợt sửa cuối: câu chặn / câu lỗi của gộp không nêu mã đơn đã xoá ------------------
 // ADR-0238 Đ1: chỉ Sổ công nợ (và trang Thùng rác của Toàn quyền) thấy mã đơn đã xoá ⇒ ở màn gộp hồ sơ (Quản trị) mã đơn đã xoá thay bằng «Đơn đã xoá», việc chặn gộp giữ nguyên.
 const TEN_GOP = "Nguyễn Gộp Thử";
+/** Chủ chọn 3/12 («theo khuyến nghị cả ba câu»): danh sách có «Đơn đã xoá» thì câu chặn gộp chỉ thêm cách gỡ. */
+const CAU_KHOI_PHUC_TRUOC = " Đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước.";
 async function haiHoSo(w: W): Promise<{ phu: string; chinh: string }> {
   const tao = async (so: string | null) => {
     const r = await w.call("POST", "/api/parties", { as: ADM, body: { kind: "PERSON", fullName: TEN_GOP, contacts: so ? [{ kind: "PHONE", value: so }] : [] } });
@@ -195,6 +197,18 @@ test("A4: xem trước gộp hồ sơ — đơn ĐÃ XOÁ lệch số tiền v�
   assert.ok(!r.text.includes(x.code) && !r.text.includes(x.id), `lộ mã đơn đã xoá: ${chan!.message}`);
   assert.match(chan!.message, /Đơn đã xoá/);
   assert.match(chan!.message, new RegExp(y.code), "đơn còn sống vẫn nêu mã");
+  assert.ok(chan!.message.endsWith(` — sửa đơn trước khi gộp.${CAU_KHOI_PHUC_TRUOC}`), chan!.message);
+});
+
+test("A4 (m3): chỉ có đơn CÒN SỐNG lệch số tiền — câu chặn gộp giữ nguyên, không nhắc «Khôi phục»", async () => {
+  const w = setup();
+  const { phu, chinh } = await haiHoSo(w);
+  const y = await donDay(w);
+  datBenDat(w, y.id, phu, "tong");
+  const r = await w.call("POST", `/api/parties/${phu}/merge/preview`, { as: ADM, body: { intoPartyId: chinh } });
+  assert.equal(r.status, 200, r.text);
+  const chan = (r.json.chan as { code: string; message: string }[]).find((c) => c.code === "merge_order_invalid");
+  assert.equal(chan?.message, `Có đơn của hồ sơ phụ đang lệch số tiền: ${y.code} — sửa đơn trước khi gộp.`);
 });
 
 test("A4: lô gộp đổ vì đơn ĐÃ XOÁ lệch ở cột cọc cũ (merge_order_invalid của câu lỗi lô) — câu lỗi không nêu mã đơn đã xoá; hồ sơ, đơn không đổi", async () => {
@@ -208,6 +222,7 @@ test("A4: lô gộp đổ vì đơn ĐÃ XOÁ lệch ở cột cọc cũ (merge_
   assert.equal(r.status, 409, r.text);
   assert.equal(r.json.error.code, "merge_order_invalid");
   assert.ok(!r.text.includes(x.code) && !r.text.includes(x.id), `lộ mã đơn đã xoá: ${r.text}`);
+  assert.ok((r.json.error.message as string).endsWith(`Sửa đơn đó trước khi gộp.${CAU_KHOI_PHUC_TRUOC}`), r.json.error.message);
   assert.deepEqual(chup(w, x.id), truoc);
 });
 
@@ -251,7 +266,7 @@ test("A4: xem trước / lệnh gộp hồ sơ — đơn Trả sau ĐÃ XOÁ cò
   const chan = (xem.json.chan as { code: string; message: string }[]).find((c) => c.code === "merge_credit_debt");
   assert.ok(chan, `vẫn chặn gộp vì nợ Trả sau: ${xem.text}`);
   assert.ok(!xem.text.includes(code) && !xem.text.includes(id), `lộ mã đơn đã xoá: ${chan!.message}`);
-  assert.match(chan!.message, /Đơn đã xoá/);
+  assert.ok(chan!.message.endsWith(`: Đơn đã xoá — chờ thanh toán xong rồi gộp.${CAU_KHOI_PHUC_TRUOC}`), chan!.message);
   const gop = await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: chinh, xacNhan: TEN_GOP } });
   assert.equal(gop.status, 409, gop.text);
   assert.ok(!gop.text.includes(code), `lộ mã đơn đã xoá: ${gop.text}`);

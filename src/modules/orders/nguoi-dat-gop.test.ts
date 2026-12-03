@@ -35,7 +35,7 @@ const booker = (w: any, id: string) => w.q("SELECT booker_party_id b, updated_at
 
 test("donCuaNguoiDat: đếm đơn sẽ đổi / giữ, không đơn lệch tiền", async () => {
   const w = nen();
-  assert.deepEqual(await donCuaNguoiDat(w.env.DB, "pa"), { doi: 2, giuDaGiao: 1, giuDaHuy: 1, lechTien: [], maDoi: ["TD-o2"] }); // ADR-0135: `doi` vẫn đếm nháp o1 (sẽ đổi) nhưng mã đơn NHÁP không lộ ra cho người gộp
+  assert.deepEqual(await donCuaNguoiDat(w.env.DB, "pa"), { doi: 2, giuDaGiao: 1, giuDaHuy: 1, doiConSong: 2, giuConSong: 2, lechTien: [], maDoi: ["TD-o2"] }); // ADR-0135: `doi` vẫn đếm nháp o1 (sẽ đổi) nhưng mã đơn NHÁP không lộ ra cho người gộp
 });
 
 test("G7: câu đổi người đặt chỉ chạm đơn nháp + đã xác nhận chưa giao; updated_at = mốc lô", async () => {
@@ -67,6 +67,16 @@ test("ADR-0238 (Thùng rác, migration 0196): hồ sơ phụ có đơn trong Th�
   assert.equal(r.meta.changes, 2, "đơn nháp o1 + đơn đã xoá o2 đều đổi người đặt");
   assert.deepEqual([booker(w, "o2").b, booker(w, "o2").u], ["pb", at]);
   assert.throws(() => w.sqlite.prepare("UPDATE orders SET payment_note = 'x' WHERE id = 'o2'").run(), /da_xoa:/, "gộp không mở khoá đơn đã xoá");
+});
+
+test("ADR-0238 Đ1: xoá đơn KHÔNG đổi ba số của luật (doi, giuDaGiao, giuDaHuy — phiếu xoá dữ liệu cá nhân: chặn khi còn đơn, giữ tên khi có đơn đã giao / đã huỷ); chỉ hai số để hiện giảm", async () => {
+  const w = nen();
+  const truoc = await donCuaNguoiDat(w.env.DB, "pa");
+  for (const id of ["o1", "o3", "o4"]) {
+    w.sqlite.prepare(`INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+      VALUES (?, ?, ?, ?, 'Đơn thử nhập trùng', ?, ?, ?, ?)`).run(`tr-${id}`, id, AT, SA, AT, SA, AT, SA);
+  }
+  assert.deepEqual(await donCuaNguoiDat(w.env.DB, "pa"), { ...truoc, doiConSong: 1, giuConSong: 0 });
 });
 
 test("lính gác: A đã ngưng (lô khác vừa gộp) → câu đổi không chạm dòng nào", async () => {

@@ -9,7 +9,7 @@ import { UUID_RE, error, json, readJson } from "../../shared/http";
 import { can, type PermissionHolder } from "../../shared/permissions";
 import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoXoa, loaiChanXoa } from "../../shared/thung-rac";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, loaiChanXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
 import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, laVaDongMoThungRac, nhapNguoiLapDaXoa } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
@@ -51,7 +51,7 @@ export const thungRacRoutes = () => [
   }),
 
   // XOÁ (Đ1, Đ3, Đ4): thứ tự mã CỐ ĐỊNH — 403 thiếu mã (trước mọi câu đọc) → 404 (mã sai / không có đơn / nháp của người khác) → 403 phạm vi / đơn có tiền (quyenXoaDon)
-  // → 400 lý do → 409 đã ở Thùng rác → 503 không kiểm được → 409 còn khách trên chuyến chưa kết thúc → 409 còn vé đã cấp chưa đóng → lô ghi (câu gác → chèn → nhật ký).
+  // → 400 lý do có số điện thoại / quá dài (để trống thì qua) → 409 đã ở Thùng rác → 503 không kiểm được → 409 còn khách trên chuyến chưa kết thúc → 409 còn vé đã cấp chưa đóng → lô ghi (câu gác → chèn → nhật ký).
   route("POST", "/api/orders/:id/xoa", "office", async ({ env, request, params, staff, isAssigned, donDaCoTien, donConKhachTrenChuyenMo, donConVeMo, cauChanKhachTrenChuyen, cauChanVeMo, cauChanDonCoTien }) => {
     if (!can(staff, "data.trash")) return error(403, "khong_co_quyen_xoa", CAU_TU_CHOI_XOA.khong_co_quyen_xoa);
     const id = params.id!;
@@ -65,9 +65,9 @@ export const thungRacRoutes = () => [
     const quyen = quyenXoaDon(staff, { ownerId: don.staff_id, assigned, coTien });
     if (!quyen.duoc) return error(403, quyen.ma, CAU_TU_CHOI_XOA[quyen.ma]);
     const raw = await readJson(request);
-    const loiLyDo = kiemLyDoXoa(lyDoCua(raw));
+    const loiLyDo = kiemLyDoTuyChon(lyDoCua(raw)); // chủ 3/12: Xoá không bắt buộc lý do (ADR-0238 «Bổ sung sau duyệt»)
     if (loiLyDo) return error(400, "ly_do", loiLyDo);
-    const lyDo = String(lyDoCua(raw)).trim();
+    const lyDo = lyDoXoaDeLuu(lyDoCua(raw));
     if (await donTrongThungRac(env.DB, id)) return DA_XOA();
     const luatTien = luatDonCoTienApCho(staff);
     // ADR-0164 Đ2 (giữ nguyên ở ADR-0238; chủ chọn C3 — hiểu HẸP): không còn khách trên chuyến chưa kết thúc, không còn vé đã cấp chưa đóng. Nói rõ còn vướng gì.

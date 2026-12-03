@@ -230,12 +230,12 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Hộp xác nhận «Xoá» và «Khôi phục»",
-    giaiNghia: "Hộp «Xoá đơn <mã>?»: «Đơn sẽ biến khỏi mọi màn hình, kể cả với bạn. Toàn quyền vẫn khôi phục được đơn này ở trang Thùng rác.» và «Đường dẫn biên nhận, vé và mã QR đã gửi khách sẽ hết hiệu lực cho tới khi đơn được khôi phục.», ô «Lý do xoá (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Xoá». Đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp «Xoá đơn <mã>» chỉ có câu từ chối và nút «Đóng». Hộp «Khôi phục đơn <mã>?»: «Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận và mã QR đã gửi khách dùng lại được; vé không tự cấp lại — khách vẫn đi thì mở đơn, bấm «Cấp vé».» (khôi phục không trả lại vé — bài Hướng dẫn Kho vé), ô «Lý do khôi phục (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Khôi phục».",
+    giaiNghia: "Hộp «Xoá đơn <mã>?»: «Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.» (người xoá không tự lấy lại được; chỉ Toàn quyền «Khôi phục» ở Thùng rác), ô «Lý do xoá (không bắt buộc, không ghi số điện thoại)» — để trống thì Thùng rác và nhật ký ghi «Không nêu lý do», nút «Thôi» / «Xoá». Đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp «Xoá đơn <mã>» chỉ có câu từ chối và nút «Đóng». Hộp «Khôi phục đơn <mã>?»: «Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận và mã QR đã gửi khách dùng lại được; vé không tự cấp lại — khách vẫn đi thì mở đơn, bấm «Cấp vé».» (khôi phục không trả lại vé — bài Hướng dẫn Kho vé), ô «Lý do khôi phục (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Khôi phục».",
     khacVoi: "",
     chuDaLoai: [],
     maNoiBo: ["hopCoLyDo", "web/hop-ly-do.ts", "nutXoa", "daiThungRac"],
     trangThai: "cho-chon",
-    chuChon: "AI viết 2026-12-01 (Task 7 ADR-0238; mục «Tên gọi»: chữ hộp khai «chờ chọn»), chờ chủ chọn",
+    chuChon: "Hộp «Xoá»: chủ 2026-12-03, nguyên văn «Chỉ cần hỏi đơn giản là : Bạn có chắc chắn muốn xóa hay không, đây là thao tác không thể đảo ngược? đồng thời không bắt buộc ghi lý do xóa» (AI tách thành hai câu, viết «xoá» như tên nút). Hộp «Khôi phục»: AI viết 2026-12-01 (Task 7 ADR-0238), chờ chủ chọn",
   }),
   KN({
     ten: "Chữ của trang Thùng rác và dải trên đơn đã xoá",

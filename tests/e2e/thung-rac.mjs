@@ -65,8 +65,9 @@ r = await call(QL, "POST", `/api/orders/${coTien.id}/xoa`, { lyDo: "Khách đổ
 assert.equal(r.status, 403, hinh(r));
 assert.equal(r.body.error.code, "don_co_tien");
 assert.equal(r.body.error.message, CAU_TU_CHOI_XOA.don_co_tien);
-r = await call(SUPER, "POST", `/api/orders/${coTien.id}/xoa`, { lyDo: "Khách đổi ý thử" });
-assert.equal(r.status, 200, `Toàn quyền xoá đơn có tiền: ${hinh(r)}`);
+r = await call(SUPER, "POST", `/api/orders/${coTien.id}/xoa`, {}); // lý do xoá không bắt buộc (chủ 3/12) — cột reason trên D1 thật nhận «Không nêu lý do»
+assert.equal(r.status, 200, `Toàn quyền xoá đơn có tiền, không lý do: ${hinh(r)}`);
+assert.equal((await call(SUPER, "GET", "/api/orders/thung-rac")).body.don.find((d) => d.id === coTien.id)?.lyDo, "Không nêu lý do");
 r = await call(ACC, "POST", `/api/orders/${coTien.id}/payments`, { soTien: 10000, hinhThuc: "CASH", nguoiThu: "cong_ty" });
 assert.equal(r.status, 410, `khoản thu mới vào đơn đã xoá: ${hinh(r)}`);
 assert.equal(r.body.error.code, "da_xoa");

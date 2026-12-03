@@ -1,6 +1,6 @@
 // ADR-0238 Đ1, Đ6, «Tên gọi» (kế hoạch 2026-12-01 Phần 1, Task 7) trên Chrome thật, D1 tạm, ảnh 390 + 1280 (ảnh chỉ nằm trên máy — ADR-0215 Đ3). Dữ liệu đi đường thật (route API);
 // tên, SĐT GIẢ. Khuôn docs/evidence/2026-12-01-cai-dat-lap-don/kich-ban/gio-don-smoke.mjs.
-//   1) Quản trị được cấp «Quyền xoá» mở nháp của mình → nút «Xoá» → hộp có ô lý do (lý do có SĐT bị chặn ngay trong hộp) → «Xoá» → về «Đơn hàng», đơn không còn trong danh sách.
+//   1) Quản trị được cấp «Quyền xoá» mở nháp của mình → nút «Xoá» → hộp một câu hỏi, ô lý do không bắt buộc (lý do có SĐT bị chặn ngay trong hộp), để trống → «Xoá» → về «Đơn hàng», đơn không còn trong danh sách.
 //   2) Cùng Quản trị mở thẳng đường dẫn đơn vừa xoá → cả trang «Dữ liệu này đã bị xoá», không nội dung đơn.
 //   3) Toàn quyền: thanh bên có «Thùng rác» (Thiết lập › Hệ thống); trang «Thùng rác» có dòng đơn (ai xoá, lý do) và khối «Người giữ Quyền xoá» có Quản trị (390 + 1280).
 //   4) Toàn quyền bấm mã đơn (nháp người lập đã tự xoá — ngoại lệ C6) → trang đơn có dải «Đơn này đang ở Thùng rác» + «Khôi phục», KHÔNG có «Sửa», «Xoá», «Huỷ đơn».
@@ -28,7 +28,7 @@ const axe = async (p, label) => {
 
 const RONG = { width: 1280, height: 860, mobile: false };
 const QTX = { name: "Quản Trị Thùng Rác", phone: "0900000781", pin: "246781", permissions: ["ADMIN", "DATA_TRASH"] };
-const LY_DO = "Nhập trùng đơn, đã lập lại đơn khác";
+const LY_DO = "Không nêu lý do"; // bước 1 xoá mà để trống lý do (chủ 3/12)
 const { env, call } = await dungMoiTruong([CHU, QTX]);
 const b = boDem("THUNG RAC (Xoá, Thùng rác, Khôi phục)");
 mkdirSync(join(OUT, "anh"), { recursive: true });
@@ -77,14 +77,18 @@ try {
     await p.waitFor(`!!document.querySelector('.sheet[role="alertdialog"] input.o')`, "hộp Xoá có ô lý do", 8000);
     assert.equal(await p.ev(chu('.sheet-title')), `Xoá đơn ${don.ma}?`);
     const than = await p.ev(chu(".sheet-body"));
-    assert.ok(than.includes("Toàn quyền vẫn khôi phục được") && than.includes("mã QR đã gửi khách sẽ hết hiệu lực"), than);
+    // Chủ 3/12: một câu hỏi, không câu giải thích; lý do không bắt buộc; tiêu điểm ở «Thôi» (không bật bàn phím).
+    assert.ok(than.includes("Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.") && than.includes("Lý do xoá (không bắt buộc, không ghi số điện thoại)"), than);
+    assert.ok(!than.includes("Toàn quyền") && !than.includes("hết hiệu lực"), than);
+    assert.equal(await p.ev("document.activeElement?.innerText.trim()"), "Thôi");
     assert.equal(await p.ev(`getComputedStyle(document.querySelector('.sheet input.o')).fontSize`), "16px", "ô gõ 16px (iPhone không phóng to)");
+    await chup(p, "1-hop-xoa-390", MOB);
     await p.ev(go(".sheet input.o", "Khách gọi 0905123456 huỷ"));
     await p.ev(`[...document.querySelectorAll('.sheet-foot button')].find((x) => x.innerText.trim() === 'Xoá').click()`);
     await p.waitFor(`!document.querySelector('.sheet .alert').hidden`, "câu chặn số điện thoại", 5000);
     await chup(p, "1a-hop-xoa-chan-sdt-390", MOB);
     await axe(p, "hộp Xoá 390");
-    await p.ev(go(".sheet input.o", LY_DO));
+    await p.ev(go(".sheet input.o", "")); // để trống vẫn xoá được
     await p.ev(`[...document.querySelectorAll('.sheet-foot button')].find((x) => x.innerText.trim() === 'Xoá').click()`);
     await p.waitFor(`location.pathname === '/orders'`, "về trang Đơn hàng", 12000);
     const ds = await fetchTrang(p, "GET", "/api/orders?limit=100");

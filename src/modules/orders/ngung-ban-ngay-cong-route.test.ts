@@ -86,6 +86,14 @@ test("tiêu chí 3 (lưu nháp, /status, Gửi xác nhận): nháp lập TRƯỚ
   assert.equal((await xacNhan(w, id)).status, 200);
 });
 
+test("soDonDaXacNhan không đếm đơn ở Thùng rác (chủ 3/12)", async () => {
+  const w = the();
+  const [con, xoa] = [await lapOk(w, [svc("ZA1", TRONG)]), await lapOk(w, [svc("ZA1", TRONG)])];
+  for (const id of [con, xoa]) assert.equal((await xacNhan(w, id)).status, 200);
+  assert.equal((await w.call("POST", `/api/orders/${xoa}/xoa`, { as: SUP, body: {} })).status, 200);
+  assert.equal((await datOk(w, { phamVi: "SERVICE", ma: "ZA1", tuNgay: TU, denNgay: DEN })).soDonDaXacNhan, 1);
+});
+
 test("tiêu chí 4: đơn đã xác nhận từ trước giữ nguyên; đổi ngày khởi hành của nó VÀO khoảng ⇒ 409, ngày không đổi; đổi sang ngày ngoài khoảng ⇒ 200; đếm đúng số đơn đã xác nhận trong khoảng", async () => {
   const w = the();
   const trong = await lapOk(w, [svc("ZA1", TRONG)]);

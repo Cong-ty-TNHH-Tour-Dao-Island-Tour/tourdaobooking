@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import * as esbuild from "esbuild";
 import { mfaGraceOnCreate } from "../../src/modules/staff/rules.ts";
 import { isExternalPermission } from "../../src/shared/permissions.ts";
+import { KHONG_CHAM_DON, MIEN_CONG_DON_DA_XOA, ROUTE_CHI_DOC, TRA_DON_CON_LO, TRA_MA_DON } from "./thung-rac-route-ghi-ds.mjs";
 
 export const ROOT = process.env.AUDIT_ROOT ?? new URL("../../", import.meta.url).pathname;
 const MIG = `${ROOT}/migrations/`;
@@ -192,6 +193,23 @@ export function fakeD1(sqlite, moc = {}) {
 }
 
 export const SECRET = "a".repeat(48);
+/**
+ * Mọi route ghi KHÔNG qua cổng đơn đã xoá (hai danh sách của thung-rac-route-ghi-ds.mjs): [route, mẫu đường dẫn], route ít tham số đứng trước — đường dẫn khớp route cụ thể nhất.
+ * Route «qua cổng» không nằm ở hai danh sách nên không khớp.
+ */
+const ROUTE_KHONG_QUA_CONG = Object.keys({ ...KHONG_CHAM_DON, ...MIEN_CONG_DON_DA_XOA })
+  .sort((a, b) => a.split(":").length - b.split(":").length)
+  .map((k) => [k, new RegExp(`^${k.replace(/:\w+/g, "[^/ ]+")}$`)]);
+const MA_DON_THAT = /TD-\d{8}-\d{4}/g;
+/** HÀNG RÀO H8 (ADR-0238 Đ1; xem cuối thung-rac-route-ghi-ds.mjs): route ghi không qua cổng trả mã đơn dạng thật mà lời gọi không gửi lên, và chưa khai tên ⇒ câu lỗi; còn lại null. */
+export function loiTraMaDon(method, path, guiLen, text) {
+  if (method === "GET") return null;
+  const la = (text.match(MA_DON_THAT) ?? []).find((ma) => !guiLen.includes(ma));
+  if (la === undefined) return null;
+  const k = ROUTE_KHONG_QUA_CONG.find(([, mau]) => mau.test(`${method} ${path.split("?")[0]}`))?.[0];
+  if (k === undefined || k in TRA_MA_DON || k in TRA_DON_CON_LO || ROUTE_CHI_DOC.includes(k)) return null;
+  return `H8: ${k} trả mã đơn (${la}) mà chưa khai — đơn ĐÃ XOÁ có lộ ở thân này không? Đọc mã rồi khai ở TRA_MA_DON kèm lý do (tests/audit/thung-rac-route-ghi-ds.mjs)`;
+}
 /** `Location` hợp lệ của route tạo (ADR-0094 A-10): `/trang` hoặc `/trang?khoa=<id>` — cùng mẫu `ketQuaDeLuu` (src/shared/lan-gui-luat.ts). */
 export const LOCATION_HOP_LE = /^\/[a-z0-9-]+(\?[a-z]+=[A-Za-z0-9-]+)?$/;
 /** Khoá HMAC GIẢ của lớp vé (ADR-0094 đ4) — khác SESSION_SECRET; thiếu thì mọi API của khung thử trả 500 (T15). */
@@ -501,6 +519,8 @@ export function world(tuyChon = {}) {
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
     const text = new TextDecoder().decode(bytes); // = res.text() (UTF-8, thay ký tự hỏng) — bài cũ không đổi
+    const loiMa = loiTraMaDon(method, path, `${path} ${JSON.stringify(body ?? null)}`, text);
+    if (loiMa) throw new Error(loiMa);
     let json = null; try { json = JSON.parse(text); } catch {}
     return { status: res.status, json, text, bytes, headers: res.headers };
   }

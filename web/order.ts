@@ -82,6 +82,7 @@ import type { MoneyEditSource } from "../src/shared/viec-cua-toi";
 import type { SuKienDon } from "../src/shared/bang-tin";
 import { CAU_DON_DA_MO_VE, CAU_DON_DA_MO_VE_SUA_KHACH } from "../src/shared/chan-doi-tac-huy";
 import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../src/shared/quyen-xoa";
+import { CAU_HOI_XOA } from "../src/shared/thung-rac";
 import { hopCoLyDo } from "./hop-ly-do";
 
 const id = new URLSearchParams(location.search).get("id");
@@ -1856,11 +1857,9 @@ function nutXoa(order: Order, canModify: boolean): HTMLButtonElement | null {
     }
     hopCoLyDo({
       tieuDe: `Xoá đơn ${order.orderCode}?`,
-      hauQua: [
-        "Đơn sẽ biến khỏi mọi màn hình, kể cả với bạn. Toàn quyền vẫn khôi phục được đơn này ở trang Thùng rác.",
-        "Đường dẫn biên nhận, vé và mã QR đã gửi khách sẽ hết hiệu lực cho tới khi đơn được khôi phục.",
-      ],
-      nhanLyDo: "Lý do xoá (bắt buộc, không ghi số điện thoại)",
+      hauQua: [CAU_HOI_XOA],
+      nhanLyDo: "Lý do xoá (không bắt buộc, không ghi số điện thoại)",
+      batBuocLyDo: false,
       nhanNguyHiem: "Xoá",
       opener: nut,
       gui: async (lyDo) => {

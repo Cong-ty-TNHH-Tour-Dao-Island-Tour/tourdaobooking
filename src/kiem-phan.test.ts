@@ -91,6 +91,40 @@ test("gopDem: cộng số bài của hai tiến trình, nối bài đỏ, gộp 
   assert.ok(Number.isNaN(hong.tests), "số hỏng ⇒ NaN ⇒ laDem của máy gom từ chối");
 });
 
+// Lượt 47024219284 (03/12/2026): phần 5 và 6 mỗi phần có HAI tệp nặng; tệp nặng thứ hai nằm chung tiến trình, `node --test` xếp theo chữ nên nó bắt đầu giữa chừng và kéo phần
+// tới 8 phút. Một phần nay chia thành các luồng cân theo giây, mỗi luồng một tiến trình chạy lần lượt ⇒ thứ tự chữ không còn kéo dài phần.
+test("chiaLuong: hợp các luồng = đúng các tệp của phần, không trùng; các tệp nặng nằm ở các luồng khác nhau; ít tệp hơn số luồng thì không có luồng rỗng; tất định", () => {
+  const chia = (lib as unknown as { chiaLuong: (files: string[], soLuong: number, nang: (f: string) => number) => string[][] }).chiaLuong;
+  const giay: Record<string, number> = { "src/a.test.ts": 10, "src/b.test.ts": 10, "src/m-nang-1.test.ts": 300, "src/m-nang-2.test.ts": 290, "src/z.test.ts": 280 };
+  const ds = Object.keys(giay);
+  const luong = chia(ds, 3, (f) => giay[f]);
+  assert.equal(luong.length, 3);
+  assert.deepEqual(luong.flat().sort(), [...ds].sort());
+  assert.deepEqual(luong.map((l) => l.filter((f) => giay[f] > 100).length), [1, 1, 1], "mỗi luồng đúng một tệp nặng");
+  assert.deepEqual(chia(ds, 3, (f) => giay[f]), luong);
+  assert.deepEqual(chia(["src/a.test.ts"], 3, () => 1), [["src/a.test.ts"]]);
+  // Bảng thật: mọi phần chia 3 luồng (máy GitHub 4 lõi) vẫn đủ tệp, và luồng nặng nhất không vượt trung bình quá một tệp nặng nhất của phần.
+  const tg = JSON.parse(readFileSync(new URL("../scripts/thoi-gian-test.json", import.meta.url), "utf8")) as Record<string, number>;
+  const nang = (f: string) => tg[f] ?? 3;
+  for (const phan of lib.bangChia().test) {
+    const l = chia(phan, 3, nang);
+    assert.deepEqual(l.flat().sort(), [...phan].sort());
+    const tong = l.map((x) => x.reduce((a, f) => a + nang(f), 0));
+    assert.ok(Math.max(...tong) <= tong.reduce((a, b) => a + b, 0) / 3 + Math.max(...phan.map(nang)), `luồng lệch: ${tong}`);
+  }
+});
+
+test("gopDemNhieu: gộp bản đếm của MỌI luồng; thiếu dù một bản ⇒ null (phần tính là không đếm được — đỏ)", () => {
+  const gop = (lib as unknown as { gopDemNhieu: (ds: unknown[]) => { tests: number; pass: number } | null }).gopDemNhieu;
+  const d = (n: number) => ({ ...dem(n), baiDo: [], giayTep: {}, giayTuong: {} });
+  assert.equal(gop([d(1), d(2), d(4)])?.tests, 7);
+  assert.equal(gop([d(5)])?.tests, 5);
+  assert.equal(gop([d(1), null, d(4)]), null);
+  assert.equal(gop([d(1), d(2), null]), null);
+  assert.equal(gop([null]), null);
+  assert.equal(gop([]), null);
+});
+
 test("phanCuaMay: 17 phần / 9 máy ⇒ máy 1 một mình phần 1, máy khác hai phần; 18 phần ⇒ hai phần mỗi máy; số phần ngoài [máy, 2·máy] ⇒ ném lỗi", () => {
   const p = (r: number, n: number) => (lib.phanCuaMay as unknown as (r: number, n: number, m: number) => number[])(r, n, 9);
   assert.deepEqual(Array.from({ length: 9 }, (_, i) => p(i + 1, 17)), [[1], [2, 10], [3, 11], [4, 12], [5, 13], [6, 14], [7, 15], [8, 16], [9, 17]]);

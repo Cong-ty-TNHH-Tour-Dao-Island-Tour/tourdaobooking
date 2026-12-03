@@ -1,5 +1,6 @@
 // Luật thuần của thanh toán trả sau theo hạn mức (ADR-0168). Không I/O; dùng chung máy chủ và giao diện.
 // Tiền `INTEGER` VNĐ. Hạn trả theo GIỜ (ADR-0172 Đ3): mốc là dấu thời gian ISO UTC do `toISOString()` sinh, so bằng chuỗi (hai bên cùng dạng) — người gọi truyền `bayGio`.
+import { veKhoiPhucTruoc } from "./thung-rac.ts";
 import { vnToday } from "./vn-date.ts";
 
 export type HinhThucThanhToan = "PREPAID" | "CREDIT";
@@ -195,5 +196,5 @@ export function moVeDuoc(i: { thuDu: boolean; traSau: { hanTra: string | null; h
 export function cauConNoTraSau(maDon: readonly string[]): string {
   const dau = maDon.slice(0, 5).join(", ");
   const them = maDon.length > 5 ? ` và ${maDon.length - 5} đơn khác` : "";
-  return `Hồ sơ này còn đơn trả sau chưa trả (${dau}${them}) nên chưa ngừng được. Thu đủ các đơn đó trước.`;
+  return `Hồ sơ này còn đơn trả sau chưa trả (${dau}${them}) nên chưa ngừng được. Thu đủ các đơn đó trước.${veKhoiPhucTruoc(maDon)}`;
 }

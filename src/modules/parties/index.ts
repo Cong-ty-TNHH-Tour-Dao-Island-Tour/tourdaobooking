@@ -21,6 +21,7 @@ import { UUID_RE, error, intParam, mauLikeChua, json, kemLocation, readJson } fr
 import { can, holdsPartner, type PermissionCode } from "../../shared/permissions";
 import { normalizePhone } from "../../shared/phone";
 import { route, type AppModule, type Ctx } from "../../shared/router";
+import { veKhoiPhucTruoc } from "../../shared/thung-rac";
 import { cauConNoTraSau, laLoiPhienBanTraSau, type MaKhongTraSau } from "../../shared/tra-sau";
 import type { DonCuaNguoiDatTom, GopHoSoNoi, PartyAccountVerdict, TaiKhoanXacMinh, ViecDoKhiThoiVai } from "../../shared/router";
 import { vnToday } from "../../shared/vn-date";
@@ -623,7 +624,7 @@ const MERGE_STALE = () => error(409, "merge_stale", "Dữ liệu vừa thay đ�
 // đơn nào nên nêu các đơn lô định đổi người đặt (đọc lại sau khi lô huỷ); không đọc được thì câu chung.
 const MERGE_ORDER_INVALID = (maDon: string[]) =>
   error(409, "merge_order_invalid", maDon.length > 0
-    ? `Có đơn của hồ sơ phụ đang lệch số tiền nên chưa đổi được người đặt — một trong các đơn: ${maDon.join(", ")}. Sửa đơn đó trước khi gộp.`
+    ? `Có đơn của hồ sơ phụ đang lệch số tiền nên chưa đổi được người đặt — một trong các đơn: ${maDon.join(", ")}. Sửa đơn đó trước khi gộp.${veKhoiPhucTruoc(maDon)}`
     : "Có đơn của hồ sơ phụ đang lệch số tiền nên chưa đổi được người đặt — sửa đơn đó trước khi gộp.");
 /**
  * Tên ràng buộc / trigger trong câu lỗi CSDL, để ghi log khi lô gộp hỏng vì lý do lạ — CHỈ tên (chữ thường, gạch dưới, dấu chấm), KHÔNG BAO GIỜ giá trị
@@ -750,8 +751,9 @@ function xemTruocDto(t: TinhGop, xemDiaChiA: boolean): MergePreviewResponse {
       ...ke.congViec.bo.map((x) => muc("CONG_VIEC", nhanViec(x.cv), NHAN_BO_VAI[x.lyDo])),
       ...ke.quanHe.chiDong.map((x) => muc("QUAN_HE", `${x.qh.fromName} — ${x.qh.typeName} — ${x.qh.toName}`, NHAN_CHI_DONG[x.lyDo])),
     ],
-    donDoi: t.don.doi,
-    donGiu: t.don.giuDaGiao + t.don.giuDaHuy,
+    // ADR-0238 Đ1, ADR-0165 Đ2: số tính từ ĐƠN bỏ đơn đã xoá; số tính từ SỔ (`dongNoGiu`) giữ — dòng nợ của đơn đã xoá vẫn nằm ở hồ sơ phụ sau khi gộp (ADR-0068 báo trước điều đó).
+    donDoi: t.don.doiConSong,
+    donGiu: t.don.giuConSong,
     dongNoGiu: t.soNo,
   };
 }

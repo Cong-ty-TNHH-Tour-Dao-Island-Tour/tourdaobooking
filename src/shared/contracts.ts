@@ -866,9 +866,9 @@ export interface DonTrongThungRacDto {
 export interface ThungRacDonResponse {
   don: DonTrongThungRacDto[];
 }
-/** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (lý do 3–300 ký tự, không số điện thoại — `kiemLyDoXoa`). */
+/** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (không số điện thoại, email, mã vé). Khôi phục bắt buộc lý do 3–300 ký tự (`kiemLyDoXoa`); Xoá thì không bắt buộc (`kiemLyDoTuyChon`, chủ 2026-12-03). */
 export interface LenhThungRacInput {
-  lyDo: string;
+  lyDo?: string;
 }
 /**
  * `yeuCau` = yêu cầu xác nhận ĐANG MỞ của đơn (null = chưa gửi / đã rút). `canXacNhan` = đơn thuộc diện phải qua bước xác nhận (chỉ tính cho người lập; người khác false).
@@ -1369,11 +1369,11 @@ export interface MergePreviewResponse {
   chuyen: MergeItemDto[];
   giu: MergeItemDto[];
   bo: MergeItemDto[];
-  /** Số đơn đổi người đặt sang hồ sơ chính (nháp + đã xác nhận chưa giao). */
+  /** Số đơn đổi người đặt sang hồ sơ chính (nháp + đã xác nhận chưa giao) — không đếm đơn ở Thùng rác (ADR-0238 Đ1), dù gộp vẫn đổi bên đặt của chúng. */
   donDoi: number;
-  /** Số đơn giữ ở hồ sơ phụ (đã giao + đã huỷ). */
+  /** Số đơn giữ ở hồ sơ phụ (đã giao + đã huỷ) — không đếm đơn ở Thùng rác. */
   donGiu: number;
-  /** Số dòng công nợ còn hiệu lực giữ ở hồ sơ phụ (sổ "theo người" của hồ sơ chính không thấy). */
+  /** Số dòng công nợ còn hiệu lực giữ ở hồ sơ phụ (sổ "theo người" của hồ sơ chính không thấy) — gồm dòng của đơn đã xoá: số của sổ không bị lọc (ADR-0165 Đ2). */
   dongNoGiu: number;
 }
 export type LyDoKhopDto = "PHONE" | "NAME" | "LOGIN_PHONE";

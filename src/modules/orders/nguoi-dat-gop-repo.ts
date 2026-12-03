@@ -31,10 +31,13 @@ const DOI_NGUOI_DAT = defineSql(
 export async function donCuaNguoiDat(db: D1Database, partyId: string): Promise<DonCuaNguoiDatTom> {
   const { results } = await db.prepare(DON_CUA_NGUOI_DAT).bind(partyId).all<{ order_code: string; status: string; delivered_at: string | null; lech: number; da_xoa: number }>();
   const seDoi = results.filter((r) => r.status !== "cancelled" && r.delivered_at === null);
+  const conSong = (r: { da_xoa: number }) => r.da_xoa !== 1;
   return {
     doi: seDoi.length,
     giuDaGiao: results.filter((r) => r.delivered_at !== null).length,
     giuDaHuy: results.filter((r) => r.status === "cancelled").length,
+    doiConSong: seDoi.filter(conSong).length,
+    giuConSong: results.filter((r) => conSong(r) && (r.status === "cancelled" || r.delivered_at !== null)).length,
     // ADR-0135 Đ1: đơn NHÁP chỉ được ĐẾM (`doi`), mã đơn nháp không ra khỏi hàm — người gộp hồ sơ thường không phải người lập (bài nhap-rieng-tu.test.ts).
     // A4 (đợt sửa cuối 02/12; ADR-0238 Đ1): mã đơn ở Thùng rác không ra khỏi hàm — thay bằng «Đơn đã xoá»; việc chặn gộp giữ nguyên (đơn vẫn được đếm, vẫn đổi bên đặt khi gộp).
     lechTien: maHoacNhanDaXoa(seDoi.filter((r) => r.lech === 1 && r.status !== "draft").map((r) => ({ ma: r.order_code, daXoa: r.da_xoa === 1 }))),
@@ -51,7 +54,7 @@ const DON_NHAP_CUA_NGUOI_DAT = defineSql(
   `SELECT o.order_code, o.staff_id, sl.label AS ten, sl.active AS dang_dung, sl.party_id AS ho_so,
      EXISTS (SELECT 1 FROM ord_confirm_request r WHERE r.order_id = o.id AND r.decided_at IS NULL) AS cho FROM orders o
    LEFT JOIN v_stf_staff_label sl ON sl.id = o.staff_id
-   WHERE o.booker_party_id = ?1 AND o.status = 'draft' ORDER BY o.order_code`,
+   WHERE o.booker_party_id = ?1 AND o.status = 'draft' AND ${DIEU_KIEN_DON_CON_SONG("o")} ORDER BY o.order_code`,
 );
 /** Số nháp của một người lập; `ten` = null khi không rõ tên (không hồ sơ / không tìm thấy nhân viên). */
 export interface NguoiLapNhap { ten: string | null; ngung: boolean; so: number }

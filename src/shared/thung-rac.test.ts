@@ -1,8 +1,9 @@
 // ADR-0238 Đ1, Đ6 (kế hoạch 2026-12-01 Task 3): hằng chung của Thùng rác và luật kiểm lý do Xoá / Khôi phục — dùng CHUNG một hàm thuần với lý do huỷ vé của Kho vé.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_DA_XOA, CAU_LY_DO_CO_SO, CAU_LY_DO_DO_DAI, CHU_DON_DA_XOA, HTTP_DA_XOA, LY_DO_MAX, LY_DO_MIN, MA_DA_XOA, chuMaDon, kiemLyDoXoa, maHoacNhanDaXoa } from "./thung-rac.ts";
+import { CAU_DA_XOA, CAU_HOI_XOA, CAU_LY_DO_CO_SO, CAU_LY_DO_DO_DAI, CHU_DON_DA_XOA, CHU_KHONG_NEU_LY_DO, HTTP_DA_XOA, LY_DO_MAX, LY_DO_MIN, MA_DA_XOA, chuMaDon, kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu, maHoacNhanDaXoa, veKhoiPhucTruoc } from "./thung-rac.ts";
 import { chuaMaHoacSdt } from "./text-guards.ts";
+import { cauConNoTraSau } from "./tra-sau.ts";
 
 test("hằng chung: mã da_xoa, HTTP 410, câu đã chốt «Dữ liệu này đã bị xoá», lý do 3–300 ký tự", () => {
   assert.equal(MA_DA_XOA, "da_xoa");
@@ -43,6 +44,35 @@ test("kiemLyDoXoa (vòng sửa 1, m3): lý do chứa địa chỉ email → câu
   assert.doesNotMatch(CAU_LY_DO_CO_SO, /chữ thường/);
   // Kho vé KHÔNG đổi: hàm dùng chung vẫn không coi email là mã / số điện thoại.
   assert.equal(chuaMaHoacSdt("Khách gửi an.nguyen@gmail.com xin huỷ"), false);
+});
+
+test("Xoá không bắt buộc lý do (chủ 3/12): để trống hợp lệ; có chữ thì ngắn mấy cũng được nhưng vẫn chặn số điện thoại, email, mã vé và quá 300 ký tự; không phải chuỗi → lỗi", () => {
+  for (const v of [undefined, null, "", "   ", "ab", "Nhập trùng", "x".repeat(300)]) assert.equal(kiemLyDoTuyChon(v), null, String(v));
+  for (const v of ["Khách gọi 0905123456", "gửi an.nguyen@gmail.com", `vé TD1${"A".repeat(26)}`]) assert.equal(kiemLyDoTuyChon(v), CAU_LY_DO_CO_SO, v);
+  assert.equal(kiemLyDoTuyChon("x".repeat(301)), CAU_LY_DO_DO_DAI);
+  for (const v of [123, {}, ["Nhập trùng"], false]) assert.equal(kiemLyDoTuyChon(v), CAU_LY_DO_DO_DAI, String(v));
+});
+
+test("lyDoXoaDeLuu: có chữ ⇒ bản cắt trắng; để trống ⇒ «Không nêu lý do» (cột reason của CSDL không nhận chữ rỗng)", () => {
+  assert.equal(lyDoXoaDeLuu("  Nhập trùng  "), "Nhập trùng");
+  for (const v of [undefined, null, "", "   "]) assert.equal(lyDoXoaDeLuu(v), CHU_KHONG_NEU_LY_DO, String(v));
+  assert.equal(CHU_KHONG_NEU_LY_DO, "Không nêu lý do");
+});
+
+test("CAU_HOI_XOA: một câu hỏi chung cho mọi thao tác xoá (lời chủ 3/12)", () => {
+  assert.equal(CAU_HOI_XOA, "Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.");
+});
+
+test("veKhoiPhucTruoc: danh sách có «Đơn đã xoá» ⇒ thêm câu chỉ cách gỡ (chủ chọn 3/12); chỉ đơn còn sống hoặc rỗng ⇒ không thêm gì", () => {
+  assert.equal(veKhoiPhucTruoc(["TD-1", CHU_DON_DA_XOA]), " Đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước.");
+  for (const ds of [[], ["TD-1"]]) assert.equal(veKhoiPhucTruoc(ds), "");
+});
+
+test("cauConNoTraSau (ngừng hồ sơ đại lý): có «Đơn đã xoá» ⇒ cùng câu chỉ cách gỡ, kể cả khi nhãn nằm ngoài năm mã đầu; chỉ đơn còn sống ⇒ câu cũ", () => {
+  const cu = "Hồ sơ này còn đơn trả sau chưa trả (TD-1) nên chưa ngừng được. Thu đủ các đơn đó trước.";
+  assert.equal(cauConNoTraSau(["TD-1"]), cu);
+  assert.equal(cauConNoTraSau(["TD-1", CHU_DON_DA_XOA]), "Hồ sơ này còn đơn trả sau chưa trả (TD-1, Đơn đã xoá) nên chưa ngừng được. Thu đủ các đơn đó trước. Đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước.");
+  assert.match(cauConNoTraSau(["1", "2", "3", "4", "5", CHU_DON_DA_XOA]), /và 1 đơn khác\) nên chưa ngừng được\. Thu đủ các đơn đó trước\. Đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước\.$/);
 });
 
 test("chuMaDon (Task 7): đơn ở Thùng rác ⇒ «mã · Đơn đã xoá» khi có mã, chỉ «Đơn đã xoá» khi mã rỗng / null; đơn còn sống ⇒ mã, thiếu mã ⇒ «—» — không bao giờ chuỗi rỗng", () => {
