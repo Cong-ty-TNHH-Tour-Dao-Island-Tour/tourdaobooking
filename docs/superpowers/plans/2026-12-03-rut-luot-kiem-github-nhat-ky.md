@@ -31,10 +31,10 @@ Mô hình thời gian thử lại trên 24 phần npm test của bốn lượt �
 | phần 5 | 243 | 495 | 241 | 265 |
 | phần 6 | 174 | 510 | 236 | (bỏ) |
 | phần 7 | 185 | (đã bỏ 30/11) | — | — |
-| đo khung mảnh 1 | 232 | 326 | 393 | 339 |
+| đo khung mảnh 1 | 178 | 326 | 393 | 339 |
 | mảnh 2 | 239 | 405 | 386 | 346 |
-| mảnh 3 | 178 | 428 | 372 | 329 |
-| mảnh 4 | 210 | 386 | 405 | 321 |
+| mảnh 3 | 210 | 428 | 372 | 329 |
+| mảnh 4 | 232 | 386 | 405 | 321 |
 | mảnh 5 | — | 382 | 369 | 336 |
 | mảnh 6 | — | — | — | 327 |
 | e2e (chín máy, dài nhất) | 289 | 267 | 267 (không đổi) | 267 (không đổi) |
@@ -75,6 +75,11 @@ Dưới 5 phút thì chia lại không đủ: chia đều tuyệt đối cho 20 
 ## Câu trả lời mẫu khi `day-len` hỏi lý do đổi tệp điều khiển việc kiểm
 
 > Chia lại lượt kiểm GitHub theo số đo 03/12: giây thật từng tệp và từng màn, mỗi phần npm test chạy ba luồng cân theo giây. Không bỏ bài nào: 1.121 tệp, 97 kịch bản, 68 màn giữ nguyên, số bài tăng 14.
+
+## Kiểm
+
+- `npm run typecheck` 0 lỗi. `npm test` trên `7e2278020` (Mac, 12:07–12:14): 10.995 bài, 0 đỏ, 4 để làm. Lần chạy trước đó (cùng mã, chưa có nhật ký này) đỏ một bài `(r7)` của `src/modules/parties/xac-minh-route.test.ts` vì dò «079» trong dòng có mã phiếu ngẫu nhiên; tệp đó không đổi, chạy riêng ba lần xanh.
+- Người kiểm độc lập (chỉ đọc) trên `7e2278020`: ĐẠT; tự dựng lại phép so 204.800 ô, 0 ô khác; không thấy khẳng định nào yếu đi. Không chạy e2e, không chạy lượt GitHub.
 
 ## Việc khác thấy trong lúc đo (ngoài phạm vi)
 
