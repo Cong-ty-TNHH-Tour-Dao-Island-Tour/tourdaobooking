@@ -16,7 +16,7 @@
   - **ADR-0238 «Tên gọi»:** thay tên trang «Thùng rác». Năm tên còn lại giữ nguyên.
   - **ADR-0018 điều 2:** ngoại lệ có tên. Bộ quyền mặc định của vai vẫn cố định trong mã; riêng «Quyền xoá» đọc từ bảng cấu hình. ADR-0018 từng bỏ phương án «Toàn quyền sửa bảng vai → quyền ngay trong app» vì một lần chỉnh đổi quyền hàng chục tài khoản không qua kiểm tra. Lý do mở hẹp: đúng một quyền, ba vai trò, xem trước số người trước khi lưu.
   - **ADR-0018 điều 3:** vẫn một hàm sinh quyền duy nhất; hàm đó đọc thêm bảng chính sách.
-  - **ADR-0176, ADR-0169 Đ3** (Quản trị gán vai và quyền): quyền gán không đổi, nhưng **hệ quả rộng hơn**. «Quyền xoá» từng là ngoại lệ thứ hai của ADR-0176; nay chỉ còn là ngoại lệ ở công tắc và dòng cộng, bớt riêng.
+  - **ADR-0176, ADR-0169 Đ3** (Quản trị gán vai và quyền): quyền gán không đổi, nhưng **hệ quả rộng hơn**. ADR-0238 Đ2 đặt «Quyền xoá» làm ngoại lệ thứ hai của nhánh Quản trị theo ADR-0176; nay chỉ còn là ngoại lệ ở công tắc và dòng cộng, bớt riêng.
 
 ## Quyết định
 

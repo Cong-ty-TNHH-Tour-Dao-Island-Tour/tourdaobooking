@@ -1,6 +1,6 @@
 # Đặc tả — «Quyền xoá» theo vai trò và trang «Dữ liệu đã xoá»
 
-Đi cùng đề xuất ADR-0240 (`2026-12-03-DE-XUAT-ADR-0240-quyen-xoa-theo-vai-tro.md`), thay bản đặc tả một trang sáng 3/12 (lần lưu `78b742691`). Nền đọc: main `d3d807c9a` (bản 3.64). **Chờ chủ duyệt, chưa có mã.** Tên «Dữ liệu đã xoá» dùng ở đây là tên khuyến nghị; chủ chọn tên khác thì thay một lượt.
+Đi cùng đề xuất ADR-0240 (`2026-12-03-DE-XUAT-ADR-0240-quyen-xoa-theo-vai-tro.md`), thay bản đặc tả một trang sáng 3/12 (lần lưu `78b742691`). Nền đọc: main `d3d807c9a`, đã đưa `e6b4bfd7e` vào nhánh (đều là bản 3.64). **Chờ chủ duyệt, chưa có mã.** Tên «Dữ liệu đã xoá» dùng ở đây là tên khuyến nghị; chủ chọn tên khác thì thay một lượt.
 
 ## 1. Việc gì, cho ai, vì sao
 Toàn quyền bật «Quyền xoá» một lần cho cả vai trò, thay cho mở từng tài khoản. Trang chứa bản ghi đã xoá mang tên chuẩn hơn và nằm đúng nhóm «Tài khoản & an toàn».
@@ -11,7 +11,7 @@ Toàn quyền bật «Quyền xoá» một lần cho cả vai trò, thay cho m�
 - Ba dòng: Quản trị, Kế toán, Quản lý bán hàng. Mỗi dòng: công tắc, số người đang có quyền nhờ vai trò, người đổi và lúc đổi gần nhất.
 - Gạt công tắc mở hộp xác nhận, nêu: số người sẽ có thêm, số người sẽ mất, số người bị đăng xuất vì đang dùng mã email, số tài khoản kiểu cũ không áp được. Chỉ lưu khi bấm xác nhận.
 - Dưới ba dòng: «Người giữ Quyền xoá» (chuyển từ trang Thùng rác), mỗi người ghi nguồn: «theo vai trò» hoặc «cấp riêng»; nút «Sửa» như hôm nay.
-- Màn Sửa tài khoản giữ chỗ «Chỉnh riêng cho người này»; người có quyền nhờ vai trò thì có câu chỉ sang «Bớt đi» nếu muốn bỏ; dòng xem trước quyền tính cả công tắc.
+- Màn Sửa tài khoản giữ chỗ «Chỉnh riêng cho người này»; người có quyền nhờ vai trò thì có câu chỉ sang «Bớt đi» nếu muốn bỏ (chỉ Toàn quyền thấy; người khác thấy câu nhờ Toàn quyền); dòng xem trước quyền tính cả công tắc.
 
 **2.2. Trang «Dữ liệu đã xoá»** (đường dẫn `/thung-rac` giữ nguyên): chỉ còn danh sách bản ghi và «Khôi phục», kèm một lối sang khối ở 2.1.
 
@@ -45,7 +45,8 @@ Migration chỉ tạo bảng và trigger, không gieo dòng «bật», không đ
 - **L6. Đua nhau, hai chiều.** Điều kiện `WHERE` ở câu ghi quyền là **không đủ**: câu bị bỏ qua thì lô vẫn thành công và vai đã ghi. Phải có **câu chốt làm cả lô thất bại** đứng đầu lô, theo khuôn câu gác của lô Xoá đơn:
   - lô đổi vai và lô tạo tài khoản: chốt «chính sách vẫn là bản vừa đọc»;
   - lô đổi công tắc: chốt «chính sách, vai đang mở, quyền đang mở và dòng cộng bớt vẫn như lúc đọc».
-  Chốt hỏng ⇒ 409 `chinh_sach_da_doi`, tải lại, không dòng nào đổi. Nhánh gỡ Quản trị chạy hai lô: chốt ở **cả hai lô**, mã lỗi tách khỏi `LAST_ADMIN`; lô hai hỏng thì lô một đã ghi, nên người thi công phải nêu cách xử lý trong kế hoạch (ưu tiên đưa về một lô) trước khi viết mã.
+  Chốt hỏng ⇒ 409 `chinh_sach_da_doi`, tải lại, không dòng nào đổi. Cách viết: khuôn `DAU_CHAN_XOA` ở `src/shared/thung-rac.ts`, mỗi lý do một dấu riêng. So chính sách bằng `IS NOT` vì «không có dòng» cho ra NULL; chốt của lô đổi công tắc so một dấu vân gộp, đọc vai qua view `v_pty_*`.
+  **Nhánh gỡ Quản trị** hôm nay chạy hai lô: đưa về **một lô**, đầu lô là câu chốt «còn quản trị viên khác» (dấu riêng, dịch thành `LAST_ADMIN`) rồi câu chốt chính sách. Bài đua hai Toàn quyền đổi cách đo từ `changes` sang bắt dấu. Nếu thi công thấy không đưa về một lô được thì dừng, báo lại; **không** đặt chốt chính sách ở lô hai, vì lô hai hỏng sẽ để lại quyền đã đổi mà vai chưa đổi.
   Bất biến mới `R-STF-XOA-2` (mức fail, chỉ đọc) là lưới sau cùng: quyền `DATA_TRASH` đang mở của tài khoản có vai, kể cả ngưng, phải đúng bằng kết quả L1. Danh sách vai chép vào SQL có bài đối chiếu `ROLE_CODES`, như `R-STF-XOA-1`.
 - **L7. Áp ngay.** Mỗi yêu cầu đọc lại quyền từ CSDL, nên người mất quyền bị từ chối ở lần bấm kế tiếp, không cần đăng nhập lại.
 
@@ -77,7 +78,7 @@ Không mở cho vai trò khác hay quyền khác. Không đổi điều kiện x
 3. Đủ bộ kiểm và e2e một lần cuối; người kiểm độc lập; người đánh giá giao diện; ảnh 390 và 1280 cho chủ duyệt; một lệnh nhập, một lệnh triển khai (có một migration).
 
 **Thứ tự với Phần 2 của ADR-0238** (kế hoạch ở `claude/youthful-hertz-bc23c1`, lần lưu `2262e3209`, mục «Thứ tự với đề xuất ADR-0240»): làm việc này **trước**, không làm song song vì chung vùng mã.
-- Phần 2 sẽ chặn chèn `stf_permission` cho tài khoản đã xoá. Lúc này chưa có tài khoản nào xoá được nên L2 chưa vướng. Bên vào bản chính **sau** (dự kiến Phần 2) sửa L2, L3, L6 và `R-STF-XOA-2` để bỏ qua tài khoản đã xoá, và cho «Khôi phục» tài khoản tính lại `DATA_TRASH` theo L1 trong cùng lô. Để sửa một chỗ, L2, L3 và câu chốt dùng **chung một câu chọn tài khoản**.
+- Phần 2 sẽ chặn chèn `stf_permission` cho tài khoản đã xoá. Lúc này chưa có tài khoản nào xoá được nên L2 chưa vướng. Bên vào bản chính **sau** (dự kiến Phần 2; nếu Phần 2 vào trước thì chính việc này) sửa L2, L3, L6 và `R-STF-XOA-2` để bỏ qua tài khoản đã xoá, và cho «Khôi phục» tài khoản tính lại `DATA_TRASH` theo L1 trong cùng lô. Để sửa một chỗ, L2, L3 và câu chốt dùng **chung một câu chọn tài khoản**.
 - Mã bất biến: việc này giữ `R-STF-XOA-2`; Phần 2 dùng `R-STF-DAXOA-1..3`. Số migration đặt lúc thi công.
 - Đề xuất ADR-0239 gọi là «chỗ chờ» nên không vướng tên.
 
