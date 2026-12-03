@@ -74,7 +74,7 @@ Dưới 5 phút thì chia lại không đủ: chia đều tuyệt đối cho 20 
 
 ## Câu trả lời mẫu khi `day-len` hỏi lý do đổi tệp điều khiển việc kiểm
 
-> Chia lại lượt kiểm GitHub theo số đo 03/12: giây thật từng tệp và từng màn, mỗi phần npm test chạy ba luồng cân theo giây. Không bỏ bài nào: 1.121 tệp, 97 kịch bản, 68 màn giữ nguyên, số bài tăng 14.
+> Bài «mọi tổ hợp quyền» chia theo tập quyền thay cho theo đường gọi (8 tệp như cũ, 204.800 ô khớp bản cũ); mỗi phần npm test chạy ba luồng cân theo giây; giây khai cập nhật theo bốn lượt 03/12. Không bỏ bài nào: 1.121 tệp, 97 kịch bản, 68 màn giữ nguyên, số bài tăng 14.
 
 ## Kiểm
 
