@@ -128,8 +128,8 @@ function chiaTheoCo(list, n, co) {
     nhe.tong += co(t);
     nhe.tep.push(t);
   }
-  // Giữ thứ tự NẶNG TRƯỚC trong mỗi phần (không xếp lại theo chữ): `node --test` chạy tệp theo thứ tự được đưa, vài tệp một lúc — tệp 194 giây đứng giữa danh
-  // sách chữ thì bắt đầu muộn và kéo dài cả phần (lượt 45559378918: phần 1 tổng 541 giây tệp mà chạy 4,8 phút). Tất định: cùng giây thì theo chữ.
+  // Thứ tự NẶNG TRƯỚC trong mỗi phần, tất định (cùng giây thì theo chữ). `node --test` tự xếp tệp theo chữ khi chạy nên thứ tự này không điều khiển được lúc chạy:
+  // việc tệp nặng không bắt đầu muộn do chayPhanTest lo (chia luồng).
   return phan.map((p) => p.tep);
 }
 
@@ -374,20 +374,31 @@ const docDem = (tep) => {
     return null;
   }
 };
+/** Gộp bản đếm của mọi luồng; danh sách rỗng hay thiếu dù một bản ⇒ null (không đếm được — đỏ). */
+export function gopDemNhieu(ds) {
+  if (!ds.length || ds.some((d) => !d)) return null;
+  return ds.reduce((a, b) => gopDem(a, b));
+}
+
 /**
- * Một phần npm test: tệp ĐẦU danh sách (nặng nhất — chiaTheoCo xếp nặng trước) chạy trong tiến trình `node --test` RIÊNG, CÙNG LÚC với các tệp còn lại.
- * Lý do (lượt 45566632142): `node --test` tự xếp tệp theo CHỮ trước khi chạy, nên tệp 190 giây `src/muc-hien-mo-duoc-1.test.ts` luôn bắt đầu sau cùng và kéo
- * phần 1 thành 5,2 phút dù các tệp khác xong sau ~2 phút. Hai tiến trình chung số luồng như một (tệp còn lại: số lõi − 2, tối thiểu 1). Đạt khi CẢ HAI thoát
- * 0 và cả hai đếm được; số bài, bài đỏ, giây gộp lại (gopDem).
+ * Chia tệp của MỘT phần thành tối đa `soLuong` luồng cân theo giây (chiaTheoCo: nặng trước, vào luồng nhẹ nhất). Không trả luồng rỗng: `node --test` không có tệp
+ * nào thì tự chạy cả kho.
+ */
+export const chiaLuong = (files, soLuong, nang) => (files.length ? chiaTheoCo(files, Math.min(soLuong, files.length), nang) : []);
+
+/**
+ * Một phần npm test: chia thành (số lõi − 1) luồng, mỗi luồng một tiến trình `node --test --test-concurrency=1`, các luồng chạy CÙNG LÚC.
+ * Lý do: `node --test` tự xếp tệp theo CHỮ, nên trong một tiến trình chung tệp nặng tên đứng sau luôn bắt đầu muộn và kéo dài cả phần. 25/11 (lượt 45566632142)
+ * chữa bằng cách tách riêng MỘT tệp nặng nhất; 03/12 (lượt 47024219284) có phần chứa hai tệp nặng ⇒ 495–510 giây, còn khi tệp nặng nhất ngắn thì luồng riêng của nó
+ * xong sớm rồi bỏ không. Chạy lần lượt trong từng luồng thì thứ tự chữ không còn nghĩa; tổng số tệp chạy cùng lúc vẫn như cũ (1 + số lõi − 2). Đạt khi MỌI luồng
+ * thoát 0 và đều đếm được; số bài, bài đỏ, giây gộp lại (gopDemNhieu).
  */
 async function chayPhanTest(files, tepDem) {
-  if (files.length < 2) return chayNodeTest(files, tepDem);
-  const [r1, r2] = await Promise.all([
-    chayNodeTestNen(files.slice(0, 1), `${tepDem}.dau`, []),
-    chayNodeTestNen(files.slice(1), `${tepDem}.con`, [`--test-concurrency=${Math.max(1, availableParallelism() - 2)}`]),
-  ]);
-  const dem = gopDem(docDem(`${tepDem}.dau`), docDem(`${tepDem}.con`));
-  return { ok: r1.status === 0 && r2.status === 0 && dem !== null, dem };
+  const nang = trongSoTest(danhSachTest(), coTep(ROOT), docThoiGianTest());
+  const luong = chiaLuong(files, Math.max(2, availableParallelism() - 1), nang);
+  const kq = await Promise.all(luong.map((ds, i) => chayNodeTestNen(ds, `${tepDem}.${i + 1}`, ["--test-concurrency=1"])));
+  const dem = gopDemNhieu(luong.map((_, i) => docDem(`${tepDem}.${i + 1}`)));
+  return { ok: kq.every((r) => r.status === 0) && dem !== null, dem };
 }
 
 async function dongLenh(argv) {

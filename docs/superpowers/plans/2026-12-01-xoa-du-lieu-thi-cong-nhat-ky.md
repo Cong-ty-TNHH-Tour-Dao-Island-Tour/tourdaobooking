@@ -50,6 +50,7 @@
   - «Khôi phục» vẫn bắt buộc lý do.
   - Kiểm `52bea9088`: người kiểm độc lập **ĐẠT**, không lỗi chặn (tự phá hai chỗ thấy đỏ rồi hoàn nguyên); kịch bản Chrome Thùng rác 8/8, e2e `thung-rac` đạt (một lần xoá để trống lý do trên D1 thật). Hai điểm nhỏ để lại: `lyDo` không phải chữ nhận câu lỗi về độ dài (chỉ khi gọi API tay); câu ngừng đại lý có hơn năm đơn thì nhãn «Đơn đã xoá» có thể nằm trong «và N đơn khác». Đủ `npm test`: chờ gộp 3.63.
   - Việc nối sau khi 3.63 vào main: gộp main, rút hai dòng của `TRA_DON_CON_LO` (`tests/audit/thung-rac-route-ghi-ds.mjs`), chạy đủ bộ.
+- 3/12 10:11, bản **3.64 lên production** (cùng 3.63; `d3d807c9a`, không migration). Đã đóng: hộp «Xoá» gọn, lý do không bắt buộc, m3, hai dòng `TRA_DON_CON_LO`. Còn mở: N5 (trigger ẩn ảnh); bấm thử trên bản thật; Phần 2, 3 (kế hoạch ở nhánh `claude/youthful-hertz-bc23c1`).
 
 ## Ruling của người điều phối (đảo ngược được)
 
