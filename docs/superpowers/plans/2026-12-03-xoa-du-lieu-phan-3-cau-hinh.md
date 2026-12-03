@@ -34,7 +34,8 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 
 **Người lập kế hoạch quyết:**
 
-- **Dấu đã xoá ở module chủ bảng:** `ctl_service_trash` (catalog), `pty_role_type_trash` (**parties** — bảng `pty_role_type` thuộc `parties`), `prc_rate_tier_trash`, `prc_commission_rule_trash` (pricing). Trang ghép ADR-0238 mục 1 ghi «loại đối tác / cấp / mức (`pricing`)»; cùng câu đó nêu nguyên tắc «từng module chủ giữ cho bản ghi gốc của mình», và `parties` không có cạnh tới `pricing`. Làm theo nguyên tắc; dòng bổ sung ADR trình chủ cùng P3-1.
+- **Dấu đã xoá ở module chủ bảng:** `ctl_service_trash` (catalog), `pty_role_type_trash` (**parties** — bảng `pty_role_type` thuộc `parties`), `prc_rate_tier_trash`, `prc_commission_rule_trash` (pricing). Trang ghép ADR-0238 mục 1 ghi «loại đối tác / cấp / mức (`pricing`)»; cùng câu đó nêu nguyên tắc «từng module chủ giữ cho bản ghi gốc của mình», và `parties` không có cạnh tới `pricing`. Làm theo nguyên tắc; dòng bổ sung ADR trình chủ cùng P3-1; **Task 1 chỉ bắt đầu sau khi chủ trả lời**.
+- **Hồ sơ đang ở Thùng rác vẫn tính là «đang mang» loại / cấp.** `soHoSoTheoVai`, `soDoiTac` đếm cả hồ sơ đó, và Phần 2 khoá sửa vai của nó, nên loại / cấp ấy chưa xoá được. Giữ chặn (hướng an toàn: khôi phục hồ sơ thì loại phải còn), nhưng câu 409 nói «trong đó N hồ sơ ở Thùng rác — nhờ Toàn quyền khôi phục hồ sơ, gỡ vai rồi xoá lại». Đảo ngược được; báo chủ ở báo cáo cuối.
 - **Đã tắt là điều kiện bắt buộc, và bị khoá khi ở Thùng rác.** Dịch vụ: `catalog_override.hidden = 1` (dịch vụ chỉ rời Sheet mà `hidden = 0` thì phải ngừng bán trước, nếu không khôi phục xong là bán ngay). Loại: `pty_role_type.active = 0` **và** `prc_beneficiary_role.active = 0`. Cấp: `prc_rate_tier.active = 0`. Mức: đã hết hạn hoặc đã huỷ.
 - **Năm loại đối tác có sẵn** không tắt được nên không xoá được; nút không hiện.
 - **«Không còn gì đang áp theo»** (409 liệt kê từng thứ):
@@ -44,6 +45,7 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
   - mức: còn đơn đã xác nhận **chưa có bản chụp** trong khoảng ngày của mức (chụp bù sẽ cần tới).
 - **Đường tính tiền không lọc:** `rulesOn`, `coVeTheoMa`, `nguonVeTheoMa`, `giaGocPhiDon`, `giaMuaVuChoDon`, `v_ctl_service_group`, `v_ctl_service_transfer`. Mức đã xoá vốn đã hết hạn nên không áp cho ngày mới.
 - **«Xoá» mức khác «huỷ»:** huỷ (`voided_at`) là thay dòng nhập sai trong lệnh «Sửa», giữ nguyên nghĩa; xoá là rời màn hình, khôi phục được, không đổi phép tính.
+- **Dịch vụ rời Sheet mà chưa ngừng bán:** màn hẹp của Quản lý bán hàng không liệt kê nên họ không tự ngừng được; chỉ Quản trị xoá được loại này. Không mở rộng màn đó ở đợt này; ghi báo cáo cuối.
 - **Dịch vụ nhận diện bằng mã tour.** Đổi mã trên Sheet = dịch vụ mới; máy không chặn được. Hộp xác nhận nói một câu; báo chủ.
 - **Tài khoản lai có quyền Đối tác** bị từ chối như mọi route cấu hình hôm nay (`holdsPartner`): hai hàm `quyenXoaDichVu`, `quyenXoaCauHinhHoaHong` xét thêm.
 - **Trùng tên** với bản ghi đã xoá giữ 409 và câu có sẵn (tên vẫn giữ chỗ — cùng lẽ với số điện thoại ở Phần 2).
@@ -55,7 +57,7 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 **Tệp:** tạo migration (số kế tiếp sau Phần 2), `src/migrations-thung-rac-cau-hinh.test.ts`; sửa `docs/data-dictionary.json`, `npm run dict`.
 
 - Bốn bảng Thùng rác (cột như `ord_order_trash`, khoá trỏ `catalog_item(code)`, `pty_role_type(code)`, `prc_rate_tier(code)`, `prc_commission_rule(id)`), chỉ mục một phần, hai trigger mỗi bảng, bốn view `v_*_trash`.
-- **Trigger khoá trạng thái tắt** (`da_xoa:`): `catalog_override` không được về `hidden = 0` và không được DELETE khi dịch vụ ở Thùng rác; `pty_role_type`, `prc_beneficiary_role`, `prc_rate_tier` không được bật lại hay đổi tên; `prc_commission_rule` không UPDATE.
+- **Trigger khoá trạng thái tắt** (`da_xoa:`): `catalog_override` không UPDATE, không DELETE khi dịch vụ ở Thùng rác (ADR-0164 Đ4 «mọi lệnh sửa»; đồng bộ Sheet không chạm bảng này); `pty_role_type`, `prc_beneficiary_role`, `prc_rate_tier` không được bật lại hay đổi tên; `prc_commission_rule` không UPDATE.
 - **Trigger chặn chèn** cho bảng trỏ tới mà trigger «đang bật» có sẵn chưa phủ: `pty_party_role` (chèn và mở lại), các bảng con `ctl_*` **trừ** `ctl_service_transfer_price`, `prc_*` có khoá dịch vụ, `vdt_batch`, `ord_checkin_service_rule`, `ord_service_confirm_flag`. Danh sách từng bảng ở bản kiểm kê mục 2.
 - **Miễn có tên, có lý do:** mọi câu của đồng bộ Sheet (`catalog_item` upsert, `in_sheet = 0`, `ctl_service_transfer_price`) — Đ7 coi đồng bộ là việc vẫn chạy; `order_service`, `order_item` (nháp giữ bản chụp dịch vụ cũ, đúng hành vi của dịch vụ đã ngừng bán); `bil_*` (không có cạnh); bản chụp `ord_service_terms`.
 
@@ -69,7 +71,7 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 
 - [ ] **Bước 1: Bài đỏ** (harness): tiêu chí 1, 5, 7, 9, 12; Trọng tâm 1, 2, 3; từng thứ «đang áp» ⇒ 409 nêu đúng tên việc; khôi phục ⇒ `hidden` vẫn 1.
 - [ ] **Bước 2:** đồng bộ (`src/modules/catalog/service.ts`) **tiếp tục** đọc `loadAll` đủ dòng; tin «dòng Sheet sai» và `problems` bỏ dịch vụ đã xoá.
-- [ ] **Bước 3:** chuyển nhóm A và nhóm «còn chọn được không» của B (bản kiểm kê mục 1) sang `danhMucConSong`; nhóm «tên cho lịch sử» sang `tenDichVuLichSu` (giữ tên). Sửa các câu đứng ngoài: `dichVuChoDacDiem`, `v_ctl_service_attribute`, `service_count`, `dichVuDuaDonChuaCoGiaGoc`, `GET /api/catalog/:code/anh`, `so-ho-tro`, `ngung-ban-ngay`, `gia-mua-vu`.
+- [ ] **Bước 3:** chuyển nhóm A và nhóm «còn chọn được không» của B (bản kiểm kê mục 1) sang `danhMucConSong`; nhóm «tên cho lịch sử» sang `tenDichVuLichSu` (giữ tên). Sửa các câu đứng ngoài: `dichVuChoDacDiem`, `v_ctl_service_attribute`, `service_count`, `danhMucChoTraSauDichVu` (danh sách và chọn mới thì lọc; điều kiện Trả sau của đơn **đã xác nhận** không đổi — Trọng tâm 3), `dichVuDuaDonChuaCoGiaGoc`, `GET /api/catalog/:code/anh`, `so-ho-tro`, `ngung-ban-ngay`, `gia-mua-vu`.
 - [ ] **Bước 4:** nhóm I (route chỉ trả mã, web ghép tên): máy chủ bỏ dòng của dịch vụ đã xoá.
 - [ ] **Bước 5:** chạy bài của `catalog`, `ve-dien-tu`, `orders`, `pricing`, `billing` liên quan ⇒ PASS. **Lưu.**
 
@@ -96,5 +98,5 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 
 ## Còn chờ chủ
 
-- **P3-1** và dòng bổ sung ADR-0238 về nơi giữ dấu của loại đối tác.
+- **P3-1** (chặn Task 1) và dòng bổ sung ADR-0238 về nơi giữ dấu của loại đối tác.
 - Chữ hộp xác nhận: trình cùng ảnh thật ở Task 5.
