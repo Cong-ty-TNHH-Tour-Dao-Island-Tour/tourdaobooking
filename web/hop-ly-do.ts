@@ -1,8 +1,8 @@
 // Hộp xác nhận một chiều CÓ ô lý do (ADR-0238 Đ1, Đ6 — «Xoá», «Khôi phục»; kế hoạch 2026-12-01 Task 7). Dựng trên `moBangTruot` (web/bang-truot.ts): điện thoại trượt từ đáy,
-// máy tính hộp giữa màn; Esc / chạm nền đóng (trừ khi đang gửi), trả tiêu điểm về nút mở. Lý do kiểm bằng CHÍNH hàm thuần của máy chủ (`kiemLyDoXoa`, src/shared/thung-rac.ts —
+// máy tính hộp giữa màn; Esc / chạm nền đóng (trừ khi đang gửi), trả tiêu điểm về nút mở. Lý do kiểm bằng CHÍNH hàm thuần của máy chủ (`kiemLyDoXoa`, hoặc `kiemLyDoTuyChon` khi không bắt buộc, src/shared/thung-rac.ts —
 // 3–300 ký tự, không số điện thoại, email, mã vé); máy chủ kiểm lại. `gui` chạy ngay trong hộp: trả câu lỗi ⇒ hộp giữ nguyên, hiện câu đó (sửa lý do hoặc «Thôi»); trả null ⇒ hộp đóng.
 // KHÁC `hopHuyCoLyDo` của Kho vé (web/ve-kho-huy.ts — chữ ký, ô gõ xác nhận và ngưỡng lý do khác): không dùng chung, đổi hộp đó là đổi hành vi Kho vé. Không innerHTML.
-import { LY_DO_MAX, kiemLyDoXoa } from "../src/shared/thung-rac";
+import { LY_DO_MAX, kiemLyDoTuyChon, kiemLyDoXoa } from "../src/shared/thung-rac";
 import { moBangTruot } from "./bang-truot";
 import { h } from "./dom";
 import { icon } from "./icons";
@@ -17,14 +17,17 @@ export function hopCoLyDo(o: {
   hauQua: string[];
   nhanNguyHiem: string;
   nhanLyDo: string;
+  /** false ⇒ để trống lý do vẫn chốt được («Xoá» — chủ 3/12). Mặc định bắt buộc. */
+  batBuocLyDo?: boolean;
   /** false ⇒ nút chốt là nút chính (vd «Khôi phục» — không phải việc nguy hiểm). Mặc định nút nguy hiểm. */
   nguyHiem?: boolean;
   opener?: HTMLElement | null;
   gui: (lyDo: string) => Promise<string | null>;
 }): void {
+  const batBuoc = o.batBuocLyDo !== false;
   const giu = h("button", { type: "button", class: "nut", "data-co": "lon" }, "Thôi");
   const chot = h("button", { type: "button", class: "nut", "data-co": "lon", ...(o.nguyHiem === false ? { "data-cap": "chinh" } : { "data-tong": "nguy-hiem" }) }, o.nhanNguyHiem);
-  const oLyDo = h("input", { type: "text", class: "o", id: idO(o.nhanLyDo), maxLength: LY_DO_MAX, autocomplete: "off", required: true });
+  const oLyDo = h("input", { type: "text", class: "o", id: idO(o.nhanLyDo), maxLength: LY_DO_MAX, autocomplete: "off", required: batBuoc });
   const loi = h("p", { class: "alert", role: "alert", hidden: true });
   const bang = moBangTruot({
     title: o.tieuDe,
@@ -51,7 +54,7 @@ export function hopCoLyDo(o: {
     loi.hidden = true;
   });
   chot.addEventListener("click", async () => {
-    const sai = kiemLyDoXoa(oLyDo.value);
+    const sai = batBuoc ? kiemLyDoXoa(oLyDo.value) : kiemLyDoTuyChon(oLyDo.value);
     if (sai) {
       bao(sai);
       oLyDo.focus();
@@ -68,5 +71,5 @@ export function hopCoLyDo(o: {
     if (cau === null) bang.close(false); // nơi gọi dựng lại trang / chuyển trang: không trả tiêu điểm về nút cũ
     else bao(cau);
   });
-  oLyDo.focus();
+  (batBuoc ? oLyDo : giu).focus(); // lý do không bắt buộc: không bật bàn phím điện thoại, tiêu điểm ở nút an toàn
 }

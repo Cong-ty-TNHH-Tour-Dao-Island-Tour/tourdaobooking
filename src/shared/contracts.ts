@@ -866,9 +866,9 @@ export interface DonTrongThungRacDto {
 export interface ThungRacDonResponse {
   don: DonTrongThungRacDto[];
 }
-/** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (lý do 3–300 ký tự, không số điện thoại — `kiemLyDoXoa`). */
+/** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (không số điện thoại, email, mã vé). Khôi phục bắt buộc lý do 3–300 ký tự (`kiemLyDoXoa`); Xoá thì không bắt buộc (`kiemLyDoTuyChon`, chủ 2026-12-03). */
 export interface LenhThungRacInput {
-  lyDo: string;
+  lyDo?: string;
 }
 /**
  * `yeuCau` = yêu cầu xác nhận ĐANG MỞ của đơn (null = chưa gửi / đã rút). `canXacNhan` = đơn thuộc diện phải qua bước xác nhận (chỉ tính cho người lập; người khác false).

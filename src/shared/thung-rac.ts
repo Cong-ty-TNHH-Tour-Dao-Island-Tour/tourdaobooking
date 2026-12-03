@@ -31,6 +31,15 @@ export function maHoacNhanDaXoa(ds: readonly { ma: string; daXoa: boolean }[]): 
   return ra;
 }
 
+/**
+ * Câu chỉ cách gỡ, nối SAU câu chặn của gộp hồ sơ khi danh sách đơn có «Đơn đã xoá»: đơn ở Thùng rác không sửa, không thu tiền được cho tới khi khôi phục (chủ chọn 2026-12-03,
+ * «theo khuyến nghị cả ba câu»). Danh sách chỉ có đơn còn sống ⇒ chuỗi rỗng.
+ */
+export const veKhoiPhucTruoc = (maDon: readonly string[]): string => (maDon.includes(CHU_DON_DA_XOA) ? ` ${CHU_DON_DA_XOA} thì nhờ Toàn quyền «Khôi phục» trước.` : "");
+
+/** Câu hỏi DUY NHẤT của hộp «Xoá», dùng chung cho mọi loại bản ghi (lời chủ 2026-12-03; ADR-0238 mục «Bổ sung sau duyệt»). */
+export const CAU_HOI_XOA = "Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.";
+
 /** Độ dài lý do Xoá / Khôi phục, tính sau khi cắt khoảng trắng hai đầu. */
 export const LY_DO_MIN = 3;
 export const LY_DO_MAX = 300;
@@ -40,16 +49,27 @@ export const CAU_LY_DO_CO_SO = "Lý do không được chứa số điện tho�
 const CO_EMAIL = new RegExp(EMAIL_TRONG_CHU.source); // không cờ `g`: không giữ `lastIndex` giữa hai lần gọi
 
 /**
- * Kiểm lý do Xoá / Khôi phục: câu lỗi tiếng Việt, hoặc `null` khi hợp lệ. Dùng CHUNG một hàm thuần với lý do huỷ vé của Kho vé (`chuaMaHoacSdt`, src/shared/text-guards.ts —
+ * Kiểm lý do BẮT BUỘC («Khôi phục»; «Xoá» dùng `kiemLyDoTuyChon`): câu lỗi tiếng Việt, hoặc `null` khi hợp lệ. Dùng CHUNG một hàm thuần với lý do huỷ vé của Kho vé (`chuaMaHoacSdt`, src/shared/text-guards.ts —
  * kế hoạch 2026-12-01 Task 3, quyết định Q13). Máy chủ lưu bản đã cắt trắng.
  */
 export function kiemLyDoXoa(lyDo: unknown): string | null {
   const chu = typeof lyDo === "string" ? lyDo.trim() : "";
   if (chu.length < LY_DO_MIN || chu.length > LY_DO_MAX) return CAU_LY_DO_DO_DAI;
   // Vòng sửa 1 (m3): thêm chặn email ở ĐÂY, không ở `chuaMaHoacSdt` — Kho vé giữ nguyên hành vi.
-  if (chuaMaHoacSdt(chu) || CO_EMAIL.test(chu)) return CAU_LY_DO_CO_SO;
-  return null;
+  return coSoTrongLyDo(chu) ? CAU_LY_DO_CO_SO : null;
 }
+const coSoTrongLyDo = (chu: string): boolean => chuaMaHoacSdt(chu) || CO_EMAIL.test(chu);
+
+/** Chữ ghi vào Thùng rác và nhật ký khi người xoá để trống lý do (cột `reason` của CSDL không nhận chữ rỗng — 0196). */
+export const CHU_KHONG_NEU_LY_DO = "Không nêu lý do";
+/** Kiểm lý do KHÔNG bắt buộc của «Xoá» (chủ 2026-12-03): để trống thì qua; có chữ thì không chặn ngắn, vẫn chặn quá dài và số điện thoại, email, mã vé (nhật ký chỉ thêm). */
+export function kiemLyDoTuyChon(lyDo: unknown): string | null {
+  if (lyDo === undefined || lyDo === null) return null;
+  if (typeof lyDo !== "string" || lyDo.trim().length > LY_DO_MAX) return CAU_LY_DO_DO_DAI;
+  return coSoTrongLyDo(lyDo.trim()) ? CAU_LY_DO_CO_SO : null;
+}
+/** Lý do «Xoá» để lưu (đã qua `kiemLyDoTuyChon`). */
+export const lyDoXoaDeLuu = (lyDo: unknown): string => (typeof lyDo === "string" && lyDo.trim()) || CHU_KHONG_NEU_LY_DO;
 
 /**
  * CÂU GÁC CỦA LÔ XOÁ (vòng sửa 1 của người soát, I-1; khuôn `cauChanDuoiSoDaDung` của Kho vé): module chủ dữ liệu (van-chuyen, ve-dien-tu, billing, orders) công bố một câu CHƯA CHẠY

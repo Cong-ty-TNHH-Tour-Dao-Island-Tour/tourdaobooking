@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { CAM_THEO_TEP, CHO_PHEP_THEO_TEP, NGHIA_HON_DAO, TU_DA_LOAI } from "./shared/bang-tu-giao-dien.ts";
 import { CAU_O_TRONG, CAU_THU_TU_AP_MUC } from "./shared/hoa-hong-hien-thi.ts";
 import { KHAU_HIEU } from "./shared/order-confirmation.ts";
+import { CAU_HOI_XOA } from "./shared/thung-rac.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
@@ -89,6 +90,8 @@ const CHUOI_GIU_NGUYEN = new Set([
   CAU_O_TRONG,
   // Đặc tả biên nhận đơn đối tác (2026-11-06) §3 ghim nguyên văn khẩu hiệu chủ đưa; «đảo» ở đây là hòn đảo, không phải bút toán đảo.
   KHAU_HIEU,
+  // Lời chủ 2026-12-03 («… đây là thao tác không thể đảo ngược?», ADR-0238 «Bổ sung sau duyệt»): «đảo ngược» là không lấy lại được, không phải bút toán đảo.
+  CAU_HOI_XOA,
 ]);
 const TEP = [
   ...tepTs("web"),

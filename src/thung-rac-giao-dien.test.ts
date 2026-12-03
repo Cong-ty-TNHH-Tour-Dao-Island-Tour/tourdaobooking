@@ -71,6 +71,20 @@ test("web/hop-ly-do.ts: dựng trên moBangTruot, kiểm lý do bằng CHÍNH ki
   assert.doesNotMatch(doc("web/ve-kho-huy.ts"), /hop-ly-do/, "không đổi hộp huỷ của Kho vé");
 });
 
+test("hộp «Xoá» gọn (chủ 3/12): đúng MỘT câu hỏi chung CAU_HOI_XOA, không câu giải thích Thùng rác / đường dẫn; ô lý do không bắt buộc, tiêu điểm ở nút «Thôi»; «Khôi phục» vẫn bắt buộc", () => {
+  const src = doc("web/order.ts");
+  const hop = src.slice(src.indexOf("tieuDe: `Xoá đơn ${order.orderCode}?`"), src.indexOf("function daiThungRac"));
+  assert.match(hop, /hauQua: \[CAU_HOI_XOA\],/);
+  assert.match(hop, /batBuocLyDo: false,/);
+  assert.match(hop, /nhanLyDo: "Lý do xoá \(không bắt buộc, không ghi số điện thoại\)"/);
+  for (const cu of ["biến khỏi mọi màn hình", "sẽ hết hiệu lực cho tới khi đơn được khôi phục"]) assert.ok(!src.includes(cu), `còn câu cũ: ${cu}`);
+  const khoiPhuc = src.slice(src.indexOf("function daiThungRac"));
+  assert.match(khoiPhuc, /nhanLyDo: "Lý do khôi phục \(bắt buộc, không ghi số điện thoại\)"/);
+  const lyDo = doc("web/hop-ly-do.ts");
+  assert.match(lyDo, /batBuoc \? kiemLyDoXoa\(oLyDo\.value\) : kiemLyDoTuyChon\(oLyDo\.value\)/);
+  assert.match(lyDo, /\(batBuoc \? oLyDo : giu\)\.focus\(\)/);
+});
+
 test("web/order.ts: nút «Xoá» hỏi CHÍNH quyenXoaDon; 410 → trạng thái toàn trang «da-xoa»; đơn ở Thùng rác: dải + «Khôi phục» (ô data.restore), không mời sửa đơn", () => {
   const src = doc("web/order.ts");
   assert.match(src, /quyenXoaDon\(staff!/);

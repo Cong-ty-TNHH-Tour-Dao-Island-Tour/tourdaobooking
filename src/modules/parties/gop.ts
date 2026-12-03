@@ -4,6 +4,7 @@
 // Hệ quả (phán quyết F16): các đường đọc cũ dùng `>= hôm nay`, nên dòng của A đóng đúng hôm nay vẫn hiện là hiệu lực trong ngày ở đó — chấp nhận được vì A bị ẩn sau khi gộp.
 
 import { vaiMoChoHoSoKhongTaiKhoan } from "../../shared/roles.ts";
+import { veKhoiPhucTruoc } from "../../shared/thung-rac.ts";
 import { laLienKetToChuc } from "../../shared/to-chuc.ts";
 
 export type NhomVai = "INTERNAL" | "EXTERNAL" | "OTHER";
@@ -141,11 +142,11 @@ export function keHoachGop(a: HoSoGop, b: HoSoGop, ngoai: NgoaiGop, homNay: stri
     chan.push(chanCo("merge_source_future_row"));
   }
   if (ngoai.donLechTien.length > 0) {
-    chan.push({ code: "merge_order_invalid", message: `Có đơn của hồ sơ phụ đang lệch số tiền: ${ngoai.donLechTien.join(", ")} — sửa đơn trước khi gộp.` }); // mã đơn đã xoá tới đây đã thành «Đơn đã xoá» (gốc lắp ráp / orders — A4)
+    chan.push({ code: "merge_order_invalid", message: `Có đơn của hồ sơ phụ đang lệch số tiền: ${ngoai.donLechTien.join(", ")} — sửa đơn trước khi gộp.${veKhoiPhucTruoc(ngoai.donLechTien)}` }); // mã đơn đã xoá tới đây đã thành «Đơn đã xoá» (gốc lắp ráp / orders — A4)
   }
   // ADR-0168 Đ2 mục 6: hồ sơ đang đứng tên đơn Trả sau còn nợ thì không gộp (nợ và hạn mức gắn với hồ sơ này; dời đơn sang hồ sơ khác làm mất dấu).
   if ((ngoai.donConNoTraSau ?? []).length > 0) {
-    chan.push({ code: "merge_credit_debt", message: `Có đơn trả sau của hồ sơ phụ còn nợ: ${ngoai.donConNoTraSau!.join(", ")} — chờ thanh toán xong rồi gộp.` });
+    chan.push({ code: "merge_credit_debt", message: `Có đơn trả sau của hồ sơ phụ còn nợ: ${ngoai.donConNoTraSau!.join(", ")} — chờ thanh toán xong rồi gộp.${veKhoiPhucTruoc(ngoai.donConNoTraSau!)}` });
   }
   // [Dừng Q2] — khuyến nghị: chặn khi hồ sơ phụ đứng tên xe.
   if (ngoai.soXe > 0) chan.push(chanCo("merge_source_owns_vehicle"));

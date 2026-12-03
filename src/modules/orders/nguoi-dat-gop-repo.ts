@@ -51,7 +51,7 @@ const DON_NHAP_CUA_NGUOI_DAT = defineSql(
   `SELECT o.order_code, o.staff_id, sl.label AS ten, sl.active AS dang_dung, sl.party_id AS ho_so,
      EXISTS (SELECT 1 FROM ord_confirm_request r WHERE r.order_id = o.id AND r.decided_at IS NULL) AS cho FROM orders o
    LEFT JOIN v_stf_staff_label sl ON sl.id = o.staff_id
-   WHERE o.booker_party_id = ?1 AND o.status = 'draft' ORDER BY o.order_code`,
+   WHERE o.booker_party_id = ?1 AND o.status = 'draft' AND ${DIEU_KIEN_DON_CON_SONG("o")} ORDER BY o.order_code`,
 );
 /** Số nháp của một người lập; `ten` = null khi không rõ tên (không hồ sơ / không tìm thấy nhân viên). */
 export interface NguoiLapNhap { ten: string | null; ngung: boolean; so: number }
