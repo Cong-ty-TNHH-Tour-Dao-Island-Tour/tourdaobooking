@@ -76,7 +76,10 @@ Không mở cho vai trò khác hay quyền khác. Không đổi điều kiện x
 2. **Phần B, tên và chỗ đặt:** chữ, menu, bảng tham chiếu, hướng dẫn, bài quét chữ.
 3. Đủ bộ kiểm và e2e một lần cuối; người kiểm độc lập; người đánh giá giao diện; ảnh 390 và 1280 cho chủ duyệt; một lệnh nhập, một lệnh triển khai (có một migration).
 
-**Trùng việc:** kế hoạch Phần 2, 3 ở nhánh `claude/youthful-hertz-bc23c1` dùng tên «Thùng rác» và chạm cùng vùng mã. Làm việc này **trước** Phần 2, rồi Phần 2 đổi tên theo. Đề xuất ADR-0239 gọi là «chỗ chờ» nên không vướng.
+**Thứ tự với Phần 2 của ADR-0238** (kế hoạch ở `claude/youthful-hertz-bc23c1`, lần lưu `2262e3209`, mục «Thứ tự với đề xuất ADR-0240»): làm việc này **trước**, không làm song song vì chung vùng mã.
+- Phần 2 sẽ chặn chèn `stf_permission` cho tài khoản đã xoá. Lúc này chưa có tài khoản nào xoá được nên L2 chưa vướng. Bên vào bản chính **sau** (dự kiến Phần 2) sửa L2, L3, L6 và `R-STF-XOA-2` để bỏ qua tài khoản đã xoá, và cho «Khôi phục» tài khoản tính lại `DATA_TRASH` theo L1 trong cùng lô. Để sửa một chỗ, L2, L3 và câu chốt dùng **chung một câu chọn tài khoản**.
+- Mã bất biến: việc này giữ `R-STF-XOA-2`; Phần 2 dùng `R-STF-DAXOA-1..3`. Số migration đặt lúc thi công.
+- Đề xuất ADR-0239 gọi là «chỗ chờ» nên không vướng tên.
 
 ## 9. Điều AI tự quyết (chủ bác được)
 - Khối công tắc đặt ở Quản lý tài khoản, không ở trang dữ liệu đã xoá: một nơi cấp quyền, một nơi khôi phục.
