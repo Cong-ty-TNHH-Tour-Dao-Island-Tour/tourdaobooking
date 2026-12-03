@@ -12,6 +12,15 @@
 
 **Đối chiếu:** Oracle — nhân sự nghỉ việc được đặt ngày hết hiệu lực, chứng từ cũ vẫn mang tên người làm (theo hiểu biết chung, chưa tra tài liệu cụ thể); MWG T3 — chặn tại nguồn bằng trigger. Chọn: dấu đã xoá ở bảng riêng của module chủ, tên trên chứng từ cũ giữ nguyên (chờ chủ, P2-1).
 
+## Lời chủ 2026-12-03 về hộp «Xoá» (thắng mọi chỗ ghi khác trong kế hoạch và trong lời giao phiên)
+
+Chủ gõ trực tiếp ở phiên thi công serene-wilbur, nguyên văn: «theo khuyến nghị cả ba câu, đồng thời trong thao tác Xóa bản ghi, không cần ghi những dòng kiểu "Đơn sẽ biến khỏi mọi màn hình, kể cả với bạn. Toàn quyền vẫn khôi phục được đơn này ở trang Thùng rác. " Chỉ cần hỏi đơn giản là : Bạn có chắc chắn muốn xóa hay không, đây là thao tác không thể đảo ngược? đồng thời không bắt buộc ghi lý do xóa». «Cả ba câu» ở đó là ba điều của Phần 1 (gỡ vai cuối, số đơn khi ngừng bán theo ngày, chữ khi gộp hồ sơ), **không phải** P2-1, P2-2, P3-1.
+
+- Hộp «Xoá» của **mọi loại bản ghi** chỉ có câu `CAU_HOI_XOA` (`src/shared/thung-rac.ts`), ô lý do không bắt buộc (`batBuocLyDo: false`), không thêm câu riêng cho từng loại. Hộp đã chốt chữ, không trình chọn nữa.
+- Lý do **xoá** kiểm bằng `kiemLyDoTuyChon` (vẫn chặn SĐT, email, mã vé); lý do **khôi phục** vẫn bắt buộc, `kiemLyDoXoa`.
+- Cột `reason` của các bảng Thùng rác mới nhận NULL: `CHECK (reason IS NULL OR length(trim(reason)) > 0)`; màn Thùng rác hiện `CHU_KHONG_NEU_LY_DO` khi NULL; nhật ký ghi `lyDoXoaDeLuu`.
+- Các hằng và hàm trên do nhánh `claude/serene-wilbur-77ba2b` tạo. Chưa vào `main` thì làm task cơ sở dữ liệu trước, **không** viết bản thứ hai. Dòng bổ sung ADR-0238 về hộp và lý do cũng do nhánh đó ghi.
+
 ## Ràng buộc chung
 
 - Mọi ràng buộc của kế hoạch Phần 1 (mục «Ràng buộc chung») giữ nguyên: chữ tiếng Việt có dấu, không lộ mã thô, không xoá cứng, nhật ký không mang tên / SĐT / email / MST, bài đỏ trước, xanh khi lưu, bộ kiểm dài chạy **một lần** ở Task 7, không push, không nhập vào `main`, không deploy.
@@ -63,7 +72,7 @@
 **Tệp:** tạo `migrations/0197_thung_rac_ho_so_tai_khoan.sql`, `src/migrations-thung-rac-ho-so.test.ts`; sửa `docs/data-dictionary.json` rồi `npm run dict`.
 
 **Tạo ra:**
-- `pty_party_trash`, `stf_staff_trash`: đủ cột như `ord_order_trash` (thay `order_id` bằng `party_id REFERENCES pty_party(id)` / `staff_id REFERENCES staff(id)`); `pty_party_trash` thêm `nguon TEXT NOT NULL CHECK (nguon IN ('HO_SO','TAI_KHOAN'))`. Chỉ mục duy nhất một phần trên dòng mở. Hai trigger mỗi bảng (không xoá dòng; khôi phục đúng một lần), lời báo `thung_rac:`.
+- `pty_party_trash`, `stf_staff_trash`: đủ cột như `ord_order_trash` (thay `order_id` bằng `party_id REFERENCES pty_party(id)` / `staff_id REFERENCES staff(id)`; `reason` nhận NULL); `pty_party_trash` thêm `nguon TEXT NOT NULL CHECK (nguon IN ('HO_SO','TAI_KHOAN'))`. Chỉ mục duy nhất một phần trên dòng mở. Hai trigger mỗi bảng (không xoá dòng; khôi phục đúng một lần), lời báo `thung_rac:`.
 - View `v_stf_staff_trash(staff_id, deleted_at)` = dòng mở. View `v_pty_party_trash(party_id, deleted_at)` = dòng mở **cộng mọi hồ sơ phụ** có `merged_into_id` trỏ tới hồ sơ của dòng mở (tập hồ sơ nằm ngay trong view). Mọi trigger (chặn chèn, chặn sửa bảng `pty_*`) và cột `active` của `v_pty_party_label` chỉ hỏi view này, nên hồ sơ phụ bị chặn và tính `active = 0` như hồ sơ chính. Bài đỏ: chèn dòng trỏ hồ sơ phụ, sửa liên hệ của hồ sơ phụ ⇒ `da_xoa:`. Kiểm có chuỗi gộp nhiều tầng không (A vào B, B vào C); có thì view đi hết chuỗi.
 - `v_pty_party_label` tạo lại như mục Quyết định.
 - **Trigger chặn chèn** `xoa_hs_<bảng>` (`BEFORE INSERT`, `da_xoa:`) ở mọi bảng có cột trỏ `pty_party` theo danh sách «nên chặn» của bản kiểm kê mục 2, module nào có cạnh tới `parties` thì đọc `v_pty_party_trash`. Miễn có tên: bảng sổ tiền (ADR-0165 Đ3), nhật ký, cột dấu vết ai làm, chính hai bảng Thùng rác. Bảng `vc_*` **không** đọc view mới; chỉ dùng view đã có trong `VIEW_CHO_TRIGGER_VC`, không diễn đạt được thì chỉ cổng máy chủ (Task 4), ghi lý do ở đầu migration.
@@ -106,11 +115,11 @@
 
 **Tệp:** tạo `src/modules/parties/thung-rac-route.ts` + repo, `src/modules/staff/thung-rac-repo.ts`, `src/modules/accounts/thung-rac-route.ts` (accounts không có SQL riêng và không có cạnh tới `parties`: câu của `parties` vào lô qua `ctx`, không import); `src/thung-rac-ho-so.test.ts` (harness). Khai: `STRICT`, `GUARDS` (hai hàm mới), `TEP_ROUTE_PHU`, `ROUTE_XOA`, `SNAPSHOT` của `src/route-access.test.ts`, `KHONG_CHAM_DON`, `audit-actions.ts` và hai tệp xếp loại lịch sử.
 
-**Route** (cổng `office`, thân `{ lyDo }`, kiểm bằng `kiemLyDoXoa`): `POST /api/parties/:id/xoa`, `/khoi-phuc`; `POST /api/staff/:id/xoa`, `/khoi-phuc`; `GET /api/parties/thung-rac`, `GET /api/staff/thung-rac` (chỉ `data.restore`, đứng **trước** route `:id`). Thứ tự mã theo `POST /api/orders/:id/xoa`: 403 thiếu mã → 404 → 403 phạm vi → 400 lý do → 409 đã xoá → 503 không kiểm được → 409 còn vướng → lô ghi.
+**Route** (cổng `office`, thân `{ lyDo }`; xoá kiểm bằng `kiemLyDoTuyChon`, khôi phục bằng `kiemLyDoXoa`): `POST /api/parties/:id/xoa`, `/khoi-phuc`; `POST /api/staff/:id/xoa`, `/khoi-phuc`; `GET /api/parties/thung-rac`, `GET /api/staff/thung-rac` (chỉ `data.restore`, đứng **trước** route `:id`). Thứ tự mã theo `POST /api/orders/:id/xoa`: 403 thiếu mã → 404 → 403 phạm vi → 400 lý do → 409 đã xoá → 503 không kiểm được → 409 còn vướng → lô ghi.
 
 **Lô xoá tài khoản:** các câu gác → câu gác Toàn quyền cuối → chèn hai dòng Thùng rác → ngưng (`active = 0`) → gỡ Face ID → đóng phiên → thu hồi máy tin → **tắt tin đẩy cùng lô** (module `thongbao` xuất câu chưa chạy; cạnh không cho thì chạy sau lô như hôm nay và ghi lý do) → `staff_trashed`.
 
-- [ ] **Bước 1: Bài đỏ** `src/thung-rac-ho-so.test.ts`: tiêu chí 1, 5, 7, 8, 12 của ADR cho hồ sơ và tài khoản; năm ca Trọng tâm soát; lý do có số điện thoại ⇒ 400 và không dòng nào được ghi; mọi luật `scripts/audit-checks.mjs` mức `fail` bằng 0 trước / sau xoá / sau khôi phục; bảy route công khai của `auth` với tài khoản đã xoá trả **giống hệt** tài khoản ngưng; không tin nào sinh ra từ lệnh Xoá.
+- [ ] **Bước 1: Bài đỏ** `src/thung-rac-ho-so.test.ts`: tiêu chí 1, 5, 7, 8, 12 của ADR cho hồ sơ và tài khoản; năm ca Trọng tâm soát; xoá không lý do ⇒ 200, `reason` NULL; lý do có số điện thoại ⇒ 400 và không dòng nào được ghi; khôi phục không lý do ⇒ 400; mọi luật `scripts/audit-checks.mjs` mức `fail` bằng 0 trước / sau xoá / sau khôi phục; bảy route công khai của `auth` với tài khoản đã xoá trả **giống hệt** tài khoản ngưng; không tin nào sinh ra từ lệnh Xoá.
 - [ ] **Bước 2–4:** chạy thấy đỏ, làm, chạy lại cùng `src/route-write-guard.test.ts src/permission-enforcement.test.ts src/route-access.test.ts src/thung-rac-route-ghi.test.ts 'src/modules/accounts/*.test.ts' 'src/modules/auth/*.test.ts' src/shared/audit-actions.test.ts` và `npm run typecheck` ⇒ PASS.
 - [ ] **Bước 5: Lưu.**
 
@@ -139,7 +148,7 @@
 
 ### Task 7: Giao diện, hàng rào, tài liệu, kiểm toàn bộ
 
-- [ ] **Bước 1: Giao diện.** Nút «Xoá» ở `web/staff.ts` (cả hàng bảng và thẻ — gom một hàm dựng nút cho hai chỗ) và `web/parties.ts` (cạnh «Gộp vào hồ sơ khác…»; hồ sơ gắn tài khoản hiện lối sang màn tài khoản). Nút hiện bằng chính hàm `quyenXoa…`. Dùng `web/hop-ly-do.ts`. `web/thung-rac.ts`: thêm khối «Hồ sơ», «Tài khoản» và **lọc theo loại** (Đ6, còn thiếu từ Phần 1). Chữ hộp xác nhận theo mẫu của đơn, khai «chờ chọn»; hộp tài khoản nói rõ người đó bị đăng xuất ngay và khôi phục xong vẫn phải mở lại.
+- [ ] **Bước 1: Giao diện.** Nút «Xoá» ở `web/staff.ts` (cả hàng bảng và thẻ — gom một hàm dựng nút cho hai chỗ) và `web/parties.ts` (cạnh «Gộp vào hồ sơ khác…»; hồ sơ gắn tài khoản hiện lối sang màn tài khoản). Nút hiện bằng chính hàm `quyenXoa…`. Dùng `web/hop-ly-do.ts`. `web/thung-rac.ts`: thêm khối «Hồ sơ», «Tài khoản» và **lọc theo loại** (Đ6, còn thiếu từ Phần 1). Hộp theo mục «Lời chủ 2026-12-03».
 - [ ] **Bước 2: Bất biến** `R-PTY-XOA-1` (một dòng mở), `R-PTY-XOA-2` (không đơn chưa xoá đứng tên hồ sơ đã xoá), `R-STF-XOA-2` (tài khoản ở Thùng rác ⇒ `active = 0`, không phiên mở, không Face ID), `R-STF-XOA-3` (luôn còn Toàn quyền đang hoạt động), `R-STF-XOA-4` (tài khoản ở Thùng rác ⇔ hồ sơ của nó có dòng mở `nguon = 'TAI_KHOAN'`), `R-PTY-XOA-3` (không điều khoản, mức riêng, cấp riêng, hạn mức còn hiệu lực trỏ hồ sơ đã xoá). Mỗi luật phá thử ⇒ đỏ ⇒ hoàn nguyên.
 - [ ] **Bước 3: Tài liệu** `docs/SO-HANG-RAO.md` (mỗi trigger / bài quét / cổng có ngày quan sát chặn thật), `docs/kernel-18.md`, `docs/SYSTEM-DESIGN.md`, `docs/CHANGE-GUIDE.md`, bảng tham chiếu + `npm run tham-chieu`, bài hướng dẫn, mục nhật ký phiên bản mới. Dòng bổ sung ADR-0238 **chỉ khi** có lời chủ cho P2-1; sửa bằng công cụ sửa tệp.
 - [ ] **Bước 4: Kiểm một lần:** `npm run typecheck`, `npm test`, `npm run test:e2e` (kịch bản mới `thung-rac-ho-so`), kịch bản Chrome của `/staff`, `/parties`, `/thung-rac`, `do-khung-ci` nếu thêm màn. Đỏ có từ trước thì chứng minh bằng `main`.
@@ -149,5 +158,3 @@
 ## Còn chờ chủ
 
 - **P2-1**, **P2-2** (mục Quyết định).
-- Chữ hộp xác nhận xoá hồ sơ / tài khoản: trình cùng ảnh thật ở Task 7.
-- m3 của Phần 1 (hai câu chặn gộp hồ sơ khi đơn đã ở Thùng rác): có lời chủ thì làm ở Task 5 Bước 4.

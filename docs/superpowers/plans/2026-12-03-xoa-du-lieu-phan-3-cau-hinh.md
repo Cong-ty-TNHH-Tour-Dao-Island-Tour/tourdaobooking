@@ -10,6 +10,10 @@
 
 **Đối chiếu:** Oracle 5 (cấu hình là dữ liệu có ngày hiệu lực; ngừng trước khi gỡ khỏi danh sách); MWG T1, T2 (một nơi sinh giá: Google Sheet). Chọn: khoá trạng thái «đã tắt» bằng trigger, dấu đã xoá ở bảng riêng của module chủ.
 
+## Lời chủ 2026-12-03 về hộp «Xoá»
+
+Như mục cùng tên ở kế hoạch Phần 2: một câu `CAU_HOI_XOA` cho mọi loại, lý do xoá không bắt buộc, cột `reason` nhận NULL, lý do khôi phục vẫn bắt buộc. Số đơn ở «Ngừng bán theo ngày» đã do nhánh `claude/serene-wilbur-77ba2b` sửa, không làm lại.
+
 ## Ràng buộc chung
 
 Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phút, không nới hàng rào, việc hoãn phải có task nhận, bộ kiểm dài chạy một lần). Cộng:
@@ -46,7 +50,7 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 - **Đường tính tiền không lọc:** `rulesOn`, `coVeTheoMa`, `nguonVeTheoMa`, `giaGocPhiDon`, `giaMuaVuChoDon`, `v_ctl_service_group`, `v_ctl_service_transfer`. Mức đã xoá vốn đã hết hạn nên không áp cho ngày mới.
 - **«Xoá» mức khác «huỷ»:** huỷ (`voided_at`) là thay dòng nhập sai trong lệnh «Sửa», giữ nguyên nghĩa; xoá là rời màn hình, khôi phục được, không đổi phép tính.
 - **Dịch vụ rời Sheet mà chưa ngừng bán:** màn hẹp của Quản lý bán hàng không liệt kê nên họ không tự ngừng được; chỉ Quản trị xoá được loại này. Không mở rộng màn đó ở đợt này; ghi báo cáo cuối.
-- **Dịch vụ nhận diện bằng mã tour.** Đổi mã trên Sheet = dịch vụ mới; máy không chặn được. Hộp xác nhận nói một câu; báo chủ.
+- **Dịch vụ nhận diện bằng mã tour.** Đổi mã trên Sheet = dịch vụ mới; máy không chặn được. Đã báo chủ; ghi ở bài hướng dẫn, không ghi ở hộp.
 - **Tài khoản lai có quyền Đối tác** bị từ chối như mọi route cấu hình hôm nay (`holdsPartner`): hai hàm `quyenXoaDichVu`, `quyenXoaCauHinhHoaHong` xét thêm.
 - **Trùng tên** với bản ghi đã xoá giữ 409 và câu có sẵn (tên vẫn giữ chỗ — cùng lẽ với số điện thoại ở Phần 2).
 
@@ -92,11 +96,10 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 ### Task 5: Giao diện, hàng rào, tài liệu, kiểm toàn bộ
 
 - [ ] **Bước 1: Nút «Xoá»:** dịch vụ `web/catalog.ts` (menu «⋯») và `web/catalog-kiem-ve.ts`; loại `web/hoa-hong-loai.ts`; cấp `web/hoa-hong-cap.ts`; mức ở cột việc của dòng. **Mức đã ngừng của cấp hôm nay không hiện** (`hoa-hong-cap.ts`): thêm bộ lọc trạng thái như hai danh sách mức kia, không thì không ai bấm xoá được. Nút chỉ hiện khi đã tắt và hàm quyền cho phép.
-- [ ] **Bước 2:** `web/thung-rac.ts` thêm bốn khối vào bộ lọc loại của Phần 2; hộp xác nhận khai «chờ chọn»; hộp dịch vụ nói thêm «xoá ở đây không xoá dòng trên Google Sheet».
+- [ ] **Bước 2:** `web/thung-rac.ts` thêm bốn khối vào bộ lọc loại của Phần 2; hộp theo lời chủ 2026-12-03.
 - [ ] **Bước 3: Bất biến** `R-CTL-XOA-1` (dịch vụ ở Thùng rác ⇒ ngừng bán), `R-PRC-XOA-1` (cấp, loại, mức ở Thùng rác ⇒ đã tắt / hết hạn), `R-BIL-XOA-1` (không luật Trả sau còn hiệu lực trỏ tới dịch vụ đã xoá). Phá thử từng luật.
 - [ ] **Bước 4: Tài liệu, kiểm một lần, hai người kiểm, báo cáo:** như Task 7 Bước 3–6 của Phần 2.
 
 ## Còn chờ chủ
 
 - **P3-1** (chặn Task 1) và dòng bổ sung ADR-0238 về nơi giữ dấu của loại đối tác.
-- Chữ hộp xác nhận: trình cùng ảnh thật ở Task 5.
