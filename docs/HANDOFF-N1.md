@@ -2,7 +2,24 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.62 ĐÃ LÊN PRODUCTION (ADR-0238 Phần 1: «Quyền xoá», nút «Xoá» đơn vào «Thùng rác», «Khôi phục») — migration 0195, 0196 — triển khai 2026-12-03 07:10 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.64 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.63 siết bài quét Thùng rác, xem trước gộp hồ sơ không đếm đơn đã xoá; 3.64 hộp «Xoá» một câu hỏi, lý do xoá không bắt buộc, ba câu chủ duyệt về đơn đã xoá) — không migration — triển khai 2026-12-03 10:11 giờ Việt Nam
+
+Chủ tự chạy `day-len` (3.63 rồi 3.64) và `trien-khai` một lần cho cả hai. Khối dưới do phiên «Audit giao diện Tour đảo Booking» đọc ô Terminal của chủ rồi chuyển lại; phiên thi công không đọc được ô đó. Điều phiên thi công tự kiểm ở dòng cuối.
+
+- Ngày giờ: 2026-12-03 10:11 (giờ Việt Nam)
+- Commit: d3d807c9a Bài NT-F7: ca ngoại lệ «Xoá» gửi lý do có số điện thoại thay cho thân trống
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-03T03:09:03Z
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/47024219284
+- Tệp luật đã đổi — lý do của chủ: Ghi lời chủ 3/12 về hộp Xoá và lý do không bắt buộc vào ADR-0238 (docs/adr/ADR-0238-nguoi-duoc-cap-quyen-xoa-du-lieu-vao-cho-chi-toan-quyen-thay.md)
+- Migration đã áp: không có
+- Worker Version ID: 0e0a392e-42a4-49e3-83ce-3d1697fcf44c
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT (2 cảnh báo; nội dung cảnh báo chưa ai đọc lại)
+- Phiên bản: 3.64; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: day-len 9 phút 09 giây; trien-khai 31 giây.
+- Lượt nhập 3.64 đầu tiên (`fe640de71`) ĐỎ ở bài `NT-F7`, đúng lỗi thật do bài kiểm chưa theo luật mới; sửa ở `d3d807c9a` rồi nhập lại. `main` trên GitHub không đổi ở lượt đỏ.
+- Phiên thi công tự kiểm (03/12): `origin/main` = d3d807c9a, lượt kiểm GitHub trên đúng lần lưu đó `success`; GET công khai báo 3.64; tệp `/js/order.js` đang chạy có cờ `batBuocLyDo` của hộp mới. **Chưa kiểm:** lần triển khai và cảnh báo ở Cloudflare; chưa ai bấm thử «Xoá» trên production. Chế độ bảo trì vẫn BẬT (tới 03/12 12:08), không do lần này.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.62 ĐÃ LÊN PRODUCTION (ADR-0238 Phần 1: «Quyền xoá», nút «Xoá» đơn vào «Thùng rác», «Khôi phục») — migration 0195, 0196 — triển khai 2026-12-03 07:10 giờ Việt Nam
 
 Chủ tự chạy `day-len` rồi `trien-khai` cho nhánh `claude/serene-wilbur-77ba2b`. Phiên thi công ghi mục này; khối dưới do phiên «Audit giao diện Tour đảo Booking» đọc ở ô Terminal của chủ rồi chuyển lại, phiên thi công **không** tự đọc được ô đó. Điều phiên thi công tự kiểm được ghi riêng ở dòng cuối.
 
