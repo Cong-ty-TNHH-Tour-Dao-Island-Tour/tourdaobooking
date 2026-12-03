@@ -1,5 +1,5 @@
 -- Migration 0197 — ADR-0240 (accepted 2026-12-04): «Quyền xoá» cấp theo vai trò. Module staff (tiền tố `stf_`). Đặc tả docs/superpowers/specs/2026-12-03-quyen-xoa-theo-vai-tro.md mục 3.
--- CHỈ THÊM: một bảng, một chỉ mục, ba trigger (tên KHÔNG mở đầu bằng `stf_`: bài «hai pha» của src/migrations-n1.test.ts dành tiền tố đó cho trigger siết B5), một view công bố của parties. KHÔNG gieo dòng «bật», KHÔNG đổi quyền của ai: bảng RỖNG = mọi công tắc TẮT = tập quyền mọi tài khoản y như trước.
+-- CHỈ THÊM: một bảng, một chỉ mục, ba trigger (tên KHÔNG mở đầu bằng `stf_` — bài «hai pha» của src/migrations-n1.test.ts dành tiền tố đó cho trigger siết B5 — và KHÔNG chứa `_new` — bài N-20 của src/migrations-dung-lai-muc.test.ts coi đó là bảng tạm), một view công bố của parties. KHÔNG gieo dòng «bật», KHÔNG đổi quyền của ai: bảng RỖNG = mọi công tắc TẮT = tập quyền mọi tài khoản y như trước.
 -- Bảng stf_role_grant_policy: «quyền gốc × quyền được cấp × bật/tắt», chỉ-thêm (khuôn ord_partner_customer_policy 0133, gd_field_policy 0154). Đổi công tắc = chèn dòng mới; dòng hiệu lực của một
 -- cặp = dòng có valid_from_at LỚN NHẤT; không có dòng nào = TẮT. Danh sách mã hợp lệ (ba quyền gốc, mã được cấp) kiểm ở MÁY CHỦ (GOC_CUA_QUYEN_XOA, TOAN_QUYEN_GRANTED của src/shared/roles.ts),
 -- không CHECK liệt kê. Không dữ liệu cá nhân: chỉ mã quyền, 0/1, mốc giờ, id người ghi.
@@ -21,7 +21,7 @@ BEGIN SELECT RAISE(ABORT, 'stf_policy_append_only: chính sách cấp quyền th
 CREATE TRIGGER role_grant_policy_no_delete BEFORE DELETE ON stf_role_grant_policy
 BEGIN SELECT RAISE(ABORT, 'stf_policy_append_only: chính sách cấp quyền theo vai trò không xoá'); END;
 -- Dòng mới phải LỚN HƠN mọi dòng cũ của cặp: đồng hồ lệch về trước thì dòng mới không thành «hiệu lực» (valid_from_at lớn nhất vẫn là dòng cũ) — chặn thay vì để công tắc im lặng không đổi.
-CREATE TRIGGER role_grant_policy_newer BEFORE INSERT ON stf_role_grant_policy
+CREATE TRIGGER role_grant_policy_must_be_later BEFORE INSERT ON stf_role_grant_policy
 WHEN EXISTS (SELECT 1 FROM stf_role_grant_policy o WHERE o.root_permission_code = NEW.root_permission_code AND o.granted_permission_code = NEW.granted_permission_code AND o.valid_from_at >= NEW.valid_from_at)
 BEGIN SELECT RAISE(ABORT, 'stf_policy_stale: dòng chính sách mới phải có mốc lớn hơn dòng đang hiệu lực'); END;
 

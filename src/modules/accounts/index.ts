@@ -568,7 +568,10 @@ export const accountsModule: AppModule = {
         throw e;
       }
       // L7: mỗi yêu cầu đọc lại quyền từ CSDL ⇒ người mất quyền bị từ chối ở lần bấm kế tiếp. Đóng Bảng tin của người đổi quyền; người bị đăng xuất vì mất mã email thì tắt cả thông báo.
-      for (const x of kh.theoNguoi) ctx.dongBangTin({ staffId: x.t.id, tatThongBao: kh.haiLop.get(x.t.id)?.ketThucPhien === true });
+      for (const x of kh.theoNguoi) {
+        if (kh.haiLop.get(x.t.id)?.ketThucPhien === true) ctx.dongBangTin({ staffId: x.t.id, tatThongBao: true });
+        else ctx.dongBangTin({ staffId: x.t.id, tatThongBao: false });
+      }
       return json({ ...kh.so, rows: await dongSauKhiLuu(db), daDoi: true } satisfies QuyenXoaTheoVaiResponse);
     }),
 

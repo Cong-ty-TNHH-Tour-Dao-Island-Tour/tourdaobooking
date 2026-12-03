@@ -353,6 +353,7 @@ export const KHONG_CHAM_DON = {
   "PUT /api/account/thanh-duoi": TAI_KHOAN,
   "PUT /api/dang-ky/phieu": TAI_KHOAN,
   "PUT /api/sessions/policy": TAI_KHOAN,
+  "PUT /api/staff/quyen-xoa-theo-vai": TAI_KHOAN, // ADR-0240: công tắc «Quyền xoá» theo vai trò — chính sách và quyền tài khoản, không chạm đơn
   "PUT /api/staff/:id/permissions": TAI_KHOAN,
   "PUT /api/staff/:id/roles": TAI_KHOAN,
   "POST /api/orders": TAO_DON,

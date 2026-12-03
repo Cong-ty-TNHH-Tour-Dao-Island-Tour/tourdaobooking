@@ -46,6 +46,8 @@ function setup(tuyChon: Record<string, unknown> = {}) {
   seedStaff(w.sqlite, { id: KT, phone: "0907238302", name: "Kế Toán Xoá", perms: ["ACCOUNTING", "DATA_TRASH"] });
   seedStaff(w.sqlite, { id: QL, phone: "0907238303", name: "Quản Lý Xoá", perms: ["SALES", "SALES_MANAGER", "DATA_TRASH"], vai: "SALES_MANAGER" });
   seedStaff(w.sqlite, { id: QL2, phone: "0907238304", name: "Quản Lý Hai", perms: ["SALES", "SALES_MANAGER"], vai: "SALES_MANAGER" });
+  // ADR-0240 (R-STF-XOA-2): tài khoản CÓ VAI giữ «Quyền xoá» khi công tắc theo vai trò tắt phải có dòng «Cộng thêm» (cấp riêng) — đúng hình dữ liệu thật do màn Sửa tài khoản tạo.
+  w.sqlite.prepare("INSERT INTO stf_permission_adjustment (id, staff_id, permission_type_code, direction, reason, valid_from_at, created_at, updated_at) VALUES ('adj-ql-xoa', ?, 'DATA_TRASH', 'ADD', 'cấp riêng', '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z')").run(QL);
   return w;
 }
 type W = ReturnType<typeof setup>;
