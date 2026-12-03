@@ -10,7 +10,32 @@
 
 **Kernel 18:** chạm dòng 2 (tra trùng không thấy hồ sơ đã xoá), 4 (quyền), 5 (vòng đời), 12 (nhật ký). Không dòng nào đổi trạng thái; sửa cột chi tiết ở Task 7.
 
-**Đối chiếu:** Oracle — nhân sự nghỉ việc được đặt ngày hết hiệu lực, chứng từ cũ vẫn mang tên người làm (theo hiểu biết chung, chưa tra tài liệu cụ thể); MWG T3 — chặn tại nguồn bằng trigger. Chọn: dấu đã xoá ở bảng riêng của module chủ, tên trên chứng từ cũ giữ nguyên (chờ chủ, P2-1).
+**Đối chiếu:** Oracle — nhân sự nghỉ việc được đặt ngày hết hiệu lực, chứng từ cũ vẫn mang tên người làm (theo hiểu biết chung, chưa tra tài liệu cụ thể); MWG T3 — chặn tại nguồn bằng trigger. Chọn: dấu đã xoá ở bảng riêng của module chủ, tên trên chứng từ cũ giữ nguyên (chủ chọn 2026-12-03, P2-1).
+
+## Chủ trả lời ba câu (2026-12-03)
+
+Chủ gõ ở phiên chính («Thiết kế quản lý dữ liệu toàn hệ thống») ngày 2026-12-03 lúc 18:17, nguyên văn: «báo phiên Đợt 1: theo khuyến nghị cả ba câu»; chuyển sang phiên này **qua phiên chính**, người lập kế hoạch đã đối chiếu với bản ghi của phiên chính. Ba câu là P2-1, P2-2, P3-1, chọn đúng khuyến nghị:
+
+- **P2-1:** xoá được nhân viên từng lập đơn khi không còn việc dở; tên vẫn hiện trên đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy (ngoại lệ có tên của ADR-0238 Đ1, tiêu chí 4).
+- **P2-2:** đại lý, đối tác còn thoả thuận thương mại đang hiệu lực hoặc sắp áp thì phải đóng trước rồi mới xoá được; vai, liên hệ, giấy tờ, nhóm hỗ trợ để nguyên.
+- **P3-1:** khôi phục dịch vụ lấy giá đang có trên Google Sheet, vẫn ngừng bán.
+
+Chủ **chưa nói bắt đầu thi công**. Dòng «Bổ sung sau duyệt» của ADR-0238 cho ba điểm này: task ghi nhận ở mục «Việc hoãn có người nhận».
+
+## Thứ tự với đề xuất ADR-0240 (CHƯA duyệt)
+
+Đề xuất ADR-0240 («Quyền xoá» cấp theo vai trò; trang «Thùng rác» đổi tên «Dữ liệu đã xoá»): nhánh `claude/quyen-xoa-theo-vai-tro`, lần lưu `3c593b97c`; đặc tả `2026-12-03-quyen-xoa-theo-vai-tro.md` mục 8 ghi làm **trước** Phần 2. Chủ chưa trả lời về ADR-0240, nên mọi dòng dưới đây là **phụ thuộc**, không phải quyết định. **Khuyến nghị:** thi công Phần 2 sau khi ADR-0240 vào `main`; chủ chọn làm Phần 2 trước thì ghi bù ở phiên làm ADR-0240.
+
+1. **Va chạm nặng — công tắc theo vai.** Đặc tả ADR-0240 L2 tính lại quyền của **mọi tài khoản có vai, kể cả đang ngưng** và ghi dòng `stf_permission` mới trong một lô. Phần 2 đặt trigger chặn chèn `stf_permission` cho tài khoản ở Thùng rác ⇒ chỉ cần **một** tài khoản đã xoá còn mang vai mà công tắc sắp **cho thêm** quyền là cả lô đổ, Toàn quyền không bật được công tắc (tắt thì chỉ đóng dòng nên không vướng). Cách gỡ (bên làm sau nhận): L2, L3 và bất biến `R-STF-XOA-2` của ADR-0240 **bỏ qua tài khoản ở Thùng rác**; lệnh «Khôi phục» tài khoản **tính lại `DATA_TRASH` theo hàm L1 trong cùng lô**, không giữ quyền của lúc xoá; câu chốt L6 tính cả trạng thái Thùng rác. Bài đỏ: có tài khoản đã xoá mang vai đang bật ⇒ đổi công tắc chạy được, tài khoản đó không đổi quyền; khôi phục xong thì quyền khớp công tắc hiện hành.
+2. **Tên.** Chữ người dùng thấy dùng tên trang hiện hành trong bảng tham chiếu; không viết cứng «Thùng rác» nếu ADR-0240 đã vào (đặc tả mục 5 có bài quét chữ). Mã máy (`/thung-rac`, `data.trash`, `*_trash`) giữ nguyên ở cả hai bên.
+3. **Khối «Người giữ Quyền xoá»** chuyển từ `web/thung-rac.ts` sang Quản lý tài khoản (`web/staff.ts`). Việc «bỏ người đã xoá khỏi danh sách này» (Task 5 Bước 2) áp ở chỗ mới.
+4. **Vùng mã chung — không làm song song:** `src/shared/roles.ts`, `src/modules/staff/index.ts` và `repository.ts`, `src/modules/accounts/index.ts`, `web/staff.ts`, `web/role-picker.ts`, `web/thung-rac.ts`, `scripts/audit-checks.mjs`, `src/route-write-guard.test.ts`, `src/shared/bang-tham-chieu*.ts`, `docs/data-dictionary.json`, `docs/SO-HANG-RAO.md`.
+5. **Số và mã bị trùng.** ADR-0240 dùng số migration kế tiếp và mã bất biến `R-STF-XOA-2`. Phần 2 đặt số migration **lúc thi công**, và bất biến của tài khoản mang tên riêng `R-STF-DAXOA-1..3` (Task 7).
+
+## Việc hoãn có người nhận
+
+- Dòng bổ sung ADR-0238 cho P2-1 và P2-2 — **Task 7 Bước 3** (Phần 2); cho P3-1 — **Task 5 Bước 4** (Phần 3). Chép nguyên văn lời chủ ở mục «Chủ trả lời ba câu»; sửa bằng công cụ sửa tệp để chủ được hỏi.
+- Va chạm với công tắc theo vai (mục ADR-0240, điểm 1) — bên nào vào `main` sau thì nhận; ghi ở sổ điều phối trước khi bắt đầu.
 
 ## Lời chủ 2026-12-03 về hộp «Xoá» (thắng mọi chỗ ghi khác trong kế hoạch và trong lời giao phiên)
 
@@ -19,14 +44,14 @@ Chủ gõ trực tiếp ở phiên thi công serene-wilbur, nguyên văn: «theo
 - Hộp «Xoá» của **mọi loại bản ghi** chỉ có câu `CAU_HOI_XOA` (`src/shared/thung-rac.ts`), ô lý do không bắt buộc (`batBuocLyDo: false`), không thêm câu riêng cho từng loại. Hộp đã chốt chữ, không trình chọn nữa.
 - Lý do **xoá** kiểm bằng `kiemLyDoTuyChon` (vẫn chặn SĐT, email, mã vé); lý do **khôi phục** vẫn bắt buộc, `kiemLyDoXoa`.
 - Cột `reason` của các bảng Thùng rác mới nhận NULL: `CHECK (reason IS NULL OR length(trim(reason)) > 0)`; màn Thùng rác hiện `CHU_KHONG_NEU_LY_DO` khi NULL; nhật ký ghi `lyDoXoaDeLuu`.
-- Các hằng và hàm trên do nhánh `claude/serene-wilbur-77ba2b` tạo. Chưa vào `main` thì làm task cơ sở dữ liệu trước, **không** viết bản thứ hai. Dòng bổ sung ADR-0238 về hộp và lý do cũng do nhánh đó ghi.
+- Các hằng và hàm trên **đã có trên `main`** (3.64), dòng bổ sung ADR-0238 về hộp và lý do cũng vậy; dùng lại, không viết bản thứ hai.
 
 ## Ràng buộc chung
 
 - Mọi ràng buộc của kế hoạch Phần 1 (mục «Ràng buộc chung») giữ nguyên: chữ tiếng Việt có dấu, không lộ mã thô, không xoá cứng, nhật ký không mang tên / SĐT / email / MST, bài đỏ trước, xanh khi lưu, bộ kiểm dài chạy **một lần** ở Task 7, không push, không nhập vào `main`, không deploy.
-- Số migration kế tiếp hôm 2026-12-03 là **0197**; kiểm lại trên mọi nhánh trước khi đặt.
+- Số migration: kế tiếp số lớn nhất trên mọi nhánh **lúc thi công** (2026-12-03 là 0197, nhưng ADR-0240 cũng xin số này). Chữ «0197» ở dưới là chỗ giữ, thay bằng số thật.
 - **Trần gói trang Đơn hàng dư 0 byte** (120.479 / 120.479). Không sửa `src/shared/permissions.ts`, `src/shared/muc-giao-dien.ts` (nằm trong gói này). `src/goi-trang-nhe.test.ts` đỏ ⇒ dừng, báo số byte, chờ chủ.
-- **Lượt kiểm GitHub** ước > 6 phút ⇒ dừng, trình chủ. Đo ở Task 4 và Task 7, theo cách Phần 1 đã ghi ở sổ thi công.
+- **Lượt kiểm GitHub.** Nền 2026-12-03: lượt thật trên `e6b4bfd7e` mất **7:56**, dài nhất là đo khung, phần `npm test` dài nhất khoảng 278 giây; mốc «6 phút» cũ đã vượt **trước** Phần 2 và chủ chưa chọn hướng rút thêm. Điều kiện dừng và trình chủ: một phần `npm test` ước > 6 phút, hoặc Phần 2 làm cả lượt dài thêm hơn **30 giây** so với nền. Không thêm màn đo khung nếu tránh được. Đo ở Task 4 và Task 7 theo cách Phần 1 đã ghi.
 - **Không nới hàng rào:** `ALLOWED_EDGES`, `VIEW_CHO_TRIGGER_VC`, `LEGACY_TABLES`, danh sách miễn của Phần 1 (`TRAN_MIEN` = 34). Cần nới ⇒ dừng, trình chủ.
 - Tên trigger **không** bắt đầu bằng `staff_` hay `stf_` (`src/migrations-n1.test.ts`): dùng tiền tố `xoa_tk_` cho tài khoản, `xoa_hs_` cho hồ sơ — kể cả trigger của chính bảng `stf_staff_trash`.
 - `getActiveStaff` và câu nền mỗi yêu cầu giữ đúng ba câu (`src/modules/auth/nen-moi-yeu-cau.test.ts`): **không** thêm câu đọc; cửa đăng nhập đóng nhờ `staff.active = 0`.
@@ -42,10 +67,10 @@ Chủ gõ trực tiếp ở phiên thi công serene-wilbur, nguyên văn: «theo
 
 ## Quyết định
 
-**Chờ chủ** (đang trình; kế hoạch viết theo khuyến nghị, đổi thì sửa đúng chỗ ghi mã):
+**Chủ đã trả lời 2026-12-03 (chọn khuyến nghị; nguyên văn ở mục trên):**
 
-- **P2-1 — Nhân viên từng lập đơn có xoá được không, và tên trên chứng từ cũ ra sao.** Khuyến nghị: xoá được khi không còn việc dở; **tên vẫn hiện trên dòng lịch sử** (đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy) vì đó là dấu vết ai đã làm. Đây là **ngoại lệ có tên** của ADR-0238 Đ1 và tiêu chí 4, cần dòng bổ sung ở ADR. **Trước khi có lời chủ** làm được: Task 1 trọn vẹn; phần ADR đã chốt của Task 2, 3 (hàm quyền, điều kiện đơn và số dư, lệnh Xoá, Khôi phục). **Chờ lời chủ:** danh sách «việc dở» của tài khoản và `NGOAI_LE_CO_CHU_Y_HO_SO` — để thành hàm, danh sách riêng, thêm sau không phải sửa phần đã làm.
-- **P2-2 — Cái gì chặn xoá hồ sơ, cái gì để nguyên.** ADR-0164 Đ2 chỉ nêu đơn và số dư; Đ4 đòi «không dòng còn hiệu lực trỏ tới bản ghi đã ẩn». Khuyến nghị: thoả thuận thương mại còn hiệu lực thì **chặn** (siết thêm Đ2); vai, liên hệ, giấy tờ, nhóm hỗ trợ thì **để nguyên** để khôi phục y nguyên (hiểu hẹp Đ4 như chủ chọn ở C3 cho đơn). Task 1 không phụ thuộc câu này.
+- **P2-1 — Nhân viên từng lập đơn có xoá được không, và tên trên chứng từ cũ ra sao.** Khuyến nghị: xoá được khi không còn việc dở; **tên vẫn hiện trên dòng lịch sử** (đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy) vì đó là dấu vết ai đã làm. Đây là **ngoại lệ có tên** của ADR-0238 Đ1 và tiêu chí 4, cần dòng bổ sung ở ADR. Danh sách «việc dở» và `NGOAI_LE_CO_CHU_Y_HO_SO` để thành hàm, danh sách riêng.
+- **P2-2 — Cái gì chặn xoá hồ sơ, cái gì để nguyên.** ADR-0164 Đ2 chỉ nêu đơn và số dư; Đ4 đòi «không dòng còn hiệu lực trỏ tới bản ghi đã ẩn». Khuyến nghị: thoả thuận thương mại còn hiệu lực thì **chặn** (siết thêm Đ2); vai, liên hệ, giấy tờ, nhóm hỗ trợ thì **để nguyên** để khôi phục y nguyên (hiểu hẹp Đ4 như chủ chọn ở C3 cho đơn).
 
 **Người lập kế hoạch quyết** (đảo ngược được, đã ghi để soát):
 
@@ -92,7 +117,7 @@ Chủ gõ trực tiếp ở phiên thi công serene-wilbur, nguyên văn: «theo
 - [ ] **Bước 2:** `node --test src/migrations-thung-rac-ho-so.test.ts` ⇒ FAIL.
 - [ ] **Bước 3: Khảo sát** mọi câu `UPDATE pty_*`, `UPDATE staff`, và câu chèn nhiều hồ sơ một lúc; ghi «câu → chặn / miễn / không với tới» vào đầu migration, theo khuôn 0196.
 - [ ] **Bước 4:** viết 0197, chạy lại bài Bước 2 cùng `src/architecture.test.ts src/hang-du-lieu.test.ts src/migrations-n1.test.ts src/migrations-tai-xe-doi-tac.test.ts src/migrations-thung-rac-don.test.ts src/migrations-dispatch.test.ts src/migrations-so-dai-ly.test.ts 'src/modules/parties/*.test.ts' 'src/modules/staff/*.test.ts' src/modules/auth/nen-moi-yeu-cau.test.ts` ⇒ PASS.
-- [ ] **Bước 5: Đo** danh sách đơn 500 dòng **và câu nền mỗi yêu cầu (`getActiveStaff`)** trước / sau khi đổi `v_pty_party_label` (`EXPLAIN QUERY PLAN` phải dùng chỉ mục một phần, không quét bảng Thùng rác). Ghi số vào sổ.
+- [ ] **Bước 5: Đo** (viết dấu Thùng rác trong view bằng tập **không tương quan** `NOT IN (SELECT party_id FROM v_pty_party_trash)`, không `EXISTS` theo từng dòng: `find_by_id` chạy ở **mọi** lời gọi có đăng nhập đang dựng lại cả view này, `EXPLAIN` phải cho thấy tập chỉ dựng một lần) danh sách đơn 500 dòng **và câu nền mỗi yêu cầu (`getActiveStaff`)** trước / sau khi đổi `v_pty_party_label` (`EXPLAIN QUERY PLAN` phải dùng chỉ mục một phần, không quét bảng Thùng rác). Ghi số vào sổ.
 - [ ] **Bước 6: Lưu** — «Thùng rác của hồ sơ và tài khoản ở cơ sở dữ liệu (ADR-0238 Phần 2)».
 
 ### Task 2: Hàm quyền và câu hỏi điều kiện
@@ -128,8 +153,8 @@ Chủ gõ trực tiếp ở phiên thi công serene-wilbur, nguyên văn: «theo
 **Tệp:** tạo `tests/audit/thung-rac-ho-so-khung.mjs`, `src/thung-rac-quet-ho-so-{1,2}.test.ts`, `tests/audit/thung-rac-ho-so-ghi-ds.mjs`, `src/thung-rac-ho-so-ghi.test.ts`.
 
 - [ ] **Bước 1: Quét đọc.** Gieo hồ sơ đã xoá và tài khoản đã xoá mang dấu riêng ở tên, SĐT, email, số giấy tờ, số tài khoản nhận tiền; gieo tư cách tổ chức, chuyến đã chạy, đơn cũ, phiếu hỗ trợ đã đóng, dòng sổ. Gọi **mọi** route GET với mọi ghế (khung Phần 1). Luật: SĐT, email, giấy tờ, số tài khoản **không route nào** trả cho ai trừ Toàn quyền ở ba route Thùng rác, chi tiết bản ghi mở thẳng, nhật ký và phiếu xoá dữ liệu cá nhân; **tên** chỉ ở `NGOAI_LE_CO_CHU_Y_HO_SO` (dòng lịch sử — P2-1, mỗi mục một lý do). Danh sách `CHUA_LOC_HO_SO` chỉ co lại; `CHUA_NHAY_HO_SO` cho route chưa gieo tới. Bài tự kiểm: thêm cố ý một route không lọc ⇒ đỏ.
-- [ ] **Bước 2: Quét ghi.** Mọi route ghi có tham số hoặc thân trỏ hồ sơ / tài khoản phải ở đúng một nhóm: **qua cổng** (`ctx.chanGhiHoSoDaXoa(partyId)`, `ctx.chanGhiTaiKhoanDaXoa(staffId)`), **không chạm**, hoặc **miễn có lý do** (trần số mục miễn). Dùng lại bộ bắt «kết quả cổng phải được dùng» mà phiên «Siết bài quét Thùng rác» đã làm (nhánh `claude/trusting-mcnulty-82503e`); nhánh đó chưa vào `main` thì **chờ hoặc báo**, không chép tay.
-- [ ] **Bước 3: Đo giờ** hai tệp quét trên máy rảnh, ghi `scripts/thoi-gian-test.json`, chạy lại `bangChia` ⇒ dưới 6 phút, không thì dừng.
+- [ ] **Bước 2: Quét ghi.** Mọi route ghi có tham số hoặc thân trỏ hồ sơ / tài khoản phải ở đúng một nhóm: **qua cổng** (`ctx.chanGhiHoSoDaXoa(partyId)`, `ctx.chanGhiTaiKhoanDaXoa(staffId)`), **không chạm**, hoặc **miễn có lý do** (trần số mục miễn). Dùng lại bộ bắt «kết quả cổng phải được dùng» mà phiên «Siết bài quét Thùng rác» đã làm — **đã có trên `main`** (3.64); dùng lại, không chép tay.
+- [ ] **Bước 3: Đo giờ** hai tệp quét trên máy rảnh, ghi `scripts/thoi-gian-test.json`, chạy lại `bangChia` ⇒ theo điều kiện dừng ở «Ràng buộc chung».
 - [ ] **Bước 4: Lưu** với danh sách «chưa lọc» đầy đủ (bài xanh vì danh sách có tên).
 
 ### Task 5: Lọc đọc và gắn cổng ghi ở `parties`, `staff`, `accounts`, `dang-ky`, `auth`
@@ -149,12 +174,12 @@ Chủ gõ trực tiếp ở phiên thi công serene-wilbur, nguyên văn: «theo
 ### Task 7: Giao diện, hàng rào, tài liệu, kiểm toàn bộ
 
 - [ ] **Bước 1: Giao diện.** Nút «Xoá» ở `web/staff.ts` (cả hàng bảng và thẻ — gom một hàm dựng nút cho hai chỗ) và `web/parties.ts` (cạnh «Gộp vào hồ sơ khác…»; hồ sơ gắn tài khoản hiện lối sang màn tài khoản). Nút hiện bằng chính hàm `quyenXoa…`. Dùng `web/hop-ly-do.ts`. `web/thung-rac.ts`: thêm khối «Hồ sơ», «Tài khoản» và **lọc theo loại** (Đ6, còn thiếu từ Phần 1). Hộp theo mục «Lời chủ 2026-12-03».
-- [ ] **Bước 2: Bất biến** `R-PTY-XOA-1` (một dòng mở), `R-PTY-XOA-2` (không đơn chưa xoá đứng tên hồ sơ đã xoá), `R-STF-XOA-2` (tài khoản ở Thùng rác ⇒ `active = 0`, không phiên mở, không Face ID), `R-STF-XOA-3` (luôn còn Toàn quyền đang hoạt động), `R-STF-XOA-4` (tài khoản ở Thùng rác ⇔ hồ sơ của nó có dòng mở `nguon = 'TAI_KHOAN'`), `R-PTY-XOA-3` (không điều khoản, mức riêng, cấp riêng, hạn mức còn hiệu lực trỏ hồ sơ đã xoá). Mỗi luật phá thử ⇒ đỏ ⇒ hoàn nguyên.
-- [ ] **Bước 3: Tài liệu** `docs/SO-HANG-RAO.md` (mỗi trigger / bài quét / cổng có ngày quan sát chặn thật), `docs/kernel-18.md`, `docs/SYSTEM-DESIGN.md`, `docs/CHANGE-GUIDE.md`, bảng tham chiếu + `npm run tham-chieu`, bài hướng dẫn, mục nhật ký phiên bản mới. Dòng bổ sung ADR-0238 **chỉ khi** có lời chủ cho P2-1; sửa bằng công cụ sửa tệp.
+- [ ] **Bước 2: Bất biến** `R-PTY-XOA-1` (một dòng mở), `R-PTY-XOA-2` (không đơn chưa xoá đứng tên hồ sơ đã xoá), `R-STF-DAXOA-1` (tài khoản ở Thùng rác ⇒ `active = 0`, không phiên mở, không Face ID), `R-STF-DAXOA-2` (luôn còn Toàn quyền đang hoạt động), `R-STF-DAXOA-3` (tài khoản ở Thùng rác ⇔ hồ sơ của nó có dòng mở `nguon = 'TAI_KHOAN'`), `R-PTY-XOA-3` (không điều khoản, mức riêng, cấp riêng, hạn mức còn hiệu lực trỏ hồ sơ đã xoá). Mỗi luật phá thử ⇒ đỏ ⇒ hoàn nguyên.
+- [ ] **Bước 3: Tài liệu** `docs/SO-HANG-RAO.md` (mỗi trigger / bài quét / cổng có ngày quan sát chặn thật), `docs/kernel-18.md`, `docs/SYSTEM-DESIGN.md`, `docs/CHANGE-GUIDE.md`, bảng tham chiếu + `npm run tham-chieu`, bài hướng dẫn, mục nhật ký phiên bản mới. Dòng bổ sung ADR-0238 cho P2-1, P2-2 theo mục «Việc hoãn có người nhận»; sửa bằng công cụ sửa tệp.
 - [ ] **Bước 4: Kiểm một lần:** `npm run typecheck`, `npm test`, `npm run test:e2e` (kịch bản mới `thung-rac-ho-so`), kịch bản Chrome của `/staff`, `/parties`, `/thung-rac`, `do-khung-ci` nếu thêm màn. Đỏ có từ trước thì chứng minh bằng `main`.
 - [ ] **Bước 5: Người kiểm độc lập** soát toàn nhánh, **thử chạy thật** mọi nhóm lệnh ghi trên bản ghi đã xoá, không chỉ đọc mã; **người đánh giá giao diện** chấm ba màn ở khổ 390 và 1280. Sửa, soát lại.
 - [ ] **Bước 6: Báo cáo** bốn mục cho chủ, ảnh thật, một lệnh `day-len`; nói rõ **cần triển khai** (migration 0197).
 
 ## Còn chờ chủ
 
-- **P2-1**, **P2-2** (mục Quyết định).
+- **Lời cho phép bắt đầu thi công Phần 2** và thứ tự với ADR-0240 (mục cùng tên).

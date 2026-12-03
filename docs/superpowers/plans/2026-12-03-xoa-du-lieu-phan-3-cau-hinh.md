@@ -10,13 +10,19 @@
 
 **Đối chiếu:** Oracle 5 (cấu hình là dữ liệu có ngày hiệu lực; ngừng trước khi gỡ khỏi danh sách); MWG T1, T2 (một nơi sinh giá: Google Sheet). Chọn: khoá trạng thái «đã tắt» bằng trigger, dấu đã xoá ở bảng riêng của module chủ.
 
+## Chủ trả lời P3-1 (2026-12-03)
+
+Khôi phục dịch vụ lấy giá đang có trên Google Sheet, vẫn ngừng bán: chủ chọn khuyến nghị. Nguyên văn «báo phiên Đợt 1: theo khuyến nghị cả ba câu», gõ ở phiên chính, chuyển qua phiên chính; nguồn và ngày giờ đầy đủ ở kế hoạch Phần 2, mục «Chủ trả lời ba câu». **Nơi giữ dấu của loại đối tác** (`parties`, không phải `pricing`) đã báo chủ cùng lượt nhưng ba câu trên không gồm điểm này: **chưa có lời riêng**, làm theo nguyên tắc trong chính ADR-0238 và ghi đúng như vậy ở dòng bổ sung ADR.
+
+**Thứ tự:** như kế hoạch Phần 2, mục «Thứ tự với đề xuất ADR-0240»; chữ người dùng thấy dùng tên trang hiện hành, số migration đặt lúc thi công.
+
 ## Lời chủ 2026-12-03 về hộp «Xoá»
 
 Như mục cùng tên ở kế hoạch Phần 2: một câu `CAU_HOI_XOA` cho mọi loại, lý do xoá không bắt buộc, cột `reason` nhận NULL, lý do khôi phục vẫn bắt buộc. Số đơn ở «Ngừng bán theo ngày» đã do nhánh `claude/serene-wilbur-77ba2b` sửa, không làm lại.
 
 ## Ràng buộc chung
 
-Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phút, không nới hàng rào, việc hoãn phải có task nhận, bộ kiểm dài chạy một lần). Cộng:
+Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, điều kiện dừng về lượt kiểm GitHub, không nới hàng rào, việc hoãn phải có task nhận, bộ kiểm dài chạy một lần). Cộng:
 
 - `billing` không có cạnh tới `catalog`, `pricing`: **không** đặt trigger ở `bil_*` đọc view mới; chặn ở máy chủ, thêm luật bất biến, ghi lý do ở `docs/SO-HANG-RAO.md`.
 - Câu SQL về `prc_sales_block`, `ctl_attribute*` phải ở đúng tệp repo đang giữ chúng (`src/luat-ban-mot-tep.test.ts`, `src/dac-diem-chi-mot-tep.test.ts`).
@@ -32,13 +38,13 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 
 ## Quyết định
 
-**Chờ chủ:**
+**Chủ đã trả lời 2026-12-03:**
 
-- **P3-1 — Giá khi khôi phục dịch vụ.** Trong lúc dịch vụ ở Thùng rác, Google Sheet vẫn là nơi quyết giá. Khuyến nghị: cho đồng bộ cập nhật như thường; khôi phục thì dịch vụ mang **giá đang có trên Sheet** và vẫn ngừng bán. Hệ quả: tiêu chí 7 («giống hệt trước khi xoá») không áp cho dòng `catalog_item` — cần dòng bổ sung ADR-0238. Chủ chọn ngược lại thì Task 2 bỏ dòng đó khỏi câu đồng bộ.
+- **P3-1 — Giá khi khôi phục dịch vụ (chọn khuyến nghị).** Trong lúc dịch vụ ở Thùng rác, Google Sheet vẫn là nơi quyết giá. Khuyến nghị: cho đồng bộ cập nhật như thường; khôi phục thì dịch vụ mang **giá đang có trên Sheet** và vẫn ngừng bán. Hệ quả: tiêu chí 7 («giống hệt trước khi xoá») không áp cho dòng `catalog_item` — cần dòng bổ sung ADR-0238.
 
 **Người lập kế hoạch quyết:**
 
-- **Dấu đã xoá ở module chủ bảng:** `ctl_service_trash` (catalog), `pty_role_type_trash` (**parties** — bảng `pty_role_type` thuộc `parties`), `prc_rate_tier_trash`, `prc_commission_rule_trash` (pricing). Trang ghép ADR-0238 mục 1 ghi «loại đối tác / cấp / mức (`pricing`)»; cùng câu đó nêu nguyên tắc «từng module chủ giữ cho bản ghi gốc của mình», và `parties` không có cạnh tới `pricing`. Làm theo nguyên tắc; dòng bổ sung ADR trình chủ cùng P3-1; **Task 1 chỉ bắt đầu sau khi chủ trả lời**.
+- **Dấu đã xoá ở module chủ bảng:** `ctl_service_trash` (catalog), `pty_role_type_trash` (**parties** — bảng `pty_role_type` thuộc `parties`), `prc_rate_tier_trash`, `prc_commission_rule_trash` (pricing). Trang ghép ADR-0238 mục 1 ghi «loại đối tác / cấp / mức (`pricing`)»; cùng câu đó nêu nguyên tắc «từng module chủ giữ cho bản ghi gốc của mình», và `parties` không có cạnh tới `pricing`. Làm theo nguyên tắc; dòng bổ sung ADR ghi ở Task 5 Bước 4.
 - **Hồ sơ đang ở Thùng rác vẫn tính là «đang mang» loại / cấp.** `soHoSoTheoVai`, `soDoiTac` đếm cả hồ sơ đó, và Phần 2 khoá sửa vai của nó, nên loại / cấp ấy chưa xoá được. Giữ chặn (hướng an toàn: khôi phục hồ sơ thì loại phải còn), nhưng câu 409 nói «trong đó N hồ sơ ở Thùng rác — nhờ Toàn quyền khôi phục hồ sơ, gỡ vai rồi xoá lại». Đảo ngược được; báo chủ ở báo cáo cuối.
 - **Đã tắt là điều kiện bắt buộc, và bị khoá khi ở Thùng rác.** Dịch vụ: `catalog_override.hidden = 1` (dịch vụ chỉ rời Sheet mà `hidden = 0` thì phải ngừng bán trước, nếu không khôi phục xong là bán ngay). Loại: `pty_role_type.active = 0` **và** `prc_beneficiary_role.active = 0`. Cấp: `prc_rate_tier.active = 0`. Mức: đã hết hạn hoặc đã huỷ.
 - **Năm loại đối tác có sẵn** không tắt được nên không xoá được; nút không hiện.
@@ -102,4 +108,4 @@ Như kế hoạch Phần 2 (trần gói Đơn hàng dư 0, GitHub dưới 6 phú
 
 ## Còn chờ chủ
 
-- **P3-1** (chặn Task 1) và dòng bổ sung ADR-0238 về nơi giữ dấu của loại đối tác.
+- **Lời cho phép bắt đầu** Phần 3 (sau khi Phần 2 vào `main`).
