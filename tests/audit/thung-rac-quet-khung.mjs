@@ -52,8 +52,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import * as esbuild from "esbuild";
-import { ROOT, openDb, seedStaff, world } from "./harness.mjs";
+import { ROOT, loiTraMaDon, openDb, seedStaff, world } from "./harness.mjs";
 import { gieoMocXep } from "./gieo-vc.mjs";
+import { KHONG_CHAM_DON, MIEN_CONG_DON_DA_XOA, ROUTE_CHI_DOC, TRA_DON_CON_LO, TRA_MA_DON, TRAN_CON_LO } from "./thung-rac-route-ghi-ds.mjs";
 import { CAU_DA_XOA } from "../../src/shared/thung-rac.ts";
 
 export const SO_PHAN = 2;
@@ -177,6 +178,11 @@ export const NGOAI_LE_CO_CHU_Y = {
     lyDo: `${C7_GIU} — lượt quét là việc người quét đã làm: số theo người giữ lượt của đơn đã xoá. Không vào SO_GIU_NGUYEN: lượt «đã dùng» của X10 phải BỎ trước lệnh Xoá (vé đã dùng chặn trả vé) nên số đổi ở bước đó; bài riêng src/thung-rac-ve.test.ts so ngay trước / sau lệnh Xoá`,
     dauVetDuocPhep: [], soDuocDoi: true,
   },
+  // 2026-12-03 (điểm nhỏ của người kiểm độc lập): xem trước gộp hồ sơ. Hai số đếm ĐƠN phải rời (DANH_SACH_ROI_DI); lý do chặn giữ (nợ Trả sau vẫn tính đơn đã xoá — C2) kèm «Đơn đã xoá»
+  // thay mã (A4); số dòng sổ công nợ giữ (ADR-0165 Đ2 — bài «số đếm» của src/modules/parties/gop-route.test.ts so riêng từng số).
+  "POST /api/parties/:id/merge/preview": {
+    lyDo: `xem trước gộp hồ sơ — ${TRA_SAU}; dòng sổ công nợ giữ nguyên (ADR-0165 Đ2)`, dauVetDuocPhep: [], giuDong: true, soDuocDoi: true,
+  },
   "GET /api/anh-ban-giao/cho-xoa": {
     lyDo: "hàng chờ dọn kho ảnh bàn giao (chỉ Toàn quyền, ô order.photo.purge): ảnh của đơn đã xoá VẪN phải dọn (ADR-0164 Đ4 miễn tác vụ dọn ảnh) — giữ dòng kèm «Đơn đã xoá»; mã đơn (id) cho Toàn quyền mở thẳng đơn",
     dauVetDuocPhep: ["id"], soDuocDoi: true,
@@ -219,6 +225,8 @@ export const DANH_SACH_ROI_DI = {
   "GET /api/van-chuyen/lich": (j) => [j.chang, j.nhapChoDatGap, j.soNhap],
   // Task 6: số khách theo đơn đã xác nhận (X7 có dịch vụ vé Tour Đảo ZV2) rời màn đối chiếu; năm ô «sổ vé» được khác (SO_VE).
   "GET /api/ve/doi-chieu": (j) => [j.dong],
+  // 2026-12-03: hai số đếm ĐƠN của bảng xem trước gộp (ADR-0165 Đ2 «số tính từ đơn thì lọc») — các đơn bên đặt là TO_CHUC.
+  "POST /api/parties/:id/merge/preview": (j) => [j.donDoi, j.donGiu],
 };
 
 /** Route PHẢI thấy đơn sẽ xoá ở lượt nhạy S1 (dấu vết hoặc khác S0′) với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
@@ -245,6 +253,7 @@ export const PHAI_NHAY = [
   "GET /api/anh-ban-giao/don/:orderId", "GET /api/anh-ban-giao/don/:orderId/tom-tat", "GET /api/anh-ban-giao/anh/:anhId", "GET /api/anh-ban-giao/cho-xoa",
   // Task 5b (chủ C7): lần Từ chối của ghế Hướng dẫn viên trên X3; ba dòng mức X11, X12 chụp.
   "GET /api/dispatch/han-muc-tu-choi", "GET /api/pricing/hoa-hong/:id/sua", "GET /api/pricing/muc-ta/gan/:id/sua", "GET /api/pricing/muc-rieng/:id/sua",
+  "POST /api/parties/:id/merge/preview", // 2026-12-03: TO_CHUC là bên đặt của X1, X4, X5
 ];
 
 /**
@@ -326,8 +335,16 @@ const DONG_ROUTE = await docRoute();
 export const TAT_CA_ROUTE = DONG_ROUTE.map(([k]) => k);
 /** Route công khai (cổng `public`): không phụ thuộc ghế — gọi MỘT lần mỗi lượt, không phiên (ghế KHACH); gọi 12 lần thì chạm trần lượt gọi của trang vé công khai (429). */
 const CONG_KHAI = new Set(DONG_ROUTE.filter(([, a]) => a === "public").map(([k]) => k));
-/** Route ĐỌC được quét: mọi GET + `POST /api/ledger/balances` (chỉ đọc). `POST /api/ve/quet` KHÔNG quét ở đây (có nhánh ghi lượt quét — bài riêng Task 6). */
-export const ROUTE_QUET = [...new Set(TAT_CA_ROUTE.filter((k) => k.startsWith("GET ") || k === "POST /api/ledger/balances"))].sort();
+/**
+ * Route ĐỌC được quét: mọi GET + mọi route POST chỉ đọc (ROUTE_CHI_DOC của thung-rac-route-ghi-ds.mjs — lấy thẳng, không chép tay: route mới khai «chỉ đọc» là tự vào đây và phải khai
+ * THAN_GUI / THAM_SO). `POST /api/ve/quet` KHÔNG quét ở đây (có nhánh ghi lượt quét — bài riêng Task 6). Route GHI có trả mã đơn: TRA_MA_DON / TRA_DON_CON_LO + hàng rào H8 của khung thử.
+ */
+export const ROUTE_QUET = [...new Set(TAT_CA_ROUTE.filter((k) => k.startsWith("GET ") || ROUTE_CHI_DOC.includes(k)))].sort();
+/** Thân gửi lên của route POST được quét (mọi route không phải GET có đúng một dòng). */
+export const THAN_GUI = {
+  "POST /api/ledger/balances": (f) => ({ orderIds: idsTra(f).split(",") }),
+  "POST /api/parties/:id/merge/preview": () => ({ intoPartyId: TO_CHUC_MUC }),
+};
 
 // ---- Tham số đường dẫn: KHAI TỪNG ROUTE (bài tĩnh: mọi `:x` của mọi route quét có dòng ở đây, không dòng thừa) ------------------------------------------------
 // Mỗi dòng: (f, x) => { duong, ganDon?, sinhSau? }. `f`: dữ kiện gieo (f.x1 … có sau khi gieo đơn sẽ xoá); `x`: đơn đã xoá đang thử (dòng gắn đơn gọi với từng đơn). `ganDon`: tham số là đơn đã xoá / dòng con của nó ⇒ phép (c), không so số.
@@ -365,6 +382,7 @@ export const THAM_SO = {
   "GET /api/parties/:id/documents/:did/tep": () => ({ duong: `/api/parties/${TO_CHUC}/documents/${GIA}/tep` }), // :did giả
   "GET /api/parties/:id/documents/:did/tep/:tid": () => ({ duong: `/api/parties/${TO_CHUC}/documents/${GIA}/tep/${GIA}` }), // giả
   "GET /api/parties/:id": () => ({ duong: `/api/parties/${TO_CHUC}` }),
+  "POST /api/parties/:id/merge/preview": () => ({ duong: `/api/parties/${TO_CHUC}/merge/preview` }), // hồ sơ phụ = bên đặt của Y, X1, X4, X5 (tổ chức ⇒ luôn có lý do chặn, bảng số vẫn đủ)
   "GET /api/parties/:id/tai-khoan-nhan-tien": () => ({ duong: `/api/parties/${TO_CHUC}/tai-khoan-nhan-tien` }),
   "GET /api/to-chuc/:id": () => ({ duong: `/api/to-chuc/${TO_CHUC}` }),
   "GET /api/parties/:id/to-chuc": () => ({ duong: `/api/parties/pty-${DOI_TAC}/to-chuc` }),
@@ -423,7 +441,8 @@ const idsTra = (f) => [f.y.id, ...(f.x1 ? f.xoa.map((x) => x.id) : [])].join(","
 /** Các lời gọi của một route: [nhãn biến thể, đường dẫn, thân, ganDon, sinhSau]. */
 function loiGoi(k, f) {
   const [method, path] = k.split(" ");
-  if (k === "POST /api/ledger/balances") return [{ bien: "", method, duong: path, than: { orderIds: idsTra(f).split(",") } }];
+  const than = THAN_GUI[k]?.(f);
+  if (method !== "GET" && !path.includes(":")) return [{ bien: "", method, duong: path, than }];
   if (path.includes(":")) {
     const mau = THAM_SO[k](f0Gia, f0Gia.x1);
     if (!f.x1 && (mau.ganDon || mau.sinhSau)) return []; // đối tượng chưa có ở S0 / S0′
@@ -431,7 +450,7 @@ function loiGoi(k, f) {
     const dsDon = mau.ganDon && !mau.motLan ? f.xoa : [f.x1];
     return dsDon.map((x, i) => {
       const t = THAM_SO[k](f, x);
-      return { bien: bienCuaDon(i), method, duong: t.duong, ganDon: !!t.ganDon, sinhSau: !!t.sinhSau };
+      return { bien: bienCuaDon(i), method, duong: t.duong, than, ganDon: !!t.ganDon, sinhSau: !!t.sinhSau };
     });
   }
   const ds = [{ bien: "", method, duong: path }, { bien: "q", method, duong: `${path}?q=${CHU_TIM}` }];
@@ -1271,15 +1290,34 @@ function kiemTinh() {
       assert.ok(NGUON_DON.has(t), `${t} phải thuộc nguồn dữ liệu đơn`);
     }
   });
-  test("[tĩnh] chia phần: mọi route quét ở ĐÚNG một phần, không phần rỗng; quét mọi GET + POST /api/ledger/balances, KHÔNG quét POST /api/ve/quet", () => {
+  test("[tĩnh] chia phần: mọi route quét ở ĐÚNG một phần, không phần rỗng; quét mọi GET + mọi route POST chỉ đọc (kèm thân gửi lên), KHÔNG quét POST /api/ve/quet", () => {
     const phan = Array.from({ length: SO_PHAN }, (_, i) => routeCuaPhan(i));
     assert.ok(phan.every((p) => p.length > 0), "có phần rỗng");
     const gop = phan.flat().sort();
     assert.deepEqual(gop, [...ROUTE_QUET].sort(), "hợp các phần ≠ toàn bộ route quét (bỏ sót / trùng)");
     assert.equal(new Set(gop).size, gop.length, "một route ở hai phần");
-    assert.ok(ROUTE_QUET.includes("POST /api/ledger/balances") && !ROUTE_QUET.includes("POST /api/ve/quet"));
-    assert.deepEqual(ROUTE_QUET.filter((k) => !k.startsWith("GET ") && k !== "POST /api/ledger/balances"), []);
+    const khongGet = ROUTE_QUET.filter((k) => !k.startsWith("GET "));
+    for (const k of ["POST /api/ledger/balances", "POST /api/parties/:id/merge/preview"]) assert.ok(khongGet.includes(k), `${k} phải được quét`);
+    assert.ok(!ROUTE_QUET.includes("POST /api/ve/quet"));
+    assert.deepEqual(khongGet, [...ROUTE_CHI_DOC].sort(), "route POST được quét ≠ danh sách «chỉ đọc»");
+    assert.deepEqual(Object.keys(THAN_GUI).sort(), khongGet, "mỗi route POST được quét có đúng một dòng THAN_GUI");
     assert.ok(ROUTE_QUET.length >= 230, `chống bài rỗng: chỉ ${ROUTE_QUET.length} route quét`);
+  });
+  test("[tĩnh] route GHI không qua cổng mà trả mã đơn / số của đơn (TRA_MA_DON, TRA_DON_CON_LO): tên là route ghi có thật của hai danh sách, có lý do, không trùng; phần còn lộ chỉ co lại; hàng rào H8 nhận đúng", () => {
+    const ghi = { ...KHONG_CHAM_DON, ...MIEN_CONG_DON_DA_XOA };
+    for (const [k, v] of Object.entries({ ...TRA_MA_DON, ...TRA_DON_CON_LO })) {
+      assert.ok(k in ghi, `${k}: không còn ở danh sách route ghi không qua cổng — gỡ dòng`);
+      assert.ok(!ROUTE_CHI_DOC.includes(k), `${k}: route chỉ đọc thì được quét, không khai ở đây`);
+      assert.ok(typeof v === "string" && v.trim().length >= 40, `${k}: thiếu lý do`);
+    }
+    assert.deepEqual(Object.keys(TRA_MA_DON).filter((k) => k in TRA_DON_CON_LO), [], "một route ở cả hai bảng");
+    assert.ok(Object.keys(TRA_DON_CON_LO).length <= TRAN_CON_LO && TRAN_CON_LO <= 0, "phần còn lộ chỉ co lại (2 lúc lập 2026-12-03, 0 từ bản 3.64)");
+    const ma = "TD-20261203-0001";
+    assert.match(loiTraMaDon("POST", "/api/parties/pty-1/contacts", "{}", `{"a":"${ma}"}`) ?? "", /^H8: POST \/api\/parties\/:id\/contacts/, "route ghi chưa khai trả mã đơn");
+    assert.equal(loiTraMaDon("POST", "/api/parties/pty-1/contacts", `{"a":"${ma}"}`, `{"a":"${ma}"}`), null, "mã do chính lời gọi gửi lên");
+    assert.equal(loiTraMaDon("POST", "/api/ve/quet", "{}", `{"a":"${ma}"}`), null, "route đã khai");
+    assert.equal(loiTraMaDon("POST", "/api/orders/o1/money-edit", "{}", `{"a":"${ma}"}`), null, "route qua cổng (410 trước mọi dữ liệu)");
+    assert.equal(loiTraMaDon("GET", "/api/orders", "", ma), null, "GET do bài quét đường đọc lo");
   });
   test("[tĩnh] THAM_SO khai ĐỦ: mọi route quét có tham số `:x` có đúng một dòng (đường dẫn sinh ra không còn `:`); không dòng thừa", () => {
     const can = ROUTE_QUET.filter((k) => k.includes(":")).sort();

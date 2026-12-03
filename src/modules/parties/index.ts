@@ -751,8 +751,9 @@ function xemTruocDto(t: TinhGop, xemDiaChiA: boolean): MergePreviewResponse {
       ...ke.congViec.bo.map((x) => muc("CONG_VIEC", nhanViec(x.cv), NHAN_BO_VAI[x.lyDo])),
       ...ke.quanHe.chiDong.map((x) => muc("QUAN_HE", `${x.qh.fromName} — ${x.qh.typeName} — ${x.qh.toName}`, NHAN_CHI_DONG[x.lyDo])),
     ],
-    donDoi: t.don.doi,
-    donGiu: t.don.giuDaGiao + t.don.giuDaHuy,
+    // ADR-0238 Đ1, ADR-0165 Đ2: số tính từ ĐƠN bỏ đơn đã xoá; số tính từ SỔ (`dongNoGiu`) giữ — dòng nợ của đơn đã xoá vẫn nằm ở hồ sơ phụ sau khi gộp (ADR-0068 báo trước điều đó).
+    donDoi: t.don.doiConSong,
+    donGiu: t.don.giuConSong,
     dongNoGiu: t.soNo,
   };
 }

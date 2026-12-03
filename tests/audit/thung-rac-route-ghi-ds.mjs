@@ -23,6 +23,7 @@ const CHI_PHI_CHUYEN = "chi phí của CHUYẾN đã chạy (điều chỉnh, đ
 const DON_KHO = "chạy lại hàng chờ dọn kho tệp / phiếu xoá — theo hàng chờ, không theo một đơn (ảnh, biên lai của đơn đã xoá vẫn phải dọn — Task 5, 6)";
 const KHO_VE = "kho vé: nhập lô, xác nhận lô, bỏ lô, sửa mã tour của lô, mở lại vé của lô đã huỷ — lệnh trên LÔ VÉ, không theo đơn (ADR-0164 Đ2: vé riêng lẻ không thuộc quyết định xoá đơn)";
 const QUET_VE = "quét theo MÃ VÉ: vé của đơn đã xoá đã trả / huỷ trước lệnh Xoá (ADR-0164 Đ2) nên lượt quét bị từ chối theo trạng thái vé; lượt quét mới gắn đơn đã xoá bị trigger vdt_scan_khong_ghi_don_da_xoa chặn";
+/** Nhóm này KHÔNG chỉ là lý do: mọi route mang nó được bài quét đường đọc (thung-rac-quet-khung.mjs) gọi như route GET — khai route mới ở đây thì phải khai cả tham số, thân gửi lên. */
 const CHI_DOC = "route POST chỉ ĐỌC (thân là bộ lọc / câu hỏi), không ghi dòng nào";
 const TAO_DON = "tạo đơn MỚI — chưa có đơn nào để ở Thùng rác";
 
@@ -152,6 +153,7 @@ export const KHONG_CHAM_DON = {
   "POST /api/tra-luc-checkin/dich-vu": CAI_DAT,
   "POST /api/tra-luc-checkin/dich-vu/go": CAI_DAT,
   "POST /api/tro-ly/cai-dat": CAI_DAT,
+  "POST /api/tro-ly/hoi": CAI_DAT, // CÓ ghi (lượt hỏi, câu hỏi đã che) nên không phải «chỉ đọc»; chỉ đọc bảng tl_* và tên gọi của người hỏi, không đọc đơn (2026-12-03)
   "POST /api/tro-ly/loi-dan": CAI_DAT,
   "POST /api/tro-ly/ngu-canh": CAI_DAT,
   "POST /api/tro-ly/thu": CAI_DAT,
@@ -200,7 +202,6 @@ export const KHONG_CHAM_DON = {
   "PUT /api/ve/cai-dat": CAI_DAT,
   "POST /api/ledger/balances": CHI_DOC,
   "POST /api/parties/:id/merge/preview": CHI_DOC,
-  "POST /api/tro-ly/hoi": CHI_DOC,
   "POST /api/van-chuyen/chuyen/:id/chi-phi/chup-lai": CHI_PHI_CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dao": CHI_PHI_CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh": CHI_PHI_CHUYEN,
@@ -368,3 +369,53 @@ export const KHONG_CHAM_DON = {
   "POST /api/tra-sau/muc-toi-da": TRA_SAU_HO_SO,
   "PUT /api/tra-sau/goi-y/:cap": TRA_SAU_HO_SO,
 };
+
+/** Mọi route POST chỉ đọc — bài quét đường đọc lấy thẳng từ đây (không chép tay), xem CHI_DOC. */
+export const ROUTE_CHI_DOC = Object.keys(KHONG_CHAM_DON).filter((k) => KHONG_CHAM_DON[k] === CHI_DOC);
+
+// ---- THÂN TRẢ VỀ CỦA ROUTE GHI KHÔNG QUA CỔNG (2026-12-03, điểm nhỏ của người kiểm độc lập ADR-0238 Phần 1) ------------------------------------------------------------
+// Bài quét đường đọc gọi GET và ROUTE_CHI_DOC; route GHI cũng có thể trả dữ liệu của đơn. Route «qua cổng» trả 410 trước mọi dữ liệu nên không cần khai. Route của hai danh sách trên mà
+// thân trả về mang mã đơn phải có tên ở ĐÚNG MỘT trong hai bảng dưới, kèm lý do. MÁY BẮT: khung thử tests/audit/harness.mjs (`call`) ném lỗi «H8» khi một route như thế trả mã đơn dạng
+// thật (TD-YYYYMMDD-NNNN) mà không có trong lời gọi — mọi bài dùng khung thử là bài canh (khuôn H7). Danh sách lập bằng ĐO: chạy 4.778 bài dùng khung thử ngày 2026-12-03, ghi mọi route
+// ghi có thân chứa mã / id đơn. GIỚI HẠN: chỉ bắt route có bài kiểm đi tới nhánh trả mã; không bắt con số đếm, tên khách, id đơn (uuid); bài dùng mã đơn giả khác dạng thì không thấy.
+const THAN_CHUYEN = "thân = chiTietChuyen / cuocChiTiet, cùng hàm dựng với GET /api/van-chuyen/chuyen/:id và cuoc-cua-toi/:id (đã quét): suatChuyenDto thay mã và tên bằng «Đơn đã xoá»; đơn đã xoá không có suất trên chuyến chưa kết thúc (ADR-0164 Đ2, trigger 0196)";
+const THAN_NO_TRA_SAU = "câu chặn «còn đơn trả sau» lấy mã từ ctx.gopHoSo.conNoTraSau — gốc lắp ráp đã thay mã đơn đã xoá bằng «Đơn đã xoá» (A4 của đợt sửa cuối 02/12)";
+const THAN_SO = "sổ tiền / Sổ công nợ: ADR-0165 Đ3, ADR-0238 Đ1 cho người nội bộ thấy mã đơn đã xoá ở đây; chỉ Kế toán, Toàn quyền tới được (ledger.write, dai-ly.nop.xac-nhan)";
+export const TRA_MA_DON = {
+  "POST /api/parties/:id/roles/:rid/end": "câu chặn gỡ vai cuối nêu mã đơn nháp đang chờ xác nhận — donChuaXacNhanCua bỏ đơn ở Thùng rác (chủ 2026-12-03, bài C3 (a) với Thùng rác của vai-khong-tai-khoan-route.test.ts); mã đơn Trả sau còn nợ qua maHoacNhanDaXoa thành «Đơn đã xoá»",
+  "PATCH /api/staff/:id": THAN_NO_TRA_SAU,
+  "PUT /api/staff/:id/roles": THAN_NO_TRA_SAU,
+  "POST /api/parties/phieu-xoa/:pid/thuc-hien": THAN_NO_TRA_SAU,
+  "POST /api/feedback": "thân là phiếu vừa gửi: đơn gắn chỉ chọn được trong đơn CÒN SỐNG (is_trashed = 0); gửi lại cùng mã lần gửi thì câu đọc phiếu tự bỏ mã đơn đã xoá (COLS của src/modules/feedback/repository.ts)",
+  "POST /api/ledger/ky/:period/khoa": "bảng kiểm khoá tháng — như GET /api/ledger/ky (ngoại lệ có chủ ý của bài quét): sổ giữ dòng, «Đơn đã xoá» thay tên (ADR-0165 Đ2)",
+  "POST /api/ledger/settlements": THAN_SO,
+  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": THAN_SO,
+  "POST /api/orders/:id/coc/chuyen": THAN_SO,
+  "POST /api/orders": "thân là chính đơn vừa tạo — chưa có đơn nào để ở Thùng rác",
+  "POST /api/parties/:id/merge": "câu lỗi của lô gộp nêu mã qua donCuaNguoiDat / conNoTraSau — mã đơn đã xoá đã thành «Đơn đã xoá» (A4; bài src/thung-rac-route-ghi.test.ts)",
+  "POST /api/ve/quet": "vé của đơn đã xoá trả 410, không mã đơn, trước mọi dữ liệu — bài riêng src/thung-rac-ve.test.ts (mục 2)",
+  "PUT /api/van-chuyen/chuyen/:id": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/cap-nhat-diem": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/cap-nhat-khach": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/cho-chay-thieu-giay": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/diem/:sid/da-toi": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/doi": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/huy": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/ket-thuc": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/ket-thuc-gian-doan": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/rut": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/thu-hoi-xuat-ben": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/thu-tu": THAN_CHUYEN,
+  "POST /api/van-chuyen/chuyen/:id/xuat-ben": THAN_CHUYEN,
+  "POST /api/van-chuyen/cuoc-cua-toi/:id/diem/:sid/da-toi": THAN_CHUYEN,
+  "POST /api/van-chuyen/cuoc-cua-toi/:id/ket-thuc": THAN_CHUYEN,
+  "POST /api/van-chuyen/cuoc-cua-toi/:id/ket-thuc-gian-doan": THAN_CHUYEN,
+  "POST /api/van-chuyen/cuoc-cua-toi/:id/thu-tu": THAN_CHUYEN,
+  "POST /api/van-chuyen/cuoc-cua-toi/:id/xuat-ben": THAN_CHUYEN,
+};
+/**
+ * CÒN LỘ — lúc lập 2026-12-03 có hai dòng (gỡ vai cuối của hồ sơ, ngừng bán theo ngày); chủ quyết cùng ngày, sửa ở bản 3.64 nên nay RỖNG. CHỈ CO LẠI: TRAN_CON_LO không được tăng.
+ */
+export const TRAN_CON_LO = 0;
+export const TRA_DON_CON_LO = {};

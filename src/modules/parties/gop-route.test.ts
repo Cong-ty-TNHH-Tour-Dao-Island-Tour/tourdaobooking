@@ -146,6 +146,46 @@ test("ADR-0238 (Thùng rác, migration 0196): hồ sơ phụ có đơn đã xác
   assert.throws(() => w.sqlite.prepare("UPDATE orders SET payment_note = 'x' WHERE id = ?").run(id), /da_xoa:/);
 });
 
+/** Đưa đơn vào Thùng rác (chèn thẳng dòng mở như lô Xoá — src/modules/orders/thung-rac-repo.ts). */
+const vaoThungRac = (w: any, id: string) => w.sqlite.prepare(`INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+    VALUES (?, ?, ?, ?, 'Đơn thử nhập trùng', ?, ?, ?, ?)`).run(`tr-${id}`, id, AT, SUP, AT, SUP, AT, SUP);
+/** Một dòng sổ công nợ còn hiệu lực gắn đơn `orderId`, hồ sơ `no` nợ công ty chủ — qua route thật: Kế toán lập yêu cầu điều chỉnh, người thứ hai duyệt (ADR-0115). */
+async function dongSoNo(w: any, orderId: string, no: string) {
+  const chu = w.q("SELECT party_id p FROM v_pty_owner_company")[0].p;
+  const yc = await w.call("POST", "/api/ledger/adjustments", { as: ACC, body: { loai: "dieu_chinh", orderId, benNo: no, benDuocNo: chu, soTien: 10_000, loaiDong: "HELD", lyDo: "Người này giữ hộ tiền khách đưa thêm" } });
+  assert.equal(yc.status, 201, yc.text);
+  const duyet = await w.call("POST", `/api/ledger/adjustment-requests/${yc.json.yeuCauId}/approve`, { as: SUP, body: {} });
+  assert.equal(duyet.status, 201, duyet.text);
+}
+
+test("ADR-0238 Đ1 (số đếm): xem trước gộp KHÔNG đếm đơn đã xoá ở «đơn đổi» và «đơn giữ»; lý do chặn, việc gộp và số dòng sổ công nợ y nguyên", async () => {
+  const w = nen();
+  const A = await taoA(w);
+  const B = await taoB(w);
+  const song = ["d101", "d102", "d103", "d104"].map((d) => `00000000-0000-4000-8000-00000000${d}`);
+  const xoa = ["d201", "d202", "d203", "d204"].map((d) => `00000000-0000-4000-8000-00000000${d}`);
+  for (const ids of [song, xoa]) (["draft", "confirmed", "delivered", "cancelled"] as const).forEach((t, i) => donCua(w, ids[i]!, A, t));
+  await dongSoNo(w, song[2]!, A);
+  await dongSoNo(w, xoa[2]!, A);
+  const dem = (p: any) => [p.json.donDoi, p.json.donGiu, p.json.dongNoGiu];
+  const truoc = await xemTruoc(w, ADM, A, B.partyId);
+  assert.equal(truoc.status, 200, truoc.text);
+  assert.deepEqual(dem(truoc), [4, 4, 2], "đối chứng: khi còn sống cả tám đơn và hai dòng sổ đều được đếm");
+  for (const id of xoa) vaoThungRac(w, id);
+  const sau = await xemTruoc(w, ADM, A, B.partyId);
+  assert.equal(sau.status, 200, sau.text);
+  // Số tính từ ĐƠN thì lọc, số tính từ SỔ thì giữ (ADR-0165 Đ2; ADR-0164 Đ3 «Sổ công nợ không bị lọc dòng»): dòng nợ của đơn đã xoá vẫn nằm ở hồ sơ phụ sau khi gộp.
+  assert.deepEqual(dem(sau), [2, 2, 2]);
+  // Chỉ hai con số đổi: lý do chặn, mục chuyển / giữ / bỏ y nguyên.
+  const boSo = ({ donDoi: _a, donGiu: _b, ...con }: any) => con;
+  assert.deepEqual(boSo(sau.json), boSo(truoc.json));
+  // Việc gộp không đổi: đơn đã xoá vẫn đổi bên đặt như đơn còn sống; nhật ký ghi số đơn THỰC đổi (chỉ Toàn quyền đọc — ADR-0238 Đ1).
+  assert.equal((await gop(w, ADM, A, B.partyId)).status, 200);
+  const ben = (ids: string[]) => ids.map((id) => w.q("SELECT booker_party_id b FROM orders WHERE id = ?", id)[0].b);
+  assert.deepEqual([ben(song), ben(xoa)], [[B.partyId, B.partyId, A, A], [B.partyId, B.partyId, A, A]]);
+  assert.match(w.q("SELECT detail d FROM audit_log WHERE action = 'party_merged' LIMIT 1")[0].d, /đơn đổi người đặt 4$/);
+});
+
 test("G9: đúng HAI dòng party_merged (A và B), chỉ tên + số dòng — không SĐT, không email (A có liên hệ email)", async () => {
   const w = nen();
   const A = await taoA(w);
