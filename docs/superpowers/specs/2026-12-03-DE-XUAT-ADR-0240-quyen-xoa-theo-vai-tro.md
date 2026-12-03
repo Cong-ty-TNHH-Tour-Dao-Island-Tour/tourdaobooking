@@ -8,10 +8,15 @@
 - **Loại:** việc lớn (quyền, dữ liệu). **Cửa:** hai chiều. Tắt công tắc là gỡ quyền; bảng mới chỉ thêm dòng.
 - **Xây trên lỗ đang hở: HC-5.19** (cơ sở dữ liệu đã diễn tập đạt 3/12; sáu kho tệp chưa sao lưu, lịch tuần chưa có lần tự chạy nào được ghi nhận). Cần lời cho phép riêng.
 - **Quan hệ với ADR cũ** (không sửa chữ tệp nào):
-  - **ADR-0238 Đ2:** thay vế «cấp riêng từng người» bằng «cấp theo vai trò, từng người là ngoại lệ». Giữ: mã quyền, chỉ Toàn quyền quyết ai có, phải đi cùng một trong ba quyền gốc, chỉ dùng ứng dụng xác thực. **Đ3, Đ4** (xoá được gì, đơn có tiền) giữ nguyên.
+  - **ADR-0238 Đ2, ba câu bị thay:**
+    1. «Toàn quyền cấp riêng từng người bằng mã quyền «Quyền xoá»» → cấp theo vai trò, từng người là ngoại lệ.
+    2. «Chỉ Toàn quyền cấp hoặc gỡ mã này» → chỉ Toàn quyền quyết **vai trò nào có** và **ai là ngoại lệ**; người gán vai trò thì trao hoặc gỡ quyền theo vai.
+    3. «Không gỡ mã ngầm cùng lô, vì như thế Quản trị gỡ được mã gián tiếp, trái câu «chỉ Toàn quyền gỡ»» → quyền có nhờ vai trò mất cùng lúc với vai trò; quyền cấp riêng vẫn theo câu cũ.
+    Vì vậy Quản trị **cấp và gỡ được gián tiếp** (Đ3 dưới đây). Giữ: mã quyền, phải đi cùng một trong ba quyền gốc, chỉ dùng ứng dụng xác thực. **ADR-0238 Đ3, Đ4** (xoá được gì, đơn có tiền) giữ nguyên.
   - **ADR-0238 «Tên gọi»:** thay tên trang «Thùng rác». Năm tên còn lại giữ nguyên.
   - **ADR-0018 điều 2:** ngoại lệ có tên. Bộ quyền mặc định của vai vẫn cố định trong mã; riêng «Quyền xoá» đọc từ bảng cấu hình. ADR-0018 từng bỏ phương án «Toàn quyền sửa bảng vai → quyền ngay trong app» vì một lần chỉnh đổi quyền hàng chục tài khoản không qua kiểm tra. Lý do mở hẹp: đúng một quyền, ba vai trò, xem trước số người trước khi lưu.
-  - **ADR-0176, ADR-0169 Đ3** (Quản trị gán vai): giữ; làm rõ ở Đ3 dưới đây.
+  - **ADR-0018 điều 3:** vẫn một hàm sinh quyền duy nhất; hàm đó đọc thêm bảng chính sách.
+  - **ADR-0176, ADR-0169 Đ3** (Quản trị gán vai và quyền): quyền gán không đổi, nhưng **hệ quả rộng hơn**. «Quyền xoá» từng là ngoại lệ thứ hai của ADR-0176; nay chỉ còn là ngoại lệ ở công tắc và dòng cộng, bớt riêng.
 
 ## Quyết định
 
@@ -19,7 +24,7 @@
 
 **Đ2. Một cách tính.** Tài khoản có «Quyền xoá» khi (a) có quyền gốc của một vai trò đang bật **và** không bị «Bớt đi»; hoặc (b) được «Cộng thêm» riêng. Nhiều vai trò thì cộng gộp. «Bớt đi» luôn thắng công tắc. Tài khoản giữ Toàn quyền không nhận mã qua công tắc, vì đã xoá được mọi loại. Quyền hiệu lực vẫn ghi ở `stf_permission`; cửa Xoá vẫn chỉ hỏi `can()`.
 
-**Đ3. Ai quyết.** Chỉ Toàn quyền đổi công tắc và đổi dòng cộng, bớt riêng. Quản trị gán một vai trò đang bật thì người nhận **có luôn** «Quyền xoá»; bỏ vai trò thì mất. Đây là cách Oracle: quản trị viên quyết trách nhiệm mang quyền gì, người gán trách nhiệm chỉ gán.
+**Đ3. Ai quyết.** Chỉ Toàn quyền đổi công tắc và đổi dòng cộng, bớt riêng. Quản trị gán một vai trò đang bật thì người nhận **có luôn** «Quyền xoá»; bỏ vai trò thì mất. Điều này áp cho mọi vai sinh một quyền gốc đang bật (Giám đốc, Điều hành chung, Kế toán, Quản lý bán hàng), kể cả khi Quản trị «Cộng thêm» riêng một quyền gốc, và khi tạo tài khoản mới theo vai. Nhân sự không gán được các vai này nên không trao được. Đây là cách Oracle: quản trị viên quyết trách nhiệm mang quyền gì, người gán trách nhiệm chỉ gán.
 
 **Đ4. Đổi công tắc là một lệnh có xem trước.** Trước khi lưu, màn hình nêu số người sẽ có thêm, số người sẽ mất, số người sẽ bị đăng xuất vì đang dùng mã email. Lưu là một lô: dòng cấu hình mới, quyền của người liên quan, nhật ký. Không sửa và không xoá dòng cấu hình cũ, nên luôn tra được vai trò nào có quyền vào ngày nào.
 
@@ -44,11 +49,13 @@
 ## Trang ghép
 1. **Bảng chứa gì.** Bảng mới `stf_role_grant_policy` chỉ chứa một loại: dòng chính sách «quyền gốc × Quyền xoá × bật/tắt». `stf_permission` vẫn là quyền hiệu lực từng tài khoản. `stf_permission_adjustment` vẫn là cộng, bớt riêng.
 2. **Dòng bản đồ quyền.** Không thêm ô: dùng ô có sẵn `admin.manage.superadmin` (chỉ Toàn quyền). `data.trash`, `data.restore` và mọi ô khác không đổi giá trị.
-3. **Cổng nào canh cửa nào.** Route đọc, xem trước, lưu công tắc: cổng `admin` và ô `admin.manage.superadmin` trong thân. Route gán vai giữ cổng cũ; luật «chỉ Toàn quyền đổi Quyền xoá» thu về dòng cộng, bớt riêng. **Chỗ giao diện đổi nghĩa:** dòng xem trước quyền ở màn Sửa tài khoản tính cả công tắc; nút «Xoá» hiện theo quyền hiệu lực như hôm nay.
+3. **Cổng nào canh cửa nào.** Route đọc, xem trước, lưu công tắc: cổng `admin` và ô `admin.manage.superadmin` trong thân. Route gán vai giữ cổng cũ; luật «chỉ Toàn quyền đổi Quyền xoá» thu về dòng cộng, bớt riêng. **Chỗ giao diện đổi nghĩa:** dòng xem trước quyền ở màn Sửa tài khoản tính cả công tắc. Muốn vậy, người sửa được tài khoản phải **đọc** được ba công tắc (`GET /api/staff` trả kèm); đổi thì vẫn chỉ Toàn quyền. Nút «Xoá» hiện theo quyền hiệu lực như hôm nay.
 
 ## Điều chủ cần biết
 - Bật cho Quản lý bán hàng: người đang dùng mã email bị đăng xuất khỏi mọi máy, sau đó chỉ dùng ứng dụng xác thực.
-- Quản trị gián tiếp trao «Quyền xoá» khi gán vai trò đang bật (Đ3).
+- **Quản trị trao và gỡ được «Quyền xoá» gián tiếp** bằng cách gán, bỏ vai trò đang bật (Đ3). Ngày 1/12 bạn duyệt luật chặn đúng việc này. Nếu không muốn, phương án thay là: khi công tắc bật, chỉ Toàn quyền gán được các vai đó; đổi lại, Quản trị không tự thêm được Quản lý bán hàng.
+- Khi công tắc đang bật, bỏ «Cộng thêm» không làm mất quyền; muốn một người không có thì dùng «Bớt đi».
+- «Xem như vai trò khác» không hiện nút «Xoá» dù công tắc bật; chỉ là hiển thị thiếu, không hở quyền.
 - Ba vai trò xoá được gì không rộng thêm: trong phạm vi của mình, đơn có tiền chỉ Toàn quyền.
 - Chữ trên menu dài hơn có thể làm gói trang Đơn hàng vượt trần; vượt thì trình chủ số đo, AI không tự nâng.
 

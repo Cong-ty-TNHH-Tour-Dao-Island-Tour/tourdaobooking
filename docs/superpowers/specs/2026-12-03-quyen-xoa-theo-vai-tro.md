@@ -11,7 +11,7 @@ Toàn quyền bật «Quyền xoá» một lần cho cả vai trò, thay cho m�
 - Ba dòng: Quản trị, Kế toán, Quản lý bán hàng. Mỗi dòng: công tắc, số người đang có quyền nhờ vai trò, người đổi và lúc đổi gần nhất.
 - Gạt công tắc mở hộp xác nhận, nêu: số người sẽ có thêm, số người sẽ mất, số người bị đăng xuất vì đang dùng mã email, số tài khoản kiểu cũ không áp được. Chỉ lưu khi bấm xác nhận.
 - Dưới ba dòng: «Người giữ Quyền xoá» (chuyển từ trang Thùng rác), mỗi người ghi nguồn: «theo vai trò» hoặc «cấp riêng»; nút «Sửa» như hôm nay.
-- Màn Sửa tài khoản giữ chỗ «Chỉnh riêng cho người này»; dòng xem trước quyền tính cả công tắc.
+- Màn Sửa tài khoản giữ chỗ «Chỉnh riêng cho người này»; người có quyền nhờ vai trò thì có câu chỉ sang «Bớt đi» nếu muốn bỏ; dòng xem trước quyền tính cả công tắc.
 
 **2.2. Trang «Dữ liệu đã xoá»** (đường dẫn `/thung-rac` giữ nguyên): chỉ còn danh sách bản ghi và «Khôi phục», kèm một lối sang khối ở 2.1.
 
@@ -37,12 +37,16 @@ Bảng mới `stf_role_grant_policy` (module `staff`), chỉ thêm. Cột: `id`,
 Migration chỉ tạo bảng và trigger, không gieo dòng «bật», không đổi quyền của ai. Số migration: kế tiếp số lớn nhất trên mọi nhánh lúc thi công (lúc soạn lớn nhất là 0196).
 
 ## 4. Luật ở máy chủ
-- **L1. Một hàm tính quyền.** `effectivePermissions` nhận thêm chính sách hiện hành: tính vai, cộng, bớt như cũ; rồi thêm `DATA_TRASH` khi tập kết quả có quyền gốc đang bật, không có `SUPER_ADMIN`, và `DATA_TRASH` không nằm trong phần bớt. Mọi nơi gọi phải truyền chính sách; tham số bắt buộc, để quên là lỗi kiểu.
-- **L2. Đổi công tắc** (`PUT /api/staff/quyen-xoa-theo-vai`, cổng `admin`, ô `admin.manage.superadmin`): đọc người liên quan, tính lại bằng L1, ghi **một lô**: dòng chính sách, `stf_permission`, câu của `haiLopSauDoiQuyen` cho người mất mã email, nhật ký `role_grant_policy_changed` (vai, bật hay tắt, số người; không tên, không số điện thoại). Sau lô, đóng Bảng tin của người bị đăng xuất. Người tự đổi công tắc không bị đổi quyền của chính mình (L1 loại `SUPER_ADMIN`).
+- **L1. Một hàm tính quyền.** `effectivePermissions` nhận thêm chính sách hiện hành: tính vai, cộng, bớt như cũ; rồi thêm `DATA_TRASH` khi tập kết quả có quyền gốc đang bật, không có `SUPER_ADMIN`, và `DATA_TRASH` không nằm trong phần bớt. Tham số chính sách là bắt buộc, quên thì lỗi kiểu. Nơi gọi: `src/modules/staff/index.ts` (đổi vai; tạo tài khoản theo vai; duyệt đăng ký, chỉ vai bên ngoài nên kết quả không đổi), `tuDoiQuyenCuaMinh` và `roleAssignmentProblem` ở `roles.ts`, hai chỗ ở `web/role-picker.ts`. Trình duyệt lấy chính sách từ `GET /api/staff` (thêm ba công tắc và nguồn «theo vai trò» hay «cấp riêng» của từng người). Lệnh khẩn `scripts/staff-lib.mjs` ghi đúng danh sách quyền được đưa, không dùng vai, nên theo luật tài khoản kiểu cũ.
+- **L2. Đổi công tắc** (`PUT /api/staff/quyen-xoa-theo-vai`, cổng `admin`, ô `admin.manage.superadmin`): đọc **mọi tài khoản có vai, kể cả đang ngưng** (xem trước đếm riêng số ngưng), tính lại bằng L1, ghi **một lô**: dòng chính sách, `stf_permission`, câu của `haiLopSauDoiQuyen` cho người mất mã email, nhật ký `role_grant_policy_changed` (vai, bật hay tắt, số người; không tên, không số điện thoại). Sau lô, đóng Bảng tin của người bị đăng xuất. Người tự đổi công tắc không bị đổi quyền của chính mình (L1 loại `SUPER_ADMIN`). Không chạm chính sách nhiều máy, vì `DATA_TRASH` không thuộc danh sách quyền đặt được của chính sách đó.
 - **L3. Xem trước** (`GET …/xem-truoc`) dùng cùng hàm với L2, không ghi gì. Route lưu nhận lại các con số đã xem; lệch thì 409, bắt xem lại.
-- **L4. Chỉ Toàn quyền đổi dòng cộng, bớt riêng** `DATA_TRASH` (giữ phép so đầu `roleAssignmentProblem`). Phép so quyền hiệu lực trong `highPermissionProblem` bỏ qua phần chênh `DATA_TRASH` **do vai trò sinh ra**, chỉ trên đường gán vai. Đường quyền cũ `PUT …/permissions` và tạo tài khoản không vai giữ chặt như hôm nay.
+- **L4. Chỉ Toàn quyền đổi dòng cộng, bớt riêng** `DATA_TRASH` (giữ phép so đầu `roleAssignmentProblem`). Phép so quyền hiệu lực trong `highPermissionProblem` bỏ qua phần chênh `DATA_TRASH` **do vai trò sinh ra**, chỉ khi người làm giữ Quản trị, trên hai đường: đổi vai (`PUT …/roles`) và tạo tài khoản theo vai (`POST /api/staff`). Đường quyền cũ `PUT …/permissions` và tạo tài khoản không vai giữ chặt như hôm nay.
 - **L5. Luật kéo theo** (`quyenXoaThieuGocProblem`) giữ nguyên: mất hết quyền gốc mà còn dòng «cấp riêng» thì 400.
-- **L6. Đua nhau.** Lô gán vai mang điều kiện «chính sách vẫn là bản vừa đọc»; không còn thì 409, tải lại. Bất biến mới `R-STF-XOA-2` (mức fail) là lưới sau cùng: quyền `DATA_TRASH` đang mở của tài khoản có vai phải đúng bằng kết quả L1.
+- **L6. Đua nhau, hai chiều.** Điều kiện `WHERE` ở câu ghi quyền là **không đủ**: câu bị bỏ qua thì lô vẫn thành công và vai đã ghi. Phải có **câu chốt làm cả lô thất bại** đứng đầu lô, theo khuôn câu gác của lô Xoá đơn:
+  - lô đổi vai và lô tạo tài khoản: chốt «chính sách vẫn là bản vừa đọc»;
+  - lô đổi công tắc: chốt «chính sách, vai đang mở, quyền đang mở và dòng cộng bớt vẫn như lúc đọc».
+  Chốt hỏng ⇒ 409 `chinh_sach_da_doi`, tải lại, không dòng nào đổi. Nhánh gỡ Quản trị chạy hai lô: chốt ở **cả hai lô**, mã lỗi tách khỏi `LAST_ADMIN`; lô hai hỏng thì lô một đã ghi, nên người thi công phải nêu cách xử lý trong kế hoạch (ưu tiên đưa về một lô) trước khi viết mã.
+  Bất biến mới `R-STF-XOA-2` (mức fail, chỉ đọc) là lưới sau cùng: quyền `DATA_TRASH` đang mở của tài khoản có vai, kể cả ngưng, phải đúng bằng kết quả L1. Danh sách vai chép vào SQL có bài đối chiếu `ROLE_CODES`, như `R-STF-XOA-1`.
 - **L7. Áp ngay.** Mỗi yêu cầu đọc lại quyền từ CSDL, nên người mất quyền bị từ chối ở lần bấm kế tiếp, không cần đăng nhập lại.
 
 ## 5. Xong khi
@@ -56,15 +60,16 @@ Migration chỉ tạo bảng và trigger, không gieo dòng «bật», không đ
 8. Quản lý bán hàng có mã email lúc bật: yếu tố email kết thúc, mọi phiên đóng trong cùng lô; `R-AUT-MFA-4` sạch.
 9. Con số ở xem trước bằng số người đổi thật; dữ liệu đổi giữa hai bước: 409.
 10. Tài khoản kiểu cũ: không đổi quyền, được đếm ở xem trước.
-11. Phá thử, mỗi cái đỏ rồi hoàn nguyên xanh: bỏ điều kiện L6; bỏ loại trừ «Bớt đi» ở L1; cho Quản trị gọi L2.
-12. Không còn chữ «Thùng rác» ở chữ người dùng thấy (trừ nhật ký phiên bản cũ): bài quét, có danh sách miễn nêu lý do.
-13. Menu: «Dữ liệu đã xoá» ở nhóm «Tài khoản & an toàn» cạnh «Nhật ký»; đường dẫn cũ vẫn mở.
+11. Gán vai chen vào giữa lúc đổi công tắc, và ngược lại: một bên nhận 409, vai và quyền không lệch nhau. Tài khoản ngưng: tính lại đúng, `R-STF-XOA-2` sạch. Quản trị mở Sửa một người có quyền nhờ vai trò rồi lưu không đổi gì: không báo «Sẽ mất», không báo đổi quyền của mình.
+12. Phá thử, mỗi cái đỏ rồi hoàn nguyên xanh: bỏ câu chốt L6 (từng chiều); bỏ loại trừ «Bớt đi» ở L1; cho Quản trị gọi L2.
+13. Không còn chữ «Thùng rác» ở chữ người dùng thấy (trừ nhật ký phiên bản cũ): bài quét, có danh sách miễn nêu lý do (chữ «thùng rác» tả biểu tượng nút ở hướng dẫn Bán hàng).
+14. Menu: «Dữ liệu đã xoá» ở nhóm «Tài khoản & an toàn» cạnh «Nhật ký»; đường dẫn cũ vẫn mở.
 
 ## 6. Không làm
 Không mở cho vai trò khác hay quyền khác. Không đổi điều kiện xoá (ADR-0238 Đ3, Đ4). Không làm xoá hồ sơ, tài khoản, cấu hình (Phần 2, 3) hay xoá vĩnh viễn (ADR-0239). Không đổi mã máy.
 
 ## 7. Tài liệu và hàng rào phải cập nhật cùng lượt
-`docs/data-dictionary.json` + `npm run dict`; bảng tham chiếu (sửa mục «Quyền xoá», «Thùng rác», hai mục chữ; thêm khối mới) rồi sinh lại; `docs/SO-HANG-RAO.md` (L4, L6, bài quét chữ); `docs/SYSTEM-DESIGN.md`; `docs/CHANGE-GUIDE.md`; `docs/kernel-18.md` dòng 4, 12; bài hướng dẫn Quản trị; nhật ký phiên bản (bước A.0); mục lục ADR; tờ `quyen-hoan.json` (lời cho phép HC-5.19).
+`docs/data-dictionary.json` + `npm run dict`; bảng tham chiếu (sửa mục «Quyền xoá», «Thùng rác», hai mục chữ; thêm khối mới) rồi sinh lại; `docs/SO-HANG-RAO.md` (L4, L6, bài quét chữ); `docs/SYSTEM-DESIGN.md`; `docs/CHANGE-GUIDE.md`; `docs/kernel-18.md` dòng 4, 12; bài hướng dẫn Quản trị; bốn nơi đăng ký hành động nhật ký mới (`audit-actions.ts`, `lich-su-noi-bo.ts`, `lich-su-doi-tac.ts`, `audit/cham-tai-khoan.ts`); nhật ký phiên bản (bước A.0); mục lục ADR; tờ `quyen-hoan.json` (lời cho phép HC-5.19).
 
 ## 8. Thứ tự thi công (một phiên, một nhánh, hai phần nhập chung)
 1. **Phần A, quyền:** migration và luật thuần L1 (đỏ trước, xanh sau) → route L2, L3 → L4, L6 và bất biến → khối màn hình.
