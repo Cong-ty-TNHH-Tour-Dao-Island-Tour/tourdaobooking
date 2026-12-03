@@ -99,11 +99,11 @@ const NGOAI_LE: { route: string; lyDo: string; than: unknown; maMongDoi: string 
     maMongDoi: "khong_phai_don_tra_sau",
   },
   // ADR-0238 (Task 3 thêm route; Task 5 xếp ở đây): Xoá / Khôi phục CÓ tác động lên một đơn đã có, kể cả đơn đã «Khách đã trả đủ» — nhưng chỉ thêm / đóng dòng Thùng rác (bảng
-  // riêng ord_order_trash, HC 5.5), không sửa dòng nào của đơn. Thân rỗng ⇒ route dừng ở bước lý do (400 `ly_do`): gọi thật thì đơn mẫu bị xoá và các route sau trả 410 thay vì 409.
+  // riêng ord_order_trash, HC 5.5), không sửa dòng nào của đơn. Thân của bài làm route dừng ở bước lý do (400 `ly_do`): gọi thật thì đơn mẫu bị xoá và các route sau trả 410 thay vì 409.
   {
     route: "POST /api/orders/:id/xoa",
     lyDo: "ADR-0165 Đ1 (đọc theo ADR-0238): Toàn quyền xoá được cả đơn đã Đã giao, đơn có tiền — lệnh không bị khoá sau «Khách đã trả đủ»",
-    than: {},
+    than: { lyDo: "Khách gọi 0905123456 huỷ" }, // Xoá không bắt buộc lý do từ 3.64: thân trống sẽ xoá thật đơn mẫu; lý do có số điện thoại vẫn 400 `ly_do`
     maMongDoi: "ly_do",
   },
   {
