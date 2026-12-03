@@ -14,7 +14,7 @@
 
 Khôi phục dịch vụ lấy giá đang có trên Google Sheet, vẫn ngừng bán: chủ chọn khuyến nghị. Nguyên văn «báo phiên Đợt 1: theo khuyến nghị cả ba câu», gõ ở phiên chính, chuyển qua phiên chính; nguồn và ngày giờ đầy đủ ở kế hoạch Phần 2, mục «Chủ trả lời ba câu». **Nơi giữ dấu của loại đối tác** (`parties`, không phải `pricing`) đã báo chủ cùng lượt nhưng ba câu trên không gồm điểm này: **chưa có lời riêng**, làm theo nguyên tắc trong chính ADR-0238 và ghi đúng như vậy ở dòng bổ sung ADR.
 
-**Thứ tự:** như kế hoạch Phần 2, mục «Thứ tự với đề xuất ADR-0240»; chữ người dùng thấy dùng tên trang hiện hành, số migration đặt lúc thi công.
+**Thứ tự:** làm sau khi Phần 2 vào `main` (lúc đó ADR-0240 cũng đã vào, vì Phần 2 chờ cổng ADR-0240 — kế hoạch Phần 2, mục «Thứ tự với ADR-0240»); chữ người dùng thấy là «Dữ liệu đã xoá» (ADR-0240 Đ7), lấy từ bảng tham chiếu; số migration đặt lúc thi công.
 
 ## Lời chủ 2026-12-03 về hộp «Xoá»
 
