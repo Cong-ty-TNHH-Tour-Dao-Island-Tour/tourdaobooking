@@ -1,6 +1,6 @@
 # Đặc tả — «Quyền xoá» theo vai trò và trang «Dữ liệu đã xoá»
 
-Đi cùng đề xuất ADR-0240 (`2026-12-03-DE-XUAT-ADR-0240-quyen-xoa-theo-vai-tro.md`), thay bản đặc tả một trang sáng 3/12 (lần lưu `78b742691`). Nền đọc: main `d3d807c9a`, đã đưa `e6b4bfd7e` vào nhánh (đều là bản 3.64). **Chờ chủ duyệt, chưa có mã.** Tên «Dữ liệu đã xoá» dùng ở đây là tên khuyến nghị; chủ chọn tên khác thì thay một lượt.
+Đi cùng đề xuất ADR-0240 (`2026-12-03-DE-XUAT-ADR-0240-quyen-xoa-theo-vai-tro.md`), thay bản đặc tả một trang sáng 3/12 (lần lưu `78b742691`). Nền đọc: main `d3d807c9a`, đã đưa `e6b4bfd7e` vào nhánh (đều là bản 3.64). **Chủ duyệt 2026-12-04** (ADR-0240 chính thức: `docs/adr/ADR-0240-quyen-xoa-theo-vai-tro-va-ten-du-lieu-da-xoa.md`); tên «Dữ liệu đã xoá» là tên chủ chọn; Đ3 giữ như viết (Quản trị trao quyền qua vai trò). Đặc tả này là căn cứ thi công.
 
 ## 1. Việc gì, cho ai, vì sao
 Toàn quyền bật «Quyền xoá» một lần cho cả vai trò, thay cho mở từng tài khoản. Trang chứa bản ghi đã xoá mang tên chuẩn hơn và nằm đúng nhóm «Tài khoản & an toàn».
