@@ -9,7 +9,7 @@ import {
 import { hashPin, verifyDummy, verifyPin } from "./password";
 import { isValidPin, normalizePhone } from "./phone";
 import {
-  accountIdOfParty, closeAdjustmentStatement, closePermissionStatement, countActiveAdmins, findById, findByPhone, insertAdjustmentStatement, insertPermissionStatement,
+  accountIdOfParty, cauChotChinhSach, cauChotDoiCongTac, cauChotQuanTriKhac, chenChinhSachStatement, demTaiKhoanKieuCuGiuQuyen, docDauVanChinhSach, docHangChinhSach, docHangTaiKhoanCongTac, docNguoiCapRiengQuyenXoa, DAU_VAN_NGAN_CACH_DONG, DAU_VAN_NGAN_CACH_PHAN, closeAdjustmentStatement, closePermissionStatement, countActiveAdmins, findById, findByPhone, insertAdjustmentStatement, insertPermissionStatement,
   insertStaffInactiveStatement, insertStaffStatement, labelsByIds, listAll, mfaDeadlinesRow, mfaEnrollSetRow, mfaGraceAll, mfaGraceIfNullRow, openAdjustments, parsePermissions, partiesWithAccount, partiesWithOrgLink, phonesByParty, recordLoginRow, sessionOwnersByIds, setPinActivateStatement, setPinStatement as setPinRow, taiKhoanChoXacMinhRows, touchCredentialsStatement, updateStaffStatement, upsertThanhDuoiStatement,
   type AdjustmentRow, type StaffRow,
 } from "./repository";
@@ -19,8 +19,9 @@ import {
 } from "./rules";
 import type { PartyMatchResponse, StaffAccount, StaffProfile } from "../../shared/contracts";
 import { PERMISSION_CODES, type PermissionCode } from "../../shared/permissions";
-import { ROLES, ROLE_CODES, effectivePermissions, rolesLabelTheo, groupOf, isRoleCode, type RoleAssignment, type RoleCode } from "../../shared/roles";
+import { CHINH_SACH_QUYEN_XOA_TAT, ROLES, ROLE_CODES, dauVanChinhSach, effectivePermissions, rolesLabelTheo, groupOf, isRoleCode, type ChinhSachQuyenXoa, type GocQuyenXoa, type RoleAssignment, type RoleCode } from "../../shared/roles";
 import { docGhim } from "../../shared/muc-giao-dien";
+import { taiKhoanTuHang } from "../../shared/quyen-xoa-theo-vai";
 import { addDays, vnToday } from "../../shared/vn-date";
 
 export type { StaffAccount, StaffProfile };
@@ -232,7 +233,8 @@ export async function createAccountOnPartyStatements(
   actorId: string,
   at: string,
 ): Promise<{ id: string; statements: D1PreparedStatement[]; permissions: PermissionCode[] }> {
-  const { permissions } = effectivePermissions(input.roles, { adds: [], removes: [] });
+  // Chỉ vai bên ngoài (dòng dưới ném nếu có quyền nội bộ) — không bao giờ nhận «Quyền xoá» qua công tắc, nên chính sách không đổi kết quả: dùng hằng «mọi công tắc tắt».
+  const { permissions } = effectivePermissions(input.roles, { adds: [], removes: [] }, CHINH_SACH_QUYEN_XOA_TAT);
   if (permissions.length === 0) throw new Error("createAccountOnPartyStatements: vai trò không mang quyền nào"); // LC-1c không bắt được tài khoản không quyền
   // Chỉ vai bên ngoài (đợt 1: bốn loại đối tác mở): biến thể này không ghi ân hạn lớp hai nên không nhận quyền nội bộ.
   if (coQuyenNoiBo(permissions)) throw new Error("createAccountOnPartyStatements: chỉ dùng cho vai trò bên ngoài");
@@ -285,18 +287,26 @@ export function renameAccountStatements(db: D1Database, account: StaffAccount, f
 
 /**
  * Đặt tập quyền của tài khoản: đóng dòng quyền bị bỏ, mở dòng quyền mới (không xoá — lịch sử giữ nguyên).
- * Khi bỏ ADMIN, `guarded` là câu đóng ADMIN có điều kiện "còn quản trị viên hoạt động khác" và MỌI câu còn lại mang cùng điều kiện
+ * [Đường quyền kiểu cũ PUT …/permissions — giữ như hôm nay.] Khi bỏ ADMIN, `guarded` là câu đóng ADMIN có điều kiện "còn quản trị viên hoạt động khác" và MỌI câu còn lại mang cùng điều kiện
  * (điều kiện bất biến trong giao dịch nên tất cả cùng áp dụng hoặc cùng không). Người gọi đặt `guarded` ĐẦU batch, ngay sau đó là câu nhật ký
  * `changes() > 0`, rồi đến `rest`; nếu `guarded.changes = 0` → 409 và không có gì thay đổi, không có dòng nhật ký.
  */
 export function setPermissionStatements(
   db: D1Database,
-  args: { staffId: string; current: readonly PermissionCode[]; next: readonly PermissionCode[]; actorId: string; at: string },
-): { guarded: D1PreparedStatement | null; rest: D1PreparedStatement[]; changed: boolean } {
+  args: { staffId: string; current: readonly PermissionCode[]; next: readonly PermissionCode[]; actorId: string; at: string; /** Lô MỘT (ADR-0240 L6): không câu nào mang điều kiện «còn quản trị viên khác» — người gọi đặt `cauChotQuanTriKhac` ĐẦU lô. */ motLo?: boolean },
+): { guarded: D1PreparedStatement | null; rest: D1PreparedStatement[]; changed: boolean; goQuanTri: boolean } {
   const { staffId, current, next, actorId, at } = args;
   const removed = current.filter((c) => !next.includes(c));
   const added = next.filter((c) => !current.includes(c));
   const revokesAdmin = removed.includes("ADMIN");
+  if (args.motLo) {
+    return {
+      guarded: null,
+      rest: [...removed.map((c) => closePermissionStatement(db, staffId, c, actorId, at, false)), ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, false))],
+      changed: removed.length + added.length > 0,
+      goQuanTri: revokesAdmin,
+    };
+  }
   return {
     guarded: revokesAdmin ? closePermissionStatement(db, staffId, "ADMIN", actorId, at, true) : null,
     rest: [
@@ -304,8 +314,11 @@ export function setPermissionStatements(
       ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, revokesAdmin)),
     ],
     changed: removed.length + added.length > 0,
+    goQuanTri: revokesAdmin,
   };
 }
+
+// Lô MỘT cho đường đổi vai (`motLo: true`, ADR-0240 L6): `guarded` luôn null, mọi câu không điều kiện; câu chốt «còn quản trị viên khác» do người gọi đặt đầu lô (cauChotQuanTriKhac).
 
 /**
  * Đặt PIN mới (hash) và thu hồi mọi phiên cũ. `at` (mili-giây) = mốc `credentials_changed_at`; phiên mới cấp ngay sau phải dùng
@@ -355,8 +368,14 @@ export interface RoleChange {
   /** Câu vai (module parties) — ĐÓNG trước, MỞ sau, để trigger LC-3 không vấp khi đổi nhóm trong một lần lưu. */
   roleStatements: D1PreparedStatement[];
   adjustmentStatements: D1PreparedStatement[];
-  /** Như setPermissionStatements: `guarded` ≠ null khi lần đổi gỡ ADMIN (route chạy hai batch — xem accounts). */
-  permissions: { guarded: D1PreparedStatement | null; rest: D1PreparedStatement[] };
+  /**
+   * ADR-0240 L6 — MỘT lô cho mọi nhánh. Câu chốt ĐẦU lô (cả lô thất bại khi hỏng, khuôn DAU_CHAN_XOA): [«còn quản trị viên khác» — chỉ khi lần đổi gỡ ADMIN, dấu `quanTriKhac`] rồi
+   * [«chính sách vẫn là bản vừa đọc», dấu `chinhSach`]. Mọi câu quyền / chỉnh tay bên dưới KHÔNG mang điều kiện: câu chốt đã làm hết việc, lô hỏng thì không dòng nào đổi.
+   */
+  chot: D1PreparedStatement[];
+  permissions: { rest: D1PreparedStatement[] };
+  /** Lần đổi gỡ ADMIN (để route giữ câu chỉ đường K6 và dịch dấu `quanTriKhac` thành LAST_ADMIN). */
+  goQuanTri: boolean;
   next: PermissionCode[];
   dropped: PermissionCode[];
   changed: boolean;
@@ -368,12 +387,12 @@ export interface RoleChange {
  */
 export function roleChangeStatements(
   db: D1Database,
-  args: { account: StaffAccount; partyId: string; state: AccountRoleState; next: RoleAssignment; actorId: string; at: string; today: string },
+  args: { account: StaffAccount; partyId: string; state: AccountRoleState; next: RoleAssignment; actorId: string; at: string; today: string; /** Chính sách «Quyền xoá» ĐÃ ĐỌC để tính quyền — câu chốt so lại đúng bản này (ADR-0240 L1, L6). */ chinhSach: ChinhSachQuyenXoa },
 ): RoleChange {
-  const { account, partyId, state, next, actorId, at, today } = args;
-  const { permissions: nextPermissions, dropped } = effectivePermissions(next.roles, next);
-  const perm = setPermissionStatements(db, { staffId: account.id, current: account.permissions, next: nextPermissions, actorId, at });
-  const guarded = perm.guarded !== null;
+  const { account, partyId, state, next, actorId, at, today, chinhSach } = args;
+  const { permissions: nextPermissions, dropped } = effectivePermissions(next.roles, next, chinhSach);
+  const perm = setPermissionStatements(db, { staffId: account.id, current: account.permissions, next: nextPermissions, actorId, at, motLo: true });
+  const guarded = false;
   const closing = state.rows.filter(
     (r) => r.validTo === null && ((isRoleCode(r.roleTypeCode) && !next.roles.includes(r.roleTypeCode)) || LEGACY_ACCOUNT_ROLES.includes(r.roleTypeCode)),
   );
@@ -395,7 +414,9 @@ export function roleChangeStatements(
   return {
     roleStatements,
     adjustmentStatements,
-    permissions: { guarded: perm.guarded, rest: perm.rest },
+    chot: [...(perm.goQuanTri ? [cauChotQuanTriKhac(db, account.id)] : []), cauChotChinhSach(db, dauVanChinhSach(chinhSach))],
+    permissions: { rest: perm.rest },
+    goQuanTri: perm.goQuanTri,
     next: nextPermissions,
     dropped,
     changed: perm.changed || roleStatements.length > 0 || adjustmentStatements.length > 0,
@@ -448,15 +469,16 @@ const laHoSoTaiKhoan = (id: string, coTaiKhoan: ReadonlySet<string>, vai: Readon
  */
 export async function createAccountWithRolesStatements(
   db: D1Database,
-  input: { fullName: string | null; phone: string; assignment: RoleAssignment; existingPartyId: string | null; xemDanhBa: boolean },
+  input: { fullName: string | null; phone: string; assignment: RoleAssignment; existingPartyId: string | null; xemDanhBa: boolean; /** Chính sách «Quyền xoá» ĐÃ ĐỌC (ADR-0240 L1): câu chốt ĐẦU lô so lại đúng bản này. */ chinhSach: ChinhSachQuyenXoa },
   actorId: string,
 ): Promise<CreateWithRoles> {
   const now = new Date();
   const at = now.toISOString();
   const today = vnToday(now);
   const { assignment } = input;
-  const { permissions } = effectivePermissions(assignment.roles, assignment);
-  const statements: D1PreparedStatement[] = [];
+  const { permissions } = effectivePermissions(assignment.roles, assignment, input.chinhSach);
+  // ADR-0240 L6: câu chốt «chính sách vẫn là bản vừa đọc» ĐỨNG ĐẦU lô — chính sách đổi chen giữa lúc đọc và lúc ghi thì cả lô lui (409 chinh_sach_da_doi), không tài khoản nào được tạo lệch.
+  const statements: D1PreparedStatement[] = [cauChotChinhSach(db, dauVanChinhSach(input.chinhSach))];
   let partyId: string;
   if (input.existingPartyId) {
     const party = await partySummary(db, input.existingPartyId);
@@ -515,4 +537,49 @@ export async function accountRoleCodesOf(db: D1Database, staffId: string): Promi
   const acct = await getStaffAccount(db, staffId);
   if (!acct) return [];
   return (await accountRoleCodes(db, [acct])).get(staffId) ?? [];
+}
+
+// =================================================================================================================================================
+// «Quyền xoá» THEO VAI TRÒ (ADR-0240). Chính sách nằm ở stf_role_grant_policy; hàm dưới trả CÂU LỆNH CHƯA CHẠY để accounts gộp MỘT db.batch() cùng nhật ký.
+// =================================================================================================================================================
+export { cauChotChinhSach, cauChotQuanTriKhac, demTaiKhoanKieuCuGiuQuyen, docNguoiCapRiengQuyenXoa };
+
+export interface HangChinhSachQuyenXoa { goc: GocQuyenXoa; bat: boolean; luc: string | null; nguoi: string | null }
+/** Chính sách hiện hành. Quyền gốc chưa có dòng nào = TẮT, `luc`/`nguoi` null. `nguoi` = nhãn tài khoản người đổi (route CHỈ trả cho Toàn quyền — vai ẩn, ADR-0042). */
+export async function docChinhSachQuyenXoa(db: D1Database): Promise<{ chinhSach: ChinhSachQuyenXoa; dau: string; hang: HangChinhSachQuyenXoa[] }> {
+  const rows = await docHangChinhSach(db);
+  const hang: HangChinhSachQuyenXoa[] = (["ADMIN", "ACCOUNTING", "SALES_MANAGER"] as const).map((goc) => {
+    const r = rows.find((x) => x.goc === goc);
+    return { goc, bat: r?.bat === 1, luc: r?.luc ?? null, nguoi: r?.nguoi ?? null };
+  });
+  const chinhSach = Object.fromEntries(hang.map((h) => [h.goc, h.bat])) as ChinhSachQuyenXoa;
+  return { chinhSach, dau: dauVanChinhSach(chinhSach), hang };
+}
+/** Dấu vân chính sách tính ở CSDL (cùng biểu thức câu chốt) — bài kiểm so với `dauVanChinhSach` phía TypeScript. */
+export const docDauVanChinhSachTuCSDL = docDauVanChinhSach;
+
+/**
+ * Đầu vào của lệnh đổi công tắc và xem trước: chính sách + mọi tài khoản được chọn (câu chọn DÙNG CHUNG, kể cả đang ngưng) + dấu vân gộp để câu chốt so lại.
+ * Dấu vân = dấu chính sách + '#' + các dòng văn bản nối ';' theo id — dựng từ ĐÚNG các cột đã đọc, nên mọi thứ kế hoạch dùng đều nằm trong dấu.
+ */
+export async function docDauVaoDoiCongTac(db: D1Database): Promise<{ chinhSach: ChinhSachQuyenXoa; hang: HangChinhSachQuyenXoa[]; taiKhoan: ReturnType<typeof taiKhoanTuHang>[]; dauVan: string }> {
+  const [cs, rows] = await Promise.all([docChinhSachQuyenXoa(db), docHangTaiKhoanCongTac(db)]);
+  return { chinhSach: cs.chinhSach, hang: cs.hang, taiKhoan: rows.map(taiKhoanTuHang), dauVan: `${cs.dau}${DAU_VAN_NGAN_CACH_PHAN}${rows.map((r) => r.t).join(DAU_VAN_NGAN_CACH_DONG)}` };
+}
+
+/**
+ * Câu lệnh của MỘT lần đổi công tắc (L2), theo thứ tự: câu chốt gộp ĐẦU lô → dòng chính sách mới → quyền «Quyền xoá» của từng người đổi. Người gọi nối thêm câu của `haiLopSauDoiQuyen`
+ * cho người mất mã email (module accounts, vì dùng yếu tố hai lớp của auth) và nhật ký cuối lô. `moi` = chính sách SAU lần đổi; `quyenSau` của mỗi người đã tính sẵn.
+ */
+export function doiCongTacStatements(
+  db: D1Database,
+  args: { goc: GocQuyenXoa; bat: boolean; dauVan: string; at: string; by: string; theoNguoi: readonly { id: string; permissions: readonly PermissionCode[]; them: boolean }[] },
+): { chot: D1PreparedStatement; chinhSach: D1PreparedStatement; quyen: Map<string, D1PreparedStatement[]> } {
+  const quyen = new Map<string, D1PreparedStatement[]>();
+  for (const n of args.theoNguoi) {
+    const co = n.permissions.includes("DATA_TRASH");
+    if (n.them && !co) quyen.set(n.id, [insertPermissionStatement(db, n.id, "DATA_TRASH", args.by, args.at, false)]);
+    else if (!n.them && co) quyen.set(n.id, [closePermissionStatement(db, n.id, "DATA_TRASH", args.by, args.at, false)]);
+  }
+  return { chot: cauChotDoiCongTac(db, args.dauVan), chinhSach: chenChinhSachStatement(db, { goc: args.goc, bat: args.bat, at: args.at, by: args.by }), quyen };
 }

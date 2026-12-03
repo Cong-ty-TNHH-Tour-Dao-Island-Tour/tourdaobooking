@@ -264,6 +264,7 @@
 | `pty_bank_account` | bảng | tài khoản nhận tiền của CÔNG TY CHỦ (ADR-0108 đ2; migration 0087), chính sách có hiệu lực: tối đa một dòng mở mỗi hồ sơ, chỉ đóng một lần (valid_to), không sửa, không xoá; trigger chỉ cho hồ sơ đang mở vai OWNER_COMPANY. Ghi bằng ô company.legal.write. Số tài khoản KHÔNG vào nhật ký, KHÔNG vào CompanyDto công khai, KHÔNG vào kho tri thức Trợ lý |
 | `v_pty_khach_thuan` | view công bố | cột: party_id |
 | `v_pty_co_vai_khac_khach` | view công bố | cột: party_id |
+| `v_pty_account_open_role` | view công bố | cột: party_id, role_type_code, role_group |
 | `v_pty_open_role_group` | view công bố | cột: party_id, role_group |
 | `v_pty_party_label` | view công bố | cột: id, display_name, party_kind, active, sort_key |
 | `v_pty_owner_company` | view công bố | cột: party_id |
@@ -287,6 +288,7 @@
 | `staff` | bảng | tên cũ, giữ nguyên (ADR-0002 điều 2); cột chết: role, full_name |
 | `stf_permission` | bảng |  |
 | `stf_permission_adjustment` | bảng |  |
+| `stf_role_grant_policy` | bảng | chính sách «Quyền xoá» theo vai trò (ADR-0240, migration 0197), CHỈ-THÊM (trigger cấm sửa/xoá, và chặn dòng mới có mốc không lớn hơn dòng cũ của cặp). Một dòng = quyền gốc (ADMIN, ACCOUNTING, SALES_MANAGER) × quyền được cấp (DATA_TRASH) × bật/tắt; dòng hiệu lực của cặp = valid_from_at lớn nhất, không có dòng = TẮT; BẢNG RỖNG khi phát hành = mọi công tắc tắt. Mã hợp lệ kiểm ở máy chủ (GOC_CUA_QUYEN_XOA, TOAN_QUYEN_GRANTED của src/shared/roles.ts), không CHECK liệt kê. Quyền hiệu lực vẫn ghi ở stf_permission (do hàm effectivePermissions tính); chỉ Toàn quyền đổi (PUT /api/staff/quyen-xoa-theo-vai, một lô: dòng chính sách + quyền + nhật ký role_grant_policy_changed). Không dữ liệu cá nhân |
 | `stf_permission_type` | bảng tra cứu |  |
 | `stf_thanh_duoi` | bảng | ADR-0187 Đ2.3 (migration 0153): nút thanh dưới điện thoại người dùng tự chọn — một dòng mỗi tài khoản, ghi đè tại chỗ (sở thích hiển thị, không phải quyền; lịch sử ở nhật ký bottom_tabs_changed). trang = khoá trang cách nhau dấu phẩy theo thứ tự chọn, tối đa 4 (nút Tôi luôn có, không lưu); rỗng = về mặc định. Khoá hợp lệ và quyền mở trang kiểm ở mã (ghimDuoc của src/shared/muc-giao-dien.ts), lọc lại lúc vẽ. |
 | `v_stf_staff_label` | view công bố | cột: id, label, active, party_id |

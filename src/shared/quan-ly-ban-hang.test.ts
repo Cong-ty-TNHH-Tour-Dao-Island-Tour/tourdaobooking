@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MATRIX, can, type PermissionCode } from "./permissions.ts";
-import { ROLES, canManageAccount, defaultPermissions, highPermissionProblem, roleAssignmentProblem, type RoleAssignment, type RoleCode } from "./roles.ts";
+import { CHINH_SACH_QUYEN_XOA_TAT, ROLES, canManageAccount, defaultPermissions, highPermissionProblem, roleAssignmentProblem, type RoleAssignment, type RoleCode } from "./roles.ts";
 import { GOI_CHINH } from "./muc-giao-dien-goi.ts";
 import { TRANG } from "./muc-giao-dien.ts";
 
@@ -17,6 +17,7 @@ const xet = (nguoiLam: "HR" | "ADMIN" | "SUPER", tu: { roles: RoleCode[]; adds?:
     currentPermissions: [...new Set([...defaultPermissions(tu.roles), ...(tu.adds ?? [])])],
     currentAdjustments: { adds: tu.adds ?? [], removes: [] },
     next: toi,
+    chinhSach: CHINH_SACH_QUYEN_XOA_TAT,
   });
 
 test("Đ1: vai sinh Bán hàng + Quản lý bán hàng; nội bộ; không quyền tiền", () => {

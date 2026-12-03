@@ -3,7 +3,7 @@
 // Ô vai mang data-kind="role", ô chỉnh tay data-kind="add"/"remove": mã INTERN vừa là mã vai vừa là mã quyền, chọn phần tử phải kèm data-kind.
 import { MA_QUYEN_TIEN, PERMISSION_CODES, PERMISSION_LABEL, isExternalPermission, type PermissionCode } from "../src/shared/permissions";
 import {
-  ROLES, ROLE_CODES, ROLE_GROUP_LABEL, QUAN_TRI_GRANTED, SUPER_ADMIN_GRANTED, TOAN_QUYEN_GRANTED, effectivePermissions, groupOf, laiNoiBoBenNgoaiProblem, permissionsLabel, taiKhoanLaiProblem, vaiQuanTriGanDuoc, vaiTaiXeDoiTacXungDot,
+  ROLES, ROLE_CODES, ROLE_GROUP_LABEL, type ChinhSachQuyenXoa, QUAN_TRI_GRANTED, SUPER_ADMIN_GRANTED, TOAN_QUYEN_GRANTED, effectivePermissions, groupOf, laiNoiBoBenNgoaiProblem, permissionsLabel, taiKhoanLaiProblem, vaiQuanTriGanDuoc, vaiTaiXeDoiTacXungDot,
   type RoleCode, type RoleGroup,
 } from "../src/shared/roles";
 import { h } from "./dom";
@@ -14,7 +14,7 @@ export interface RolePicker { readonly el: HTMLElement; value(): RolePickerValue
 const CHECK_STYLE = "width:auto;display:inline;margin:0 6px 0 0"; // như ô tick sẵn có của web/staff.ts
 
 // `tenVai`: tên hiện hành (CSDL) của vai do máy chủ trả (GET /api/staff — Task 3b); mã thiếu → tên gốc ROLES[c].name.
-export function rolePicker(opts: { initial: RolePickerValue; actorIsSuperAdmin: boolean; actorLaQuanTri: boolean; current: readonly PermissionCode[] | null; tenVai?: Readonly<Record<string, string>> }): RolePicker {
+export function rolePicker(opts: { initial: RolePickerValue; actorIsSuperAdmin: boolean; actorLaQuanTri: boolean; current: readonly PermissionCode[] | null; tenVai?: Readonly<Record<string, string>>; /** ADR-0240 L1: chính sách «Quyền xoá» theo vai trò (từ GET /api/staff) — BẮT BUỘC, quên truyền là lỗi kiểu. */ chinhSach: ChinhSachQuyenXoa }): RolePicker {
   const roleBoxes = new Map<RoleCode, HTMLInputElement>();
   const addBoxes = new Map<PermissionCode, HTMLInputElement>();
   const removeBoxes = new Map<PermissionCode, HTMLInputElement>();
@@ -41,7 +41,7 @@ export function rolePicker(opts: { initial: RolePickerValue; actorIsSuperAdmin: 
     const vaiXungDot = (c: RoleCode): boolean => !v.roles.includes(c) && vaiTaiXeDoiTacXungDot([...v.roles, c]);
     const congTayLai = (p: PermissionCode): boolean =>
       !v.adds.includes(p) && (() => {
-        const sau = effectivePermissions(v.roles, { adds: [...v.adds, p], removes: v.removes }).permissions;
+        const sau = effectivePermissions(v.roles, { adds: [...v.adds, p], removes: v.removes }, opts.chinhSach).permissions;
         return (taiKhoanLaiProblem(sau) ?? laiNoiBoBenNgoaiProblem(sau)) !== null; // LC-1b + ADR-0083 điều 1e (nội bộ + bên ngoài)
       })();
     for (const c of ROLE_CODES) {
@@ -52,7 +52,7 @@ export function rolePicker(opts: { initial: RolePickerValue; actorIsSuperAdmin: 
       addBoxes.get(p)!.disabled = permLocked(p) || (group === "EXTERNAL" && !isExternalPermission(p)) || congTayLai(p);
       removeBoxes.get(p)!.disabled = permLocked(p);
     }
-    const eff = effectivePermissions(v.roles, v).permissions;
+    const eff = effectivePermissions(v.roles, v, opts.chinhSach).permissions;
     const parts = [`Quyền sẽ có: ${permissionsLabel(eff)}.`];
     // Trạng thái xung đột chỉ tới được khi dữ liệu nạp vào đã sai (reset) — báo đúng câu của máy chủ.
     if (vaiTaiXeDoiTacXungDot(v.roles)) parts.push("Vai trò Tài xế đối tác không đi cùng vai trò bên ngoài khác — một người chọn một.");

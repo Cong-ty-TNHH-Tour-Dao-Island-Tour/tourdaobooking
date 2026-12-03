@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SupportedValueType } from "node:sqlite";
 import * as esbuild from "esbuild";
 import type { StaffAccount } from "../../shared/contracts.ts";
+import { CHINH_SACH_QUYEN_XOA_TAT } from "../../shared/roles.ts";
+import { loaiChanQuyenXoa } from "../../shared/quyen-xoa-theo-vai.ts";
 
 const DIR = new URL("../../../migrations/", import.meta.url);
 const AT = "2026-09-24T03:00:00.000Z";
@@ -78,11 +80,9 @@ const openAdj = (sqlite: DatabaseSync, id: string) =>
 const account = async (db: D1Database, id: string): Promise<StaffAccount> => (await staff.getStaffAccount(db, id))!;
 
 /**
- * Chạy một lần đổi vai theo ĐÚNG thứ tự route (Task 7): có câu chốt gỡ ADMIN → hai batch; không → một batch. Lô 1 (khi có chốt) THUA
- * (câu đầu changes = 0) thì DỪNG, không chạy lô vai — một lần đổi là MỘT khối, không áp nửa vời (I-1: kiểm độc lập vòng 1). Trả kèm
- * `batch1` (kết quả lô đầu — khi KHÔNG có chốt, đó chính là kết quả của batch MỘT-LẦN-DUY-NHẤT gồm cả vai/chỉnh tay/quyền, không phải
- * mảng rỗng) để test tự kiểm từng câu đã áp dụng hay chưa. `midRace` (nếu có) chạy NGAY SAU khi câu lệnh đã dựng xong nhưng TRƯỚC khi
- * batch đầu chạy — chỗ để giả lập "chen giữa" (Ruling R21: quản trị viên khác vừa mất quyền ngay sau khi route đọc trạng thái).
+ * Chạy một lần đổi vai theo ĐÚNG thứ tự route (ADR-0240 L6): MỘT lô cho mọi nhánh — câu chốt (nếu có) ĐẦU lô, rồi vai, chỉnh tay, quyền. Câu chốt NÉM LỖI khi hỏng và cả lô lui, nên một lần
+ * đổi là MỘT khối, không áp nửa vời (I-1: kiểm độc lập vòng 1; trước L6 nhánh gỡ Quản trị chạy hai lô). `midRace` (nếu có) chạy NGAY SAU khi câu lệnh đã dựng xong nhưng TRƯỚC khi lô chạy —
+ * chỗ giả lập "chen giữa" (Ruling R21: quản trị viên khác vừa mất quyền ngay sau khi route đọc trạng thái). Lô bị câu chốt chặn thì lỗi ném ra cho test bắt.
  */
 async function change(
   db: D1Database,
@@ -95,13 +95,10 @@ async function change(
   const c = staff.roleChangeStatements(db, {
     account: acc, partyId: acc.partyId!, state,
     next: { roles: next.roles as never, adds: (next.adds ?? []) as never, removes: (next.removes ?? []) as never, reason: next.reason ?? null },
-    actorId: "s-adm", at: AT, today: TODAY,
+    actorId: "s-adm", at: AT, today: TODAY, chinhSach: CHINH_SACH_QUYEN_XOA_TAT,
   });
   midRace?.();
-  const batch1 = c.permissions.guarded
-    ? await db.batch([c.permissions.guarded, ...c.permissions.rest, ...c.adjustmentStatements])
-    : await db.batch([...c.roleStatements, ...c.adjustmentStatements, ...c.permissions.rest]);
-  if (c.permissions.guarded && (batch1[0]!.meta.changes ?? 0) !== 0 && c.roleStatements.length) await db.batch(c.roleStatements);
+  const batch1 = await db.batch([...c.chot, ...c.roleStatements, ...c.adjustmentStatements, ...c.permissions.rest]);
   return { ...c, batch1 };
 }
 
@@ -141,29 +138,33 @@ test("Review Focus 1–2: nội bộ → bên ngoài → nội bộ trong CÙNG 
   assert.equal(salesRows, 1, "mở lại dòng cũ, không chèn dòng thứ hai");
 });
 
-test("gỡ ADMIN → có câu chốt 'còn quản trị viên khác' (route chạy hai batch)", async () => {
+test("gỡ ADMIN → có câu chốt 'còn quản trị viên khác' ĐẦU lô (L6: một lô, không còn hai batch); không gỡ ADMIN thì chỉ có câu chốt chính sách", async () => {
   const { db } = seed();
   await change(db, "s-old", { roles: ["SALES_STAFF"], adds: ["ADMIN"], reason: "thử" });
   const acc = await account(db, "s-old");
   const state = (await staff.getAccountRoleState(db, acc, TODAY))!;
-  const c = staff.roleChangeStatements(db, { account: acc, partyId: acc.partyId!, state, next: { roles: ["SALES_STAFF"], adds: [], removes: [], reason: null }, actorId: "s-adm", at: AT, today: TODAY });
-  assert.notEqual(c.permissions.guarded, null);
+  const c = staff.roleChangeStatements(db, { account: acc, partyId: acc.partyId!, state, next: { roles: ["SALES_STAFF"], adds: [], removes: [], reason: null }, actorId: "s-adm", at: AT, today: TODAY, chinhSach: CHINH_SACH_QUYEN_XOA_TAT });
+  assert.equal(c.goQuanTri, true);
+  assert.equal(c.chot.length, 2, "chốt «còn quản trị viên khác» + chốt chính sách");
+  const khong = staff.roleChangeStatements(db, { account: await account(db, "s-adm"), partyId: "pty-s-adm", state: (await staff.getAccountRoleState(db, await account(db, "s-adm"), TODAY))!, next: { roles: ["IT"], adds: [], removes: [], reason: null }, actorId: "s-adm", at: AT, today: TODAY, chinhSach: CHINH_SACH_QUYEN_XOA_TAT });
+  assert.equal(khong.goQuanTri, false);
+  assert.equal(khong.chot.length, 1, "không gỡ Quản trị: chỉ chốt chính sách");
 });
 
 // I-1 (kiểm độc lập vòng 1): chốt "còn quản trị viên khác" ở HAI câu chỉnh tay (đóng/mở stf_permission_adjustment) phải chạy CÙNG điều kiện
 // và CÙNG số phận với các câu quyền trong lô 1 — hoặc cả lô áp dụng đủ, hoặc không câu nào áp dụng (kể cả hai câu chỉnh tay).
-test("I-1 Case A: còn quản trị viên khác → gỡ ADMIN qua lô có chốt áp dụng đủ, kể cả hai câu chỉnh tay", async () => {
+test("I-1 Case A: còn quản trị viên khác → gỡ ADMIN qua lô MỘT áp dụng đủ, kể cả hai câu chỉnh tay", async () => {
   const { sqlite, db } = seed();
   await change(db, "s-old", { roles: ["SALES_STAFF"], adds: ["ADMIN"], reason: "thử" });
   const c = await change(db, "s-old", { roles: ["SALES_STAFF"], adds: ["ACCOUNTING"], reason: "đổi từ quản trị sang kế toán" });
-  assert.notEqual(c.permissions.guarded, null);
-  assert.deepEqual(c.batch1.map((r) => r.meta.changes ?? 0), [1, 1, 1, 1], "còn s-adm là quản trị viên khác: cả lô áp dụng đủ (kể cả hai câu chỉnh tay)");
+  assert.equal(c.goQuanTri, true);
+  assert.ok(c.batch1.slice(c.chot.length).every((r) => (r.meta.changes ?? 0) === 1), "còn s-adm là quản trị viên khác: mọi câu ghi trong lô đều áp dụng (kể cả hai câu chỉnh tay)");
   assert.deepEqual(openPerms(sqlite, "s-old"), ["ACCOUNTING", "SALES"]);
   assert.deepEqual(openAdj(sqlite, "s-old"), ["ACCOUNTING:ADD"]);
   assert.deepEqual(openRoles(sqlite, "pty-s-old"), ["SALES_STAFF"]);
 });
 
-test("I-1 Case B: hết quản trị viên khác GIỮA CHỪNG (chạy đua) → không câu nào trong lô có chốt áp dụng, kể cả hai câu chỉnh tay", async () => {
+test("I-1 Case B: hết quản trị viên khác GIỮA CHỪNG (chạy đua) → câu chốt ném dấu quanTriKhac, cả lô lui: không câu nào áp dụng, kể cả hai câu chỉnh tay", async () => {
   const { sqlite, db } = seed();
   await change(db, "s-old", { roles: ["SALES_STAFF"], adds: ["ADMIN"], reason: "thử" });
   // Đọc trạng thái và dựng câu lệnh TRƯỚC — như route thật sẽ làm (đọc rồi mới ghi).
@@ -172,13 +173,12 @@ test("I-1 Case B: hết quản trị viên khác GIỮA CHỪNG (chạy đua) �
   const c = staff.roleChangeStatements(db, {
     account: acc, partyId: acc.partyId!, state,
     next: { roles: ["SALES_STAFF"], adds: ["ACCOUNTING"], removes: [], reason: "đổi từ quản trị sang kế toán" },
-    actorId: "s-adm", at: AT, today: TODAY,
+    actorId: "s-adm", at: AT, today: TODAY, chinhSach: CHINH_SACH_QUYEN_XOA_TAT,
   });
-  assert.notEqual(c.permissions.guarded, null);
-  // Giả lập chạy đua: s-adm (quản trị viên khác) vừa bị ngưng hoạt động NGAY SAU khi đọc trạng thái, TRƯỚC khi lô có chốt chạy.
+  assert.equal(c.goQuanTri, true);
+  // Giả lập chạy đua: s-adm (quản trị viên khác) vừa bị ngưng hoạt động NGAY SAU khi đọc trạng thái, TRƯỚC khi lô chạy.
   sqlite.prepare("UPDATE staff SET active = 0 WHERE id = 's-adm'").run();
-  const results = await db.batch([c.permissions.guarded!, ...c.permissions.rest, ...c.adjustmentStatements]);
-  assert.deepEqual(results.map((r) => r.meta.changes ?? 0), [0, 0, 0, 0], "hết quản trị viên khác giữa chừng: không câu nào áp dụng, kể cả hai câu chỉnh tay");
+  await assert.rejects(db.batch([...c.chot, ...c.roleStatements, ...c.adjustmentStatements, ...c.permissions.rest]), (e: unknown) => loaiChanQuyenXoa(e) === "quanTriKhac");
   assert.deepEqual(openPerms(sqlite, "s-old"), ["ADMIN", "SALES"], "quyền không đổi");
   assert.deepEqual(openAdj(sqlite, "s-old"), ["ADMIN:ADD"], "dòng chỉnh tay không đổi");
   assert.deepEqual(openRoles(sqlite, "pty-s-old"), ["SALES_STAFF"], "vai không đổi");
@@ -187,7 +187,7 @@ test("I-1 Case B: hết quản trị viên khác GIỮA CHỪNG (chạy đua) �
 test("tạo tài khoản theo vai: hồ sơ mới mang đúng vai (không STAFF), quyền = mặc định, dòng chỉnh tay có lý do", async () => {
   const { sqlite, db } = seed();
   const made = await staff.createAccountWithRolesStatements(db, {
-    fullName: "Trần Văn Hướng", phone: "0911111111", existingPartyId: null, xemDanhBa: true,
+    fullName: "Trần Văn Hướng", phone: "0911111111", existingPartyId: null, xemDanhBa: true, chinhSach: CHINH_SACH_QUYEN_XOA_TAT,
     assignment: { roles: ["GUIDE_INTERNAL"], adds: ["SALES"], removes: [], reason: "kiêm bán vé" },
   }, "s-adm");
   assert.ok(made.ok);
@@ -203,7 +203,7 @@ test("tạo tài khoản trên hồ sơ có sẵn: dùng lại hồ sơ, thêm v
   sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES ('p-khach', 'PERSON', 'Khách Cũ', 1, ?, ?)").run(AT, AT);
   sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES ('p-khach', 'Khách', ?, ?)").run(AT, AT);
   sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, location_id, valid_from_date, created_at, updated_at) VALUES ('r-k', 'p-khach', 'CUSTOMER', NULL, '2026-09-01', ?, ?)").run(AT, AT);
-  const input = (existingPartyId: string, roles: string[]) => ({ fullName: null, phone: "0922222222", existingPartyId, xemDanhBa: true, assignment: { roles: roles as never, adds: [], removes: [], reason: null } });
+  const input = (existingPartyId: string, roles: string[]) => ({ fullName: null, phone: "0922222222", existingPartyId, xemDanhBa: true, chinhSach: CHINH_SACH_QUYEN_XOA_TAT, assignment: { roles: roles as never, adds: [], removes: [], reason: null } });
   const made = await staff.createAccountWithRolesStatements(db, input("p-khach", ["HOTEL_RECEPTION"]), "s-adm");
   assert.ok(made.ok);
   if (!made.ok) return;
@@ -224,7 +224,7 @@ test("Ruling R26: hồ sơ có sẵn đang giữ vai Kế toán — chỉ chọn
   sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES ('p-kt', 'PERSON', 'Kế Toán Cũ', 1, ?, ?)").run(AT, AT);
   sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES ('p-kt', 'Kế', ?, ?)").run(AT, AT);
   sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, location_id, valid_from_date, created_at, updated_at) VALUES ('r-kt', 'p-kt', 'ACCOUNTANT', NULL, '2026-09-01', ?, ?)").run(AT, AT);
-  const input = (roles: string[]) => ({ fullName: null, phone: "0933333333", existingPartyId: "p-kt", xemDanhBa: true, assignment: { roles: roles as never, adds: [], removes: [], reason: null } });
+  const input = (roles: string[]) => ({ fullName: null, phone: "0933333333", existingPartyId: "p-kt", xemDanhBa: true, chinhSach: CHINH_SACH_QUYEN_XOA_TAT, assignment: { roles: roles as never, adds: [], removes: [], reason: null } });
   assert.deepEqual(await staff.createAccountWithRolesStatements(db, input(["SALES_STAFF"]), "s-adm"), {
     ok: false,
     message: "Hồ sơ này đang giữ vai trò Kế toán: chọn cả vai trò này (hoặc đổi vai trò sau khi tạo).",
@@ -248,22 +248,20 @@ test("accountRoleCodes: vai mô hình mới đang mở của từng tài khoản
   assert.deepEqual(map.get("s-adm"), []);
 });
 
-// Ruling R21(a) (điều phối viên 2026-09-24): I-1 Case B chỉ thử một lần ĐỔI VAI GIẢ (roles không đổi, chỉ chỉnh tay) — roleStatements
-// khi đó luôn rỗng nên "vai không đổi" đúng một cách tầm thường. Ca dưới đây là một lần ĐỔI VAI THẬT (đóng SALES_STAFF, mở Kế toán)
-// kèm gỡ chỉnh tay Quản trị "ngủ" — route (Task 7, accounts/index.ts) chỉ chạy lô vai SAU KHI lô có chốt đã THẮNG; khi quản trị viên
-// khác vừa mất quyền NGAY SAU khi câu lệnh được dựng (chen giữa), lô có chốt thua thì lô vai không được chạy — vai, quyền, chỉnh tay
-// phải giữ NGUYÊN, không áp nửa vời.
+// Ruling R21(a) (điều phối viên 2026-09-24): I-1 Case B chỉ thử một lần ĐỔI VAI GIẢ (roles không đổi, chỉ chỉnh tay) — roleStatements khi đó luôn rỗng nên "vai không đổi" đúng một cách tầm thường.
+// Ca dưới đây là một lần ĐỔI VAI THẬT (đóng SALES_STAFF, mở Kế toán) kèm gỡ chỉnh tay Quản trị "ngủ". Từ ADR-0240 L6 đó là MỘT lô: câu chốt «còn quản trị viên khác» ĐẦU lô ném lỗi khi quản trị viên khác
+// vừa mất quyền ngay sau khi câu lệnh được dựng (chen giữa) ⇒ cả lô lui, vai, quyền, chỉnh tay giữ NGUYÊN, không áp nửa vời — và không còn chỗ nào để quyền đổi mà vai chưa đổi.
 test("Ruling R21(a): đổi vai THẬT gỡ Quản trị (SALES_STAFF + chỉnh tay Quản trị → Kế toán) — hết quản trị viên khác GIỮA CHỪNG: vai/quyền/chỉnh tay đều không đổi", async () => {
   const { sqlite, db } = seed();
   await change(db, "s-old", { roles: ["SALES_STAFF"], adds: ["ADMIN"], reason: "thử" });
-  const c = await change(db, "s-old", { roles: ["ACCOUNTANT"] }, () => {
-    // Giả lập chạy đua: s-adm (quản trị viên khác) vừa bị ngưng hoạt động NGAY SAU khi câu lệnh được dựng, TRƯỚC khi lô có chốt chạy.
-    sqlite.prepare("UPDATE staff SET active = 0 WHERE id = 's-adm'").run();
-  });
-  assert.notEqual(c.permissions.guarded, null, "gỡ ADMIN (chỉnh tay) nên phải có câu chốt");
-  assert.ok(c.roleStatements.length > 0, "đây là một lần ĐỔI VAI THẬT (đóng SALES_STAFF, mở Kế toán), không chỉ chỉnh tay");
-  assert.deepEqual(c.batch1.map((r) => r.meta.changes ?? 0), [0, 0, 0, 0], "hết quản trị viên khác giữa chừng: không câu nào trong lô 1 áp dụng");
+  await assert.rejects(
+    change(db, "s-old", { roles: ["ACCOUNTANT"] }, () => {
+      // Giả lập chạy đua: s-adm (quản trị viên khác) vừa bị ngưng hoạt động NGAY SAU khi câu lệnh được dựng, TRƯỚC khi lô chạy.
+      sqlite.prepare("UPDATE staff SET active = 0 WHERE id = 's-adm'").run();
+    }),
+    (e: unknown) => loaiChanQuyenXoa(e) === "quanTriKhac",
+  );
   assert.deepEqual(openPerms(sqlite, "s-old"), ["ADMIN", "SALES"], "quyền không đổi");
   assert.deepEqual(openAdj(sqlite, "s-old"), ["ADMIN:ADD"], "dòng chỉnh tay không đổi");
-  assert.deepEqual(openRoles(sqlite, "pty-s-old"), ["SALES_STAFF"], "vai KHÔNG đổi dù đã dựng sẵn câu đóng SALES_STAFF/mở Kế toán — route chỉ chạy lô vai khi lô có chốt THẮNG");
+  assert.deepEqual(openRoles(sqlite, "pty-s-old"), ["SALES_STAFF"], "vai KHÔNG đổi: cả lô lui khi câu chốt ném lỗi");
 });

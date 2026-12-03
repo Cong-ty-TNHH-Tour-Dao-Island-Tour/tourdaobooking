@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PermissionCode } from "./permissions.ts";
-import { ROLE_CODES, ROLES, defaultPermissions, highPermissionProblem, roleAssignmentProblem, vaiQuanTriGanDuoc, type RoleAssignment, type RoleCode } from "./roles.ts";
+import { CHINH_SACH_QUYEN_XOA_TAT, ROLE_CODES, ROLES, defaultPermissions, highPermissionProblem, roleAssignmentProblem, vaiQuanTriGanDuoc, type RoleAssignment, type RoleCode } from "./roles.ts";
 
 const gan = (roles: RoleCode[], adds: PermissionCode[] = []): RoleAssignment => ({ roles, adds, removes: [], reason: adds.length ? "thử" : null });
 const xet = (nguoiLam: "HR" | "ADMIN" | "SUPER", tu: RoleCode[], toi: RoleAssignment) =>
@@ -13,6 +13,7 @@ const xet = (nguoiLam: "HR" | "ADMIN" | "SUPER", tu: RoleCode[], toi: RoleAssign
     currentPermissions: defaultPermissions(tu),
     currentAdjustments: { adds: [], removes: [] },
     next: toi,
+    chinhSach: CHINH_SACH_QUYEN_XOA_TAT,
   });
 
 test("Quản trị gán được mọi vai nội bộ trừ IT", () => {

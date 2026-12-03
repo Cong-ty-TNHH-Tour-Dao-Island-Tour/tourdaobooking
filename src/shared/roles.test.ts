@@ -2,9 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EXTERNAL_PERMISSIONS, PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
 import {
-  CAU_DUONG_CU_QUYEN_NGOAI, CAU_QUYEN_XOA_CHI_TOAN_QUYEN, CAU_QUYEN_XOA_THIEU_GOC, GOC_CUA_QUYEN_XOA, QUAN_TRI_GRANTED, TOAN_QUYEN_GRANTED, quyenXoaThieuGocProblem, ROLES, ROLE_CODES, SUPER_ADMIN_GRANTED, TIEN_CHI_TOAN_QUYEN_MESSAGE, canManageAccount, chamTaiKhoanTienDuoc, chanTatHaiLop, datLaiPinDuoc, tatHaiLopDuoc, defaultPermissions, effectivePermissions, groupOf, highPermissionProblem, isRoleCode, laiNoiBoBenNgoaiProblem, parseRoleAssignment,
-  permissionsLabel, quyenNgoaiDuongCuProblem, roleAssignmentProblem, rolesLabel, rolesLabelTheo, taiKhoanLaiProblem, tuDoiQuyenCuaMinh, vaiTaiXeDoiTacXungDot, type RoleAssignment, type RoleCode,
+  CAU_DUONG_CU_QUYEN_NGOAI, CAU_QUYEN_XOA_CHI_TOAN_QUYEN, CAU_QUYEN_XOA_THIEU_GOC, GOC_CUA_QUYEN_XOA, QUAN_TRI_GRANTED, TOAN_QUYEN_GRANTED, quyenXoaThieuGocProblem, ROLES, ROLE_CODES, SUPER_ADMIN_GRANTED, TIEN_CHI_TOAN_QUYEN_MESSAGE, canManageAccount, chamTaiKhoanTienDuoc, chanTatHaiLop, datLaiPinDuoc, tatHaiLopDuoc, defaultPermissions, effectivePermissions as effectivePermissionsGoc, groupOf, highPermissionProblem, isRoleCode, laiNoiBoBenNgoaiProblem, parseRoleAssignment,
+  CHINH_SACH_QUYEN_XOA_TAT, dauVanChinhSach, type ChinhSachQuyenXoa, permissionsLabel, quyenNgoaiDuongCuProblem, roleAssignmentProblem as roleAssignmentProblemGoc, rolesLabel, rolesLabelTheo, taiKhoanLaiProblem, tuDoiQuyenCuaMinh as tuDoiQuyenCuaMinhGoc, vaiTaiXeDoiTacXungDot, type RoleAssignment, type RoleCode,
 } from "./roles.ts";
+
+// ADR-0240 L1: chính sách là tham số BẮT BUỘC của ba hàm gốc. Bài cũ chạy với «mọi công tắc tắt» (= bản phát hành đầu: không đổi quyền ai); bài mới của ADR-0240 truyền chính sách tường minh (cuối tệp).
+const effectivePermissions = (roles: Parameters<typeof effectivePermissionsGoc>[0], adj: Parameters<typeof effectivePermissionsGoc>[1], cs: ChinhSachQuyenXoa = CHINH_SACH_QUYEN_XOA_TAT) => effectivePermissionsGoc(roles, adj, cs);
+const roleAssignmentProblem = (a: Omit<Parameters<typeof roleAssignmentProblemGoc>[0], "chinhSach"> & { chinhSach?: ChinhSachQuyenXoa }) => roleAssignmentProblemGoc({ chinhSach: CHINH_SACH_QUYEN_XOA_TAT, ...a });
+const tuDoiQuyenCuaMinh = (cur: Parameters<typeof tuDoiQuyenCuaMinhGoc>[0], next: Parameters<typeof tuDoiQuyenCuaMinhGoc>[1], cs: ChinhSachQuyenXoa = CHINH_SACH_QUYEN_XOA_TAT) => tuDoiQuyenCuaMinhGoc(cur, next, cs);
 
 const VAI_QUAN_LY = "Chỉ người phụ trách hệ thống mới gán hoặc gỡ vai trò Giám đốc, Điều hành chung, Kế toán, IT, Hành chính nhân sự.";
 const TIEN = "Tài khoản giữ tiền — chỉ người phụ trách hệ thống (Toàn quyền) làm việc này."; // ADR-0090 đ1, nguyên văn
@@ -514,4 +519,71 @@ test("ADR-0238 Đ2, tiêu chí 2–3: Toàn quyền cấp cho tài khoản thi�
 test("ADR-0238 Đ2 (bài canh): Quản trị vẫn quản lý được tài khoản giữ Quyền xoá (canManageAccount đọc SUPER_ADMIN_GRANTED, mã không ở đó)", () => {
   assert.equal(canManageAccount(["ADMIN"], ["SALES", "SALES_MANAGER", "DATA_TRASH"]), true);
   assert.equal(canManageAccount(["HR"], ["SALES", "SALES_MANAGER", "DATA_TRASH"]), true);
+});
+
+// ===== ADR-0240 L1, L4: «Quyền xoá» theo vai trò ====================================================================================================================================
+const BAT = (...g: Array<"ADMIN" | "ACCOUNTING" | "SALES_MANAGER">): ChinhSachQuyenXoa => ({ ...CHINH_SACH_QUYEN_XOA_TAT, ...Object.fromEntries(g.map((x) => [x, true])) });
+const coXoa = (roles: RoleCode[], cs: ChinhSachQuyenXoa, adj: { adds?: PermissionCode[]; removes?: PermissionCode[] } = {}) =>
+  effectivePermissions(roles, { adds: adj.adds ?? [], removes: adj.removes ?? [] }, cs).permissions.includes("DATA_TRASH");
+
+test("L1: công tắc bật + giữ quyền gốc của công tắc ⇒ có «Quyền xoá»; công tắc tắt ⇒ không; Giám đốc, Điều hành chung theo công tắc Quản trị", () => {
+  assert.equal(coXoa(["SALES_MANAGER"], BAT("SALES_MANAGER")), true);
+  assert.equal(coXoa(["SALES_MANAGER"], BAT("ADMIN", "ACCOUNTING")), false, "công tắc của vai khác không áp");
+  assert.equal(coXoa(["SALES_MANAGER"], CHINH_SACH_QUYEN_XOA_TAT), false, "bản phát hành đầu: không ai đổi quyền");
+  assert.equal(coXoa(["ACCOUNTANT"], BAT("ACCOUNTING")), true);
+  for (const r of ["DIRECTOR", "OPERATIONS_MANAGER"] as RoleCode[]) assert.equal(coXoa([r], BAT("ADMIN")), true, r);
+  assert.equal(coXoa(["SALES_STAFF"], BAT("ADMIN", "ACCOUNTING", "SALES_MANAGER")), false, "vai không mang quyền gốc");
+});
+
+test("L1: nhiều vai cộng gộp; «Cộng thêm» quyền gốc cũng tính; «Cộng thêm» «Quyền xoá» giữ khi công tắc tắt", () => {
+  assert.equal(coXoa(["SALES_STAFF", "SALES_MANAGER"], BAT("SALES_MANAGER")), true, "một bật một tắt: có");
+  assert.equal(coXoa(["SALES_STAFF"], BAT("ACCOUNTING"), { adds: ["ACCOUNTING"] }), true, "cộng tay quyền gốc đang bật");
+  assert.equal(coXoa(["SALES_MANAGER"], CHINH_SACH_QUYEN_XOA_TAT, { adds: ["DATA_TRASH"] }), true, "cấp riêng: tắt công tắc vẫn giữ");
+});
+
+test("L1: «Bớt đi» «Quyền xoá» luôn thắng công tắc; Toàn quyền và vai bên ngoài không nhận qua công tắc", () => {
+  assert.equal(coXoa(["SALES_MANAGER"], BAT("SALES_MANAGER"), { removes: ["DATA_TRASH"] }), false);
+  assert.equal(coXoa(["IT"], BAT("ADMIN")), false, "IT = Quản trị + Toàn quyền: Toàn quyền đã xoá được mọi loại");
+  const ngoai = effectivePermissions(["TRAVEL_AGENCY"], { adds: [], removes: [] }, BAT("ADMIN", "ACCOUNTING", "SALES_MANAGER"));
+  assert.deepEqual(ngoai, { permissions: ["PARTNER"], dropped: [] });
+});
+
+test("L1: dấu vân chính sách theo thứ tự cố định ba quyền gốc", () => {
+  assert.equal(dauVanChinhSach(CHINH_SACH_QUYEN_XOA_TAT), "000");
+  assert.equal(dauVanChinhSach(BAT("SALES_MANAGER")), "001");
+  assert.equal(dauVanChinhSach(BAT("ADMIN", "ACCOUNTING")), "110");
+});
+
+test("L1: tuDoiQuyenCuaMinh tính cả công tắc — lưu không đổi gì khi quyền hiện có đã gồm «Quyền xoá» nhờ vai: không báo đổi", () => {
+  const cs = BAT("SALES_MANAGER");
+  const hien = effectivePermissions(["SALES_MANAGER"], { adds: [], removes: [] }, cs).permissions;
+  assert.equal(tuDoiQuyenCuaMinhGoc(hien, { roles: ["SALES_MANAGER"], adds: [], removes: [] }, cs), false);
+  assert.equal(tuDoiQuyenCuaMinhGoc(hien, { roles: ["SALES_MANAGER"], adds: [], removes: ["DATA_TRASH"] }, cs), true, "«Bớt đi» làm mất mã");
+});
+
+test("L4: Quản trị gán / gỡ vai đang bật ⇒ «Quyền xoá» tới / đi theo vai, không bị chặn; tạo tài khoản theo vai cũng vậy", () => {
+  const cs = BAT("SALES_MANAGER");
+  const sm = effectivePermissions(["SALES_MANAGER"], { adds: [], removes: [] }, cs).permissions;
+  const goc = { actorIsSuper: false, actorLaQuanTri: true, chinhSach: cs } as const;
+  assert.equal(roleAssignmentProblem({ ...goc, currentRoles: ["SALES_STAFF"], currentPermissions: ["SALES"], currentAdjustments: { adds: [], removes: [] }, next: assignment(["SALES_STAFF", "SALES_MANAGER"]) }), null, "gán");
+  assert.equal(roleAssignmentProblem({ ...goc, currentRoles: ["SALES_STAFF", "SALES_MANAGER"], currentPermissions: sm, currentAdjustments: { adds: [], removes: [] }, next: assignment(["SALES_STAFF"]) }), null, "gỡ");
+  assert.equal(roleAssignmentProblem({ ...goc, currentRoles: [], currentPermissions: [], currentAdjustments: { adds: [], removes: [] }, next: assignment(["SALES_MANAGER"]) }), null, "tạo mới");
+});
+
+test("L4: Quản trị vẫn không đổi được dòng cộng, bớt riêng «Quyền xoá»; Nhân sự không trao được qua vai (không gán được vai bật công tắc)", () => {
+  const cs = BAT("SALES_MANAGER");
+  const goc = { actorIsSuper: false, actorLaQuanTri: true, chinhSach: cs, currentRoles: ["SALES_MANAGER"] as RoleCode[], currentPermissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"] as PermissionCode[], currentAdjustments: { adds: [], removes: [] } };
+  assert.deepEqual(roleAssignmentProblem({ ...goc, next: assignment(["SALES_MANAGER"], { removes: ["DATA_TRASH"], reason: "x" }) }), { forbidden: true, message: CAU_QUYEN_XOA_CHI_TOAN_QUYEN }, "Bớt đi");
+  assert.deepEqual(roleAssignmentProblem({ ...goc, next: assignment(["SALES_MANAGER"], { adds: ["DATA_TRASH"], reason: "x" }) }), { forbidden: true, message: CAU_QUYEN_XOA_CHI_TOAN_QUYEN }, "Cộng thêm");
+  assert.equal(roleAssignmentProblem({ ...goc, actorLaQuanTri: false, next: assignment(["SALES_STAFF"]) })?.forbidden, true, "Nhân sự gỡ vai Quản lý bán hàng: bị chặn như hôm nay");
+});
+
+test("L4: mã «Quyền xoá» cấp tay kiểu cũ (không nằm ở vai + dòng cộng/bớt) vẫn chỉ Toàn quyền gỡ — Quản trị không lách bằng cách gán vai", () => {
+  const cs = BAT("SALES_MANAGER");
+  const goc = { actorIsSuper: false, actorLaQuanTri: true, chinhSach: cs } as const;
+  // Tài khoản kiểu cũ có mã cấp tay (không vai, không dòng cộng): gán vai Nhân viên kinh doanh sẽ làm mất mã.
+  const p = roleAssignmentProblem({ ...goc, currentRoles: [], currentPermissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"], currentAdjustments: { adds: [], removes: [] }, next: assignment(["SALES_MANAGER"]) });
+  assert.equal(p, null, "gán vai Quản lý bán hàng: mã vẫn còn nhờ vai ⇒ không chênh");
+  const p2 = roleAssignmentProblem({ ...goc, currentRoles: [], currentPermissions: ["SALES", "SALES_MANAGER", "DATA_TRASH"], currentAdjustments: { adds: [], removes: [] }, next: assignment(["SALES_STAFF"]) });
+  assert.ok(p2, "mất mã mà không do vai ⇒ chặn");
 });

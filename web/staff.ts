@@ -5,7 +5,7 @@
 import { ApiError, api, type StaffAccount, type Api } from "./api";
 import { NHAN_LY_DO_KHOP } from "../src/shared/ho-so-trung";
 import { PERMISSION_CODES, PERMISSION_LABEL, can, isExternalPermission, type PermissionCode } from "../src/shared/permissions";
-import { ROLE_CODES, canManageAccount, rolesLabelTheo, tuDoiQuyenCuaMinh } from "../src/shared/roles";
+import { CHINH_SACH_QUYEN_XOA_TAT, ROLE_CODES, canManageAccount, rolesLabelTheo, tuDoiQuyenCuaMinh, type ChinhSachQuyenXoa } from "../src/shared/roles";
 import { CAU_CHO_QUAN_TRI_CAP_PIN, CAU_NHAC_DAT_LAI_PIN_SAU_GAN_VAI } from "../src/shared/xem-moi-khach";
 import { chonLocHopLe, locTheoVai, nutLocVai } from "../src/shared/loc-tai-khoan";
 import { homeRedirect } from "../src/shared/start-page";
@@ -41,6 +41,9 @@ const baoLoi = (cau: string | null): void => showError(noiLoi, cau);
 /** Tài khoản đã gán vai → tên vai; chưa gán → quyền cũ kèm ghi chú (chờ chuyển sang cách mới, đặc tả §14). */
 // Task 3b: tên vai hiện hành từ máy chủ (GET /api/staff → tenVai); trước lần nạp đầu / nạp lỗi thì rỗng ⇒ tên gốc.
 let tenVai: Readonly<Record<string, string>> = {};
+// ADR-0240 L1: chính sách «Quyền xoá» theo vai trò từ máy chủ (GET /api/staff → quyenXoaTheoVai) — màn Sửa tài khoản tính quyền xem trước và «tự đổi quyền của mình» CÓ cả công tắc.
+// TODO (đợt giao diện của ADR-0240): hiện khối «Quyền xoá theo vai trò» và câu «Bớt đi»; chỗ này chỉ nối chính sách vào hai hàm tính để typecheck và cách tính khớp máy chủ.
+let chinhSachQuyenXoa: ChinhSachQuyenXoa = CHINH_SACH_QUYEN_XOA_TAT;
 const accessLabel = (s: StaffAccount): string => (s.roles.length ? rolesLabelTheo(s.roles, tenVai) : s.lamChoToChuc ? "Người làm cho tổ chức" : `${permissionsLabel(s.permissions)} (chưa gán vai trò)`);
 const EMPTY: RolePickerValue = { roles: [], adds: [], removes: [], reason: "" };
 const TU_DOI_QUYEN = "Vai trò vừa chọn làm đổi quyền của chính bạn — không ai tự đổi quyền của mình được (chống tự khoá). Hãy nhờ người quản trị khác. Chưa lưu gì.";
@@ -394,7 +397,7 @@ async function openEdit(s: StaffAccount, opener: HTMLElement | null): Promise<vo
   const name = h("input", { id: "sua-ten", class: "o", type: "text", value: s.fullName, maxLength: 200 });
   const phone = h("input", { id: "sua-sdt", class: "o", type: "tel", value: s.phone });
   const isMe = s.id === me.id;
-  const picker = rolePicker({ initial: saved, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: s.permissions, tenVai });
+  const picker = rolePicker({ initial: saved, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: s.permissions, tenVai, chinhSach: chinhSachQuyenXoa });
   const boxes = new Map<PermissionCode, HTMLInputElement>();
   const permissionBoxes = PERMISSION_CODES.map((code) => {
     const box = h("input", { type: "checkbox", class: "o-tick", checked: s.permissions.includes(code), disabled: isMe });
@@ -438,7 +441,7 @@ async function openEdit(s: StaffAccount, opener: HTMLElement | null): Promise<vo
     if (!legacy && chosen.roles.length === 0) return baoLoi("Chọn ít nhất một vai trò.");
     if (quyenCu && chosen.roles.length === 0 && !isMe && legacyPerms.length === 0) return baoLoi("Chọn ít nhất một vai trò (hoặc một quyền cũ).");
     // Chủ dự án 2026-10-01: báo TRƯỚC khi lưu (không lưu nửa chừng) khi vai vừa chọn làm đổi quyền của chính mình.
-    if (isMe && chosen.roles.length > 0 && !sameAssignment(chosen, saved) && tuDoiQuyenCuaMinh(s.permissions, chosen)) {
+    if (isMe && chosen.roles.length > 0 && !sameAssignment(chosen, saved) && tuDoiQuyenCuaMinh(s.permissions, chosen, chinhSachQuyenXoa)) {
       return baoLoi(meSuper ? TU_DOI_QUYEN_TOAN_QUYEN : TU_DOI_QUYEN);
     }
     save.disabled = true;
@@ -475,6 +478,7 @@ async function load(): Promise<void> {
   if (!r) return;
   accounts = r.staff;
   tenVai = r.tenVai;
+  chinhSachQuyenXoa = { ...CHINH_SACH_QUYEN_XOA_TAT, ...Object.fromEntries(r.quyenXoaTheoVai.map((d) => [d.goc, d.bat])) };
   ve();
   daVeLanDau = true;
 }
@@ -521,7 +525,7 @@ const addLoi = h("div", { class: "alert", role: "alert", hidden: true });
 let bangThem: BangTruot | null = null;
 
 function setupAddForm(): void {
-  addPicker = rolePicker({ initial: EMPTY, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: null, tenVai });
+  addPicker = rolePicker({ initial: EMPTY, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: null, tenVai, chinhSach: chinhSachQuyenXoa });
   replaceChildren(byId("add-perms"), addPicker.el, existingNote);
 }
 

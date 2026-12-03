@@ -355,9 +355,21 @@ export type MaintenanceContentRequest = MaintenanceContent;
  * POST /api/staff/:id/mfa-reset sẽ nhận (ADR-0074 đ5, ADR-0090 đ1 iv). `mfa` (kế hoạch Task 6): `enabled` = có ít nhất một yếu tố sống; `graceUntil` = hạn ân
  * hạn đang lưu (có thể đã qua) khi tài khoản nội bộ chưa bật, null khi đã bật hoặc tài khoản bên ngoài.
  */
-export interface StaffListRowDto extends StaffAccountDto { datLaiPinDuoc: boolean; canResetMfa: boolean; /** ADR-0207 Đ7: tài khoản sinh từ phiếu đăng ký đã duyệt, chưa tự đặt PIN (giao diện gọi «Chưa kích hoạt», không phải «Ngưng»). */ chuaKichHoat: boolean; mfa: { enabled: boolean; graceUntil: string | null }; /** ADR-0210: dấu xác minh của hồ sơ gắn tài khoản (máy chủ tính; null = chưa có hồ sơ). */ dauXacMinh: DauXacMinh | null }
+export interface StaffListRowDto extends StaffAccountDto { /** ADR-0240: nguồn «Quyền xoá» của người giữ mã: `vai_tro` (nhờ vai trò đang bật) hoặc `cap_rieng` (có dòng «Cộng thêm», hoặc cấp tay kiểu cũ); null = không giữ mã. */ quyenXoaNguon: "vai_tro" | "cap_rieng" | null; datLaiPinDuoc: boolean; canResetMfa: boolean; /** ADR-0207 Đ7: tài khoản sinh từ phiếu đăng ký đã duyệt, chưa tự đặt PIN (giao diện gọi «Chưa kích hoạt», không phải «Ngưng»). */ chuaKichHoat: boolean; mfa: { enabled: boolean; graceUntil: string | null }; /** ADR-0210: dấu xác minh của hồ sơ gắn tài khoản (máy chủ tính; null = chưa có hồ sơ). */ dauXacMinh: DauXacMinh | null }
 /** `tenVai`: tên HIỆN HÀNH (CSDL) của mọi mã vai tài khoản — giao diện dùng thay ROLES[c].name (Task 3b kế hoạch 2026-10-31). */
-export interface StaffListResponse { staff: StaffListRowDto[]; tenVai: Record<string, string> }
+export interface StaffListResponse { staff: StaffListRowDto[]; tenVai: Record<string, string>; /** ADR-0240: ba công tắc «Quyền xoá» theo vai trò (ai giữ account.view cũng đọc được; đổi chỉ Toàn quyền). */ quyenXoaTheoVai: QuyenXoaTheoVaiDong[] }
+/**
+ * Một công tắc «Quyền xoá» theo vai trò (ADR-0240). `soNguoiNhoVaiTro` = số tài khoản đang giữ «Quyền xoá» NHỜ vai trò này (quyền gốc ấy + mã) — tính trên quyền hiệu lực.
+ * `nguoiDoi` / `luc` = người và lúc đổi gần nhất: CHỈ Toàn quyền nhận `nguoiDoi` (người đổi là Toàn quyền — vai ẩn với người khác, ADR-0042); chưa từng đổi thì cả hai null.
+ */
+export interface QuyenXoaTheoVaiDong { goc: "ADMIN" | "ACCOUNTING" | "SALES_MANAGER"; bat: boolean; soNguoiNhoVaiTro: number; nguoiDoi: string | null; luc: string | null }
+/** Con số xem trước và lưu: số người CÓ THÊM, MẤT «Quyền xoá»; số người BỊ ĐĂNG XUẤT vì đang dùng mã email; số tài khoản KIỂU CŨ (chưa gán vai) giữ quyền gốc ấy mà không áp được; số người đang NGƯNG trong số đổi. */
+export interface QuyenXoaTheoVaiSo { coThem: number; matDi: number; dangXuat: number; kieuCu: number; ngung: number }
+/** `GET /api/staff/quyen-xoa-theo-vai/xem-truoc?vaiTro=ADMIN|ACCOUNTING|SALES_MANAGER&bat=0|1` (chỉ Toàn quyền; không ghi gì). `khongDoi` = công tắc đã ở trạng thái đó. */
+export interface QuyenXoaTheoVaiXemTruoc extends QuyenXoaTheoVaiSo { vaiTro: QuyenXoaTheoVaiDong["goc"]; bat: boolean; khongDoi: boolean }
+/** `PUT /api/staff/quyen-xoa-theo-vai` (chỉ Toàn quyền): đúng các con số đã xem; lệch ⇒ 409 `xem_truoc_da_doi`; chính sách / vai / quyền đổi chen giữa ⇒ 409 `chinh_sach_da_doi`. */
+export interface QuyenXoaTheoVaiRequest { vaiTro: QuyenXoaTheoVaiDong["goc"]; bat: boolean; xemTruoc: QuyenXoaTheoVaiSo }
+export interface QuyenXoaTheoVaiResponse extends QuyenXoaTheoVaiSo { rows: QuyenXoaTheoVaiDong[]; /** false khi công tắc đã ở trạng thái đó: không ghi gì, không nhật ký. */ daDoi: boolean }
 export interface StaffResponse { staff: StaffAccountDto }
 export interface StaffWithPinResponse { staff: StaffAccountDto; pin: string }
 /** `POST /api/staff` (ADR-0191): tài khoản xem mọi khách do Nhân sự tạo thì `pin: null` + `choQuanTriCapPin: true` (Quản trị cấp PIN bằng «Đặt lại PIN»). Đường đặt lại PIN vẫn `StaffWithPinResponse`. */
