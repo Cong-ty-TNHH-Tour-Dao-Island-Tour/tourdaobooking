@@ -2,7 +2,7 @@
 
 > Bản đề xuất. Chủ duyệt rồi mới chép nguyên phần «Quyết định» vào `docs/adr/` và thêm dòng mục lục (Hiến pháp N3). Chi tiết thi công và tiêu chí: `2026-12-03-quyen-xoa-theo-vai-tro.md` cùng thư mục.
 
-- **Trạng thái:** proposed 2026-12-03. AI soạn, không tự duyệt. Chưa có mã.
+- **Trạng thái:** proposed 2026-12-03. AI soạn, không tự duyệt. **Chủ duyệt 2026-12-04**; bản chính thức: `docs/adr/ADR-0240-quyen-xoa-theo-vai-tro-va-ten-du-lieu-da-xoa.md`. Bản đề xuất này đóng băng.
 - **Lời chủ 2026-12-03, nguyên văn:** (1) *«không, tôi muốn cấp quyền xóa tài khoản này cho vai trò cụ thể (ví dụ quản lý bán hàng, quản trị, kế toán) theo đúng cách Oracle như toàn dự án»*; (2) *«viết ADR, Spec bài bản cho việc thiếtl ập quyền xóa này, đổi cách gọi "Thùng rác"cho chuẩn mực hơn và đưa nó vào hệ thông một cách bài bản»*. Người soạn hiểu «quyền xóa tài khoản này» là «Quyền xoá» nói chung. Đây là yêu cầu viết, **chưa phải lời duyệt**.
 - **Số:** 0240; lớn nhất trên các nhánh máy này lúc soạn là 0239.
 - **Loại:** việc lớn (quyền, dữ liệu). **Cửa:** hai chiều. Tắt công tắc là gỡ quyền; bảng mới chỉ thêm dòng.
