@@ -12,7 +12,7 @@ import { allowedFactors, isInternal } from "./modules/auth/mfa-rules.ts";
 import { EXTERNAL_PERMISSIONS, PERMISSION_CODES } from "./shared/permissions.ts";
 import { OWNER_COMPANY_ROLE } from "./shared/cong-ty-chu.ts";
 import { vnToday } from "./shared/vn-date.ts";
-import { GOC_CUA_QUYEN_XOA, ROLES, vaiMoChoHoSoKhongTaiKhoan } from "./shared/roles.ts";
+import { GOC_CUA_QUYEN_XOA, ROLE_CODES, ROLES, vaiMoChoHoSoKhongTaiKhoan } from "./shared/roles.ts";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts — hàm gieo DÙNG CHUNG mốc giờ hẹn (ADR-0051)
 import { gieoMocXep } from "../tests/audit/gieo-vc.mjs";
 import { gieoLyDoHuy } from "../tests/audit/huy-don.mjs";
@@ -763,6 +763,58 @@ test("R-STF-XOA-1: danh sách gốc trong SQL khớp ĐÚNG GOC_CUA_QUYEN_XOA c�
   const m = one("R-STF-XOA-1").sql.match(/permission_code IN \(([^)]*)\)/);
   assert.ok(m, "kiểm phải liệt kê gốc bằng permission_code IN (…)");
   assert.deepEqual(m[1]!.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...GOC_CUA_QUYEN_XOA].sort());
+});
+
+// R-STF-XOA-2 (ADR-0240 L6): «Quyền xoá» đang mở của tài khoản có vai nội bộ khớp kết quả cách tính L1. Lưới cho dữ liệu sửa tay và chỗ sót; máy chủ giữ đúng bằng câu chốt cả lô.
+test("R-STF-XOA-2: lệch hai chiều đều tính; công tắc tắt thì có mã là sai; bật thì thiếu mã là sai; «Bớt đi», Toàn quyền, «Cộng thêm», tài khoản ngưng, kiểu cũ", () => {
+  const c = one("R-STF-XOA-2");
+  assert.equal(c.level, "fail");
+  const db = build();
+  const vai = (staff: string, code: string) => {
+    db.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, location_id, valid_from_date, created_at, updated_at) VALUES (?, (SELECT party_id FROM staff WHERE id = ?), ?, NULL, '2026-01-01', ?, ?)").run(`r-xoa2-${staff}-${code}`, staff, code, T1, T1);
+  };
+  const chinhSach = (goc: string, bat: 0 | 1, luc: string) =>
+    db.prepare("INSERT INTO stf_role_grant_policy (id, root_permission_code, granted_permission_code, enabled, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'DATA_TRASH', ?, ?, ?, NULL, ?, NULL)").run(`pol-${goc}-${luc}`, goc, bat, luc, luc, luc);
+  const chinhTay = (staff: string, code: string, dir: "ADD" | "REMOVE", id: string) =>
+    db.prepare("INSERT INTO stf_permission_adjustment (id, staff_id, permission_type_code, direction, reason, valid_from_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'thử', ?, ?, ?)").run(id, staff, code, dir, T1, T1, T1);
+  vai("s-admin", "DIRECTOR");
+  assert.equal(violations(db, c), 0, "dữ liệu khoẻ: công tắc tắt, không ai có mã");
+  quyenThem(db, "s-admin", "DATA_TRASH");
+  assert.equal(violations(db, c), 1, "công tắc Quản trị TẮT mà có mã (sửa tay)");
+  chinhSach("ADMIN", 1, "2026-12-01T00:00:00.000Z");
+  assert.equal(violations(db, c), 0, "công tắc BẬT: có mã là đúng");
+  chinhSach("ADMIN", 0, "2026-12-02T00:00:00.000Z");
+  assert.equal(violations(db, c), 1, "dòng hiệu lực là dòng có mốc LỚN NHẤT: tắt lại thì có mã là sai");
+  chinhSach("ADMIN", 1, "2026-12-03T00:00:00.000Z");
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE id = 'p-s-admin-DATA_TRASH'").run(T2);
+  assert.equal(violations(db, c), 1, "công tắc bật mà THIẾU mã (đáng có)");
+  chinhTay("s-admin", "DATA_TRASH", "REMOVE", "adj-bot");
+  assert.equal(violations(db, c), 0, "«Bớt đi» thắng công tắc: không mã là đúng");
+  db.prepare("UPDATE stf_permission_adjustment SET valid_to_at = ? WHERE id = 'adj-bot'").run(T2);
+  assert.equal(violations(db, c), 1, "bỏ «Bớt đi» mà quên cấp lại mã");
+  quyenThem(db, "s-admin", "SUPER_ADMIN");
+  assert.equal(violations(db, c), 0, "giữ Toàn quyền: không mã là đúng");
+  db.prepare("UPDATE stf_permission SET valid_to_at = NULL WHERE id = 'p-s-admin-DATA_TRASH'").run(); // mở lại mã đã đóng ở trên
+  assert.equal(violations(db, c), 1, "Toàn quyền mà có mã (không nhờ công tắc): sai");
+  chinhTay("s-admin", "DATA_TRASH", "ADD", "adj-cong");
+  assert.equal(violations(db, c), 0, "«Cộng thêm» riêng: có mã là đúng, kể cả Toàn quyền");
+  // Tài khoản ngưng vẫn tính; kiểu cũ (chưa vai) không nằm trong phạm vi.
+  vai("s-binh", "SALES_MANAGER");
+  quyenThem(db, "s-binh", "SALES_MANAGER");
+  chinhSach("SALES_MANAGER", 1, "2026-12-03T00:00:00.000Z");
+  assert.equal(violations(db, c), 1, "tài khoản ĐÃ NGƯNG có vai, công tắc bật mà thiếu mã: vẫn tính");
+  quyenThem(db, "s-an", "DATA_TRASH");
+  assert.equal(violations(db, c), 1, "s-an kiểu cũ (không vai): không tính");
+});
+
+test("R-STF-XOA-2: hai danh sách chép vào SQL (vai nội bộ, quyền gốc) khớp ROLE_CODES / GOC_CUA_QUYEN_XOA của roles.ts (một nguồn — thêm vai hay gốc mà quên kiểm này → đỏ)", () => {
+  const sql = one("R-STF-XOA-2").sql;
+  const vai = sql.match(/r\.role_type_code IN \(([^)]*)\)/);
+  assert.ok(vai, "kiểm phải liệt kê vai bằng r.role_type_code IN (…)");
+  assert.deepEqual(vai[1]!.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), ROLE_CODES.filter((r) => ROLES[r].group === "INTERNAL").sort());
+  const goc = sql.match(/q\.permission_code IN \(([^)]*)\)/);
+  assert.ok(goc, "kiểm phải liệt kê gốc bằng q.permission_code IN (…)");
+  assert.deepEqual(goc[1]!.split(",").map((x) => x.trim().replace(/'/g, "")).sort(), [...GOC_CUA_QUYEN_XOA].sort());
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -229,6 +229,15 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
     chuChon: "2026-12-01 (chủ, câu C4 của kế hoạch ADR-0238 — nguyên văn «theo khuyến nghị cả năm»: giữ chữ «Toàn quyền»)",
   }),
   KN({
+    ten: "Câu báo của «Quyền xoá» theo vai trò (máy chủ)",
+    giaiNghia: "Hai câu máy chủ trả khi Toàn quyền đổi công tắc «Quyền xoá» theo vai trò, hoặc khi gán vai trò đúng lúc công tắc vừa đổi: «Quyền xoá theo vai trò vừa được người khác đổi — tải lại rồi thử lại.» (dữ liệu đổi giữa lúc xem và lúc lưu; không dòng nào đổi) và «Dữ liệu vừa đổi so với lúc xem trước — xem lại các con số rồi xác nhận lại.» (các con số xem trước không còn khớp). Người không phải Toàn quyền nhận câu chung «Việc này chỉ người phụ trách hệ thống làm được.». Dòng nhật ký: «Đổi Quyền xoá theo vai trò» (vai trò, bật hoặc tắt, số người thêm, bớt, đăng xuất; không tên, không số điện thoại).",
+    khacVoi: "Khác «Câu báo khi cấp, gỡ Quyền xoá» (đổi quyền một tài khoản).",
+    chuDaLoai: [],
+    maNoiBo: ["CHINH_SACH_DA_DOI", "chinh_sach_da_doi", "xem_truoc_da_doi", "role_grant_policy_changed", "stf_role_grant_policy"],
+    trangThai: "cho-chon",
+    chuChon: "AI viết 2026-12-04 (ADR-0240 phần máy chủ), chờ chủ chọn; tên khối trên màn hình thuộc đợt giao diện",
+  }),
+  KN({
     ten: "Hộp xác nhận «Xoá» và «Khôi phục»",
     giaiNghia: "Hộp «Xoá đơn <mã>?»: «Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.» (người xoá không tự lấy lại được; chỉ Toàn quyền «Khôi phục» ở Thùng rác), ô «Lý do xoá (không bắt buộc, không ghi số điện thoại)» — để trống thì Thùng rác và nhật ký ghi «Không nêu lý do», nút «Thôi» / «Xoá». Đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp «Xoá đơn <mã>» chỉ có câu từ chối và nút «Đóng». Hộp «Khôi phục đơn <mã>?»: «Đơn trở lại y nguyên như trước khi xoá và hiện lại ở mọi màn hình của người được xem đơn. Đường dẫn biên nhận và mã QR đã gửi khách dùng lại được; vé không tự cấp lại — khách vẫn đi thì mở đơn, bấm «Cấp vé».» (khôi phục không trả lại vé — bài Hướng dẫn Kho vé), ô «Lý do khôi phục (bắt buộc, không ghi số điện thoại)», nút «Thôi» / «Khôi phục».",
     khacVoi: "",

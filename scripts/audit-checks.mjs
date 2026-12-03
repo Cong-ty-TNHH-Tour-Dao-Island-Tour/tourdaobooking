@@ -2244,6 +2244,25 @@ export const CHECKS = [
           AND NOT EXISTS (SELECT 1 FROM v_stf_quyen_mo q WHERE q.staff_id = x.staff_id AND q.permission_code IN ('ADMIN', 'ACCOUNTING', 'SALES_MANAGER'))`,
     level: "fail",
   },
+  // R-STF-XOA-2 (ADR-0240 L6, lưới sau cùng của L1): tài khoản có vai tài khoản NỘI BỘ đang mở (kể cả đang ngưng) giữ «Quyền xoá» (dòng quyền mở) khi và chỉ khi kết quả L1:
+  // (có dòng «Cộng thêm» «Quyền xoá») HOẶC (không giữ Toàn quyền, không có dòng «Bớt đi» «Quyền xoá», và giữ một quyền gốc mà công tắc đang BẬT — dòng chính sách hiệu lực = valid_from_at lớn nhất,
+  // không dòng = tắt). Lệch hai chiều đều tính: có mã mà không đáng có (công tắc tắt hay bị bớt), hay đáng có mà thiếu. Máy chủ giữ đúng ở lô đổi vai, tạo tài khoản và đổi công tắc (câu chốt
+  // cả lô thất bại); kiểm này bắt dữ liệu sửa tay và chỗ sót. Hai danh sách chép vào SQL: vai nội bộ = ROLE_CODES có group INTERNAL, quyền gốc = GOC_CUA_QUYEN_XOA — bài src/audit-invariants.test.ts đối chiếu.
+  // Đếm theo tài khoản. Tài khoản kiểu cũ (chưa vai) và vai bên ngoài không nằm ở đây.
+  {
+    code: "R-STF-XOA-2",
+    what: "«Quyền xoá» đang mở của tài khoản có vai nội bộ khớp kết quả cách tính theo công tắc vai trò (cộng thêm, bớt đi, Toàn quyền, quyền gốc đang bật)",
+    sql: `SELECT count(*) FROM staff s
+          WHERE s.party_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN ('DIRECTOR', 'OPERATIONS_MANAGER', 'GUIDE_INTERNAL', 'SALES_STAFF', 'INTERN', 'ACCOUNTANT', 'IT', 'DRIVER_INTERNAL', 'HR_STAFF', 'SALES_MANAGER'))
+            AND EXISTS (SELECT 1 FROM v_stf_quyen_mo x WHERE x.staff_id = s.id AND x.permission_code = 'DATA_TRASH')
+              <> (EXISTS (SELECT 1 FROM stf_permission_adjustment a WHERE a.staff_id = s.id AND a.permission_type_code = 'DATA_TRASH' AND a.direction = 'ADD' AND a.valid_to_at IS NULL)
+                  OR (NOT EXISTS (SELECT 1 FROM v_stf_quyen_mo t WHERE t.staff_id = s.id AND t.permission_code = 'SUPER_ADMIN')
+                      AND NOT EXISTS (SELECT 1 FROM stf_permission_adjustment b WHERE b.staff_id = s.id AND b.permission_type_code = 'DATA_TRASH' AND b.direction = 'REMOVE' AND b.valid_to_at IS NULL)
+                      AND EXISTS (SELECT 1 FROM v_stf_quyen_mo q WHERE q.staff_id = s.id AND q.permission_code IN ('ADMIN', 'ACCOUNTING', 'SALES_MANAGER')
+                                  AND COALESCE((SELECT p.enabled FROM stf_role_grant_policy p WHERE p.root_permission_code = q.permission_code AND p.granted_permission_code = 'DATA_TRASH' ORDER BY p.valid_from_at DESC LIMIT 1), 0) = 1)))`,
+    level: "fail",
+  },
   // R-ORD-XOA-1..3 (ADR-0238 Đ1; phần giữ nguyên của ADR-0164 Đ2, Đ4 — chủ chọn C3 ngày 2026-12-01: hiểu HẸP, dòng phụ trách / yêu cầu đang chờ giữ nguyên để khôi phục y nguyên).
   // Đơn ở Thùng rác = có dòng mở ở v_ord_order_trash (alias `x`). Lệnh Xoá chặn ở máy chủ (đọc trước + câu gác trong cùng lô); trigger 0196 chặn xếp khách / cấp vé SAU khi xoá;
   // chỉ mục ord_order_trash_open_uq chặn dòng mở thứ hai. Ba kiểm này là lưới cho dữ liệu sửa tay. Điều kiện của XOA-1 / XOA-2 chép ĐÚNG hằng DK_KHACH_TREN_CHUYEN_CHUA_XONG
