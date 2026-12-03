@@ -67,9 +67,13 @@ export type NewOrderHandler = { ok: true; statements: (orderId: string, at: stri
  * câu CHƯA chạy, route gộp đặt nó TRƯỚC câu lật hồ sơ phụ trong cùng `db.batch()`).
  */
 export interface ViecCuaHoSo { phuTrachDon: number; laiChuyen: number; toLaiChuyen: number; chuXeChuyen: number; soXe: number }
-/** `maDoi` = mã các đơn sẽ đổi người đặt (nháp + đã xác nhận chưa giao) — route gộp nêu tên khi lô bị trigger tiền của đơn huỷ (ADR-0068 Đ1 bước 5). */
+/**
+ * `maDoi` = mã các đơn sẽ đổi người đặt (nháp + đã xác nhận chưa giao) — route gộp nêu tên khi lô bị trigger tiền của đơn huỷ (ADR-0068 Đ1 bước 5).
+ * `doi`, `giuDaGiao`, `giuDaHuy` đếm MỌI đơn, kể cả đơn ở Thùng rác: luật (giữ tên / chặn của phiếu xoá dữ liệu cá nhân) và nhật ký gộp dùng chúng, việc gộp cũng chạm cả đơn đã xoá.
+ * `doiConSong`, `giuConSong` chỉ để HIỆN ở bảng xem trước gộp — bỏ đơn đã xoá (ADR-0238 Đ1; ADR-0165 Đ2 «số tính từ đơn thì lọc»). Không dùng hai số này cho luật.
+ */
 export interface DonCuaNguoiDatTom {
-  doi: number; giuDaGiao: number; giuDaHuy: number; lechTien: string[]; maDoi: string[];
+  doi: number; giuDaGiao: number; giuDaHuy: number; doiConSong: number; giuConSong: number; lechTien: string[]; maDoi: string[];
 }
 /**
  * ADR-0155 C3 — việc dở khi gỡ vai được hưởng cuối cùng của hồ sơ chưa có tài khoản. `parties` không import orders / pricing: gốc lắp ráp nối (khuôn `GopHoSoNoi`).

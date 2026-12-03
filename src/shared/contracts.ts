@@ -1369,11 +1369,11 @@ export interface MergePreviewResponse {
   chuyen: MergeItemDto[];
   giu: MergeItemDto[];
   bo: MergeItemDto[];
-  /** Số đơn đổi người đặt sang hồ sơ chính (nháp + đã xác nhận chưa giao). */
+  /** Số đơn đổi người đặt sang hồ sơ chính (nháp + đã xác nhận chưa giao) — không đếm đơn ở Thùng rác (ADR-0238 Đ1), dù gộp vẫn đổi bên đặt của chúng. */
   donDoi: number;
-  /** Số đơn giữ ở hồ sơ phụ (đã giao + đã huỷ). */
+  /** Số đơn giữ ở hồ sơ phụ (đã giao + đã huỷ) — không đếm đơn ở Thùng rác. */
   donGiu: number;
-  /** Số dòng công nợ còn hiệu lực giữ ở hồ sơ phụ (sổ "theo người" của hồ sơ chính không thấy). */
+  /** Số dòng công nợ còn hiệu lực giữ ở hồ sơ phụ (sổ "theo người" của hồ sơ chính không thấy) — gồm dòng của đơn đã xoá: số của sổ không bị lọc (ADR-0165 Đ2). */
   dongNoGiu: number;
 }
 export type LyDoKhopDto = "PHONE" | "NAME" | "LOGIN_PHONE";
