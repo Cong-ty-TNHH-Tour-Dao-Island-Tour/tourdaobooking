@@ -2,7 +2,7 @@
 // chỉ Toàn quyền» (ô `data.restore` — không viết cứng mã quyền). Thứ tự xét cố định: khong_co_quyen_xoa → ngoai_pham_vi → don_co_tien.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan } from "./quyen-xoa.ts";
+import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, cauTuChoiXoa, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan, type MaTuChoiXoa } from "./quyen-xoa.ts";
 import { TIEN_CHI_TOAN_QUYEN_MESSAGE } from "./roles.ts";
 import type { PermissionCode } from "./permissions.ts";
 
@@ -120,4 +120,15 @@ test("mã mới: mỗi mã một câu riêng, giữ nguyên chữ «ngoai_pham_v
   const cac = Object.values(CAU_TU_CHOI_XOA);
   assert.equal(new Set(cac).size, cac.length, "mỗi mã một câu khác nhau");
   for (const ma of ["la_cong_ty_chu", "ho_so_gan_tai_khoan", "ho_so_da_gop", "chinh_minh", "tai_khoan_cap_tren", "tai_khoan_giu_tien"] as const) assert.ok(CAU_TU_CHOI_XOA[ma], ma);
+});
+
+// Việc hoãn của soát Task 2 (nhỏ 1; ADR-0238 Phần 2 Task 3): route Xoá hồ sơ / tài khoản lấy câu từ chối qua `cauTuChoiXoa(ma, loai)` — chỉ «ngoai_pham_vi» đổi theo loại bản ghi.
+test("cauTuChoiXoa: «ngoai_pham_vi» lấy câu ĐÚNG loại (đơn / hồ sơ / tài khoản); mọi mã khác trả đúng CAU_TU_CHOI_XOA, không phụ thuộc loại", () => {
+  for (const loai of ["don", "ho_so", "tai_khoan"] as const) assert.equal(cauTuChoiXoa("ngoai_pham_vi", loai), CAU_NGOAI_PHAM_VI_THEO_LOAI[loai], loai);
+  assert.notEqual(cauTuChoiXoa("ngoai_pham_vi", "ho_so"), CAU_TU_CHOI_XOA.ngoai_pham_vi, "câu của hồ sơ không phải câu của đơn");
+  assert.notEqual(cauTuChoiXoa("ngoai_pham_vi", "tai_khoan"), CAU_TU_CHOI_XOA.ngoai_pham_vi, "câu của tài khoản không phải câu của đơn");
+  for (const ma of Object.keys(CAU_TU_CHOI_XOA) as MaTuChoiXoa[]) {
+    if (ma === "ngoai_pham_vi") continue;
+    for (const loai of ["don", "ho_so", "tai_khoan"] as const) assert.equal(cauTuChoiXoa(ma, loai), CAU_TU_CHOI_XOA[ma], `${ma} / ${loai}`);
+  }
 });
