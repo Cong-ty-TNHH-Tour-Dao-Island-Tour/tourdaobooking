@@ -149,7 +149,9 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // KHÔNG nâng — số đo sau gộp chờ chủ duyệt (Câu 2 của người điều phối).
 // Nới 120.199 → 120.479 (+280, cùng 280 byte của ADR-0238 Phần 1 ở trên, nay đo trên mã đã gộp main a528bfaa6): Câu 2 trình chủ «+280 byte trên trần của bản chính lúc gộp,
 // trần = đúng số đo». Chủ dự án duyệt 02/12/2026 (chat trực tiếp ở phiên serene-wilbur), nguyên văn «Duyệt trần +280 byte, theo khuyến nghị cả ba câu». Trần = đúng số đo.
-const TRAN_ORDERS = 120_479;
+// Nới 120.479 → 120.499 (+20, ADR-0240): nhãn menu «Thùng rác» đổi thành «Dữ liệu đã xoá» ở `muc-giao-dien.ts` (chữ có dấu thành \uXXXX); không thêm mã nghiệp vụ.
+// Chủ dự án duyệt 04/12/2026 (chat ở phiên thi công ADR-0240), nguyên văn «Duyệt ảnh, nới trần trang Đơn hàng thêm 20 byte». Trần = đúng số đo.
+const TRAN_ORDERS = 120_499;
 
 function dung(trang: string) {
   const r = buildSync({

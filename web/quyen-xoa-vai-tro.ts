@@ -141,10 +141,10 @@ export function dungKhoiQuyenXoa(o: {
   const ttNguoi = h("p", { class: "khoi-mo-ta", hidden: true }, "Chưa ai có Quyền xoá.");
   replaceChildren(
     o.goc,
-    h("summary", null, h("span", { class: "qx-tieu" }, "Quyền xoá theo vai trò"), tomTat),
+    h("summary", { class: "khoi-dau" }, h("span", { class: "qx-tieu" }, "Quyền xoá theo vai trò"), tomTat),
     h("p", { class: "khoi-mo-ta" }, "Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, theo vai trò hoặc cho từng người."),
     dsVai,
-    h("h3", { class: "qx-nho-de" }, "Người giữ Quyền xoá"),
+    h("div", { class: "khoi-dau" }, h("h3", null, "Người giữ Quyền xoá")),
     ttNguoi,
     dsNguoi,
   );
