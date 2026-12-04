@@ -24,7 +24,7 @@
 //   ĐỎ khi (route, ghế) sau khi xoá:
 //   (a) DẤU VẾT — ba lớp, chỉ tính dấu xuất hiện NHIỀU LẦN HƠN ở thân S0 của cùng lời gọi (so số lần — chữ tìm vọng lại không che bản ghi thật):
 //       «pii»: SĐT (kể cả ngăn bằng dấu cách / chấm / gạch / ngoặc, «+84», «(+84)»), email, số giấy tờ — KHÔNG route nào trả cho ai, trừ Toàn quyền ở chi tiết bản ghi
-//              mở thẳng (CHI_TIET_MO_THANG_HO_SO) và TQ_DUOC_THAY_HO_SO (nhật ký, phiếu xoá dữ liệu cá nhân; ba route Thùng rác của Task 3 sẽ thêm vào đây);
+//              mở thẳng (CHI_TIET_MO_THANG_HO_SO) và TQ_DUOC_THAY_HO_SO (nhật ký, phiếu xoá dữ liệu cá nhân; hai route trang «Dữ liệu đã xoá» của Task 3 — nhóm TRANG_THUNG_RAC_HO_SO);
 //       «ten»: dấu tên — chỉ ở NGOAI_LE_CO_CHU_Y_HO_SO (dòng lịch sử, P2-1: đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy — mỗi route một lý do);
 //       «id» : mã tài khoản / mã hồ sơ đã xoá (bắt «còn trong danh sách / ô chọn» kể cả khi không mang tên) — ngoại lệ chỉ cho ghế NỘI BỘ khi `dauVetDuocPhep` có "id";
 //              ghế bên ngoài (giữ quyền Đối tác / Tài xế đối tác) không bao giờ.
