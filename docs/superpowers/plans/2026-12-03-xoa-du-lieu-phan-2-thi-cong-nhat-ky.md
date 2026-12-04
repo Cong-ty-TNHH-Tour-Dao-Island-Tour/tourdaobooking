@@ -18,6 +18,8 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 
 6. **Quan hệ mở với hồ sơ còn sống chặn việc xoá** (phát hiện quan trọng của người soát Task 1, do kế hoạch buộc). Trigger 0198 khoá mọi câu sửa quan hệ khi một đầu ở Thùng rác; cộng với trigger có sẵn «không đóng người quản lý khi tổ chức còn thành viên» (0175), một tổ chức còn sống sẽ không gỡ được người quản lý và không đóng được thành viên đã xoá, cho tới khi khôi phục người đó. Chọn: thêm vào danh sách «việc dở» chặn xoá (cả hồ sơ lẫn tài khoản, xét cả tập hồ sơ): **còn quan hệ mở (`pty_party_relationship` chưa có ngày kết thúc, mọi loại: thành viên, quản lý, tài xế của…) với một hồ sơ không ở Thùng rác** ⇒ 409 nêu màn để đóng. Không nới trigger. Căn cứ: lời chủ P2-2 (thoả thuận còn hiệu lực với bên khác thì phải đóng trước rồi mới xoá) và ADR-0164 Đ4 «không dòng còn hiệu lực trỏ tới bản ghi đã xoá»; đây là siết thêm, đảo ngược được bằng sửa mã, không chạm dữ liệu. Bỏ phương án «cho câu đóng quan hệ đi qua khi đầu kia còn sống» vì mất «khôi phục y nguyên» và mở lỗ ở lớp cơ sở dữ liệu. Sai thì: văn phòng phải đóng tư cách thành viên trước khi xoá một nhân viên đại lý (thêm một bước), khôi phục xong quan hệ đó vẫn đóng. Làm ở Task 2 (sau cổng), có bài canh hai chiều.
 
+7. **Bốn câu của người thi công Task 4 (quét đọc)**, áp khuyến nghị theo nguyên tắc có sẵn: (a) có bài riêng cho số đếm «người đang…» không tính người đã xoá — đúng chữ kế hoạch Task 6 Bước 2; (b) `GET /api/ledger/ben/:partyId` là **sổ tiền**: chuyển sang ngoại lệ giữ tên (HC 4.2 sổ không bị lọc, ADR-0165 Đ3, lời chủ P2-1 «tên vẫn hiện trên sổ tiền»); số điện thoại, email, giấy tờ vẫn không được lộ — bài quét vẫn kiểm; (c) phiếu xoá dữ liệu cá nhân giữ như hiện nay (kế hoạch Task 5 Bước 3 «phiếu xoá không lọc», ADR-0164 Đ3 và HC 5.24); (d) ghế bên ngoài (Đối tác, tài khoản lai) **không** nhận mã nội bộ của người đã xoá trên dòng lịch sử, chỉ tên — khuôn Phần 1 «Đối tác không nhận mã đơn đã xoá». Sai thì: (b) sổ của một bên đã xoá mở được với văn phòng; (d) một Đối tác không thấy mã mờ mà trước đây thấy (không mất việc gì).
+
 ## Việc hoãn — task nhận
 
 | Việc | Task nhận | Đóng ở lần lưu |
@@ -40,6 +42,12 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Đóng yêu cầu đổi người quản lý (`pty_org_transfer_request`) của tổ chức đã xoá: cổng máy chủ — soát Task 1, nhỏ 5 | Task 5 Bước 4 | |
 | Câu từ chối «ngoài phạm vi» của hồ sơ / tài khoản lấy qua `cauTuChoiXoa(ma, loai)` + bài riêng cho hàm đó — soát Task 2, nhỏ 1 | Task 3 Bước 1 | |
 | Câu từ chối mới (chữ «chờ chọn») khai bảng tham chiếu — soát Task 2, nhỏ 5 | Task 7 Bước 3 | |
+| Bài quét đọc: bước xoá đổi từ chèn thẳng dòng Thùng rác sang gọi route Xoá thật — Task 4 việc a | Task 3 Bước 1 | |
+| Tên tài xế đã xoá mất trên chuyến đã chạy (chi tiết chuyến, lịch), trái P2-1 — Task 4 việc b | Task 6 Bước 1 | |
+| Bài riêng: số đếm «người đang…» không tính người đã xoá (ruling 7a) | Task 6 Bước 2 | |
+| Ẩn mã nội bộ của người đã xoá với ghế bên ngoài ở bốn route lịch sử (ruling 7d) | Task 6 Bước 1 | |
+| Chuyển `GET /api/ledger/ben/:partyId` sang ngoại lệ sổ tiền giữ tên (ruling 7b) | Task 6 Bước 1 | |
+| `CHUA_NHAY_HO_SO` (71 route chưa gieo tới) về rỗng: đọc mã, gieo thêm hoặc xếp «không đọc hồ sơ» | Task 5 Bước 5 (route của parties, staff, accounts, dang-ky, auth), Task 6 Bước 3 (còn lại) | |
 | Các điểm nhỏ của soát Task 1 (ghi sổ Bước 5 kèm điều kiện «mọi dòng mở thì quét bảng nhỏ»; `LIKE '%cf_%'` thiếu ESCAPE; chú thích điểm yếu cột chỉ đặt bằng câu sửa và hàm `xet`; ca 8 thử lại «đơn mới đặt tên hồ sơ» sau khôi phục) | Task 7 Bước 5 (đợt sửa cuối) | |
 
 ## Task
