@@ -188,6 +188,8 @@ export const banHangNoi = (db: D1Database): BanHangNoi => ({
 
 /** Câu thứ `viTri` của lô Bán hàng phụ trách có ghi dòng nào không (thắng thua đua). */
 export { banHangThang } from "./ban-hang";
+// ADR-0238 Phần 2 (Task 2): «đang phụ trách» / «Bán hàng phụ trách» chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacPhuTrachCuaTap, demPhuTrachCuaTap } from "./repository";
 
 export const dispatchModule: AppModule = {
   name: "dispatch",

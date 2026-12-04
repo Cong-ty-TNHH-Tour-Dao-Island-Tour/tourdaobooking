@@ -27,7 +27,7 @@ import { receiptModule } from "./modules/receipt";
 import { catalogModule, danhMucChoTraSauDichVu, runScheduledSync } from "./modules/catalog";
 import { companyModule } from "./modules/company";
 import { cauAnDanhBanKhai, cauAnDanhBanKhaiToChuc, cauChotDuyet, cauDuyetPhieu, chuaKichHoat, dangKyModule, donPhieuDangKyDinhGio, suKienDuyetStatement, taiKhoanChuaKichHoat } from "./modules/dang-ky";
-import { banHangNoi, dispatchModule, handledOrderIdsOf, handlerOf, isOrderHandler, newOrderHandler, ordersWithHandler, soDonDangPhuTrachCua } from "./modules/dispatch";
+import { banHangNoi, cauGacPhuTrachCuaTap, demPhuTrachCuaTap, dispatchModule, handledOrderIdsOf, handlerOf, isOrderHandler, newOrderHandler, ordersWithHandler, soDonDangPhuTrachCua } from "./modules/dispatch";
 import { chinhSachChoNguoi, giaoDienModule } from "./modules/giao-dien";
 import { checkLanGuiConfig, lanGuiNoi } from "./modules/lan-gui";
 import { locationsModule, vungDangBat } from "./modules/locations";
@@ -36,15 +36,16 @@ import { canBangVeTheoSoKhach, cauChanDuoiSoDaDung, cauChanVeDaDung, capVeChoDon
 import { maintenanceBlock, maintenanceModule, type MaintenanceState } from "./modules/maintenance";
 import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
-  cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
+  cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacTapHoSo, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
 } from "./modules/parties";
 import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
-import { demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
+import { cauGacDonDangLam, cauGacDonGanHoSo, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
+import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
 import { accountOfParty, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh } from "./modules/staff";
 import { dayGoCua, dayGoCuaDoi, dongChuyenTheoId, tatMayCuaCacPhienStatement, tatMayCuaPhienStatement, tatMayStatement, tatMayTruPhienStatement, thongbaoModule } from "./modules/thongbao";
 import { troLyModule } from "./modules/tro-ly";
-import { cauChanXoaKhachTrenChuyen, chuyenChoTinTheoId, dongBoChuyenChoDon, mocToiThieuHienHanh, nguongHetHanHienHanh, soKhachTrenChuyenChuaXong, suKienTheoYeuCau, taiXeLaiChang, vanChuyenModule, viecXeCuaNguoi } from "./modules/van-chuyen";
+import { cauChanXoaKhachTrenChuyen, cauGacXeChuyenCuaTap, chuyenChoTinTheoId, demXeChuyenCuaTap, dongBoChuyenChoDon, mocToiThieuHienHanh, nguongHetHanHienHanh, soKhachTrenChuyenChuaXong, suKienTheoYeuCau, taiXeLaiChang, vanChuyenModule, viecXeCuaNguoi } from "./modules/van-chuyen";
 import { anhBanGiaoModule, cauXoaAnhTheoPhieu, xoaKhoAnhTheoPhieu } from "./modules/anh-ban-giao";
 import { HANDLER_TRUOC_KHONG_BIET, nhanSuKien, nhanSuKienChuyen, type ThayDoiDon } from "./shared/bang-tin";
 import { dangChayLucSuKien, dongCoTheSinhTin, taiXeNhanSuKien, thayDoiCuaHanhDongChuyen } from "./shared/tin-chuyen";
@@ -288,6 +289,49 @@ async function loDuyetDangKy(db: D1Database, v: LoDuyetDangKyVao): Promise<LoDuy
   const capBao = vaiRieng === null ? capToChuc : capMacDinh;
   const duDoan = duDoanNguoi ?? duDoanToChuc ?? { cap: null, lyDo: "VAI_KHONG_HUONG" as const };
   return { partyId, staffId: tk.id, statements, cap: { viTri: viTriCap !== null && viTriCap >= 0 ? viTriCap : null, duDoan, capCau8: capBao ? { code: capBao.tierCode, ten: capBao.tierName } : null } };
+}
+
+/*
+ * ĐIỀU KIỆN CHẶN «XOÁ» HỒ SƠ VÀ TÀI KHOẢN (ADR-0238 Phần 2, Task 2; ADR-0164 Đ2, Đ4; kế hoạch 2026-12-03 mục «Quyết định»; ruling 6 của sổ điều phối). Gốc lắp ráp là NƠI DUY NHẤT ghép
+ * điều kiện của từng module chủ dữ liệu (không module nào đọc bảng của module khác; khuôn ctx.gopHoSo). Hai cặp hàm, tiêm vào ctx cho lệnh Xoá (Task 3):
+ *   - `vuong…`: đọc, trả danh sách còn vướng (rỗng = được xoá) để trả 409 nói rõ từng điều.
+ *   - `cauGac…`: câu gác CHƯA CHẠY cùng định nghĩa, đọc lại tập hồ sơ — lệnh Xoá đặt chúng ĐẦU lô, trước câu chèn dòng Thùng rác (khuôn DAU_CHAN_XOA của Phần 1): điều kiện đổi giữa
+ *     lúc đọc và lúc ghi ⇒ cả lô lui, lời báo mang dấu `DAU_VUONG_XOA` (`loaiVuongXoa` dịch).
+ * Tập hồ sơ = hồ sơ + hồ sơ phụ đã gộp vào nó (parties dựng; câu gác `tap_ho_so_doi` giữ tập không đổi). Tài khoản = việc riêng của tài khoản (đơn mình lập, yêu cầu hỗ trợ đang giữ,
+ * Toàn quyền / quản trị viên cuối) CỘNG mọi điều kiện của hồ sơ gắn với nó (một lệnh xoá cả hai — kế hoạch «Quyết định»). Ngày «hôm nay» là ngày Việt Nam lúc gọi.
+ */
+async function demVuongHoSo(db: D1Database, tap: readonly string[]): Promise<Partial<Record<MaVuongXoa, number>>> {
+  const [don, phuTrach, xeChuyen] = await Promise.all([demDonGanHoSo(db, tap), demPhuTrachCuaTap(db, tap), demXeChuyenCuaTap(db, tap)]);
+  return { ...don, ...phuTrach, ...xeChuyen };
+}
+const cauGacHoSoTheoTap = (db: D1Database, partyId: string, tap: readonly string[]): D1PreparedStatement[] => [
+  cauGacTapHoSo(db, partyId, tap), cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap),
+];
+/** Hồ sơ KHÔNG gắn tài khoản (quyền xét trước bằng `quyenXoaHoSo`). */
+export async function vuongXoaHoSo(db: D1Database, partyId: string): Promise<VuongXoa[]> {
+  return vuongTuDem(await demVuongHoSo(db, await tapHoSoXoa(db, partyId)));
+}
+export async function cauGacXoaHoSo(db: D1Database, partyId: string): Promise<D1PreparedStatement[]> {
+  return cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
+}
+async function taiKhoanDeXoa(db: D1Database, staffId: string): Promise<{ partyId: string | null }> {
+  const tk = await getStaffAccount(db, staffId);
+  if (!tk) throw new Error("xoa_tai_khoan_khong_co");
+  return { partyId: tk.partyId };
+}
+/** Tài khoản (quyền xét trước bằng `quyenXoaTaiKhoan`). Tài khoản chưa có hồ sơ (dữ liệu cũ) ⇒ chỉ việc riêng của tài khoản. */
+export async function vuongXoaTaiKhoan(db: D1Database, staffId: string): Promise<VuongXoa[]> {
+  const { partyId } = await taiKhoanDeXoa(db, staffId);
+  const [rieng, hoSo] = await Promise.all([
+    demDonDangLam(db, staffId),
+    partyId === null ? Promise.resolve({}) : tapHoSoXoa(db, partyId).then((tap) => demVuongHoSo(db, tap)),
+  ]);
+  return vuongTuDem({ ...hoSo, ...rieng });
+}
+export async function cauGacXoaTaiKhoan(db: D1Database, staffId: string): Promise<D1PreparedStatement[]> {
+  const { partyId } = await taiKhoanDeXoa(db, staffId);
+  const hoSo = partyId === null ? [] : cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
+  return [cauGacDonDangLam(db, staffId), ...hoSo];
 }
 
 const APP_OPTIONS: AppOptions = {
@@ -555,6 +599,11 @@ const APP_OPTIONS: AppOptions = {
     cauChanKhachTrenChuyen: (env, id) => cauChanXoaKhachTrenChuyen(env.DB, id),
     cauChanVeMo: (env, id) => cauChanXoaVeDaCap(env.DB, id),
     cauChanDonCoTien: (env, id) => cauChanXoaDonCoTien(env.DB, id),
+    // XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2): điều kiện chặn và câu gác ghép ở trên (vuongXoaHoSo…) — `env` = env bọc của lệnh (câu gác vào CHÍNH lô Xoá).
+    vuongXoaHoSo: (env, id) => vuongXoaHoSo(env.DB, id),
+    cauGacXoaHoSo: (env, id) => cauGacXoaHoSo(env.DB, id),
+    vuongXoaTaiKhoan: (env, id) => vuongXoaTaiKhoan(env.DB, id),
+    cauGacXoaTaiKhoan: (env, id) => cauGacXoaTaiKhoan(env.DB, id),
     // KÊNH THU ĐỐI TÁC (ADR-0178 Đ1): `orders` không import billing — gốc lắp ráp tiêm hàm đọc công tắc «Khách của đối tác trả cho Công ty» (chụp lên đơn lúc lập).
     kenhThuHienTai: (env) => kenhThuHienTai(env.DB),
     chanKhaiCocLai: (env, staffId) => chanKhaiCocLai(env.DB, staffId),

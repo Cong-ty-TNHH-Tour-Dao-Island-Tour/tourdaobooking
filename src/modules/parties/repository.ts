@@ -3,6 +3,7 @@
 // Đọc địa điểm CHỈ qua view công bố v_loc_location_label (ADR-0008); không đụng bảng loc_* trực tiếp.
 import { O_TEP_TO_CHUC } from "../../shared/dang-ky-o-tep.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauGacVuongMau } from "../../shared/thung-rac-ho-so.ts";
 import type { ContactInput, OrgFields, PersonName, RelationshipInput, RoleInput } from "./rules.ts";
 import type { GioiTinh } from "../../shared/xung-ho.ts";
 import { dkienTuView, tinhDauXacMinh, type DauXacMinh, type DuKienXacMinh } from "../../shared/dau-xac-minh.ts";
@@ -2391,3 +2392,20 @@ const LM_AN_DANH = defineSql(
    WHERE status IN ('DA_DUNG', 'DA_HUY', 'HET_HAN') AND erased_at IS NULL AND updated_at <= ?1`,
 );
 export const lmAnDanhStatement = (db: D1Database, moc: string, at: string, by: string): D1PreparedStatement => db.prepare(LM_AN_DANH).bind(moc, at, by);
+
+// ---- ĐIỀU KIỆN CHẶN XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»; ruling 6 của sổ điều phối) -------------------------------------
+// Chỉ gốc lắp ráp gọi (src/index.ts: vuongXoaHoSo / cauGacXoaHoSo / vuongXoaTaiKhoan / cauGacXoaTaiKhoan). Câu đếm và câu gác dựng từ CÙNG một hằng biểu thức
+// (src/shared/thung-rac-ho-so.ts — bài so đôi src/thung-rac-ho-so-cau-gac.test.ts).
+/** TẬP HỒ SƠ: hồ sơ ?1 và mọi hồ sơ phụ đã gộp THẲNG vào nó (một bước — trigger 0056 cấm chuỗi gộp; khuôn TAP_HO_SO_TU). */
+const TAP_HO_SO_XOA = defineSql("parties", "xoa_tap_ho_so", "SELECT p.id FROM pty_party p WHERE p.id = ?1 OR p.merged_into_id = ?1 ORDER BY p.id");
+export async function tapHoSoXoa(db: D1Database, partyId: string): Promise<string[]> {
+  return (await db.prepare(TAP_HO_SO_XOA).bind(partyId).all<{ id: string }>()).results.map((r) => r.id);
+}
+/**
+ * Câu gác «tập hồ sơ không đổi» (?1 hồ sơ, ?2 mảng JSON tập đã đọc): có hồ sơ phụ MỚI gộp vào ?1 sau lúc đọc, hoặc chính ?1 vừa bị gộp vào hồ sơ khác ⇒ ném lỗi, cả lô Xoá lui
+ * (mọi câu gác khác của lô xét trên tập đã đọc). Gộp không tách lại được (pty_party_merge_set_once) nên chỉ cần bắt phần THÊM.
+ */
+export const DK_TAP_HO_SO_DOI = `(EXISTS (SELECT 1 FROM pty_party p WHERE p.merged_into_id = ?1 AND p.id NOT IN (SELECT value FROM json_each(?2)))
+     OR EXISTS (SELECT 1 FROM pty_party p WHERE p.id = ?1 AND p.merged_into_id IS NOT NULL))`;
+const GAC_TAP_HO_SO = defineSql("parties", "xoa_gac_tap_ho_so", cauGacVuongMau("tap_ho_so_doi", DK_TAP_HO_SO_DOI));
+export const cauGacTapHoSo = (db: D1Database, partyId: string, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_TAP_HO_SO).bind(partyId, JSON.stringify(tap));

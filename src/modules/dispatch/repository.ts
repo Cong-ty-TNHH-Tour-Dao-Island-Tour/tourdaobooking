@@ -6,6 +6,7 @@
 // khi câu NGAY TRƯỚC đã áp dụng (`changes() > 0`): `changes()` là số dòng của câu ghi vừa xong, nên chuỗi chốt → mở dòng mới → nhật ký chỉ đi tiếp khi
 // câu trước đó thắng — bên thua không để lại dòng nào, kể cả dòng nhật ký.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 
 export interface HandlerRow {
   order_id: string;
@@ -155,3 +156,21 @@ const SO_DON_DANG_PHU_TRACH = defineSql(
 export async function soDonDangPhuTrach(db: D1Database, partyId: string): Promise<number> {
   return (await db.prepare(SO_DON_DANG_PHU_TRACH).bind(partyId).first<{ n: number }>())?.n ?? 0;
 }
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định») -----------------------------------------------------------
+// «Đang phụ trách» (kể cả Bán hàng phụ trách) là việc dở: đơn chưa huỷ, chưa giao, CHƯA XOÁ (`is_trashed` của view công bố v_ord_order_state — `soDonDangPhuTrach` cũ không lọc).
+// ?1 = TẬP HỒ SƠ (mảng JSON). Câu đếm và câu gác dựng từ CÙNG hằng (bài so đôi src/thung-rac-ho-so-cau-gac.test.ts). CHỈ gốc lắp ráp gọi.
+export const DEM_DON_DANG_PHU_TRACH_CUA_TAP = `(SELECT count(DISTINCT a.order_id) FROM dsp_assignment a JOIN v_ord_order_state o ON o.id = a.order_id
+   WHERE ${trongTap("a.party_id")} AND a.task_kind_code = 'HANDLE' AND a.valid_to_at IS NULL AND o.status <> 'cancelled' AND o.delivered_at IS NULL AND o.is_trashed = 0)`;
+export const DEM_BAN_HANG_PHU_TRACH_CUA_TAP = `(SELECT count(DISTINCT s.order_id) FROM dsp_sales_owner s JOIN v_ord_order_state o ON o.id = s.order_id
+   WHERE ${trongTap("s.party_id")} AND s.valid_to_at IS NULL AND o.status <> 'cancelled' AND o.delivered_at IS NULL AND o.is_trashed = 0)`;
+const VUONG_XOA = defineSql("dispatch", "xoa_ho_so_vuong",
+  cauDemVuongMau([["don_dang_phu_trach", DEM_DON_DANG_PHU_TRACH_CUA_TAP], ["ban_hang_phu_trach", DEM_BAN_HANG_PHU_TRACH_CUA_TAP]]));
+const GAC_PHU_TRACH = defineSql("dispatch", "xoa_ho_so_gac_phu_trach", gacTuDem("don_dang_phu_trach", DEM_DON_DANG_PHU_TRACH_CUA_TAP));
+const GAC_BAN_HANG = defineSql("dispatch", "xoa_ho_so_gac_ban_hang", gacTuDem("ban_hang_phu_trach", DEM_BAN_HANG_PHU_TRACH_CUA_TAP));
+export async function demPhuTrachCuaTap(db: D1Database, tap: readonly string[]): Promise<{ don_dang_phu_trach: number; ban_hang_phu_trach: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap)).first<{ don_dang_phu_trach: number; ban_hang_phu_trach: number }>();
+  return { don_dang_phu_trach: r?.don_dang_phu_trach ?? 0, ban_hang_phu_trach: r?.ban_hang_phu_trach ?? 0 };
+}
+export const cauGacPhuTrachCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
+  [db.prepare(GAC_PHU_TRACH).bind(JSON.stringify(tap)), db.prepare(GAC_BAN_HANG).bind(JSON.stringify(tap))];

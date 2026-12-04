@@ -51,6 +51,11 @@ export const cauGacVuongMau = (ma: MaVuongXoa, dieuKien: string): string => `SEL
 export const gacTuDem = (ma: MaVuongXoa, bieuThucDem: string): string => cauGacVuongMau(ma, `${bieuThucDem} > 0`);
 /** Câu đọc nhiều điều kiện một lần: mỗi cột mang tên = mã, giá trị = biểu thức đếm. */
 export const cauDemVuongMau = (cot: readonly (readonly [MaVuongXoa, string])[]): string => `SELECT ${cot.map(([ma, x]) => `${x} AS ${ma}`).join(", ")}`;
+/**
+ * Cột thuộc TẬP HỒ SƠ ở tham số `?n` (mảng JSON mã hồ sơ). Tập hồ sơ (kế hoạch «Quyết định») = hồ sơ + mọi hồ sơ phụ đã gộp thẳng vào nó; `parties` dựng (`tapHoSoXoa`), gốc lắp ráp
+ * truyền cho module khác (không module nào khác đọc `pty_party`), và câu gác `tap_ho_so_doi` của parties bảo đảm tập không đổi giữa lúc đọc và lúc ghi.
+ */
+export const trongTap = (cot: string, n = 1): string => `${cot} IN (SELECT value FROM json_each(?${n}))`;
 
 // ---- Câu 409 (CHỜ CHỦ CHỌN — AI viết 2026-12-04, Task 2; khai bảng tham chiếu ở Task 7 Bước 3) ----------------------------------------------------------------
 // Tên màn theo menu hiện hành (src/shared/muc-giao-dien.ts) và docs/BANG-THAM-CHIEU.md. Chỉ số đếm và tên màn: không tên người, không số điện thoại, không mã đơn.

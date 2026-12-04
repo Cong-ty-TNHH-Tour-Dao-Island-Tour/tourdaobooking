@@ -20,6 +20,7 @@ import type { KetQuaLoiMoi, KhungGioHanhChinh } from "./ban-hang-phu-trach.ts";
 import { canAccessOrders, isOffice, passesAccountsGate, passesAdminGate, type PermissionCode } from "./permissions.ts";
 import { quyenThat } from "./xem-nhu-vai.ts";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "./thung-rac.ts";
+import type { VuongXoa } from "./thung-rac-ho-so.ts";
 import type { TruongDaGiai } from "./ui-truong.ts";
 import { chonTuCach, type KetQuaChonTuCach, type TuCachDong } from "./booker.ts";
 
@@ -442,6 +443,16 @@ export interface Ctx<A extends Access = Access> {
    * Lệnh được miễn (sổ tiền ADR-0165 Đ3, Xoá, Khôi phục, Sổ công nợ, gộp hồ sơ…) KHÔNG gọi hàm này — danh sách có tên ở luật CONG_DON_DA_XOA của src/route-write-guard.test.ts.
    */
   chanGhiDonDaXoa: (...orderIds: string[]) => Promise<Response | null>;
+  /**
+   * XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»; ruling 6) — bốn hàm do gốc lắp ráp ghép từ module chủ dữ liệu (orders, dispatch, van-chuyen, billing,
+   * pricing, parties, dang-ky, feedback, staff). `vuong…`: danh sách còn vướng (rỗng = được xoá) để trả 409 nói rõ từng điều. `cauGac…`: câu gác CHƯA CHẠY cùng định nghĩa — lệnh Xoá đặt
+   * chúng ĐẦU lô, trước câu chèn dòng Thùng rác (lời báo mang dấu `DAU_VUONG_XOA`, `loaiVuongXoa` dịch). KHÔNG tự kiểm quyền (route hỏi `quyenXoaHoSo` / `quyenXoaTaiKhoan` trước).
+   * `null` = không tiêm / đọc lỗi ⇒ route chặn 503 (không đoán «không vướng», không chạy lô thiếu câu gác).
+   */
+  vuongXoaHoSo: (partyId: string) => Promise<VuongXoa[] | null>;
+  cauGacXoaHoSo: (partyId: string) => Promise<D1PreparedStatement[] | null>;
+  vuongXoaTaiKhoan: (staffId: string) => Promise<VuongXoa[] | null>;
+  cauGacXoaTaiKhoan: (staffId: string) => Promise<D1PreparedStatement[] | null>;
   /** ADR-0175 Đ3 mục 3: số khách đã dùng vé (lượt quét DA_TINH chưa bỏ) theo id dòng dịch vụ của đơn — chặn sửa số khách xuống dưới số này. Không tiêm ⇒ bảng rỗng (khung thử không có kho vé); `null` = đã tiêm mà không đọc được ⇒ route chặn 503. */
   soVeDaDungTheoDichVu: (orderId: string) => Promise<Map<string, number> | null>;
   /** Câu gác CHƯA CHẠY nối vào lô sửa số khách: có lượt quét DA_TINH chen vào làm số đã dùng của dòng dịch vụ vượt số khách mới ⇒ cả lô lui (409 `duoi_so_ve_da_dung`). Không tiêm ⇒ `null` (không câu gác). */
@@ -697,6 +708,11 @@ export interface AppOptions {
     cauChanKhachTrenChuyen: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanVeMo: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanDonCoTien: (env: Env, orderId: string) => D1PreparedStatement;
+    /** ADR-0238 Phần 2 (Task 2). BẮT BUỘC trong mã chạy thật (`src/index.ts`); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
+    vuongXoaHoSo: (env: Env, partyId: string) => Promise<VuongXoa[]>;
+    cauGacXoaHoSo: (env: Env, partyId: string) => Promise<D1PreparedStatement[]>;
+    vuongXoaTaiKhoan: (env: Env, staffId: string) => Promise<VuongXoa[]>;
+    cauGacXoaTaiKhoan: (env: Env, staffId: string) => Promise<D1PreparedStatement[]>;
     /** ADR-0175 Đ3 mục 3: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
     soVeDaDungTheoDichVu: (env: Env, orderId: string) => Promise<Map<string, number> | null>;
     /** Đi đôi với `soVeDaDungTheoDichVu`: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
@@ -733,6 +749,16 @@ export interface AppOptions {
   };
 }
 
+/** Hỏi một hàm đọc do gốc lắp ráp tiêm (lệnh Xoá hồ sơ / tài khoản — ADR-0238 Phần 2): thiếu tiêm hoặc ném lỗi ⇒ `null` (route chặn 503). Log chỉ tên việc và tên lỗi, không dữ liệu. */
+async function hoiKin<T>(viec: string, hoi: (() => Promise<T>) | null): Promise<T | null> {
+  if (hoi === null) return null;
+  try {
+    return await hoi();
+  } catch (e) {
+    console.error(JSON.stringify({ level: "error", event: "xoa_ho_so_tai_khoan_loi", viec, name: e instanceof Error ? e.name : "loi" }));
+    return null;
+  }
+}
 /** Dựng một câu gác CHƯA CHẠY do gốc lắp ráp tiêm (lô Xoá — ADR-0238): thiếu tiêm hoặc ném lỗi ⇒ `null` (route chặn). Log chỉ tên việc và tên lỗi, không dữ liệu. */
 function dungCauGac(viec: string, dung: () => D1PreparedStatement | undefined): D1PreparedStatement | null {
   try {
@@ -1003,6 +1029,11 @@ export function createApp(opts: AppOptions) {
       cauChanKhachTrenChuyen: (id) => dungCauGac("chan_khach", () => opts.injected.cauChanKhachTrenChuyen?.(envH, id)),
       cauChanVeMo: (id) => dungCauGac("chan_ve", () => opts.injected.cauChanVeMo?.(envH, id)),
       cauChanDonCoTien: (id) => dungCauGac("chan_tien", () => opts.injected.cauChanDonCoTien?.(envH, id)),
+      // ADR-0238 Phần 2 (Task 2): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn cauChanDonCoTien).
+      vuongXoaHoSo: (id) => { const f = opts.injected.vuongXoaHoSo; return hoiKin("vuong_ho_so", typeof f === "function" ? () => f(envH, id) : null); },
+      cauGacXoaHoSo: (id) => { const f = opts.injected.cauGacXoaHoSo; return hoiKin("gac_ho_so", typeof f === "function" ? () => f(envH, id) : null); },
+      vuongXoaTaiKhoan: (id) => { const f = opts.injected.vuongXoaTaiKhoan; return hoiKin("vuong_tai_khoan", typeof f === "function" ? () => f(envH, id) : null); },
+      cauGacXoaTaiKhoan: (id) => { const f = opts.injected.cauGacXoaTaiKhoan; return hoiKin("gac_tai_khoan", typeof f === "function" ? () => f(envH, id) : null); },
       donChoQuet: async (orderId, serviceId, staffId) => {
         if (!who || who.id !== staffId || typeof opts.injected.donChoQuet !== "function") return null;
         try { return await opts.injected.donChoQuet(envH, who, orderId, serviceId); } catch { return null; }

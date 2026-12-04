@@ -501,6 +501,8 @@ function failure(f: Failure): Response {
  * (Task 5, 6). Đoạn điều kiện SQL `DIEU_KIEN_DON_CON_SONG` CHỈ dùng trong orders (đọc thẳng bảng ord_order_trash) — không xuất ở đây; module có cạnh tới orders đọc view `v_ord_order_trash`.
  */
 export { donTrongThungRac, locDonConSong } from "./thung-rac-repo";
+// ADR-0238 Phần 2 (Task 2): điều kiện chặn Xoá hồ sơ / tài khoản phần của orders + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacDonDangLam, cauGacDonGanHoSo, demDonDangLam, demDonGanHoSo } from "./thung-rac-repo";
 
 export async function findOrderOwner(db: D1Database, id: string): Promise<{ staffId: string; status: OrderStatus; updatedAt: string } | null> {
   const meta = await getMeta(db, id);

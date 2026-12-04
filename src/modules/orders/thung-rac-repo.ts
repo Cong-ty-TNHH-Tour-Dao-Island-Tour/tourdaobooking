@@ -8,6 +8,7 @@
 // sửa dòng Thùng rác TRƯỚC mọi câu như thế — đơn ra khỏi Thùng rác y nguyên (Trọng tâm soát 5: không đổi cả `orders.updated_at`).
 import { defineSql } from "../../shared/sql-registry.ts";
 import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
+import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 
 const BIET_DANH = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /**
@@ -125,3 +126,33 @@ export const cauChanLoiKhaiCoc = (db: D1Database, orderId: string): D1PreparedSt
 
 /** Lỗi va chỉ mục «một dòng mở mỗi đơn» (hai lệnh Xoá cùng lúc). Lỗi khác ⇒ false, để không nuốt lỗi thật. */
 export const laVaDongMoThungRac = (e: unknown): boolean => /UNIQUE constraint failed: ord_order_trash\.order_id/.test(e instanceof Error ? e.message : String(e));
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định») -----------------------------------------------------------
+// CHỈ gốc lắp ráp gọi (qua index.ts). Câu đếm và câu gác dựng từ CÙNG một hằng biểu thức (bài so đôi src/thung-rac-ho-so-cau-gac.test.ts). Đơn ĐÃ XOÁ không tính ở điều kiện nào.
+
+/**
+ * «Đơn gắn với hồ sơ» (ADR-0164 Đ2): đơn CHƯA XOÁ — kể cả đã huỷ, đã giao — có hồ sơ của TẬP (?1, mảng JSON) ở bên đặt, bên thay mặt, người được mời Bán hàng, hoặc một trong ba
+ * cột hồ sơ của bản chụp phần đối tác (`ord_service_terms`: người hưởng, bên bán, nhà cung cấp — mọi dòng, kể cả dòng đã thay). Áp cho cả hồ sơ gắn tài khoản.
+ */
+export const DEM_DON_GAN_HO_SO = `(SELECT count(*) FROM orders o WHERE o.id IN (
+     SELECT x.id FROM orders x WHERE ${trongTap("x.booker_party_id")} OR ${trongTap("x.acting_party_id")} OR ${trongTap("x.sales_invitee_party_id")}
+     UNION SELECT t.order_id FROM ord_service_terms t WHERE ${trongTap("t.beneficiary_party_id")} OR ${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")})
+   AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
+const DON_GAN_HO_SO = defineSql("orders", "thung_rac_ho_so_don_gan", cauDemVuongMau([["don_chua_xoa", DEM_DON_GAN_HO_SO]]));
+const GAC_DON_GAN_HO_SO = defineSql("orders", "thung_rac_ho_so_gac_don_gan", gacTuDem("don_chua_xoa", DEM_DON_GAN_HO_SO));
+export async function demDonGanHoSo(db: D1Database, tap: readonly string[]): Promise<{ don_chua_xoa: number }> {
+  return { don_chua_xoa: (await db.prepare(DON_GAN_HO_SO).bind(JSON.stringify(tap)).first<{ don_chua_xoa: number }>())?.don_chua_xoa ?? 0 };
+}
+export const cauGacDonGanHoSo = (db: D1Database, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_DON_GAN_HO_SO).bind(JSON.stringify(tap));
+
+/**
+ * «Việc dở» của TÀI KHOẢN ?1 ở orders (kế hoạch «Quyết định»): đơn do chính người đó LẬP (`orders.staff_id`) còn nháp (kể cả chờ xác nhận) hoặc đã xác nhận chưa giao, chưa xoá.
+ * Đơn huỷ KHÔNG tính. «Đang phụ trách» là dữ liệu của dispatch (DEM_DON_DANG_PHU_TRACH_CUA_TAP).
+ */
+export const DEM_DON_DANG_LAM = `(SELECT count(*) FROM orders o WHERE o.staff_id = ?1 AND o.status IN ('draft', 'confirmed') AND o.delivered_at IS NULL AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
+const DON_DANG_LAM = defineSql("orders", "thung_rac_tai_khoan_don_dang_lam", cauDemVuongMau([["don_dang_lam", DEM_DON_DANG_LAM]]));
+const GAC_DON_DANG_LAM = defineSql("orders", "thung_rac_tai_khoan_gac_don_dang_lam", gacTuDem("don_dang_lam", DEM_DON_DANG_LAM));
+export async function demDonDangLam(db: D1Database, staffId: string): Promise<{ don_dang_lam: number }> {
+  return { don_dang_lam: (await db.prepare(DON_DANG_LAM).bind(staffId).first<{ don_dang_lam: number }>())?.don_dang_lam ?? 0 };
+}
+export const cauGacDonDangLam = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(GAC_DON_DANG_LAM).bind(staffId);
