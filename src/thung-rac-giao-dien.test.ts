@@ -165,3 +165,20 @@ test("hộp có ô lý do: câu lỗi nhiều dòng (409 «còn vướng» nối
   assert.match(doc("web/hop-ly-do.ts"), /h\("p", \{ class: "alert hop-ly-do-loi", role: "alert", hidden: true \}\)/);
   assert.match(tho("public/app.css"), /\.hop-ly-do-loi \{ white-space: pre-line; \}/);
 });
+
+// Sửa sau đánh giá giao diện 5/12/2026 (ADR-0238 Phần 2): mỗi sửa một bài canh QUÊN (quét mã nguồn), không kiểm hành vi chạy — hành vi ở kịch bản Chrome thung-rac-ho-so-smoke.mjs.
+test("hồ sơ đã xoá: mục «Giấy tờ» ghi đúng lý do chỉ xem, khối «Người liên hệ, tài xế» ẩn khi trống", () => {
+  const src = tho("web/parties.ts");
+  assert.match(src, /veGiayTo\(giayTo, daXoa \? \{ \.\.\.p, editable: false \} : p, daXoa\)/);
+  assert.match(src, /daXoa \? "Hồ sơ này đã bị xoá: chỉ xem\."/);
+  assert.match(src, /daXoa && relRows\.length === 0\s*\?\s*null\s*:\s*khoi\(\s*\{ tieuDe: "Người liên hệ, tài xế"/);
+  assert.match(tho("src/shared/bang-tham-chieu-khai-niem.ts"), /Hồ sơ này đã bị xoá: chỉ xem\./, "câu mới phải có trong bảng tham chiếu");
+});
+
+test("trang «Dữ liệu đã xoá»: khối rỗng gọn khi trang còn dữ liệu; dòng điện thoại đưa nút xuống dưới", () => {
+  const src = doc("web/thung-rac.ts");
+  assert.match(src, /toggleAttribute\("data-gon", conDuLieu && dem\[l\] === 0\)/);
+  const css = tho("public/app.css");
+  assert.match(css, /\.khoi\[data-gon\] \.trang-thai\[data-loai="rong"\] > \.vong \{ display: none; \}/);
+  assert.match(css, /@container khoi \(max-width: 480px\) \{[^}]*#tr-ho-so-danh-sach > \.dong > \.dong-chu[^}]*flex-basis: 100%/);
+});

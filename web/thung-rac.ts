@@ -56,6 +56,9 @@ function veLoc(): void {
   locEl.hidden = false;
   if (coTieuDiem) nut.find((b) => b.dataset.loc === loc)?.focus();
   for (const l of LOAI_DA_XOA) khoi[l].goc.hidden = !hienKhoiDaXoa(loc, l);
+  // Khối rỗng vẽ GỌN (một dòng) khi trang còn khối khác có dữ liệu; cả trang rỗng thì giữ khuôn rỗng đầy đủ.
+  const conDuLieu = LOAI_DA_XOA.some((l) => (dem[l] ?? 0) > 0);
+  for (const l of LOAI_DA_XOA) khoi[l].goc.toggleAttribute("data-gon", conDuLieu && dem[l] === 0);
 }
 
 /** Nút «Khôi phục» của mọi khối: hộp có ô lý do BẮT BUỘC (Đ6); xong thì báo ngắn và tải lại đúng khối đó. Lỗi máy chủ (409 / 503…) hiện ngay trong hộp. */
