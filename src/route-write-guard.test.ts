@@ -41,33 +41,16 @@ import { maskSource } from "../scripts/source-mask-lib.mjs";
 import { isISODate, vnToday } from "./shared/vn-date.ts";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { KHONG_CHAM_DON, MIEN_CONG_DON_DA_XOA, TRAN_MIEN } from "../tests/audit/thung-rac-route-ghi-ds.mjs";
+// GUARDS, GUARD_CALL_RE, isGuardedBody, bộ gom route (collectRoutes, TEP_ROUTE_PHU) và bộ bắt cổng (viTriCongDaDung, caTuKiemCong) nằm ở tests/audit/gom-route.mjs — tách
+// nguyên văn ngày 2026-12-04 (ruling 5 của sổ điều phối ADR-0238 Phần 2) để bài quét ghi của hồ sơ / tài khoản dùng chung mà không nạp lại tệp bài này. Thêm tên vào GUARDS
+// hay tệp vào TEP_ROUTE_PHU ở đó = sửa hàng rào này (người rà phải thấy).
+import { GUARDS, GUARD_CALL_RE, TEP_ROUTE_PHU, WRITE_METHODS, caTuKiemCong, collectRoutes, isGuardedBody, key, viTriCongDaDung } from "../tests/audit/gom-route.mjs";
 
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = join(SRC, "..");
 const DEFERRALS_FILE = "docs/quyen-hoan.json";
-const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** "Ngoại lệ" (không hạn) chỉ cho thao tác tự phục vụ trên chính tài khoản đang đăng nhập. */
 const SELF_SERVICE = { access: "staff", prefix: "/api/account/" };
-
-/**
- * Hàm kiểm quyền được công nhận — mỗi hàm phải trả lời "NGƯỜI GỌI có được làm không". `hoiBang` = hàm đó (hoặc hàm nó gọi trong cùng tệp)
- * hỏi MATRIX qua `can()`/`MATRIX[`; `mayManage`/`canManageAccount` là luật CẤP BẬC (ADR-0014 điều 8) đi kèm ô `admin.manage` — ô đó đang
- * hoãn ở hàng rào 1. KHÔNG đưa `checkAssignee` vào đây: nó kiểm NGƯỜI ĐƯỢC GIAO có đủ điều kiện, không kiểm người gọi.
- */
-const GUARDS: { name: string; file: string; hoiBang: boolean }[] = [
-  { name: "can", file: "src/shared/permissions.ts", hoiBang: true },
-  { name: "canRead", file: "src/modules/feedback/index.ts", hoiBang: true },
-  { name: "quyenPhieu", file: "src/modules/feedback/quyen.ts", hoiBang: true }, // ADR-0119: quyền đọc/xử lý phiếu theo tư cách thành viên nhóm; bên trong hỏi can() của MATRIX
-  { name: "handlerChangeVerdict", file: "src/modules/dispatch/rules.ts", hoiBang: true },
-  { name: "mayManage", file: "src/modules/accounts/index.ts", hoiBang: false },
-  { name: "canManageAccount", file: "src/shared/roles.ts", hoiBang: false }, // ADR-0071: chuyển về src/shared (một nguồn cho máy chủ và giao diện)
-  // ADR-0213 Đ6; chủ duyệt 16/11 "Duyệt cả hai" (phương án (b), tiền lệ quyenPhieu ADR-0119): vai trên ĐỐI TƯỢNG của người gọi với tổ chức (người quản lý có hiệu lực / thành viên
-  // đang mở) cho ba route /api/to-chuc/:id/*. Đ6 nói việc này KHÔNG qua hàng quyền nào ⇒ hàm không hỏi MATRIX (hoiBang: false, như luật cấp bậc mayManage).
-  { name: "quyenToChuc", file: "src/modules/parties/quyen-to-chuc.ts", hoiBang: false },
-  // ADR-0238 Đ3 (kế hoạch 2026-12-01 Task 3): quyền xoá đơn — MỘT hàm thuần hỏi bảng hai lần (`data.trash`, rồi `order.modify` đúng phạm vi) và luật đơn có tiền (`data.restore`).
-  { name: "quyenXoaDon", file: "src/shared/quyen-xoa.ts", hoiBang: true },
-];
-const GUARD_CALL_RE = new RegExp(`\\b(?:${GUARDS.map((g) => g.name).join("|")})\\s*\\(|\\bMATRIX\\[`, "g");
 
 interface RouteInfo {
   module: string;
@@ -86,22 +69,6 @@ interface RouteDeferral {
   ke_hoach?: string;
   han?: string;
   nguoi_chiu_trach_nhiem?: string;
-}
-
-const key = (method: string, path: string) => `${method} ${path}`;
-
-/**
- * Thân handler (đã che chuỗi/chú thích) có ít nhất một lời gọi kiểm quyền mà KẾT QUẢ ĐƯỢC DÙNG: ký tự khác khoảng trắng đứng ngay trước
- * lời gọi không phải là `;`, `{`, `}` (đầu câu lệnh). `if (!can(`, `= can(`, `&& can(`, `return can(`, `=> MATRIX[` đều được tính; `can(…);` trơ thì không.
- */
-export function isGuardedBody(body: string): boolean {
-  for (const m of body.matchAll(GUARD_CALL_RE)) {
-    let k = m.index! - 1;
-    while (k >= 0 && /\s/.test(body[k]!)) k--;
-    const before = k >= 0 ? body[k]! : "{";
-    if (before !== ";" && before !== "{" && before !== "}") return true;
-  }
-  return false;
 }
 
 /** Luật (4): ô quản trị được công nhận ở route cổng "admin" (ADR-0019 điều 2). Thêm ô = sửa hàng rào (người rà phải thấy). */
@@ -160,47 +127,7 @@ export function hasAdminDenial(rawBody: string, re: RegExp = ADMIN_DENIAL_RE): b
   return false;
 }
 
-/**
- * Tệp route NGOÀI `index.ts` mà bài kiểm này cũng đọc (siết, ADR-0136 Task 3.3: `orders/xac-nhan-route.ts` — nếu không đọc thì chín route của bước xác nhận đứng ngoài hàng rào 2 và
- * luật (4)). Tệp khác trong src/modules có `route("` mà không có tên ở đây ⇒ bài "mọi tệp route đều được đọc" ở dưới đỏ — không tệp route nào được trốn khỏi hàng rào.
- */
-const TEP_ROUTE_PHU: Record<string, string[]> = { orders: ["xac-nhan-route.ts", "thanh-vien-route.ts", "checkin-dich-vu-route.ts", "thung-rac-route.ts"], catalog: ["dac-diem-route.ts", "co-ve-route.ts", "nguon-ve-route.ts", "so-ho-tro-route.ts", "ngung-ban-ngay-route.ts", "gia-mua-vu-route.ts", "chi-tiet-route.ts", "anh-route.ts"], dispatch: ["ban-hang-route.ts"], pricing: ["phi-don-route.ts", "giam-phi-don-route.ts", "chuong-trinh-phi-don-route.ts"], billing: ["tra-sau-dich-vu-route.ts"] }; // orders: thung-rac-route.ts — ADR-0238 Đ6 (Xoá / Khôi phục / Thùng rác); // billing: tra-sau-dich-vu-route.ts — ADR-0230 Đ1 (dấu Trả sau theo dịch vụ); // orders: thanh-vien-route.ts — ADR-0213 Đ8 (Task 16); catalog: ADR-0152 T7 (route đặc điểm dịch vụ); ADR-0175 Đ1.2 (ô «Vé do ai phát»); ADR-0231 (ô «Hotline trên vé»); ADR-0201 Đ1 (chi tiết dịch vụ)
-
-function collectRoutes(): RouteInfo[] {
-  const out: RouteInfo[] = [];
-  for (const mod of readdirSync(join(SRC, "modules")).sort()) {
-   for (const ten of ["index.ts", ...(TEP_ROUTE_PHU[mod] ?? [])]) {
-    const file = join(SRC, "modules", mod, ten);
-    if (!existsSync(file)) continue;
-    const text = readFileSync(file, "utf8");
-    const masked = maskSource(text); // che chuỗi + chú thích; cùng độ dài nên chỉ số dùng chung với `text`
-    const declared = (masked.match(/\broute\(/g) ?? []).length;
-    let found = 0;
-    for (const hit of text.matchAll(/route\(\s*"(GET|POST|PUT|PATCH|DELETE)",\s*"([^"]+)",\s*"([^"]+)"/g)) {
-      found++;
-      const tag = `${mod}: route ${hit[1]} ${hit[2]}`;
-      const start = hit.index! + hit[0].length;
-      const nextRoute = masked.indexOf("route(", start);
-      const limit = nextRoute === -1 ? masked.length : nextRoute;
-      const arrow = masked.indexOf("=>", start);
-      assert.ok(arrow !== -1 && arrow < limit, `${tag}: không thấy handler dạng mũi tên trước route kế tiếp`);
-      const open = masked.indexOf("{", arrow);
-      assert.ok(open !== -1 && open < limit, `${tag}: handler không có thân {…}`);
-      let depth = 0;
-      let i = open;
-      for (; i < masked.length; i++) {
-        if (masked[i] === "{") depth++;
-        else if (masked[i] === "}" && --depth === 0) break;
-      }
-      assert.equal(depth, 0, `${tag}: ngoặc nhọn không cân — bộ che chuỗi/chú thích không hiểu tệp này`);
-      out.push({ module: mod, method: hit[1]!, path: hit[2]!, access: hit[3]!, guarded: isGuardedBody(masked.slice(open, i + 1)), body: text.slice(open, i + 1) });
-    }
-    assert.equal(found, declared, `${mod}/${ten}: có ${declared} lời gọi route( nhưng chỉ bóc được ${found} theo khuôn route("METHOD", "path", "access", …)`);
-   }
-  }
-  return out;
-}
-
+// TEP_ROUTE_PHU (tệp route ngoài index.ts mà bộ gom cũng đọc) nằm ở tests/audit/gom-route.mjs; bài dưới đây canh nó.
 test("mọi tệp route trong src/modules đều được hàng rào 2 đọc (index.ts hoặc TEP_ROUTE_PHU) — tệp route ngoài danh sách là chỗ trốn", () => {
   const la: string[] = [];
   for (const mod of readdirSync(join(SRC, "modules")).sort()) {
@@ -219,7 +146,7 @@ function loadDeferrals(): RouteDeferral[] {
   return raw.cua_ghi as RouteDeferral[];
 }
 
-const routes = collectRoutes();
+const routes: RouteInfo[] = collectRoutes();
 const deferrals = loadDeferrals();
 const deferredKeys = new Set(deferrals.map((d) => key(d.method, d.path)));
 const today = vnToday(new Date());
@@ -548,21 +475,13 @@ test("ROUTE_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn lách 
 // Route chưa xếp ⇒ đỏ; route vừa gọi cổng vừa có tên ở danh sách ⇒ đỏ; đường dẫn mang mã đơn / mã dòng con không được «không chạm đơn».
 // GIỚI HẠN (như hàng rào 2): canh QUÊN, không canh CỐ Ý — không biết mã đơn đưa vào cổng có đúng đơn của route không; «sau lời hỏi quyền đầu tiên» không bảo đảm sau MỌI cổng xem
 // (route hỏi quyền nhiều bước — bài chạy thật src/thung-rac-route-ghi.test.ts ép vế «ghế không thấy giữ 403 / 404» cho các route đã gieo).
-const CONG_DON_DA_XOA_RE = /\bchanGhiDonDaXoa\s*\(/g;
 /**
- * Vị trí lời gọi cổng đầu tiên mà kết quả được DÙNG, hoặc -1. Thân đã che chuỗi + chú thích. «Dùng» = ký tự đứng trước không phải `;`, `{`, `}`; từ khoá `await` ngay trước lời gọi
- * được bỏ qua trước khi xét (siết 2026-12-03, người kiểm độc lập ADR-0238: `await chanGhiDonDaXoa(id);` đứng trơ chạy cổng mà bỏ câu trả lời 410 — cổng là hàm async nên đây là
- * dạng quên dễ gặp nhất). Trả vị trí của tên hàm, không phải của `await`.
+ * Vị trí lời gọi cổng đầu tiên mà kết quả được DÙNG, hoặc -1. Thân đã che chuỗi + chú thích. Một lời gọi của bộ bắt chung `viTriCongDaDung` (tests/audit/gom-route.mjs — cùng
+ * bộ bắt cho cổng hồ sơ / tài khoản của Phần 2): «dùng» = ký tự đứng trước không phải `;`, `{`, `}`, sau khi bỏ qua chuỗi thành viên (`ctx.`) và từ khoá `await` (siết
+ * 2026-12-03, người kiểm độc lập ADR-0238: `await chanGhiDonDaXoa(id);` đứng trơ chạy cổng mà bỏ câu trả lời 410). Trả vị trí của tên hàm.
  */
 export function viTriCongDonDaXoa(maskedBody: string): number {
-  for (const m of maskedBody.matchAll(CONG_DON_DA_XOA_RE)) {
-    const truoc = maskedBody.slice(0, m.index!).replace(/(?<![\w$.])await\s+$/, "");
-    let k = truoc.length - 1;
-    while (k >= 0 && /\s/.test(maskedBody[k]!)) k--;
-    const before = k >= 0 ? maskedBody[k]! : "{";
-    if (before !== ";" && before !== "{" && before !== "}") return m.index!;
-  }
-  return -1;
+  return viTriCongDaDung(maskedBody, "chanGhiDonDaXoa");
 }
 const MANG_MA_DON = /\/api\/orders\/:id\b|:orderId\b|:legId\b|\/api\/tra-sau\/don\/:id\b/;
 const viTriDau = (masked: string, re: RegExp): number => masked.search(re);
@@ -611,17 +530,10 @@ test("CONG_DON_DA_XOA: hai danh sách không thừa — mục là route ghi CÓ 
 
 test("CONG_DON_DA_XOA: bộ bắt nhận đúng khuôn, từ chối các khuôn lách (tự kiểm trên đoạn mã mẫu)", () => {
   const thu = (body: string) => viTriCongDonDaXoa(maskSource(body)) !== -1;
-  assert.equal(thu(`{ if (!can(staff, "x")) return F(); { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } }`), true);
-  assert.equal(thu(`{ const xoa = await chanGhiDonDaXoa(...(await donCuaSuat(db, nen, [aid]))); if (xoa) return xoa; }`), true, "nhiều mã đơn");
-  assert.equal(thu(`{ chanGhiDonDaXoa(id); return json({}); }`), false, "lời gọi trơ thành câu lệnh riêng không tính");
-  assert.equal(thu(`{ await chanGhiDonDaXoa(id); return json({}); }`), false, "có await mà đứng trơ (bỏ kết quả) không tính");
-  assert.equal(thu(`{ if (!can(staff, "x")) return F(); await chanGhiDonDaXoa(id); return json({}); }`), false, "await trơ sau `;`");
-  assert.equal(thu(`{ if (a) { b(); } await  \n  chanGhiDonDaXoa(id); return json({}); }`), false, "await trơ sau `}`, cách nhau xuống dòng");
-  assert.equal(thu(`{ await chanGhiDonDaXoa(a); const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; }`), true, "lời gọi trơ đứng trước không che lời gọi có dùng kết quả");
-  assert.equal(thu(`{ return await chanGhiDonDaXoa(id); }`), true, "trả thẳng kết quả");
-  assert.equal(thu(`{ if (await chanGhiDonDaXoa(id)) return F(); }`), true, "kết quả ở điều kiện");
-  assert.equal(thu(`{ // const x = await chanGhiDonDaXoa(id);\n return json({}); }`), false, "trong chú thích");
-  assert.equal(thu(`{ const s = "x = chanGhiDonDaXoa(id)"; return json({}); }`), false, "trong chuỗi");
+  // Ca tự kiểm CHUNG cho mọi tên cổng (tests/audit/gom-route.mjs — mười một ca cũ của luật này giữ nguyên, cộng ca chuỗi thành viên `ctx.`); bài cổng hồ sơ / tài khoản chạy cùng bảng.
+  const ca = caTuKiemCong("chanGhiDonDaXoa");
+  assert.ok(ca.length >= 11, "chống bài rỗng: bảng ca tự kiểm của bộ bắt cổng");
+  for (const [than, ky, loi] of ca) assert.equal(thu(than), ky, `${loi}: ${than}`);
   assert.ok(MANG_MA_DON.test("/api/orders/:id/legs/:legId/short-notice") && MANG_MA_DON.test("/api/anh-ban-giao/don/:orderId") && MANG_MA_DON.test("/api/van-chuyen/chang/:legId/da-goi-bao"));
   assert.ok(!MANG_MA_DON.test("/api/orders") && !MANG_MA_DON.test("/api/ordersx/:idx"));
 });
