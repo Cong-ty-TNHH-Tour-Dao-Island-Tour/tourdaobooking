@@ -72,12 +72,15 @@ const GAC_HO_SO_CHUA_CO_TAI_KHOAN = defineSql(
 );
 export const cauGacHoSoChuaCoTaiKhoan = (db: D1Database, partyId: string): D1PreparedStatement => db.prepare(GAC_HO_SO_CHUA_CO_TAI_KHOAN).bind(partyId);
 
-export interface TaiKhoanTrongThungRacRow { id: string; ten: string; nguoi_xoa: string; deleted_at: string; reason: string | null }
-/** Trang «Thùng rác» (ADR-0238 Đ6 — route hỏi `data.restore`): mọi tài khoản đang có dòng mở, mới xoá trước. Tên = tên hồ sơ (Toàn quyền xem đủ); người xoá = tên hiển thị. Không SĐT. */
+export interface TaiKhoanTrongThungRacRow { id: string; ten: string; ho_so_id: string | null; nguoi_xoa: string; deleted_at: string; reason: string | null }
+/**
+ * Trang «Thùng rác» (ADR-0238 Đ6 — route hỏi `data.restore`): mọi tài khoản đang có dòng mở, mới xoá trước. Tên = tên hồ sơ (Toàn quyền xem đủ); người xoá = tên hiển thị. Không SĐT.
+ * `ho_so_id` (đợt sửa cuối Task 7b mục 17): lối «mở bản ghi đầy đủ» — hồ sơ của tài khoản ở Danh bạ (Toàn quyền mở thẳng, ruling 8a); NULL = tài khoản chưa có hồ sơ (dữ liệu cũ).
+ */
 const DANH_SACH = defineSql(
   "staff",
   "thung_rac_tai_khoan_danh_sach",
-  `SELECT t.staff_id AS id, COALESCE(pl.display_name, '${NO_PARTY_LABEL}') AS ten, COALESCE(sl.label, '') AS nguoi_xoa, t.deleted_at, t.reason
+  `SELECT t.staff_id AS id, COALESCE(pl.display_name, '${NO_PARTY_LABEL}') AS ten, s.party_id AS ho_so_id, COALESCE(sl.label, '') AS nguoi_xoa, t.deleted_at, t.reason
    FROM stf_staff_trash t JOIN staff s ON s.id = t.staff_id LEFT JOIN v_pty_party_label pl ON pl.id = s.party_id LEFT JOIN v_stf_staff_label sl ON sl.id = t.deleted_by
    WHERE t.restored_at IS NULL
    ORDER BY t.deleted_at DESC, t.staff_id`,

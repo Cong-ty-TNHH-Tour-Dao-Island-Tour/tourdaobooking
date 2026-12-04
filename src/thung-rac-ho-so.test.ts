@@ -356,7 +356,10 @@ test("tài khoản — MỘT lô: hai dòng Thùng rác (tài khoản + hồ sơ
 
   const tr = await w.call("GET", "/api/staff/thung-rac", { as: SUP });
   assert.equal(tr.status, 200, tr.text);
-  assert.deepEqual(tr.json.taiKhoan.map((x: any) => ({ ...x, xoaLuc: typeof x.xoaLuc })), [{ id: B, tenHienThi: "Bình", nguoiXoa: "Quản Trị Xoá", xoaLuc: "string", lyDo: null }]);
+  // hoSoId (đợt sửa cuối Task 7b mục 17; ADR-0238 Đ6 «mở được bản ghi đầy đủ»): lối mở hồ sơ của tài khoản đã xoá từ dòng tài khoản (Toàn quyền mở thẳng — ruling 8a).
+  assert.deepEqual(tr.json.taiKhoan.map((x: any) => ({ ...x, xoaLuc: typeof x.xoaLuc })), [{ id: B, tenHienThi: "Bình", hoSoId: `pty-${B}`, nguoiXoa: "Quản Trị Xoá", xoaLuc: "string", lyDo: null }]);
+  const moHoSo = await w.call("GET", `/api/parties/pty-${B}`, { as: SUP });
+  assert.deepEqual([moHoSo.status, moHoSo.json?.daXoa, moHoSo.json?.party?.accountLinked], [200, true, true], "mở thẳng hồ sơ của tài khoản đã xoá: dải «đã xoá», khôi phục qua tài khoản");
   assert.equal(tr.text.includes("0900000002"), false, "không SĐT đăng nhập");
   for (const as of [QT, ADM]) assert.equal((await w.call("GET", "/api/staff/thung-rac", { as })).status, 403, as);
   assert.deepEqual((await w.call("GET", "/api/parties/thung-rac", { as: SUP })).json.hoSo, [], "hồ sơ của tài khoản đã xoá chỉ ở khối Tài khoản");

@@ -131,7 +131,9 @@ function dongTaiKhoan(x: Api.TaiKhoanTrongThungRacDto): HTMLElement {
     baoXong: `Đã khôi phục tài khoản ${x.tenHienThi}.`,
     taiLai: taiTaiKhoan,
   });
-  return h("div", { class: "dong", "data-staff-id": x.id }, h("span", { class: "dong-chu" }, h("span", null, x.tenHienThi), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
+  // Lối mở bản ghi đầy đủ (ADR-0238 Đ6; đợt sửa cuối Task 7b mục 17): hồ sơ của tài khoản ở Danh bạ — dải «đã xoá», khôi phục qua dòng này. Tài khoản chưa có hồ sơ ⇒ chỉ tên.
+  const ten = x.hoSoId ? h("a", { href: `/parties?id=${encodeURIComponent(x.hoSoId)}` }, x.tenHienThi) : x.tenHienThi;
+  return h("div", { class: "dong", "data-staff-id": x.id }, h("span", { class: "dong-chu" }, h("span", null, ten), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
 }
 
 /** Tải một khối: đếm cho hàng lọc, dòng hoặc câu rỗng; lỗi ⇒ khuôn lỗi máy chủ có «Thử lại» (chỉ khối đó). */

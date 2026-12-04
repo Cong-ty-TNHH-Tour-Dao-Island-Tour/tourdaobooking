@@ -41,7 +41,7 @@ export const thungRacTaiKhoanRoutes = (dep: PhuThuocThungRacTaiKhoan) => [
   // Trang «Thùng rác» — khối Tài khoản (Đ6): chỉ Toàn quyền (ô `data.restore`). Tên = tên hồ sơ (Toàn quyền xem đủ), không SĐT.
   route("GET", "/api/staff/thung-rac", "office", async ({ env, staff }) => {
     if (!can(staff, "data.restore")) return CHI_TOAN_QUYEN();
-    const taiKhoan = (await danhSachThungRacTaiKhoan(env.DB)).map((r) => ({ id: r.id, tenHienThi: r.ten, nguoiXoa: r.nguoi_xoa, xoaLuc: r.deleted_at, lyDo: r.reason }));
+    const taiKhoan = (await danhSachThungRacTaiKhoan(env.DB)).map((r) => ({ id: r.id, tenHienThi: r.ten, hoSoId: r.ho_so_id, nguoiXoa: r.nguoi_xoa, xoaLuc: r.deleted_at, lyDo: r.reason }));
     return json({ taiKhoan } satisfies ThungRacTaiKhoanResponse);
   }),
 

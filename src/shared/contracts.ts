@@ -897,6 +897,8 @@ export interface ThungRacHoSoResponse {
 export interface TaiKhoanTrongThungRacDto {
   id: string;
   tenHienThi: string;
+  /** Hồ sơ của tài khoản (lối mở ở Danh bạ — Toàn quyền mở thẳng, dải «đã xoá»); null = tài khoản chưa có hồ sơ. Đợt sửa cuối Task 7b mục 17 (ADR-0238 Đ6 «mở được bản ghi đầy đủ»). */
+  hoSoId: string | null;
   nguoiXoa: string;
   xoaLuc: string;
   lyDo: string | null;
