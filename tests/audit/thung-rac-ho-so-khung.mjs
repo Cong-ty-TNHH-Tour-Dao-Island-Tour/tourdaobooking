@@ -411,7 +411,7 @@ export const THAM_SO_HO_SO = {
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
-  "GET /api/parties": { qTk: () => `q=${TK.dau}`, qSdt: () => `q=${HS.sdt}`, qGiayTo: () => `q=${HS.giayTo}` },
+  "GET /api/parties": { qSdt: () => `q=${HS.sdt}`, qGiayTo: () => `q=${HS.giayTo}` }, // `q=<dấu tên TK>` nay là biến thể chung `qTk` của mọi route không tham số (loiGoi)
   "GET /api/parties/lookup": { sdtHs: () => `phone=${HS.sdt}`, sdtTk: () => `phone=${TK.sdt}` },
   // Task 5 vòng 2: thêm tên ĐẦY ĐỦ của HS — khớp tên so họ tên chuẩn hoá (personsForMatch), dấu tên đơn lẻ không bao giờ khớp.
   "GET /api/staff/ho-so-khop": { sdtHs: () => `phone=${HS.sdt}`, tenHs: () => `ten=${HS.dau}`, sdtTk: () => `phone=${TK.sdt}`, tenHsDu: () => `ten=${encodeURIComponent(HS.ten)}` },
@@ -437,7 +437,10 @@ function loiGoi(k, f) {
     return [{ bien: "", method, duong: THAM_SO[k](fp, f.donCu ?? F_GIA.x1).duong, than, ganHoSo: false }];
   }
   if (method !== "GET") return [{ bien: "", method, duong: path, than, ganHoSo: false }];
-  const ds = [{ bien: "", method, duong: path, ganHoSo: false }, { bien: "q", method, duong: `${path}?q=${HS.dau}`, ganHoSo: false }];
+  // `q` = dấu tên HS; `qTk` = dấu tên TÀI KHOẢN đã xoá (vòng sửa 1 sau soát Task 5, m7 — M4 của soát Task 4): ô tìm theo tên người dùng / nhân viên phải bỏ cả tài khoản đã xoá.
+  const ds = [
+    { bien: "", method, duong: path, ganHoSo: false }, { bien: "q", method, duong: `${path}?q=${HS.dau}`, ganHoSo: false }, { bien: "qTk", method, duong: `${path}?q=${TK.dau}`, ganHoSo: false },
+  ];
   for (const [ten, qs] of Object.entries({ ...TRUY_VAN[k], ...TRUY_VAN_HO_SO[k] })) ds.push({ bien: ten, method, duong: `${path}?${qs(fp)}`, ganHoSo: false });
   return ds;
 }
