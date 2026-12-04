@@ -242,6 +242,7 @@
 | `pty_org_invite_policy` | bảng | trần của lời mời vào tổ chức (ADR-0213 Đ7.3, migration 0176): mỗi tổ chức mỗi ngày, đang mở mỗi tổ chức, mỗi số mỗi ngày trên toàn Nền tảng, số ngày dùng được của mã, số lần gõ sai mỗi giờ. Chỉ thêm dòng; dòng hiện hành = valid_from_at mới nhất |
 | `pty_org_member_mode` | bảng | chế độ thành viên của tổ chức (ADR-0213 Đ8.2, Đ8.3; migration 0176, Task 16): CHI_SOAN («Chỉ soạn» — người quản lý thấy mọi nháp của thành viên) | SOAN_VA_GUI («Soạn và gửi người quản lý xác nhận» — chỉ nháp thành viên đã gửi tới). Chỉ thêm dòng (trigger); hiện hành = valid_from_at mới nhất ≤ lúc xét; không dòng ⇒ SOAN_VA_GUI. Chỉ hồ sơ tổ chức (trigger). Người đặt: người quản lý có hiệu lực hoặc Toàn quyền (máy chủ kiểm) |
 | `pty_party_role` | bảng |  |
+| `pty_party_trash` | bảng | Thùng rác của hồ sơ (ADR-0238 Phần 2, ADR-0164 Đ2–Đ4; migration 0198): hồ sơ «đã xoá» ⇔ có MỘT dòng mở (restored_at NULL — chỉ mục duy nhất một phần pty_party_trash_open_uq); hồ sơ phụ đã gộp vào hồ sơ đó cũng tính là đã xoá (view v_pty_party_trash). nguon = HO_SO (lệnh xoá hồ sơ) hoặc TAI_KHOAN (cùng lô xoá tài khoản gắn hồ sơ — hồ sơ gắn tài khoản chỉ xoá qua lệnh xoá tài khoản). Không thêm cột vào pty_party, không sửa dòng nào (pty_party.active giữ nguyên; cột active của v_pty_party_label = 0 khi hồ sơ ở Thùng rác, view không lọc dòng). Lý do xoá (reason) nhận NULL — hộp «Xoá» không bắt lý do, màn Thùng rác hiện CHU_KHONG_NEU_LY_DO; lý do khôi phục bắt buộc; khôi phục đặt ba cột restored_* từ NULL đúng một lần (trigger xoa_hs_trash_restore_once), không xoá dòng (xoa_hs_trash_no_delete) — lịch sử giữ mãi. deleted_by, restored_by là id tài khoản (tham chiếu logic, không khoá ngoại). Trigger xoa_hs_<bảng> chặn chèn dòng trỏ hồ sơ đã xoá, xoa_hs_sua_<bảng> chặn sửa nội dung hồ sơ (miễn đúng ba hình: lô thực hiện phiếu xoá dữ liệu cá nhân, dòng xác minh lại của lô đó, dọn kho tệp); danh sách miễn và lý do: MIEN_HO_SO, KHONG_CHAN_SUA_HO_SO ở src/migrations-thung-rac-ho-so.test.ts |
 | `pty_person` | bảng |  |
 | `pty_relationship_type` | bảng tra cứu |  |
 | `pty_role_type` | bảng tra cứu | cột is_partner_label (migration 0095, ADR-0117): loại đối tác (nhóm OTHER, được hưởng hoa hồng) là dữ liệu — hồ sơ nội bộ không mang loại này; bất biến khi đã có hồ sơ dùng |
@@ -274,6 +275,7 @@
 | `v_pty_carrier` | view công bố | cột: party_id |
 | `v_pty_carrier_driver` | view công bố | cột: carrier_party_id, driver_party_id |
 | `v_pty_org_link` | view công bố | cột: relationship_id, person_party_id, org_party_id, kind, valid_from_date |
+| `v_pty_party_trash` | view công bố | cột: party_id, deleted_at |
 | `v_pty_person_xung_ho` | view công bố | cột: party_id, given_name, gender |
 | `v_pty_erasure_decision` | view công bố | cột: id, status, decided_by, decided_at |
 | `v_pty_open_role` | view công bố | cột: party_id, role_type_code, role_group |
@@ -288,11 +290,13 @@
 | `stf_permission` | bảng |  |
 | `stf_permission_adjustment` | bảng |  |
 | `stf_permission_type` | bảng tra cứu |  |
+| `stf_staff_trash` | bảng | Thùng rác của tài khoản (ADR-0238 Phần 2, ADR-0164 Đ2–Đ4; migration 0198): tài khoản «đã xoá» ⇔ có MỘT dòng mở (restored_at NULL — chỉ mục duy nhất một phần stf_staff_trash_open_uq; view v_stf_staff_trash). Không thêm cột vào staff; lô xoá tự ngưng tài khoản (staff.active = 0) nên mọi cửa đăng nhập đóng; khôi phục KHÔNG bật lại. Trigger xoa_tk_khong_mo_lai chặn bật lại (kể cả kích hoạt tài khoản duyệt từ phiếu), xoa_tk_sua chặn đổi SĐT đăng nhập / hồ sơ (so giá trị), xoa_tk_<bảng> chặn chèn phiên, Face ID, máy tin, yếu tố hai lớp, quyền, chỉnh quyền, thanh dưới, tin đẩy, đơn mới. Lý do xoá nhận NULL; lý do khôi phục bắt buộc; khôi phục một lần (xoa_tk_trash_restore_once), không xoá dòng (xoa_tk_trash_no_delete). deleted_by, restored_by là id tài khoản (không khoá ngoại). Miễn và lý do: MIEN_TAI_KHOAN ở src/migrations-thung-rac-ho-so.test.ts |
 | `stf_thanh_duoi` | bảng | ADR-0187 Đ2.3 (migration 0153): nút thanh dưới điện thoại người dùng tự chọn — một dòng mỗi tài khoản, ghi đè tại chỗ (sở thích hiển thị, không phải quyền; lịch sử ở nhật ký bottom_tabs_changed). trang = khoá trang cách nhau dấu phẩy theo thứ tự chọn, tối đa 4 (nút Tôi luôn có, không lưu); rỗng = về mặc định. Khoá hợp lệ và quyền mở trang kiểm ở mã (ghimDuoc của src/shared/muc-giao-dien.ts), lọc lại lúc vẽ. |
 | `v_stf_staff_label` | view công bố | cột: id, label, active, party_id |
 | `v_stf_toan_quyen` | view công bố | cột: staff_id |
 | `v_stf_quyen_mo` | view công bố | cột: staff_id, permission_code |
 | `v_stf_nhieu_may_co_dinh` | view công bố | cột: staff_id |
+| `v_stf_staff_trash` | view công bố | cột: staff_id, deleted_at |
 | `v_stf_staff_xung_ho` | view công bố | cột: id, given_name, gender |
 
 ## thongbao
@@ -482,6 +486,7 @@
 | `pty_contact_point` |  | `value`, `value_normalized` |  |  |
 | `pty_organization` |  | `legal_name`, `address`, `invoice_email` | `tax_code` |  |
 | `pty_party` |  | `display_name` |  |  |
+| `pty_party_trash` |  | `reason`, `restore_reason` |  |  |
 | `pty_person` |  | `family_name`, `middle_name`, `given_name`, `gender`, `birth_date` |  |  |
 | `pty_person_document` |  |  | `document_number`, `number_key`, `issued_place` |  |
 | `pty_attachment` |  |  | `storage_key`, `content_hash` |  |
@@ -492,6 +497,7 @@
 | `pty_org_invite` |  | `phone_key` |  | `code_hash` |
 | `staff` |  | `full_name`, `phone` |  | `pin_hash` |
 | `stf_permission_adjustment` |  | `reason` |  |  |
+| `stf_staff_trash` |  | `reason`, `restore_reason` |  |  |
 | `tl_hoi_dap` |  | `cau_hoi`, `tra_loi` |  |  |
 | `v_aud_order_change` |  | `detail` |  |  |
 | `v_ctl_service_support_phone` |  | `phone` |  |  |
