@@ -17,6 +17,17 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // ADR-0238 Phần 2 (hồ sơ và tài khoản; chủ nói «bắt đầu Phần 2» 4/12). Nhánh claude/xoa-phan-2-ho-so-tai-khoan-d9733c. Có MỘT migration (0198 — bảng Thùng rác của hồ sơ,
+    // tài khoản và trigger; không gieo, không sửa dòng nào) ⇒ cần triển khai. Số 3.66 = sau 3.65 đang chạy thật (đọc `main` 4/12).
+    version: "3.66",
+    date: "2026-12-05",
+    items: [
+      { kind: "moi", text: "Người có «Quyền xoá» xoá được hồ sơ ở Danh bạ và tài khoản ở Quản lý tài khoản; còn đơn, công nợ, thoả thuận hay việc dở thì máy báo rõ phải xử lý gì trước." },
+      { kind: "moi", text: "Xoá tài khoản thì tài khoản ngưng ngay, người đó bị đăng xuất mọi máy; tên họ vẫn hiện trên đơn cũ, sổ tiền, chuyến đã chạy." },
+      { kind: "moi", text: "Trang «Dữ liệu đã xoá» thêm hồ sơ, tài khoản đã xoá và lọc theo loại; tài khoản được khôi phục vẫn ngưng tới khi bấm «Kích hoạt lại»." },
+    ],
+  },
+  {
     // ADR-0240 (chủ duyệt 4/12): «Quyền xoá» theo vai trò, trang «Thùng rác» đổi tên «Dữ liệu đã xoá». Nhánh claude/quyen-xoa-theo-vai-tro. Có MỘT migration
     // (0197, chỉ thêm bảng chính sách; ba công tắc tắt lúc phát hành nên không ai đổi quyền). Số 3.65 = sau 3.64 đang chạy thật.
     version: "3.65",
