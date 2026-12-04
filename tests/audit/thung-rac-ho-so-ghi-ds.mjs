@@ -62,6 +62,10 @@ const SO_TIEN = "lệnh sổ tiền NHẬN mã hồ sơ từ thân (người tr�
 // Đợt sửa cuối Task 7b mục 13 (soát Task 4 Bước 2, nhỏ 5): lệnh sổ tiền KHÔNG nhận mã hồ sơ / tài khoản (đọc thân từng hàm xử lý: chỉ số tiền, ngày, lý do, mã giao dịch, mã đơn nhận) rời
 // nhóm miễn sang «không chạm»; TRAN_MIEN_HO_SO hạ đúng số mục rời.
 const SO_TIEN_THEO_DONG = "lệnh sổ tiền trên MỘT dòng / phiếu / đơn có sẵn (xác nhận khoản thu, đề nghị phân định, duyệt / từ chối / rút yêu cầu điều chỉnh, duyệt / huỷ duyệt cọc, ghi / xác nhận hoàn cọc ngoài, khoản nộp của chính đại lý gọi, xác nhận / từ chối / gỡ biên lai khoản nộp, gỡ biên lai khoản thu, dấu nhập phần mềm kế toán, soát dòng tiền tự ghi, phản hồi phân định của chính mình) — thân chỉ có số tiền, ngày, lý do, mã giao dịch, mã đơn nhận; mã hồ sơ / tài khoản lô ghi dùng lấy từ chính dòng sổ, đơn hoặc người gọi, không từ thân / đường dẫn. ADR-0165 Đ3: lệnh sổ tiền vẫn chạy trên dòng của bản ghi đã xoá; hồ sơ còn số dư thì không xoá được";
+// Ruling 35: bốn lệnh sổ tiền ghi được dòng tiền MỚI trỏ bên lấy gián tiếp (từ yêu cầu đã tạo, từ khoản thu đã khai, từ người khai khoản nộp) — bên đó có thể đang ở Thùng rác
+// nên ở lại nhóm miễn với lý do sổ tiền, chờ chủ quyết T2 (nếu T2-A thì bốn lệnh này qua cổng 410). Danh sách và căn cứ: sổ điều phối, «Câu chờ chủ — về tiền».
+const SO_TIEN_LAY_GIAN_TIEP_T2 = "lệnh sổ tiền ghi dòng tiền MỚI mà bên trả / bên nhận lấy gián tiếp từ yêu cầu hoặc khoản thu đã tạo trước (duyệt yêu cầu điều chỉnh; xác nhận khoản thu của bên kia) — thân không nhận mã hồ sơ, nhưng bên đó có thể đã ở Thùng rác: chờ T2. ADR-0165 Đ3: lệnh sổ tiền vẫn chạy trên dòng của bản ghi đã xoá; sổ bil_* miễn ở trigger 0198";
+const SO_TIEN_LAY_GIAN_TIEP_T2_T1 = "lệnh sổ tiền ghi dòng tiền MỚI mà bên nộp / bên thu lấy từ người khai trên phiếu đã có (xác nhận khoản công ty nhận; xác nhận khoản nộp) — thân không nhận mã hồ sơ, nhưng người khai có thể đã xoá được nhờ số ròng bằng 0: chờ T2, phụ thuộc T1. ADR-0165 Đ3: lệnh sổ tiền vẫn chạy trên dòng của bản ghi đã xoá; sổ bil_* miễn ở trigger 0198";
 // Ruling 25 (Task 6 phần 2) từng có lý do miễn riêng CHI_PHI_CHUYEN cho lệnh sổ chi phí chuyến xe thuê. Ruling 32 chuyển hai lệnh đặt giá, vòng sửa 1 (soát m1) chuyển nốt điều chỉnh và
 // đảo dòng sang «qua cổng» (cổng chỉ trên chuyến chưa chạy xong) — lý do đó không còn route nào dùng nên đã bỏ.
 
@@ -81,7 +85,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 26; // đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
+export const TRAN_MIEN_HO_SO = 30; // ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2 (sửa lại chỗ thu quá tay, không phải nới; vẫn dưới 45 trước đó). Trước đó 26: đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 0; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −5 orders; Task 6 phần 2: −4 (ruling 25: bốn lệnh chi phí chuyến sang miễn) ⇒ RỖNG
 /**
@@ -218,6 +222,10 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/ledger/phan-dinh/:id/ghi": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/huy": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/quyet": SO_TIEN,
+  "POST /api/ledger/adjustment-requests/:requestId/approve": SO_TIEN_LAY_GIAN_TIEP_T2, // ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2
+  "POST /api/ledger/counterparty-receipts/:receiptId/confirm": SO_TIEN_LAY_GIAN_TIEP_T2,
+  "POST /api/ledger/company-receipts/:receiptId/confirm": SO_TIEN_LAY_GIAN_TIEP_T2_T1,
+  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN_LAY_GIAN_TIEP_T2_T1,
   "POST /api/ledger/receipt-replacements": SO_TIEN,
   "POST /api/ledger/refunds": SO_TIEN,
   "POST /api/ledger/settlements": SO_TIEN,
@@ -507,11 +515,8 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/ledger/ky/:period/khoa": KHOA_KY,
   // Đợt sửa cuối Task 7b mục 13 (soát Task 4 Bước 2, nhỏ 5): rời nhóm miễn — không nhận mã hồ sơ / tài khoản (TRAN_MIEN_HO_SO 45 → 26).
   "POST /api/parties/anh-can-xoa/xoa": XOA_ANH_HET_GIU,
-  "POST /api/ledger/adjustment-requests/:requestId/approve": SO_TIEN_THEO_DONG,
   "POST /api/ledger/adjustment-requests/:requestId/reject": SO_TIEN_THEO_DONG,
   "POST /api/ledger/adjustment-requests/:requestId/withdraw": SO_TIEN_THEO_DONG,
-  "POST /api/ledger/company-receipts/:receiptId/confirm": SO_TIEN_THEO_DONG,
-  "POST /api/ledger/counterparty-receipts/:receiptId/confirm": SO_TIEN_THEO_DONG,
   "POST /api/ledger/phan-dinh": SO_TIEN_THEO_DONG, // đề nghị phân định: thân chỉ mã đơn, số tiền, lý do — bên chịu chọn ở bước «quyết» (miễn)
   "POST /api/ledger/phan-dinh-cua-toi/:id/phan-hoi": SO_TIEN_THEO_DONG,
   "POST /api/ledger/tu-ghi/:auditId/da-soat": SO_TIEN_THEO_DONG,
@@ -522,7 +527,6 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/orders/:id/khoan-nop": SO_TIEN_THEO_DONG,
   "POST /api/orders/:id/khoan-nop/:nopId/bien-lai/go": SO_TIEN_THEO_DONG,
   "POST /api/orders/:id/khoan-nop/:nopId/tu-choi": SO_TIEN_THEO_DONG,
-  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN_THEO_DONG,
   "POST /api/orders/:id/nhap-ke-toan": SO_TIEN_THEO_DONG,
   "POST /api/orders/:id/payments/:receiptId/bien-lai/go": SO_TIEN_THEO_DONG,
 };

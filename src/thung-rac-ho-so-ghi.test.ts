@@ -138,7 +138,9 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
   // − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng» (lưới — chỉ chạy trên chuyến chưa xuất bến).
   // − 2 (vòng sửa 1 Task 6 phần 2, soát m1; ruling 25 «miễn chỉ cho chuyến đã chạy»): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong.
   // − 19 (đợt sửa cuối Task 7b mục 13; soát Task 4 Bước 2, nhỏ 5): POST /api/parties/anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm».
-  assert.ok(TRAN_MIEN_HO_SO <= 26, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19; bốn lệnh sổ chi phí chuyến của ruling 25 đã sang «qua cổng» — ruling 32, vòng sửa 1 m1; − 19 route không nhận mã sang «không chạm» — Task 7b mục 13)");
+  // + 4 (ruling 35): approve yêu cầu điều chỉnh, xác nhận khoản thu của bên kia, xác nhận khoản công ty nhận, xác nhận khoản nộp — bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2
+  // (sửa lại chỗ thu quá tay ở Task 7b mục 13, không phải nới; vẫn dưới 45 trước đó).
+  assert.ok(TRAN_MIEN_HO_SO <= 30, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19; bốn lệnh sổ chi phí chuyến của ruling 25 đã sang «qua cổng» — ruling 32, vòng sửa 1 m1; − 19 route không nhận mã sang «không chạm» — Task 7b mục 13)");
   assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
   // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn) − 1 (ruling 19: POST /api/dang-ky/phieu/rut, cùng lý do)
   // − 4 (ruling 25: bốn lệnh chi phí chuyến xe thuê là lệnh sổ tiền, thân không nhận mã hồ sơ — xếp lúc lập là sai, nay miễn) + 2 (ruling 32: hai lệnh đặt giá qua cổng làm lưới)
