@@ -202,7 +202,8 @@ test("N-15: dữ liệu còn nguyên từng dòng, số dòng MỌI bảng trư�
   // TRƯỚC 0097 bỏ qua ĐÚNG các kiểm cần cột mới: nhắc target_tier_code (R-PRC-1/2), và kiểm R-PRC-* nhắc voided_at của 0126 (R-PRC-1/2/5/7) — chưa có cột thì câu lỗi.
   // Kiểm của bảng khác cũng có cột voided_at riêng (R-PTY-*, R-VC-*) vẫn chạy. Mọi kiểm mức fail còn lại phải sạch.
   // R-PTY-XOA-3 (ADR-0238 Phần 2) chép nguyên câu đếm «mức riêng / cấp riêng chưa huỷ» của pricing nên cũng nhắc voided_at của prc_commission_rule / prc_party_tier (0126): cùng lý do
-  // «chưa có cột thì câu lỗi», cùng chỉ bỏ ở lượt TRƯỚC; lượt sau (đã áp 0126) chạy ĐỦ mọi kiểm, kể cả kiểm này.
+  // «chưa có cột thì câu lỗi», cùng chỉ bỏ ở lượt TRƯỚC; lượt sau (đã áp 0126) chạy ĐỦ mọi kiểm, kể cả kiểm này. Ở lượt trước `v_pty_party_trash` là view RỖNG đứng thay
+  // (`WHERE 0`, trên) nên kiểm này bằng 0 theo cách dựng — bỏ nó không mất phép kiểm nào; chỉ bỏ ĐÚNG một mã, không bỏ cả nhóm kiểm đọc `*_trash`.
   const canCotMoi = (c: Check) => /target_tier_code/.test(c.sql) || ((c.code.startsWith("R-PRC-") || c.code === "R-PTY-XOA-3") && /voided_at/.test(c.sql));
   assert.deepEqual(auditDo(db, canCotMoi), [], "audit-invariants (mức fail) sạch trên dữ liệu gieo TRƯỚC khi dựng");
   apDungLai(db);
