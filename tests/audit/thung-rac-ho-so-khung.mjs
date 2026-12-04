@@ -254,21 +254,24 @@ export const PHAI_NHAY_HO_SO = [
  * Route ĐỌC dữ liệu hồ sơ / tài khoản mà bài quét CHƯA làm cho thấy dấu ở S1 (gieo chưa tới). CHỈ CO LẠI: route có tên mà đã thấy dấu ở S1 ⇒ đỏ «đã nhạy — chuyển sang
  * PHAI_NHAY_HO_SO». Mỗi dòng: cần gieo gì. Rỗng ở cuối Task 6.
  */
+// Task 6 phần 2 (đọc mã xong): mười ba mục dưới đây ĐÃ ĐỌC MÃ — thân nêu tên người (có khi mã) trên DÒNG SỔ TIỀN / DÒNG LỊCH SỬ mà người đã xoá tới được; xếp đúng là ngoại lệ giữ tên
+// (NGOAI_LE_CO_CHU_Y_HO_SO) hoặc lọc — cả hai cần ruling (lời giao: không thêm ngoại lệ ngoài ruling 25, 28), nên CHƯA gieo (gieo mà chưa xếp thì bài đỏ). Mỗi dòng: câu hỏi «Q…» của báo
+// cáo task-6b-report.md + cần gieo gì khi có ruling. Mục còn lại (moi-nhat) là việc gieo chưa làm được.
 export const CHUA_NHAY_HO_SO = {
-  "GET /api/ledger": "cần gieo khoản thu «Công ty thu» chuyển khoản do tài khoản đã xoá khai, Kế toán chưa xác nhận (nhánh «chờ xác nhận» của Sổ công nợ hiện tên người khai, không có cổng số dư — soát Task 4 Important 1) — Task 6 gieo; nhiều khả năng thành ngoại lệ sổ tiền giữ tên (ruling 7b)",
-  "GET /api/ledger/adjustment-requests": "yêu cầu điều chỉnh sổ — cần gieo yêu cầu đã duyệt có bên nợ / người gửi là TK",
-  "GET /api/ledger/coc": "Sổ cọc — cần gieo đơn huỷ có cọc TK thu rồi đã hoàn / chuyển (cọc còn giữ là còn số dư — chặn xoá)",
-  "GET /api/ledger/khoan-nop-cho": "khoản nộp đại lý đang chờ — cần gieo tổ chức đại lý đã xoá có khoản nộp đã quyết (khoản chờ: xét có phải việc dở)",
-  "GET /api/ledger/phan-dinh-cua-toi": "phân định mà người gọi là bên chịu — cần gieo phân định do TK đề nghị / quyết (TK cần quyền Kế toán / Quản trị) cho một ghế",
-  "GET /api/ledger/tu-ghi": "dòng tiền tự ghi chờ soát (ADR-0187) — TK tự thu đơn mình lập mà thân không mang dấu; cần đọc mã: dòng nào vào danh sách, gieo đúng dòng đó",
-  "GET /api/orders/:id/nhap-ke-toan": "chưa xét: đọc nhãn người của đơn — đơn cũ do TK lập, phụ trách mà thân không mang dấu; cần đọc mã: nhãn dùng vào đâu",
-  "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
-  "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — S1 không thấy dấu (chưa đọc mã: tin nào vào route này); từ 4bfd58275 mọi câu đọc tin của module chỉ nối tên người làm / người gửi khi tài khoản không ở Thùng rác. Cần đọc mã, gieo tin nêu tên TK mà route này trả",
-  "GET /api/van-chuyen/chi-phi": "bảng kê chi phí xe — cần gieo chi phí của chuyến TK lái (người nhận / người ghi)",
-  "GET /api/van-chuyen/chuyen/:id/chi-phi": "chi phí của chuyến TK lái — cần gieo dòng chi phí (người ghi / người nhận là TK)",
-  "GET /api/van-chuyen/xe-cua-don/:orderId": "xe của đơn — đơn cũ không có chặng đón; cần gieo đơn cũ có chặng lên chuyến TK lái",
-  "GET /api/ve/lo/:id/ve-trong-lo": "vé trong lô (mã lô giả ⇒ 404) — cần gieo lô vé có vé do TK giao",
-  "GET /api/ve/tim": "tìm vé theo số sê-ri (số sê-ri của Phần 1 không có ⇒ 404) — cần gieo vé do TK giao, xem thân có tên người giao",
+  "GET /api/ledger": "Q-A (sổ tiền): «chờ xác nhận» nêu tên NGƯỜI KHAI (tài khoản) và BÊN KIA (bên đặt / nhà cung cấp thu) của khoản thu chưa xác nhận — dòng sổ tiền (kế hoạch Task 6 Bước 1 «không lọc dòng sổ», P2-1, ruling 7b). Gieo khi có ruling: khoản «Công ty thu» chuyển khoản do TK khai trên đơn cũ, Kế toán chưa xác nhận (chưa kiểm khoản đó có chặn lệnh Xoá không). Thêm (Minor 8): hàng số dư lấy cả bên chỉ có khoản phân định (phanDinhTheoBen HAVING khoản > 0) — bên đã xoá tổng số dư 0 mà khoản > 0 (bù bằng dòng khác) vẫn hiện; chưa gieo",
+  "GET /api/ledger/adjustment-requests": "Q-A (sổ tiền): yêu cầu điều chỉnh nêu tên bên nợ / bên được nợ (hồ sơ), người tạo / người quyết (tài khoản). Gieo khi có ruling: yêu cầu ĐÃ QUYẾT trên dòng của TK (hồ sơ) / do một tài khoản sẽ xoá tạo",
+  "GET /api/ledger/coc": "Q-A (sổ tiền): Sổ cọc — «đối chiếu» nêu tên bên kia (bên đặt / nhà cung cấp thu); «còn người giữ» không tới được (người giữ cọc còn số dư — chặn lệnh Xoá). Gieo khi có ruling: khoản cọc khách trả cho bên đặt TC chưa đối chiếu trên đơn đã xoá",
+  "GET /api/ledger/khoan-nop-cho": "Q-A (sổ tiền): khoản nộp đại lý đang chờ nêu tên đại lý — ADR-0165 Đ3 «khoản nộp giữ nguyên, kèm Đơn đã xoá»: Toàn quyền xoá được đơn có tiền, rồi đại lý (không đơn sống, số dư 0) xoá được. Gieo khi có ruling: khoản nộp chờ của đơn đại lý TC, đơn bị Toàn quyền xoá",
+  "GET /api/ledger/phan-dinh-cua-toi": "Q-A (sổ tiền): phân định mà người gọi là bên chịu nêu tên người đề nghị / người quyết / người ghi (tài khoản). Gieo khi có ruling: phân định cho một ghế do một tài khoản Kế toán / Quản trị sẽ xoá quyết",
+  "GET /api/ledger/tu-ghi": "Q-A (sổ tiền): dòng tiền tự ghi chờ soát (ADR-0187) nêu tên người tự ghi (tài khoản). Gieo khi có ruling: dòng tự ghi chưa soát của TK (cần đọc thêm điều kiện vào danh sách — TK tự thu đơn mình lập ở thế giới quét mà S1 chưa thấy dấu)",
+  "GET /api/orders/:id/nhap-ke-toan": "Q-B (đơn cũ / sổ tiền): lịch sử dấu «đã nhập phần mềm kế toán» của đơn nêu tên NGƯỜI BẤM (created_by_label) — tài khoản Kế toán sẽ xoá bấm trên đơn cũ. Gieo khi có ruling: một dấu nhập do tài khoản sẽ xoá bấm trên đơn cũ",
+  "GET /api/orders/thung-rac": "Q-C (khuôn ruling 28): trang Thùng rác của đơn CHỈ Toàn quyền (data.restore) nêu tên NGƯỜI XOÁ đơn — tài khoản giữ «Quyền xoá» rồi bị xoá. Gieo khi có ruling: đơn do một tài khoản giữ Quyền xoá (sẽ xoá) xoá",
+  "GET /api/thong-bao/moi-nhat": "việc gieo chưa làm được: thân = phần tử chưa đọc ĐẦU TIÊN của CÙNG hộp tin hop(…, 'cua-toi') mà GET /api/thong-bao trả (đã gieo tới, mọi câu nối tên bỏ tài khoản ở Thùng rác — 4bfd58275); cần một tin nêu tên TK là tin MỚI NHẤT chưa đọc của một ghế lúc S1 — các bước gieo sau việc của TK (Kế toán, Toàn quyền) sinh tin mới hơn; tin thủ công của TK chỉ hiện tiêu đề (Q-D)",
+  "GET /api/van-chuyen/chi-phi": "Q-A (sổ tiền — chi phí xe, cùng lý do ruling 25): bảng kê nêu tên NHÀ XE CHỊU CHI PHÍ của chuyến (nhaXeChiuChiPhi) — nhà xe đã xoá vẫn có dòng chi phí (chuyến đã chạy, phí huỷ muộn — bài «ruling 25»). Gieo khi có ruling: chi phí chuyến đã chạy của nhà xe TC",
+  "GET /api/van-chuyen/chuyen/:id/chi-phi": "Q-A (sổ tiền — chi phí xe): màn chi phí một chuyến nêu tên nhà xe chịu chi phí và người ghi từng dòng (nhanNhanVien — không lọc Thùng rác). Gieo khi có ruling: dòng chi phí của chuyến đã chạy, nhà xe TC / người ghi sẽ xoá",
+  "GET /api/van-chuyen/xe-cua-don/:orderId": "Q-B (P2-1 «chuyến đã chạy»): xe của đơn nêu tên TÀI XẾ (nhãn hồ sơ, không lọc) của mọi chuyến chưa huỷ chở khách của đơn — chuyến đã kết thúc của tài xế đã xoá (khuôn GET /api/van-chuyen/chuyen/:id đã ở ngoại lệ). Gieo khi có ruling: chặng của đơn cũ trên chuyến TK đã lái",
+  "GET /api/ve/lo/:id/ve-trong-lo": "Q-E (kho vé): danh sách vé của lô nêu tên NGƯỜI HUỶ vé (tenNguoiHuy qua nhanNhanVien — không lọc Thùng rác); kho vé không thuộc bốn loại dòng lịch sử của P2-1. Gieo khi có ruling: vé do một tài khoản giữ ô kho vé (sẽ xoá) huỷ",
+  "GET /api/ve/tim": "Q-E (kho vé): tìm vé theo số sê-ri — như GET /api/ve/lo/:id/ve-trong-lo (tên người huỷ vé)",
 };
 
 /** Route ĐÃ ĐỌC mã và KHÔNG đọc tên / số liên lạc / giấy tờ của hồ sơ — ghi tay, CHỈ cho route máy không tự xếp được. Route có tên mà máy tự xếp được ⇒ đỏ «thừa». */
