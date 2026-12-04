@@ -17,6 +17,7 @@ const ADM = "0e238500-0000-4000-8000-000000000002"; // Quản trị
 const SUP = "0e238500-0000-4000-8000-000000000003"; // Toàn quyền
 const HR = "0e238500-0000-4000-8000-000000000004"; // Nhân sự (không xem Danh bạ)
 const PARTNER = "0e238500-0000-4000-8000-000000000005"; // Đối tác
+const KT = "0e238500-0000-4000-8000-000000000006"; // Kế toán (Task 6: ghi mức, điều khoản, hạn mức)
 const TKX = "0e238500-0000-4000-8000-0000000000a1"; // tài khoản sẽ xoá
 const TKY = "0e238500-0000-4000-8000-0000000000a2"; // tài khoản sinh đôi còn sống
 const HSX = "pty-0e238500-0000-4000-8000-0000000000b1"; // hồ sơ không tài khoản sẽ xoá
@@ -37,6 +38,7 @@ function setup() {
   seedStaff(w.sqlite, { id: SUP, phone: "0900000503", name: "Chủ", perms: ["SUPER_ADMIN"] });
   seedStaff(w.sqlite, { id: HR, phone: "0900000504", name: "Nhân Sự", perms: ["HR"] });
   seedStaff(w.sqlite, { id: PARTNER, phone: "0900000505", name: "Đối Tác", perms: ["PARTNER"] });
+  seedStaff(w.sqlite, { id: KT, phone: "0900000506", name: "Kế Toán", perms: ["ACCOUNTING"] });
   seedStaff(w.sqlite, { id: TKX, phone: "0911000511", name: `${DAU} Tài Khoản Xoá`, perms: ["SALES"], vai: "SALES_STAFF" });
   seedStaff(w.sqlite, { id: TKY, phone: "0911000512", name: "Tài Khoản Sống", perms: ["SALES"], vai: "SALES_STAFF" });
   for (const [id, ten, so] of [[HSX, `${DAU} Hồ Sơ Xoá`, "0652000521"], [HSY, "Hồ Sơ Sống", "0652000522"], [HSZ, "Hồ Sơ Chính Gộp", "0652000523"]]) {
@@ -293,4 +295,59 @@ test("phiếu tự khai ĐANG CHỜ của tài khoản đã xoá: hàng chờ x�
     khongLo(r, p);
   }
   assert.deepEqual(chup(w, [pid, `pty-${TKX}`]), truoc, "không dòng nào của phiếu / hồ sơ đã xoá đổi");
+});
+
+// ---- Task 6 (module khác) ------------------------------------------------------------------------------------------------------------------------------------
+const homNayVn = (): string => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+/**
+ * Đặt hồ sơ vào Thùng rác bằng CHÈN TAY — chỉ cho bản ghi mà lệnh Xoá CHẶN (còn thoả thuận hiệu lực, việc dở…): đó là dữ liệu cũ / kẽ hở mà cổng máy chủ là LƯỚI (khuôn ruling 16).
+ * Bản ghi xoá được thì bài gọi route Xoá thật.
+ */
+function vaoThungRacTay(w: W, partyId: string): void {
+  const at = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), partyId, at, SUP, at, SUP, at, SUP);
+}
+const okGieo = async (p: Promise<{ status: number; text: string; json: any }>, ma: number, viec: string) => {
+  const r = await p;
+  assert.equal(r.status, ma, `gieo «${viec}»: ${r.text.slice(0, 200)}`);
+  return r;
+};
+
+test("pricing (Task 6) — mức hoa hồng, cấp riêng, điều khoản cung ứng, chương trình phí đưa đón trên ĐỐI TÁC ở Thùng rác: ghế ghi được ⇒ 410, ghế khác ⇒ đúng mã của đối tác còn sống; không dòng nào đổi", async () => {
+  const w = setup();
+  const h = homNayVn();
+  // Dòng thoả thuận CÒN HIỆU LỰC của cả hai tổ chức (Kế toán ghi): mức riêng theo đối tác, cấp riêng (cần loại được hưởng + cấp). Dòng còn hiệu lực chặn lệnh Xoá (P2-2) nên ORGX vào
+  // Thùng rác bằng chèn tay — «Đổi» / «Sửa» dòng của đối tác đã xoá chỉ có trên dữ liệu cũ: cổng là lưới.
+  const loai = (await okGieo(w.call("POST", "/api/pricing/loai-doi-tac", { as: KT, body: { ten: "Loại Thử Cổng" } }), 201, "loại đối tác")).json.loai.code as string;
+  const muc = (await okGieo(w.call("POST", "/api/pricing/muc-ta", { as: KT, body: { ten: "Cấp Thử Cổng" } }), 201, "cấp")).json.muc.code as string;
+  await okGieo(w.call("POST", `/api/pricing/muc-ta/${muc}/dong`, { as: KT, body: { phamVi: "ALL", kieu: "RATE", tuNgay: "2026-01-01", tyLeBp: 500 } }), 201, "dòng của cấp");
+  const mucHh: Record<string, string> = {};
+  const capRieng: Record<string, string> = {};
+  for (const org of [ORGX, ORGY]) {
+    await okGieo(w.call("POST", `/api/parties/${org}/roles`, { as: ADM, body: { roleTypeCode: loai } }), 201, "gắn loại");
+    mucHh[org] = (await okGieo(w.call("POST", "/api/pricing/hoa-hong", { as: KT, body: { doiTuong: { loai: "DOI_TAC", partyId: org }, phamVi: "ALL", kieu: "RATE", tuNgay: "2026-01-01", tyLeBp: 1500 } }), 201, "mức riêng"))
+      .json.dong.id as string;
+    await okGieo(w.call("POST", `/api/pricing/ho-so/${org}/muc-rieng`, { as: KT, body: { muc, tuNgay: "2026-01-01" } }), 201, "cấp riêng");
+    capRieng[org] = String(w.q("SELECT id FROM prc_party_tier WHERE party_id = ? AND voided_at IS NULL", org)[0].id);
+  }
+  vaoThungRacTay(w, ORGX);
+  const XEM_ORG = (y: BanGhi) => `/api/parties/${y.org}`;
+  const GHI_MUC = [KT, ADM, SUP];
+  const ca: Ca[] = [
+    { ten: "thêm mức hoa hồng riêng cho đối tác", m: "POST", p: () => "/api/pricing/hoa-hong", body: (x) => ({ doiTuong: { loai: "DOI_TAC", partyId: x.org }, phamVi: "ALL", kieu: "RATE", tuNgay: h, tyLeBp: 900 }),
+      doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "đổi mức riêng của đối tác", m: "POST", p: (x) => `/api/pricing/hoa-hong/${mucHh[x.org]}/doi`, body: () => ({ kieu: "RATE", tyLeBp: 1000, tuNgay: h }), doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "sửa mức riêng của đối tác", m: "POST", p: (x) => `/api/pricing/hoa-hong/${mucHh[x.org]}/sua`, body: () => ({ kieu: "RATE", tyLeBp: 1000, tuNgay: "2026-01-01", lyDo: "Sửa theo hợp đồng mới ký" }),
+      doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "đặt cấp riêng", m: "POST", p: (x) => `/api/pricing/ho-so/${x.org}/muc-rieng`, body: () => ({ muc, tuNgay: h }), doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "đổi cấp riêng", m: "POST", p: (x) => `/api/pricing/muc-rieng/${capRieng[x.org]}/doi`, body: () => ({ muc, tuNgay: h }), doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "sửa cấp riêng", m: "POST", p: (x) => `/api/pricing/muc-rieng/${capRieng[x.org]}/sua`, body: () => ({ muc, tuNgay: "2026-01-01", lyDo: "Sửa theo hợp đồng mới ký" }),
+      doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "thêm điều khoản cung ứng", m: "POST", p: () => "/api/pricing/cung-ung", body: (x) => ({ phamVi: "ALL", nguoiBanPartyId: x.org, tyLeMuaBp: 1000, tuNgay: h }),
+      doiChung: XEM_ORG, thay: GHI_MUC, khongThay: [A, PARTNER] },
+    { ten: "chương trình phí đưa đón theo đối tác", m: "POST", p: () => "/api/pricing/chuong-trinh-phi-don",
+      body: (x) => ({ name: "Chương trình thử", scope: "PARTNERS", includePrivate: false, tripFrom: h, tripTo: h, parties: [x.org] }), doiChung: XEM_ORG, thay: [ADM, SUP], khongThay: [KT, A] },
+  ];
+  assert.deepEqual(await chayCa(w, ca, [ORGX, mucHh[ORGX]!, capRieng[ORGX]!]), []);
 });

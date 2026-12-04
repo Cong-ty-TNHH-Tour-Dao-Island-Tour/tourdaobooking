@@ -32,7 +32,7 @@ export const chuongTrinhPhiDonRoutes: Route[] = [
     return json({ chuongTrinh: await dto(env.DB, await chuongTrinhPhiDonDanhSach(env.DB, tu)) } satisfies ChuongTrinhPhiDonResponse);
   }),
 
-  route("POST", "/api/pricing/chuong-trinh-phi-don", "admin", async ({ env, request, staff }) => {
+  route("POST", "/api/pricing/chuong-trinh-phi-don", "admin", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
     if (!can(staff, "admin.manage")) return FORBIDDEN();
     const b = await readJson(request);
     if (!b || typeof b !== "object") return SAI("Thân yêu cầu không hợp lệ.");
@@ -63,6 +63,9 @@ export const chuongTrinhPhiDonRoutes: Route[] = [
     if (parties.length) {
       const co = await hoSoCoThat(env.DB, parties);
       if (parties.some((p) => !co.has(p))) return SAI("Có hồ sơ đối tác không tồn tại.");
+      // ADR-0238 Phần 2 (Task 6): đối tác trong phạm vi ở Thùng rác ⇒ 410 (chỉ Quản trị, Toàn quyền tới đây — đều xem được Danh bạ); trigger 0198 là lớp hai.
+      const daXoa = await chanGhiHoSoDaXoa(...parties);
+      if (daXoa) return daXoa;
     }
     const id = crypto.randomUUID();
     const at = new Date().toISOString();

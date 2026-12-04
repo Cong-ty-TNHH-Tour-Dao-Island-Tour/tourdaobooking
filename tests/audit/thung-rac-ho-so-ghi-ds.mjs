@@ -74,7 +74,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 45; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 34; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19)
+export const TRAN_CHUA_GAN_CONG_HO_SO = 26; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -138,6 +138,17 @@ export const DA_GAN_CONG_HO_SO = {
   "POST /api/dang-ky/phieu/:id/gui-lai-loi-moi": "tài khoản", // [mơ hồ] lúc lập — Task 5 quyết CỔNG: không mở lại hạn đặt PIN cho tài khoản đã xoá (không kẹt việc gì)
   "POST /api/dang-ky/phieu/:id/tu-choi": "hồ sơ", // [mơ hồ] lúc lập — ruling 16: cổng là LƯỚI (lời mời đang giữ chỗ, phiếu chờ trỏ hồ sơ chặn lệnh Xoá)
   "POST /api/dang-ky/phieu/:id/tu-choi-duyet": "hồ sơ", // như trên
+  // Task 6 Bước 1 — pricing: cổng sau ô quyền, lúc biết mã hồ sơ (thân / đường dẫn / dòng cũ), trước kiểm phần còn lại của thân và lô ghi.
+  "POST /api/pricing/chuong-trinh-phi-don": "hồ sơ", // mọi đối tác trong phạm vi, sau kiểm «hồ sơ có thật»
+  "POST /api/pricing/cung-ung": "hồ sơ", // người bán (= nhà cung cấp khi khác công ty chủ)
+  "POST /api/pricing/ho-so/:id/muc-rieng": "hồ sơ",
+  "POST /api/pricing/hoa-hong": "hồ sơ", // đối tác đích (mức theo VAI: mã rỗng, cổng bỏ qua)
+  // Bốn mục «[mơ hồ]» lúc lập: quyết CỔNG làm LƯỚI (khuôn ruling 16) — dòng còn hiệu lực / sắp áp chặn lệnh Xoá hồ sơ nó trỏ (P2-2), «Đổi» chỉ nhận dòng chưa ngừng, «Sửa» không
+  // nhận dòng đã hết hạn; dòng của hồ sơ đã xoá chỉ có trên dữ liệu cũ (bài chạy thật chèn Thùng rác bằng tay).
+  "POST /api/pricing/hoa-hong/:id/doi": "hồ sơ",
+  "POST /api/pricing/hoa-hong/:id/sua": "hồ sơ",
+  "POST /api/pricing/muc-rieng/:id/doi": "hồ sơ",
+  "POST /api/pricing/muc-rieng/:id/sua": "hồ sơ",
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -208,14 +219,6 @@ export const CHUA_GAN_CONG_HO_SO = {
   "POST /api/orders/:id/thuong-mai/:serviceId": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân `nguoiBan.partyId` — ghi tay bên bán (trigger chặn ord_service_terms)" },
   "PUT /api/orders/:id": { task: "Task 6 Bước 1", cong: "cả hai", ghiChu: "sửa nháp: bookerPartyId, handlerStaffId, Bán hàng mời (ruling 4: BOOKER_VALUE)" },
   "PUT /api/orders/:id/booker": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "đổi bên đặt (xoa_hs_sua_orders chặn ở CSDL)" },
-  "POST /api/pricing/chuong-trinh-phi-don": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "phạm vi theo đối tác (trigger chặn prc_transfer_fee_program_scope)" },
-  "POST /api/pricing/cung-ung": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân supplierPartyId, sellerPartyId (trigger chặn prc_supply_term)" },
-  "POST /api/pricing/ho-so/:id/muc-rieng": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "cấp riêng của một hồ sơ (đường dẫn mang mã hồ sơ; trigger chặn prc_party_tier)" },
-  "POST /api/pricing/hoa-hong": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân targetPartyId — mức hoa hồng riêng (trigger chặn prc_commission_rule)" },
-  "POST /api/pricing/hoa-hong/:id/doi": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chèn dòng mới mang target_party_id của dòng cũ" },
-  "POST /api/pricing/hoa-hong/:id/sua": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chèn dòng mới mang target_party_id của dòng cũ" },
-  "POST /api/pricing/muc-rieng/:id/doi": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chèn dòng cấp riêng mới mang party_id của dòng cũ" },
-  "POST /api/pricing/muc-rieng/:id/sua": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chèn dòng cấp riêng mới mang party_id của dòng cũ" },
   "POST /api/van-chuyen/bang-gia": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân nhaXePartyId — giá thuê theo nhà xe (vc_* không trigger, ruling 1)" },
   "POST /api/van-chuyen/bang-gia/:id/ket-thuc": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] kết thúc giá thuê của nhà xe — nhà xe không bị chặn Xoá vì giá thuê (vc_* không trigger, ruling 1)" },
   "POST /api/van-chuyen/chuyen": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân taiXePartyId; chủ xe từ xe (vc_* không trigger, ruling 1)" },
