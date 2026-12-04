@@ -1,6 +1,8 @@
 // dang-ky/repository.ts — SQL của module dang-ky (ADR-0206). Câu TĨNH, qua defineSql. Chỉ đọc/ghi bảng dk_*.
 import { CACH_HIEN, type CachHien, type DongOTep } from "../../shared/dang-ky-o-tep.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
+import { TRANG_THAI_KET_THUC } from "./rules.ts";
 import type { PhanToChucMoi } from "../../shared/to-chuc.ts";
 
 export interface ChinhSachDangKyRow {
@@ -917,3 +919,14 @@ const TEP_MANG_XOA = defineSql("dang-ky", "upload_attempt_purge", "DELETE FROM d
 export async function xoaLuotTaiCu(db: D1Database, mocMs: number): Promise<number> {
   return (await db.prepare(TEP_MANG_XOA).bind(mocMs).run()).meta.changes ?? 0;
 }
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»): phiếu đăng ký CHƯA KẾT THÚC trỏ tới hồ sơ của tập (?1, mảng JSON) ở một trong
+// bốn cột hồ sơ — trigger 0198 chặn câu duyệt / đạt ghi hồ sơ đã xoá, phiếu sẽ kẹt. Trạng thái kết thúc lấy từ MỘT nguồn (`TRANG_THAI_KET_THUC` của rules.ts). CHỈ gốc lắp ráp gọi.
+export const DEM_PHIEU_DANG_KY_CUA_TAP = `(SELECT count(*) FROM dk_registration r WHERE r.status NOT IN (${TRANG_THAI_KET_THUC.map((t) => `'${t}'`).join(", ")})
+     AND (${trongTap("r.match_party_id")} OR ${trongTap("r.referrer_party_id")} OR ${trongTap("r.org_match_party_id")} OR ${trongTap("r.party_id")}))`;
+const VUONG_XOA = defineSql("dang-ky", "xoa_ho_so_vuong", cauDemVuongMau([["phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP]]));
+const GAC_XOA = defineSql("dang-ky", "xoa_ho_so_gac_phieu", gacTuDem("phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP));
+export async function demPhieuDangKyCuaTap(db: D1Database, tap: readonly string[]): Promise<{ phieu_dang_ky: number }> {
+  return { phieu_dang_ky: (await db.prepare(VUONG_XOA).bind(JSON.stringify(tap)).first<{ phieu_dang_ky: number }>())?.phieu_dang_ky ?? 0 };
+}
+export const cauGacPhieuDangKyCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_XOA).bind(JSON.stringify(tap));

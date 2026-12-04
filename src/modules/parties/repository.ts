@@ -3,7 +3,7 @@
 // Đọc địa điểm CHỈ qua view công bố v_loc_location_label (ADR-0008); không đụng bảng loc_* trực tiếp.
 import { O_TEP_TO_CHUC } from "../../shared/dang-ky-o-tep.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
-import { cauGacVuongMau } from "../../shared/thung-rac-ho-so.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 import type { ContactInput, OrgFields, PersonName, RelationshipInput, RoleInput } from "./rules.ts";
 import type { GioiTinh } from "../../shared/xung-ho.ts";
 import { dkienTuView, tinhDauXacMinh, type DauXacMinh, type DuKienXacMinh } from "../../shared/dau-xac-minh.ts";
@@ -2409,3 +2409,25 @@ export const DK_TAP_HO_SO_DOI = `(EXISTS (SELECT 1 FROM pty_party p WHERE p.merg
      OR EXISTS (SELECT 1 FROM pty_party p WHERE p.id = ?1 AND p.merged_into_id IS NOT NULL))`;
 const GAC_TAP_HO_SO = defineSql("parties", "xoa_gac_tap_ho_so", cauGacVuongMau("tap_ho_so_doi", DK_TAP_HO_SO_DOI));
 export const cauGacTapHoSo = (db: D1Database, partyId: string, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_TAP_HO_SO).bind(partyId, JSON.stringify(tap));
+/**
+ * Ruling 6 của sổ điều phối (trigger 0198 khoá mọi câu sửa quan hệ có một đầu ở Thùng rác; cộng trigger 0175 «không đóng người quản lý khi tổ chức còn thành viên» ⇒ tổ chức còn sống
+ * kẹt nếu xoá người còn quan hệ mở): còn QUAN HỆ MỞ (chưa có ngày kết thúc, mọi loại) giữa một hồ sơ của tập và một hồ sơ NGOÀI tập KHÔNG ở Thùng rác ⇒ chặn. Hai phần không chồng nhau:
+ * «người quản lý của tổ chức» (MANAGER_OF đi từ tập — tổ chức có đúng một người quản lý, nên là người quản lý duy nhất; câu nói giao người mới) và mọi quan hệ còn lại (kể cả MANAGER_OF đi
+ * VÀO tập khi xoá chính tổ chức). Quan hệ giữa hai hồ sơ cùng tập không tính (cùng vào Thùng rác). ?1 = TẬP HỒ SƠ (mảng JSON).
+ */
+const NGOAI_TAP_CON_SONG = (cot: string): string => `${cot} NOT IN (SELECT value FROM json_each(?1)) AND ${cot} NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`;
+export const DEM_QUAN_LY_TO_CHUC_CUA_TAP = `(SELECT count(*) FROM pty_party_relationship r WHERE r.valid_to_date IS NULL AND r.relationship_type_code = 'MANAGER_OF'
+     AND ${trongTap("r.from_party_id")} AND ${NGOAI_TAP_CON_SONG("r.to_party_id")})`;
+export const DEM_QUAN_HE_MO_CUA_TAP = `(SELECT count(*) FROM pty_party_relationship r WHERE r.valid_to_date IS NULL
+     AND NOT (r.relationship_type_code = 'MANAGER_OF' AND ${trongTap("r.from_party_id")})
+     AND ((${trongTap("r.from_party_id")} AND ${NGOAI_TAP_CON_SONG("r.to_party_id")}) OR (${trongTap("r.to_party_id")} AND ${NGOAI_TAP_CON_SONG("r.from_party_id")})))`;
+const VUONG_QUAN_HE = defineSql("parties", "xoa_ho_so_vuong_quan_he",
+  cauDemVuongMau([["quan_ly_to_chuc", DEM_QUAN_LY_TO_CHUC_CUA_TAP], ["quan_he_mo", DEM_QUAN_HE_MO_CUA_TAP]]));
+const GAC_QUAN_LY = defineSql("parties", "xoa_ho_so_gac_quan_ly_to_chuc", gacTuDem("quan_ly_to_chuc", DEM_QUAN_LY_TO_CHUC_CUA_TAP));
+const GAC_QUAN_HE = defineSql("parties", "xoa_ho_so_gac_quan_he_mo", gacTuDem("quan_he_mo", DEM_QUAN_HE_MO_CUA_TAP));
+export async function demQuanHeCuaTap(db: D1Database, tap: readonly string[]): Promise<{ quan_ly_to_chuc: number; quan_he_mo: number }> {
+  const r = await db.prepare(VUONG_QUAN_HE).bind(JSON.stringify(tap)).first<{ quan_ly_to_chuc: number; quan_he_mo: number }>();
+  return { quan_ly_to_chuc: r?.quan_ly_to_chuc ?? 0, quan_he_mo: r?.quan_he_mo ?? 0 };
+}
+export const cauGacQuanHeCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
+  [db.prepare(GAC_QUAN_LY).bind(JSON.stringify(tap)), db.prepare(GAC_QUAN_HE).bind(JSON.stringify(tap))];

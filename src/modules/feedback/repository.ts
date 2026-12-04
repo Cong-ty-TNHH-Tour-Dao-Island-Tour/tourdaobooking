@@ -2,6 +2,7 @@
 // SQL của các bảng module feedback sở hữu (fbk_*). Mọi câu đi qua defineSql (ADR-0002 điều 8(b)); câu SQL TĨNH, tham số đánh số ?N.
 // Tên người đọc CHỈ qua view công bố v_stf_staff_label (module staff). Không có DELETE (R-N1-9).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import type { LoaiTep } from "../../shared/tep-dinh-kem.ts";
 import type { Membership } from "./quyen.ts";
 
@@ -618,3 +619,13 @@ export async function listTepChoXoa(db: D1Database, doDangTruoc: string): Promis
   const r = (await db.prepare(LIST_TEP_CHO_XOA).bind(doDangTruoc).all<TepChoXoaRow>()).results;
   return { ds: r.slice(0, TEP_CHO_XOA_MOT_LUOT), conNua: r.length > TEP_CHO_XOA_MOT_LUOT };
 }
+
+// ---- Điều kiện chặn XOÁ TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»): yêu cầu hỗ trợ tài khoản ?1 đang giữ (người xử lý) chưa xong (chưa «Đã xong» / «Từ chối»).
+// CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng.
+export const DEM_PHIEU_HO_TRO_DANG_GIU = `(SELECT count(*) FROM fbk_ticket t WHERE t.assignee_id = ?1 AND t.status_code NOT IN ('DONE', 'DECLINED'))`;
+const VUONG_XOA = defineSql("feedback", "xoa_tai_khoan_vuong", cauDemVuongMau([["phieu_ho_tro", DEM_PHIEU_HO_TRO_DANG_GIU]]));
+const GAC_XOA = defineSql("feedback", "xoa_tai_khoan_gac_phieu", gacTuDem("phieu_ho_tro", DEM_PHIEU_HO_TRO_DANG_GIU));
+export async function demPhieuHoTroDangGiu(db: D1Database, staffId: string): Promise<{ phieu_ho_tro: number }> {
+  return { phieu_ho_tro: (await db.prepare(VUONG_XOA).bind(staffId).first<{ phieu_ho_tro: number }>())?.phieu_ho_tro ?? 0 };
+}
+export const cauGacPhieuHoTroDangGiu = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(GAC_XOA).bind(staffId);

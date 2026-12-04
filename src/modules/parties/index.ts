@@ -87,7 +87,7 @@ export { tcQuanLyMo, tcToChucCuaNguoi } from "./repository";
 // Chế độ thành viên hiện hành của tổ chức (ADR-0213 Đ8.2; Task 16): gốc lắp ráp tiêm `ctx.cheDoThanhVien` cho orders (orders không đọc bảng của parties).
 export { tcCheDo } from "./repository";
 // ADR-0238 Phần 2 (Task 2): tập hồ sơ của lệnh Xoá (hồ sơ + hồ sơ phụ đã gộp) và câu gác «tập không đổi» — CHỈ gốc lắp ráp gọi (src/index.ts vuongXoaHoSo / cauGacXoaHoSo).
-export { cauGacTapHoSo, tapHoSoXoa } from "./repository";
+export { cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa } from "./repository";
 // Lời mời vào tổ chức (ADR-0213 Đ7.5; mốc B2 Task 15): dang-ky (đường phiếu, lô duyệt, lô kết thúc, tác nhân dọn) chỉ gọi các hàm / câu chưa chạy này, không đọc bảng pty_org_invite.
 export {
   DAU_AN_DANH_LOI_MOI, LOI_GAC_LOI_MOI, lmAnDanhStatement as cauAnDanhLoiMoi, lmBoGiuStatement as cauBoGiuChoLoiMoi, lmChinhSach as chinhSachLoiMoi, lmDungPhieuStatement as cauDungLoiMoiPhieu,

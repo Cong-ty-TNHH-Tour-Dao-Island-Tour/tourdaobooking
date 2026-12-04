@@ -6,6 +6,7 @@ import { PERMISSION_CODES, isPermissionCode, type PermissionCode } from "../../s
 import { defineSql } from "../../shared/sql-registry.ts";
 import { GOC_QUYEN_XOA_THU_TU, ROLES, ROLE_CODES, type GocQuyenXoa } from "../../shared/roles.ts";
 import { cauChotMau } from "../../shared/quyen-xoa-theo-vai.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 
 export const NO_PARTY_LABEL = "(chưa có hồ sơ)";
 
@@ -356,3 +357,31 @@ export const cauChotDoiCongTac = (db: D1Database, dauVan: string): D1PreparedSta
 export const DIEU_KIEN_HONG_QUAN_TRI_KHAC = `NOT (${OTHER_ADMIN(1)})`;
 const CHOT_QUAN_TRI_KHAC = defineSql("staff", "quyen_xoa_chot_quan_tri_khac", cauChotMau("quanTriKhac", DIEU_KIEN_HONG_QUAN_TRI_KHAC));
 export const cauChotQuanTriKhac = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(CHOT_QUAN_TRI_KHAC).bind(staffId);
+
+// ---- Điều kiện chặn XOÁ TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định», Trọng tâm soát 2) ------------------------------------------------------------
+// ?1 = tài khoản bị xoá. CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng; câu gác đứng đầu lô Xoá (hai Toàn quyền xoá lẫn nhau cùng lúc ⇒ lô sau vấp câu gác).
+/** Toàn quyền CÒN LẠI: đang hoạt động (`staff.active = 1` — view v_stf_toan_quyen KHÔNG lọc active), không ở Thùng rác (v_stf_staff_trash), khác `?1`, giữ SUPER_ADMIN đang mở. */
+export const DEM_TOAN_QUYEN_CON_LAI = `(SELECT count(*) FROM staff s WHERE s.active = 1 AND s.id <> ?1 AND s.id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)
+     AND EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = s.id AND p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL))`;
+const DEM_TQ = defineSql("staff", "xoa_dem_toan_quyen_con_lai", `SELECT ${DEM_TOAN_QUYEN_CON_LAI} AS n`);
+export async function demToanQuyenConLai(db: D1Database, tru: string): Promise<number> {
+  return (await db.prepare(DEM_TQ).bind(tru).first<{ n: number }>())?.n ?? 0;
+}
+const GIU_QUYEN = (ma: "SUPER_ADMIN" | "ADMIN"): string =>
+  `EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = ?1 AND p.permission_type_code = '${ma}' AND p.valid_to_at IS NULL)`;
+/** «Toàn quyền cuối cùng»: tài khoản đang giữ SUPER_ADMIN và không còn Toàn quyền nào khác (xét trong câu — quyền cấp chen giữa cũng bị bắt). Tài khoản không giữ thì không bị chặn nhầm. */
+export const DEM_TOAN_QUYEN_CUOI = `(${GIU_QUYEN("SUPER_ADMIN")} AND ${DEM_TOAN_QUYEN_CON_LAI} = 0)`;
+/** «Quản trị viên cuối cùng» (bất biến R-N1-5 đếm quyền ADMIN): CHÍNH câu bảo vệ OTHER_ADMIN có sẵn, chỉ khi tài khoản bị xoá đang giữ ADMIN — xoá Kế toán không bị chặn nhầm. */
+export const DEM_QUAN_TRI_CUOI = `(${GIU_QUYEN("ADMIN")} AND NOT ${OTHER_ADMIN(1)})`;
+const VUONG_XOA = defineSql("staff", "xoa_tai_khoan_vuong", cauDemVuongMau([["toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI], ["quan_tri_cuoi", DEM_QUAN_TRI_CUOI]]));
+const GAC_TOAN_QUYEN = defineSql("staff", "xoa_tai_khoan_gac_toan_quyen", gacTuDem("toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI));
+const GAC_QUAN_TRI = defineSql("staff", "xoa_tai_khoan_gac_quan_tri", gacTuDem("quan_tri_cuoi", DEM_QUAN_TRI_CUOI));
+/** Hồ sơ gắn tài khoản (?2, NULL = chưa có) vẫn là hồ sơ đã đọc — đổi giữa lúc đọc và lúc ghi thì mọi câu gác theo tập hồ sơ đã xét sai hồ sơ. */
+export const DK_HO_SO_TAI_KHOAN_DOI = `(SELECT s.party_id FROM staff s WHERE s.id = ?1) IS NOT ?2`;
+const GAC_HO_SO = defineSql("staff", "xoa_tai_khoan_gac_ho_so", cauGacVuongMau("ho_so_tai_khoan_doi", DK_HO_SO_TAI_KHOAN_DOI));
+export async function demQuyenCuoi(db: D1Database, staffId: string): Promise<{ toan_quyen_cuoi: number; quan_tri_cuoi: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(staffId).first<{ toan_quyen_cuoi: number; quan_tri_cuoi: number }>();
+  return { toan_quyen_cuoi: r?.toan_quyen_cuoi ?? 0, quan_tri_cuoi: r?.quan_tri_cuoi ?? 0 };
+}
+export const cauGacTaiKhoan = (db: D1Database, staffId: string, partyId: string | null): D1PreparedStatement[] =>
+  [db.prepare(GAC_HO_SO).bind(staffId, partyId), db.prepare(GAC_TOAN_QUYEN).bind(staffId), db.prepare(GAC_QUAN_TRI).bind(staffId)];

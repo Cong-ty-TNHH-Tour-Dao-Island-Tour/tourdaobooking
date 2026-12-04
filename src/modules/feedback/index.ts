@@ -211,6 +211,9 @@ function scheduleMail(env: Env, exec: ExecutionContext, request: Request, ticket
   );
 }
 
+// ADR-0238 Phần 2 (Task 2): yêu cầu hỗ trợ đang giữ chặn Xoá tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacPhieuHoTroDangGiu, demPhieuHoTroDangGiu } from "./repository";
+
 export const feedbackModule: AppModule = {
   name: "feedback",
   routes: [

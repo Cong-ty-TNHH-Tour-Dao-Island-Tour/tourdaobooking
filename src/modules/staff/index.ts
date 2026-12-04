@@ -543,6 +543,8 @@ export async function accountRoleCodesOf(db: D1Database, staffId: string): Promi
 // «Quyền xoá» THEO VAI TRÒ (ADR-0240). Chính sách nằm ở stf_role_grant_policy; hàm dưới trả CÂU LỆNH CHƯA CHẠY để accounts gộp MỘT db.batch() cùng nhật ký.
 // =================================================================================================================================================
 export { cauChotChinhSach, cauChotQuanTriKhac, demTaiKhoanKieuCuGiuQuyen, docNguoiCapRiengQuyenXoa };
+// ADR-0238 Phần 2 (Task 2): Toàn quyền / quản trị viên cuối, hồ sơ gắn kèm không đổi — điều kiện chặn Xoá tài khoản + câu gác cùng định nghĩa. CHỈ gốc lắp ráp gọi.
+export { cauGacTaiKhoan, demQuyenCuoi, demToanQuyenConLai } from "./repository";
 
 export interface HangChinhSachQuyenXoa { goc: GocQuyenXoa; bat: boolean; luc: string | null; nguoi: string | null }
 /** Chính sách hiện hành. Quyền gốc chưa có dòng nào = TẮT, `luc`/`nguoi` null. `nguoi` = nhãn tài khoản người đổi (route CHỈ trả cho Toàn quyền — vai ẩn, ADR-0042). */

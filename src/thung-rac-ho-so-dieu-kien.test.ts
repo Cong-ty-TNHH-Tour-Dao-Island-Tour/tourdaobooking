@@ -292,3 +292,196 @@ test("mức hoa hồng riêng và cấp riêng: đang hiệu lực, SẮP ÁP đ
   w.sqlite.prepare("UPDATE prc_commission_rule SET valid_to_date = ?, updated_at = ? WHERE id = 'muc-nay'").run(inDays(0), AT);
   await kiem(w, "hs", dl, ["muc_hoa_hong_rieng"], "ngày cuối là hôm nay: vẫn còn hiệu lực hôm nay");
 });
+
+// ---- Quan hệ, tổ chức, phiếu đăng ký, yêu cầu hỗ trợ, Toàn quyền / quản trị viên cuối (parties, dang-ky, feedback, staff) ---------------------------------------
+/** Đặt hồ sơ vào Thùng rác như lô Xoá (chèn thẳng — route Xoá là Task 3). */
+const vaoThungRac = (w: W, partyId: string, nguon: "HO_SO" | "TAI_KHOAN" = "HO_SO") =>
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), partyId, nguon, AT, ADM, AT, ADM, AT, ADM);
+const khoiPhucHoSo = (w: W, partyId: string) =>
+  w.sqlite.prepare("UPDATE pty_party_trash SET restored_at = ?, restored_by = ?, restore_reason = 'đối chứng', updated_at = ?, updated_by = ? WHERE party_id = ? AND restored_at IS NULL").run(AT, ADM, AT, ADM, partyId);
+const quanHe = (w: W, id: string, tu: string, den: string, loai: string) =>
+  w.sqlite.prepare("INSERT INTO pty_party_relationship (id, from_party_id, to_party_id, relationship_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, ?, ?, '2026-01-01', ?, ?)").run(id, tu, den, loai, AT, AT);
+const LY_DO_TC = "THEO_YEU_CAU_TO_CHUC";
+
+test("ruling 6 (a): còn quan hệ mở với hồ sơ còn sống ⇒ chặn cả hai đầu; người quản lý duy nhất của tổ chức đang mở ⇒ chặn; quan hệ với hồ sơ ĐÃ XOÁ không tính", async () => {
+  const w = setup();
+  const org = hoSoVai(w, pid(41), "TRAVEL_AGENCY", "Tổ Chức Thử");
+  const ql = hoSo(w, pid(42), "Người Quản Lý");
+  const tv = hoSo(w, pid(43), "Thành Viên Xoá");
+  quanHe(w, "qh-ql", ql, org, "MANAGER_OF");
+  quanHe(w, "qh-tv", tv, org, "MEMBER_OF");
+  await kiem(w, "hs", tv, ["quan_he_mo"], "thành viên của tổ chức còn sống");
+  await kiem(w, "hs", ql, ["quan_ly_to_chuc"], "người quản lý duy nhất của tổ chức đang mở");
+  await kiem(w, "hs", org, ["quan_he_mo"], "tổ chức còn thành viên, người quản lý");
+  assert.equal(soCua(await vuongHs(w, org), "quan_he_mo"), 2);
+  // Đầu kia đã ở Thùng rác ⇒ không tính (hai bản ghi đã xoá trỏ nhau không làm hỏng việc của ai).
+  const khac = hoSo(w, pid(44), "Người Giới Thiệu Đã Xoá");
+  const nguoi = hoSo(w, pid(45), "Người Được Giới Thiệu");
+  quanHe(w, "qh-gt", nguoi, khac, "REFERRED_BY");
+  await kiem(w, "hs", nguoi, ["quan_he_mo"], "người giới thiệu còn sống");
+  vaoThungRac(w, khac);
+  await kiem(w, "hs", nguoi, [], "người giới thiệu đã ở Thùng rác");
+});
+
+test("ruling 6 (b): đóng quan hệ bằng route thật rồi xoá ⇒ tổ chức còn sống gỡ người quản lý, đóng thành viên khác bình thường; (đối chứng) xoá khi quan hệ còn mở thì tổ chức kẹt", async () => {
+  const w = setup();
+  const org = hoSoVai(w, pid(51), "TRAVEL_AGENCY", "Tổ Chức Sống");
+  const ql = hoSo(w, pid(52), "Quản Lý Tổ Chức");
+  const tv = hoSo(w, pid(53), "Thành Viên Sẽ Xoá");
+  const tv2 = hoSo(w, pid(54), "Thành Viên Khác");
+  quanHe(w, "qh-ql2", ql, org, "MANAGER_OF");
+  quanHe(w, "qh-tv2", tv, org, "MEMBER_OF");
+  quanHe(w, "qh-tv3", tv2, org, "MEMBER_OF");
+  const goTv = (p: string) => w.call("POST", `/api/parties/${org}/to-chuc/go-thanh-vien`, { as: ADM, body: { personPartyId: p, lyDo: LY_DO_TC } });
+  // Đối chứng: bỏ qua điều kiện, đặt thành viên vào Thùng rác khi quan hệ còn mở ⇒ văn phòng không gỡ được thành viên đó (trigger 0198 khoá câu sửa quan hệ).
+  vaoThungRac(w, tv);
+  const ket = await goTv(tv);
+  assert.notEqual(ket.status, 200, `đối chứng: gỡ thành viên đã xoá phải hỏng (${ket.status} ${ket.text.slice(0, 120)})`);
+  khoiPhucHoSo(w, tv);
+  // Đường đúng: Quản trị gỡ thành viên trước ⇒ hết vướng ⇒ xoá.
+  assert.equal((await goTv(tv)).status, 200);
+  await kiem(w, "hs", tv, [], "đã gỡ khỏi tổ chức");
+  vaoThungRac(w, tv);
+  // Tổ chức còn sống vẫn làm việc bình thường: gỡ thành viên khác, rồi gỡ người quản lý (không còn thành viên).
+  const g2 = await goTv(tv2);
+  assert.equal(g2.status, 200, g2.text);
+  const gql = await w.call("POST", `/api/parties/${org}/to-chuc/go-nguoi-quan-ly`, { as: ADM, body: { lyDo: LY_DO_TC } });
+  assert.equal(gql.status, 200, gql.text);
+  await kiem(w, "hs", ql, [], "người quản lý đã được gỡ");
+});
+
+test("phiếu đăng ký chưa xong trỏ tới hồ sơ ⇒ chặn; phiếu đã kết thúc (đã rút) không tính", async () => {
+  const w = setup();
+  const p = hoSo(w, pid(61), "Người Có Phiếu");
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, match_kind, match_party_id, created_at, updated_at) VALUES ('DK_XOAHSABC', 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', 'EXISTING', ?, ?, ?)").run(p, AT, AT);
+  await kiem(w, "hs", p, ["phieu_dang_ky"], "phiếu đang điền đã khớp hồ sơ");
+  w.sqlite.prepare("UPDATE dk_registration SET status = 'DA_RUT', updated_at = ? WHERE id = 'DK_XOAHSABC'").run(AT);
+  await kiem(w, "hs", p, [], "phiếu đã rút");
+});
+
+test("yêu cầu hỗ trợ đang giữ chưa xong ⇒ chặn tài khoản; đã xong thì không", async () => {
+  const w = setup();
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  w.env.FEEDBACK_MAIL_FROM = "no-reply@tourdao.vn";
+  w.env.EMAIL = { send: async () => {} };
+  assert.ok([200, 201].includes((await w.call("PUT", `/api/feedback/admin/teams/fbk-team-ky-thuat/members/${A}`, { as: SUP, body: { role: "MEMBER" } })).status));
+  const gui = await w.call("POST", "/api/feedback", { as: B, body: { kind: "QUESTION", title: "Hỏi thử", body: "Nhờ xem giúp", clientRequestId: crypto.randomUUID() } });
+  assert.ok([200, 201].includes(gui.status), gui.text);
+  const phieu = gui.json.id ?? gui.json.ticket?.id;
+  assert.equal((await w.call("PATCH", `/api/feedback/${phieu}`, { as: SUP, body: { assigneeId: A, status: "ACK" } })).status, 200);
+  await kiem(w, "tk", A, ["phieu_ho_tro"], "đang giữ yêu cầu đã tiếp nhận");
+  assert.equal((await w.call("PATCH", `/api/feedback/${phieu}`, { as: SUP, body: { status: "DONE" } })).status, 200);
+  await kiem(w, "tk", A, [], "yêu cầu đã xong");
+});
+
+test("Toàn quyền cuối: chặn khi tài khoản là Toàn quyền duy nhất đang hoạt động, không ở Thùng rác; Toàn quyền khác ngưng / ở Thùng rác không tính; tài khoản không phải Toàn quyền không bị chặn nhầm", async () => {
+  const w = setup();
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const { seedStaff } = await import("../tests/audit/harness.mjs");
+  const { demToanQuyenConLai } = await import("./modules/staff/repository.ts");
+  assert.equal(await demToanQuyenConLai(w.env.DB, SUP), 0);
+  await kiem(w, "tk", SUP, ["toan_quyen_cuoi"], "Toàn quyền duy nhất");
+  await kiem(w, "tk", B, [], "Bán hàng: không bị chặn nhầm dù chỉ có một Toàn quyền");
+  const TQ2 = "0e238222-0000-4000-8000-0000000000a2";
+  seedStaff(w.sqlite, { id: TQ2, phone: "0900000072", name: "Toàn Quyền Hai", perms: ["SUPER_ADMIN"] });
+  assert.equal(await demToanQuyenConLai(w.env.DB, SUP), 1);
+  await kiem(w, "tk", SUP, [], "còn Toàn quyền khác");
+  w.sqlite.prepare("UPDATE staff SET active = 0 WHERE id = ?").run(TQ2);
+  assert.equal(await demToanQuyenConLai(w.env.DB, SUP), 0, "Toàn quyền khác đang ngưng không tính (v_stf_toan_quyen không lọc active)");
+  w.sqlite.prepare("UPDATE staff SET active = 1 WHERE id = ?").run(TQ2);
+  w.sqlite.prepare("INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES ('tr-tq2', ?, ?, ?, ?, ?, ?, ?)").run(TQ2, AT, SUP, AT, SUP, AT, SUP);
+  assert.equal(await demToanQuyenConLai(w.env.DB, SUP), 0, "Toàn quyền khác ở Thùng rác không tính (kể cả dữ liệu lệch còn active = 1)");
+});
+
+test("Trọng tâm soát 2: hai Toàn quyền xoá lẫn nhau cùng lúc ⇒ đúng một lô thắng, luôn còn một Toàn quyền đang hoạt động", async () => {
+  const w = setup();
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const { seedStaff } = await import("../tests/audit/harness.mjs");
+  const TQ2 = "0e238222-0000-4000-8000-0000000000a3";
+  seedStaff(w.sqlite, { id: TQ2, phone: "0900000073", name: "Toàn Quyền Ba", perms: ["SUPER_ADMIN"] });
+  // Cả hai đọc lúc còn hai Toàn quyền: không vướng. Dựng hai lô (câu gác + dòng Thùng rác + ngưng) TRƯỚC khi lô nào chạy.
+  assert.deepEqual(await vuongTk(w, SUP), []);
+  assert.deepEqual(await vuongTk(w, TQ2), []);
+  const lo = async (bi: string, nguoi: string) => [
+    ...(await app.cauGacXoaTaiKhoan(w.env.DB, bi)),
+    w.env.DB.prepare("INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), bi, AT, nguoi, AT, nguoi, AT, nguoi),
+    w.env.DB.prepare("UPDATE staff SET active = 0 WHERE id = ?").bind(bi),
+  ];
+  const lo1 = await lo(SUP, TQ2);
+  const lo2 = await lo(TQ2, SUP);
+  assert.equal(await chayGac(lo1, w), null, "lô thứ nhất thắng");
+  assert.equal(await chayGac(lo2, w), "toan_quyen_cuoi", "lô thứ hai vấp câu gác Toàn quyền cuối");
+  assert.equal((w.q("SELECT count(*) AS n FROM staff s WHERE s.active = 1 AND EXISTS (SELECT 1 FROM v_stf_toan_quyen q WHERE q.staff_id = s.id)")[0] as { n: number }).n, 1);
+});
+
+test("quản trị viên cuối (OTHER_ADMIN, bất biến R-N1-5): chỉ chặn khi tài khoản bị xoá đang giữ ADMIN; xoá Kế toán không bị chặn nhầm", async () => {
+  const w = setup();
+  const { ACC } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const { seedStaff } = await import("../tests/audit/harness.mjs");
+  await kiem(w, "tk", ADM, ["quan_tri_cuoi"], "quản trị viên duy nhất");
+  await kiem(w, "tk", ACC, [], "Kế toán không giữ ADMIN");
+  seedStaff(w.sqlite, { id: "0e238222-0000-4000-8000-0000000000a4", phone: "0900000074", name: "Quản Trị Hai", perms: ["ADMIN"] });
+  await kiem(w, "tk", ADM, [], "còn quản trị viên khác");
+});
+
+test("tài khoản đổi hồ sơ gắn kèm giữa lúc đọc và lúc ghi ⇒ câu gác ném", async () => {
+  const w = setup();
+  const gac = await app.cauGacXoaTaiKhoan(w.env.DB, B);
+  const moi = hoSo(w, pid(71), "Hồ Sơ Mới Của B");
+  w.sqlite.prepare("UPDATE staff SET party_id = ? WHERE id = ?").run(moi, B);
+  const nem = new Set<string>();
+  for (const c of gac) { const m = await chayGac([c], w); if (m) nem.add(m); }
+  assert.deepEqual([...nem], ["ho_so_tai_khoan_doi"]);
+});
+
+test("Trọng tâm soát 4: phiếu xoá dữ liệu cá nhân đang chờ của hồ sơ KHÔNG chặn lệnh Xoá", async () => {
+  const w = setup();
+  w.sqlite.prepare("INSERT INTO pty_erasure_request (id, party_id, status, created_at, created_by, updated_at, updated_by) VALUES ('px-1', ?, 'CHO_XU_LY', ?, ?, ?, ?)").run(`pty-${A}`, AT, A, AT, A);
+  await kiem(w, "tk", A, [], "phiếu xoá đang chờ");
+  await kiem(w, "hs", `pty-${A}`, [], "phiếu xoá đang chờ (theo hồ sơ)");
+});
+
+test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, CHƯA kích hoạt — điều kiện Xoá không chặn nhầm (phiếu đã duyệt là phiếu kết thúc); xoá rồi đặt PIN kích hoạt ⇒ bị từ chối, không bật lại", async () => {
+  const w = setup();
+  const { seedStaff, SECRET } = await import("../tests/audit/harness.mjs");
+  const { DK_COOKIE, khoaBam, taoPhienDangKy } = await import("./modules/dang-ky/phien.ts");
+  const XM = "0e238222-0000-4000-8000-0000000000b1";
+  const HR = "0e238222-0000-4000-8000-0000000000b2";
+  seedStaff(w.sqlite, { id: XM, phone: "0900000081", name: "Quản Lý Bán Hàng", perms: ["SALES_MANAGER", "SALES"] });
+  seedStaff(w.sqlite, { id: HR, phone: "0900000082", name: "Nhân Sự", perms: ["HR"] });
+  w.sqlite.exec(`INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('pol', 1, 'thử', 'thử', '${AT}', '${AT}', 'x', '${AT}', 'x')`);
+  // Phiếu đi xác minh + duyệt bằng ROUTE thật (khuôn src/modules/dang-ky/kich-hoat-route.test.ts) ⇒ tài khoản TẮT, phiếu ĐÃ DUYỆT, chưa kích hoạt.
+  const id = "DK_XOATKCHO";
+  const ident = `ident-${id}`;
+  const email = "khach-xoa-tk@example.com";
+  const sdt = "0912 777 001";
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', ?, ?)").run(id, AT, AT);
+  w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)").run(ident, id, email, "lien-he-xoa@example.com", AT, AT);
+  w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+      expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Chờ Kích Hoạt', '1990-05-06', '12 Đường Thử, Nha Trang', ?, ?, 'CCCD', '079 000 777 001', '079000777001', '2021-01-02', 'Cục thử', '2040-01-02', 'pol', ?, ?, ?)`)
+    .run(`sub-${id}`, id, sdt, sdt.replace(/ /g, ""), AT, AT, AT);
+  w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ? WHERE id = ?").run(AT, id);
+  w.sqlite.prepare("UPDATE dk_registration SET status = 'CHO_XAC_MINH' WHERE id = ?").run(id);
+  for (const m of ["ROLE", "CALLED", "HO_TEN", "NGAY_SINH", "CCCD"]) assert.equal((await w.call("POST", `/api/dang-ky/phieu/${id}/ket-luan`, { as: XM, body: { phienBan: 1, muc: m, dat: true } })).status, 200, m);
+  assert.equal((await w.call("POST", `/api/dang-ky/phieu/${id}/dat`, { as: XM, body: { phienBan: 1, hoSo: { kieu: "MOI" } } })).status, 200);
+  const duyet = await w.call("POST", `/api/dang-ky/phieu/${id}/duyet`, { as: HR, body: { roleCode: "GUIDE_FREELANCE", phienBan: 1 } });
+  assert.equal(duyet.status, 200, duyet.text);
+  const tk = w.q("SELECT id, party_id, active FROM staff WHERE phone = ?", sdt.replace(/ /g, ""))[0] as { id: string; party_id: string; active: number };
+  assert.equal(tk.active, 0, "chưa kích hoạt");
+  await kiem(w, "tk", tk.id, [], "tài khoản chờ kích hoạt: không vướng");
+  // Xoá như lô Xoá (Task 3): hai dòng Thùng rác; tài khoản vốn đã tắt.
+  w.sqlite.prepare("INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), tk.id, AT, ADM, AT, ADM, AT, ADM);
+  vaoThungRac(w, tk.party_id, "TAI_KHOAN");
+  // Đặt PIN bằng route thật (cookie đăng ký + mã email mới, băm đúng như route xin mã).
+  const maId = crypto.randomUUID();
+  const emailKey = await khoaBam(SECRET, "email", email);
+  w.sqlite.prepare("INSERT INTO dk_email_code (id, email_key, code_hash, expires_at, attempts, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)")
+    .run(maId, emailKey, await khoaBam(SECRET, "ma", `${maId}:${emailKey}:482915`), new Date(Date.now() + 600_000).toISOString(), new Date().toISOString(), new Date().toISOString());
+  const ck = `${DK_COOKIE}=${await taoPhienDangKy(SECRET, id, ident, Date.now())}`;
+  const r = await w.call("POST", "/api/dang-ky/phieu/dat-pin", { body: { ma: "482915", pin: "246813" }, headers: { cookie: ck } });
+  assert.notEqual(r.status, 200, r.text);
+  assert.equal((w.q("SELECT active FROM staff WHERE id = ?", tk.id)[0] as { active: number }).active, 0, "không bật lại (trigger xoa_tk_khong_mo_lai, 0198)");
+  // Câu trả lời đúng theo kế hoạch «Quyết định» là câu chung KHONG_CHO_KICH_HOAT (409 activation_not_pending, không 410) — loiLoKichHoat CHƯA dịch «da_xoa:», hôm nay route trả 410.
+  // Việc đó thuộc Task 5 Bước 4 («đường kích hoạt theo mục Quyết định»); bài này chỉ ghim phần của Task 2 (không chặn nhầm, không bật lại).
+});

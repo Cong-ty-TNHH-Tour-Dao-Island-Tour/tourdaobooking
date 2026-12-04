@@ -8,7 +8,10 @@ import { DAU_VUONG_XOA, cauDemVuongMau, cauGacVuongMau, gacTuDem, type MaVuongXo
 import { DEM_DON_DANG_LAM, DEM_DON_GAN_HO_SO } from "./modules/orders/thung-rac-repo.ts";
 import { DEM_BAN_HANG_PHU_TRACH_CUA_TAP, DEM_DON_DANG_PHU_TRACH_CUA_TAP } from "./modules/dispatch/repository.ts";
 import { DEM_CHUYEN_CHUA_XONG_CUA_TAP, DEM_XE_DANG_DUNG_CUA_TAP } from "./modules/van-chuyen/chuyen-repo.ts";
-import { DK_TAP_HO_SO_DOI } from "./modules/parties/repository.ts";
+import { DEM_QUAN_HE_MO_CUA_TAP, DEM_QUAN_LY_TO_CHUC_CUA_TAP, DK_TAP_HO_SO_DOI } from "./modules/parties/repository.ts";
+import { DEM_PHIEU_DANG_KY_CUA_TAP } from "./modules/dang-ky/repository.ts";
+import { DEM_PHIEU_HO_TRO_DANG_GIU } from "./modules/feedback/repository.ts";
+import { DEM_QUAN_TRI_CUOI, DEM_TOAN_QUYEN_CON_LAI, DEM_TOAN_QUYEN_CUOI, DK_HO_SO_TAI_KHOAN_DOI } from "./modules/staff/repository.ts";
 import { DEM_HAN_MUC_MO_CUA_TAP, DEM_SO_DU_CUA_TAP } from "./modules/billing/repository.ts";
 import { DK_TRA_SAU_DOI } from "./modules/billing/tra-sau-repo.ts";
 import { DEM_CAP_RIENG_CUA_TAP, DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP } from "./modules/pricing/repository.ts";
@@ -39,6 +42,16 @@ const CAP: readonly Cap[] = [
       ["cap_rieng", DEM_CAP_RIENG_CUA_TAP, "pricing.xoa_ho_so_gac_cap_rieng"],
     ],
   },
+  {
+    doc: "parties.xoa_ho_so_vuong_quan_he",
+    cot: [["quan_ly_to_chuc", DEM_QUAN_LY_TO_CHUC_CUA_TAP, "parties.xoa_ho_so_gac_quan_ly_to_chuc"], ["quan_he_mo", DEM_QUAN_HE_MO_CUA_TAP, "parties.xoa_ho_so_gac_quan_he_mo"]],
+  },
+  { doc: "dang-ky.xoa_ho_so_vuong", cot: [["phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP, "dang-ky.xoa_ho_so_gac_phieu"]] },
+  { doc: "feedback.xoa_tai_khoan_vuong", cot: [["phieu_ho_tro", DEM_PHIEU_HO_TRO_DANG_GIU, "feedback.xoa_tai_khoan_gac_phieu"]] },
+  {
+    doc: "staff.xoa_tai_khoan_vuong",
+    cot: [["toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI, "staff.xoa_tai_khoan_gac_toan_quyen"], ["quan_tri_cuoi", DEM_QUAN_TRI_CUOI, "staff.xoa_tai_khoan_gac_quan_tri"]],
+  },
 ];
 
 test("câu đọc = cauDemVuongMau(đúng các hằng); câu gác = gacTuDem(mã, đúng hằng) — từng chữ", () => {
@@ -58,4 +71,13 @@ test("mỗi mã điều kiện đếm có đúng một cặp đọc / gác; câu
 test("nợ Trả sau (đếm bằng hàm TypeScript, không có biểu thức SQL): câu gác số đơn = khuôn với tham số; câu gác phiên bản = khuôn + DK_TRA_SAU_DOI", () => {
   assert.equal(sqlCua("billing.xoa_ho_so_gac_tra_sau_con_no"), cauGacVuongMau("tra_sau_con_no", "?1 > 0"));
   assert.equal(sqlCua("billing.xoa_ho_so_gac_tra_sau_doi"), cauGacVuongMau("tra_sau_doi", DK_TRA_SAU_DOI));
+});
+
+test("staff: «Toàn quyền cuối» dùng ĐÚNG biểu thức của demToanQuyenConLai; «quản trị viên cuối» dùng câu bảo vệ OTHER_ADMIN có sẵn (cùng chữ với câu UPDATE_STAFF); câu gác hồ sơ gắn kèm theo khuôn", () => {
+  assert.equal(sqlCua("staff.xoa_dem_toan_quyen_con_lai"), `SELECT ${DEM_TOAN_QUYEN_CON_LAI} AS n`);
+  assert.ok(DEM_TOAN_QUYEN_CUOI.includes(`${DEM_TOAN_QUYEN_CON_LAI} = 0`));
+  const otherAdmin = /AND \(\?4 = 0 OR (.*)\)$/s.exec(sqlCua("staff.update"))?.[1];
+  assert.ok(otherAdmin, "câu UPDATE_STAFF còn vế OTHER_ADMIN");
+  assert.ok(DEM_QUAN_TRI_CUOI.includes(`NOT ${otherAdmin}`), "cùng câu OTHER_ADMIN với lô ngưng tài khoản");
+  assert.equal(sqlCua("staff.xoa_tai_khoan_gac_ho_so"), cauGacVuongMau("ho_so_tai_khoan_doi", DK_HO_SO_TAI_KHOAN_DOI));
 });
