@@ -16,6 +16,8 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 
 5. **Quét ghi của Task 4 (Bước 2) chờ cổng.** Bộ gom route và bộ bắt «kết quả cổng phải được dùng» của Phần 1 nằm trong `src/route-write-guard.test.ts`, một tệp của vùng mã chung với ADR-0240. Nạp thẳng một tệp bài từ tệp bài khác làm chạy lại cả bài đó (tốn giờ lượt kiểm); chép tay thì trái kế hoạch. Sau cổng: tách hai bộ đó ra một tệp dùng chung rồi viết quét ghi. Trước cổng, Task 4 chỉ làm quét đọc và đo giờ của nó. Sai thì quét ghi trễ một bước; trong lúc đó bài `CONG_DON_DA_XOA` vẫn canh route ghi chạm đơn.
 
+6. **Quan hệ mở với hồ sơ còn sống chặn việc xoá** (phát hiện quan trọng của người soát Task 1, do kế hoạch buộc). Trigger 0198 khoá mọi câu sửa quan hệ khi một đầu ở Thùng rác; cộng với trigger có sẵn «không đóng người quản lý khi tổ chức còn thành viên» (0175), một tổ chức còn sống sẽ không gỡ được người quản lý và không đóng được thành viên đã xoá, cho tới khi khôi phục người đó. Chọn: thêm vào danh sách «việc dở» chặn xoá (cả hồ sơ lẫn tài khoản, xét cả tập hồ sơ): **còn quan hệ mở (`pty_party_relationship` chưa có ngày kết thúc, mọi loại: thành viên, quản lý, tài xế của…) với một hồ sơ không ở Thùng rác** ⇒ 409 nêu màn để đóng. Không nới trigger. Căn cứ: lời chủ P2-2 (thoả thuận còn hiệu lực với bên khác thì phải đóng trước rồi mới xoá) và ADR-0164 Đ4 «không dòng còn hiệu lực trỏ tới bản ghi đã xoá»; đây là siết thêm, đảo ngược được bằng sửa mã, không chạm dữ liệu. Bỏ phương án «cho câu đóng quan hệ đi qua khi đầu kia còn sống» vì mất «khôi phục y nguyên» và mở lỗ ở lớp cơ sở dữ liệu. Sai thì: văn phòng phải đóng tư cách thành viên trước khi xoá một nhân viên đại lý (thêm một bước), khôi phục xong quan hệ đó vẫn đóng. Làm ở Task 2 (sau cổng), có bài canh hai chiều.
+
 ## Việc hoãn — task nhận
 
 | Việc | Task nhận | Đóng ở lần lưu |
@@ -32,6 +34,13 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Ghi lần thu có người thu là hồ sơ đã xoá: xem câu chữ từ chối của billing (Task 1, việc c) | Task 6 Bước 1 | |
 | Lý do `LY_DO_ANH` của bài Phần 1 thêm ý «ẩn ảnh đã chặn ở trigger N5» (Task 1, việc d) | Task 7 Bước 3 | |
 | Quét ghi Task 4 Bước 2 (chờ cổng; ruling 5) | sau cổng, trước Task 5 | |
+| Điều kiện chặn xoá «còn quan hệ mở với hồ sơ còn sống» + bài canh: chặn khi còn quan hệ; đóng quan hệ rồi xoá thì tổ chức còn sống gỡ người quản lý, đóng thành viên khác bình thường (ruling 6) | Task 2 Bước 2 (sau cổng) | |
+| Không dùng lối thoát «không có đường đóng thì để nguyên» cho loại thoả thuận nào mà `DK_NGAY` không lọc hồ sơ đã xoá (xác nhận đơn của người khác sẽ đổ) — soát Task 1, nhỏ 6 | Task 2 Bước 2 (sau cổng) | |
+| Route quyết xoá tệp của hồ sơ đi qua `chanGhiHoSoDaXoa` (CSDL cho qua theo hình cột của miễn c) — soát Task 1, nhỏ 4 | Task 5 Bước 4 | |
+| Đóng yêu cầu đổi người quản lý (`pty_org_transfer_request`) của tổ chức đã xoá: cổng máy chủ — soát Task 1, nhỏ 5 | Task 5 Bước 4 | |
+| Câu từ chối «ngoài phạm vi» của hồ sơ / tài khoản lấy qua `cauTuChoiXoa(ma, loai)` + bài riêng cho hàm đó — soát Task 2, nhỏ 1 | Task 3 Bước 1 | |
+| Câu từ chối mới (chữ «chờ chọn») khai bảng tham chiếu — soát Task 2, nhỏ 5 | Task 7 Bước 3 | |
+| Các điểm nhỏ của soát Task 1 (ghi sổ Bước 5 kèm điều kiện «mọi dòng mở thì quét bảng nhỏ»; `LIKE '%cf_%'` thiếu ESCAPE; chú thích điểm yếu cột chỉ đặt bằng câu sửa và hàm `xet`; ca 8 thử lại «đơn mới đặt tên hồ sơ» sau khôi phục) | Task 7 Bước 5 (đợt sửa cuối) | |
 
 ## Task
 
