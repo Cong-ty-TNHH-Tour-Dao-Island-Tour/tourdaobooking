@@ -98,6 +98,8 @@ export const TC = {
   id: "0d238507-0000-4000-8000-000000000001", ten: "Đại Lý Tcvqk", dau: "Tcvqk", sdt: "0468352719", email: "tc.vqkzm@example.invalid", giayTo: "4206385927",
 };
 const LM_TC_MO = "0d238507-0000-4000-8000-000000000002";
+/** Task 6 phần 2: xe đã ngừng đứng tên nhà xe TC. */
+const XE_TC = "0d238508-0000-4000-8000-000000000001";
 const LM_TC_HUY = "0d238507-0000-4000-8000-000000000003";
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
@@ -209,7 +211,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 38; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 35; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -237,6 +239,8 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/van-chuyen/nha-xe", "GET /api/van-chuyen/bang-gia", "GET /api/van-chuyen/sap-het-han",
   // Task 6 phần 2 (ruling 28): TK đã hỏi trợ lý, đã sửa bộ não và lời dặn — ba màn lịch sử của Toàn quyền.
   "GET /api/tro-ly/lich-su", "GET /api/tro-ly/bo-nao/lich-su", "GET /api/tro-ly/loi-dan",
+  // Task 6 phần 2: xe đã ngừng đứng tên nhà xe TC — danh sách xe, chi tiết xe (mở thẳng).
+  "GET /api/van-chuyen/xe", "GET /api/van-chuyen/xe/:id",
 ];
 
 /**
@@ -276,10 +280,7 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/van-chuyen/chuyen/:id/chi-phi": "chi phí của chuyến TK lái — cần gieo dòng chi phí (người ghi / người nhận là TK)",
   "GET /api/van-chuyen/chuyen/:id/cuu-ho": "cứu hộ chuyến gián đoạn TK lái — thân không mang dấu: cần đọc mã (tài xế thay, xe nhận), gieo theo đó",
   "GET /api/van-chuyen/cuoc-cua-toi": "chuyến của tài xế đang gọi — cần gieo TK là người đi kèm trên chuyến đã kết thúc của ghế Tài xế",
-  "GET /api/van-chuyen/xe": "danh sách xe (chủ xe) — cần gieo xe ĐÃ NGỪNG đứng tên HS (xe đang dùng chặn xoá)",
   "GET /api/van-chuyen/xe-cua-don/:orderId": "xe của đơn — đơn cũ không có chặng đón; cần gieo đơn cũ có chặng lên chuyến TK lái",
-  "GET /api/van-chuyen/xe/:id": "chi tiết xe (tham số = xe công ty của Phần 1) — cần gieo xe đã ngừng của HS",
-  "GET /api/van-chuyen/xe/:id/ban": "lịch bận của xe — như GET /api/van-chuyen/xe/:id",
   "GET /api/ve/lo/:id/ve-trong-lo": "vé trong lô (mã lô giả ⇒ 404) — cần gieo lô vé có vé do TK giao",
   "GET /api/ve/tim": "tìm vé theo số sê-ri (số sê-ri của Phần 1 không có ⇒ 404) — cần gieo vé do TK giao, xem thân có tên người giao",
 };
@@ -319,6 +320,7 @@ export const KHONG_DOC_HO_SO = {
   "GET /api/ve/don/:orderId": "khối vé của đơn: dịch vụ, số vé cần / giữ / đã dùng (chỉ con số — ADR-0175 §2.7), đường dẫn khách (mã, hạn, lượt mở — không token), mã phân bổ, cờ — không tên người giao / quét",
   "GET /ve/:token": "trang vé CÔNG KHAI của khách (token giả ⇒ 404): chỉ ô ảnh vé theo thứ tự, nhóm khách, ngày hiệu lực — không tên, liên hệ người nào (kể cả người liên hệ của đơn)",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ (mã, tên, mô tả nhóm) + tư cách nhóm của CHÍNH người gọi (mã nhóm, vai) — không tên thành viên",
+  "GET /api/van-chuyen/xe/:id/ban": "khung bận của MỘT xe (giờ, lý do, cờ đã rút / đã qua, phiên bản — khungBanXeDto) — không tên chủ xe / người ghi; findVehicle chỉ để biết xe có thật",
   "GET /api/catalog/for-order": "danh mục dịch vụ cho form lập đơn (mã, tên, giá, nhóm, giá mùa vụ) — câu đọc hồ sơ chỉ tìm bên đặt đang thay mặt của người gọi để áp luật bán (ADR-0146 Đ4); không tên, liên hệ người nào",
 };
 
@@ -421,6 +423,8 @@ export const THAM_SO_HO_SO = {
   "GET /api/dang-ky/phieu/:id/xem-duyet": (f) => (f.tk ? [{ bien: "loiMoiTc", duong: `/api/dang-ky/phieu/${f.phieuDuyet}/xem-duyet` }] : []),
   // Vòng 4 (ruling 20 sửa): tải tệp ảnh CCCD của HS — mở thẳng bản ghi đã xoá; Toàn quyền tải được ở S1 ⇒ 410 ở S2 (không ở CHI_TIET_MO_THANG_HO_SO).
   "GET /api/parties/:id/documents/:did/tep/:tid": (f) => (f.tk ? [{ bien: "hs", duong: `/api/parties/${HS.id}/documents/${f.giayToHs}/tep/${TEP_HS}`, ganHoSo: true }] : []),
+  // Task 6 phần 2: chi tiết xe đã ngừng của nhà xe TC — mở thẳng bản ghi gắn hồ sơ đã xoá (chủ xe): ghế thấy ở S1 (Quản trị) ⇒ 410; Toàn quyền mở thẳng (8a).
+  "GET /api/van-chuyen/xe/:id": (f) => (f.tk ? [{ bien: "tc", duong: `/api/van-chuyen/xe/${XE_TC}`, ganHoSo: true }] : []),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
@@ -719,6 +723,9 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'CARRIER', '2026-01-01', ?, ?)").run(crypto.randomUUID(), TC.id, at, at);
   w.sqlite.prepare(`INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_place, license_class_code, issued_date, expiry_date, created_at, updated_at)
      VALUES (?, ?, 'GPLX', '640000005551', '640000005551', 'Nơi cấp thử', 'D', '2021-05-01', ?, ?, ?)`).run(crypto.randomUUID(), TK.party, ngayVn(5), at, at);
+  // (l) Task 6 phần 2: một xe ĐÃ NGỪNG đứng tên nhà xe TC (xe đã ngừng không chặn lệnh Xoá) — danh sách xe và chi tiết xe nêu tên TC ở S1; S2 bỏ xe khỏi danh sách, chi tiết 410.
+  w.sqlite.prepare(`INSERT INTO vc_vehicle (id, plate_number, plate_key, chassis_number, chassis_key, name, model_year, passenger_capacity, owner_party_id, status, valid_from_date, valid_to_date,
+     created_at, updated_at) VALUES (?, '79D23861', '79D23861', 'KHUNGTC2386', 'KHUNGTC2386', 'Xe đã ngừng của nhà xe', 2018, 16, ?, 'retired', '2026-01-01', '2026-06-30', ?, ?)`).run(XE_TC, TC.id, at, at);
   // (k) Task 6 phần 2 (ruling 28): TK đã hỏi trợ lý một câu (lượt + dòng hỏi đáp), đã sửa bộ não và lời dặn một lần (bản CŨ — mốc hiệu lực 2026-01-01, không thành bản đang dùng
   // khi còn bản mới hơn). Không cái nào chặn lệnh Xoá. Ba màn lịch sử của Toàn quyền nêu tên TK ở S1; S2 giữ tên (như nhật ký), không số.
   const luotTl = crypto.randomUUID();

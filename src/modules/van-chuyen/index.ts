@@ -553,7 +553,11 @@ export const vanChuyenModule: AppModule = {
     route("GET", "/api/van-chuyen/xe/:id", "office", async ({ env, params, staff }) => {
       if (!can(staff, "vehicle.manage")) return FORBIDDEN();
       const id = params.id ?? "";
-      return UUID_RE.test(id) ? respondVehicle(env.DB, id) : NOT_FOUND();
+      if (!UUID_RE.test(id)) return NOT_FOUND();
+      // ADR-0238 Phần 2 (Task 6 phần 2): xe đứng tên hồ sơ ở Thùng rác ⇒ 410 «Dữ liệu này đã bị xoá» sau ô xem (danh sách xe đã bỏ xe đó); Toàn quyền (data.restore) mở thẳng (8a).
+      const xe = await findVehicle(env.DB, id);
+      if (xe && !can(staff, "data.restore") && (await hoSoTrongThungRac(env.DB, xe.owner_party_id))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+      return respondVehicle(env.DB, id);
     }),
 
     route("PUT", "/api/van-chuyen/xe/:id", "office", async ({ request, env, params, staff, chanGhiHoSoDaXoa }) => {

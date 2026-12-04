@@ -26,13 +26,16 @@ const COT_XE = `v.id, v.plate_number, v.chassis_number, v.name, v.model_year, v.
   v.owner_party_id, COALESCE(l.display_name, '') AS owner_name, (oc.party_id IS NOT NULL) AS owner_is_company`;
 const TU_XE = "vc_vehicle v LEFT JOIN v_pty_party_label l ON l.id = v.owner_party_id LEFT JOIN v_pty_owner_company oc ON oc.party_id = v.owner_party_id";
 // Xe đang dùng / bảo dưỡng trước, xe đã ngừng sau; trong nhóm theo biển số.
-const LIST_VEHICLES = defineSql("van-chuyen", "list_vehicles", `SELECT ${COT_XE} FROM ${TU_XE} ORDER BY v.status = 'retired', v.plate_key, v.id`);
+// ADR-0238 Phần 2 (Task 6 phần 2): danh sách BỎ xe đứng tên hồ sơ ở Thùng rác (view công bố v_pty_party_trash — cạnh van-chuyen → parties) — xe đó luôn đã ngừng (xe chưa ngừng
+// chặn lệnh Xoá chủ xe), để nguyên tới khi khôi phục (cổng ghi Task 6 chặn sửa) và rời màn hình nhờ lọc đọc (khuôn P2-2 «vai, liên hệ, giấy tờ để nguyên»).
+const CHU_XE_CON_SONG = "v.owner_party_id NOT IN (SELECT party_id FROM v_pty_party_trash)";
+const LIST_VEHICLES = defineSql("van-chuyen", "list_vehicles", `SELECT ${COT_XE} FROM ${TU_XE} WHERE ${CHU_XE_CON_SONG} ORDER BY v.status = 'retired', v.plate_key, v.id`);
 const FIND_VEHICLE = defineSql("van-chuyen", "find_vehicle", `SELECT ${COT_XE} FROM ${TU_XE} WHERE v.id = ?1`);
 // ADR-0048 D1: danh sách xe lọc theo chủ ?1 (câu riêng — không ghép điều kiện động).
 const LIST_VEHICLES_OF_OWNER = defineSql(
   "van-chuyen",
   "list_vehicles_of_owner",
-  `SELECT ${COT_XE} FROM ${TU_XE} WHERE v.owner_party_id = ?1 ORDER BY v.status = 'retired', v.plate_key, v.id`,
+  `SELECT ${COT_XE} FROM ${TU_XE} WHERE v.owner_party_id = ?1 AND ${CHU_XE_CON_SONG} ORDER BY v.status = 'retired', v.plate_key, v.id`,
 );
 // ADR-0048 D1 (giả định G5): số xe CHƯA NGỪNG theo chủ — cột "số xe" của danh sách nhà xe.
 const VEHICLE_COUNT_BY_OWNER = defineSql(
