@@ -266,7 +266,7 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
   }),
   KN({
     ten: "Chữ của trang Dữ liệu đã xoá và dải trên đơn đã xoá",
-    giaiNghia: "Đoạn dẫn «Đơn đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn để xem đủ nội dung, bấm «Khôi phục» để đưa đơn trở lại y nguyên.»; nút lối sang Quản lý tài khoản «Quản lý tài khoản: Quyền xoá theo vai trò»; khối «Đơn hàng» (dòng «Xoá lúc … bởi …», «Lý do: …»; rỗng: «Chưa có đơn nào đã xoá.»); người không phải Toàn quyền: «Chỉ Toàn quyền xem được dữ liệu đã xoá.»; báo sau khi khôi phục: «Đã khôi phục đơn <mã>.» / «Đã khôi phục đơn.»; dải trên trang đơn: «Đơn này đã bị xoá.»; Toàn quyền mở biểu mẫu sửa của đơn đã xoá: «Đơn này đã bị xoá nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước.»",
+    giaiNghia: "Đoạn dẫn «Đơn đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn để xem đủ nội dung, bấm «Khôi phục» để đưa đơn trở lại y nguyên.»; nút lối sang khối cùng tên ở Quản lý tài khoản «Quyền xoá theo vai trò»; khối «Đơn hàng» (dòng «Xoá lúc … bởi …», «Lý do: …»; rỗng: «Chưa có đơn nào đã xoá.»); người không phải Toàn quyền: «Chỉ Toàn quyền xem được dữ liệu đã xoá.»; báo sau khi khôi phục: «Đã khôi phục đơn <mã>.» / «Đã khôi phục đơn.»; dải trên trang đơn: «Đơn này đã bị xoá.»; Toàn quyền mở biểu mẫu sửa của đơn đã xoá: «Đơn này đã bị xoá nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước.»",
     khacVoi: "",
     chuDaLoai: [],
     maNoiBo: ["web/thung-rac.ts", "public/thung-rac.html", "daiThungRac", "CAU_SUA_DON_THUNG_RAC"],
