@@ -283,6 +283,8 @@ export const KHONG_DOC_HO_SO = {
   "GET /api/pricing/phi-don/thu-tra": "thử tra mức phí đưa đón theo vùng — tính trên bảng phí, không đọc hồ sơ",
   "GET /api/pricing/thu-tra": "thử tra mức hoa hồng / giá — tính trên bảng mức, không đọc hồ sơ",
   "GET /api/sessions/policy/preview": "xem trước chính sách phiên đăng nhập (thiếu tham số ⇒ 400) — không đọc hồ sơ",
+  "GET /api/staff/quyen-xoa-theo-vai/xem-truoc":
+    "xem trước công tắc «Quyền xoá» theo vai (ADR-0240 L3, chỉ Toàn quyền; thiếu tham số ⇒ 400) — chỉ trả số đếm, không tên / số liên lạc. Đếm bỏ tài khoản đã xoá: câu chọn chung ở Task 3 Bước 0, số «kiểu cũ» ở Task 6 Bước 2",
   "GET /api/ve-khach/:token/anh/:slot": "byte ảnh vé trên trang khách (token giả ⇒ 404)",
   "GET /api/ve/anh/:allocationId": "byte ảnh vé của một phân bổ (mã giả ⇒ 404)",
   "GET /api/ve/lo-da-huy/:veId/anh": "byte ảnh một vé thuộc lô đã huỷ (mã giả ⇒ 404)",

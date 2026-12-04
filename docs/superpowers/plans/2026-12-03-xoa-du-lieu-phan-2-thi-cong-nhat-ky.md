@@ -52,6 +52,10 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | `CHUA_NHAY_HO_SO` (72 route chưa gieo tới sau vòng sửa 1) về rỗng: đọc mã, gieo thêm hoặc xếp «không đọc hồ sơ» | Task 5 Bước 5 (route của parties, staff, accounts, dang-ky, auth), Task 6 Bước 3 (còn lại) | |
 | Dấu số điện thoại của bài quét đọc chưa bắt dạng có số 0 đứng trước dấu ngăn («0 648…», «+84 (0) 648…») — soát lại Task 4, nhỏ B | Task 7 Bước 5 (đợt sửa cuối) | |
 | Các điểm nhỏ của soát Task 1 (ghi sổ Bước 5 kèm điều kiện «mọi dòng mở thì quét bảng nhỏ»; `LIKE '%cf_%'` thiếu ESCAPE; chú thích điểm yếu cột chỉ đặt bằng câu sửa và hàm `xet`; ca 8 thử lại «đơn mới đặt tên hồ sơ» sau khôi phục) | Task 7 Bước 5 (đợt sửa cuối) | |
+| Số «tài khoản kiểu cũ» ở xem trước công tắc (`DEM_KIEU_CU`, không đi qua câu chọn chung) không tính tài khoản đã xoá (ruling 9) | Task 6 Bước 2 | |
+| Danh sách «cấp riêng» Quyền xoá (`NGUOI_CAP_RIENG`) và khối «Người giữ Quyền xoá» ở Quản lý tài khoản bỏ tài khoản đã xoá (ruling 9) | Task 5 Bước 2 | |
+| Lô «Khôi phục» tài khoản: đóng dòng Thùng rác TRƯỚC mọi câu chèn quyền của L1, có ca công tắc đang bật lúc khôi phục (ruling 9) | Task 3 Bước 1 | |
+| Trước Task 7 và trước khi đưa lệnh nhập: `git merge-base --is-ancestor 8788f7451 origin/main` phải đúng; sai thì dừng, dựng lại (ruling 9) | Task 7 (đầu) | |
 
 ## Task
 
@@ -102,3 +106,10 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 ## Dừng ở cổng ADR-0240 (2026-12-04)
 
 `git grep -l stf_role_grant_policy main -- migrations/` vẫn không trả tệp nào (`main` = `e6b4bfd7e`). Đã xong mọi phần được làm trước cổng: Task 1; Task 2 phần hàm thuần; Task 4 phần quét đọc. Mỗi phần đã qua người soát từng phần (chưa phải người kiểm độc lập của `CLAUDE.md` §3 — việc đó ở Task 7). Chưa chạy `npm test` đủ bộ, e2e (để Task 7). Bước tiếp khi ADR-0240 vào `main`: `git merge main`, chạy lại bài của Task 1, 2, 4, rồi Task 3 Bước 0 trước mọi việc khác.
+
+## Qua cổng ADR-0240 (2026-12-04 chiều)
+
+- 14:24 chủ chạy lệnh nhập ADR-0240: `main` trên máy tiến thẳng tới `8788f7451` (có `migrations/0197_quyen_xoa_theo_vai.sql`). Lượt kiểm GitHub của lần nhập đó **đỏ** ở «Đo khung gốc mảnh 4»: trang «Dữ liệu đã xoá» (`/thung-rac`) tràn ngang ở bề rộng 360 — lỗi giao diện của ADR-0240, không phải của Phần 2. Lệnh nhập không đẩy; GitHub vẫn ở `e6b4bfd7e`.
+- Gộp `main` trên máy vào nhánh Phần 2: `fdc6190fb`, không xung đột (từ điển dữ liệu tự gộp, `npm run dict` không đổi gì). Chạy lại bài Task 1, 2, 4 cùng bài của ADR-0240: 490/491; bài đỏ duy nhất là bài quét đọc chưa xếp route mới `GET /api/staff/quyen-xoa-theo-vai/xem-truoc` ⇒ xếp «không đọc hồ sơ» (chỉ trả số đếm), hai tệp quét đọc 18/18.
+
+9. **Gộp `main` trên máy dù lượt kiểm GitHub đỏ.** Cổng máy kiểm của kế hoạch là `main` (trên máy) có bảng `stf_role_grant_policy` — đúng. Chỗ đỏ là một phép đo giao diện ở trang «Dữ liệu đã xoá»; mọi phần `npm test` của lượt đó xanh. Task 3 Bước 0, quét ghi, phần còn lại của Task 2, Task 3, 5, 6 không phụ thuộc trang đó. **Giữ lại tới khi GitHub có ADR-0240 cùng bản sửa:** mọi sửa `web/thung-rac.ts` và phần giao diện của Task 7, đo lại nền lượt kiểm 30 giây, đọc trần gói trang Đơn hàng. Khi bản sửa vào, gộp `main` lần nữa. Không sửa lỗi tràn trong nhánh Phần 2 (lẫn phạm vi, và ADR-0240 kẹt sau Phần 2). Sai thì: nếu phiên ADR-0240 sửa bằng cách viết lại lịch sử thay vì thêm lần lưu, Phần 2 mang lần lưu cũ và phải dựng lại — điểm chặn ở bảng việc hoãn (Task 7 đầu). Cùng lúc ghi hai chỗ Bước 0 không phủ (hai câu đọc không đi qua câu chọn chung) và thứ tự bắt buộc của lô Khôi phục: trigger `xoa_tk_stf_permission` đọc Thùng rác lúc chèn, nên lô phải đóng dòng Thùng rác trước câu chèn quyền của L1.
