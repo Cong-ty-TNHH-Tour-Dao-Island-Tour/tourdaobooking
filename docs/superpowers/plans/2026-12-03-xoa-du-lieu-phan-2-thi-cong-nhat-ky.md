@@ -27,7 +27,7 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Việc | Task nhận | Đóng ở lần lưu |
 |---|---|---|
 | Lưu đơn với hồ sơ người đặt vừa bị xoá báo lỗi (`BOOKER_VALUE` ra NULL), có bài | Task 6 Bước 1 | |
-| Tạo `ctx.chanGhiHoSoDaXoa`, `ctx.chanGhiTaiKhoanDaXoa` | Task 5 Bước 4 | |
+| Tạo `ctx.chanGhiHoSoDaXoa`, `ctx.chanGhiTaiKhoanDaXoa` | Task 5 Bước 4 | `b3a85b4da` (chờ soát Task 5) |
 | Nhóm tạm `CHUA_GAN_CONG_HO_SO` rỗng | Task 6 Bước 3 | |
 | Cổng máy chủ cho bảng `vc_*` không đặt được trigger | Task 6 Bước 1 | |
 | Dòng bổ sung ADR-0238 cho P2-1, P2-2 | Task 7 Bước 3 | |
@@ -53,23 +53,27 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Dấu số điện thoại của bài quét đọc chưa bắt dạng có số 0 đứng trước dấu ngăn («0 648…», «+84 (0) 648…») — soát lại Task 4, nhỏ B | Task 7 Bước 5 (đợt sửa cuối) | |
 | Các điểm nhỏ của soát Task 1 (ghi sổ Bước 5 kèm điều kiện «mọi dòng mở thì quét bảng nhỏ»; `LIKE '%cf_%'` thiếu ESCAPE; chú thích điểm yếu cột chỉ đặt bằng câu sửa và hàm `xet`; ca 8 thử lại «đơn mới đặt tên hồ sơ» sau khôi phục) | Task 7 Bước 5 (đợt sửa cuối) | |
 | Số «tài khoản kiểu cũ» ở xem trước công tắc (`DEM_KIEU_CU`, không đi qua câu chọn chung) không tính tài khoản đã xoá (ruling 9) | Task 6 Bước 2 | |
-| Danh sách «cấp riêng» Quyền xoá (`NGUOI_CAP_RIENG`) và khối «Người giữ Quyền xoá» ở Quản lý tài khoản bỏ tài khoản đã xoá (ruling 9) | Task 5 Bước 2 | |
+| Danh sách «cấp riêng» Quyền xoá (`NGUOI_CAP_RIENG`) và khối «Người giữ Quyền xoá» ở Quản lý tài khoản bỏ tài khoản đã xoá (ruling 9) | Task 5 Bước 2 | `1cda19290` (chờ soát Task 5) |
 | Lô «Khôi phục» tài khoản: đóng dòng Thùng rác TRƯỚC mọi câu chèn quyền của L1, có ca công tắc đang bật lúc khôi phục (ruling 9) | Task 3 Bước 1 | `94f5a2a36` |
 | Bốn route Xoá / Khôi phục hồ sơ, tài khoản vào `MIEN_GHI_HO_SO` (lý do Xoá / Khôi phục), nâng `TRAN_MIEN_HO_SO` đúng bằng số route đó; khai `GUARDS`, `TEP_ROUTE_PHU` ở `tests/audit/gom-route.mjs` (ruling 10a) | Task 3 Bước 1 | `94f5a2a36` (39 → 43) |
 | Rà lại mục «không chạm» mang lý do `DONG_THOA_THUAN`, `CHUYEN`, `XE`, `TREN_DON` khi điều kiện chặn Xoá xong, và `PHIEN`, `THONG_BAO` khi lô Xoá xong (ruling 10b) | Task 2 Bước 2 (bốn lý do đầu), Task 3 Bước 1 (hai lý do sau) | bốn lý do đầu: rà ở Task 2, đúng (báo cáo Task 2); hai lý do sau: `501afb64f` |
 | `POST /api/orders/:id/khoi-phuc` từ chối khi hồ sơ nào của đơn (sáu cột của «đơn gắn với hồ sơ») đang ở Thùng rác, câu nói khôi phục hồ sơ trước; có bài đỏ (ruling 10c) | Task 6 Bước 1 | |
 | Chú thích còn trỏ `GUARDS` / `TEP_ROUTE_PHU` về `src/route-write-guard.test.ts` (bảy tệp mã, dòng hàng rào 2 ở `docs/SO-HANG-RAO.md`), cộng dòng sổ hàng rào cho bài quét ghi mới (ruling 10d) | Task 7 Bước 3 | |
-| `loiLoKichHoat` dịch `da_xoa:` sang câu chung `KHONG_CHO_KICH_HOAT` (hôm nay tài khoản đã xoá nhập đúng mã kích hoạt nhận 500 và mất mã), có bài đỏ; sửa lại lý do miễn `KICH_HOAT` cho khớp — soát Task 4 Bước 2, quan trọng 1 | Task 5 Bước 4 | |
-| Bảng sống «route → cổng bắt buộc» (hồ sơ / tài khoản / cả hai) để route rời nhóm «chưa gắn cổng» phải gắn đủ cổng — soát Task 4 Bước 2, nhỏ 6 | Task 5 Bước 4 | |
+| `loiLoKichHoat` dịch `da_xoa:` sang câu chung `KHONG_CHO_KICH_HOAT` (hôm nay tài khoản đã xoá nhập đúng mã kích hoạt nhận 500 và mất mã), có bài đỏ; sửa lại lý do miễn `KICH_HOAT` cho khớp — soát Task 4 Bước 2, quan trọng 1 | Task 5 Bước 4 | `79aaad519` (chờ soát Task 5) |
+| Bảng sống «route → cổng bắt buộc» (hồ sơ / tài khoản / cả hai) để route rời nhóm «chưa gắn cổng» phải gắn đủ cổng — soát Task 4 Bước 2, nhỏ 6 | Task 5 Bước 4 | `11ef80e60` (chờ soát Task 5) |
 | Điểm nhỏ của soát Task 4 Bước 2: lý do `TU_PHUC_VU` trích luật «hồ sơ gắn tài khoản chỉ xoá qua lệnh xoá tài khoản»; luật thứ tự cổng có hai bản (chuyển `loiThuTuCong` vào `tests/audit/gom-route.mjs`); `RouteInfo` khai ba lần; route không nhận mã hồ sơ nằm ở nhóm miễn (rút ra «không chạm», hạ trần); `MANG_MA_HO_SO` bỏ `:pid` | Task 7 Bước 5 (đợt sửa cuối) | |
 | Bỏ `orders.sales_invitee_party_id` khỏi «đơn gắn với hồ sơ», chỉ chặn qua «việc dở»; cùng bộ cột ở câu đếm, câu gác và `R-PTY-XOA-2`; bốn bài đỏ trước (ruling 12) | Task 2 vòng sửa 1 (câu đếm, câu gác), Task 7 Bước 2 (bất biến) | `83f86c596` (câu đếm, câu gác); bất biến chờ Task 7 |
 | Bài máy so tiêu chí chọn đơn của route chụp bù (`POST /api/orders/:id/chup-bu`, viết bằng mã) với hằng `DK_CHO_CHUP_BU` của điều kiện Xoá — soát lại Task 2, nhỏ | Task 7 Bước 5 | |
 | Bài còn thiếu của Task 2: hồ sơ phụ đã gộp với quan hệ, điều khoản, số dư; người đi kèm và chủ xe của chuyến — soát Task 2, nhỏ 5 | Task 7 Bước 5 | |
 | `src/modules/orders/khong-can-gio-don.test.ts` ca 6 đỏ lúc có lúc không, có từ trước Task 2 (đỏ cả trên `a23c81ad5`): chứng minh bằng `main` hoặc tìm nguyên nhân | Task 7 Bước 4 | |
-| Bài canh lô Xoá tài khoản gỡ mọi Face ID và thu hồi máy được tin (bỏ từng câu ⇒ đỏ); bài «tắt tin đẩy cùng lô» khẳng định người xoá; bài tài khoản không có hồ sơ — soát Task 3, nhỏ 1, 2, 4 | Task 5 Bước 4 | |
-| Trang «Dữ liệu đã xoá» phần hồ sơ: thiếu hàm nhãn nhân viên thì 503, không để cột «người xoá» rỗng — soát Task 3, nhỏ 5 | Task 5 Bước 3 | |
+| Bài canh lô Xoá tài khoản gỡ mọi Face ID và thu hồi máy được tin (bỏ từng câu ⇒ đỏ); bài «tắt tin đẩy cùng lô» khẳng định người xoá; bài tài khoản không có hồ sơ — soát Task 3, nhỏ 1, 2, 4 | Task 5 Bước 4 | `29762aac0` (chờ soát Task 5) |
+| Trang «Dữ liệu đã xoá» phần hồ sơ: thiếu hàm nhãn nhân viên thì 503, không để cột «người xoá» rỗng — soát Task 3, nhỏ 5 | Task 5 Bước 3 | `35dfb23dc` (chờ soát Task 5) |
 | Điểm nhỏ của soát Task 3: kẽ hai lần đọc mã hồ sơ của tài khoản trong lô Xoá (tiềm ẩn); gom bốn hằng / hàm lặp ở ba route Thùng rác vào `src/shared/thung-rac-ho-so.ts` | Task 7 Bước 5 (đợt sửa cuối) | |
 | Chữ, chú thích của soát Task 3 (mã `ho_so_da_gop` khác `da_gop` của phiếu xoá dữ liệu; `staff_restored` dẫn ADR-0164 Đ5; chú thích đầu bài quét đọc); ghi ở `docs/SYSTEM-DESIGN.md` lý do route `/api/staff/:id/xoa` dùng cổng `office` (ruling 15) | Task 7 Bước 3 | |
+| Chấm 17 bài viết SAU mã của Task 3 (`src/thung-rac-ho-so.test.ts` ở `dcfd7686f`, các bài ở dòng 99, 163, 179, 195, 210, 251, 266, 302, 330, 345, 374, 395, 417, 454, 508, 535, 562) bằng cách sửa cố ý ĐÚNG hành vi mỗi bài canh — không gỡ cả lệnh — thấy đỏ, hoàn nguyên; bài không đỏ thì viết lại trước khi đưa lệnh nhập; báo cáo cuối ghi kết quả từng bài (Hiến pháp P16, `CLAUDE.md` §7; người soát Task 3 chỉ lập luận, quan sát đỏ thật một bài) | Task 7, bản giao người kiểm độc lập | |
+| Ngoại lệ có tên «tra trùng không thấy hồ sơ đã xoá, nhưng số định danh vẫn giữ chỗ» ở `docs/SYSTEM-DESIGN.md` và Kernel 18 dòng 2; thêm vào danh sách dòng bổ sung ADR-0238 trình chủ (cạnh P2-1, P2-2) vì câu «có thể tạo hồ sơ trùng» không còn đúng trọn với số định danh (ruling 18) | Task 7 Bước 3 | |
+| Chữ mới chờ chủ chọn của Task 5: `CHU_HO_SO_DA_XOA` («Hồ sơ đã xoá»), `CAU_CHUA_KIEM_HO_SO`, `CAU_CHUA_KIEM_TAI_KHOAN`, `merge_party_trashed`, câu 503 trang «Dữ liệu đã xoá», câu 409 của ruling 16 | Task 7 Bước 3 | |
+| `GET /api/dang-ky/phieu/:id/tep/:tid` theo luật hiển thị của phiếu cha (ruling 23) | Task 5 vòng sửa sau soát | |
 | Trước Task 7 và trước khi đưa lệnh nhập: `git merge-base --is-ancestor 8788f7451 origin/main` phải đúng; sai thì dừng, dựng lại (ruling 9) | Task 7 (đầu) | đã đúng 04/12 (`origin/main` = `f88a3583a`), gộp ở `e05f5a758` |
 
 ## Task
@@ -146,3 +150,21 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 15. **Cổng của lệnh Xoá / Khôi phục tài khoản** (soát Task 3, nhỏ 8, do kế hoạch buộc). Kế hoạch ghi cổng `office` cho cả bốn route; luật thư mục `src/` quy ước cổng `accounts` cho `/api/staff*`. Giữ `office` theo kế hoạch: thân route hỏi `data.trash` rồi `account.edit` (hàm `quyenXoaTaiKhoan`) nên ghế không đủ quyền vẫn bị 403, không mở lỗ. Ghi lý do ở `docs/SYSTEM-DESIGN.md` (Task 7 Bước 3). Sai thì một route lệch quy ước đặt tên cổng, không lệch quyền.
 
 **Task 3 xong** (`bb3cc78c7`…`dcfd7686f`): bốn lệnh Xoá / Khôi phục hồ sơ, tài khoản, hai danh sách «Dữ liệu đã xoá». Người soát từng phần: đạt, không lỗi quan trọng; tám điểm nhỏ đã có task nhận (ba điểm bài kiểm an ninh của lô Xoá tài khoản ở Task 5 Bước 4).
+
+16. **Ba lệnh đóng phiếu đăng ký** (`…/tu-choi`, `…/tu-choi-duyet`, `…/rut`): không cho vào nhóm miễn. Thêm điều kiện chặn Xoá tổ chức khi còn lời mời đang giữ chỗ cho một phiếu chưa kết thúc, và khi còn yêu cầu đổi người quản lý đang mở (tổ chức hoặc người được đề xuất). Cổng ở các lệnh đóng chỉ còn là lưới. Gỡ luôn kẹt «yêu cầu bị ẩn mà vẫn chặn yêu cầu mới». Siết, đảo được.
+
+17. **Lệnh công khai «gửi phiếu»** (`POST /api/dang-ky/phieu/gui`): trả 410 cho mã mời của tổ chức đã xoá sẽ cho người lạ dò tổ chức nào từng có; lọc ở nguồn trả «mã sai» y như mã không có là đúng. Xếp nhóm miễn kèm lý do đó, `TRAN_MIEN_HO_SO` +1; bài: hai câu trả lời giống hệt từng byte. Là xếp loại trong danh sách của chính Phần 2 (như ruling 10a), không đụng hàng rào của Phần 1.
+
+18. **Số định danh của bản ghi đã xoá giữ chỗ** (phiên lập kế hoạch chọn A). Căn cước, hộ chiếu, mã số thuế, số tài khoản nhận tiền, email, số đăng nhập và mọi luật «duy nhất» khác trên `pty_*`, `staff`: không đổi trigger 0032, không sửa kiểm định kỳ. Căn cứ: kế hoạch dòng 98 viết khi chưa biết trigger 0032; tiền lệ `staff.phone`; đường «khôi phục rồi gộp» (ADR-0238 dòng 145, ADR-0164 dòng 55) gãy nếu không giữ chỗ; phương án kia nới luật ở CSDL (HC 5.1), cần chủ hoặc ADR. Câu 409 trên form văn phòng và phiếu đăng ký không lộ người giữ số đã xoá (có bài).
+
+19. **Lệnh công khai «rút phiếu»** (`POST /api/dang-ky/phieu/rut`): cùng lý do ruling 17, nhóm miễn +1.
+
+20. **Tệp giấy tờ của hồ sơ đã xoá** (`GET /api/parties/:id/documents/:did/tep/:tid`): trả 410 với mọi ghế, kể cả Toàn quyền, giống lệnh xem đủ số giấy tờ. Bản đầu của ruling này cho Toàn quyền tải tệp vì tưởng route nằm trong bốn ngoại lệ chi tiết của bài quét đọc — sai sự thật (ngoại lệ là danh sách tệp); sửa lại theo hướng chặt thay vì thêm ngoại lệ thứ năm. Đảo được: khôi phục rồi xem.
+
+21. **Hàng chờ dọn ảnh quá hạn** (`GET /api/parties/anh-can-xoa`): giữ dòng của hồ sơ đã xoá (dọn theo hạn giữ vẫn phải chạy, khuôn Phần 1); Quản trị cũng gọi được nên tên thay bằng «Hồ sơ đã xoá», không mã.
+
+22. **Tạo tài khoản** (`POST /api/staff`): gợi ý khớp mềm theo số điện thoại / tên không còn thấy hồ sơ đã xoá — chấp nhận (kế hoạch «tra trùng không thấy hồ sơ đã xoá»; văn phòng tạo người mới rồi nhờ Toàn quyền khôi phục và gộp). Số đăng nhập vẫn giữ chỗ (ruling 18).
+
+23. **Tệp đính kèm phiếu đăng ký** (`GET /api/dang-ky/phieu/:id/tep/:tid`): không xếp «không đọc hồ sơ» — ảnh giấy tờ của người đăng ký là dữ liệu cá nhân; tệp theo đúng luật hiển thị của phiếu cha.
+
+**Bài viết sau mã của Task 3** (phiên lập kế hoạch hỏi): người soát Task 3 chỉ lập luận rằng phần lớn bài vẫn bắt được hành vi sai, quan sát đỏ thật một bài. Chưa đủ bằng chứng ⇒ dòng việc hoãn cho người kiểm độc lập Task 7, nêu tên từng bài. Từ Task 5 trở đi bài viết trước mã; chỗ buộc viết sau thì ghi ngay vào bảng việc hoãn.
