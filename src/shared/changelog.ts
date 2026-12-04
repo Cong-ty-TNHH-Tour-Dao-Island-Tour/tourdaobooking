@@ -17,6 +17,17 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // ADR-0240 (chủ duyệt 4/12): «Quyền xoá» theo vai trò, trang «Thùng rác» đổi tên «Dữ liệu đã xoá». Nhánh claude/quyen-xoa-theo-vai-tro. Có MỘT migration
+    // (0197, chỉ thêm bảng chính sách; ba công tắc tắt lúc phát hành nên không ai đổi quyền). Số 3.65 = sau 3.64 đang chạy thật.
+    version: "3.65",
+    date: "2026-12-04",
+    items: [
+      { kind: "moi", text: "Toàn quyền bật hoặc tắt «Quyền xoá» cho cả vai trò Quản trị, Kế toán, Quản lý bán hàng ở Quản lý tài khoản; trước khi lưu thấy số người sẽ có thêm, sẽ mất." },
+      { kind: "doi", text: "Trang «Thùng rác» đổi tên thành «Dữ liệu đã xoá», chuyển sang nhóm «Tài khoản & an toàn» cạnh «Nhật ký»." },
+      { kind: "doi", text: "Danh sách người giữ «Quyền xoá» chuyển sang Quản lý tài khoản, ghi rõ có quyền theo vai trò hay được cấp riêng." },
+    ],
+  },
+  {
     // Lời chủ 3/12 ở ADR-0238 mục «Bổ sung sau duyệt (2026-12-03)»: hộp «Xoá» gọn, lý do không bắt buộc, ba câu theo khuyến nghị. Nhánh claude/serene-wilbur-77ba2b.
     // Không migration, không đổi quyền. Số 3.64 = sau 3.63 (nhánh ghép claude/gop-thung-rac-0312, nhập trước).
     version: "3.64",

@@ -515,6 +515,8 @@ const SNAPSHOT: RouteSnapshot[] = sortRoutes([
   { method: "POST", path: "/api/parties/license-classes", access: "admin" }, // ADR-0040 D2: danh mục hạng giấy phép lái xe — admin.manage
   { method: "PUT", path: "/api/parties/license-classes/:code", access: "admin" }, // như trên
   // ADR-0071 điều 1b: Quản lý tài khoản sang cổng MỚI "accounts" (Quản trị, Toàn quyền, Hành chính nhân sự); thân hỏi account.view / account.create / account.edit.
+  { method: "GET", path: "/api/staff/quyen-xoa-theo-vai/xem-truoc", access: "admin" }, // ADR-0240 L3: xem trước đổi công tắc «Quyền xoá» theo vai trò — thân hỏi admin.manage.superadmin (chỉ Toàn quyền), không ghi gì
+  { method: "PUT", path: "/api/staff/quyen-xoa-theo-vai", access: "admin" }, // ADR-0240 L2: lưu công tắc (một lô: chốt, dòng chính sách, quyền, nhật ký) — thân hỏi admin.manage.superadmin
   { method: "GET", path: "/api/staff", access: "accounts" },
   { method: "POST", path: "/api/staff", access: "accounts" }, // tạo tài khoản: account.create (HCNS + Toàn quyền — Quản trị KHÔNG)
   { method: "PATCH", path: "/api/staff/:id", access: "accounts" },
@@ -961,6 +963,7 @@ test("mức truy cập của 560 route hiện có khớp ảnh chụp đã duy�
   // ADR-0236 (26/11/2026): + GET (orders), POST (admin) /api/cai-dat/o-dat-coc-doi-tac = 608.
   // ADR-0237 (30/11/2026): + GET (office), GET …/cho-form (orders), POST (office), POST …/go (office) /api/tra-luc-checkin/dich-vu = 612.
   // ADR-0238 (1/12/2026, Task 3): + GET /api/orders/thung-rac, POST /api/orders/:id/xoa, POST /api/orders/:id/khoi-phuc (office) = 615.
-  assert.equal(actual.length, 615, "số route thực tế lệch 615 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
-  assert.equal(SNAPSHOT.length, 615,"SNAPSHOT phải có đúng 615 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
+  // ADR-0240 (4/12/2026): + GET …/quyen-xoa-theo-vai/xem-truoc, PUT /api/staff/quyen-xoa-theo-vai (admin; accounts) = 617.
+  assert.equal(actual.length, 617, "số route thực tế lệch 617 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
+  assert.equal(SNAPSHOT.length, 617,"SNAPSHOT phải có đúng 617 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
 });

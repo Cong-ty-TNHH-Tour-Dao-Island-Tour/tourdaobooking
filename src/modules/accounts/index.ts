@@ -19,13 +19,13 @@ import {
 import {
   KHONG_NHAN_VAI_NOI_BO, accountRoleCodes, canManageAccount, checkAccountChange, chuPhienTheoId, hoSoCoLienKetToChuc, hoSoCoNhanDoiTac, moNoiBoChoHoSoCoNhanProblem, checkStaffName, countActiveAdmins, createAccountStatements, createAccountWithRolesStatements, findStaffByPhone, hoSoKhopKhiTaoTaiKhoan,
   dauXacMinhTaiKhoan, generatePin, getAccountRoleState, getStaffAccount, isValidPin, listStaffAccounts, mfaDeadlinesOf, normalizePhone, renameAccountStatements, roleChangeStatements,
-  setPermissionStatements, setPinStatement, tenVaiTaiKhoan, touchCredentialsStatement, updateStaffStatement, validateFreshPin, validateNewPin, type StaffAccount,
+  setPermissionStatements, setPinStatement, tenVaiTaiKhoan, demTaiKhoanKieuCuGiuQuyen, docChinhSachQuyenXoa, docDauVaoDoiCongTac, docNguoiCapRiengQuyenXoa, doiCongTacStatements, touchCredentialsStatement, updateStaffStatement, validateFreshPin, validateNewPin, type StaffAccount,
   MFA_ENROLL_WINDOW_MS, mfaEnrollWindowStatement, mfaGraceIfNullStatement, mfaSauDoiQuyen, mfaGraceOnReactivate, mfaGraceTheoId, datThanhDuoiStatement,
 } from "../staff";
 import type {
   AccountMfaResponse, MfaEmailStartResponse, MfaRecoveryCodesResponse, MfaTotpConfirmResponse, MfaTotpStartResponse, PartyMatchResponse, PasskeyCreationOptionsResponse, PasskeyListResponse, PasskeyResponse, PasskeyRequestOptionsResponse, SessionListResponse, SessionPolicyPreviewResponse,
   PhienCuAnDanhKetQua, PhienCuAnDanhResponse,
-  SessionPolicyResponse, SessionPolicyRowDto, SessionPolicySaveResponse, ThanhDuoiResponse, StaffAccountDto, StaffListResponse, StaffResponse, StaffRolesResponse, StaffSessionListResponse, StaffWithPinResponse, TaoTaiKhoanResponse,
+  SessionPolicyResponse, SessionPolicyRowDto, SessionPolicySaveResponse, ThanhDuoiResponse, StaffAccountDto, StaffListResponse, QuyenXoaTheoVaiDong, QuyenXoaTheoVaiRequest, QuyenXoaTheoVaiResponse, QuyenXoaTheoVaiSo, QuyenXoaTheoVaiXemTruoc, StaffResponse, StaffRolesResponse, StaffSessionListResponse, StaffWithPinResponse, TaoTaiKhoanResponse,
 } from "../../shared/contracts";
 import { toBase64Url } from "../../shared/encoding";
 import { UUID_RE, error, json, readJson } from "../../shared/http";
@@ -43,6 +43,8 @@ import {
   rolesLabelTheo, taiKhoanLaiProblem, laiNoiBoBenNgoaiProblem, quyenNgoaiDuongCuProblem, quyenXoaThieuGocProblem, CAU_DUONG_CU_QUYEN_NGOAI, CAU_GO_QUAN_TRI_SANG_DOI_TAC, type RoleCode, type RoleProblem,
 } from "../../shared/roles";
 import { vnDateTimeText, vnToday } from "../../shared/vn-date";
+import { DAU_CHAN_QUYEN_XOA, loaiChanQuyenXoa, tinhDoiCongTac, type TaiKhoanCongTac } from "../../shared/quyen-xoa-theo-vai";
+import { GOC_QUYEN_XOA_THU_TU, effectivePermissions, type ChinhSachQuyenXoa, type GocQuyenXoa } from "../../shared/roles";
 import { cauConNoTraSau } from "../../shared/tra-sau";
 
 const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed: staff\.phone/.test(e.message);
@@ -55,6 +57,17 @@ const MFA_LAST_FACTOR = () => error(409, "mfa_last_factor", "Tài khoản nội 
 const PHONE_TAKEN = () => error(409, "phone_taken", "Số điện thoại này đã có tài khoản.");
 const NOT_FOUND = () => error(404, "not_found", "Không tìm thấy nhân viên.");
 const LAST_ADMIN = () => error(409, "account_rule", "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.");
+// ADR-0240 L6: câu chốt đầu lô báo chính sách «Quyền xoá» theo vai trò (hoặc, ở lô đổi công tắc, vai/quyền của người được chọn) đã khác bản vừa đọc ⇒ cả lô lui, không dòng nào đổi.
+const CHINH_SACH_DA_DOI = () => error(409, "chinh_sach_da_doi", "Quyền xoá theo vai trò vừa được người khác đổi — tải lại rồi thử lại.");
+/** Dịch lỗi của CÂU CHỐT đầu lô (dấu riêng mỗi lý do; ADR-0240 L6) — gọi TRƯỚC `ruleViolation` / `isUniqueViolation`. Lỗi khác ⇒ null (nơi gọi ném tiếp). */
+function loiChotQuyenXoa(e: unknown): Response | null {
+  const loai = loaiChanQuyenXoa(e);
+  if (loai === "quanTriKhac") return LAST_ADMIN();
+  if (loai === "chinhSach") return CHINH_SACH_DA_DOI();
+  // Hai Toàn quyền lưu công tắc cùng lúc: dòng mới không lớn hơn dòng hiệu lực (trigger) hoặc trùng mốc (UNIQUE) — bên thua nhận 409, không 500.
+  const m = e instanceof Error ? e.message : "";
+  return /stf_policy_stale|UNIQUE constraint failed: stf_role_grant_policy/.test(m) ? CHINH_SACH_DA_DOI() : null;
+}
 // ADR-0019 điều 2: lời cổng `admin` của router, nhắc lại ở thân handler khi ô `admin.manage` của bảng quyền không cho.
 const NOT_ACTING_ROLE = () => error(403, "forbidden", "Chỉ người phụ trách hệ thống mới dùng được chức năng này.");
 const NOT_ADMIN = () => error(403, "forbidden", "Chỉ quản trị viên được thực hiện thao tác này.");
@@ -245,7 +258,7 @@ export function patchStaffStatements(
  * trí cuối lô). Lô có câu chốt (gỡ ADMIN): người gọi chỉ chạy các câu này ở lô thứ hai, sau khi câu chốt thắng.
  */
 async function haiLopSauDoiQuyen(
-  db: D1Database, t: StaffAccount, next: readonly PermissionCode[], at: string, adminId: string,
+  db: D1Database, t: Pick<StaffAccount, "id" | "permissions">, next: readonly PermissionCode[], at: string, adminId: string,
 ): Promise<{ statements: D1PreparedStatement[]; ketThucPhien: boolean }> {
   const boEmail = !allowedFactors(next).includes("EMAIL");
   // Nhanh: không mất email, không chuyển bên ngoài → nội bộ ⇒ không đọc gì thêm.
@@ -277,6 +290,56 @@ async function haiLopSauDoiQuyen(
     ],
     ketThucPhien: true,
   };
+}
+
+
+// ---- «Quyền xoá» THEO VAI TRÒ (ADR-0240): số liệu hiển thị, kế hoạch dùng CHUNG cho xem trước (L3) và lưu (L2) --------------------------------------------------------------
+/** Nguồn «Quyền xoá» của từng người giữ mã: có dòng «Cộng thêm» ⇒ cấp riêng; nhờ quyền gốc đang bật (có vai, không Toàn quyền) ⇒ theo vai trò; còn lại (cấp tay kiểu cũ) ⇒ cấp riêng. */
+function nguonQuyenXoaTheoId(staff: readonly StaffAccount[], roles: ReadonlyMap<string, RoleCode[]>, cs: ChinhSachQuyenXoa, capRieng: ReadonlySet<string>): Map<string, "vai_tro" | "cap_rieng" | null> {
+  return new Map(staff.map((s) => {
+    if (!s.permissions.includes("DATA_TRASH")) return [s.id, null] as const;
+    if (capRieng.has(s.id)) return [s.id, "cap_rieng"] as const;
+    const nhoVai = (roles.get(s.id) ?? []).length > 0 && !s.permissions.includes("SUPER_ADMIN") && GOC_QUYEN_XOA_THU_TU.some((g) => cs[g] && s.permissions.includes(g));
+    return [s.id, nhoVai ? "vai_tro" : "cap_rieng"] as const;
+  }));
+}
+/** Ba dòng sau khi lưu (đọc lại từ CSDL). Route chỉ Toàn quyền gọi nên `nguoiDoi` luôn trả. */
+async function dongSauKhiLuu(db: D1Database): Promise<QuyenXoaTheoVaiDong[]> {
+  const [cs, capRieng, staff] = await Promise.all([docChinhSachQuyenXoa(db), docNguoiCapRiengQuyenXoa(db), listStaffAccounts(db)]);
+  return dongQuyenXoaTheoVai(cs.hang, staff, nguonQuyenXoaTheoId(staff, await accountRoleCodes(db, staff), cs.chinhSach, capRieng), true);
+}
+/** Ba dòng công tắc cho màn Quản lý tài khoản. `nguoiDoi` chỉ cho Toàn quyền (người đổi là Toàn quyền — vai ẩn, ADR-0042). */
+function dongQuyenXoaTheoVai(
+  hang: readonly { goc: GocQuyenXoa; bat: boolean; luc: string | null; nguoi: string | null }[],
+  staff: readonly StaffAccount[],
+  nguon: ReadonlyMap<string, "vai_tro" | "cap_rieng" | null>,
+  chiChoToanQuyen: boolean,
+): QuyenXoaTheoVaiDong[] {
+  return hang.map((h) => ({
+    goc: h.goc, bat: h.bat, luc: h.luc, nguoiDoi: chiChoToanQuyen ? h.nguoi : null,
+    soNguoiNhoVaiTro: h.bat ? staff.filter((s) => nguon.get(s.id) === "vai_tro" && s.permissions.includes(h.goc)).length : 0,
+  }));
+}
+const tiepTheoQuyenXoa = (t: TaiKhoanCongTac, them: boolean): PermissionCode[] => PERMISSION_CODES.filter((p) => (p === "DATA_TRASH" ? them : t.permissions.includes(p)));
+const NOT_QUYEN_XOA_THEO_VAI = () => error(403, "forbidden", "Việc này chỉ người phụ trách hệ thống làm được.");
+const gocQuyenXoaTuDauVao = (v: unknown): GocQuyenXoa | null => (GOC_QUYEN_XOA_THU_TU as readonly unknown[]).includes(v) ? (v as GocQuyenXoa) : null;
+
+/**
+ * Kế hoạch đổi MỘT công tắc (L2 và L3 gọi CÙNG hàm — xem trước và lưu không thể lệch nhau): đọc chính sách + mọi tài khoản được chọn (câu chọn dùng chung, kể cả đang ngưng), tính L1 trước / sau,
+ * dựng câu cho từng người mất / có thêm mã, rồi `haiLopSauDoiQuyen` cho người đổi quyền (đếm số người bị đăng xuất từ chính kết quả đó). Không ghi gì.
+ */
+async function lapKeHoachCongTac(db: D1Database, goc: GocQuyenXoa, bat: boolean, adminId: string, at: string) {
+  const dv = await docDauVaoDoiCongTac(db);
+  const moi: ChinhSachQuyenXoa = { ...dv.chinhSach, [goc]: bat };
+  const { coThem, matDi } = tinhDoiCongTac(dv.taiKhoan, dv.chinhSach, moi);
+  const theoNguoi = [...coThem.map((t) => ({ t, them: true })), ...matDi.map((t) => ({ t, them: false }))];
+  const haiLop = new Map<string, { statements: D1PreparedStatement[]; ketThucPhien: boolean }>();
+  for (const { t, them } of theoNguoi) haiLop.set(t.id, await haiLopSauDoiQuyen(db, { id: t.id, permissions: t.permissions }, tiepTheoQuyenXoa(t, them), at, adminId));
+  const so: QuyenXoaTheoVaiSo = {
+    coThem: coThem.length, matDi: matDi.length, dangXuat: [...haiLop.values()].filter((h) => h.ketThucPhien).length,
+    kieuCu: await demTaiKhoanKieuCuGiuQuyen(db, goc), ngung: theoNguoi.filter((x) => !x.t.active).length,
+  };
+  return { dv, moi, theoNguoi, haiLop, so, khongDoi: dv.chinhSach[goc] === bat };
 }
 
 /** Route "staff" luôn có mã phiên (router đọc từ sổ phiên — ADR-0075); thiếu là bất thường → coi như chưa đăng nhập, không cấp lại cookie. */
@@ -464,6 +527,54 @@ export const accountsModule: AppModule = {
       return res;
     }),
 
+    // ---- «Quyền xoá» THEO VAI TRÒ (ADR-0240 L2, L3). ĐẶT TRƯỚC mọi route `/api/staff/:id…` để `:id` không nuốt đường dẫn (bài src/modules/accounts/quyen-xoa-theo-vai-route.test.ts kiểm). Cổng `admin`; ô
+    // `admin.manage.superadmin` (chỉ Toàn quyền) kiểm trong thân — Quản trị, Nhân sự: 403, không dòng nào đổi. ----
+    route("GET", "/api/staff/quyen-xoa-theo-vai/xem-truoc", "admin", async ({ env, url, staff }) => {
+      if (!can(staff, "admin.manage.superadmin")) return NOT_QUYEN_XOA_THEO_VAI();
+      const goc = gocQuyenXoaTuDauVao(url.searchParams.get("vaiTro"));
+      const bat = url.searchParams.get("bat");
+      if (!goc || (bat !== "0" && bat !== "1")) return error(400, "invalid_input", "Chọn vai trò và trạng thái bật hoặc tắt.");
+      const kh = await lapKeHoachCongTac(env.DB, goc, bat === "1", staff.id, new Date().toISOString());
+      return json({ vaiTro: goc, bat: bat === "1", khongDoi: kh.khongDoi, ...kh.so } satisfies QuyenXoaTheoVaiXemTruoc);
+    }),
+
+    route("PUT", "/api/staff/quyen-xoa-theo-vai", "admin", async (ctx) => {
+      const { env, staff: admin } = ctx;
+      if (!can(admin, "admin.manage.superadmin")) return NOT_QUYEN_XOA_THEO_VAI();
+      const body = (await readJson(ctx.request)) as Partial<QuyenXoaTheoVaiRequest> | null;
+      const goc = gocQuyenXoaTuDauVao(body?.vaiTro);
+      const xem = body?.xemTruoc as Record<string, unknown> | undefined;
+      const khoaSo = ["coThem", "matDi", "dangXuat", "kieuCu", "ngung"] as const;
+      if (!goc || typeof body?.bat !== "boolean" || !xem || !khoaSo.every((k) => Number.isInteger(xem[k]))) return error(400, "invalid_input", "Thiếu vai trò, trạng thái hoặc các con số đã xem trước.");
+      const db = env.DB;
+      const at = new Date().toISOString(); // MỘT mốc cho dòng chính sách, quyền, nhật ký
+      const kh = await lapKeHoachCongTac(db, goc, body.bat, admin.id, at);
+      if (kh.khongDoi) return json({ ...kh.so, rows: await dongSauKhiLuu(db), daDoi: false } satisfies QuyenXoaTheoVaiResponse); // đã ở trạng thái đó: không ghi, không nhật ký
+      if (khoaSo.some((k) => xem[k] !== kh.so[k])) return error(409, "xem_truoc_da_doi", "Dữ liệu vừa đổi so với lúc xem trước — xem lại các con số rồi xác nhận lại.");
+      const stm = doiCongTacStatements(db, {
+        goc, bat: body.bat, dauVan: kh.dv.dauVan, at, by: admin.id,
+        theoNguoi: kh.theoNguoi.map((x) => ({ id: x.t.id, permissions: x.t.permissions, them: x.them })),
+      });
+      const chiTiet = `${PERMISSION_LABEL[goc]}: ${body.bat ? "bật" : "tắt"}; thêm ${kh.so.coThem}, bớt ${kh.so.matDi}, đăng xuất ${kh.so.dangXuat}`; // KHÔNG tên, SĐT
+      try {
+        await db.batch([
+          stm.chot, stm.chinhSach,
+          ...kh.theoNguoi.flatMap((x) => [...(stm.quyen.get(x.t.id) ?? []), ...(kh.haiLop.get(x.t.id)?.statements ?? [])]),
+          auditStatement(db, { staffId: admin.id, action: "role_grant_policy_changed", at, targetType: "staff", detail: chiTiet }),
+        ]);
+      } catch (e) {
+        const chot = loiChotQuyenXoa(e);
+        if (chot) return chot;
+        throw e;
+      }
+      // L7: mỗi yêu cầu đọc lại quyền từ CSDL ⇒ người mất quyền bị từ chối ở lần bấm kế tiếp. Đóng Bảng tin của người đổi quyền; người bị đăng xuất vì mất mã email thì tắt cả thông báo.
+      for (const x of kh.theoNguoi) {
+        if (kh.haiLop.get(x.t.id)?.ketThucPhien === true) ctx.dongBangTin({ staffId: x.t.id, tatThongBao: true });
+        else ctx.dongBangTin({ staffId: x.t.id, tatThongBao: false });
+      }
+      return json({ ...kh.so, rows: await dongSauKhiLuu(db), daDoi: true } satisfies QuyenXoaTheoVaiResponse);
+    }),
+
     // ---- Danh sách / tạo thủ công ------------------------------------------------
     route("GET", "/api/staff", "accounts", async ({ env, staff: admin, taiKhoanChuaKichHoat }) => {
       if (!can(admin, "account.view")) return NOT_ACCOUNT_VIEW();
@@ -477,16 +588,19 @@ export const accountsModule: AppModule = {
       const chuaKH = await taiKhoanChuaKichHoat();
       const coLienKet = await hoSoCoLienKetToChuc(env.DB, staff.map((s) => s.partyId)); // ADR-0213: tài khoản chỉ làm cho tổ chức (không vai riêng) không bị báo «chưa gán vai trò»
       const seesHidden = can(admin, "admin.manage.superadmin"); // ADR-0042: Toàn quyền là vai ẩn với người khác
+      const [csQuyenXoa, capRieng] = await Promise.all([docChinhSachQuyenXoa(env.DB), docNguoiCapRiengQuyenXoa(env.DB)]); // ADR-0240: ba công tắc + người có dòng «Cộng thêm» «Quyền xoá»
+      const nguonTheoId = nguonQuyenXoaTheoId(staff, roles, csQuyenXoa.chinhSach, capRieng); // tính trên quyền THẬT, trước khi che Toàn quyền
       // ADR-0090 đ2: cờ theo dòng tính trên quyền THẬT (trước khi che Toàn quyền thành Quản trị). Kế hoạch Task 6: nhãn hai lớp + cờ "tắt lớp hai được" cũng vậy.
       return json({
         staff: staff.map((s) => {
           const daBat = daBatHaiLop(s.permissions, loaiYeuTo.get(s.id) ?? []); // dòng EMAIL lệch của vai lớn không tính (Phần C Task 4)
           return {
-            ...dto(s, locked, mfaLocked, passkeys, roles), permissions: quyenHienThi(s.permissions, seesHidden), datLaiPinDuoc: datLaiPinDuocTheoDong(admin, s) && !chuaKH.has(s.id), // ADR-0207 Đ7: tài khoản chưa kích hoạt — máy chủ trả 409, cờ không mời bấm
+            ...dto(s, locked, mfaLocked, passkeys, roles), quyenXoaNguon: nguonTheoId.get(s.id) ?? null, permissions: quyenHienThi(s.permissions, seesHidden), datLaiPinDuoc: datLaiPinDuocTheoDong(admin, s) && !chuaKH.has(s.id), // ADR-0207 Đ7: tài khoản chưa kích hoạt — máy chủ trả 409, cờ không mời bấm
             canResetMfa: tatHaiLopDuoc(admin, s) && !chuaKH.has(s.id), chuaKichHoat: !s.active && chuaKH.has(s.id), lamChoToChuc: (roles.get(s.id) ?? []).length === 0 && s.partyId !== null && coLienKet.has(s.partyId), dauXacMinh: s.partyId ? (dau.get(s.partyId) ?? null) : null, mfa: { enabled: daBat, graceUntil: daBat || !isInternal(s.permissions) ? null : (anHan.get(s.id) ?? null) },
           };
         }),
         tenVai, // Task 3b: tên hiện hành của mọi mã vai tài khoản (đổi tên loại đối tác Có sẵn ở màn Hoa hồng → màn này hiện tên mới)
+        quyenXoaTheoVai: dongQuyenXoaTheoVai(csQuyenXoa.hang, staff, nguonTheoId, seesHidden),
       } satisfies StaffListResponse);
     }),
 
@@ -506,14 +620,15 @@ export const accountsModule: AppModule = {
         const name: { value?: string | null; error?: string } = existingPartyId ? { value: null } : cleanName(body.fullName);
         if (name.error) return error(400, "invalid_input", name.error);
         if (!phone) return error(400, "invalid_input", "Số điện thoại không hợp lệ (cần 10 số, bắt đầu bằng 0 hoặc +84).");
-        const problem = roleAssignmentProblem({ actorIsSuper, actorLaQuanTri: can(admin, "admin.manage"), currentRoles: [], currentPermissions: [], currentAdjustments: { adds: [], removes: [] }, next: parsed.value });
+        const { chinhSach } = await docChinhSachQuyenXoa(db); // ADR-0240 L1: chính sách đọc ĐẦU request, cùng bản cho kiểm luật, tính quyền và câu chốt đầu lô
+        const problem = roleAssignmentProblem({ actorIsSuper, actorLaQuanTri: can(admin, "admin.manage"), currentRoles: [], currentPermissions: [], currentAdjustments: { adds: [], removes: [] }, next: parsed.value, chinhSach });
         if (problem) return problemResponse(problem);
         if (await findStaffByPhone(db, phone)) return PHONE_TAKEN();
         if (!existingPartyId && body.taoHoSoMoi !== true) {
           const kq = await hoSoKhopKhiTaoTaiKhoan(db, { phone, ten: name.value ?? null }, xemDanhBa);
           if (coTrung(kq)) return MATCH_EXISTS(kq);
         }
-        const created = await createAccountWithRolesStatements(db, { fullName: name.value ?? null, phone, assignment: parsed.value, existingPartyId, xemDanhBa }, admin.id);
+        const created = await createAccountWithRolesStatements(db, { fullName: name.value ?? null, phone, assignment: parsed.value, existingPartyId, xemDanhBa, chinhSach }, admin.id);
         if (!created.ok) return error(409, created.code ?? "account_rule", created.message);
         const choQuanTriCapPin = !can(admin, "admin.manage") && coXemMoiKhach(created.permissions); // ADR-0191: quyền hiệu lực do effectivePermissions tính, không suy từ tên vai
         const detail = [
@@ -525,6 +640,8 @@ export const accountsModule: AppModule = {
         try {
           await db.batch([...created.statements, adminAudit(db, admin.id, "staff_created", created.id, detail)]);
         } catch (e) {
+          const chot = loiChotQuyenXoa(e); // câu chốt chính sách ở ĐẦU lô (ADR-0240 L6)
+          if (chot) return chot;
           if (isUniqueViolation(e)) return PHONE_TAKEN();
           const rule = ruleViolation(e);
           if (rule) return rule;
@@ -731,11 +848,11 @@ export const accountsModule: AppModule = {
       const today = vnToday(now);
       const state = await getAccountRoleState(db, t, today);
       if (!state || !t.partyId) return NO_PARTY();
-      const problem = roleAssignmentProblem({ actorIsSuper, actorLaQuanTri: can(admin, "admin.manage"), currentRoles: state.roles, currentPermissions: t.permissions, currentAdjustments: { adds: state.adds, removes: state.removes }, next: parsed.value });
+      const { chinhSach } = await docChinhSachQuyenXoa(db); // ADR-0240 L1: chính sách đọc MỘT lần, dùng cho kiểm luật, tính quyền và câu chốt đầu lô
+      const problem = roleAssignmentProblem({ actorIsSuper, actorLaQuanTri: can(admin, "admin.manage"), currentRoles: state.roles, currentPermissions: t.permissions, currentAdjustments: { adds: state.adds, removes: state.removes }, next: parsed.value, chinhSach });
       if (problem) return problemResponse(problem);
-      const change = roleChangeStatements(db, { account: t, partyId: t.partyId, state, next: parsed.value, actorId: admin.id, at, today });
-      // ADR-0117 điều 4, chiều 2 — kiểm bằng hàm thuần TRƯỚC lô thứ nhất: nhánh gỡ ADMIN chạy HAI lô (quyền rồi vai), nếu để trigger ở lô hai chặn thì quyền đã
-      // đổi mà vai không. Câu không nêu tên loại (Nhân sự gọi được route này).
+      const change = roleChangeStatements(db, { account: t, partyId: t.partyId, state, next: parsed.value, actorId: admin.id, at, today, chinhSach });
+      // ADR-0117 điều 4, chiều 2 — kiểm bằng hàm thuần TRƯỚC lô (câu báo rõ, không dựa vào trigger). Câu không nêu tên loại (Nhân sự gọi được route này).
       const noiBo = moNoiBoChoHoSoCoNhanProblem({ nhanDoiTac: await hoSoCoNhanDoiTac(db, t.partyId), vaiTiep: parsed.value.roles, quyenTiep: change.next });
       if (noiBo) return error(409, "account_rule", noiBo);
       const accountProblem = checkAccountChange(admin.id, t, { permissions: change.next }, await countActiveAdmins(db));
@@ -743,9 +860,9 @@ export const accountsModule: AppModule = {
       // ADR-0191 mục 3(a): người không giữ Quản trị (Nhân sự) không làm tài khoản CÓ THÊM mã xem mọi khách (trước không, sau có) — luật ở route, không ở roleAssignmentProblem
       // (POST /api/staff cũng gọi hàm đó với currentRoles rỗng: đặt ở đó sẽ chặn Nhân sự tạo tài khoản Bán hàng, trái mục 1).
       if (!can(admin, "admin.manage") && !coXemMoiKhach(t.permissions) && coXemMoiKhach(change.next)) return error(403, "forbidden", CAU_VAI_XEM_KHACH_NHO_QUAN_TRI);
-      // ADR-0185 K6: nhánh gỡ Quản trị chạy quyền TRƯỚC vai trò (hai lô — câu vai của parties không mang được điều kiện «còn quản trị viên khác»), nên quyền Đối
-      // tác mở ở lô một khi hồ sơ chưa có vai trò đối tác ⇒ trigger lc1c huỷ lô. Kiểm thuần TRƯỚC lô một, câu chỉ đường hai bước; không xếp lại lô.
-      if (change.permissions.guarded && change.next.includes("PARTNER") && !t.permissions.includes("PARTNER")) return error(409, "account_rule", CAU_GO_QUAN_TRI_SANG_DOI_TAC);
+      // ADR-0185 K6 (giữ nguyên hành vi đã duyệt): nhánh gỡ Quản trị từng chạy quyền TRƯỚC vai trò (hai lô) nên mở quyền Đối tác khi hồ sơ chưa có vai trò đối tác ⇒ trigger lc1c huỷ lô; câu chỉ đường hai bước.
+      // Từ ADR-0240 L6 nhánh này chạy MỘT lô (vai trước, quyền sau) nên về kỹ thuật không còn cần; chỉ chủ dự án mới gỡ được câu này.
+      if (change.goQuanTri && change.next.includes("PARTNER") && !t.permissions.includes("PARTNER")) return error(409, "account_rule", CAU_GO_QUAN_TRI_SANG_DOI_TAC);
       // ADR-0173 Đ3 mục 5: bỏ quyền Đối tác của hồ sơ còn đơn Trả sau chưa trả ⇒ 409 nêu mã đơn.
       if (t.permissions.includes("PARTNER") && !change.next.includes("PARTNER")) {
         const conNo = await ctx.gopHoSo.conNoTraSau(t.partyId);
@@ -759,41 +876,29 @@ export const accountsModule: AppModule = {
         change.dropped.length ? `luật cứng gạt: ${permissionsLabel(change.dropped)}` : "",
         parsed.value.reason ? `lý do: ${parsed.value.reason}` : "",
       ].filter(Boolean).join("; ");
-      // ADR-0085 Q2 điều 7: "được nhiều máy" tính trên quyền + vai TRƯỚC và SAU, cùng MỘT bản chính sách đọc ở đây. Câu phiên đi cùng lô vai (lô thứ hai) —
-      // chỉ chạy khi câu chốt thắng; không câu chốt: cuối lô duy nhất.
+      // ADR-0085 Q2 điều 7: "được nhiều máy" tính trên quyền + vai TRƯỚC và SAU, cùng MỘT bản chính sách đọc ở đây. Câu phiên đi CUỐI lô duy nhất (ADR-0240 L6).
       const nhieuMay = await docTapNhieuMay(db);
       const phien = exemptionChangeStatements(db, {
         staffId: t.id, at, by: admin.id, nhieuMay,
         before: { permissions: t.permissions, roles: state.roles }, after: { permissions: change.next, roles: parsed.value.roles },
       });
       let cuoi: D1Result[] = [];
-      // ADR-0074 điều 1 (kế hoạch Task 6, nhóm (a)) + điều 7 (Phần C Task 3): xem haiLopSauDoiQuyen. TRƯỚC câu phiên (ketQua đọc vị trí cuối lô); nhánh chốt (gỡ
-      // ADMIN): đi cùng lô vai, sau khi câu chốt thắng.
+      // ADR-0074 điều 1 (kế hoạch Task 6, nhóm (a)) + điều 7 (Phần C Task 3): xem haiLopSauDoiQuyen. TRƯỚC câu phiên (ketQua đọc vị trí cuối lô).
       const haiLop = await haiLopSauDoiQuyen(db, t, change.next, at, admin.id);
-      // ADR-0181 Đ2 (b): lần đổi vai có đóng vai và hồ sơ đang có hạn mức Trả sau ⇒ câu đóng hạn mức của billing đi NGAY SAU câu vai (cùng lô với câu vai ở cả hai nhánh).
+      // ADR-0181 Đ2 (b): lần đổi vai có đóng vai và hồ sơ đang có hạn mức Trả sau ⇒ câu đóng hạn mức của billing đi NGAY SAU câu vai (cùng lô với câu vai).
       // Câu tự kiểm «không còn vai được hưởng» (định nghĩa trigger 0141) nên đổi sang vai đối tác khác thì không đóng. Không đọc được ⇒ hàm NÉM (500, chưa ghi gì).
       const dongHanMuc = change.roleStatements.length > 0 && (await ctx.gopHoSo.coHanMucTraSauMo(t.partyId)) ? ctx.gopHoSo.cauDongHanMucKhiHetVai(t.partyId, at, admin.id) : [];
       try {
-        if (change.permissions.guarded) {
-          // Gỡ ADMIN: câu chốt "còn quản trị viên khác" ĐẦU batch; nhật ký + quyền + chỉnh tay mang cùng điều kiện. Vai (module parties) không mang được
-          // điều kiện của staff nên chạy SAU, chỉ khi câu chốt thắng — tranh chấp chỉ có thể xảy ra giữa hai tài khoản Toàn quyền (LC-4). Câu phiên đi cùng lô vai.
-          const results = await db.batch([
-            change.permissions.guarded,
-            adminAudit(db, admin.id, "account_roles_changed", t.id, detail, "changes() > 0"),
-            ...change.permissions.rest,
-            ...change.adjustmentStatements,
-          ]);
-          if ((results[0]!.meta.changes ?? 0) === 0) return LAST_ADMIN();
-          const loHai = [...change.roleStatements, ...dongHanMuc, ...haiLop.statements, ...phien.statements];
-          if (loHai.length) cuoi = await db.batch(loHai);
-        } else {
-          cuoi = await db.batch([
-            ...change.roleStatements, ...change.adjustmentStatements, ...change.permissions.rest, adminAudit(db, admin.id, "account_roles_changed", t.id, detail),
-            ...dongHanMuc, ...haiLop.statements, ...phien.statements,
-          ]);
-        }
+        // ADR-0240 L6 — MỘT LÔ cho mọi nhánh (kể cả gỡ Quản trị). Đầu lô là câu chốt NÉM LỖI (khuôn DAU_CHAN_XOA): «còn quản trị viên khác» (chỉ khi gỡ ADMIN → LAST_ADMIN) rồi «chính sách vẫn là
+        // bản vừa đọc» (→ 409 chinh_sach_da_doi). Chốt hỏng ⇒ cả lô lui, không dòng nào đổi; chốt đạt ⇒ mọi câu dưới không điều kiện, và lô hỏng giữa chừng cũng lui cả (không còn quyền đổi mà vai chưa đổi).
+        // Câu phiên ĐỨNG CUỐI (ketQua đọc vị trí cuối lô).
+        cuoi = await db.batch([
+          ...change.chot, ...change.roleStatements, ...change.adjustmentStatements, ...change.permissions.rest, adminAudit(db, admin.id, "account_roles_changed", t.id, detail),
+          ...dongHanMuc, ...haiLop.statements, ...phien.statements,
+        ]);
       } catch (e) {
-        // Lô hai lỗi ⇒ quyền/vai đã đổi, phiên thừa sống tới lần đăng nhập sau; R-AUT-SESSION-3 thấy.
+        const chot = loiChotQuyenXoa(e); // TRƯỚC ruleViolation: dấu của câu chốt không khớp mẫu nào của ruleViolation
+        if (chot) return chot;
         const rule = ruleViolation(e);
         if (rule) return rule;
         throw e;

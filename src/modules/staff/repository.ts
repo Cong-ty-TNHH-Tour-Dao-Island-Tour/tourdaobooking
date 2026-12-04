@@ -4,6 +4,8 @@
 // (D1 giới hạn số truy vấn mỗi lần gọi Worker và getActiveStaff chạy ở mọi request). Không có SELECT * (R-N1-14).
 import { PERMISSION_CODES, isPermissionCode, type PermissionCode } from "../../shared/permissions.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { GOC_QUYEN_XOA_THU_TU, ROLES, ROLE_CODES, type GocQuyenXoa } from "../../shared/roles.ts";
+import { cauChotMau } from "../../shared/quyen-xoa-theo-vai.ts";
 
 export const NO_PARTY_LABEL = "(chưa có hồ sơ)";
 
@@ -247,3 +249,108 @@ export async function accountIdOfParty(db: D1Database, partyId: string): Promise
 
 export const upsertThanhDuoiStatement = (db: D1Database, staffId: string, trang: string | null, at: string): D1PreparedStatement =>
   db.prepare(UPSERT_THANH_DUOI).bind(staffId, trang, at);
+
+// =================================================================================================================================================
+// «Quyền xoá» THEO VAI TRÒ (ADR-0240; migration 0197): chính sách, CÂU CHỌN TÀI KHOẢN DÙNG CHUNG và các câu chốt. SQL ghép từ hằng ở đây nên câu đọc và câu chốt cùng một biểu thức
+// (bài src/modules/staff/quyen-xoa-theo-vai-cau-chot.test.ts so từng chữ). Muốn bỏ qua tài khoản đã xoá (ADR-0238 Phần 2) hay đổi cách chọn: sửa MỘT chỗ là `CHON_TAI_KHOAN_TU`.
+// =================================================================================================================================================
+const SQL_MA_VAI_NOI_BO = ROLE_CODES.filter((r) => ROLES[r].group === "INTERNAL").map((r) => `'${r}'`).join(", ");
+const SQL_MA_VAI_TAT_CA = ROLE_CODES.map((r) => `'${r}'`).join(", ");
+
+/** Dòng chính sách hiệu lực của một quyền gốc = dòng có valid_from_at lớn nhất; không có dòng = TẮT (0). Biểu thức dùng cho CẢ câu đọc dấu vân lẫn câu chốt. */
+const bieuThucBatCuaGoc = (g: GocQuyenXoa): string =>
+  `COALESCE((SELECT p.enabled FROM stf_role_grant_policy p WHERE p.root_permission_code = '${g}' AND p.granted_permission_code = 'DATA_TRASH' ORDER BY p.valid_from_at DESC LIMIT 1), 0)`;
+/** Dấu vân chính sách: ba ký tự 0/1 theo GOC_QUYEN_XOA_THU_TU (cùng `dauVanChinhSach` của src/shared/roles.ts). */
+export const SQL_DAU_VAN_CHINH_SACH = GOC_QUYEN_XOA_THU_TU.map((g) => `(${bieuThucBatCuaGoc(g)})`).join(" || ");
+
+/**
+ * CÂU CHỌN TÀI KHOẢN DÙNG CHUNG (đặc tả §8 «Thứ tự với Phần 2»): tài khoản có hồ sơ và đang mở ít nhất một vai tài khoản NỘI BỘ, KỂ CẢ ĐANG NGƯNG. Vai bên ngoài không có ở đây vì «Quyền xoá» không bao giờ
+ * tới vai bên ngoài (effectivePermissions loại) — thu hẹp CÓ CHỦ Ý để dấu vân vài KB thay vì cả ~1000 tài khoản đối tác. «Đang mở» theo view v_pty_account_open_role: cùng định nghĩa với nguồn sinh quyền.
+ */
+export const CHON_TAI_KHOAN_TU = `FROM staff s WHERE s.party_id IS NOT NULL AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_NOI_BO}))`;
+const lietKe = (nguon: string): string => `COALESCE((SELECT group_concat(c, ',') FROM (${nguon} ORDER BY 1)), '')`;
+const SQL_VAI = lietKe(`SELECT r2.role_type_code AS c FROM v_pty_account_open_role r2 WHERE r2.party_id = s.party_id AND r2.role_type_code IN (${SQL_MA_VAI_NOI_BO})`);
+const SQL_QUYEN = lietKe(`SELECT p3.permission_type_code AS c FROM stf_permission p3 WHERE p3.staff_id = s.id AND p3.valid_to_at IS NULL`);
+const SQL_CONG = lietKe(`SELECT a4.permission_type_code AS c FROM stf_permission_adjustment a4 WHERE a4.staff_id = s.id AND a4.valid_to_at IS NULL AND a4.direction = 'ADD'`);
+const SQL_BOT = lietKe(`SELECT a5.permission_type_code AS c FROM stf_permission_adjustment a5 WHERE a5.staff_id = s.id AND a5.valid_to_at IS NULL AND a5.direction = 'REMOVE'`);
+/** Một dòng văn bản cho mỗi tài khoản: mọi thứ L1 dùng làm đầu vào (id, hoạt động, vai, quyền mở, cộng, bớt). Ghép các dòng theo id ⇒ dấu vân. */
+export const SQL_DONG_VAN_TAI_KHOAN = `s.id || '|' || s.active || '|' || ${SQL_VAI} || '|' || ${SQL_QUYEN} || '|' || ${SQL_CONG} || '|' || ${SQL_BOT}`;
+export const DAU_VAN_NGAN_CACH_DONG = ";";
+export const DAU_VAN_NGAN_CACH_PHAN = "#";
+
+/** Câu chọn tài khoản + đầu vào L1 của từng người, theo id (MỘT truy vấn). Cột `t` là dòng văn bản; dấu vân = dấu chính sách + '#' + các `t` nối bằng ';'. */
+const DOC_TAI_KHOAN_CONG_TAC = defineSql(
+  "staff",
+  "quyen_xoa_doc_tai_khoan",
+  `SELECT s.id, s.active, ${SQL_VAI} AS vai, ${SQL_QUYEN} AS quyen, ${SQL_CONG} AS cong, ${SQL_BOT} AS bot, ${SQL_DONG_VAN_TAI_KHOAN} AS t ${CHON_TAI_KHOAN_TU} ORDER BY s.id`,
+);
+export interface HangTaiKhoanCongTac { id: string; active: number; vai: string; quyen: string; cong: string; bot: string; t: string }
+export async function docHangTaiKhoanCongTac(db: D1Database): Promise<HangTaiKhoanCongTac[]> {
+  return (await db.prepare(DOC_TAI_KHOAN_CONG_TAC).all<HangTaiKhoanCongTac>()).results;
+}
+
+/** Chính sách hiện hành: dòng hiệu lực của từng quyền gốc, kèm tên người đổi và lúc đổi (nhãn tài khoản qua view v_stf_staff_label). */
+const DOC_CHINH_SACH = defineSql(
+  "staff",
+  "quyen_xoa_doc_chinh_sach",
+  `SELECT p.root_permission_code AS goc, p.enabled AS bat, p.valid_from_at AS luc, l.label AS nguoi
+   FROM stf_role_grant_policy p LEFT JOIN v_stf_staff_label l ON l.id = p.created_by
+   WHERE p.granted_permission_code = 'DATA_TRASH'
+     AND p.valid_from_at = (SELECT max(q.valid_from_at) FROM stf_role_grant_policy q WHERE q.root_permission_code = p.root_permission_code AND q.granted_permission_code = p.granted_permission_code)`,
+);
+export interface HangChinhSach { goc: string; bat: number; luc: string; nguoi: string | null }
+export async function docHangChinhSach(db: D1Database): Promise<HangChinhSach[]> {
+  return (await db.prepare(DOC_CHINH_SACH).all<HangChinhSach>()).results;
+}
+/** Dấu vân chính sách đọc thẳng từ CSDL bằng ĐÚNG biểu thức của câu chốt (bài kiểm đối chiếu với `dauVanChinhSach` ở phía TypeScript). */
+const DOC_DAU_VAN = defineSql("staff", "quyen_xoa_doc_dau_van", `SELECT ${SQL_DAU_VAN_CHINH_SACH} AS dau`);
+export async function docDauVanChinhSach(db: D1Database): Promise<string> {
+  return (await db.prepare(DOC_DAU_VAN).first<{ dau: string }>())?.dau ?? "000";
+}
+
+const CHEN_CHINH_SACH = defineSql(
+  "staff",
+  "quyen_xoa_chen_chinh_sach",
+  `INSERT INTO stf_role_grant_policy (id, root_permission_code, granted_permission_code, enabled, valid_from_at, created_at, created_by, updated_at, updated_by)
+   VALUES (?1, ?2, 'DATA_TRASH', ?3, ?4, ?4, ?5, ?4, ?5)`,
+);
+export const chenChinhSachStatement = (db: D1Database, v: { goc: GocQuyenXoa; bat: boolean; at: string; by: string }): D1PreparedStatement =>
+  db.prepare(CHEN_CHINH_SACH).bind(crypto.randomUUID(), v.goc, v.bat ? 1 : 0, v.at, v.by);
+
+/** Số tài khoản KIỂU CŨ (không giữ vai tài khoản nào đang mở) đang giữ quyền gốc `?1` — không nhận quyền qua công tắc (ADR-0240 Đ5); chỉ để xem trước nêu số. */
+const DEM_KIEU_CU = defineSql(
+  "staff",
+  "quyen_xoa_dem_kieu_cu",
+  `SELECT count(DISTINCT s.id) AS n FROM staff s JOIN v_stf_quyen_mo q ON q.staff_id = s.id AND q.permission_code = ?1
+   WHERE NOT EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_TAT_CA}))`,
+);
+export async function demTaiKhoanKieuCuGiuQuyen(db: D1Database, goc: GocQuyenXoa): Promise<number> {
+  return (await db.prepare(DEM_KIEU_CU).bind(goc).first<{ n: number }>())?.n ?? 0;
+}
+
+/** Người đang giữ dòng «Cộng thêm» «Quyền xoá» — «cấp riêng» ở danh sách tài khoản. */
+const NGUOI_CAP_RIENG = defineSql(
+  "staff",
+  "quyen_xoa_nguoi_cap_rieng",
+  `SELECT staff_id FROM stf_permission_adjustment WHERE permission_type_code = 'DATA_TRASH' AND direction = 'ADD' AND valid_to_at IS NULL`,
+);
+export async function docNguoiCapRiengQuyenXoa(db: D1Database): Promise<Set<string>> {
+  return new Set((await db.prepare(NGUOI_CAP_RIENG).all<{ staff_id: string }>()).results.map((r) => r.staff_id));
+}
+
+// ---- Câu chốt (cả lô thất bại — khuôn DAU_CHAN_XOA; dấu ở src/shared/quyen-xoa-theo-vai.ts) -------------------------------------------------------
+/** Lô đổi vai và lô tạo tài khoản: chính sách vẫn là bản vừa đọc (`IS NOT` vì «không dòng» cho ra 0 qua COALESCE, so chuỗi ba ký tự). */
+export const DIEU_KIEN_HONG_CHINH_SACH = `(${SQL_DAU_VAN_CHINH_SACH}) IS NOT ?1`;
+const CHOT_CHINH_SACH = defineSql("staff", "quyen_xoa_chot_chinh_sach", cauChotMau("chinhSach", DIEU_KIEN_HONG_CHINH_SACH));
+export const cauChotChinhSach = (db: D1Database, dau: string): D1PreparedStatement => db.prepare(CHOT_CHINH_SACH).bind(dau);
+
+/** Lô đổi công tắc: chính sách, vai đang mở, quyền đang mở và dòng cộng/bớt của mọi tài khoản được chọn vẫn như lúc đọc (một dấu vân gộp). */
+export const DIEU_KIEN_HONG_DOI_CONG_TAC =
+  `((${SQL_DAU_VAN_CHINH_SACH}) || '${DAU_VAN_NGAN_CACH_PHAN}' || COALESCE((SELECT group_concat(x.t, '${DAU_VAN_NGAN_CACH_DONG}') FROM (SELECT ${SQL_DONG_VAN_TAI_KHOAN} AS t ${CHON_TAI_KHOAN_TU} ORDER BY s.id) x), '')) IS NOT ?1`;
+const CHOT_DOI_CONG_TAC = defineSql("staff", "quyen_xoa_chot_doi_cong_tac", cauChotMau("chinhSach", DIEU_KIEN_HONG_DOI_CONG_TAC));
+export const cauChotDoiCongTac = (db: D1Database, dauVan: string): D1PreparedStatement => db.prepare(CHOT_DOI_CONG_TAC).bind(dauVan);
+
+/** Nhánh gỡ Quản trị của lô đổi vai: không còn quản trị viên hoạt động nào KHÁC tài khoản `?1` ⇒ ném lỗi mang dấu `quanTriKhac` (accounts dịch ra LAST_ADMIN). Thay câu «có điều kiện» của lô hai cũ. */
+export const DIEU_KIEN_HONG_QUAN_TRI_KHAC = `NOT (${OTHER_ADMIN(1)})`;
+const CHOT_QUAN_TRI_KHAC = defineSql("staff", "quyen_xoa_chot_quan_tri_khac", cauChotMau("quanTriKhac", DIEU_KIEN_HONG_QUAN_TRI_KHAC));
+export const cauChotQuanTriKhac = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(CHOT_QUAN_TRI_KHAC).bind(staffId);

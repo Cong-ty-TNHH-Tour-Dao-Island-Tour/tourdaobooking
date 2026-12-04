@@ -20,6 +20,7 @@ export const CHAM_TAI_KHOAN = {
     pin_set_by_passkey: "Chính chủ đặt PIN mới bằng Face ID của mình.",
     staff_synced: "Đồng bộ Sheet do hệ thống làm, không có người làm.",
     session_policy_changed: "Chính sách chung, không nhắm một tài khoản.",
+    role_grant_policy_changed: "Chính sách chung theo vai trò, không nhắm một tài khoản (ADR-0240).",
     session_revoked: "Đăng xuất máy chỉ lấy mất quyền đăng nhập.",
     mfa_enabled: "Chính chủ tự bật lớp hai.",
     mfa_removed: "Chính chủ tự gỡ lớp hai của mình.",

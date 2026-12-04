@@ -10,7 +10,7 @@ import { MUC_XAC_MINH_MO_CA_NHAN, MUC_XAC_MINH_MO_TO_CHUC } from "../../shared/d
 import { error, json, readJson } from "../../shared/http.ts";
 import { can } from "../../shared/permissions.ts";
 import { normalizePhone } from "../../shared/phone.ts";
-import { groupOf, isRoleCode, roleAssignmentProblem, ROLES, type RoleCode } from "../../shared/roles.ts";
+import { CHINH_SACH_QUYEN_XOA_TAT, groupOf, isRoleCode, roleAssignmentProblem, ROLES, type RoleCode } from "../../shared/roles.ts";
 import type { Ctx } from "../../shared/router.ts";
 import { vnToday } from "../../shared/vn-date.ts";
 import { auditStatement } from "../audit";
@@ -109,6 +109,7 @@ export async function duyetPhieu({ request, env, staff, params, loDuyetDangKy, c
     const vaiLoi = roleAssignmentProblem({
       actorIsSuper: can(staff, "admin.manage.superadmin"), actorLaQuanTri: can(staff, "admin.manage"), currentRoles: [], currentPermissions: [], currentAdjustments: { adds: [], removes: [] },
       next: { roles: [roleCode], adds: [], removes: [], reason: null },
+      chinhSach: CHINH_SACH_QUYEN_XOA_TAT, // chỉ vai BÊN NGOÀI (kiểm ở trên): không bao giờ nhận «Quyền xoá» qua công tắc nên chính sách không đổi kết quả (ADR-0240 L1)
     });
     if (vaiLoi) return error(vaiLoi.forbidden ? 403 : 400, vaiLoi.forbidden ? "forbidden" : "invalid_input", vaiLoi.message);
   }

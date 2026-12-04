@@ -85,6 +85,18 @@ const QUAN_TRI_GAN_PROBLEM: RoleProblem = { forbidden: true, message: "Chỉ Qu�
 export const TOAN_QUYEN_GRANTED: readonly PermissionCode[] = ["DATA_TRASH"];
 /** ADR-0238 Đ2 (luật kéo theo): người giữ «Quyền xoá» phải giữ ít nhất một trong các quyền này. Bản chép ở `R-STF-XOA-1` (scripts/audit-checks.mjs) — bài canh đối chiếu. */
 export const GOC_CUA_QUYEN_XOA: readonly PermissionCode[] = ["ADMIN", "ACCOUNTING", "SALES_MANAGER"];
+/**
+ * ADR-0240 Đ1–Đ2: «Quyền xoá» cấp THEO VAI TRÒ. Chính sách = với mỗi quyền gốc (Quản trị, Kế toán, Quản lý bán hàng) công tắc đang BẬT hay TẮT; dữ liệu ở bảng `stf_role_grant_policy`
+ * (module staff), một dòng hiệu lực mỗi quyền gốc, không có dòng = TẮT. Tham số BẮT BUỘC của `effectivePermissions`: quên truyền thì lỗi kiểu, không lặng lẽ tính như «mọi công tắc tắt».
+ */
+export type GocQuyenXoa = "ADMIN" | "ACCOUNTING" | "SALES_MANAGER";
+export type ChinhSachQuyenXoa = Readonly<Record<GocQuyenXoa, boolean>>;
+/** Mọi công tắc tắt = bản phát hành đầu (không ai đổi quyền). Dùng ở nơi chỉ có vai bên ngoài (không bao giờ nhận «Quyền xoá») và ở bài kiểm. */
+export const CHINH_SACH_QUYEN_XOA_TAT: ChinhSachQuyenXoa = { ADMIN: false, ACCOUNTING: false, SALES_MANAGER: false };
+/** Thứ tự cố định của ba quyền gốc trong dấu vân chính sách và trong bảng xem trước (cùng GOC_CUA_QUYEN_XOA). */
+export const GOC_QUYEN_XOA_THU_TU: readonly GocQuyenXoa[] = ["ADMIN", "ACCOUNTING", "SALES_MANAGER"];
+/** Dấu vân chính sách: chuỗi ba ký tự 0/1 theo GOC_QUYEN_XOA_THU_TU. Câu chốt của lô ghi so cột này (IS NOT) với cùng biểu thức đọc từ CSDL. */
+export const dauVanChinhSach = (p: ChinhSachQuyenXoa): string => GOC_QUYEN_XOA_THU_TU.map((g) => (p[g] ? "1" : "0")).join("");
 export const CAU_QUYEN_XOA_CHI_TOAN_QUYEN = "Chỉ Toàn quyền mới cấp hoặc gỡ Quyền xoá.";
 export const CAU_QUYEN_XOA_THIEU_GOC = "Quyền xoá chỉ cấp cho người có quyền Quản trị, Kế toán hoặc Quản lý bán hàng. Nhờ Toàn quyền gỡ Quyền xoá trước khi bỏ các quyền đó.";
 const XOA_CHI_TOAN_QUYEN_PROBLEM: RoleProblem = { forbidden: true, message: CAU_QUYEN_XOA_CHI_TOAN_QUYEN };
@@ -94,6 +106,13 @@ const XOA_CHI_TOAN_QUYEN_PROBLEM: RoleProblem = { forbidden: true, message: CAU_
  */
 export function quyenXoaThieuGocProblem(perms: readonly PermissionCode[]): RoleProblem | null {
   return perms.some((p) => TOAN_QUYEN_GRANTED.includes(p)) && !perms.some((p) => GOC_CUA_QUYEN_XOA.includes(p)) ? { forbidden: false, message: CAU_QUYEN_XOA_THIEU_GOC } : null;
+}
+
+const boMaQuyenXoa = (perms: readonly PermissionCode[]): PermissionCode[] => perms.filter((p) => !TOAN_QUYEN_GRANTED.includes(p));
+/** Quyền «Quyền xoá» HIỆN CÓ của tài khoản đúng bằng kết quả cách tính (L1) từ vai + dòng cộng/bớt hiện có ⇒ phần chênh sau khi đổi vai chỉ do vai trò sinh ra. */
+function chenhQuyenXoaChiDoVaiTro(roles: readonly RoleCode[], adj: Adjustments, current: readonly PermissionCode[], chinhSach: ChinhSachQuyenXoa): boolean {
+  if (roles.length === 0) return !current.some((p) => TOAN_QUYEN_GRANTED.includes(p)); // tài khoản chưa có vai (tạo mới / kiểu cũ): nới chỉ khi chưa mang mã (mã cấp tay kiểu cũ vẫn chỉ Toàn quyền gỡ)
+  return TOAN_QUYEN_GRANTED.every((p) => effectivePermissions(roles, adj, chinhSach).permissions.includes(p) === current.includes(p));
 }
 
 export function canManageAccount(actor: readonly PermissionCode[], target: readonly PermissionCode[]): boolean {
@@ -193,9 +212,11 @@ export interface Adjustments {
  * Quyền hiệu lực = mặc định của vai + cộng tay − bớt tay, rồi lọc LC-1 (nhóm bên ngoài chỉ giữ EXTERNAL_PERMISSIONS — ADR-0048 B2.1). `dropped` = quyền bị luật cứng gạt —
  * lưới phòng thủ: đầu vào đã qua roleAssignmentProblem thì rỗng.
  */
-export function effectivePermissions(roles: readonly RoleCode[], adj: Adjustments): { permissions: PermissionCode[]; dropped: PermissionCode[] } {
+export function effectivePermissions(roles: readonly RoleCode[], adj: Adjustments, chinhSach: ChinhSachQuyenXoa): { permissions: PermissionCode[]; dropped: PermissionCode[] } {
   const want = new Set<PermissionCode>([...defaultPermissions(roles), ...adj.adds]);
   for (const p of adj.removes) want.delete(p);
+  // ADR-0240 Đ2: «Quyền xoá» có nhờ vai trò khi tập quyền có một quyền gốc đang BẬT, không giữ Toàn quyền (đã xoá được mọi loại), và «Bớt đi» không loại nó. Vai bên ngoài không nhận.
+  if (groupOf(roles) !== "EXTERNAL" && !want.has("SUPER_ADMIN") && !adj.removes.includes("DATA_TRASH") && GOC_QUYEN_XOA_THU_TU.some((g) => chinhSach[g] && want.has(g))) want.add("DATA_TRASH");
   const ordered = PERMISSION_CODES.filter((p) => want.has(p));
   if (groupOf(roles) !== "EXTERNAL") return { permissions: ordered, dropped: [] };
   return { permissions: ordered.filter(isExternalPermission), dropped: ordered.filter((p) => !isExternalPermission(p)) };
@@ -206,8 +227,8 @@ export function effectivePermissions(roles: readonly RoleCode[], adj: Adjustment
  * tài khoản của chính người dùng, để báo rõ và không lưu gì (trước đây tên/SĐT lưu xong rồi vai mới bị máy chủ từ chối). Đổi vai mà quyền giữ nguyên
  * (ví dụ chuyển sang vai IT — ADR-0044) vẫn được. Máy chủ vẫn là chốt chặn.
  */
-export function tuDoiQuyenCuaMinh(current: readonly PermissionCode[], next: Adjustments & { readonly roles: readonly RoleCode[] }): boolean {
-  const sau = effectivePermissions(next.roles, next).permissions;
+export function tuDoiQuyenCuaMinh(current: readonly PermissionCode[], next: Adjustments & { readonly roles: readonly RoleCode[] }, chinhSach: ChinhSachQuyenXoa): boolean {
+  const sau = effectivePermissions(next.roles, next, chinhSach).permissions;
   return sau.length !== current.length || sau.some((p) => !current.includes(p));
 }
 
@@ -274,6 +295,8 @@ export function roleAssignmentProblem(a: {
   currentPermissions: readonly PermissionCode[];
   currentAdjustments: Adjustments;
   next: RoleAssignment;
+  /** ADR-0240 L1: chính sách «Quyền xoá» theo vai trò hiện hành — BẮT BUỘC (quên = lỗi kiểu). */
+  chinhSach: ChinhSachQuyenXoa;
 }): RoleProblem | null {
   // ADR-0238 Đ2: ĐỔI dòng chỉnh tay «Quyền xoá» (thêm / bớt, kể cả «ngủ» — quyền hiệu lực chưa đổi) chỉ Toàn quyền. Đứng ĐẦU hàm (403 trước mọi câu 400) và TRƯỚC chỗ tách
   // nhánh nên áp cho CẢ HAI nhánh: Quản trị (như phép so `tayToanQuyen`) và người không giữ Quản trị (như phép so QUAN_TRI_GRANTED).
@@ -318,11 +341,14 @@ export function roleAssignmentProblem(a: {
     if (adjustmentChanged.length) return { forbidden: true, message: capCaoMessage(adjustmentChanged) };
     }
   }
-  const next = effectivePermissions(a.next.roles, a.next).permissions;
+  const next = effectivePermissions(a.next.roles, a.next, a.chinhSach).permissions;
   // ADR-0238 Đ2 (luật kéo theo): với mọi người làm, kể cả Toàn quyền — đổi vai làm mất gốc khi còn mã ⇒ từ chối, phải nhờ Toàn quyền gỡ mã trước.
   const thieuGoc = quyenXoaThieuGocProblem(next);
   if (thieuGoc) return thieuGoc;
-  const high = highPermissionProblem(a.actorIsSuper, a.currentPermissions, next, a.actorLaQuanTri);
+  // ADR-0240 L4: Quản trị (không Toàn quyền) gán / gỡ vai đang bật thì «Quyền xoá» tới / đi THEO VAI — phép so quyền hiệu lực bỏ qua phần chênh đó. Chỉ khi quyền HIỆN CÓ khớp cách tính
+  // theo luật (không có cấp tay kiểu cũ nằm ngoài dòng cộng/bớt: Quản trị không được gỡ nó bằng cách gán vai) và đã qua phép so dòng cộng/bớt ở đầu hàm.
+  const boQuaVaiTro = !a.actorIsSuper && a.actorLaQuanTri === true && chenhQuyenXoaChiDoVaiTro(a.currentRoles, a.currentAdjustments, a.currentPermissions, a.chinhSach);
+  const high = highPermissionProblem(a.actorIsSuper, boQuaVaiTro ? boMaQuyenXoa(a.currentPermissions) : a.currentPermissions, boQuaVaiTro ? boMaQuyenXoa(next) : next, a.actorLaQuanTri);
   if (high) return high;
   // LC-1b, rồi ADR-0083 điều 1e (chủ dự án 2026-10-01 "chặn luôn"): vai nội bộ + cộng tay quyền bên ngoài = tài khoản lai — cùng câu với đường quyền cũ.
   const lai = taiKhoanLaiProblem(next) ?? laiNoiBoBenNgoaiProblem(next);

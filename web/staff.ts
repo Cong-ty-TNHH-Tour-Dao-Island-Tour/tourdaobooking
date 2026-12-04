@@ -5,12 +5,13 @@
 import { ApiError, api, type StaffAccount, type Api } from "./api";
 import { NHAN_LY_DO_KHOP } from "../src/shared/ho-so-trung";
 import { PERMISSION_CODES, PERMISSION_LABEL, can, isExternalPermission, type PermissionCode } from "../src/shared/permissions";
-import { ROLE_CODES, canManageAccount, rolesLabelTheo, tuDoiQuyenCuaMinh } from "../src/shared/roles";
+import { CHINH_SACH_QUYEN_XOA_TAT, ROLE_CODES, canManageAccount, rolesLabelTheo, tuDoiQuyenCuaMinh, type ChinhSachQuyenXoa } from "../src/shared/roles";
 import { CAU_CHO_QUAN_TRI_CAP_PIN, CAU_NHAC_DAT_LAI_PIN_SAU_GAN_VAI } from "../src/shared/xem-moi-khach";
 import { chonLocHopLe, locTheoVai, nutLocVai } from "../src/shared/loc-tai-khoan";
 import { homeRedirect } from "../src/shared/start-page";
 import { byId, h, replaceChildren } from "./dom";
 import { hoiXacNhan, moBangTruot, type BangTruot } from "./bang-truot";
+import { dungKhoiQuyenXoa } from "./quyen-xoa-vai-tro";
 import { trangThaiHeThong, trangThaiToanTrang } from "./trang-thai-he-thong";
 import { nhoKhoi } from "./giu-khoi";
 import { dateTime } from "./format";
@@ -31,6 +32,7 @@ const listCardsEl = byId("list-cards");
 const locVaiEl = byId("loc-vai");
 const secretEl = byId("secret");
 const khoiEl = byId("tk-khoi");
+const quyenXoaEl = byId("quyen-xoa");
 const permissionsLabel = (list: readonly PermissionCode[]): string => (list.length ? list.map((p) => PERMISSION_LABEL[p]).join(", ") : "—");
 const sameSet = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
 
@@ -41,12 +43,17 @@ const baoLoi = (cau: string | null): void => showError(noiLoi, cau);
 /** Tài khoản đã gán vai → tên vai; chưa gán → quyền cũ kèm ghi chú (chờ chuyển sang cách mới, đặc tả §14). */
 // Task 3b: tên vai hiện hành từ máy chủ (GET /api/staff → tenVai); trước lần nạp đầu / nạp lỗi thì rỗng ⇒ tên gốc.
 let tenVai: Readonly<Record<string, string>> = {};
+// ADR-0240 L1: chính sách «Quyền xoá» theo vai trò từ máy chủ (GET /api/staff → quyenXoaTheoVai) — màn Sửa tài khoản tính quyền xem trước và «tự đổi quyền của mình» CÓ cả công tắc.
+// Khối «Quyền xoá theo vai trò» ở web/quyen-xoa-vai-tro.ts (chỉ Toàn quyền thấy); câu «Bớt đi» ở màn Sửa (openEdit).
+let chinhSachQuyenXoa: ChinhSachQuyenXoa = CHINH_SACH_QUYEN_XOA_TAT;
 const accessLabel = (s: StaffAccount): string => (s.roles.length ? rolesLabelTheo(s.roles, tenVai) : s.lamChoToChuc ? "Người làm cho tổ chức" : `${permissionsLabel(s.permissions)} (chưa gán vai trò)`);
 const EMPTY: RolePickerValue = { roles: [], adds: [], removes: [], reason: "" };
 const TU_DOI_QUYEN = "Vai trò vừa chọn làm đổi quyền của chính bạn — không ai tự đổi quyền của mình được (chống tự khoá). Hãy nhờ người quản trị khác. Chưa lưu gì.";
 const TU_DOI_QUYEN_TOAN_QUYEN =
   "Vai trò vừa chọn làm đổi quyền của chính bạn — không ai tự đổi quyền của mình được (chống tự khoá). Toàn quyền đã làm được mọi việc của mọi vai trò, nên không cần tự gán thêm. Chưa lưu gì.";
 const sameAssignment = (a: RolePickerValue, b: RolePickerValue): boolean => sameSet(a.roles, b.roles) && sameSet(a.adds, b.adds) && sameSet(a.removes, b.removes);
+const CAU_QUYEN_XOA_NHO_VAI_TRO = "Người này có Quyền xoá nhờ vai trò. Muốn bỏ riêng cho người này, hãy nhờ Toàn quyền.";
+const CAU_QUYEN_XOA_NHO_VAI_TRO_TOAN_QUYEN = "Người này có Quyền xoá nhờ vai trò. Muốn bỏ riêng cho người này, mở «Chỉnh riêng cho người này» và tích Quyền xoá ở mục «Bớt đi».";
 let meSuper = false;
 let meQuanTri = false; // ADR-0169 Đ3
 // ADR-0042 + ADR-0071 điều 1e: đặt lại PIN, gỡ Face ID, mở khoá — Quản trị + Toàn quyền (ô account.access.manage); HCNS không thấy nút (máy chủ vẫn chặn 403).
@@ -381,7 +388,7 @@ function card(s: Api.StaffListRowDto): HTMLElement {
   );
 }
 
-async function openEdit(s: StaffAccount, opener: HTMLElement | null): Promise<void> {
+async function openEdit(s: Api.StaffListRowDto, opener: HTMLElement | null): Promise<void> {
   const legacy = s.roles.length === 0 && !s.lamChoToChuc; // chưa gán vai: đang dùng quyền cũ (tài khoản chỉ làm cho tổ chức, ADR-0213, không tính)
   // ADR-0083 điều 1a, 1d: sửa quyền kiểu cũ (PUT …/permissions) chỉ người hỏi được ô gán/gỡ Toàn quyền — cùng bảng với máy chủ; người khác chuyển sang vai.
   const quyenCu = legacy && meSuper;
@@ -394,7 +401,8 @@ async function openEdit(s: StaffAccount, opener: HTMLElement | null): Promise<vo
   const name = h("input", { id: "sua-ten", class: "o", type: "text", value: s.fullName, maxLength: 200 });
   const phone = h("input", { id: "sua-sdt", class: "o", type: "tel", value: s.phone });
   const isMe = s.id === me.id;
-  const picker = rolePicker({ initial: saved, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: s.permissions, tenVai });
+  const picker = rolePicker({ initial: saved, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: s.permissions, tenVai, chinhSach: chinhSachQuyenXoa, // ADR-0240 Đ4: người có «Quyền xoá» nhờ vai trò — câu nằm NGAY TRÊN «Chỉnh riêng cho người này»; chỉ Toàn quyền đổi dòng «Bớt đi», người khác được chỉ sang Toàn quyền.
+    ghiChuChinhRieng: !legacy && s.quyenXoaNguon === "vai_tro" ? (meSuper ? CAU_QUYEN_XOA_NHO_VAI_TRO_TOAN_QUYEN : CAU_QUYEN_XOA_NHO_VAI_TRO) : undefined });
   const boxes = new Map<PermissionCode, HTMLInputElement>();
   const permissionBoxes = PERMISSION_CODES.map((code) => {
     const box = h("input", { type: "checkbox", class: "o-tick", checked: s.permissions.includes(code), disabled: isMe });
@@ -438,7 +446,7 @@ async function openEdit(s: StaffAccount, opener: HTMLElement | null): Promise<vo
     if (!legacy && chosen.roles.length === 0) return baoLoi("Chọn ít nhất một vai trò.");
     if (quyenCu && chosen.roles.length === 0 && !isMe && legacyPerms.length === 0) return baoLoi("Chọn ít nhất một vai trò (hoặc một quyền cũ).");
     // Chủ dự án 2026-10-01: báo TRƯỚC khi lưu (không lưu nửa chừng) khi vai vừa chọn làm đổi quyền của chính mình.
-    if (isMe && chosen.roles.length > 0 && !sameAssignment(chosen, saved) && tuDoiQuyenCuaMinh(s.permissions, chosen)) {
+    if (isMe && chosen.roles.length > 0 && !sameAssignment(chosen, saved) && tuDoiQuyenCuaMinh(s.permissions, chosen, chinhSachQuyenXoa)) {
       return baoLoi(meSuper ? TU_DOI_QUYEN_TOAN_QUYEN : TU_DOI_QUYEN);
     }
     save.disabled = true;
@@ -469,12 +477,16 @@ async function openEdit(s: StaffAccount, opener: HTMLElement | null): Promise<vo
   });
 }
 
+let khoiQuyenXoa: ReturnType<typeof dungKhoiQuyenXoa> | null = null;
+
 async function load(): Promise<void> {
   void napCap(); // chạy song song với danh sách, KHÔNG chờ: lỗi route cấp không chặn bảng (null ⇒ ô «—»), chậm cũng không làm bảng chậm theo
   const r = await act(() => api<Api.StaffListResponse>("/api/staff"));
   if (!r) return;
   accounts = r.staff;
   tenVai = r.tenVai;
+  chinhSachQuyenXoa = { ...CHINH_SACH_QUYEN_XOA_TAT, ...Object.fromEntries(r.quyenXoaTheoVai.map((d) => [d.goc, d.bat])) };
+  khoiQuyenXoa?.ve(r);
   ve();
   daVeLanDau = true;
 }
@@ -521,7 +533,7 @@ const addLoi = h("div", { class: "alert", role: "alert", hidden: true });
 let bangThem: BangTruot | null = null;
 
 function setupAddForm(): void {
-  addPicker = rolePicker({ initial: EMPTY, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: null, tenVai });
+  addPicker = rolePicker({ initial: EMPTY, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: null, tenVai, chinhSach: chinhSachQuyenXoa });
   replaceChildren(byId("add-perms"), addPicker.el, existingNote);
 }
 
@@ -710,8 +722,13 @@ else {
   for (const th of document.querySelectorAll<HTMLElement>("#tk-khoi th:not(#cot-cap)")) anPhanTu(anCot(th.textContent === "Tạo lúc" ? "createdAt" : th.textContent === "Đăng nhập gần nhất" ? "lastLoginAt" : ""), th);
   // Cột «Số điện thoại», «Tạo lúc», «Đăng nhập gần nhất» là cột phụ, nội dung nằm ở dòng phụ dưới tên (thuộc tính đặt ở đây để hàng tiêu đề trong HTML giữ nguyên dạng cũ).
   for (const th of document.querySelectorAll<HTMLElement>("#tk-khoi th")) if (["Số điện thoại", "Tạo lúc", "Đăng nhập gần nhất"].includes(th.textContent ?? "")) th.setAttribute("data-cot-phu", "");
+  khoiQuyenXoa = dungKhoiQuyenXoa({ goc: quyenXoaEl, duocDoi: meSuper, taiLai: load, baoLoi, quanDuoc: (s) => quanDuoc(s), moSua: (s, nut) => void openEdit(s, nut) });
   await load();
-  // ADR-0238 Đ6: lối «Sửa» của khối «Người giữ Quyền xoá» ở trang Thùng rác — `/staff?id=<mã tài khoản>` mở thẳng màn sửa có sẵn của đúng tài khoản đó (khi người xem quản lý
+  if (location.hash === "#quyen-xoa" && !quyenXoaEl.hidden) {
+    (quyenXoaEl as HTMLDetailsElement).open = true; // khối thu gọn mặc định; đi từ trang «Dữ liệu đã xoá» thì mở sẵn
+    quyenXoaEl.scrollIntoView({ block: "start" });
+  } // lối từ trang «Dữ liệu đã xoá»: khối hiện sau lần nạp nên trình duyệt chưa nhảy tới được
+  // ADR-0238 Đ6 (đặc tả ADR-0240 Đ4): lối «Sửa» ở khối «Người giữ Quyền xoá» (trên trang này) — `/staff?id=<mã tài khoản>` mở thẳng màn sửa có sẵn của đúng tài khoản đó (khi người xem quản lý
   // được tài khoản — cùng điều kiện nút «Sửa» của dòng). Không lệnh ghi mới: cấp / gỡ «Quyền xoá» vẫn qua đường đổi quyền có sẵn.
   const idMo = new URLSearchParams(location.search).get("id");
   const tkMo = idMo ? accounts.find((a) => a.id === idMo) : undefined;
