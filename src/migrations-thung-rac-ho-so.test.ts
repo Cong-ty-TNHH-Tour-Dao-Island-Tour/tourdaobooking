@@ -402,6 +402,9 @@ test("hồ sơ ở Thùng rác: sửa pty_party, thêm liên hệ, thêm vai, đ
   lienHe(d, x);
   vai(d, x);
   assert.equal(datNguoiDat(donSong, x).changes, 1);
+  // Soát Task 1 (nhỏ 7): «khôi phục rồi MỌI lệnh trên lại được» — kể cả đơn MỚI đặt tên hồ sơ (câu chèn, không chỉ câu sửa).
+  const donMoi = don(d, s, x);
+  assert.equal(one<{ b: string }>(d, "SELECT booker_party_id AS b FROM orders WHERE id = ?", donMoi).b, x, "đơn mới đặt tên hồ sơ vừa khôi phục");
 });
 
 test("hồ sơ PHỤ đã gộp vào hồ sơ ở Thùng rác: thêm liên hệ, sửa liên hệ ⇒ da_xoa; hồ sơ phụ của hồ sơ chính còn sống ⇒ được (sinh đôi)", () => {
