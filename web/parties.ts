@@ -409,7 +409,7 @@ async function openDetail(id: string): Promise<void> {
 
   // Mục "Giấy tờ" (ADR-0040 D2; bản vẽ 04): chỉ hồ sơ CÁ NHÂN, chỉ người giữ ô party.document.write (Quản trị, Toàn quyền) — party.view KHÔNG mở giấy tờ.
   const giayTo = can(me, "party.document.write") && p.kind === "PERSON" ? h("section", { id: "giay-to", class: "khoi vc-gt-section", "data-kieu": "bang", "aria-labelledby": "giay-to-title" }) : null;
-  if (giayTo) void veGiayTo(giayTo, daXoa ? { ...p, editable: false } : p); // hồ sơ đã xoá: chỉ xem (thêm / sửa / xem đủ số đều 410 với mọi ghế — ruling 20)
+  if (giayTo) void veGiayTo(giayTo, daXoa ? { ...p, editable: false } : p, daXoa); // hồ sơ đã xoá: chỉ xem (thêm / sửa / xem đủ số đều 410 với mọi ghế — ruling 20)
   // Mục "Tài khoản nhận tiền" (ADR-0108 đ2): chỉ hồ sơ ĐANG là công ty chủ, chỉ người giữ ô company.legal.write. Số tài khoản không viết thẳng ở mã (kho tri thức
   // Trợ lý chỉ gom chữ viết thẳng) — luôn đọc từ máy chủ.
   const laChu = p.roles.some((x) => x.roleTypeCode === OWNER_COMPANY_ROLE && x.validTo === null);
@@ -460,11 +460,14 @@ async function openDetail(id: string): Promise<void> {
         ? [luoi(null, field("Công việc", rType), oNoiLam, field("Từ ngày (mặc định hôm nay)", rFrom)), thanhNut(null, addRole)]
         : [daGop ? null : h("p", { class: "muted" }, "Chỉ quản trị viên thêm hoặc kết thúc công việc.")]),
     ),
-    khoi(
-      { tieuDe: "Người liên hệ, tài xế", capTieuDe: "h3" }, // G3 (ADR-0048): mục này nay gồm cả quan hệ "Tài xế của"
-      h("div", { class: "ds-dong" }, ...relRows),
-      ...(quanTri ? [luoi(null, field("Loại", relDir), field("Tìm hồ sơ", relQ), field("Chọn", relPick)), thanhNut(null, addRel)] : []),
-    ),
+    // Hồ sơ đã xoá chỉ xem: khối không có dòng nào và không có ô thêm thì ẩn hẳn (không để tiêu đề trơ).
+    daXoa && relRows.length === 0
+      ? null
+      : khoi(
+          { tieuDe: "Người liên hệ, tài xế", capTieuDe: "h3" }, // G3 (ADR-0048): mục này nay gồm cả quan hệ "Tài xế của"
+          h("div", { class: "ds-dong" }, ...relRows),
+          ...(quanTri ? [luoi(null, field("Loại", relDir), field("Tìm hồ sơ", relQ), field("Chọn", relPick)), thanhNut(null, addRel)] : []),
+        ),
     khoiToChuc,
     mucDaGop,
     giayTo,
@@ -689,7 +692,7 @@ async function moNghiTrung(): Promise<void> {
 // Số LUÔN che (máy chủ che — maskedNumber); "Xem đủ số" (ô party.document.reveal) = hộp xác nhận → POST …/reveal (một dòng nhật ký, không kèm số) → số hiện đủ
 // trong ô số, đếm ngược, tự che. Ghi (Thêm / Gia hạn / Sửa sai) và xem đủ số chỉ khi `editable` — cùng điều kiện máy chủ hỏi ở route ghi (hồ sơ gắn tài khoản cấp
 // trên → 403, Ruling R8). Điện thoại: danh sách + "Thêm giấy tờ" cuối mục; máy tính (≥900px): bảng, nút ở đầu mục.
-async function veGiayTo(sec: HTMLElement, p: Api.PartyDto): Promise<void> {
+async function veGiayTo(sec: HTMLElement, p: Api.PartyDto, daXoa = false): Promise<void> {
   boCheSo.che();
   const loi = h("div", { class: "vc-field-error vc-gt-error", role: "alert", hidden: true });
   const baoLoi = (err: unknown) => {
@@ -726,7 +729,7 @@ async function veGiayTo(sec: HTMLElement, p: Api.PartyDto): Promise<void> {
           docs = r.documents;
           moc = r.warnDays;
         } catch (err) {
-          if (err instanceof ApiError && err.status === 409) void veGiayTo(sec, p); // dòng đã cũ: nạp lại ngầm, bảng vẫn hiện câu của máy chủ
+          if (err instanceof ApiError && err.status === 409) void veGiayTo(sec, p, daXoa); // dòng đã cũ: nạp lại ngầm, bảng vẫn hiện câu của máy chủ
           throw err;
         }
         ve();
@@ -857,7 +860,7 @@ async function veGiayTo(sec: HTMLElement, p: Api.PartyDto): Promise<void> {
     replaceChildren(
       sec,
       h("div", { class: "vc-gt-head" }, h("h3", { id: "giay-to-title", tabindex: -1 }, "Giấy tờ"), themTren),
-      ghi ? null : h("p", { class: "vc-readonly-note" }, p.mergedInto ? "Hồ sơ đã gộp: chỉ xem." : "Tài khoản cấp trên: chỉ xem — không thêm, gia hạn, sửa hay xem đủ số."),
+      ghi ? null : h("p", { class: "vc-readonly-note" }, daXoa ? "Hồ sơ này đã bị xoá: chỉ xem." : p.mergedInto ? "Hồ sơ đã gộp: chỉ xem." : "Tài khoản cấp trên: chỉ xem — không thêm, gia hạn, sửa hay xem đủ số."),
       loi,
       h("div", { class: "vc-docs-list vc-narrow" }, ...(khoi.length ? khoi : [trong()])),
       h(
