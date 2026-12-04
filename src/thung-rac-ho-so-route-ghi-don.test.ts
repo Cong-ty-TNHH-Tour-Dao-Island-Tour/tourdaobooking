@@ -241,7 +241,7 @@ test("van-chuyen (Task 6; ruling 1) — xe, dòng giá thuê, chuyến, người
   }
 });
 
-test("van-chuyen (Task 6; ruling 25) — bốn lệnh chi phí chuyến xe thuê của NHÀ XE ở Thùng rác là lệnh SỔ TIỀN (miễn, ADR-0165 Đ3): Kế toán / Quản trị điều chỉnh, đảo dòng điều chỉnh trên chuyến đã chạy và ghi phí huỷ muộn cho nhà xe cũ (201, dòng mang nhà xe đã xoá); lấy lại giá bảng / giá thoả thuận trả ĐÚNG mã của nhà xe còn sống (chỉ chạy khi chưa xuất bến — chuyến chưa chạy của nhà xe chặn lệnh Xoá); không 410, không 500", async () => {
+test("van-chuyen (Task 6; ruling 25, 32) — lệnh chi phí chuyến xe thuê của NHÀ XE ở Thùng rác: điều chỉnh, đảo dòng là lệnh SỔ TIỀN (miễn, ADR-0165 Đ3) — Kế toán / Quản trị điều chỉnh, đảo dòng điều chỉnh trên chuyến đã chạy và ghi phí huỷ muộn cho nhà xe cũ (201, dòng mang nhà xe đã xoá); lấy lại giá bảng / giá thoả thuận (qua cổng — lưới chỉ với chuyến chưa xuất bến, ruling 32) trả ĐÚNG mã của nhà xe còn sống trên chuyến đã chạy; không 410, không 500", async () => {
   const tat = batDongHo();
   try {
     const w = setupVc();
@@ -305,6 +305,56 @@ test("van-chuyen (Task 6; ruling 25) — bốn lệnh chi phí chuyến xe thuê
     }
     assert.deepEqual(loi, []);
     assert.equal(w.q("SELECT count(*) n FROM v_pty_party_trash WHERE party_id IN (?, ?)", nx.x, tx.x)[0].n, 2, "hai hồ sơ vẫn ở Thùng rác");
+  } finally {
+    tat();
+  }
+});
+
+test("van-chuyen (Task 6; ruling 32) — LƯỚI của «lấy lại giá bảng» / «giá thoả thuận»: chuyến CHƯA XUẤT BẾN mà nhà xe hay tài xế ở Thùng rác (đặt tay — lệnh Xoá thật bị chuyến đó chặn) ⇒ Kế toán, Quản trị 410, không dòng chi phí nào; sinh đôi còn sống ⇒ đúng mã cũ", async () => {
+  const tat = batDongHo();
+  try {
+    const w = setupVc();
+    const tuyen = (await w.call("POST", "/api/van-chuyen/tuyen", { as: ACC, body: { ten: "Tuyến thử lưới" } })).json.tuyen.find((t: any) => t.ten === "Tuyến thử lưới").ma as string;
+    await w.call("POST", "/api/van-chuyen/co-xe", { as: ACC, body: { tuSoKhach: 10, denSoKhach: 16 } });
+    const vaoThungRac = (pid: string) => {
+      const at = new Date().toISOString();
+      w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+        .run(crypto.randomUUID(), pid, at, SUP, at, SUP, at, SUP);
+    };
+    // Chuyến thiếu giá (xe 16 chỗ, chưa có dòng giá khớp) ⇒ hai lệnh đặt giá hợp lệ với nhà xe còn sống.
+    const chuyen: Record<string, string> = {};
+    const gio: Record<string, [string, string]> = { nx: ["12:30", "13:30"], tx: ["14:00", "15:00"], y: ["16:00", "17:00"] };
+    const nx: Record<string, string> = {};
+    for (const b of ["nx", "tx", "y"] as const) {
+      nx[b] = nhaXeKhung(w, b === "y" ? "Nhà Xe Lưới Sống" : `${DAU} Nhà Xe Lưới ${b}`);
+      const r = await w.call("POST", "/api/van-chuyen/chuyen", { as: BH_VC, body: { requestId: uuid(), xeId: xeNhaXe(w, nx[b]!, 16), taiXePartyId: taiXeNhaXe(w, nx[b]!), tuyen,
+        batDau: { ngay: NGAY, gio: gio[b]![0] }, ketThuc: { ngay: NGAY, gio: gio[b]![1] } } });
+      assert.equal(r.status, 201, r.text);
+      chuyen[b] = r.json.chuyen.id as string;
+    }
+    vaoThungRac(nx.nx!);
+    vaoThungRac(String(w.q("SELECT driver_party_id d FROM vc_trip_driver WHERE trip_id = ? AND valid_to_at IS NULL", chuyen.tx)[0].d));
+    const loi: string[] = [];
+    const goi = async (as: string, c: string, duoi: string, than: Record<string, unknown>): Promise<Res> => {
+      const pb = (await w.call("GET", `/api/van-chuyen/chuyen/${c}/chi-phi`, { as })).json.chiPhi.phienBanChiPhi as number;
+      return w.call("POST", `/api/van-chuyen/chuyen/${c}/chi-phi/${duoi}`, { as, body: { requestId: uuid(), phienBanChiPhi: pb, ...than } });
+    };
+    for (const ghe of [ACC, ADM]) {
+      for (const [duoi, than] of [["chup-lai", {}], ["gia-thoa-thuan", { soTien: 1_350_000, ghiChu: "đã chốt với nhà xe" }]] as const) {
+        for (const b of ["nx", "tx"] as const) {
+          const truoc = w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE trip_id = ?", chuyen[b])[0].n;
+          const r = await goi(ghe, chuyen[b]!, duoi, than);
+          if (r.status !== 410 || JSON.stringify(r.json) !== JSON.stringify(DA_XOA)) loi.push(`${duoi} · ${b} đã xoá · ${ghe}: ${r.status} ${r.text.slice(0, 140)}`);
+          if (w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE trip_id = ?", chuyen[b])[0].n !== truoc) loi.push(`${duoi} · ${b} · ${ghe}: có dòng chi phí mới`);
+        }
+      }
+    }
+    // Sinh đôi còn sống: lệnh đi tiếp như cũ (409 «chưa có giá bảng» rồi 201 giá thoả thuận).
+    const y1 = await goi(ACC, chuyen.y!, "chup-lai", {});
+    if (y1.status !== 409 || y1.json?.error?.code !== "khong_co_gia_bang") loi.push(`chup-lai · còn sống: ${y1.status} ${y1.text.slice(0, 140)}`);
+    const y2 = await goi(ACC, chuyen.y!, "gia-thoa-thuan", { soTien: 1_350_000, ghiChu: "đã chốt với nhà xe" });
+    if (y2.status !== 201) loi.push(`gia-thoa-thuan · còn sống: ${y2.status} ${y2.text.slice(0, 140)}`);
+    assert.deepEqual(loi, []);
   } finally {
     tat();
   }

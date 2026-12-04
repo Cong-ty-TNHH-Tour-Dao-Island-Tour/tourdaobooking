@@ -48,7 +48,7 @@ import { coSuatChuyenVao, hanTuChoiCuaCap } from "./han-tu-choi-repo";
 import type { KhungTaiXe } from "./tai-xe-dto";
 import { lyDoGiu, type LyDoGiu } from "../../shared/ly-do-giu";
 import { isISODate, msToVnLocal } from "../../shared/vn-date";
-import { eventByRequest, eventsByTrips, tripCountByDate, tripsByDate, tripsCuaTaiXe, tripsTouching } from "./chuyen-repo";
+import { eventByRequest, eventsByTrips, tripById, tripCountByDate, tripsByDate, tripsCuaTaiXe, tripsTouching } from "./chuyen-repo";
 /** ADR-0232 Đ4 — hàm công bố cho gốc lắp ráp (ctx.taiXeLaiChang của anh-ban-giao). */
 export { taiXeLaiChang } from "./chuyen-repo";
 import { loTaoChuyen } from "./dieu-phoi";
@@ -1243,19 +1243,35 @@ export const vanChuyenModule: AppModule = {
       const now = new Date();
       return phanHoiChiPhi(env.DB, id, nhanNhanVien, ID_CHUYEN_RE.test(id) ? await lenhDaoDong(env.DB, id, than.value, staff, now, vnToday(now)) : null);
     }),
-    route("POST", "/api/van-chuyen/chuyen/:id/chi-phi/chup-lai", "office", async ({ env, request, params, staff, nhanNhanVien }) => {
+    // ADR-0238 Phần 2 (ruling 32): «lấy lại giá bảng» và «giá thoả thuận» chỉ chạy trên chuyến CHƯA XUẤT BẾN — chuyến đó chặn lệnh Xoá nhà xe / tài xế của nó, nên cổng hồ sơ ở đây là
+    // LƯỚI: sau ô quyền và thân, chỉ với chuyến PLANNED (chuyến khác đi tiếp để lệnh trả đúng câu 409 «chưa chạy» như nhà xe còn sống — bài «ruling 25»).
+    route("POST", "/api/van-chuyen/chuyen/:id/chi-phi/chup-lai", "office", async ({ env, request, params, staff, nhanNhanVien, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "transport.cost.adjust")) return CAN_CHI_PHI();
       const id = params.id ?? "";
       const than = docChupLai(await readJson(request));
       if (!than.ok) return error(400, "invalid_input", than.message);
+      const t = ID_CHUYEN_RE.test(id) ? await tripById(env.DB, id) : null;
+      if (t?.status === "PLANNED") {
+        for (const p of [t.carrier_party_id, t.driver_party_id]) {
+          const daXoa = p ? await chanGhiHoSoDaXoa(p) : null;
+          if (daXoa) return daXoa;
+        }
+      }
       const now = new Date();
       return phanHoiChiPhi(env.DB, id, nhanNhanVien, ID_CHUYEN_RE.test(id) ? await lenhChupLai(env.DB, id, than.value, staff, now, vnToday(now)) : null);
     }),
-    route("POST", "/api/van-chuyen/chuyen/:id/chi-phi/gia-thoa-thuan", "office", async ({ env, request, params, staff, nhanNhanVien }) => {
+    route("POST", "/api/van-chuyen/chuyen/:id/chi-phi/gia-thoa-thuan", "office", async ({ env, request, params, staff, nhanNhanVien, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "transport.cost.adjust")) return CAN_CHI_PHI();
       const id = params.id ?? "";
       const than = docGiaThoaThuan(await readJson(request));
       if (!than.ok) return error(400, "invalid_input", than.message);
+      const t = ID_CHUYEN_RE.test(id) ? await tripById(env.DB, id) : null;
+      if (t?.status === "PLANNED") {
+        for (const p of [t.carrier_party_id, t.driver_party_id]) {
+          const daXoa = p ? await chanGhiHoSoDaXoa(p) : null;
+          if (daXoa) return daXoa;
+        }
+      }
       return phanHoiChiPhi(env.DB, id, nhanNhanVien, ID_CHUYEN_RE.test(id) ? await lenhGiaThoaThuan(env.DB, id, than.value, staff, new Date()) : null);
     }),
     route("GET", "/api/van-chuyen/chi-phi", "office", async ({ env, url, staff }) => {
