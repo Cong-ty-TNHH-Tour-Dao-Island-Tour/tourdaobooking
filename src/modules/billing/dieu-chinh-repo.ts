@@ -85,8 +85,13 @@ const TANG_DANG_CHO = defineSql(
 export const tangDangCho = async (db: D1Database, orderId: string, boId: string, taoTu: string): Promise<number> =>
   (await db.prepare(TANG_DANG_CHO).bind(orderId, boId, taoTu).first<{ tong: number }>())?.tong ?? 0;
 
-/** Tài khoản của các hồ sơ (bên bị đổi số dư nếu là nhân viên có tài khoản) — qua view công bố của staff. */
-const TAI_KHOAN_CUA_HO_SO = defineSql("billing", "adjreq_staff_of_party", `SELECT id, party_id FROM v_stf_staff_label WHERE party_id IN (SELECT value FROM json_each(?1))`);
+/**
+ * Tài khoản của các hồ sơ (bên bị đổi số dư nếu là nhân viên có tài khoản) — qua view công bố của staff. Người nhận tin «số dư / khoản của bạn đổi» (điều chỉnh, phân định, Thay lần thu).
+ * Bỏ tài khoản ở Thùng rác (view công bố v_stf_staff_trash — kiểm bổ sung M-1, ruling 37): không ghi tin cho tài khoản đã xoá. Tài khoản NGƯNG vẫn nhận (khác `taiKhoanDangDungCuaHoSo`).
+ * `docBenChiu` (phan-dinh.ts) cũng gọi hàm này để nhận ra «hồ sơ có tài khoản»: không đổi nghĩa ở đó — hồ sơ của tài khoản đã xoá ở Thùng rác cùng lô, bị chặn trước bằng cột `active`.
+ */
+const TAI_KHOAN_CUA_HO_SO = defineSql("billing", "adjreq_staff_of_party",
+  `SELECT id, party_id FROM v_stf_staff_label WHERE party_id IN (SELECT value FROM json_each(?1)) AND id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)`);
 export const taiKhoanCuaHoSo = async (db: D1Database, partyIds: readonly string[]): Promise<Map<string, string>> => {
   if (partyIds.length === 0) return new Map();
   const rows = (await db.prepare(TAI_KHOAN_CUA_HO_SO).bind(JSON.stringify(partyIds)).all<{ id: string; party_id: string }>()).results;

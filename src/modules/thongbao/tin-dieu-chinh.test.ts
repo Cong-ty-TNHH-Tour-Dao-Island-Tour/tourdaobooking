@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { world, seedStaff } from "../../../tests/audit/harness.mjs";
+import { gieoBanChup } from "../../../tests/audit/gieo-ban-chup.mjs";
 
 const SALES = "0d000000-0000-4000-8000-000000000001";
 const HDV = "0d000000-0000-4000-8000-000000000002";
@@ -182,4 +183,33 @@ test("Đ5d: tài khoản lai Bán hàng + Đối tác nhận câu NỘI BỘ (c�
   assert.equal(ds[0]!.cau, cauNoiBo(ma));
   assert.equal(ds[0]!.lienKet, "/order", "lai Bán hàng + Đối tác: ô điều chỉnh/ghi sổ không có, là tài khoản văn phòng ⇒ trang đơn");
   assert.deepEqual(await dieuChinh(w, DT2), []);
+});
+
+test("kiểm bổ sung M-1 (ruling 37): tài khoản ở THÙNG RÁC không nhận tin «số dư của bạn đổi» — duyệt yêu cầu điều chỉnh trỏ hồ sơ của tài khoản đã xoá không ghi dòng tin nào cho nó; sinh đôi còn sống vẫn nhận", async () => {
+  const w = setup();
+  const X = "0d000000-0000-4000-8000-000000000011"; // sẽ xoá
+  const Y = "0d000000-0000-4000-8000-000000000012"; // sinh đôi còn sống
+  seedStaff(w.sqlite, { id: X, phone: "0903000011", name: "Hà HDV Xoá", perms: ["FIELD"] });
+  seedStaff(w.sqlite, { id: Y, phone: "0903000012", name: "Hồ HDV Sống", perms: ["FIELD"] });
+  const id = don(w);
+  const ct = String(w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id);
+  // Hoa hồng chỉ bổ sung được sau bước «Khách đã trả đủ»: ngày đi là hôm nay, công ty thu đủ, HDV phụ trách đánh dấu đã giao (không ai trong hai tài khoản thử giữ tiền).
+  w.sqlite.prepare("UPDATE order_service SET depart_date = ? WHERE order_id = ?").run(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10), id);
+  gieoBanChup(w.sqlite, id);
+  assert.equal((await w.call("POST", `/api/orders/${id}/payments`, { as: KT, body: { soTien: 500_000, hinhThuc: "CASH", nguoiThu: "cong_ty" } })).status, 201);
+  const giao = await w.call("POST", `/api/orders/${id}/delivered`, { as: HDV, body: {} });
+  assert.equal(giao.status, 200, giao.text);
+  // Hai yêu cầu «công ty nợ» tạo khi cả hai còn sống (yêu cầu đang chờ không chặn lệnh Xoá — kiểm bổ sung, mục 1).
+  const yc: Record<string, string> = {};
+  for (const [b, nv] of [["x", X], ["y", Y]] as const) {
+    const r = await w.call("POST", "/api/ledger/adjustments", { as: KT, body: { loai: "dieu_chinh", orderId: id, benNo: ct, benDuocNo: `pty-${nv}`, loaiDong: "HOA_HONG", soTien: 100_000, lyDo: "bổ sung hoa hồng còn thiếu của đơn" } });
+    assert.equal(r.status, 201, r.text);
+    yc[b] = r.json.yeuCauId as string;
+  }
+  const xoa = await w.call("POST", `/api/staff/${X}/xoa`, { as: SA, body: { lyDo: "Nhân viên nghỉ việc" } });
+  assert.equal(xoa.status, 200, xoa.text);
+  const tinCho = (nv: string) => (w.q("SELECT count(*) n FROM audit_log WHERE target_type = 'staff' AND target_id = ? AND action = 'ledger_adjustment_affected'", nv)[0] as { n: number }).n;
+  for (const b of ["x", "y"] as const) assert.equal((await w.call("POST", `/api/ledger/adjustment-requests/${yc[b]}/approve`, { as: KT2 })).status, 201, `duyệt ${b}`);
+  assert.equal(tinCho(Y), 1, "sinh đôi còn sống nhận tin «số dư của bạn đổi»");
+  assert.equal(tinCho(X), 0, "tài khoản đã xoá: không dòng tin nào");
 });
