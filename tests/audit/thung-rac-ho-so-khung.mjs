@@ -101,6 +101,8 @@ const LM_TC_MO = "0d238507-0000-4000-8000-000000000002";
 /** Task 6 phần 2: xe đã ngừng đứng tên nhà xe TC; mức hoa hồng riêng đã hết hạn của HS (không làm tham số: xem trước Sửa dòng hết hạn là 400 câu cố định). */
 const XE_TC = "0d238508-0000-4000-8000-000000000001";
 const MUC_HS = "0d238508-0000-4000-8000-000000000002";
+/** Task 6 phần 2 (ruling 31): lô vé TK huỷ một vé — biết trước khi gieo (tham số lô do gieo trả về), số sê-ri cấp sẵn. */
+export const SERI_VE_TK = "VE_QUETTKHY";
 const LM_TC_HUY = "0d238507-0000-4000-8000-000000000003";
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
@@ -183,6 +185,20 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   "GET /api/tro-ly/lich-su": { lyDo: "ruling 28: lịch sử hỏi trợ lý (ADR-0069 đ5) — như nhật ký, chỉ Toàn quyền; tên người đã hỏi trên dòng hỏi đáp và ô lọc người", dauVetDuocPhep: ["id"], chiToanQuyen: true },
   "GET /api/tro-ly/bo-nao/lich-su": { lyDo: "ruling 28: lịch sử sửa bộ não trợ lý (ADR-0073) — như nhật ký, chỉ Toàn quyền; tên người đã sửa trên từng bản", dauVetDuocPhep: ["id"], chiToanQuyen: true },
   "GET /api/tro-ly/loi-dan": { lyDo: "ruling 28: lời dặn trợ lý và các bản cũ (ADR-0069) — như nhật ký, chỉ Toàn quyền; tên người đã sửa trên từng bản", dauVetDuocPhep: ["id"], chiToanQuyen: true },
+  // Ruling 31 (Task 6 phần 2): dòng ghi AI ĐÃ LÀM một việc có hệ quả đơn / tiền / vé / chuyến đã chạy giữ TÊN người đã xoá; số liên lạc, giấy tờ vẫn kiểm. Màn trạng thái hiện hành
+  // và màn quản lý cấu hình thì lọc (các lần lưu trước của Task 6 phần 2).
+  "GET /api/ledger": { lyDo: `${P21} — sổ tiền (ruling 31): «chờ xác nhận» nêu người khai và bên kia (bên đặt thu) của khoản thu chưa đối chiếu, kể cả trên đơn đã xoá`, dauVetDuocPhep: [] },
+  "GET /api/ledger/adjustment-requests": { lyDo: `${P21} — sổ tiền (ruling 31): yêu cầu điều chỉnh nêu bên nợ / bên được nợ, người tạo / người quyết`, dauVetDuocPhep: [] },
+  "GET /api/ledger/coc": { lyDo: `${P21} — sổ tiền (ruling 31): «đối chiếu» của Sổ cọc nêu bên kia (bên đặt / nhà cung cấp thu) của khoản chưa đối chiếu, kể cả trên đơn đã xoá`, dauVetDuocPhep: [] },
+  "GET /api/ledger/khoan-nop-cho": { lyDo: `${P21} — sổ tiền (ruling 31): khoản nộp đại lý đang chờ nêu đại lý (ADR-0165 Đ3: khoản nộp giữ nguyên, kèm «Đơn đã xoá»)`, dauVetDuocPhep: [] },
+  "GET /api/ledger/tu-ghi": { lyDo: `${P21} — sổ tiền (ruling 31): dòng tiền «tự ghi đơn mình lập» (ADR-0187) nêu người ghi, người soát`, dauVetDuocPhep: ["id"] },
+  "GET /api/van-chuyen/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31; chi phí xe — cùng lý do ruling 25): bảng kê nêu nhà xe chịu chi phí của chuyến`, dauVetDuocPhep: ["id"] },
+  "GET /api/van-chuyen/chuyen/:id/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31; chi phí xe): màn chi phí một chuyến nêu nhà xe chịu chi phí, người ghi từng dòng`, dauVetDuocPhep: [] },
+  "GET /api/van-chuyen/xe-cua-don/:orderId": { lyDo: `${P21} — chuyến đã chạy (ruling 31, ruling 30): xe của đơn nêu tài xế của chuyến đã kết thúc chở khách của đơn`, dauVetDuocPhep: [] },
+  "GET /api/orders/:id/nhap-ke-toan": { lyDo: `${P21} — đơn cũ / sổ tiền (ruling 31): lịch sử dấu «đã nhập phần mềm kế toán» nêu người bấm`, dauVetDuocPhep: [] },
+  "GET /api/orders/thung-rac": { lyDo: "ruling 31 (khuôn ruling 28): trang Thùng rác của đơn — dấu vết ai đã xoá đơn, chỉ Toàn quyền", dauVetDuocPhep: [], chiToanQuyen: true },
+  "GET /api/ve/lo/:id/ve-trong-lo": { lyDo: `${P21} — vé (ruling 31: vé là chứng từ tiền gắn đơn): danh sách vé của lô nêu người huỷ vé`, dauVetDuocPhep: [] },
+  "GET /api/ve/tim": { lyDo: `${P21} — vé (ruling 31): tìm vé theo số sê-ri nêu người huỷ vé`, dauVetDuocPhep: [] },
 };
 
 /**
@@ -212,7 +228,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 14; // Task 6 phần 2: −1 (danh sách hạn mức Trả sau gieo tới — Minor 8); −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 1; // Task 6 phần 2 vòng 2: −13 (ruling 31: 12 gieo tới, «phân định của tôi» «không đọc»). Task 6 phần 2: −1 (danh sách hạn mức Trả sau gieo tới — Minor 8); −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -248,30 +264,19 @@ export const PHAI_NHAY_HO_SO = [
   // Task 6 phần 2: lần Từ chối của TK trên đơn cũ; lịch sử công tắc kênh thu do TK đổi; tin quan trọng do TK gửi.
   "GET /api/orders/:id/tu-choi-truoc", "GET /api/kenh-thu-doi-tac", "GET /api/thong-bao/tom-tat",
   "GET /api/tra-sau/han-muc", // Task 6 phần 2 (Minor 8): bên đặt TC của đơn Trả sau đã xoá, số dư 0
+  // Task 6 phần 2 (ruling 31): dòng sổ tiền / lịch sử giữ tên người đã xoá (NGOAI_LE_CO_CHU_Y_HO_SO).
+  "GET /api/ledger", "GET /api/ledger/adjustment-requests", "GET /api/ledger/coc", "GET /api/ledger/khoan-nop-cho", "GET /api/ledger/tu-ghi",
+  "GET /api/van-chuyen/chi-phi", "GET /api/van-chuyen/chuyen/:id/chi-phi", "GET /api/van-chuyen/xe-cua-don/:orderId",
+  "GET /api/orders/:id/nhap-ke-toan", "GET /api/orders/thung-rac", "GET /api/ve/lo/:id/ve-trong-lo", "GET /api/ve/tim",
 ];
 
 /**
  * Route ĐỌC dữ liệu hồ sơ / tài khoản mà bài quét CHƯA làm cho thấy dấu ở S1 (gieo chưa tới). CHỈ CO LẠI: route có tên mà đã thấy dấu ở S1 ⇒ đỏ «đã nhạy — chuyển sang
  * PHAI_NHAY_HO_SO». Mỗi dòng: cần gieo gì. Rỗng ở cuối Task 6.
  */
-// Task 6 phần 2 (đọc mã xong): mười ba mục dưới đây ĐÃ ĐỌC MÃ — thân nêu tên người (có khi mã) trên DÒNG SỔ TIỀN / DÒNG LỊCH SỬ mà người đã xoá tới được; xếp đúng là ngoại lệ giữ tên
-// (NGOAI_LE_CO_CHU_Y_HO_SO) hoặc lọc — cả hai cần ruling (lời giao: không thêm ngoại lệ ngoài ruling 25, 28), nên CHƯA gieo (gieo mà chưa xếp thì bài đỏ). Mỗi dòng: câu hỏi «Q…» của báo
-// cáo task-6b-report.md + cần gieo gì khi có ruling. Mục còn lại (moi-nhat) là việc gieo chưa làm được.
+// Task 6 phần 2 (ruling 31): mười hai route giữ tên đã gieo tới (PHAI_NHAY_HO_SO + NGOAI_LE_CO_CHU_Y_HO_SO); «phân định của tôi» xếp «không đọc». Còn «Tin mới nhất».
 export const CHUA_NHAY_HO_SO = {
-  "GET /api/ledger": "Q-A (sổ tiền): «chờ xác nhận» nêu tên NGƯỜI KHAI (tài khoản) và BÊN KIA (bên đặt / nhà cung cấp thu) của khoản thu chưa xác nhận — dòng sổ tiền (kế hoạch Task 6 Bước 1 «không lọc dòng sổ», P2-1, ruling 7b). Gieo khi có ruling: khoản «Công ty thu» chuyển khoản do TK khai trên đơn cũ, Kế toán chưa xác nhận (chưa kiểm khoản đó có chặn lệnh Xoá không). Hàng số dư «chỉ có khoản phân định» (tổng 0) của hồ sơ đã xoá: đã bỏ (Minor 8 — bài «Minor 8» ở src/modules/billing/phan-dinh-vong-2.test.ts)",
-  "GET /api/ledger/adjustment-requests": "Q-A (sổ tiền): yêu cầu điều chỉnh nêu tên bên nợ / bên được nợ (hồ sơ), người tạo / người quyết (tài khoản). Gieo khi có ruling: yêu cầu ĐÃ QUYẾT trên dòng của TK (hồ sơ) / do một tài khoản sẽ xoá tạo",
-  "GET /api/ledger/coc": "Q-A (sổ tiền): Sổ cọc — «đối chiếu» nêu tên bên kia (bên đặt / nhà cung cấp thu); «còn người giữ» không tới được (người giữ cọc còn số dư — chặn lệnh Xoá). Gieo khi có ruling: khoản cọc khách trả cho bên đặt TC chưa đối chiếu trên đơn đã xoá",
-  "GET /api/ledger/khoan-nop-cho": "Q-A (sổ tiền): khoản nộp đại lý đang chờ nêu tên đại lý — ADR-0165 Đ3 «khoản nộp giữ nguyên, kèm Đơn đã xoá»: Toàn quyền xoá được đơn có tiền, rồi đại lý (không đơn sống, số dư 0) xoá được. Gieo khi có ruling: khoản nộp chờ của đơn đại lý TC, đơn bị Toàn quyền xoá",
-  "GET /api/ledger/phan-dinh-cua-toi": "Q-A (sổ tiền): phân định mà người gọi là bên chịu nêu tên người đề nghị / người quyết / người ghi (tài khoản). Gieo khi có ruling: phân định cho một ghế do một tài khoản Kế toán / Quản trị sẽ xoá quyết",
-  "GET /api/ledger/tu-ghi": "Q-A (sổ tiền): dòng tiền tự ghi chờ soát (ADR-0187) nêu tên người tự ghi (tài khoản). Gieo khi có ruling: dòng tự ghi chưa soát của TK (cần đọc thêm điều kiện vào danh sách — TK tự thu đơn mình lập ở thế giới quét mà S1 chưa thấy dấu)",
-  "GET /api/orders/:id/nhap-ke-toan": "Q-B (đơn cũ / sổ tiền): lịch sử dấu «đã nhập phần mềm kế toán» của đơn nêu tên NGƯỜI BẤM (created_by_label) — tài khoản Kế toán sẽ xoá bấm trên đơn cũ. Gieo khi có ruling: một dấu nhập do tài khoản sẽ xoá bấm trên đơn cũ",
-  "GET /api/orders/thung-rac": "Q-C (khuôn ruling 28): trang Thùng rác của đơn CHỈ Toàn quyền (data.restore) nêu tên NGƯỜI XOÁ đơn — tài khoản giữ «Quyền xoá» rồi bị xoá. Gieo khi có ruling: đơn do một tài khoản giữ Quyền xoá (sẽ xoá) xoá",
   "GET /api/thong-bao/moi-nhat": "VIỆC GIEO CHƯA XONG (không phải câu hỏi): thân = { cau, lienKet } của tin chưa đọc ĐẦU TIÊN trong CÙNG hộp tin hop(…, 'cua-toi') mà GET /api/thong-bao trả (đã gieo tới, mọi câu nối tên bỏ tài khoản ở Thùng rác — 4bfd58275). Cần một tin nêu tên TK là tin MỚI NHẤT chưa đọc của một ghế ở S1. Đã thử (Task 6 phần 2, không lưu): cuối lúc gieo TK lập đơn giao sẵn cho «FIELD được giao», xác nhận, huỷ ⇒ không ghế nào thấy tên ở moi-nhat — câu tin đơn chỉ kèm tên người làm cho người qua xemTenNguoiLam (Toàn quyền, CAU.coTen ở src/shared/thong-bao.ts); tin thủ công chỉ hiện tiêu đề. Hướng gieo kế: việc cuối của TK phải sinh tin vào ngăn «Của tôi» của ghế Toàn quyền",
-  "GET /api/van-chuyen/chi-phi": "Q-A (sổ tiền — chi phí xe, cùng lý do ruling 25): bảng kê nêu tên NHÀ XE CHỊU CHI PHÍ của chuyến (nhaXeChiuChiPhi) — nhà xe đã xoá vẫn có dòng chi phí (chuyến đã chạy, phí huỷ muộn — bài «ruling 25»). Gieo khi có ruling: chi phí chuyến đã chạy của nhà xe TC",
-  "GET /api/van-chuyen/chuyen/:id/chi-phi": "Q-A (sổ tiền — chi phí xe): màn chi phí một chuyến nêu tên nhà xe chịu chi phí và người ghi từng dòng (nhanNhanVien — không lọc Thùng rác). Gieo khi có ruling: dòng chi phí của chuyến đã chạy, nhà xe TC / người ghi sẽ xoá",
-  "GET /api/van-chuyen/xe-cua-don/:orderId": "Q-B (P2-1 «chuyến đã chạy»): xe của đơn nêu tên TÀI XẾ (nhãn hồ sơ, không lọc) của mọi chuyến chưa huỷ chở khách của đơn — chuyến đã kết thúc của tài xế đã xoá (khuôn GET /api/van-chuyen/chuyen/:id đã ở ngoại lệ). Gieo khi có ruling: chặng của đơn cũ trên chuyến TK đã lái",
-  "GET /api/ve/lo/:id/ve-trong-lo": "Q-E (kho vé): danh sách vé của lô nêu tên NGƯỜI HUỶ vé (tenNguoiHuy qua nhanNhanVien — không lọc Thùng rác); kho vé không thuộc bốn loại dòng lịch sử của P2-1. Gieo khi có ruling: vé do một tài khoản giữ ô kho vé (sẽ xoá) huỷ",
-  "GET /api/ve/tim": "Q-E (kho vé): tìm vé theo số sê-ri — như GET /api/ve/lo/:id/ve-trong-lo (tên người huỷ vé)",
 };
 
 /** Route ĐÃ ĐỌC mã và KHÔNG đọc tên / số liên lạc / giấy tờ của hồ sơ — ghi tay, CHỈ cho route máy không tự xếp được. Route có tên mà máy tự xếp được ⇒ đỏ «thừa». */
@@ -311,7 +316,7 @@ export const KHONG_DOC_HO_SO = {
   "GET /api/ve/don/:orderId": "khối vé của đơn: dịch vụ, số vé cần / giữ / đã dùng (chỉ con số — ADR-0175 §2.7), đường dẫn khách (mã, hạn, lượt mở — không token), mã phân bổ, cờ — không tên người giao / quét",
   "GET /ve/:token": "trang vé CÔNG KHAI của khách (token giả ⇒ 404): chỉ ô ảnh vé theo thứ tự, nhóm khách, ngày hiệu lực — không tên, liên hệ người nào (kể cả người liên hệ của đơn)",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ (mã, tên, mô tả nhóm) + tư cách nhóm của CHÍNH người gọi (mã nhóm, vai) — không tên thành viên",
-  "GET /api/van-chuyen/cuoc-cua-toi": "danh sách chuyến của CHÍNH tài xế gọi (cuocCuaToiItem): mã, giờ, trạng thái, biển số, số khách / điểm, điều kiện còn thiếu (câu gốc MA_GIU khi người gọi có ô Từ chối), tên loại giấy cho chạy thiếu — không tên người nào; câu đọc hồ sơ là giấy tờ / bảng tài xế của người gọi để tính điều kiện",
+  "GET /api/ledger/phan-dinh-cua-toi": "khoản phân định của CHÍNH người gọi là bên chịu (KhoanTrachNhiemDto): mã đơn, số, trường hợp, lý do, lúc, hạn và nội dung phản hồi — không tên người đề nghị / người quyết / người ghi (câu đọc nhãn để xét quyền và đơn đã xoá)",
   "GET /api/orders/:id/passengers": "danh sách hành khách của đơn (passengerList): họ tên, năm sinh khách do người lập đơn nhập (chữ của đơn, không phải hồ sơ), số khách — không tên người nhập / người lập; đọc người phụ trách, người quản lý bên đặt để kiểm quyền",
   "GET /api/orders/pool": "hàng chờ nhận (PoolOrderDto): mã đơn, ngày đi, dịch vụ, cờ «được trả lại» (chỉ cờ — không tên, không lý do) — đọc người phụ trách để lọc đơn chưa có người",
   "GET /api/dispatch/mine": "việc của CHÍNH người gọi (MyAssignmentDto): mã đơn, khách (chữ của đơn), trạng thái, tiền, dịch vụ — không tên người lập / người phụ trách / Bán hàng",
@@ -426,6 +431,10 @@ export const THAM_SO_HO_SO = {
   "GET /api/parties/:id/documents/:did/tep/:tid": (f) => (f.tk ? [{ bien: "hs", duong: `/api/parties/${HS.id}/documents/${f.giayToHs}/tep/${TEP_HS}`, ganHoSo: true }] : []),
   // Task 6 phần 2: chi tiết xe đã ngừng của nhà xe TC — mở thẳng bản ghi gắn hồ sơ đã xoá (chủ xe): ghế thấy ở S1 (Quản trị) ⇒ 410; Toàn quyền mở thẳng (8a).
   "GET /api/van-chuyen/xe/:id": (f) => (f.tk ? [{ bien: "tc", duong: `/api/van-chuyen/xe/${XE_TC}`, ganHoSo: true }] : []),
+  // Task 6 phần 2 (ruling 31): xe của đơn Y (đơn sống của Phần 1) — chặng của Y đi trên chuyến đã chạy mà TK lái (gieo đổi tài xế); có cả lượt S0.
+  "GET /api/van-chuyen/xe-cua-don/:orderId": (f) => [{ bien: "y", duong: `/api/van-chuyen/xe-cua-don/${f.nen.y.id}` }],
+  // Ruling 31: lô vé có vé TK huỷ (sinh lúc gieo — không lượt S0).
+  "GET /api/ve/lo/:id/ve-trong-lo": (f) => (f.tk ? [{ bien: "loTk", duong: `/api/ve/lo/${f.loVeTk}/ve-trong-lo` }] : []),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
@@ -433,6 +442,7 @@ export const TRUY_VAN_HO_SO = {
   "GET /api/parties/lookup": { sdtHs: () => `phone=${HS.sdt}`, sdtTk: () => `phone=${TK.sdt}` },
   // Task 5 vòng 2: thêm tên ĐẦY ĐỦ của HS — khớp tên so họ tên chuẩn hoá (personsForMatch), dấu tên đơn lẻ không bao giờ khớp.
   "GET /api/staff/ho-so-khop": { sdtHs: () => `phone=${HS.sdt}`, tenHs: () => `ten=${HS.dau}`, sdtTk: () => `phone=${TK.sdt}`, tenHsDu: () => `ten=${encodeURIComponent(HS.ten)}` },
+  "GET /api/ve/tim": { seriTk: () => `soSeri=${SERI_VE_TK}` }, // Task 6 phần 2 (ruling 31): vé TK huỷ
 };
 
 /** Dữ kiện theo hình của Phần 1 (THAM_SO / THAN_GUI / TRUY_VAN của khung Phần 1 đọc f.x1, f.xoa, f.chuyenX, f.phieu…): đơn = đơn cũ của TK, chuyến = chuyến TK lái. */
@@ -654,7 +664,8 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare(`INSERT INTO pty_contact_point (id, party_id, contact_kind_code, value, value_normalized, is_primary, valid_from_date, created_at, updated_at)
      VALUES (?, ?, 'PHONE', ?, ?, 0, '2026-01-01', ?, ?)`).run(crypto.randomUUID(), HS.id, TK.sdt, TK.sdt, at, at);
   // (b) TK2 (Bán hàng) có phiếu tự khai ĐANG CHỜ (ngày sinh), đồng ý chính sách trước (R-PTY-13) — phiếu chờ không chặn lệnh Xoá.
-  seedStaff(w.sqlite, { id: TK2.id, phone: TK2.sdt, name: TK2.ten, perms: ["SALES"], vai: "SALES_STAFF" });
+  // Task 6 phần 2 (ruling 31): TK2 giữ «Quyền xoá» (DATA_TRASH) để xoá một đơn không tiền — trang Thùng rác của đơn nêu tên người xoá.
+  seedStaff(w.sqlite, { id: TK2.id, phone: TK2.sdt, name: TK2.ten, perms: ["SALES", "DATA_TRASH"], vai: "SALES_STAFF" });
   const chinhSachRt = w.q("SELECT id FROM pty_privacy_policy ORDER BY valid_from_at DESC LIMIT 1")[0]?.id ?? "pol-quet-ho-so";
   if (chinhSachRt === "pol-quet-ho-so") w.sqlite.prepare("INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES (?, 1, 'thử', 'thử', ?, ?, 's', ?, 's')").run(chinhSachRt, at, at, at);
   w.sqlite.prepare("INSERT INTO pty_consent (id, party_id, policy_id, decision, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 'DONG_Y', ?, ?, ?, ?)").run(crypto.randomUUID(), TK2.party, chinhSachRt, at, TK2.id, at, TK2.id);
@@ -725,8 +736,20 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare(`INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_place, license_class_code, issued_date, expiry_date, created_at, updated_at)
      VALUES (?, ?, 'GPLX', '640000005551', '640000005551', 'Nơi cấp thử', 'D', '2021-05-01', ?, ?, ?)`).run(crypto.randomUUID(), TK.party, ngayVn(5), at, at);
   // (l) Task 6 phần 2: một xe ĐÃ NGỪNG đứng tên nhà xe TC (xe đã ngừng không chặn lệnh Xoá) — danh sách xe và chi tiết xe nêu tên TC ở S1; S2 bỏ xe khỏi danh sách, chi tiết 410.
-  w.sqlite.prepare(`INSERT INTO vc_vehicle (id, plate_number, plate_key, chassis_number, chassis_key, name, model_year, passenger_capacity, owner_party_id, status, valid_from_date, valid_to_date,
-     created_at, updated_at) VALUES (?, '79D23861', '79D23861', 'KHUNGTC2386', 'KHUNGTC2386', 'Xe đã ngừng của nhà xe', 2018, 16, ?, 'retired', '2026-01-01', '2026-06-30', ?, ?)`).run(XE_TC, TC.id, at, at);
+  // Ruling 31: trước khi ngừng, xe chở một chuyến THUÊ của TC ngày NGAY (Phần 1) có giá thoả thuận do TK ghi, rồi chuyến HUỶ (chèn thẳng đúng hình — chuyến đã huỷ không chặn lệnh Xoá)
+  // ⇒ bảng kê chi phí xe nêu nhà xe chịu chi phí TC (dòng sổ tiền — giữ tên).
+  w.sqlite.prepare(`INSERT INTO vc_vehicle (id, plate_number, plate_key, chassis_number, chassis_key, name, model_year, passenger_capacity, owner_party_id, status, valid_from_date,
+     created_at, updated_at) VALUES (?, '79D23861', '79D23861', 'KHUNGTC2386', 'KHUNGTC2386', 'Xe đã ngừng của nhà xe', 2018, 16, ?, 'active', '2026-01-01', ?, ?)`).run(XE_TC, TC.id, at, at);
+  const ngayP1 = w.q("SELECT service_date d FROM vc_trip WHERE id = ?", nen.chuyenGianDoan)[0].d;
+  const chuyenTc = crypto.randomUUID();
+  const tuTc = Date.parse(`${ngayP1}T18:00:00.000+07:00`);
+  w.sqlite.prepare(`INSERT INTO vc_trip (id, code, vehicle_id, carrier_party_id, service_date, planned_start_ms, planned_end_ms, earliest_start_ms, rest_minutes_snapshot, rented, last_cmd_id, created_at, updated_at)
+     VALUES (?, 'CX-QUET-TC', ?, ?, ?, ?, ?, ?, 30, 1, ?, ?, ?)`).run(chuyenTc, XE_TC, TC.id, ngayP1, tuTc, tuTc + 3_600_000, tuTc, crypto.randomUUID(), at, at);
+  const dongTc = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO vc_trip_cost_line (id, trip_id, carrier_party_id, kind, amount, reason_code, note, occurred_date, cmd_id, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 'AGREED', 900000, 'CPX_GIA_THOA_THUAN', 'đã chốt với nhà xe', ?, ?, ?, ?, ?, ?)`).run(dongTc, chuyenTc, TC.id, ngayP1, dongTc, at, TK.id, at, TK.id);
+  w.sqlite.prepare("UPDATE vc_trip SET status = 'CANCELLED', cancel_reason_code = 'HUY_KHAC', version = version + 1, updated_at = ? WHERE id = ?").run(at, chuyenTc);
+  w.sqlite.prepare("UPDATE vc_vehicle SET status = 'retired', valid_to_date = '2026-06-30', updated_at = ? WHERE id = ?").run(at, XE_TC);
   // (m) Task 6 phần 2: một khung bận của TK ngày kia (khung bận không chặn lệnh Xoá) — dải «Tài xế bận» của văn phòng nêu tên, mã TK ở S1; S2 bỏ khung của người ở Thùng rác
   // (mã không lộ). Chèn thẳng đúng hình dòng mà lệnh «Báo bận» ghi (route chỉ mở cho Tài xế đối tác — ô unavailability.self; TK là tài xế công ty).
   const banTu = Date.parse(`${ngayVn(2)}T08:00:00.000+07:00`);
@@ -780,8 +803,61 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   await goi(w, "POST", `/api/orders/${donTs}/status`, cookie["SALES chủ đơn"], { status: "confirmed" }, [200], "xác nhận đơn Trả sau của TC");
   // Đơn Trả sau còn nợ (kể cả đơn đã xoá) chặn lệnh Xoá bên đặt ⇒ thu đủ trước (người lập giữ tiền mặt — số dư thuộc người lập, không thuộc TC).
   await goi(w, "POST", `/api/orders/${donTs}/payments`, cookie["SALES chủ đơn"], { soTien: 300_000, hinhThuc: "CASH", nguoiThu: "toi" }, [201], "thu đủ đơn Trả sau của TC");
+  // Ruling 31: khoản nộp ĐANG CHỜ của đại lý TC trên đơn đó (chèn thẳng đúng hình dòng «Đã chuyển tiền»; đơn bị xoá sau — khoản nộp giữ, ADR-0165 Đ3) — hàng chờ khoản nộp nêu tên TC.
+  w.sqlite.prepare(`INSERT INTO bil_agent_remittance (id, order_id, agent_party_id, amount, transfer_date, status_code, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 50000, ?, 'PENDING', ?, ?, ?, ?)`).run(crypto.randomUUID(), donTs, TC.id, ngayVn(), at, ghe["PARTNER bên đặt + người quản lý tổ chức"].id, at, ghe["PARTNER bên đặt + người quản lý tổ chức"].id);
   await goi(w, "POST", `/api/orders/${donTs}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }, [200], "xoá đơn Trả sau của TC");
   await goi(w, "POST", `/api/tra-sau/han-muc/${TC.id}/ngung`, TQ, {}, [200], "ngừng hạn mức Trả sau của TC");
+  // Ruling 31: đơn thường của bên đặt TC, khách chuyển khoản cho BÊN ĐẶT (khoản khai chờ đối chiếu, người thu TC); Toàn quyền xoá đơn (đơn có tiền) — «đối chiếu» của Sổ cọc và
+  // «chờ xác nhận» của Sổ công nợ nêu bên kia TC (dòng sổ tiền — giữ tên).
+  const donBenDat = (await goi(w, "POST", "/api/orders", cookie["SALES chủ đơn"], {
+    customerName: "Khách Trả Bên Đặt", customerPhone: "0652846396", bookerPartyId: TC.id,
+    services: [{ kind: "catalog", pickupChoice: "KHONG_DON", catalogCode: "ZB1", pax: { adult: 1, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 300000 }, departDate: ngayVn(2), legs: [] }],
+  }, [201], "lập đơn thường của TC")).json.order.id;
+  await goi(w, "POST", `/api/orders/${donBenDat}/status`, cookie["SALES chủ đơn"], { status: "confirmed" }, [200], "xác nhận đơn thường của TC");
+  await goi(w, "POST", `/api/orders/${donBenDat}/payments`, cookie["SALES chủ đơn"], { soTien: 100_000, hinhThuc: "BANK_TRANSFER", nguoiThu: "ben_dat" }, [201], "khách chuyển khoản cho bên đặt TC");
+  await goi(w, "POST", `/api/orders/${donBenDat}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }, [200], "xoá đơn thường của TC");
+  // (r) Task 6 phần 2 (ruling 31 — sổ tiền giữ tên): TK lập, xác nhận một đơn rồi KHAI khách chuyển khoản cho công ty (Kế toán chưa đối chiếu); Toàn quyền xoá đơn (đơn có tiền —
+  // ADR-0165 Đ3: dòng sổ giữ, kèm «Đơn đã xoá») ⇒ TK không còn đơn sống, không số dư. «Chờ xác nhận» của Sổ công nợ nêu tên người khai TK ở S1 và S2.
+  const donKhai = (await goi(w, "POST", "/api/orders", TK.id, {
+    customerName: "Khách Chuyển Khoản", customerPhone: "0652846394",
+    services: [{ kind: "catalog", pickupChoice: "KHONG_DON", catalogCode: "ZB1", pax: { adult: 1, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 300000 }, departDate: ngayVn(2), legs: [] }],
+  }, [201], "TK lập đơn khai chuyển khoản")).json.order.id;
+  await goi(w, "POST", `/api/orders/${donKhai}/status`, TK.id, { status: "confirmed" }, [200], "TK xác nhận đơn khai chuyển khoản");
+  await goi(w, "POST", `/api/orders/${donKhai}/payments`, TK.id, { soTien: 300_000, hinhThuc: "BANK_TRANSFER", nguoiThu: "cong_ty" }, [201], "TK khai khách chuyển khoản cho công ty");
+  await goi(w, "POST", `/api/orders/${donKhai}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }, [200], "xoá đơn khai chuyển khoản");
+  // (s) Task 6 phần 2 (ruling 31 — dòng lịch sử / sổ tiền giữ tên người đã xoá). Chèn thẳng đúng hình dòng của lệnh thật khi lệnh đó cần quyền TK không có:
+  //   - dòng nhật ký «tự ghi đơn mình lập» của TK trên đơn cũ (danh sách dòng tự ghi chờ soát nêu người ghi);
+  //   - dấu «đã nhập phần mềm kế toán» do TK bấm trên đơn cũ (lịch sử dấu nhập nêu người bấm);
+  //   - dòng chi phí xe (điều chỉnh) của nhà xe TC trên chuyến gián đoạn, TK ghi (màn chi phí chuyến nêu nhà xe, người ghi; bảng kê nêu nhà xe);
+  //   - vé Tour Đảo TK huỷ (danh sách vé của lô, tìm vé theo số sê-ri nêu người huỷ).
+  // Qua route thật: yêu cầu điều chỉnh bên nợ HS, Kế toán tạo, Quản trị từ chối (danh sách yêu cầu nêu bên nợ); TK lái chuyến đã chạy chở khách của đơn Y (xe của đơn nêu tài xế);
+  // TK2 (Quyền xoá) xoá một đơn không tiền (trang Thùng rác của đơn nêu người xoá).
+  w.sqlite.prepare("INSERT INTO audit_log (id, order_id, staff_id, action, target_type, target_id, detail, created_at, tu_ghi_don_minh_lap) VALUES (?, ?, ?, 'ledger_reversal', NULL, NULL, 'thử quét', ?, 1)")
+    .run(crypto.randomUUID(), donCu.id, TK.id, at);
+  w.sqlite.prepare("INSERT INTO bil_accounting_entry (id, order_id, entered, invoice_number, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 1, 'HD-QUET-01', ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), donCu.id, at, TK.id, at, TK.id);
+  const dongDc = crypto.randomUUID(); // dòng do người ghi: mã lệnh = mã dòng (requestId) — không phải dòng máy tự ghi
+  w.sqlite.prepare(`INSERT INTO vc_trip_cost_line (id, trip_id, carrier_party_id, kind, amount, reason_code, occurred_date, cmd_id, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, (SELECT carrier_party_id FROM vc_trip WHERE id = ?2), 'ADJUSTMENT', 150000, 'CPX_KHAC', (SELECT service_date FROM vc_trip WHERE id = ?2), ?, ?, ?, ?, ?)`)
+    .run(dongDc, nen.chuyenGianDoan, dongDc, at, TK.id, at, TK.id);
+  const loVeTk = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO vdt_batch (id, catalog_code, pax_group, printed_name, status, source, created_at, updated_at) VALUES (?, 'ZB1', 'ADULT', 'Vé quét hồ sơ', 'ACTIVE', 'TOUR_DAO', ?, ?)").run(loVeTk, at, at);
+  w.sqlite.prepare("INSERT INTO vdt_serial (serial, batch_id, created_at, updated_at) VALUES (?, ?, ?, ?)").run(SERI_VE_TK, loVeTk, at, at);
+  const veTk = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO vdt_ticket (id, batch_id, ticket_code, valid_from, valid_to, storage_key, content_kind, byte_size, content_hash, stored_at, status, serial, created_at, updated_at)
+     VALUES (?, ?, ?, '2026-01-01', '2099-12-31', ?, 'image/png', 19, ?, ?, 'AVAILABLE', ?, ?, ?)`).run(veTk, loVeTk, "TD1." + "S".repeat(26), `ve/${"7".repeat(32)}`, "7".repeat(64), at, SERI_VE_TK, at, at);
+  w.sqlite.prepare("UPDATE vdt_ticket SET status = 'VOID', voided_at = ?, voided_by = ?, void_reason = 'Vé in hỏng', updated_at = ? WHERE id = ?").run(at, TK.id, at, veTk);
+  const ct = w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id;
+  const yc = (await goi(w, "POST", "/api/ledger/adjustments", KT, { loai: "dieu_chinh", loaiDong: "HELD", orderId: donCu.id, benNo: HS.id, benDuocNo: ct, soTien: 10_000, lyDo: "Ghi thử bên nợ" }, [201], "yêu cầu điều chỉnh bên nợ HS")).json.yeuCauId;
+  await goi(w, "POST", `/api/ledger/adjustment-requests/${yc}/reject`, QT, { lyDo: "số tiền chưa đúng với biên nhận" }, [201], "từ chối yêu cầu điều chỉnh");
+  taiXeChuyenDaChay(w, nen.y.chuyen, ghe[GHE_TOAN_QUYEN].id, at);
+  const donXoaTk2 = (await goi(w, "POST", "/api/orders", TK2.id, {
+    customerName: "Khách Xoá Thử", customerPhone: "0652846395",
+    services: [{ kind: "catalog", pickupChoice: "KHONG_DON", catalogCode: "ZB1", pax: { adult: 1, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 300000 }, departDate: ngayVn(2), legs: [] }],
+  }, [201], "lập đơn TK2 sẽ xoá")).json.order.id;
+  await goi(w, "POST", `/api/orders/${donXoaTk2}/status`, TK2.id, { status: "confirmed" }, [200], "xác nhận đơn TK2 sẽ xoá");
+  await goi(w, "POST", `/api/orders/${donXoaTk2}/xoa`, TK2.id, { lyDo: "Nhập trùng đơn, xoá thử" }, [200], "TK2 xoá đơn không tiền");
   // (o, tiếp) Tin thủ công QUAN TRỌNG do TK gửi tới «noi-bo» (chèn thẳng đúng hình dòng của lệnh gửi tin; TK không giữ ô gửi tin).
   const tinTk = crypto.randomUUID();
   const lucTin = new Date().toISOString();
@@ -791,8 +867,9 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   // Trạng thái lệnh Xoá cho phép (kế hoạch «Quyết định», ruling 6): không số dư, không quan hệ mở với hồ sơ còn sống, đơn của TK đã giao.
   for (const p of [TK.party, HS.id, HP.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE (from_party_id IN (?1, ?2) OR to_party_id IN (?1, ?2)) AND valid_to_date IS NULL", HS.id, TK.party)[0].n, 0, "gieo: còn quan hệ mở");
-  assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
-  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk, phieuDuyet, phieuTkDuyet };
+  // Đơn ĐÃ XOÁ không phải việc dở (DIEU_KIEN_DON_CON_SONG) — (r) gieo một đơn đã xoá của TK.
+  assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL AND id NOT IN (SELECT order_id FROM v_ord_order_trash)", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
+  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk, phieuDuyet, phieuTkDuyet, loVeTk };
 }
 
 /**
