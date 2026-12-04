@@ -218,6 +218,36 @@ test("số dư: xét MỌI cặp nợ — số dư giữa hai bên đều không
   await kiem(w, "hs", y, [], "dòng ngược chiều cùng số ⇒ số dư của cặp về 0");
 });
 
+test("số dư tính cả dòng sổ của ĐƠN ĐÃ XOÁ (chủ C2; ADR-0165 Đ2 — xoá đơn không đổi số dư từng bên; Đ3 — lệnh sổ vẫn quyết toán được): còn dòng ⇒ chặn; quyết toán về 0 ⇒ hết chặn", async () => {
+  const w = setup();
+  const x = hoSo(w, pid(13), "Bên Nợ Đơn Đã Xoá");
+  const y = hoSo(w, pid(14), "Bên Được Nợ");
+  const d = await lap(w, A, [svc("ZB1", inDays(3))]);
+  w.sqlite.prepare("INSERT INTO bil_posting (id, kind_code, order_id, occurred_date, created_at, updated_at) VALUES ('ps-xoa', 'SETTLEMENT', ?, '2026-11-01', ?, ?)").run(d.id, AT, AT);
+  const dong = (id: string, no: string, duocNo: string) =>
+    w.sqlite.prepare("INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at) VALUES (?, 'ps-xoa', ?, ?, 90000, 'HOA_HONG', ?, ?, ?)").run(id, no, duocNo, d.id, AT, AT);
+  dong("ln-xoa-1", x, y);
+  xoaDon(w, d.id);
+  await kiem(w, "hs", x, ["so_du"], "đơn đã xoá vẫn còn dòng sổ chưa quyết toán");
+  dong("ln-xoa-2", y, x); // quyết toán: dòng ngược chiều cùng số (sổ bil_* không bị trigger đơn đã xoá chặn — ADR-0165 Đ3)
+  await kiem(w, "hs", x, [], "đã quyết toán về 0");
+});
+
+test("câu số dư đếm BÊN KIA khác nhau: hồ sơ chính và hồ sơ phụ đã gộp cùng nợ một bên ⇒ «với 1 bên»", async () => {
+  const w = setup();
+  const chinh = hoSo(w, pid(15), "Chính Nợ");
+  const phu = hoSo(w, pid(16), "Phụ Nợ");
+  const y = hoSo(w, pid(17), "Chủ Nợ Chung");
+  const gop = await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: chinh, xacNhan: "Phụ Nợ" } });
+  assert.equal(gop.status, 200, gop.text);
+  const d = await lap(w, A, [svc("ZB1", inDays(3))]);
+  w.sqlite.prepare("INSERT INTO bil_posting (id, kind_code, order_id, occurred_date, created_at, updated_at) VALUES ('ps-chung', 'SETTLEMENT', ?, '2026-11-01', ?, ?)").run(d.id, AT, AT);
+  for (const [id, no] of [["ln-c1", chinh], ["ln-c2", phu]] as const)
+    w.sqlite.prepare("INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at) VALUES (?, 'ps-chung', ?, ?, 50000, 'HOA_HONG', ?, ?, ?)").run(id, no, y, d.id, AT, AT);
+  await kiem(w, "hs", chinh, ["so_du"], "tập nợ một bên");
+  assert.equal(soCua(await vuongHs(w, chinh), "so_du"), 1, "một bên kia, không phải hai cặp");
+});
+
 test("Trả sau: đơn trả sau còn nợ chặn kể cả khi đơn ĐÃ XOÁ; hạn mức trả sau mở chặn tới khi «Đóng hạn mức»; câu gác bắt công nợ trả sau đổi giữa lúc đọc và lúc ghi", async () => {
   const w = setup();
   const DT = "0e238222-0000-4000-8000-00000000d701";

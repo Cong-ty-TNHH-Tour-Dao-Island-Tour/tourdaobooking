@@ -1206,10 +1206,8 @@ export const daThuCuaDon = async (db: D1Database, orderId: string): Promise<numb
 
 /** ADR-0238 Đ4: «đơn đã có tiền» cho lệnh Xoá đơn — gốc lắp ráp tiêm vào `ctx.donDaCoTien` (orders không đọc bảng bil_). KHÔNG tự kiểm quyền; route của orders hỏi `can(` trước. */
 export { cauChanXoaDonCoTien, donDaCoDongTien } from "./repository"; // + câu gác CHƯA CHẠY cùng định nghĩa cho lô Xoá (vòng sửa 1, I-1)
-// ADR-0238 Phần 2 (Task 2): số dư mọi cặp nợ, hạn mức Trả sau mở, nợ Trả sau theo đơn (kể cả đơn đã xoá) chặn Xoá hồ sơ / tài khoản + câu gác — CHỈ gốc lắp ráp gọi.
-export { cauGacTienCuaTap, demTienCuaTap } from "./repository";
-export { cauGacTraSauCuaTap } from "./tra-sau-repo";
-export { traSauCuaTap } from "./tra-sau";
+// ADR-0238 Phần 2 (Task 2): MỘT hàm — số dư mọi cặp nợ, hạn mức Trả sau mở, nợ Trả sau theo đơn (kể cả đơn đã xoá) chặn Xoá hồ sơ / tài khoản + câu gác. CHỈ gốc lắp ráp gọi.
+export { tienCuaTapDeXoa, type TienCuaTapDeXoa } from "./xoa-ho-so";
 
 export { cauDatCocKhiXacNhan, chanKhaiCocLai, tienDonVe } from "./dat-coc";
 // Trả sau theo hạn mức (ADR-0168): hàm công bố cho gốc lắp ráp tiêm vào `ctx` của orders / ve-dien-tu (orders không import billing).

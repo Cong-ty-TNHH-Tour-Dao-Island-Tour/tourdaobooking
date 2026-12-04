@@ -22,7 +22,7 @@ import { accountsModule } from "./modules/accounts";
 import { auditModule, auditStatement, auditToChucStatement, soatTienHangNgay } from "./modules/audit";
 import { anDanhPhienCuaTaiKhoanStatement, authModule, checkAuthConfig, clearAttempts, currentStaff, reserveAttempts } from "./modules/auth";
 import { bangtinModule, dongCua, phatChuyen, phatDon, xepHangDay } from "./modules/bangtin";
-import { billingModule, cauChanXoaDonCoTien, cauGacTienCuaTap, cauGacTraSauCuaTap, demTienCuaTap, traSauCuaTap, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
+import { billingModule, cauChanXoaDonCoTien, tienCuaTapDeXoa, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
 import { receiptModule } from "./modules/receipt";
 import { catalogModule, danhMucChoTraSauDichVu, runScheduledSync } from "./modules/catalog";
 import { companyModule } from "./modules/company";
@@ -302,19 +302,19 @@ async function loDuyetDangKy(db: D1Database, v: LoDuyetDangKyVao): Promise<LoDuy
  */
 async function demVuongHoSo(db: D1Database, tap: readonly string[]): Promise<Partial<Record<MaVuongXoa, number>>> {
   const homNay = vnToday(new Date());
-  const [don, phuTrach, xeChuyen, tien, traSau, thoaThuan, quanHe, phieu] = await Promise.all([
-    demDonGanHoSo(db, tap), demPhuTrachCuaTap(db, tap), demXeChuyenCuaTap(db, tap), demTienCuaTap(db, tap, homNay), traSauCuaTap(db, tap), demThoaThuanCuaTap(db, tap, homNay),
+  const [don, phuTrach, xeChuyen, tien, thoaThuan, quanHe, phieu] = await Promise.all([
+    demDonGanHoSo(db, tap), demPhuTrachCuaTap(db, tap), demXeChuyenCuaTap(db, tap), tienCuaTapDeXoa(db, tap, homNay), demThoaThuanCuaTap(db, tap, homNay),
     demQuanHeCuaTap(db, tap), demPhieuDangKyCuaTap(db, tap),
   ]);
-  return { ...don, ...phuTrach, ...xeChuyen, ...tien, tra_sau_con_no: traSau.soDon, ...thoaThuan, ...quanHe, ...phieu };
+  return { ...don, ...phuTrach, ...xeChuyen, so_du: tien.so_du, han_muc_tra_sau: tien.han_muc_tra_sau, tra_sau_con_no: tien.tra_sau_con_no, ...thoaThuan, ...quanHe, ...phieu };
 }
-/** Câu gác theo tập đã đọc. Nợ Trả sau: số đơn còn nợ và phiên bản công nợ đọc NGAY LÚC DỰNG (khuôn cauGacPhienBan của ADR-0168). */
+/** Câu gác theo tập đã đọc. Tiền (billing): số dư, hạn mức, nợ Trả sau — nợ Trả sau đếm và phiên bản công nợ đọc NGAY LÚC DỰNG (khuôn cauGacPhienBan của ADR-0168). */
 async function cauGacHoSoTheoTap(db: D1Database, partyId: string, tap: readonly string[]): Promise<D1PreparedStatement[]> {
   const homNay = vnToday(new Date());
-  const traSau = await traSauCuaTap(db, tap);
+  const tien = await tienCuaTapDeXoa(db, tap, homNay);
   return [
-    cauGacTapHoSo(db, partyId, tap), ...cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap), ...cauGacTienCuaTap(db, tap, homNay),
-    ...cauGacTraSauCuaTap(db, traSau), ...cauGacThoaThuanCuaTap(db, tap, homNay), ...cauGacQuanHeCuaTap(db, tap), cauGacPhieuDangKyCuaTap(db, tap),
+    cauGacTapHoSo(db, partyId, tap), ...cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap), ...tien.cauGac,
+    ...cauGacThoaThuanCuaTap(db, tap, homNay), ...cauGacQuanHeCuaTap(db, tap), cauGacPhieuDangKyCuaTap(db, tap),
   ];
 }
 /** Hồ sơ KHÔNG gắn tài khoản (quyền xét trước bằng `quyenXoaHoSo`). */

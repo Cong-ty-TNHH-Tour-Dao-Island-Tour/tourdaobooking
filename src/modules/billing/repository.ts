@@ -618,11 +618,13 @@ export const cauChanXoaDonCoTien = (db: D1Database, orderId: string): D1Prepared
 // ?1 = TẬP HỒ SƠ (mảng JSON; hồ sơ + hồ sơ phụ đã gộp), ?2 = hôm nay (ngày Việt Nam). CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng (bài so đôi
 // src/thung-rac-ho-so-cau-gac.test.ts). Sổ bil_* không bị trigger 0198 chặn (ADR-0165 Đ3) nên «còn số dư thì không xoá» là lớp chặn của hồ sơ có dòng sổ.
 /**
- * «Không còn số dư» xét MỌI cặp nợ có hồ sơ của tập — không chỉ cặp với công ty chủ như `balanceOfParty`: số cặp (hồ sơ của tập, bên kia bất kỳ) có tổng hai chiều qua mọi đơn khác 0
- * (cùng phép cộng của view `v_bil_party_balance`). Nợ Trả sau theo đơn tính riêng (`traSauCuaTap`).
+ * «Không còn số dư» xét MỌI cặp nợ có hồ sơ của tập — không chỉ cặp với công ty chủ như `balanceOfParty`: một cặp (hồ sơ của tập, bên kia bất kỳ) vướng khi tổng hai chiều qua mọi đơn
+ * khác 0 (cùng phép cộng của view `v_bil_party_balance`); số đếm là số BÊN KIA khác nhau (nhiều hồ sơ của tập cùng nợ một bên vẫn là một bên — câu «với n bên»). Nợ Trả sau theo đơn
+ * tính riêng (`traSauCuaTap`); cả hai gói trong MỘT hàm công bố `tienCuaTapDeXoa` (xoa-ho-so.ts).
+ * Dòng sổ của ĐƠN ĐÃ XOÁ vẫn tính (chủ C2; ADR-0165 Đ2 — xoá đơn không đổi số dư từng bên; Đ3 — lệnh sổ vẫn quyết toán được trên đơn đã xoá).
  */
-export const DEM_SO_DU_CUA_TAP = `(SELECT count(*) FROM (SELECT b.party_id FROM v_bil_party_balance b WHERE ${trongTap("b.party_id")}
-     GROUP BY b.party_id, b.counterparty_id HAVING SUM(b.balance) <> 0))`;
+export const DEM_SO_DU_CUA_TAP = `(SELECT count(DISTINCT c.counterparty_id) FROM (SELECT b.counterparty_id FROM v_bil_party_balance b WHERE ${trongTap("b.party_id")}
+     GROUP BY b.party_id, b.counterparty_id HAVING SUM(b.balance) <> 0) c)`;
 /** Hạn mức Trả sau còn hiệu lực hoặc sắp áp (ngày cuối chưa qua) — «Đóng hạn mức» đặt ngày cuối là hôm qua nên hết vướng ngay. */
 export const DEM_HAN_MUC_MO_CUA_TAP = `(SELECT count(*) FROM bil_credit_limit c WHERE ${trongTap("c.party_id")} AND (c.valid_to_date IS NULL OR c.valid_to_date >= ?2))`;
 const VUONG_XOA = defineSql("billing", "xoa_ho_so_vuong", cauDemVuongMau([["so_du", DEM_SO_DU_CUA_TAP], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP]]));
