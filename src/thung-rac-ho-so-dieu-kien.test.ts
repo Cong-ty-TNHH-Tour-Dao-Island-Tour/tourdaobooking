@@ -662,3 +662,72 @@ test("ruling 16: lời mời đang giữ chỗ cho phiếu đăng ký chặn xo�
   await kiem(w, "hs", org2, [], "yêu cầu đã đóng — tổ chức");
   await kiem(w, "hs", deXuat, [], "yêu cầu đã đóng — người được đề xuất");
 });
+
+// ---- Bài còn thiếu của Task 2 (soát Task 2, nhỏ 5; đợt sửa cuối Task 7b mục 3) -----------------------------------------------------------------------------
+test("tập hồ sơ: hồ sơ PHỤ đã gộp còn quan hệ mở với hồ sơ còn sống, điều khoản nhà cung cấp còn hiệu lực, số dư ⇒ hồ sơ CHÍNH không xoá được — từng điều một", async () => {
+  const w = setup();
+  const chinh = hoSo(w, pid(91), "Chính Gộp Thử");
+  const phu = hoSo(w, pid(92), "Phụ Gộp Thử");
+  const ben = hoSo(w, pid(93), "Bên Còn Sống");
+  // (1) Điều khoản nhà cung cấp còn hiệu lực của hồ sơ phụ (đặt khi hồ sơ phụ còn mang vai Nhà cung cấp — trigger prc_seller_not_supplier), rồi gộp: điều khoản vẫn trỏ hồ sơ phụ.
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES ('r-ncc-phu', ?, 'SUPPLIER', '2026-01-01', ?, ?)").run(phu, AT, AT);
+  w.sqlite.prepare(`INSERT INTO prc_supply_term (id, scope, catalog_code, seller_party_id, supplier_party_id, cost_rate_bp, valid_from_date, created_at, updated_at)
+    VALUES ('st-phu-gop', 'SERVICE', 'ZB1', ?, ?, 8000, '2026-01-01', ?, ?)`).run(phu, phu, AT, AT);
+  await kiem(w, "hs", chinh, [], "trước khi gộp: điều khoản của hồ sơ khác không tính");
+  const gop = await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: chinh, xacNhan: "Phụ Gộp Thử" } });
+  assert.equal(gop.status, 200, gop.text);
+  assert.equal((w.q("SELECT supplier_party_id AS s FROM prc_supply_term WHERE id = 'st-phu-gop'")[0] as { s: string }).s, phu, "gộp không dời điều khoản");
+  await kiem(w, "hs", chinh, ["dieu_khoan_cung_ung"], "điều khoản nhà cung cấp của hồ sơ phụ còn hiệu lực");
+  // (2) Quan hệ mở của hồ sơ phụ — chèn thẳng: lô gộp đóng mọi quan hệ của hồ sơ phụ (GOP_DONG_QUAN_HE), nên dạng này chỉ có ở dữ liệu cũ / sửa tay.
+  quanHe(w, "qh-phu", phu, ben, "REFERRED_BY");
+  await kiem(w, "hs", chinh, ["dieu_khoan_cung_ung", "quan_he_mo"], "quan hệ mở của hồ sơ phụ với hồ sơ còn sống");
+  w.sqlite.prepare("UPDATE pty_party_relationship SET valid_to_date = '2026-06-30', updated_at = ? WHERE id = 'qh-phu'").run(AT);
+  await kiem(w, "hs", chinh, ["dieu_khoan_cung_ung"], "quan hệ đã kết thúc");
+  // (3) Số dư: hồ sơ phụ nợ một bên còn sống.
+  const d = await lap(w, A, [svc("ZB1", inDays(3))]);
+  w.sqlite.prepare("INSERT INTO bil_posting (id, kind_code, order_id, occurred_date, created_at, updated_at) VALUES ('ps-phu-gop', 'SETTLEMENT', ?, '2026-11-01', ?, ?)").run(d.id, AT, AT);
+  w.sqlite.prepare("INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at) VALUES ('ln-phu-gop', 'ps-phu-gop', ?, ?, 70000, 'HOA_HONG', ?, ?, ?)")
+    .run(phu, ben, d.id, AT, AT);
+  await kiem(w, "hs", chinh, ["so_du", "dieu_khoan_cung_ung"], "số dư của hồ sơ phụ");
+  assert.equal(soCua(await vuongHs(w, chinh), "so_du"), 1);
+});
+
+test("chuyến chưa kết thúc: người ĐI KÈM (suất CREW mở) và CHỦ XE của chuyến (nhà xe thuê) đều chặn, cả khi chuyến PLANNED lẫn RUNNING; chuyến kết thúc / suất đóng thì hết chặn", async () => {
+  // Thế giới điều phối xe (tests/audit/dieu-phoi-khung.mjs): xuất bến / kết thúc bằng LỆNH THẬT (kiểm điều kiện xuất bến, cửa sổ giờ) — đồng hồ giả.
+  const { setup: setupVc, batDongHo, nhaXeKhung, taiXeNhaXe, xeNhaXe, tienDo, SALES: BH_VC, ACC: KT_VC, NGAY } = await import("../tests/audit/dieu-phoi-khung.mjs");
+  const tat = batDongHo();
+  try {
+    const w = setupVc();
+    const nhaXe = nhaXeKhung(w, "Nhà Xe Thuê Thử");
+    const taiXe = taiXeNhaXe(w, nhaXe);
+    const xeNx = xeNhaXe(w, nhaXe, 16);
+    const diKem = hoSo(w, pid(94), "Người Đi Kèm Thử");
+    // Chuyến xe thuê cần giá trước khi xuất bến (THIEU_GIA): tuyến, cỡ xe, dòng giá bảng — khuôn src/thung-rac-ho-so-route-ghi-don.test.ts.
+    const tuyen = (await w.call("POST", "/api/van-chuyen/tuyen", { as: KT_VC, body: { ten: "Tuyến thử đi kèm" } })).json.tuyen.find((t: any) => t.ten === "Tuyến thử đi kèm").ma as string;
+    const coXe = (await w.call("POST", "/api/van-chuyen/co-xe", { as: KT_VC, body: { tuSoKhach: 10, denSoKhach: 16 } })).json.coXe.find((c: any) => c.tuSoKhach === 10 && c.dangDung).ma as string;
+    const g = await w.call("POST", "/api/van-chuyen/bang-gia", { as: KT_VC, body: { requestId: crypto.randomUUID(), nhaXePartyId: nhaXe, tuyen, coXe, soTien: 1_200_000, tuNgay: "2027-03-01", denNgay: null, ghiChu: null, thayDongId: null } });
+    assert.equal(g.status, 201, g.text);
+    const r = await w.call("POST", "/api/van-chuyen/chuyen", { as: BH_VC, body: { requestId: crypto.randomUUID(), xeId: xeNx, taiXePartyId: taiXe, tuyen, batDau: { ngay: NGAY, gio: "12:30" }, ketThuc: { ngay: NGAY, gio: "15:00" } } });
+    assert.equal(r.status, 201, r.text);
+    const id = r.json.chuyen.id as string;
+    // Suất ĐI KÈM mở (chèn thẳng như src/modules/van-chuyen/viec-xe-cua-nguoi.test.ts).
+    w.sqlite.prepare("INSERT INTO vc_trip_allocation (id, trip_id, kind, crew_party_id, status, valid_from_at, created_at, updated_at) VALUES ('al-crew-1', ?, 'CREW', ?, 'WAITING', ?, ?, ?)")
+      .run(id, diKem, AT, AT, AT);
+    // Nhà xe là CHỦ XE của chuyến (carrier_party_id) — không lái, không đi kèm. Cùng lúc vướng «xe đang dùng» và quan hệ «Tài xế của» mở; số chuyến = 1 chứng minh vế chủ xe.
+    const NHA_XE_MO = ["chuyen_chua_xong", "xe_dang_dung", "quan_he_mo"] as MaVuongXoa[];
+    await kiem(w, "hs", diKem, ["chuyen_chua_xong"], "đi kèm chuyến PLANNED");
+    await kiem(w, "hs", nhaXe, NHA_XE_MO, "chủ xe của chuyến PLANNED");
+    assert.equal(soCua(await vuongHs(w, nhaXe), "chuyen_chua_xong"), 1);
+    const xb = await tienDo(w, "van-phong", id, "xuat-ben");
+    assert.equal(xb.status, 200, xb.text);
+    assert.equal((w.q("SELECT status FROM vc_trip WHERE id = ?", id)[0] as { status: string }).status, "RUNNING");
+    await kiem(w, "hs", diKem, ["chuyen_chua_xong"], "đi kèm chuyến RUNNING");
+    await kiem(w, "hs", nhaXe, NHA_XE_MO, "chủ xe của chuyến RUNNING");
+    const kt = await tienDo(w, "van-phong", id, "ket-thuc-gian-doan", { lyDo: "GIAN_DOAN_XE_HONG" });
+    assert.equal(kt.status, 200, kt.text);
+    await kiem(w, "hs", diKem, [], "chuyến đã kết thúc: người đi kèm hết vướng");
+    await kiem(w, "hs", nhaXe, ["xe_dang_dung", "quan_he_mo"], "chuyến đã kết thúc: nhà xe chỉ còn xe đang dùng, quan hệ tài xế");
+  } finally {
+    tat();
+  }
+});
