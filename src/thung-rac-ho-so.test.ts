@@ -722,3 +722,58 @@ test("ruling 18: số CCCD / số đăng nhập của hồ sơ, tài khoản Đ�
   await phieuChoDuyet(w, "DK_RBCCSONG", "0912181002", "079655000182", XM);
   giong(await duyet("DK_RBCCXOAA"), await duyet("DK_RBCCSONG"), "duyệt phiếu — số CCCD");
 });
+
+// ---- Task 5 vòng 2 (Bước 5): màn xác minh phiếu đăng ký (GET /api/dang-ky/phieu/:id) — GỢI Ý hồ sơ khớp (theo SĐT, tên, SỐ CCCD), gợi ý TỔ CHỨC khớp (mã số thuế, GPKD, tên) và dòng
+// «lời mời vào tổ chức» KHÔNG nêu hồ sơ / tổ chức ở Thùng rác. Đối chứng còn sống cùng SĐT, cùng tên tổ chức: vẫn hiện (đường gợi ý chạy thật). Màn duyệt (xem-duyet) dùng CHUNG hàm dòng lời mời.
+test("Task 5 vòng 2: màn xác minh phiếu đăng ký không gợi ý hồ sơ / tổ chức đã xoá, dòng lời mời của tổ chức đã xoá không nêu tên (đối chứng còn sống vẫn hiện)", async () => {
+  const w = setup();
+  const XM = sid(41);
+  seedStaff(w.sqlite, { id: XM, phone: "0900000085", name: "Quản Lý Bán Hàng", perms: ["SALES_MANAGER", "SALES"] });
+  w.sqlite.exec(`INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('pol', 1, 'thử', 'thử', '${AT}', '${AT}', 'x', '${AT}', 'x')`);
+  // Hai người cùng SĐT liên hệ 0652 846 001 (hoSo): D sẽ xoá và giữ số CCCD của phiếu; L còn sống.
+  const D = hoSo(w, pid(41), "Người Gợi Ý Đã Xoá");
+  const L = hoSo(w, pid(42), "Người Gợi Ý Còn Sống");
+  w.sqlite.prepare("INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_date, created_at, updated_at) VALUES (?, ?, 'CCCD', ?, ?, '2021-05-01', ?, ?)")
+    .run(crypto.randomUUID(), D, "079655000281", "079655000281", AT, AT);
+  // Hai tổ chức CÙNG TÊN: O sẽ xoá (mã số thuế + GPKD trùng phiếu), LO còn sống (chỉ trùng tên). Mỗi tổ chức một lời mời ĐÃ HUỶ (không chặn lệnh Xoá — ruling 16 chỉ chặn lời mời đang giữ chỗ).
+  const O = pid(43);
+  const LO = pid(44);
+  for (const [id, mst] of [[O, "4209876543"], [LO, "4209876544"]]) {
+    w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', 'Đại Lý Gợi Ý Trùng', 1, ?, ?)").run(id, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, tax_code, created_at, updated_at) VALUES (?, 'Đại Lý Gợi Ý Trùng', ?, ?, ?)").run(id, mst, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(`r-${id}`, id, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_org_invite (id, org_party_id, phone_key, code_hash, status, expires_at, created_at, created_by, updated_at, updated_by) VALUES (?, ?, '0652846009', ?, 'MO', '2099-01-01T00:00:00.000Z', ?, ?, ?, ?)")
+      .run(`lm-${id}`, id, `bam-${id}`, AT, SUP, AT, SUP);
+    w.sqlite.prepare("UPDATE pty_org_invite SET status = 'DA_HUY', cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(SUP, AT, AT, `lm-${id}`);
+  }
+  w.sqlite.prepare("INSERT INTO pty_organization_document (id, party_id, document_type_code, document_number, number_key, created_at, updated_at) VALUES (?, ?, 'GPKD', 'RBGPKD01', 'RBGPKD01', ?, ?)").run(crypto.randomUUID(), O, AT, AT);
+  assert.equal((await xoaHs(w, QT, D)).status, 200);
+  assert.equal((await xoaHs(w, QT, O)).status, 200);
+  /** Phiếu CHỜ XÁC MINH: SĐT 0652 846 001, số CCCD của D, phần tổ chức trùng mã số thuế + GPKD của O và tên của cả hai, mã lời mời = lời mời đã huỷ của `org`. */
+  const phieu = (id: string, org: string) => {
+    w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, org_role_code, invite_id, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', 'TRAVEL_AGENCY', ?, ?, ?)").run(id, `lm-${org}`, AT, AT);
+    w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)")
+      .run(`ident-${id}`, id, `${id.toLowerCase()}@example.com`, `lh-${id.toLowerCase()}@example.com`, AT, AT);
+    w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+        expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Người Đăng Ký', '1990-05-06', '12 Đường Thử, Nha Trang', '0652 846 001', '0652846001', 'CCCD', '079655000281', '079655000281',
+        '2021-01-02', 'Cục thử', '2040-01-02', 'pol', ?, ?, ?)`).run(`sub-${id}`, id, AT, AT, AT);
+    w.sqlite.prepare(`INSERT INTO dk_submission_org (id, registration_id, version, display_name, legal_name, tax_code, tax_key, gpkd_number, gpkd_key, authority_confirmed_at, created_at, updated_at)
+        VALUES (?, ?, 1, 'Đại Lý Gợi Ý Trùng', 'Đại Lý Gợi Ý Trùng', '4209876543', '4209876543', 'RBGPKD01', 'RBGPKD01', ?, ?, ?)`).run(`subo-${id}`, id, AT, AT, AT);
+    w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ?, status = 'CHO_XAC_MINH' WHERE id = ?").run(AT, id);
+  };
+  phieu("DK_RBGOIYXA", O);
+  phieu("DK_RBGOIYSO", LO);
+  for (const as of [XM, SUP]) {
+    const xa = await w.call("GET", "/api/dang-ky/phieu/DK_RBGOIYXA", { as });
+    assert.equal(xa.status, 200, xa.text);
+    // Gợi ý hồ sơ: chỉ L (theo SĐT) — D (SĐT, số CCCD) vắng; gợi ý tổ chức: chỉ LO (theo tên) — O (mã số thuế, GPKD, tên) vắng.
+    assert.deepEqual(xa.json.goiY.map((g: { id: string; lyDo: string[] }) => [g.id, g.lyDo]), [[L, ["PHONE"]]], `${as}: gợi ý hồ sơ`);
+    assert.deepEqual(xa.json.goiYToChuc.map((g: { id: string; lyDo: string[] }) => [g.id, g.lyDo]), [[LO, ["TEN"]]], `${as}: gợi ý tổ chức`);
+    for (const dau of [D, "Người Gợi Ý Đã Xoá", O]) assert.ok(!xa.text.includes(dau), `${as}: màn xác minh lộ «${dau}»`);
+    // Dòng lời mời của tổ chức đã xoá: còn câu trạng thái, không tên; đối chứng tổ chức còn sống: có tên.
+    assert.equal(xa.json.loiMoiVaoToChuc.trangThai, "DA_HUY");
+    assert.equal("tenToChuc" in xa.json.loiMoiVaoToChuc, false, `${as}: dòng lời mời nêu tên tổ chức đã xoá`);
+    const so = await w.call("GET", "/api/dang-ky/phieu/DK_RBGOIYSO", { as });
+    assert.equal(so.json.loiMoiVaoToChuc.tenToChuc, "Đại Lý Gợi Ý Trùng", `${as}: đối chứng còn sống`);
+  }
+});

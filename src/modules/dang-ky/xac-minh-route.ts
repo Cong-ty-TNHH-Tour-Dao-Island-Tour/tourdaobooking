@@ -134,7 +134,8 @@ export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<R
 export interface LoiMoiPhieuDto { trangThai: "DANG_GIU" | "DA_HUY" | "KHONG_CON_GIU"; khopSoDienThoai: boolean; tenToChuc?: string; dong: string }
 export function dongLoiMoiPhieu(lm: LoiMoiDong | null, registrationId: string, soBanKhai: string | null, xemTen: boolean): LoiMoiPhieuDto | null {
   if (!lm) return null;
-  const ten = xemTen ? { tenToChuc: lm.org_name } : {};
+  // ADR-0238 Phần 2 (Task 5 vòng 2): tổ chức mời ở Thùng rác ⇒ bỏ tên (như người xem không được xem Danh bạ), giữ câu trạng thái — lời mời không chặn lệnh Xoá tổ chức trừ khi đang giữ chỗ (ruling 16).
+  const ten = xemTen && !lm.org_da_xoa ? { tenToChuc: lm.org_name } : {};
   if (lm.status === "DA_HUY") return { trangThai: "DA_HUY", khopSoDienThoai: false, ...ten, dong: "Lời mời đã bị huỷ: phiếu đi tiếp như phiếu không có mã. Người đăng ký cần chọn một vai người dùng cá nhân, hoặc từ chối phiếu." };
   if (lm.status !== "GIU_CHO_PHIEU" || lm.held_registration_id !== registrationId) {
     return { trangThai: "KHONG_CON_GIU", khopSoDienThoai: false, ...ten, dong: "Lời mời không còn giữ cho phiếu này: phiếu đi tiếp như phiếu không có mã." };

@@ -1963,9 +1963,11 @@ const DK_TO_CHUC_THEO_MST = defineSql("parties", "registration_org_by_tax",
 const DK_TO_CHUC_THEO_GPKD = defineSql("parties", "registration_org_by_gpkd",
   `SELECT DISTINCT p.id FROM pty_organization_document d JOIN pty_party p ON p.id = d.party_id
    WHERE d.document_type_code = 'GPKD' AND d.number_key = ?1 AND d.voided_at IS NULL AND p.active = 1 AND p.merged_into_id IS NULL`);
+// ADR-0238 Phần 2 (Task 5 vòng 2): tập tổ chức để so tên — cũng là CỔNG của mọi gợi ý tổ chức khớp (hoSoToChucKhop chỉ nhận mã có trong tập này, kể cả khớp mã số thuế / GPKD) — bỏ hồ sơ ở
+// Thùng rác (cả tập). Gợi ý thôi: lưới của luật duy nhất (DK_GPKD_O_TO_CHUC_KHAC, DK_MST_O_TO_CHUC_KHAC) KHÔNG lọc — định danh của bản ghi đã xoá vẫn giữ chỗ (ruling 18).
 const DK_TO_CHUC_DE_SO_TEN = defineSql("parties", "registration_orgs_for_name_match",
   `SELECT p.id, p.display_name, o.legal_name FROM pty_party p LEFT JOIN pty_organization o ON o.party_id = p.id
-   WHERE p.party_kind = 'ORGANIZATION' AND p.active = 1 AND p.merged_into_id IS NULL`);
+   WHERE p.party_kind = 'ORGANIZATION' AND p.active = 1 AND p.merged_into_id IS NULL AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`);
 // Lưới của trigger pty_organization_document_gpkd_one_org_ins: dòng GPKD chưa huỷ mang khoá này ở hồ sơ KHÁC `?2` (null = mọi hồ sơ), BẤT KỂ hồ sơ đó đang dùng hay không (trigger cũng vậy).
 const DK_GPKD_O_TO_CHUC_KHAC = defineSql("parties", "registration_gpkd_elsewhere",
   `SELECT 1 AS x FROM pty_organization_document d WHERE d.document_type_code = 'GPKD' AND d.number_key = ?1 AND d.voided_at IS NULL AND (?2 IS NULL OR d.party_id <> ?2) LIMIT 1`);
@@ -2282,10 +2284,12 @@ export async function lmDem(db: D1Database, v: { org: string; phoneKey: string; 
   return { toChucNgay: Number(r?.to_chuc_ngay ?? 0), toChucMo: Number(r?.to_chuc_mo ?? 0), soNgay: Number(r?.so_ngay ?? 0) };
 }
 
-const LM_COT = `i.id, i.org_party_id, i.phone_key, i.status, i.expires_at, i.held_registration_id, i.created_by, i.created_at, p.display_name AS org_name`;
+// `org_da_xoa` (ADR-0238 Phần 2, Task 5 vòng 2): tổ chức mời đang ở Thùng rác (cả tập) — dòng lời mời ở màn xác minh / duyệt phiếu bỏ TÊN tổ chức, giữ câu trạng thái.
+const LM_COT = `i.id, i.org_party_id, i.phone_key, i.status, i.expires_at, i.held_registration_id, i.created_by, i.created_at, p.display_name AS org_name,
+  EXISTS (SELECT 1 FROM v_pty_party_trash x WHERE x.party_id = i.org_party_id) AS org_da_xoa`;
 export interface LmDong {
   id: string; org_party_id: string; phone_key: string; status: "MO" | "GIU_CHO_PHIEU" | "DA_DUNG" | "DA_HUY" | "HET_HAN"; expires_at: string; held_registration_id: string | null;
-  created_by: string | null; created_at: string; org_name: string;
+  created_by: string | null; created_at: string; org_name: string; org_da_xoa?: number;
 }
 // ADR-0238 Phần 2 (Task 5 Bước 3): mã vào tổ chức của tổ chức ĐÃ XOÁ (cả tập — v_pty_party_trash) VẮNG MẶT khi tra theo mã — «Gửi» phiếu đăng ký (route công khai, không cổng ghi được)
 // và «Nhận lời mời» bằng mã trả «mã sai» như mã không có; không giữ chỗ lời mời của tổ chức đã xoá. Tra theo mã dòng (LM_THEO_ID) giữ nguyên: lô duyệt / từ chối / dọn phiếu đang giữ cần đọc được.
