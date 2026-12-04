@@ -27,7 +27,7 @@ import { kiemVaiKhiDuyet, vaiChonKhiDuyet, vaiChonToChucKhiDuyet } from "./vai.t
 import { lienKetLoDuyet, MOI_TRUONG_MO, phanCuaVai, vaiCaNhanRongDuoc } from "../../shared/dang-ky-vai.ts";
 import { guiThuSauLo } from "./thu-bao.ts";
 import { kiemDuyet, kiemLyDoDuyet, kiemTraVe, laMaPhieu, loiDungLoDuyet, loiLoDuyet } from "./xac-minh.ts";
-import { dsMuc, kiemHoSoDich, kiemNguoiGioiThieu, loiMoiCuaPhieu, moiNhat, mucPhaiDat, tachMuc } from "./xac-minh-route.ts";
+import { dsMuc, kiemHoSoDich, kiemNguoiGioiThieu, loiMoiCuaPhieu, loiMoiDangGiuCuaPhieu, moiNhat, mucPhaiDat, tachMuc } from "./xac-minh-route.ts";
 
 export const CAM_DUYET = () => error(403, "forbidden", "Bạn không có quyền duyệt phiếu đăng ký.");
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy phiếu.");
@@ -96,11 +96,6 @@ export async function duyetPhieu(
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p) return KHONG_THAY();
-  // Hồ sơ khớp, người giới thiệu, tổ chức có sẵn của phiếu và tổ chức của lời mời đang giữ ở Thùng rác ⇒ 410 trước mọi kiểm (lô duyệt sẽ gắn tài khoản / quan hệ vào bản ghi đã xoá —
-  // trigger 0198 chặn). Phiếu chờ duyệt trỏ hồ sơ chặn lệnh Xoá hồ sơ đó (Task 2) nên ba cột đầu chỉ là lưới; tổ chức của lời mời thì KHÔNG bị chặn xoá — «Từ chối» vẫn đóng được phiếu.
-  const loiMoiDangGiu = p.invite_id ? await loiMoiTheoId(env.DB, p.invite_id) : null;
-  const xoa = await chanXoa(p.match_party_id, p.referrer_party_id, p.org_match_party_id, loiMoiDangGiu?.org_party_id);
-  if (xoa) return xoa;
   const k = kiemDuyet(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
   const { roleCode, roleCodeToChuc, phienBan } = k.value;
@@ -123,6 +118,13 @@ export async function duyetPhieu(
     if (vaiLoi) return error(vaiLoi.forbidden ? 403 : 400, vaiLoi.forbidden ? "forbidden" : "invalid_input", vaiLoi.message);
   }
   if (p.status !== "CHO_DUYET" || p.current_version < 1) return KHONG_CON_CHO();
+  // ADR-0238 Phần 2 (ruling 16; vòng sửa 1 sau soát Task 5 — I1, m8): hồ sơ khớp, người giới thiệu, tổ chức có sẵn của phiếu và tổ chức của lời mời ĐANG GIỮ CHỖ cho phiếu này ở Thùng rác ⇒ 410
+  // (lô duyệt sẽ gắn tài khoản / quan hệ vào bản ghi đã xoá — trigger 0198 chặn). Xét SAU kiểm trạng thái chờ: trạng thái chờ là cổng xem của màn duyệt (phiếu đã xử lý không còn nội dung),
+  // nên phiếu đã kết thúc vẫn trả 409 «không còn chờ» như cũ. Phiếu chờ duyệt trỏ hồ sơ và lời mời đang giữ chỗ đều chặn lệnh Xoá (Task 2, ruling 16) ⇒ cổng là lưới. Lời mời đã huỷ / không
+  // còn giữ: tổ chức của nó không vào cổng, phiếu duyệt như phiếu không có mã (lô không ghi gì về lời mời đó).
+  const lmGiu = p.invite_id ? loiMoiDangGiuCuaPhieu(await loiMoiTheoId(env.DB, p.invite_id), p.id) : null;
+  const xoa = await chanXoa(p.match_party_id, p.referrer_party_id, p.org_match_party_id, lmGiu?.org_party_id);
+  if (xoa) return xoa;
   if (phienBan !== p.current_version) return DOI_PHIEN_BAN();
   const version = p.current_version;
   const bk = await banKhaiDeDuyet(env.DB, p.id, version);
@@ -148,8 +150,7 @@ export async function duyetPhieu(
   const dichToChuc = org && p.org_match_kind === "EXISTING" ? p.org_match_party_id : null;
   // Lời mời vào tổ chức đang giữ cho phiếu (ADR-0213 Đ7.5; mốc B2 Task 15). So lại số của BẢN KHAI ĐANG DUYỆT (có thể là bản gửi lại) với số được mời: trùng ⇒ lô mở «Thành viên của»;
   // khác ⇒ lô bỏ giữ chỗ, không liên kết. Lời mời đã huỷ / không còn giữ ⇒ phiếu đi như phiếu không có mã. Người mời hết quyền ⇒ 409 TRƯỚC lô (không câu ghi nào chạy).
-  const lm = p.invite_id ? await loiMoiTheoId(env.DB, p.invite_id) : null;
-  const lmGiu = lm && lm.status === "GIU_CHO_PHIEU" && lm.held_registration_id === p.id ? lm : null;
+  // `lmGiu` đọc một lần ở cổng trên (cùng vị từ `loiMoiDangGiuCuaPhieu`).
   let loiMoi: LoDuyetDangKyVao["loiMoi"];
   if (lmGiu && lmGiu.phone_key === loginPhone) {
     if (!(await conQuyenMoi(lmGiu.created_by, lmGiu.org_party_id))) {
@@ -285,11 +286,13 @@ export async function tuChoiDuyet(
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p) return KHONG_THAY();
-  const xoa = await chanXoa(p.match_party_id, p.referrer_party_id, p.org_match_party_id, p.invite_id ? (await loiMoiTheoId(env.DB, p.invite_id))?.org_party_id : null);
-  if (xoa) return xoa;
   const k = kiemLyDoDuyet(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
   if (p.status !== "CHO_DUYET") return KHONG_CON_CHO();
+  // Cổng SAU kiểm trạng thái chờ, tổ chức của lời mời CHỈ khi đang giữ chỗ cho phiếu này (vòng sửa 1 sau soát Task 5 — I1, m8; như «Duyệt»).
+  const lmGiu = p.invite_id ? loiMoiDangGiuCuaPhieu(await loiMoiTheoId(env.DB, p.invite_id), p.id) : null;
+  const xoa = await chanXoa(p.match_party_id, p.referrer_party_id, p.org_match_party_id, lmGiu?.org_party_id);
+  if (xoa) return xoa;
   const { lyDo, phienBan } = k.value;
   if (phienBan !== p.current_version) return DOI_PHIEN_BAN();
   const at = new Date().toISOString();

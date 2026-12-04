@@ -109,9 +109,10 @@ export const dangKyModule: AppModule = {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view") || !can(ctx.staff, "registration.verify.attachment")) return CAM();
       return moTep(ctx);
     }),
-    // ADR-0238 Phần 2 (Task 5 Bước 4): «Đạt», «Duyệt», «Gửi lại lời mời» truyền cổng hồ sơ / tài khoản đã xoá vào hàm xử lý — hồ sơ / tài khoản chỉ biết sau khi đọc phiếu (và thân), cổng
-    // chạy ngay sau khi đọc được phiếu (phiếu không có ⇒ 404 như cũ). «Từ chối» ở hai bước cũng gắn cổng (ruling 16) nhưng chỉ là LƯỚI: lời mời đang giữ chỗ cho phiếu chưa xong và phiếu chờ
-    // trỏ hồ sơ đều chặn lệnh Xoá, nên phiếu luôn đóng được.
+    // ADR-0238 Phần 2 (Task 5 Bước 4): «Đạt», «Duyệt», «Gửi lại lời mời» truyền cổng hồ sơ / tài khoản đã xoá vào hàm xử lý — hồ sơ / tài khoản chỉ biết sau khi đọc phiếu (và thân).
+    // «Đạt», «Duyệt», «Từ chối» ở hai bước: cổng chạy SAU kiểm trạng thái chờ (phiếu không có ⇒ 404, đã xử lý ⇒ 409 như cũ — trạng thái chờ là cổng xem của màn xác minh / màn duyệt).
+    // «Từ chối» ở hai bước (ruling 16) chỉ là LƯỚI: tổ chức của lời mời CHỈ vào cổng khi lời mời đang giữ chỗ cho chính phiếu (loiMoiDangGiuCuaPhieu — vị từ của điều kiện chặn Xoá), phiếu
+    // chờ trỏ hồ sơ cũng chặn lệnh Xoá; lời mời đã huỷ của tổ chức đã xoá không chặn gì (vòng sửa 1 sau soát Task 5, I1) — văn phòng luôn đóng được phiếu.
     route("POST", "/api/dang-ky/phieu/:id/dat", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
       return xacMinhDat(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));

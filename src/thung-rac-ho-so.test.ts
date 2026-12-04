@@ -666,8 +666,15 @@ test("Quản lý tài khoản: tài khoản đã xoá không còn ở danh sách
 
 // ---- Ruling 18 (Task 5 vòng 2): định danh của bản ghi ĐÃ XOÁ VẪN GIỮ CHỖ (số CCCD — trigger 0032 —, số đăng nhập staff.phone UNIQUE). Khi người giữ là bản ghi đã xoá, 409 có sẵn GIỐNG HỆT
 // 409 khi người giữ còn sống (không câu nào lộ việc đã xoá) và thân không mang tên, mã, số điện thoại, số giấy tờ của bản ghi đã xoá. Không 500 (máy chủ không bỏ qua người giữ đã xoá).
-/** Phiếu đăng ký cá nhân tới CHỜ DUYỆT (khuôn bài «Trọng tâm soát 1»): số đăng nhập `sdt`, số CCCD `cccd`; `loiMoi` = mã lời mời phiếu đã dùng (vòng 3 — màn duyệt). */
-async function phieuChoDuyet(w: W, id: string, sdt: string, cccd: string, nguoiXm: string, loiMoi: string | null = null) {
+/** Phiếu đăng ký cá nhân tới CHỜ DUYỆT (khuôn bài «Trọng tâm soát 1»): số đăng nhập `sdt`, số CCCD `cccd`; `loiMoi` = mã lời mời phiếu đã dùng (vòng 3 — màn duyệt); `dat` = thân «Đạt»
+ *  (vòng sửa 1 — gắn hồ sơ có sẵn). */
+async function phieuChoDuyet(w: W, id: string, sdt: string, cccd: string, nguoiXm: string, loiMoi: string | null = null, dat: Record<string, unknown> = { hoSo: { kieu: "MOI" } }) {
+  await phieuChoXacMinh(w, id, sdt, cccd, nguoiXm, loiMoi);
+  const r = await w.call("POST", `/api/dang-ky/phieu/${id}/dat`, { as: nguoiXm, body: { phienBan: 1, ...dat } });
+  assert.equal(r.status, 200, r.text);
+}
+/** Phiếu đăng ký cá nhân tới CHỜ XÁC MINH, mọi mục đã kết luận «đạt» (chưa bấm «Đạt»). */
+async function phieuChoXacMinh(w: W, id: string, sdt: string, cccd: string, nguoiXm: string, loiMoi: string | null = null) {
   w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, invite_id, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', ?, ?, ?)").run(id, loiMoi, AT, AT);
   w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)")
     .run(`ident-${id}`, id, `${id.toLowerCase()}@example.com`, `lh-${id.toLowerCase()}@example.com`, AT, AT);
@@ -676,7 +683,6 @@ async function phieuChoDuyet(w: W, id: string, sdt: string, cccd: string, nguoiX
     .run(`sub-${id}`, id, sdt, sdt, cccd, cccd, AT, AT, AT);
   w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ?, status = 'CHO_XAC_MINH' WHERE id = ?").run(AT, id);
   for (const m of ["ROLE", "CALLED", "HO_TEN", "NGAY_SINH", "CCCD"]) assert.equal((await w.call("POST", `/api/dang-ky/phieu/${id}/ket-luan`, { as: nguoiXm, body: { phienBan: 1, muc: m, dat: true } })).status, 200, m);
-  assert.equal((await w.call("POST", `/api/dang-ky/phieu/${id}/dat`, { as: nguoiXm, body: { phienBan: 1, hoSo: { kieu: "MOI" } } })).status, 200);
 }
 
 test("ruling 18: số CCCD / số đăng nhập của hồ sơ, tài khoản ĐÃ XOÁ vẫn giữ chỗ — văn phòng (thêm giấy tờ, tạo tài khoản, đổi số đăng nhập) và lô duyệt phiếu đăng ký nhận ĐÚNG 409 như khi người giữ còn sống; thân không lộ bản ghi đã xoá", async () => {
@@ -814,6 +820,139 @@ test("Task 5 vòng 3: màn duyệt phiếu đăng ký — dòng lời mời củ
     for (const dau of ["Đại Lý Duyệt Đã Xoá", O]) assert.ok(!xa.text.includes(dau), `${as}: màn duyệt lộ «${dau}»`);
     const so = await w.call("GET", "/api/dang-ky/phieu/DK_RBDUYETS/xem-duyet", { as });
     assert.equal(so.json.loiMoiVaoToChuc.tenToChuc, "Đại Lý Duyệt Còn Sống", `${as}: đối chứng còn sống`);
+  }
+});
+
+// ---- Vòng sửa 1 sau soát Task 5 (I1 + m4 + m8; ruling 16): cổng hồ sơ đã xoá ở «Đạt», «Duyệt», «Từ chối» (bước xác minh, bước duyệt). Tổ chức của lời mời CHỈ vào cổng khi lời mời
+// ĐANG GIỮ CHỖ cho đúng phiếu này (cùng vị từ với điều kiện chặn Xoá DEM_LOI_MOI_DANG_GIU_CUA_TAP — trường hợp ruling 16 chặn Xoá, nên cổng chỉ là lưới). Lời mời đã huỷ / không còn giữ:
+// phiếu đi như phiếu không có mã (màn xác minh, màn duyệt nói đúng câu đó). Cổng xét SAU kiểm trạng thái chờ — trạng thái chờ là cổng xem của hai màn (phiếu đã xử lý không còn nội dung).
+const LY_DO_TC = "KHONG_THUOC_DIEN";
+const tuChoiXm = (w: W, as: string, id: string) => w.call("POST", `/api/dang-ky/phieu/${id}/tu-choi`, { as, body: { phienBan: 1, lyDo: LY_DO_TC } });
+const tuChoiDy = (w: W, as: string, id: string) => w.call("POST", `/api/dang-ky/phieu/${id}/tu-choi-duyet`, { as, body: { phienBan: 1, lyDo: LY_DO_TC } });
+const duyetDy = (w: W, as: string, id: string) => w.call("POST", `/api/dang-ky/phieu/${id}/duyet`, { as, body: { roleCode: "GUIDE_FREELANCE", phienBan: 1 } });
+/** Tổ chức đại lý `id` có một lời mời `lm-<id>` (MỞ rồi ĐÃ HUỶ; hoặc ĐANG GIỮ CHỖ cho phiếu `giuCho`). */
+function toChucCoLoiMoi(w: W, id: string, ten: string, giuCho: string | null = null): string {
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', ?, 1, ?, ?)").run(id, ten, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(id, ten, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(`r-${id}`, id, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_org_invite (id, org_party_id, phone_key, code_hash, status, expires_at, created_at, created_by, updated_at, updated_by) VALUES (?, ?, '0652846029', ?, 'MO', '2099-01-01T00:00:00.000Z', ?, ?, ?, ?)")
+    .run(`lm-${id}`, id, `bam-${id}`, AT, SUP, AT, SUP);
+  if (giuCho) w.sqlite.prepare("UPDATE pty_org_invite SET status = 'GIU_CHO_PHIEU', held_registration_id = ?, updated_at = ? WHERE id = ?").run(giuCho, AT, `lm-${id}`);
+  else w.sqlite.prepare("UPDATE pty_org_invite SET status = 'DA_HUY', cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(SUP, AT, AT, `lm-${id}`);
+  return id;
+}
+/** Hồ sơ vào Thùng rác bằng CHÈN TAY (lệnh Xoá thật bị điều kiện chặn — phiếu chờ trỏ hồ sơ, lời mời đang giữ chỗ): khuôn src/thung-rac-ho-so-route-ghi.test.ts. */
+const thungRacTay = (w: W, p: string) =>
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), p, AT, SUP, AT, SUP, AT, SUP);
+function nguoiPhieu(w: W, n: number): { XM: string; HR: string } {
+  const XM = sid(n);
+  const HR = sid(n + 1);
+  seedStaff(w.sqlite, { id: XM, phone: `09000001${n}`, name: "Quản Lý Bán Hàng", perms: ["SALES_MANAGER", "SALES"] });
+  seedStaff(w.sqlite, { id: HR, phone: `09000001${n + 1}`, name: "Nhân Sự", perms: ["HR"] });
+  w.sqlite.exec(`INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('pol', 1, 'thử', 'thử', '${AT}', '${AT}', 'x', '${AT}', 'x')`);
+  return { XM, HR };
+}
+const trangThaiPhieu = (w: W, id: string): string => (w.q("SELECT status FROM dk_registration WHERE id = ?", id)[0] as { status: string }).status;
+
+test("vòng sửa 1 (I1): phiếu dùng lời mời ĐÃ HUỶ của tổ chức đã xoá — «Từ chối» ở bước duyệt, «Duyệt», «Trả về» rồi «Từ chối» ở bước xác minh đều chạy như đối chứng tổ chức còn sống", async () => {
+  const w = setup();
+  const { XM, HR } = nguoiPhieu(w, 81);
+  const O = toChucCoLoiMoi(w, pid(81), "Đại Lý Mời Huỷ Đã Xoá");
+  const LO = toChucCoLoiMoi(w, pid(82), "Đại Lý Mời Huỷ Còn Sống");
+  // Mỗi việc một cặp phiếu CHỜ DUYỆT (lời mời đã huỷ của O / của LO), tới chờ duyệt bằng route thật.
+  const cap = { tcd: ["DK_VSTCDXOA", "DK_VSTCDSON"], duy: ["DK_VSDUYXOA", "DK_VSDUYSON"], tve: ["DK_VSTVEXOA", "DK_VSTVESON"] } as const;
+  let n = 10;
+  for (const [x, s] of Object.values(cap)) {
+    await phieuChoDuyet(w, x, `09121820${n}`, `07965500${n}11`, XM, `lm-${O}`);
+    await phieuChoDuyet(w, s, `09121820${n + 1}`, `07965500${n + 1}11`, XM, `lm-${LO}`);
+    n += 2;
+  }
+  assert.equal((await xoaHs(w, QT, O)).status, 200, "lời mời đã huỷ không chặn lệnh Xoá tổ chức (ruling 16)");
+  const traVeRoiTuChoi = async (as: string, id: string) => {
+    const tv = await w.call("POST", `/api/dang-ky/phieu/${id}/tra-ve-xac-minh`, { as, body: { phienBan: 1 } });
+    assert.equal(tv.status, 200, tv.text);
+    return tuChoiXm(w, XM, id);
+  };
+  for (const [viec, goi, [x, s], trangThai] of [
+    ["từ chối ở bước duyệt", (id: string) => tuChoiDy(w, HR, id), cap.tcd, "TU_CHOI"],
+    ["duyệt", (id: string) => duyetDy(w, HR, id), cap.duy, "DA_DUYET"],
+    ["trả về rồi từ chối ở bước xác minh", (id: string) => traVeRoiTuChoi(HR, id), cap.tve, "TU_CHOI"],
+  ] as const) {
+    const song = await goi(s);
+    assert.equal(song.status, 200, `${viec} (đối chứng tổ chức còn sống): ${song.text}`);
+    const xoa = await goi(x);
+    assert.equal(xoa.status, 200, `${viec} — lời mời ĐÃ HUỶ của tổ chức ở Thùng rác không được chặn: ${xoa.text}`);
+    assert.deepEqual(xoa.json, song.json, `${viec}: thân khác đối chứng còn sống`);
+    assert.equal(trangThaiPhieu(w, x), trangThai, viec);
+    for (const dau of ["Đại Lý Mời Huỷ Đã Xoá", O]) assert.ok(!xoa.text.includes(dau), `${viec}: thân lộ «${dau}»`);
+  }
+  // «Duyệt» đi như phiếu không có mã: không quan hệ nào tới O, lời mời giữ nguyên ĐÃ HUỶ, O vẫn ở Thùng rác.
+  assert.equal(dem(w, "SELECT count(*) AS n FROM pty_party_relationship WHERE from_party_id = ?1 OR to_party_id = ?1", O), 0, "duyệt không nối gì vào tổ chức đã xoá");
+  assert.equal((w.q("SELECT status FROM pty_org_invite WHERE id = ?", `lm-${O}`)[0] as { status: string }).status, "DA_HUY");
+  assert.equal(dongMoHs(w, O).length, 1, "tổ chức vẫn ở Thùng rác");
+});
+
+test("vòng sửa 1 (I1, m4): lời mời ĐANG GIỮ CHỖ cho phiếu / hồ sơ khớp ở Thùng rác (chèn tay) ⇒ «Từ chối» hai bước, «Duyệt» 410; «Đạt» gắn hồ sơ có sẵn / người giới thiệu đã xoá ⇒ 410; không dòng nào đổi", async () => {
+  const w = setup();
+  const { XM, HR } = nguoiPhieu(w, 83);
+  const DA_XOA = { error: { code: "da_xoa", message: CAU_DA_XOA } };
+  // (a) Lời mời ĐANG GIỮ CHỖ cho đúng phiếu: một phiếu chờ xác minh, một phiếu chờ duyệt; tổ chức vào Thùng rác bằng chèn tay (ruling 16 chặn lệnh Xoá thật).
+  const OX = toChucCoLoiMoi(w, pid(83), "Đại Lý Giữ Chỗ Một", "DK_VSGIUXMA");
+  const OD = toChucCoLoiMoi(w, pid(84), "Đại Lý Giữ Chỗ Hai", "DK_VSGIUDYA");
+  await phieuChoXacMinh(w, "DK_VSGIUXMA", "0912182030", "079655003011", XM, `lm-${OX}`);
+  await phieuChoDuyet(w, "DK_VSGIUDYA", "0912182031", "079655003111", XM, `lm-${OD}`);
+  // (b) Hồ sơ khớp của phiếu chờ duyệt (gắn hồ sơ có sẵn M) vào Thùng rác bằng chèn tay.
+  const M = hoSo(w, pid(85), "Hồ Sơ Khớp Chèn Tay");
+  await phieuChoDuyet(w, "DK_VSKHOPMA", "0912182032", "079655003211", XM, null, { hoSo: { kieu: "CO_SAN", partyId: M } });
+  for (const p of [OX, OD, M]) thungRacTay(w, p);
+  const chup = () => ({ phieu: w.q("SELECT * FROM dk_registration ORDER BY id"), loiMoi: w.q("SELECT * FROM pty_org_invite ORDER BY id"), quanHe: w.q("SELECT * FROM pty_party_relationship ORDER BY id") });
+  const truoc = chup();
+  for (const [viec, r] of [
+    ["từ chối ở bước xác minh — lời mời đang giữ", await tuChoiXm(w, XM, "DK_VSGIUXMA")],
+    ["từ chối ở bước duyệt — lời mời đang giữ", await tuChoiDy(w, HR, "DK_VSGIUDYA")],
+    ["duyệt — lời mời đang giữ", await duyetDy(w, HR, "DK_VSGIUDYA")],
+    ["từ chối ở bước duyệt — hồ sơ khớp", await tuChoiDy(w, HR, "DK_VSKHOPMA")],
+    ["duyệt — hồ sơ khớp", await duyetDy(w, HR, "DK_VSKHOPMA")],
+  ] as const) {
+    assert.equal(r.status, 410, `${viec}: ${r.text}`);
+    assert.deepEqual(r.json, DA_XOA, viec);
+  }
+  assert.deepEqual(chup(), truoc, "410 không đổi dòng nào (phiếu, lời mời, quan hệ)");
+  // (c) «Đạt» với hồ sơ có sẵn / người giới thiệu là hồ sơ ĐÃ XOÁ bằng route thật ⇒ 410; đối chứng hồ sơ còn sống ⇒ 200.
+  const D = hoSo(w, pid(86), "Hồ Sơ Đạt Đã Xoá");
+  const L = hoSo(w, pid(87), "Hồ Sơ Đạt Còn Sống");
+  assert.equal((await xoaHs(w, QT, D)).status, 200);
+  await phieuChoXacMinh(w, "DK_VSDATXOA", "0912182033", "079655003311", XM);
+  await phieuChoXacMinh(w, "DK_VSDATSON", "0912182034", "079655003411", XM);
+  const dat = (id: string, than: Record<string, unknown>) => w.call("POST", `/api/dang-ky/phieu/${id}/dat`, { as: XM, body: { phienBan: 1, ...than } });
+  for (const [viec, than] of [["gắn hồ sơ có sẵn đã xoá", { hoSo: { kieu: "CO_SAN", partyId: D } }], ["người giới thiệu đã xoá", { hoSo: { kieu: "MOI" }, nguoiGioiThieuPartyId: D }]] as const) {
+    const r = await dat("DK_VSDATXOA", than);
+    assert.equal(r.status, 410, `«Đạt» — ${viec}: ${r.text}`);
+    assert.deepEqual(r.json, DA_XOA);
+  }
+  assert.equal(trangThaiPhieu(w, "DK_VSDATXOA"), "CHO_XAC_MINH", "«Đạt» bị chặn không đổi phiếu");
+  const song = await dat("DK_VSDATSON", { hoSo: { kieu: "CO_SAN", partyId: L } });
+  assert.equal(song.status, 200, `đối chứng hồ sơ còn sống: ${song.text}`);
+});
+
+test("vòng sửa 1 (m8 + hệ quả phụ của I1): phiếu ĐÃ KẾT THÚC mà hồ sơ khớp bị xoá về sau ⇒ «Duyệt», «Từ chối» ở bước duyệt trả 409 «không còn chờ» GIỐNG HỆT đối chứng còn sống (kể cả Nhân sự — ghế không xem Danh bạ)", async () => {
+  const w = setup();
+  const { XM, HR } = nguoiPhieu(w, 88);
+  const P1 = hoSo(w, pid(88), "Hồ Sơ Phiếu Cũ Đã Xoá");
+  const P2 = hoSo(w, pid(89), "Hồ Sơ Phiếu Cũ Còn Sống");
+  await phieuChoDuyet(w, "DK_VSKTXOAA", "0912182040", "079655004011", XM, null, { hoSo: { kieu: "CO_SAN", partyId: P1 } });
+  await phieuChoDuyet(w, "DK_VSKTSONG", "0912182041", "079655004111", XM, null, { hoSo: { kieu: "CO_SAN", partyId: P2 } });
+  for (const id of ["DK_VSKTXOAA", "DK_VSKTSONG"]) assert.equal((await tuChoiDy(w, HR, id)).status, 200, `kết thúc phiếu ${id}`);
+  assert.equal((await xoaHs(w, QT, P1)).status, 200, "phiếu đã kết thúc không chặn lệnh Xoá hồ sơ");
+  for (const as of [HR, SUP]) {
+    for (const [viec, goi] of [["duyệt", duyetDy], ["từ chối ở bước duyệt", tuChoiDy]] as const) {
+      const xoa = await goi(w, as, "DK_VSKTXOAA");
+      const song = await goi(w, as, "DK_VSKTSONG");
+      assert.equal(song.status, 409, `${viec} · ${as} (đối chứng): ${song.text}`);
+      assert.equal(xoa.status, 409, `${viec} · ${as}: phiếu đã kết thúc phải nói «không còn chờ», không 410 — ${xoa.text}`);
+      assert.deepEqual(xoa.json, song.json, `${viec} · ${as}`);
+    }
   }
 });
 

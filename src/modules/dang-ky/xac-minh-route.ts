@@ -148,6 +148,13 @@ export function dongLoiMoiPhieu(lm: LoiMoiDong | null, registrationId: string, s
 export async function loiMoiCuaPhieu(db: D1Database, p: Pick<PhieuXetRow, "id" | "invite_id">, soBanKhai: string | null, xemTen: boolean): Promise<LoiMoiPhieuDto | null> {
   return p.invite_id ? dongLoiMoiPhieu(await loiMoiTheoId(db, p.invite_id), p.id, soBanKhai, xemTen) : null;
 }
+/**
+ * Lời mời ĐANG GIỮ CHỖ cho đúng phiếu này (ADR-0213 Đ7.5) — MỘT vị từ cho lô duyệt (dùng lời mời / bỏ giữ chỗ) và cổng hồ sơ đã xoá của ba lệnh «Duyệt», «Từ chối» (ADR-0238 Phần 2, ruling 16;
+ * vòng sửa 1 sau soát Task 5, I1). Lời mời giữ chỗ cho phiếu chưa xong chặn lệnh Xoá tổ chức (`DEM_LOI_MOI_DANG_GIU_CUA_TAP` của parties), nên cổng trên tổ chức đó chỉ là lưới. Lời mời
+ * đã huỷ / hết hạn / không còn giữ / giữ cho phiếu khác ⇒ null: phiếu đi như phiếu không có mã — tổ chức của nó (kể cả đã xoá) không chặn lệnh nào của phiếu.
+ */
+export const loiMoiDangGiuCuaPhieu = (lm: LoiMoiDong | null, registrationId: string): LoiMoiDong | null =>
+  lm && lm.status === "GIU_CHO_PHIEU" && lm.held_registration_id === registrationId ? lm : null;
 
 /** Nạp phiếu cho các lệnh ghi: 404 nếu không có; 409 nếu không còn chờ xác minh. */
 async function phieuChoXacMinh(env: Ctx<"office">["env"], params: Record<string, string>): Promise<{ p: PhieuXetRow } | Response> {
@@ -373,9 +380,11 @@ export async function tuChoiPhieu(
   /** ADR-0238 Phần 2 (Task 5 vòng 2, ruling 16): cổng hồ sơ đã xoá do THÂN route truyền vào — LƯỚI: phiếu chờ trỏ hồ sơ và lời mời đang giữ chỗ chặn lệnh Xoá, nên bình thường không bao giờ 410. */
   chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
 ): Promise<Response> {
-  const r = await phieuChoXacMinh(env, params);
+  const r = await phieuChoXacMinh(env, params); // 404 / 409 «không còn chờ» TRƯỚC cổng: trạng thái chờ là cổng xem của màn xác minh
   if (r instanceof Response) return r;
-  const xoa = await chanXoa(r.p.match_party_id, r.p.org_match_party_id, r.p.referrer_party_id, r.p.invite_id ? (await loiMoiTheoId(env.DB, r.p.invite_id))?.org_party_id : null);
+  // Tổ chức của lời mời CHỈ khi lời mời đang giữ chỗ cho chính phiếu này (vòng sửa 1, I1): lời mời đã huỷ của tổ chức đã xoá không chặn «Từ chối».
+  const lmGiu = r.p.invite_id ? loiMoiDangGiuCuaPhieu(await loiMoiTheoId(env.DB, r.p.invite_id), r.p.id) : null;
+  const xoa = await chanXoa(r.p.match_party_id, r.p.org_match_party_id, r.p.referrer_party_id, lmGiu?.org_party_id);
   if (xoa) return xoa;
   const k = kiemLyDo(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
