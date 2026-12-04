@@ -166,7 +166,10 @@ export const TQ_DUOC_THAY_HO_SO = {
   "GET /api/parties/phieu-xoa/:pid": "chi tiết phiếu xoá dữ liệu cá nhân — như GET /api/parties/phieu-xoa",
 };
 
-/** Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo; bài tĩnh giữ trần không vượt số lúc lưu. */
+/**
+ * Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo TRONG CÙNG lần lưu — bài tĩnh đòi số mục BẰNG trần
+ * và trần không vượt số lúc lưu.
+ */
 export const TRAN_CHUA_LOC_HO_SO = 18;
 export const TRAN_CHUA_NHAY_HO_SO = 72;
 
@@ -788,8 +791,13 @@ function kiemTinh() {
     for (const k of Object.keys(CHI_TIET_MO_THANG_HO_SO)) {
       assert.ok(THAM_SO_HO_SO[k] && THAM_SO_HO_SO[k](fThu).length > 0 && THAM_SO_HO_SO[k](fThu).every((t) => t.ganHoSo), `${k}: chi tiết mở thẳng phải là đường dẫn ganHoSo`);
     }
-    // Trần số mục (vòng sửa 1, soát Minor 3; khuôn TRAN_CON_LO của Phần 1): hai danh sách tạm chỉ được ngắn đi — số trong bài chỉ được hạ.
-    assert.ok(CHUA_LOC_HO_SO.length <= TRAN_CHUA_LOC_HO_SO && TRAN_CHUA_LOC_HO_SO <= 18, `CHUA_LOC_HO_SO ${CHUA_LOC_HO_SO.length} mục, trần ${TRAN_CHUA_LOC_HO_SO}`);
-    assert.ok(Object.keys(CHUA_NHAY_HO_SO).length <= TRAN_CHUA_NHAY_HO_SO && TRAN_CHUA_NHAY_HO_SO <= 72, `CHUA_NHAY_HO_SO ${Object.keys(CHUA_NHAY_HO_SO).length} mục, trần ${TRAN_CHUA_NHAY_HO_SO}`);
+    // Trần số mục (vòng sửa 1, soát Minor 3; khuôn TRAN_CON_LO của Phần 1): hai danh sách tạm chỉ được ngắn đi — số trong bài chỉ được hạ. Số mục PHẢI BẰNG trần (Task 4
+    // Bước 2 vòng sửa 1, người điều phối): mục rời danh sách mà không hạ trần cùng lần lưu ⇒ đỏ, không để chỗ trống cho mục mới chui vào sau.
+    assert.equal(CHUA_LOC_HO_SO.length, TRAN_CHUA_LOC_HO_SO,
+      `CHUA_LOC_HO_SO ${CHUA_LOC_HO_SO.length} mục ≠ trần ${TRAN_CHUA_LOC_HO_SO} — gỡ mục (đã lọc) thì hạ TRAN_CHUA_LOC_HO_SO trong CÙNG lần lưu`);
+    assert.ok(TRAN_CHUA_LOC_HO_SO <= 18, `TRAN_CHUA_LOC_HO_SO ${TRAN_CHUA_LOC_HO_SO} chỉ được hạ (18 lúc lưu vòng sửa 1 của Task 4)`);
+    assert.equal(Object.keys(CHUA_NHAY_HO_SO).length, TRAN_CHUA_NHAY_HO_SO,
+      `CHUA_NHAY_HO_SO ${Object.keys(CHUA_NHAY_HO_SO).length} mục ≠ trần ${TRAN_CHUA_NHAY_HO_SO} — gỡ mục (đã gieo tới / đã xếp) thì hạ TRAN_CHUA_NHAY_HO_SO trong CÙNG lần lưu`);
+    assert.ok(TRAN_CHUA_NHAY_HO_SO <= 72, `TRAN_CHUA_NHAY_HO_SO ${TRAN_CHUA_NHAY_HO_SO} chỉ được hạ (72 lúc lưu vòng sửa 1 của Task 4)`);
   });
 }

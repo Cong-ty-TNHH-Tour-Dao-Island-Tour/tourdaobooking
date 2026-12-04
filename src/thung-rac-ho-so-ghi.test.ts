@@ -8,7 +8,8 @@
 //   (2) «Qua cổng»: MỖI lời gọi cổng có dùng kết quả đứng SAU lời hỏi quyền đầu tiên (không trả 410 trước bước kiểm quyền — ghế không thấy bản ghi sẽ dò được bản ghi nào đã xoá),
 //       TRƯỚC `.batch(` và `json(` đầu tiên của thân.
 //   (3) Danh sách không thừa: mục là route ghi có thật; lý do «không chạm» / «miễn» và ghi chú «chưa gắn cổng» ≥ 40 ký tự; mục «chưa gắn cổng» có task đúng module (ruling 3), cổng hợp lệ; ba danh
-//       sách rời nhau; «miễn» ≤ TRAN_MIEN_HO_SO, «chưa gắn cổng» ≤ TRAN_CHUA_GAN_CONG_HO_SO (hai trần ghi bằng số ở bài — chỉ được hạ); route «qua cổng» + «chưa gắn cổng»
+//       sách rời nhau; số mục «miễn» = TRAN_MIEN_HO_SO, «chưa gắn cổng» = TRAN_CHUA_GAN_CONG_HO_SO (gỡ mục thì hạ trần cùng lần lưu; trần không vượt số lúc lập ghi ở bài —
+//       chỉ được hạ); route «qua cổng» + «chưa gắn cổng»
 //       ≥ SAN_CAN_CONG_HO_SO (gỡ một mục «chưa gắn cổng» mà không gắn cổng ⇒ đỏ); đường dẫn mang mã hồ sơ / tài khoản (MANG_MA_HO_SO) không được «không chạm».
 //   (4) Chống bài rỗng: số route ghi ≥ 350; route đã biết của mỗi nhóm có mặt đúng nhóm.
 //   (5) Bộ bắt tự kiểm trên đoạn mã mẫu cho hai tên cổng mới (bảng ca CHUNG caTuKiemCong — cùng bảng luật CONG_DON_DA_XOA chạy cho chanGhiDonDaXoa — cộng ca riêng).
@@ -110,10 +111,14 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
   assert.deepEqual(loi, []);
   const soMien = Object.keys(MIEN).length;
   const soChua = Object.keys(CHUA).length;
-  assert.ok(soMien <= TRAN_MIEN_HO_SO, `nhóm miễn ${soMien} mục > TRAN_MIEN_HO_SO ${TRAN_MIEN_HO_SO} — danh sách miễn chỉ co lại (thêm mục = nới hàng rào, trình người điều phối)`);
-  assert.ok(soChua <= TRAN_CHUA_GAN_CONG_HO_SO, `nhóm chưa gắn cổng ${soChua} mục > TRAN_CHUA_GAN_CONG_HO_SO ${TRAN_CHUA_GAN_CONG_HO_SO} — nhóm tạm chỉ co lại, rỗng ở cuối Task 6`);
-  assert.equal(TRAN_MIEN_HO_SO, 39, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026; Task 3 Bước 1 nâng đúng +4 cho Xoá / Khôi phục hồ sơ, tài khoản — có ruling)");
-  assert.equal(TRAN_CHUA_GAN_CONG_HO_SO, 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
+  // Trần «chỉ hạ» (vòng sửa 1 — soát Minor 2, người điều phối nâng lên Important): số mục PHẢI BẰNG trần, nên mục rời danh sách mà không hạ trần cùng lần lưu ⇒ đỏ
+  // (không để chỗ trống cho mục mới chui vào sau); trần không vượt số lúc lập ghi thẳng dưới đây (nâng trần = sửa bài này, người rà thấy).
+  assert.equal(soMien, TRAN_MIEN_HO_SO,
+    `nhóm miễn ${soMien} mục ≠ TRAN_MIEN_HO_SO ${TRAN_MIEN_HO_SO} — gỡ mục miễn thì hạ TRAN_MIEN_HO_SO trong CÙNG lần lưu; thêm mục miễn = nới hàng rào, trình người điều phối`);
+  assert.equal(soChua, TRAN_CHUA_GAN_CONG_HO_SO,
+    `nhóm chưa gắn cổng ${soChua} mục ≠ TRAN_CHUA_GAN_CONG_HO_SO ${TRAN_CHUA_GAN_CONG_HO_SO} — gắn cổng xong, gỡ mục thì hạ TRAN_CHUA_GAN_CONG_HO_SO trong CÙNG lần lưu; nhóm tạm rỗng ở cuối Task 6`);
+  assert.ok(TRAN_MIEN_HO_SO <= 39, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026; Task 3 Bước 1 nâng đúng +4 cho Xoá / Khôi phục hồ sơ, tài khoản — có ruling, sửa cả số ở đây)");
+  assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
   assert.equal(SAN_CAN_CONG_HO_SO, 77, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026); hạ sàn phải nói vì sao xếp lúc lập là sai");
 });
 

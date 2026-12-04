@@ -46,7 +46,7 @@ const KHOA_KY = "khoá kỳ sổ theo tháng (ADR-0165 Đ2) — không nhận h�
 
 // ---- Lý do «miễn» --------------------------------------------------------------------------------------------------------------------------------------------
 const DANG_NHAP = "đăng nhập / lớp hai / Face ID CÔNG KHAI: tài khoản tìm theo SĐT, phiếu tạm hay khoá rồi qua getActiveStaff (`staff.active = 1`) — tài khoản đã xoá bị từ chối như tài khoản NGƯNG, câu trả lời giống hệt; kế hoạch «Quyết định»: không 410, không ai dò được (bài ở Task 3 Bước 1)";
-const KICH_HOAT = "đặt PIN kích hoạt từ phiếu đăng ký: tài khoản đã xoá nhận câu chung KHONG_CHO_KICH_HOAT (trigger xoa_tk_khong_mo_lai chặn SET_PIN_ACTIVATE, loiLoKichHoat dịch «da_xoa:») — kế hoạch «Quyết định»: không 410; Trọng tâm soát 1";
+const KICH_HOAT = "đặt PIN kích hoạt từ phiếu đăng ký — kế hoạch «Quyết định»: tài khoản đã xoá phải nhận câu chung KHONG_CHO_KICH_HOAT, không 410 (Trọng tâm soát 1). HIỆN CHƯA ĐÚNG: trigger xoa_tk_khong_mo_lai chặn SET_PIN_ACTIVATE (tài khoản không bật lại được), nhưng loiLoKichHoat (dang-ky/kich-hoat-route.ts) CHƯA dịch «da_xoa:» nên người bấm nhận 500 và mất mã email vừa nhập; phần dịch sang KHONG_CHO_KICH_HOAT, có bài đỏ trước, do Task 5 Bước 4 nhận (dòng sổ việc hoãn)";
 const PHIEU_XOA_DLCN = "phiếu xoá dữ liệu cá nhân (Hiến chương 5.24): phiếu của hồ sơ đang ở Thùng rác vẫn quyết, thực hiện trọn lô — kế hoạch Trọng tâm soát 4, Task 5 Bước 3 «phiếu xoá không lọc»; miễn (a) của trigger 0198";
 const XOA_ANH_HET_GIU = "xoá HẲN ảnh giấy tờ hết lý do giữ (ADR-0126 đ6) theo danh sách mã tệp — dọn theo hạn giữ, không theo việc của hồ sơ: ảnh của hồ sơ đã xoá vẫn phải dọn đúng hạn; CSDL cho qua theo miễn (c) của trigger 0198";
 const CHI_DOC_CO_MA = "route POST chỉ ĐỌC (xem trước gộp — ROUTE_CHI_DOC của Phần 1), không ghi dòng nào; đường dẫn mang mã hồ sơ nên bài quét ĐƯỜNG ĐỌC (tests/audit/thung-rac-ho-so-khung.mjs) canh 410 và dấu lộ";
@@ -60,9 +60,12 @@ export const MODULE_TASK_5 = ["parties", "staff", "accounts", "dang-ky", "auth"]
 export const TASK_CONG = ["Task 5 Bước 4", "Task 6 Bước 1"];
 export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
 
-/** Trần số mục miễn — chỉ được GIẢM (thêm mục miễn = nới hàng rào, phải nâng trần ở đây và trình người điều phối; Task 3 Bước 1 đã biết trước: +4). */
+/**
+ * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
+ * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
+ */
 export const TRAN_MIEN_HO_SO = 39;
-/** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; rỗng (0) ở cuối Task 6. */
+/** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 77;
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
