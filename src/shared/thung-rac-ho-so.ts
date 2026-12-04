@@ -6,6 +6,7 @@
 // vẫn bị chặn. MỖI LÝ DO MỘT DẤU; dấu là MỘT nguồn cho bên dựng câu (repository của từng module) và bên dịch lỗi (route Xoá — Task 3). Câu đếm và câu gác dựng từ CÙNG một hằng
 // biểu thức (`cauDemVuongMau` / `gacTuDem`): bài src/thung-rac-ho-so-cau-gac.test.ts so từng chữ.
 // Tách khỏi thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte); tệp này giao diện chưa nạp (Task 7 quyết).
+import type { MaTuChoiXoa } from "./quyen-xoa.ts";
 
 /**
  * Thứ tự khoá = thứ tự câu hiện cho người dùng. Mã cuối (`tap_ho_so_doi`, `ho_so_tai_khoan_doi`, `tra_sau_doi`, `dieu_khoan_doi`) chỉ có ở câu gác: dữ kiện vừa đổi giữa lúc đọc và lúc ghi
@@ -94,4 +95,34 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
 /** Số đếm theo mã (thiếu = 0) ⇒ danh sách còn vướng theo thứ tự cố định; rỗng = được xoá. */
 export function vuongTuDem(dem: Partial<Record<MaVuongXoa, number>>): VuongXoa[] {
   return (Object.keys(DAU_VUONG_XOA) as MaVuongXoa[]).filter((ma) => (dem[ma] ?? 0) > 0).map((ma) => ({ ma, cau: CAU_VUONG_XOA[ma](dem[ma]!) }));
+}
+
+// ---- Phần thuần của route Xoá / Khôi phục hồ sơ, tài khoản (Task 3) -----------------------------------------------------------------------------------------------------
+/** Mã lỗi máy của 409 «còn vướng» (không hiện cho người dùng). */
+export const MA_CON_VUONG = "con_vuong";
+/** Câu khi một câu gác ném mà đọc lại không còn thấy vướng (dữ kiện vừa đổi rồi đổi lại). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu. */
+export const CAU_VUA_DOI_XOA = "Dữ liệu vừa thay đổi trong lúc xoá. Hãy tải lại rồi thử xoá lần nữa.";
+/** Câu 503 khi không kiểm được điều kiện Xoá (hàm tiêm thiếu / đọc lỗi). CHỜ CHỦ CHỌN. */
+export const CAU_CHUA_KIEM_XOA = "Chưa kiểm được các điều kiện để xoá. Thử lại sau ít phút.";
+
+/** Lý do «Xoá» để ghi vào cột `reason` của Thùng rác hồ sơ / tài khoản (đã qua `kiemLyDoTuyChon`): để trống ⇒ NULL (0198 nhận NULL; màn Thùng rác hiện «Không nêu lý do»). Nhật ký dùng `lyDoXoaDeLuu`. */
+export const lyDoCotThungRac = (lyDo: unknown): string | null => (typeof lyDo === "string" && lyDo.trim() ? lyDo.trim() : null);
+
+/**
+ * Mã HTTP của một lần từ chối từ `quyenXoaHoSo` / `quyenXoaTaiKhoan`: thiếu mã quyền, ngoài phạm vi, cấp bậc, quyền tiền ⇒ 403; trạng thái của CHÍNH bản ghi (công ty chủ, hồ sơ gắn tài khoản —
+ * kế hoạch «409, câu dẫn sang màn tài khoản», hồ sơ đã gộp — kế hoạch «409», chính mình) ⇒ 409, khuôn `account_rule` của PATCH /api/staff/:id.
+ */
+export const HTTP_TU_CHOI_XOA_BAN_GHI = (ma: MaTuChoiXoa): 403 | 409 =>
+  ma === "la_cong_ty_chu" || ma === "ho_so_gan_tai_khoan" || ma === "ho_so_da_gop" || ma === "chinh_minh" ? 409 : 403;
+
+/** Thân 409 «còn vướng»: mọi câu (mỗi câu một dòng) và danh sách mã cho giao diện (Task 7). */
+export const thanVuongXoa = (vuong: readonly VuongXoa[]): { error: { code: string; message: string }; vuong: VuongXoa[] } => ({
+  error: { code: MA_CON_VUONG, message: vuong.map((v) => v.cau).join("\n") },
+  vuong: [...vuong],
+});
+/** Câu gác `ma` vừa ném ⇒ danh sách để trả 409: đọc lại còn vướng thì dùng nó (câu nêu đúng số mới); rỗng thì câu «vừa đổi» của chính dấu (mã chỉ-câu-gác) hoặc câu chung — không «Còn 0 …». */
+export function vuongSauGac(docLai: readonly VuongXoa[], ma: MaVuongXoa): VuongXoa[] {
+  if (docLai.length > 0) return [...docLai];
+  const chiCauGac = ma === "tap_ho_so_doi" || ma === "ho_so_tai_khoan_doi" || ma === "tra_sau_doi" || ma === "dieu_khoan_doi";
+  return [{ ma, cau: chiCauGac ? CAU_VUONG_XOA[ma](0) : CAU_VUA_DOI_XOA }];
 }

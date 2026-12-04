@@ -2,7 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { CAU_VUONG_XOA, DAU_VUONG_XOA, cauDemVuongMau, cauGacVuongMau, gacTuDem, loaiVuongXoa, vuongTuDem, type MaVuongXoa } from "./thung-rac-ho-so.ts";
+import {
+  CAU_VUA_DOI_XOA, CAU_VUONG_XOA, DAU_VUONG_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, MA_CON_VUONG, cauDemVuongMau, cauGacVuongMau, gacTuDem, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac, vuongTuDem,
+  type MaVuongXoa,
+} from "./thung-rac-ho-so.ts";
+import type { MaTuChoiXoa } from "./quyen-xoa.ts";
 import { DAU_CHAN_XOA, loaiChanXoa } from "./thung-rac.ts";
 import { DAU_CHAN_QUYEN_XOA, loaiChanQuyenXoa } from "./quyen-xoa-theo-vai.ts";
 
@@ -60,4 +64,31 @@ test("thoả thuận thương mại: câu nêu từng thứ và màn để đón
   assert.match(CAU_VUONG_XOA.muc_hoa_hong_rieng(1), /«Hoa hồng đối tác»/);
   assert.match(CAU_VUONG_XOA.cap_rieng(1), /«Cấp độ đại lý»/);
   assert.match(CAU_VUONG_XOA.han_muc_tra_sau(1), /«Cấp độ đại lý»/);
+});
+
+// ---- Task 3: phần thuần của route Xoá / Khôi phục hồ sơ, tài khoản ----------------------------------------------------------------------------------------
+test("lyDoCotThungRac: lý do Xoá để trống / thiếu ô ⇒ NULL (cột reason nhận NULL — 0198); có chữ ⇒ bản đã cắt trắng", () => {
+  for (const v of [undefined, null, "", "   "]) assert.equal(lyDoCotThungRac(v), null, JSON.stringify(v));
+  assert.equal(lyDoCotThungRac("  Nhập trùng hồ sơ  "), "Nhập trùng hồ sơ");
+  assert.equal(lyDoCotThungRac("ab"), "ab", "Xoá không chặn lý do ngắn (chủ 2026-12-03)");
+});
+
+test("HTTP_TU_CHOI_XOA_BAN_GHI: từ chối vì quyền / phạm vi ⇒ 403; vì trạng thái dữ liệu (công ty chủ, gắn tài khoản, đã gộp, chính mình) ⇒ 409", () => {
+  const ma: MaTuChoiXoa[] = ["khong_co_quyen_xoa", "ngoai_pham_vi", "don_co_tien", "la_cong_ty_chu", "ho_so_gan_tai_khoan", "ho_so_da_gop", "chinh_minh", "tai_khoan_cap_tren", "tai_khoan_giu_tien"];
+  const ra = Object.fromEntries(ma.map((m) => [m, HTTP_TU_CHOI_XOA_BAN_GHI(m)]));
+  assert.deepEqual(ra, {
+    khong_co_quyen_xoa: 403, ngoai_pham_vi: 403, don_co_tien: 403, la_cong_ty_chu: 409, ho_so_gan_tai_khoan: 409, ho_so_da_gop: 409, chinh_minh: 409, tai_khoan_cap_tren: 403, tai_khoan_giu_tien: 403,
+  });
+});
+
+test("thanVuongXoa: 409 «còn vướng» nêu MỌI câu (mỗi câu một dòng) và danh sách mã; vuongSauGac: đọc lại rỗng ⇒ câu «vừa đổi» của chính câu gác, không «Còn 0 …»", () => {
+  const v = vuongTuDem({ don_chua_xoa: 2, quan_he_mo: 1 });
+  const than = thanVuongXoa(v);
+  assert.equal(than.error.code, MA_CON_VUONG);
+  assert.equal(than.error.message, `${v[0]!.cau}\n${v[1]!.cau}`);
+  assert.deepEqual(than.vuong, v);
+  assert.deepEqual(vuongSauGac(v, "so_du"), v, "đọc lại còn vướng ⇒ dùng câu đọc lại");
+  assert.deepEqual(vuongSauGac([], "tap_ho_so_doi"), [{ ma: "tap_ho_so_doi", cau: CAU_VUONG_XOA.tap_ho_so_doi(0) }]);
+  assert.deepEqual(vuongSauGac([], "don_chua_xoa"), [{ ma: "don_chua_xoa", cau: CAU_VUA_DOI_XOA }]);
+  assert.doesNotMatch(CAU_VUA_DOI_XOA, /\b0\b/);
 });

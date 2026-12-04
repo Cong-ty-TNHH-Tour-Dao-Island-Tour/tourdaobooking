@@ -878,6 +878,32 @@ export interface DonTrongThungRacDto {
 export interface ThungRacDonResponse {
   don: DonTrongThungRacDto[];
 }
+/**
+ * ADR-0238 Phần 2 (Task 3), Đ6: trang «Thùng rác» — khối Hồ sơ (`GET /api/parties/thung-rac`) và khối Tài khoản (`GET /api/staff/thung-rac`), chỉ Toàn quyền. Tên hiển thị đủ, ai xoá, lúc nào,
+ * lý do — `lyDo` null khi người xoá để trống (giao diện hiện `CHU_KHONG_NEU_LY_DO`). Không số điện thoại, email, giấy tờ. Hồ sơ của tài khoản đã xoá chỉ ở khối Tài khoản.
+ */
+export interface HoSoTrongThungRacDto {
+  id: string;
+  tenHienThi: string;
+  /** `PERSON` | `ORGANIZATION`. */
+  loai: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+export interface ThungRacHoSoResponse {
+  hoSo: HoSoTrongThungRacDto[];
+}
+export interface TaiKhoanTrongThungRacDto {
+  id: string;
+  tenHienThi: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+export interface ThungRacTaiKhoanResponse {
+  taiKhoan: TaiKhoanTrongThungRacDto[];
+}
 /** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (không số điện thoại, email, mã vé). Khôi phục bắt buộc lý do 3–300 ký tự (`kiemLyDoXoa`); Xoá thì không bắt buộc (`kiemLyDoTuyChon`, chủ 2026-12-03). */
 export interface LenhThungRacInput {
   lyDo?: string;

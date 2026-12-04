@@ -244,6 +244,12 @@ export const AUDIT_ACTIONS = {
   staff_synced: { label: "Đồng bộ nhân viên từ Sheet", group: "staff" },
   permission_changed: { label: "Đổi quyền tài khoản", group: "staff" },
   account_roles_changed: { label: "Đổi vai trò và quyền tài khoản", group: "staff" },
+  // ADR-0238 Phần 2 (Task 3): Xoá / Khôi phục tài khoản (một lô kèm hồ sơ gắn tài khoản) và hồ sơ không tài khoản — `detail` chỉ lý do (đã chặn SĐT, email, mã vé); đích = mã bản ghi.
+  // Nhãn CHỜ CHỦ CHỌN (khuôn «Xoá đơn» / «Khôi phục đơn»; Task 7 khai bảng tham chiếu). Xoá tài khoản KHÔNG ghi `staff_suspended` (tin «ngưng tài khoản giữ tiền» — ADR-0238 Đ6).
+  staff_trashed: { label: "Xoá tài khoản", group: "staff" },
+  staff_restored: { label: "Khôi phục tài khoản", group: "staff" },
+  party_trashed: { label: "Xoá hồ sơ", group: "party" },
+  party_restored: { label: "Khôi phục hồ sơ", group: "party" },
   party_created: { label: "Tạo hồ sơ", group: "party" },
   party_updated: { label: "Sửa hồ sơ", group: "party" },
   party_contact_changed: { label: "Đổi thông tin liên hệ", group: "party" },
