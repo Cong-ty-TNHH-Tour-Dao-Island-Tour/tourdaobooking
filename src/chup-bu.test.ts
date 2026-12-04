@@ -16,6 +16,7 @@ import { world, seedStaff } from "../tests/audit/harness.mjs";
 import { gieoBanChup } from "../tests/audit/gieo-ban-chup.mjs";
 import { AUDIT_ACTIONS, laHanhDongThuongMai } from "./shared/audit-actions.ts";
 import { LICH_SU_DOI_TAC_AN } from "./shared/lich-su-doi-tac.ts";
+import { DK_CHO_CHUP_BU } from "./modules/orders/thuong-mai-repo.ts";
 import { PERMISSION_CODES, can, holdsPartner, type PermissionCode } from "./shared/permissions.ts";
 
 const SALES = "11111111-1111-4111-8111-111111111111";
@@ -625,6 +626,44 @@ test("(A14) M-7 đơn «lai» (một dòng đã chụp, một dòng chưa — ch
   const t = await ghiTay(w, id, svc[1]!, 1500);
   assert.equal(t.status, 404, t.text);
   assert.equal(banChup(w, id).length, 1, "không ghi thêm gì");
+});
+
+test("(A16) MỘT tiêu chí nhận đơn (ADR-0238 Phần 2, ruling 14; soát lại Task 2): trên CÙNG dữ liệu, tập đơn route «Chụp bù» NHẬN (qua bốn cổng viết bằng mã — đơn đã xoá, đã xác nhận, chưa «Đã giao», chưa có bản chụp) đúng bằng tập hằng DK_CHO_CHUP_BU chọn (điều kiện chặn Xoá hồ sơ, danh sách chờ chụp bù)", async () => {
+  const w = setup();
+  await muc(w, 1000, "2026-01-01");
+  const xoaDon = (id: string) => w.sqlite.prepare("INSERT INTO ord_order_trash (id, order_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 'thử', ?, ?, ?, ?)")
+    .run(`tr-${id}`, id, AT, SUPER, AT, SUPER, AT, SUPER);
+  // Mọi tổ hợp của bốn điều: đã xác nhận × «Đã giao» × có bản chụp × ở Thùng rác (8 đơn) + nháp, huỷ (có / không ở Thùng rác). Thùng rác đặt SAU CÙNG (trigger chặn ghi đơn đã xoá).
+  const ids: string[] = [];
+  for (const giao of [false, true]) for (const chup of [false, true]) for (const xoa of [false, true]) {
+    const { id } = donCu(w);
+    if (chup) gieoBanChup(w.sqlite, id); // trước «Đã giao» (trigger terms_order_delivered)
+    if (giao) w.sqlite.prepare("UPDATE orders SET delivered_at = ?, delivered_by = ?, updated_at = ? WHERE id = ?").run(AT, SUPER, AT, id);
+    if (xoa) xoaDon(id);
+    ids.push(id);
+  }
+  for (const xoa of [false, true]) {
+    const nhap = donCu(w, { nhap: true });
+    const huy = donCu(w);
+    huyDon(w.sqlite, huy.id);
+    if (xoa) { xoaDon(nhap.id); xoaDon(huy.id); }
+    ids.push(nhap.id, huy.id);
+  }
+  // Hằng chọn TRƯỚC khi route ghi gì (chụp bù thành công thêm bản chụp — đơn rời tập).
+  const theoHang = new Set(w.q(`SELECT o.id FROM orders o WHERE ${DK_CHO_CHUP_BU("o")}`).map((r: { id: string }) => r.id));
+  const NHAN = new Set(["200", "409 chup_bu_thieu_muc"]); // qua đủ bốn cổng; sau đó là việc của bảng mức
+  const TU_CHOI = new Set(["404 not_found", "410 da_xoa", "409 not_confirmed", "409 order_delivered", "409 da_co_ban_chup"]); // một trong bốn cổng (nháp của người khác: 404)
+  const theoRoute = new Set<string>();
+  const la: string[] = [];
+  for (const id of ids) {
+    const r = await chupBu(w, id);
+    const kq = r.status === 200 ? "200" : `${r.status} ${r.json?.error?.code}`;
+    if (NHAN.has(kq)) theoRoute.add(id);
+    else if (!TU_CHOI.has(kq)) la.push(`${id}: ${kq}`);
+  }
+  assert.deepEqual(la, [], "mã trả lời ngoài hai nhóm «nhận» / «từ chối ở bốn cổng» — xem lại phép so");
+  assert.deepEqual([...theoRoute].sort(), [...theoHang].sort(), "route chụp bù và DK_CHO_CHUP_BU chọn khác tập đơn — sửa một bên thì sửa bên kia");
+  assert.equal(theoHang.size, 1, "chống bài rỗng: đúng một đơn (đã xác nhận, chưa giao, chưa chụp, còn sống) qua cả bốn điều");
 });
 
 test("(A13) phản hồi «Chụp bù» là bản chụp văn phòng (có người bán, giá vốn): mọi tập con quyền qua được cửa route (order.terms.override, không Đối tác) đều xem được người bán (supply.terms.view)", () => {
