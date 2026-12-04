@@ -145,10 +145,11 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
     `nhóm chưa gắn cổng ${soChua} mục ≠ TRAN_CHUA_GAN_CONG_HO_SO ${TRAN_CHUA_GAN_CONG_HO_SO} — gắn cổng xong, gỡ mục thì hạ TRAN_CHUA_GAN_CONG_HO_SO trong CÙNG lần lưu; nhóm tạm rỗng ở cuối Task 6`);
   // 39 lúc lập 04/12/2026; Task 3 nâng đúng +4 (ruling 10a): POST /api/parties/:id/xoa, POST /api/parties/:id/khoi-phuc, POST /api/staff/:id/xoa, POST /api/staff/:id/khoi-phuc.
   // + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui — route công khai, mã của tổ chức đã xoá trả giống mã không có (lọc ở nguồn).
-  assert.ok(TRAN_MIEN_HO_SO <= 44, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17)");
+  // + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut — route công khai, không 410 (dò); ruling 16 làm route không gặp tổ chức đã xoá.
+  assert.ok(TRAN_MIEN_HO_SO <= 45, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19)");
   assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
-  // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn).
-  assert.equal(SAN_CAN_CONG_HO_SO, 76, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026) − 1 (ruling 17); hạ sàn phải nói vì sao xếp lúc lập là sai");
+  // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn) − 1 (ruling 19: POST /api/dang-ky/phieu/rut, cùng lý do).
+  assert.equal(SAN_CAN_CONG_HO_SO, 75, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026) − 1 (ruling 17) − 1 (ruling 19); hạ sàn phải nói vì sao xếp lúc lập là sai");
 });
 
 test("CONG_HO_SO_DA_XOA: bộ gom thấy route đã biết ở đúng nhóm (chống bài rỗng); MANG_MA_HO_SO bắt đúng khuôn", () => {
