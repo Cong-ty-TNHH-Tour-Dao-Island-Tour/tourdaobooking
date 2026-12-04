@@ -2208,6 +2208,10 @@ export const partiesModule: AppModule = {
       if (!id || !did || !tid) return TEP_NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return TEP_FORBIDDEN();
+      // ADR-0238 Phần 2 (ruling 20 sửa, Task 5 vòng 4): tệp ảnh giấy tờ của hồ sơ đã xoá ⇒ 410 cho MỌI ghế tải được, KỂ CẢ Toàn quyền — như «xem đủ số» (POST …/reveal); khôi phục trước
+      // rồi xem. Sau mọi cổng xem, TRƯỚC khi tra tệp, ghi nhật ký, đọc kho.
+      const xoa = await ctx.chanGhiHoSoDaXoa(id);
+      if (xoa) return xoa;
       const tep = await findTepDeTai(env.DB, id, did, tid);
       if (!tep) return TEP_NOT_FOUND();
       await env.DB.batch([

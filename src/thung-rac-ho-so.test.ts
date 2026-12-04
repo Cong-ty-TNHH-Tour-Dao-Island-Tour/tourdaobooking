@@ -844,3 +844,39 @@ test("ruling 21: hàng chờ dọn ảnh giữ dòng của hồ sơ đã xoá, t
   assert.equal(don.status, 200, don.text);
   assert.equal(don.json.daQuyet, 1, `ảnh của hồ sơ đã xoá vẫn dọn được: ${don.text}`);
 });
+
+// ---- Ruling 20 sửa (vòng 4): TẢI tệp ảnh giấy tờ (GET /api/parties/:id/documents/:did/tep/:tid — ô party.attachment.view, chỉ Toàn quyền) của hồ sơ đã xoá ⇒ 410 «Dữ liệu này đã bị
+// xoá» cho MỌI ghế tải được, KỂ CẢ Toàn quyền (như «xem đủ số» — POST …/reveal; khôi phục trước rồi xem). Không ghi nhật ký «đã xem tệp», không đọc kho. Đối chứng còn sống: 200, đủ byte.
+test("ruling 20 (vòng 4): tải tệp ảnh giấy tờ của hồ sơ đã xoá ⇒ 410 cả Toàn quyền, không nhật ký, không đọc kho; đối chứng còn sống tải được", async () => {
+  const w = setup();
+  const D = hoSo(w, pid(71), "Người Tệp Đã Xoá");
+  const L = hoSo(w, pid(72), "Người Tệp Còn Sống");
+  const tep = async (p: string, n: number): Promise<string> => {
+    const doc = `0e238336-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const id = `0e238337-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const key = `pty/${id.replace(/-/g, "")}`;
+    w.sqlite.prepare("INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_date, created_at, updated_at) VALUES (?, ?, 'CCCD', ?, ?, '2021-05-01', ?, ?)")
+      .run(doc, p, `07965500${String(n).padStart(4, "0")}`, `07965500${String(n).padStart(4, "0")}`, AT, AT);
+    w.sqlite.prepare(`INSERT INTO pty_attachment (id, party_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
+       VALUES (?, ?, ?, 'png', 3, ?, ?, ?, 'x', ?, 'x')`).run(id, p, key, "c".repeat(64), AT, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_attachment_link (attachment_id, target_kind, target_id, created_at, created_by, updated_at, updated_by) VALUES (?, 'PERSON_DOCUMENT', ?, ?, 'x', ?, 'x')").run(id, doc, AT, AT);
+    await w.r2.put(key, new TextEncoder().encode(`PNG ảnh của ${p}`));
+    return `/api/parties/${p}/documents/${doc}/tep/${id}`;
+  };
+  const duongD = await tep(D, 71);
+  const duongL = await tep(L, 72);
+  assert.equal((await w.call("GET", duongD, { as: SUP })).status, 200, "còn sống: Toàn quyền tải được");
+  assert.equal((await xoaHs(w, QT, D)).status, 200);
+  const nk = () => dem(w, "SELECT count(*) AS n FROM audit_log WHERE action = 'party_attachment_viewed'");
+  const truocNk = nk();
+  const truocGet = w.r2.soLan.get;
+  const xa = await w.call("GET", duongD, { as: SUP });
+  assert.equal(xa.status, 410, `Toàn quyền tải tệp của hồ sơ đã xoá: ${xa.text}`);
+  assert.equal(xa.json.error.message, CAU_DA_XOA);
+  assert.equal(nk(), truocNk, "410 không ghi nhật ký «đã xem tệp»");
+  assert.equal(w.r2.soLan.get, truocGet, "410 không đọc kho");
+  assert.equal((await w.call("GET", duongD, { as: ADM })).status, 403, "ghế không có ô tải tệp giữ 403 cũ");
+  const song = await w.call("GET", duongL, { as: SUP });
+  assert.equal(song.status, 200, song.text);
+  assert.ok(song.text.includes(L), "đối chứng còn sống: đủ byte");
+});
