@@ -721,6 +721,14 @@ test("ruling 18: số CCCD / số đăng nhập của hồ sơ, tài khoản Đ�
   await phieuChoDuyet(w, "DK_RBCCXOAA", "0912181001", "079655000181", XM);
   await phieuChoDuyet(w, "DK_RBCCSONG", "0912181002", "079655000182", XM);
   giong(await duyet("DK_RBCCXOAA"), await duyet("DK_RBCCSONG"), "duyệt phiếu — số CCCD");
+  // Ruling 22 (vòng 3): tạo tài khoản KHÔNG «tạo hồ sơ mới» — số ĐĂNG NHẬP của tài khoản đã xoá vẫn giữ chỗ: 409 phone_taken có sẵn, giống hệt người giữ còn sống (câu kiểm số đăng nhập đứng
+  // TRƯỚC bước so hồ sơ khớp). Còn so khớp MỀM (SĐT liên hệ / họ tên của hồ sơ) thì không thấy hồ sơ đã xoá: trùng họ tên của D không còn 409 party_match_exists — tạo được (chấp nhận, ruling 22).
+  giong(await w.call("POST", "/api/staff", { as: SUP, body: { roles: ["SALES_STAFF"], fullName: "Người Mới Hai", phone: "0900000002" } }),
+    await w.call("POST", "/api/staff", { as: SUP, body: { roles: ["SALES_STAFF"], fullName: "Người Mới Hai", phone: "0900000001" } }), "tạo tài khoản (so khớp mềm)");
+  const trungTen = await w.call("POST", "/api/staff", { as: SUP, body: { roles: ["SALES_STAFF"], fullName: "Người Giữ Số Đã Xoá", phone: "0912181009" } });
+  assert.equal(trungTen.status, 201, `trùng họ tên hồ sơ đã xoá: ${trungTen.text}`);
+  assert.ok(!trungTen.text.includes(D), "thân không mang mã hồ sơ đã xoá");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM staff WHERE phone = '0912181009' AND party_id = ?", D), 0, "tài khoản mới không gắn vào hồ sơ đã xoá");
 });
 
 // ---- Task 5 vòng 2 (Bước 5): màn xác minh phiếu đăng ký (GET /api/dang-ky/phieu/:id) — GỢI Ý hồ sơ khớp (theo SĐT, tên, SỐ CCCD), gợi ý TỔ CHỨC khớp (mã số thuế, GPKD, tên) và dòng
