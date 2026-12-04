@@ -69,7 +69,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 43; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 69; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts)
+export const TRAN_CHUA_GAN_CONG_HO_SO = 41; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai)
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -96,6 +96,35 @@ export const DA_GAN_CONG_HO_SO = {
   "POST /api/staff/:id/unlock": "tài khoản",
   "PUT /api/staff/:id/permissions": "tài khoản",
   "PUT /api/staff/:id/roles": "tài khoản", // hồ sơ gắn tài khoản chỉ vào Thùng rác cùng tài khoản (kế hoạch «Một lệnh cho tài khoản và hồ sơ của nó»)
+  // Task 5 Bước 4 — parties: cổng sau cổng quyền ghi / cấp bậc (partyAccount.manageable), trước «đã gộp» và trạng thái.
+  "POST /api/parties/:id/contacts": "hồ sơ",
+  "POST /api/parties/:id/contacts/:cid/end": "hồ sơ",
+  "POST /api/parties/:id/documents": "hồ sơ",
+  "POST /api/parties/:id/documents/:did/correct": "hồ sơ",
+  "POST /api/parties/:id/documents/:did/renew": "hồ sơ",
+  "POST /api/parties/:id/documents/:did/reveal": "hồ sơ",
+  "POST /api/parties/:id/documents/:did/tep": "hồ sơ", // trước lô D1 và kho ⇒ không câu «quyết xoá» TAI_LEN_LOI nào cho hồ sơ đã xoá (soát Task 1, nhỏ 4)
+  "POST /api/parties/:id/merge": "hồ sơ", // hai đầu; bên thứ ba đã xoá ⇒ 409 merge_party_trashed (câu rõ — Task 1 việc a)
+  "POST /api/parties/:id/relationships": "hồ sơ", // hai lời gọi: đầu ở đường dẫn, đầu kia (sau khi đọc thân)
+  "POST /api/parties/:id/relationships/:rid/end": "hồ sơ", // cả hai đầu của dòng quan hệ
+  "POST /api/parties/:id/roles": "hồ sơ",
+  "POST /api/parties/:id/roles/:rid/end": "hồ sơ",
+  "POST /api/parties/:id/to-chuc/go-nguoi-quan-ly": "hồ sơ",
+  "POST /api/parties/:id/to-chuc/go-thanh-vien": "hồ sơ",
+  "POST /api/parties/:id/to-chuc/gui-lai-thu": "hồ sơ",
+  "POST /api/parties/:id/to-chuc/nguoi-quan-ly": "hồ sơ", // kèm đóng yêu cầu đổi người quản lý (soát Task 1, nhỏ 5)
+  "POST /api/parties/xac-minh/:pid/chap-nhan": "hồ sơ", // cổng truyền vào congQuyet: sau cổng xem phiếu, trước trạng thái
+  "POST /api/parties/xac-minh/:pid/tu-choi": "hồ sơ",
+  "POST /api/parties/xac-minh/:pid/xem-so": "hồ sơ",
+  "POST /api/to-chuc/:id/go-thanh-vien": "hồ sơ",
+  "POST /api/to-chuc/:id/loi-moi": "hồ sơ",
+  "POST /api/to-chuc/:id/loi-moi/:mid/huy": "hồ sơ", // CSDL không chặn lm_huy (Task 1 việc b)
+  "POST /api/to-chuc/:id/roi": "hồ sơ",
+  "POST /api/to-chuc/:id/yeu-cau-chuyen": "hồ sơ",
+  "POST /api/to-chuc/loi-moi/nhan": "hồ sơ", // cổng truyền vào nhanLoiMoi: chạy ngay sau khi mã / lời mời được nhận ra
+  "PUT /api/parties/:id": "hồ sơ",
+  "PUT /api/parties/:id/tai-khoan-nhan-tien": "hồ sơ",
+  "PUT /api/to-chuc/:id/che-do": "hồ sơ",
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -154,34 +183,6 @@ export const CHUA_GAN_CONG_HO_SO = {
   "POST /api/dang-ky/phieu/:id/tu-choi-duyet": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b)" },
   "POST /api/dang-ky/phieu/gui": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "giữ chỗ lời mời của tổ chức (lm_giu_cho — sổ việc hoãn, Task 1 việc b)" },
   "POST /api/dang-ky/phieu/rut": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b; 0198: lm_bo_giu đi qua CSDL)" },
-  "POST /api/parties/:id/contacts": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "liên hệ của hồ sơ (trigger chặn pty_contact_point)" },
-  "POST /api/parties/:id/contacts/:cid/end": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "liên hệ của hồ sơ (trigger chặn pty_contact_point)" },
-  "POST /api/parties/:id/documents": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "giấy tờ của hồ sơ (trigger chặn pty_person_document)" },
-  "POST /api/parties/:id/documents/:did/correct": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "giấy tờ của hồ sơ (trigger chặn pty_person_document)" },
-  "POST /api/parties/:id/documents/:did/renew": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "giấy tờ của hồ sơ (trigger chặn pty_person_document)" },
-  "POST /api/parties/:id/documents/:did/reveal": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "xem đủ số giấy tờ của hồ sơ — đọc số riêng tư của bản ghi đã xoá, có nhật ký" },
-  "POST /api/parties/:id/documents/:did/tep": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tệp giấy tờ; quyết xoá tệp tay đi qua CSDL theo miễn (c) — sổ việc hoãn soát Task 1, nhỏ 4" },
-  "POST /api/parties/:id/merge": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "gộp hồ sơ: hai đầu (sổ việc hoãn Task 1 việc a — câu rõ thay vì 410 khi còn quan hệ)" },
-  "POST /api/parties/:id/relationships": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "quan hệ giữa hai hồ sơ (trigger chặn pty_party_relationship, hai đầu)" },
-  "POST /api/parties/:id/relationships/:rid/end": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "quan hệ giữa hai hồ sơ (trigger chặn pty_party_relationship, hai đầu)" },
-  "POST /api/parties/:id/roles": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "vai của hồ sơ — P2-2 để nguyên vai để khôi phục y nguyên" },
-  "POST /api/parties/:id/roles/:rid/end": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "vai của hồ sơ — P2-2 để nguyên vai để khôi phục y nguyên" },
-  "POST /api/parties/:id/to-chuc/go-nguoi-quan-ly": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức (đường dẫn mang mã hồ sơ tổ chức): giao / gỡ người quản lý, gỡ thành viên, gửi lại thư; đóng yêu cầu đổi quản lý — sổ việc hoãn soát Task 1, nhỏ 5" },
-  "POST /api/parties/:id/to-chuc/go-thanh-vien": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức (đường dẫn mang mã hồ sơ tổ chức): giao / gỡ người quản lý, gỡ thành viên, gửi lại thư; đóng yêu cầu đổi quản lý — sổ việc hoãn soát Task 1, nhỏ 5" },
-  "POST /api/parties/:id/to-chuc/gui-lai-thu": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức (đường dẫn mang mã hồ sơ tổ chức): giao / gỡ người quản lý, gỡ thành viên, gửi lại thư; đóng yêu cầu đổi quản lý — sổ việc hoãn soát Task 1, nhỏ 5" },
-  "POST /api/parties/:id/to-chuc/nguoi-quan-ly": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức (đường dẫn mang mã hồ sơ tổ chức): giao / gỡ người quản lý, gỡ thành viên, gửi lại thư; đóng yêu cầu đổi quản lý — sổ việc hoãn soát Task 1, nhỏ 5" },
-  "POST /api/parties/xac-minh/:pid/chap-nhan": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "chấp nhận phiếu tự khai — ghi vào hồ sơ (decide_self_submission bị chặn ở CSDL)" },
-  "POST /api/parties/xac-minh/:pid/tu-choi": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "từ chối phiếu tự khai của hồ sơ (decide_self_submission bị chặn ở CSDL)" },
-  "POST /api/parties/xac-minh/:pid/xem-so": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "xem đủ số giấy tờ trên phiếu tự khai của hồ sơ" },
-  "POST /api/to-chuc/:id/go-thanh-vien": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức của người gọi (đường dẫn mang mã hồ sơ tổ chức)" },
-  "POST /api/to-chuc/:id/loi-moi": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức của người gọi (đường dẫn mang mã hồ sơ tổ chức)" },
-  "POST /api/to-chuc/:id/loi-moi/:mid/huy": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "huỷ lời mời của tổ chức — CSDL không chặn (sổ việc hoãn, Task 1 việc b)" },
-  "POST /api/to-chuc/:id/roi": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức của người gọi (đường dẫn mang mã hồ sơ tổ chức)" },
-  "POST /api/to-chuc/:id/yeu-cau-chuyen": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức của người gọi (đường dẫn mang mã hồ sơ tổ chức)" },
-  "POST /api/to-chuc/loi-moi/nhan": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "nhận lời mời vào tổ chức (lm_dung chèn quan hệ MEMBER_OF — trigger chặn)" },
-  "PUT /api/parties/:id": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "sửa hồ sơ (xoa_hs_sua_pty_party chặn ở CSDL)" },
-  "PUT /api/parties/:id/tai-khoan-nhan-tien": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tài khoản nhận tiền của hồ sơ (chỉ công ty chủ có — trigger bank_account_not_owner)" },
-  "PUT /api/to-chuc/:id/che-do": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "tổ chức của người gọi (đường dẫn mang mã hồ sơ tổ chức)" },
   // ---- Task 6 Bước 1: module khác ----
   "POST /api/orders/:id/payments": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] ghi lần thu có người thu là hồ sơ (sổ việc hoãn Task 1 việc c; nay 400 nhờ nhãn active)" },
   "POST /api/tra-sau/han-muc": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân `partyId` — hạn mức Trả sau (trigger chặn bil_credit_limit)" },

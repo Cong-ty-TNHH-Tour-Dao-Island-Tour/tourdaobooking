@@ -63,7 +63,7 @@ const CAM_CHE_DO = () => error(403, "forbidden", "Chỉ người quản lý củ
 const CAM_MOI = () => error(403, "forbidden", "Chỉ người quản lý của tổ chức hoặc Tour Đảo mời được thành viên.");
 import { DO_DANG_SAU_MS, LOAI_NOI_DUNG, LY_DO_XOA_TEP, TOI_DA_THAN, bamSha256, dauPhanHoiTep, khoaNgauNhien, kiemTepTaiLen } from "./tep";
 import { chepBanNgoai, ghiRoiXoaKho, xoaKhoiKho } from "./kho-tep";
-import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo } from "./thung-rac-repo";
+import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoTrongThungRac } from "./thung-rac-repo";
 import { thungRacHoSoRoutes } from "./thung-rac-route";
 import { CAU_KHONG_GUI, kiemChinhSach, kiemPhieuTuKhai, lyDoKhongGhi, lyDoKhongGui, type LoaiPhieu, type TinhTrangTuKhai } from "./tu-khai";
 import { nhanLoaiPhieu } from "../../shared/tu-khai-hien-thi";
@@ -726,6 +726,8 @@ async function tinhGop(ctx: Ctx<"admin">, aId: string, bId: string, homNay: stri
     const v = await ctx.partyAccount(khac);
     if (v.linked && !v.manageable) return MERGE_FORBIDDEN();
   }
+  // ADR-0238 Phần 2 (Task 5 Bước 4; sổ việc hoãn Task 1 việc a): bên thứ ba ở Thùng rác ⇒ lô gộp sẽ đổ ở trigger 0198 (đóng / mở quan hệ trỏ hồ sơ đã xoá) — chặn với câu rõ, ở cả xem trước.
+  if ((await Promise.all(ke.benThu3.map((khac) => hoSoTrongThungRac(ctx.env.DB, khac)))).some(Boolean)) ke.chan.push(chanCo("merge_party_trashed"));
   return { A, B, ke, don, soNo, homNay, gacTraSau };
 }
 
@@ -1035,10 +1037,14 @@ const XM_KHONG_CHO = () => error(409, "submission_not_pending", "Phiếu đã đ
  */
 async function congQuyet(
   db: D1Database, staff: StaffProfile, p: { id: string; party_id: string; created_by: string | null; created_at: string; status: string }, dsTk: readonly TaiKhoanXacMinh[],
+  /** ADR-0238 Phần 2 (Task 5 Bước 4): cổng hồ sơ đã xoá do THÂN route truyền vào (`ctx.chanGhiHoSoDaXoa` — bài quét ghi đọc lời gọi ở thân route); chạy sau cổng xem, trước trạng thái. */
+  chanXoa: () => Promise<Response | null>,
 ): Promise<{ loi: Response } | { kl: KetLuanXet }> {
   const phieu: PhieuXet = { id: p.id, partyId: p.party_id, createdBy: p.created_by ?? "", createdAt: p.created_at };
   const kl = xetNguoiXacMinh({ nguoi: nguoiXetCuaPhien(staff, dsTk), phieu, chuPhieu: dsTk.find((t) => t.id === p.created_by) ?? null, cham: p.created_by ? await chamCuaTaiKhoan(db, [p.created_by]) : [] });
   if (anPhieu(kl.lyDo)) return { loi: XM_NOT_FOUND() };
+  const xoa = await chanXoa();
+  if (xoa) return { loi: xoa };
   if (p.status !== "CHO_XAC_MINH") return { loi: XM_KHONG_CHO() };
   if (kl.lyDo === "nguoi_khai") return { loi: error(409, "verify_self", "Không xác minh phiếu của chính mình.") };
   if (!kl.duoc) return { loi: error(409, "verify_conflict", lyDoKhongXacMinh(kl.lyDo) ?? "Bạn không xác minh được phiếu này.") };
@@ -1486,7 +1492,7 @@ export const partiesModule: AppModule = {
 
     // "Xem đủ số" của phiếu ĐANG CHỜ (ô party.verify.attachment). Thứ tự: 403 ô → 404 phiếu / ngoài cấp bậc → 403 đã xử lý → 404 phiếu không có số → 409 bị tách nhiệm vụ
     // → GHI NHẬT KÝ (chi tiết = mã phiếu + tên loại, KHÔNG số) → rồi mới trả số: ghi nhật ký lỗi thì ném lên (500), không trả số.
-    route("POST", "/api/parties/xac-minh/:pid/xem-so", "accounts", async ({ env, staff, params, taiKhoanXacMinh }) => {
+    route("POST", "/api/parties/xac-minh/:pid/xem-so", "accounts", async ({ env, staff, params, taiKhoanXacMinh, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "party.verify.attachment")) return XM_FORBIDDEN();
       const pid = idParam(params, "pid", UUID_RE);
       const p = pid ? await timPhieuChoXet(env.DB, pid) : null;
@@ -1496,6 +1502,9 @@ export const partiesModule: AppModule = {
       const phieu: PhieuXet = { id: p.id, partyId: p.party_id, createdBy: p.created_by ?? "", createdAt: p.created_at };
       const kl = xetNguoiXacMinh({ nguoi: nguoiXetCuaPhien(staff, dsTk), phieu, chuPhieu, cham: p.created_by ? await chamCuaTaiKhoan(env.DB, [p.created_by]) : [] });
       if (anPhieu(kl.lyDo)) return XM_NOT_FOUND();
+      // ADR-0238 Phần 2 (Task 5 Bước 4): phiếu của hồ sơ đã xoá (cả tập) ⇒ 410 SAU cổng xem (ô + cấp bậc ẩn phiếu), TRƯỚC trạng thái / số — xem số có ghi nhật ký.
+      const xoa = await chanGhiHoSoDaXoa(p.party_id);
+      if (xoa) return xoa;
       if (p.status !== "CHO_XAC_MINH") return XM_PROCESSED();
       const so = await soDuCuaPhieuCho(env.DB, p.id);
       if (!so) return XM_NOT_FOUND(); // phiếu ngày sinh / địa chỉ không có số
@@ -1506,12 +1515,13 @@ export const partiesModule: AppModule = {
 
     // Chấp nhận NGUYÊN VĂN giá trị khai (ADR-0125 đ4): MỘT db.batch theo thứ tự quyết (lính gác) → ghi giá trị → làm mới hồ sơ → dòng xác minh → nhật ký (đọc changes() của dòng xác minh).
     // Phiếu giấy tờ chưa có ảnh thì chưa chấp nhận được (ruling Q1/R18: hôm nay chưa có ảnh nào nối với phiếu); phiếu hồ sơ đã gộp chỉ từ chối được (R20).
-    route("POST", "/api/parties/xac-minh/:pid/chap-nhan", "accounts", async ({ env, staff, params, taiKhoanXacMinh }) => {
+    route("POST", "/api/parties/xac-minh/:pid/chap-nhan", "accounts", async ({ env, staff, params, taiKhoanXacMinh, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "party.verify")) return XM_FORBIDDEN();
       const pid = idParam(params, "pid", UUID_RE);
       const p = pid ? await timPhieuChoXet(env.DB, pid) : null;
       if (!p) return XM_NOT_FOUND();
-      const cong = await congQuyet(env.DB, staff, p, await taiKhoanXacMinh());
+      // ADR-0238 Phần 2 (Task 5 Bước 4): cổng hồ sơ đã xoá chạy TRONG congQuyet — sau cổng xem (phiếu ẩn ⇒ 404), trước trạng thái (trigger 0198 chặn sửa phiếu tự khai của hồ sơ đã xoá).
+      const cong = await congQuyet(env.DB, staff, p, await taiKhoanXacMinh(), () => chanGhiHoSoDaXoa(p.party_id));
       if ("loi" in cong) return cong.loi;
       const chan = lyDoKhongChapNhan({ loai: p.subject_kind, daGop: p.merged === 1, coAnh: false });
       if (chan) return error(409, chan.code, chan.message);
@@ -1549,14 +1559,14 @@ export const partiesModule: AppModule = {
     }),
 
     // Từ chối theo danh sách đóng (ADR-0125 đ6): thân chỉ { lyDo: mã }; chỉ đổi trạng thái phiếu + nhật ký (không giá trị, không dòng xác minh; Toàn quyền từ chối không cờ — ruling Q5).
-    route("POST", "/api/parties/xac-minh/:pid/tu-choi", "accounts", async ({ request, env, staff, params, taiKhoanXacMinh }) => {
+    route("POST", "/api/parties/xac-minh/:pid/tu-choi", "accounts", async ({ request, env, staff, params, taiKhoanXacMinh, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "party.verify")) return XM_FORBIDDEN();
       const k = kiemTuChoi(await readJson(request));
       if (!k.ok) return error(400, "invalid_input", k.message);
       const pid = idParam(params, "pid", UUID_RE);
       const p = pid ? await timPhieuChoXet(env.DB, pid) : null;
       if (!p) return XM_NOT_FOUND();
-      const cong = await congQuyet(env.DB, staff, p, await taiKhoanXacMinh());
+      const cong = await congQuyet(env.DB, staff, p, await taiKhoanXacMinh(), () => chanGhiHoSoDaXoa(p.party_id)); // ADR-0238 Phần 2 (Task 5 Bước 4): như chấp nhận
       if ("loi" in cong) return cong.loi;
       const at = new Date().toISOString();
       let kq: D1Result[];
@@ -1934,6 +1944,8 @@ export const partiesModule: AppModule = {
       if (!id || !party) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return DOC_FORBIDDEN();
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau cổng xem (ô + cấp bậc), trước trạng thái (trigger xoa_hs_pty_person_document)
+      if (xoa) return xoa;
       if (party.merged_into_id) return DA_GOP();
       if (party.party_kind !== "PERSON") return error(400, "invalid_input", "Giấy tờ chỉ gắn với hồ sơ cá nhân.");
       const now = new Date();
@@ -1963,6 +1975,8 @@ export const partiesModule: AppModule = {
       if (!id || !hoSo) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return DOC_FORBIDDEN();
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau cổng xem, trước trạng thái (trigger xoa_hs_pty_person_document)
+      if (xoa) return xoa;
       if (hoSo.merged_into_id) return DA_GOP();
       const did = idParam(params, "did", DOC_ID_RE);
       const cu = did ? await findPersonDocument(env.DB, did, id) : null;
@@ -2000,6 +2014,8 @@ export const partiesModule: AppModule = {
       if (!id || !hoSo) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return DOC_FORBIDDEN();
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau cổng xem, trước trạng thái (trigger xoa_hs_sua_pty_person_document)
+      if (xoa) return xoa;
       if (hoSo.merged_into_id) return DA_GOP();
       const did = idParam(params, "did", DOC_ID_RE);
       const cu = did ? await findPersonDocument(env.DB, did, id) : null;
@@ -2057,6 +2073,9 @@ export const partiesModule: AppModule = {
       if (!id || !(await findParty(env.DB, id))) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return error(403, "forbidden", "Tài khoản này không được xem đủ số giấy tờ của người này.");
+      // ADR-0238 Phần 2 (Task 5 Bước 4): xem đủ số giấy tờ của hồ sơ đã xoá (lệnh có ghi nhật ký) ⇒ 410 cho mọi người kể cả Toàn quyền — sau cổng xem, trước dòng giấy tờ.
+      const xoa = await ctx.chanGhiHoSoDaXoa(id);
+      if (xoa) return xoa;
       const did = idParam(params, "did", DOC_ID_RE);
       const row = did ? await findPersonDocumentNumber(env.DB, did, id) : null;
       if (!did || !row) return DOC_NOT_FOUND();
@@ -2081,6 +2100,10 @@ export const partiesModule: AppModule = {
       if (!id || !party) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return TEP_FORBIDDEN();
+      // ADR-0238 Phần 2 (Task 5 Bước 4; soát Task 1, nhỏ 4): tải tệp lên giấy tờ của hồ sơ đã xoá ⇒ 410 TRƯỚC lô D1 và kho — không dòng tệp nào, không câu «quyết xoá» TAI_LEN_LOI nào
+      // (CSDL cho câu quyết xoá đi qua theo miễn (c) của trigger 0198).
+      const xoa = await ctx.chanGhiHoSoDaXoa(id);
+      if (xoa) return xoa;
       if (party.merged_into_id) return DA_GOP();
       if (party.party_kind !== "PERSON") return error(400, "invalid_input", "Giấy tờ chỉ gắn với hồ sơ cá nhân.");
       const did = idParam(params, "did", DOC_ID_RE);
@@ -2213,6 +2236,9 @@ export const partiesModule: AppModule = {
       const now = new Date();
       const t = await tinhGop(ctx, id, into, vnToday(now));
       if (t instanceof Response) return t;
+      // ADR-0238 Phần 2 (Task 5 Bước 4): hồ sơ phụ / hồ sơ chính ở Thùng rác (cả tập) ⇒ 410 SAU mọi cổng xem của tinhGop (404, cấp bậc hai đầu và bên thứ ba), TRƯỚC trạng thái.
+      const xoa = await ctx.chanGhiHoSoDaXoa(id, into);
+      if (xoa) return xoa;
       // Đặc tả G13 (phán quyết F7): A vừa gộp xong vào CHÍNH hồ sơ này (bấm đúp / người khác vừa gộp) = thua cuộc đua. A đã gộp vào hồ sơ KHÁC thì để kế
       // hoạch trả lời (merge_inactive).
       if (t.A.hs.mergedIntoId === into) return MERGE_LOST_RACE();
@@ -2262,6 +2288,13 @@ export const partiesModule: AppModule = {
         }
         const m = e instanceof Error ? e.message : "";
         if (/money_invariant/.test(m)) return MERGE_ORDER_INVALID(await ctx.gopHoSo.donNguoiDat(id).then((d) => d.maDoi, () => []));
+        // ADR-0238 Phần 2 (Task 5 Bước 4; sổ việc hoãn Task 1 việc a): một hồ sơ của lô vừa vào Thùng rác giữa lúc tính và lúc ghi. Chính hồ sơ phụ / hồ sơ chính ⇒ ném tiếp (router trả 410
+        // câu chung); bên thứ ba của quan hệ ⇒ câu rõ, không «thử lại» chung.
+        if (/\bda_xoa:/.test(m)) {
+          if ((await hoSoTrongThungRac(env.DB, id)) || (await hoSoTrongThungRac(env.DB, into))) throw e;
+          const c = chanCo("merge_party_trashed");
+          return error(409, c.code, c.message);
+        }
         console.error(JSON.stringify({ level: "error", event: "merge_batch_failed", constraint: tenRangBuoc(m) }));
         return MERGE_STALE();
       }
@@ -2314,6 +2347,9 @@ export const partiesModule: AppModule = {
       if (chu ? !can(staff, "company.legal.write") : acc.linked ? !(can(staff, "party.staff.write") && acc.manageable) : !can(staff, "party.write")) {
         return chu ? OWNER_COMPANY_FORBIDDEN() : FORBIDDEN_WRITE();
       }
+      // ADR-0238 Phần 2 (Task 5 Bước 4): hồ sơ ở Thùng rác (cả tập — hồ sơ phụ của hồ sơ đã xoá cũng vậy) ⇒ 410 SAU cổng quyền ghi, TRƯỚC trạng thái (trigger xoa_hs_sua_pty_party).
+      const xoa = await ctx.chanGhiHoSoDaXoa(id);
+      if (xoa) return xoa;
       // ADR-0068 G16: hồ sơ đã gộp chỉ đọc — chặn TRƯỚC khi đọc thân (bật lại "đang dùng" không bao giờ chạm tới trigger party_merge_no_reopen).
       if (current.merged_into_id) return DA_GOP();
       const now = new Date();
@@ -2360,6 +2396,8 @@ export const partiesModule: AppModule = {
       if (chu ? !can(staff, "company.legal.write") : acc.linked ? !(can(staff, "party.staff.write") && acc.manageable) : !can(staff, "party.write")) {
         return chu ? OWNER_COMPANY_FORBIDDEN() : FORBIDDEN_WRITE();
       }
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau cổng quyền ghi, trước trạng thái (trigger xoa_hs_pty_contact_point)
+      if (xoa) return xoa;
       if (detail.party.merged_into_id) return DA_GOP();
       const parsed = validateContact(await readJson(request));
       if (!parsed.ok) return error(400, "invalid_input", parsed.message);
@@ -2393,6 +2431,8 @@ export const partiesModule: AppModule = {
       if (chu ? !can(staff, "company.legal.write") : acc.linked ? !(can(staff, "party.staff.write") && acc.manageable) : !can(staff, "party.write")) {
         return chu ? OWNER_COMPANY_FORBIDDEN() : FORBIDDEN_WRITE();
       }
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau cổng quyền ghi, trước trạng thái (trigger xoa_hs_sua_pty_contact_point)
+      if (xoa) return xoa;
       if (chiTiet.party.merged_into_id) return DA_GOP();
       // ADR-0122 đ5 (Review Focus 4): đóng liên hệ ĐỊA CHỈ cũng là ghi trường riêng tư — kể cả khi người gọi đoán được id dòng.
       const lienHe = chiTiet.contacts.find((x) => x.id === cid);
@@ -2422,10 +2462,13 @@ export const partiesModule: AppModule = {
       return tlTaiKhoan(env.DB, id);
     }),
 
-    route("PUT", "/api/parties/:id/tai-khoan-nhan-tien", "office", async ({ env, request, params, staff }) => {
+    route("PUT", "/api/parties/:id/tai-khoan-nhan-tien", "office", async ({ env, request, params, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "company.legal.write")) return OWNER_COMPANY_FORBIDDEN();
       const id = idParam(params, "id", PARTY_ID_RE);
       if (!id || !(await findParty(env.DB, id))) return NOT_FOUND();
+      // ADR-0238 Phần 2 (Task 5 Bước 4): hồ sơ đã xoá ⇒ 410 trước kiểm «công ty chủ» (công ty chủ không xoá được — cổng chỉ là lưới; trigger xoa_hs_pty_bank_account).
+      const xoa = await chanGhiHoSoDaXoa(id);
+      if (xoa) return xoa;
       if (!(await laCongTyChu(env.DB, id))) return NOT_OWNER_COMPANY();
       const doc = docTaiKhoanNhanTien(await readJson(request));
       if (!doc.ok) return error(400, "invalid_input", doc.cau);
@@ -2462,6 +2505,9 @@ export const partiesModule: AppModule = {
       if (!id || !party) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return FORBIDDEN_WRITE();
+      // ADR-0238 Phần 2 (Task 5 Bước 4): vai của hồ sơ đã xoá để nguyên để khôi phục y nguyên (P2-2) ⇒ 410 sau cổng xem, trước trạng thái (trigger xoa_hs_pty_party_role).
+      const xoa = await ctx.chanGhiHoSoDaXoa(id);
+      if (xoa) return xoa;
       if (party.merged_into_id) return DA_GOP();
       // ADR-0024 6.4: MỌI công việc trên hồ sơ công ty chủ — chỉ company.legal.write; hỏi TRƯỚC khi đọc thân (không để 400 lộ trước 403).
       const chu = await laCongTyChu(env.DB, id);
@@ -2542,6 +2588,8 @@ export const partiesModule: AppModule = {
       if (!id || !rid || !hoSo) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return FORBIDDEN_WRITE();
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): vai để nguyên (P2-2); sau cổng xem, trước trạng thái (trigger xoa_hs_sua_pty_party_role)
+      if (xoa) return xoa;
       if (hoSo.merged_into_id) return DA_GOP();
       const row = await roleRowOf(env.DB, id, rid);
       const moKTK = !!row && moKhongTaiKhoan(row.code, row.group, acc);
@@ -2600,14 +2648,21 @@ export const partiesModule: AppModule = {
     // Đối tác bị từ chối như route cấp mặc định. Lời kiểm nằm ở ĐÂY (một chỗ) để hàng rào route-write-guard đọc được; thân handler coi như đã qua.
     // Ba route của người quản lý có hiệu lực / thành viên (POST /api/to-chuc/:id/{yeu-cau-chuyen, go-thanh-vien, roi}): cổng staff, vai trên ĐỐI TƯỢNG (Đ6, không qua hàng quyền) —
     // lời kiểm là hàm `quyenToChuc` (quyen-to-chuc.ts; trong GUARDS của route-write-guard, chủ duyệt 16/11 «Duyệt cả hai»), gọi NGAY ở đây và dùng kết quả.
+    // ADR-0238 Phần 2 (Task 5 Bước 4): mọi route ghi của tổ chức gọi cổng hồ sơ đã xoá trên tổ chức SAU lời kiểm vai / ô (ghế không thấy tổ chức giữ 403 / 404 cũ), TRƯỚC thân. Tổ chức đã xoá
+    // không còn quan hệ mở với hồ sơ còn sống (ruling 6) nên người quản lý / thành viên không còn vai với nó — 410 tới văn phòng, Toàn quyền. Người ở thân gửi lên (người được đề xuất,
+    // người quản lý mới, thành viên cần gỡ) đã xoá ⇒ trigger 0198 chặn chèn / sửa quan hệ ⇒ 410 của router.
     route("POST", "/api/to-chuc/:id/yeu-cau-chuyen", "staff", async (ctx) => {
       const v = await vaiToChucCuaToi(ctx);
       if (!v || !quyenToChuc(ctx.staff, v.vai).quanLy) return CAM_QUAN_LY();
+      const xoa = await ctx.chanGhiHoSoDaXoa(v.org.id);
+      if (xoa) return xoa;
       return yeuCauChuyen(ctx, v.org);
     }),
     route("POST", "/api/to-chuc/:id/go-thanh-vien", "staff", async (ctx) => {
       const v = await vaiToChucCuaToi(ctx);
       if (!v || !quyenToChuc(ctx.staff, v.vai).quanLy) return CAM_QUAN_LY();
+      const xoa = await ctx.chanGhiHoSoDaXoa(v.org.id);
+      if (xoa) return xoa;
       return goThanhVienQuanLy(ctx, v.org);
     }),
     route("POST", "/api/to-chuc/:id/roi", "staff", async (ctx) => {
@@ -2615,6 +2670,8 @@ export const partiesModule: AppModule = {
       const q = v ? quyenToChuc(ctx.staff, v.vai) : null;
       if (q?.laQuanLyMo) return QUAN_LY_KHONG_ROI(); // Đ2.4, Đ6: người quản lý nhờ Tour Đảo giao người khác trước
       if (!v || !q?.thanhVien) return KHONG_LA_THANH_VIEN_CUA_TOI();
+      const xoa = await ctx.chanGhiHoSoDaXoa(v.org.id);
+      if (xoa) return xoa;
       return roiToChuc(ctx, v.org);
     }),
     // ADR-0213 Đ8.3 (mốc B2 Task 16): chế độ thành viên — người quản lý có hiệu lực (vai trên đối tượng, quyenToChuc) HOẶC Toàn quyền (ô admin.manage.superadmin). Quản trị, Quản lý bán hàng,
@@ -2622,6 +2679,8 @@ export const partiesModule: AppModule = {
     route("PUT", "/api/to-chuc/:id/che-do", "staff", async (ctx) => {
       const v = await vaiToChucCuaToi(ctx);
       if (!v || !(quyenToChuc(ctx.staff, v.vai).quanLy || can(ctx.staff, "admin.manage.superadmin"))) return CAM_CHE_DO();
+      const xoa = await ctx.chanGhiHoSoDaXoa(v.org.id); // ADR-0238 Phần 2 (Task 5 Bước 4): trigger xoa_hs_pty_org_member_mode
+      if (xoa) return xoa;
       return datCheDoThanhVien(ctx, v.org);
     }),
     // ADR-0213 Đ3.1–Đ3.3 (mốc B1 Task 11): tư cách của CHÍNH người gọi (cổng staff — chỉ đọc phiên, không nhận tham số). Danh sách do gốc lắp ráp dựng (`ctx.tuCachCuaToi`);
@@ -2636,11 +2695,16 @@ export const partiesModule: AppModule = {
     route("POST", "/api/to-chuc/:id/loi-moi", "staff", async (ctx) => {
       const v = await vaiToChucCuaToi(ctx);
       if (!v || !(quyenToChuc(ctx.staff, v.vai).quanLy || (can(ctx.staff, "partner.org.manager.write") && !holdsPartner(ctx.staff)))) return CAM_MOI();
+      const xoa = await ctx.chanGhiHoSoDaXoa(v.org.id); // ADR-0238 Phần 2 (Task 5 Bước 4): trigger xoa_hs_pty_org_invite
+      if (xoa) return xoa;
       return taoLoiMoi(ctx, v.org);
     }),
     route("POST", "/api/to-chuc/:id/loi-moi/:mid/huy", "staff", async (ctx) => {
       const v = await vaiToChucCuaToi(ctx);
       if (!v || !(quyenToChuc(ctx.staff, v.vai).quanLy || (can(ctx.staff, "partner.org.manager.write") && !holdsPartner(ctx.staff)))) return CAM_MOI();
+      // ADR-0238 Phần 2 (Task 5 Bước 4; sổ việc hoãn Task 1 việc b): huỷ lời mời của tổ chức đã xoá — CSDL không chặn câu lm_huy ⇒ cổng máy chủ.
+      const xoa = await ctx.chanGhiHoSoDaXoa(v.org.id);
+      if (xoa) return xoa;
       return huyLoiMoi(ctx, v.org);
     }),
     // Lời mời gửi tới số đăng nhập của CHÍNH người gọi (Đ7.4): chỉ đọc phiên, không tham số; đứng TRƯỚC `/api/to-chuc/:id`.
@@ -2653,7 +2717,9 @@ export const partiesModule: AppModule = {
     }),
     route("POST", "/api/to-chuc/loi-moi/nhan", "staff", async (ctx) => {
       if (!can(ctx.staff, "order.create") || !holdsPartner(ctx.staff)) return error(403, "forbidden", "Tài khoản này không nhận lời mời vào tổ chức được.");
-      return nhanLoiMoi(ctx, ctx.luotThu);
+      // ADR-0238 Phần 2 (Task 5 Bước 4): tổ chức chỉ biết SAU khi soát mã / lời mời (thân) — cổng hồ sơ đã xoá truyền vào, chạy ngay sau khi lời mời được nhận ra là của người gọi
+      // (mã sai / lời mời của người khác vẫn «mã sai» như cũ — không dò được tổ chức nào đã xoá).
+      return nhanLoiMoi(ctx, ctx.luotThu, (org) => ctx.chanGhiHoSoDaXoa(org));
     }),
     // Màn tổ chức của người quản lý (Task 14): chỉ đọc, đứng SAU `/api/to-chuc/cua-toi`; chỉ người quản lý có hiệu lực của tổ chức đó (thành viên, người lạ ⇒ 403).
     route("GET", "/api/to-chuc/:id", "staff", async (ctx) => {
@@ -2665,20 +2731,30 @@ export const partiesModule: AppModule = {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
       return xemToChuc(ctx);
     }),
+    // ADR-0238 Phần 2 (Task 5 Bước 4): bốn lệnh văn phòng trên tổ chức — cổng hồ sơ đã xoá trên tổ chức (đường dẫn) sau lời kiểm ô; giao / chuyển người quản lý còn đóng yêu cầu đổi
+    // người quản lý đang chờ (pty_org_transfer_request — soát Task 1, nhỏ 5: CSDL không chặn câu đóng).
     route("POST", "/api/parties/:id/to-chuc/nguoi-quan-ly", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
+      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
+      if (xoa) return xoa;
       return giaoNguoiQuanLy(ctx);
     }),
     route("POST", "/api/parties/:id/to-chuc/go-nguoi-quan-ly", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
+      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
+      if (xoa) return xoa;
       return goNguoiQuanLy(ctx);
     }),
     route("POST", "/api/parties/:id/to-chuc/go-thanh-vien", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
+      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
+      if (xoa) return xoa;
       return goThanhVienVanPhong(ctx);
     }),
     route("POST", "/api/parties/:id/to-chuc/gui-lai-thu", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
+      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
+      if (xoa) return xoa;
       return guiLaiThuToChuc(ctx);
     }),
     route("POST", "/api/parties/:id/relationships", "admin", async (ctx) => {
@@ -2689,6 +2765,8 @@ export const partiesModule: AppModule = {
       if (!id || !hoSo) return NOT_FOUND();
       const acc: PartyAccountVerdict = await ctx.partyAccount(id);
       if (acc.linked && !acc.manageable) return FORBIDDEN_WRITE();
+      const xoa = await ctx.chanGhiHoSoDaXoa(id); // ADR-0238 Phần 2 (Task 5 Bước 4): đầu ở đường dẫn — sau cổng xem, trước trạng thái (trigger xoa_hs_pty_party_relationship)
+      if (xoa) return xoa;
       if (hoSo.merged_into_id) return DA_GOP();
       const now = new Date();
       const parsed = validateRelationship(await readJson(request), id, vnToday(now));
@@ -2708,6 +2786,8 @@ export const partiesModule: AppModule = {
       if ((await findParty(env.DB, other))?.merged_into_id) return DA_GOP(); // đầu kia đã gộp → trỏ quan hệ vào hồ sơ chính
       const otherAcc: PartyAccountVerdict = await ctx.partyAccount(other);
       if (otherAcc.linked && !otherAcc.manageable) return FORBIDDEN_WRITE();
+      const xoaKhac = await ctx.chanGhiHoSoDaXoa(other); // đầu kia (biết sau khi đọc thân) — sau cổng cấp bậc của đầu đó, trước lô ghi
+      if (xoaKhac) return xoaKhac;
       const at = now.toISOString();
       try {
         await env.DB.batch([
@@ -2734,6 +2814,9 @@ export const partiesModule: AppModule = {
         const acc: PartyAccountVerdict = await ctx.partyAccount(partyId);
         if (acc.linked && !acc.manageable) return FORBIDDEN_WRITE();
       }
+      // ADR-0238 Phần 2 (Task 5 Bước 4): một trong hai đầu ở Thùng rác ⇒ 410 sau cổng cấp bậc của mọi đầu, trước trạng thái (trigger xoa_hs_sua_pty_party_relationship).
+      const xoa = await ctx.chanGhiHoSoDaXoa(id, ends?.from, ends?.to);
+      if (xoa) return xoa;
       if (hoSo.merged_into_id) return DA_GOP();
       if (ends && laLienKetToChuc(ends.typeCode)) return error(400, "invalid_input", CHI_DOI_O_MAN_TO_CHUC); // ADR-0213 Đ2.7: chỉ màn tổ chức đóng hai loại này
       const now = new Date();

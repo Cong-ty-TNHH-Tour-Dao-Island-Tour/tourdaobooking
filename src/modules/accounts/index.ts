@@ -856,7 +856,7 @@ export const accountsModule: AppModule = {
       const t = await target(ctx);
       if (!t) return NOT_FOUND();
       if (!mayManage(admin, t)) return NOT_MANAGER();
-      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau mọi cổng xem, trước thân (trigger xoa_tk_stf_permission, xoa_hs_pty_party_role)
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau mọi cổng xem, trước thân (trigger 0198 chặn chèn quyền, vai của tài khoản đã xoá)
       if (xoa) return xoa;
       const parsed = parseRoleAssignment(await readJson(request));
       if (!parsed.ok) return error(400, "invalid_input", parsed.message);

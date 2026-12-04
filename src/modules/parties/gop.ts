@@ -40,7 +40,7 @@ export interface NgoaiGop { phuTrachDon: number; laiChuyen: number; toLaiChuyen:
 export type MaChanGop =
   | "merge_same" | "merge_not_person" | "merge_inactive" | "merge_owner_company" | "merge_both_accounts" | "merge_source_has_account" | "merge_source_account_role"
   | "merge_role_group_conflict" | "merge_source_busy" | "merge_source_is_target" | "merge_source_future_row" | "merge_order_invalid" | "merge_source_owns_vehicle"
-  | "merge_partner_label_internal" | "merge_erasure" | "merge_credit_debt" | "merge_credit_no_limit" | "merge_credit_overdue" | "merge_org_link";
+  | "merge_partner_label_internal" | "merge_erasure" | "merge_credit_debt" | "merge_credit_no_limit" | "merge_credit_overdue" | "merge_org_link" | "merge_party_trashed";
 export interface LyDoChan { code: MaChanGop; message: string }
 export interface KeHoachGop {
   chan: LyDoChan[];
@@ -74,6 +74,9 @@ const CAU: Record<Exclude<MaChanGop, "merge_source_busy" | "merge_order_invalid"
   merge_credit_no_limit:
     "Hồ sơ phụ có đơn trả sau đã xác nhận nên chỉ gộp được vào hồ sơ chính có hạn mức trả sau còn hiệu lực. Nhờ Quản trị hoặc Toàn quyền cấp hạn mức cho hồ sơ chính, hoặc chọn hồ sơ chính khác.",
   merge_credit_overdue: "Hồ sơ chính còn đơn trả sau quá hạn chưa thanh toán nên chưa nhận thêm đơn trả sau.",
+  // ADR-0238 Phần 2 (Task 5 Bước 4; sổ việc hoãn Task 1 việc a): lô gộp chuyển quan hệ đang mở sang hồ sơ chính; đầu kia đã ở Thùng rác thì trigger 0198 huỷ cả lô — báo câu rõ thay vì
+  // «thử lại». Route tính (đọc Thùng rác), không phải luật thuần. CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu.
+  merge_party_trashed: "Hồ sơ phụ còn quan hệ đang mở với một hồ sơ đã xoá. Nhờ Toàn quyền «Khôi phục» hồ sơ đó trước rồi mới gộp.",
 };
 export const chanCo = (code: keyof typeof CAU): LyDoChan => ({ code, message: CAU[code] });
 /**

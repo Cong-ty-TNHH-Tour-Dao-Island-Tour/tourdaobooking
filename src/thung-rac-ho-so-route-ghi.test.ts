@@ -21,6 +21,11 @@ const TKX = "0e238500-0000-4000-8000-0000000000a1"; // tài khoản sẽ xoá
 const TKY = "0e238500-0000-4000-8000-0000000000a2"; // tài khoản sinh đôi còn sống
 const HSX = "pty-0e238500-0000-4000-8000-0000000000b1"; // hồ sơ không tài khoản sẽ xoá
 const HSY = "pty-0e238500-0000-4000-8000-0000000000b2"; // hồ sơ sinh đôi còn sống
+const HSZ = "pty-0e238500-0000-4000-8000-0000000000b3"; // hồ sơ chính còn sống (đích gộp)
+const ORGX = "pty-0e238500-0000-4000-8000-0000000000c1"; // tổ chức sẽ xoá
+const ORGY = "pty-0e238500-0000-4000-8000-0000000000c2"; // tổ chức sinh đôi còn sống
+/** Mã dòng con (dạng UUID — ROW_ID_RE / DOC_ID_RE) của hồ sơ `id`: c liên hệ, d giấy tờ, e vai. */
+const dong = (id: string, k: "c" | "d" | "e"): string => `0e238500-0000-4000-8000-00000000${k}${id.slice(-3)}`;
 const DAU = "Qxw";
 const AT = "2026-11-01T00:00:00.000Z";
 const DA_XOA = { error: { code: "da_xoa", message: CAU_DA_XOA } };
@@ -34,12 +39,20 @@ function setup() {
   seedStaff(w.sqlite, { id: PARTNER, phone: "0900000505", name: "Đối Tác", perms: ["PARTNER"] });
   seedStaff(w.sqlite, { id: TKX, phone: "0911000511", name: `${DAU} Tài Khoản Xoá`, perms: ["SALES"], vai: "SALES_STAFF" });
   seedStaff(w.sqlite, { id: TKY, phone: "0911000512", name: "Tài Khoản Sống", perms: ["SALES"], vai: "SALES_STAFF" });
-  for (const [id, ten, so] of [[HSX, `${DAU} Hồ Sơ Xoá`, "0652000521"], [HSY, "Hồ Sơ Sống", "0652000522"]]) {
+  for (const [id, ten, so] of [[HSX, `${DAU} Hồ Sơ Xoá`, "0652000521"], [HSY, "Hồ Sơ Sống", "0652000522"], [HSZ, "Hồ Sơ Chính Gộp", "0652000523"]]) {
     w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', ?, 1, ?, ?)").run(id, ten, AT, AT);
     w.sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(id, ten, AT, AT);
-    w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'CUSTOMER', '2026-01-01', ?, ?)").run(`r-${id}`, id, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'CUSTOMER', '2026-01-01', ?, ?)").run(dong(id, "e"), id, AT, AT);
     w.sqlite.prepare("INSERT INTO pty_contact_point (id, party_id, contact_kind_code, value, value_normalized, is_primary, valid_from_date, created_at, updated_at) VALUES (?, ?, 'PHONE', ?, ?, 1, '2026-01-01', ?, ?)")
-      .run(`c-${id}`, id, so, so, AT, AT);
+      .run(dong(id, "c"), id, so, so, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_date, created_at, updated_at) VALUES (?, ?, 'CCCD', ?, ?, '2021-05-01', ?, ?)")
+      .run(dong(id, "d"), id, `0790${so.slice(-6)}55`, `0790${so.slice(-6)}55`, AT, AT);
+  }
+  // Tổ chức đại lý (vai đối tác): ORGX sẽ xoá, ORGY sinh đôi còn sống.
+  for (const [id, ten] of [[ORGX, `${DAU} Đại Lý Xoá`], [ORGY, "Đại Lý Sống"]]) {
+    w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', ?, 1, ?, ?)").run(id, ten, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(id, ten, AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(`r-${id}`, id, AT, AT);
   }
   w.env.PASSKEY_RP_ID = "booking.tourdao.vn";
   w.env.PASSKEY_ORIGIN = "https://booking.tourdao.vn";
@@ -65,21 +78,54 @@ function khongLo(r: { text: string }, tag: string): void {
   for (const dau of [DAU, "0911000511", "0652000521"]) assert.ok(!r.text.includes(dau), `${tag}: thân trả về lộ «${dau}» — ${r.text.slice(0, 200)}`);
 }
 
+interface BanGhi { tk: string; hs: string; org: string }
 interface Ca {
   ten: string;
   m: "POST" | "PUT" | "PATCH";
   /** Đường dẫn trên bản ghi `x` (X đã xoá hoặc Y còn sống). */
-  p: (x: { tk: string; hs: string }) => string;
-  body: (x: { tk: string; hs: string }) => unknown;
+  p: (x: BanGhi) => string;
+  body: (x: BanGhi) => unknown;
   /** Lời gọi ĐỐI CHỨNG «ghế này thấy bản ghi Y» (GET, 200). */
-  doiChung: (y: { tk: string; hs: string }) => string;
+  doiChung: (y: BanGhi) => string;
   thay: string[];
   khongThay: string[];
 }
-const X = { tk: TKX, hs: HSX };
-const Y = { tk: TKY, hs: HSY };
-const XEM_TK = (y: { tk: string }) => `/api/staff/${y.tk}/roles`;
-const XEM_HS = (y: { hs: string }) => `/api/parties/${y.hs}`;
+const X: BanGhi = { tk: TKX, hs: HSX, org: ORGX };
+const Y: BanGhi = { tk: TKY, hs: HSY, org: ORGY };
+const XEM_TK = (y: BanGhi) => `/api/staff/${y.tk}/roles`;
+const XEM_HS = (y: BanGhi) => `/api/parties/${y.hs}`;
+const XEM_GIAY_TO = (y: BanGhi) => `/api/parties/${y.hs}/documents`;
+const XEM_TO_CHUC = (y: BanGhi) => `/api/parties/${y.org}/to-chuc`;
+const RONG = () => ({});
+const UUID_GIA = "0e238500-0000-4000-8000-00000000ffff";
+// Ghế: A Bán hàng (party.write), ADM Quản trị (admin.manage, giấy tờ, tổ chức), SUP Toàn quyền (mọi ô), HR Nhân sự (không ghi hồ sơ), PARTNER Đối tác (không qua cổng office).
+const CA_HO_SO: Ca[] = [
+  { ten: "sửa hồ sơ", m: "PUT", p: (x) => `/api/parties/${x.hs}`, body: RONG, doiChung: XEM_HS, thay: [A, ADM, SUP], khongThay: [PARTNER, HR] },
+  { ten: "thêm liên hệ", m: "POST", p: (x) => `/api/parties/${x.hs}/contacts`, body: RONG, doiChung: XEM_HS, thay: [A, ADM, SUP], khongThay: [PARTNER, HR] },
+  { ten: "ngừng một liên hệ", m: "POST", p: (x) => `/api/parties/${x.hs}/contacts/${dong(x.hs, "c")}/end`, body: RONG, doiChung: XEM_HS, thay: [A, ADM, SUP], khongThay: [PARTNER, HR] },
+  { ten: "thêm giấy tờ", m: "POST", p: (x) => `/api/parties/${x.hs}/documents`, body: RONG, doiChung: XEM_GIAY_TO, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "gia hạn giấy tờ", m: "POST", p: (x) => `/api/parties/${x.hs}/documents/${dong(x.hs, "d")}/renew`, body: RONG, doiChung: XEM_GIAY_TO, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "sửa sai giấy tờ", m: "POST", p: (x) => `/api/parties/${x.hs}/documents/${dong(x.hs, "d")}/correct`, body: RONG, doiChung: XEM_GIAY_TO, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "xem đủ số giấy tờ", m: "POST", p: (x) => `/api/parties/${x.hs}/documents/${dong(x.hs, "d")}/reveal`, body: RONG, doiChung: XEM_GIAY_TO, thay: [SUP], khongThay: [ADM, A] },
+  { ten: "tải tệp giấy tờ", m: "POST", p: (x) => `/api/parties/${x.hs}/documents/${dong(x.hs, "d")}/tep`, body: RONG, doiChung: XEM_GIAY_TO, thay: [SUP], khongThay: [ADM, A] },
+  { ten: "thêm vai", m: "POST", p: (x) => `/api/parties/${x.hs}/roles`, body: RONG, doiChung: XEM_HS, thay: [ADM, SUP], khongThay: [A] },
+  { ten: "kết thúc vai", m: "POST", p: (x) => `/api/parties/${x.hs}/roles/${dong(x.hs, "e")}/end`, body: RONG, doiChung: XEM_HS, thay: [ADM, SUP], khongThay: [A] },
+  { ten: "thêm quan hệ", m: "POST", p: (x) => `/api/parties/${x.hs}/relationships`, body: RONG, doiChung: XEM_HS, thay: [ADM, SUP], khongThay: [A] },
+  { ten: "kết thúc quan hệ", m: "POST", p: (x) => `/api/parties/${x.hs}/relationships/${UUID_GIA}/end`, body: RONG, doiChung: XEM_HS, thay: [ADM, SUP], khongThay: [A] },
+  { ten: "gộp vào hồ sơ khác", m: "POST", p: (x) => `/api/parties/${x.hs}/merge`, body: () => ({ intoPartyId: HSZ, xacNhan: "x" }), doiChung: XEM_HS, thay: [ADM, SUP], khongThay: [A] },
+  { ten: "tài khoản nhận tiền", m: "PUT", p: (x) => `/api/parties/${x.hs}/tai-khoan-nhan-tien`, body: RONG, doiChung: XEM_HS, thay: [SUP], khongThay: [ADM, A] },
+  // Tổ chức: văn phòng (ô partner.org.manager.write — Quản trị, Toàn quyền) thấy mọi tổ chức; người quản lý / thành viên của tổ chức đã xoá không còn (ruling 6).
+  { ten: "giao người quản lý", m: "POST", p: (x) => `/api/parties/${x.org}/to-chuc/nguoi-quan-ly`, body: RONG, doiChung: XEM_TO_CHUC, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "gỡ người quản lý", m: "POST", p: (x) => `/api/parties/${x.org}/to-chuc/go-nguoi-quan-ly`, body: RONG, doiChung: XEM_TO_CHUC, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "văn phòng gỡ thành viên", m: "POST", p: (x) => `/api/parties/${x.org}/to-chuc/go-thanh-vien`, body: RONG, doiChung: XEM_TO_CHUC, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "gửi lại thư tổ chức", m: "POST", p: (x) => `/api/parties/${x.org}/to-chuc/gui-lai-thu`, body: RONG, doiChung: XEM_TO_CHUC, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "tạo lời mời", m: "POST", p: (x) => `/api/to-chuc/${x.org}/loi-moi`, body: RONG, doiChung: XEM_TO_CHUC, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "huỷ lời mời", m: "POST", p: (x) => `/api/to-chuc/${x.org}/loi-moi/${UUID_GIA}/huy`, body: RONG, doiChung: XEM_TO_CHUC, thay: [ADM, SUP], khongThay: [A, PARTNER] },
+  { ten: "chế độ thành viên", m: "PUT", p: (x) => `/api/to-chuc/${x.org}/che-do`, body: RONG, doiChung: XEM_TO_CHUC, thay: [SUP], khongThay: [ADM, PARTNER] },
+  { ten: "đề xuất chuyển quyền quản lý", m: "POST", p: (x) => `/api/to-chuc/${x.org}/yeu-cau-chuyen`, body: RONG, doiChung: XEM_TO_CHUC, thay: [], khongThay: [PARTNER, A, ADM] },
+  { ten: "người quản lý gỡ thành viên", m: "POST", p: (x) => `/api/to-chuc/${x.org}/go-thanh-vien`, body: RONG, doiChung: XEM_TO_CHUC, thay: [], khongThay: [PARTNER, A, ADM] },
+  { ten: "rời tổ chức", m: "POST", p: (x) => `/api/to-chuc/${x.org}/roi`, body: RONG, doiChung: XEM_TO_CHUC, thay: [], khongThay: [PARTNER, A, ADM] },
+];
 let soMoi = 600;
 const CA_TAI_KHOAN: Ca[] = [
   { ten: "sửa tên tài khoản", m: "PATCH", p: (x) => `/api/staff/${x.tk}`, body: () => ({ fullName: "Tên Đổi Thử" }), doiChung: XEM_TK, thay: [ADM, SUP, HR], khongThay: [A, PARTNER] },
@@ -130,4 +176,36 @@ test("accounts — route ghi trên TÀI KHOẢN / HỒ SƠ ở Thùng rác: gh�
   const xoaHs = await w.call("POST", `/api/parties/${HSX}/xoa`, { as: SUP, body: {} });
   assert.equal(xoaHs.status, 200, xoaHs.text);
   assert.deepEqual(await chayCa(w, CA_TAI_KHOAN, [TKX, `pty-${TKX}`, HSX]), []);
+});
+
+test("parties — route ghi trên HỒ SƠ / TỔ CHỨC ở Thùng rác (hồ sơ, liên hệ, giấy tờ, tệp, vai, quan hệ, gộp, tổ chức, lời mời): ghế từng thấy ⇒ 410, ghế không thấy ⇒ đúng mã của bản ghi còn sống; không dòng nào đổi", async () => {
+  const w = setup();
+  for (const id of [HSX, ORGX]) {
+    const r = await w.call("POST", `/api/parties/${id}/xoa`, { as: SUP, body: {} });
+    assert.equal(r.status, 200, r.text);
+  }
+  assert.deepEqual(await chayCa(w, CA_HO_SO, [HSX, ORGX, dong(HSX, "c"), dong(HSX, "d"), dong(HSX, "e")]), []);
+});
+
+test("parties — đầu KIA của quan hệ mới là hồ sơ đã xoá ⇒ 410 (sau cổng cấp bậc của đầu kia), không dòng quan hệ nào; hồ sơ phụ còn quan hệ mở với hồ sơ đã xoá ⇒ gộp và xem trước gộp báo câu rõ merge_party_trashed (không 410, không «thử lại»)", async () => {
+  const w = setup();
+  // Quan hệ «Người liên hệ của» MỞ giữa HSY (còn sống) và HSX — dữ liệu dựng thẳng (lệnh Xoá chặn khi còn quan hệ mở với hồ sơ còn sống — ruling 6 — nên chỉ có trên dữ liệu cũ / chèn tay).
+  w.sqlite.prepare(`INSERT INTO pty_party_relationship (id, from_party_id, to_party_id, relationship_type_code, valid_from_date, created_at, updated_at) VALUES ('qh-mo', ?, ?, 'CONTACT_OF', '2026-01-01', ?, ?)`)
+    .run(HSY, HSX, AT, AT);
+  const at = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES ('tr-hsx', ?, 'HO_SO', ?, ?, ?, ?, ?, ?)").run(HSX, at, SUP, at, SUP, at, SUP);
+  const truoc = w.q("SELECT count(*) AS n FROM pty_party_relationship")[0];
+  const moi = await w.call("POST", `/api/parties/${HSZ}/relationships`, { as: ADM, body: { relationshipTypeCode: "CONTACT_OF", fromPartyId: HSZ, toPartyId: HSX } });
+  assert.equal(moi.status, 410, moi.text);
+  assert.deepEqual(moi.json, DA_XOA);
+  assert.deepEqual(w.q("SELECT count(*) AS n FROM pty_party_relationship")[0], truoc, "không dòng quan hệ mới");
+  const xem = await w.call("POST", `/api/parties/${HSY}/merge/preview`, { as: ADM, body: { intoPartyId: HSZ } });
+  assert.equal(xem.status, 200, xem.text);
+  assert.ok((xem.json.chan as { code: string }[]).some((c) => c.code === "merge_party_trashed"), `xem trước gộp phải chặn bằng câu rõ: ${xem.text.slice(0, 300)}`);
+  const gop = await w.call("POST", `/api/parties/${HSY}/merge`, { as: ADM, body: { intoPartyId: HSZ, xacNhan: "Hồ Sơ Sống" } });
+  assert.equal(gop.status, 409, gop.text);
+  assert.equal(gop.json.error.code, "merge_party_trashed");
+  khongLo(gop, "gộp");
+  // Bảng xem trước vẫn kê dòng quan hệ (kèm tên đầu kia) để Quản trị thấy vướng ở đâu — dữ liệu này chỉ có khi chèn tay (ruling 6 chặn Xoá khi còn quan hệ mở), không kiểm lộ ở đây.
+  assert.equal(w.q("SELECT merged_into_id AS m FROM pty_party WHERE id = ?", HSY)[0].m, null, "không gộp");
 });
