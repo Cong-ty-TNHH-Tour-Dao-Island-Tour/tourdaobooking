@@ -30,12 +30,6 @@ const CHO_PHEP: { file: string; khuon: RegExp; ma: string; lyDo: string }[] = [
     lyDo: "ADR-0198 Đ1 mục 1 (theo ADR-0196 mục 1) định nghĩa «đối tác» thẳng bằng MÃ quyền: giữ Đối tác và không giữ Kế toán. Chỉ đổi chữ hiển thị và lựa chọn sẵn của Trả sau, không quyết ai được làm gì (máy chủ vẫn hỏi bảng quyền)",
   },
   {
-    file: "web/thung-rac.ts",
-    khuon: /^const giu = r\.staff\.filter\(\(s\) => s\.permissions\.includes\("DATA_TRASH"\)\);$/,
-    ma: "DATA_TRASH",
-    lyDo: "ADR-0238 Đ6 «phần cấp quyền»: khối «Người giữ Quyền xoá» của trang Thùng rác LIỆT KÊ tài khoản (của `GET /api/staff`) đang giữ mã — câu hỏi danh tính «ai giữ mã», không quyết người xem được làm gì (trang tự chặn bằng `moTrang`, máy chủ kiểm lại)",
-  },
-  {
     file: "src/shared/maintenance.ts",
     khuon: /hasPermission\(\{ permissions \}, "SUPER_ADMIN"\)/,
     ma: "SUPER_ADMIN",

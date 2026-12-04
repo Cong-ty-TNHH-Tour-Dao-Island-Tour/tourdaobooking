@@ -6377,12 +6377,12 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     nguonTen: "ADR-0223 Đ5 (chủ duyệt 22/11: khoá / mở ngay trên bản dùng thử); chữ nút AI đặt 2026-11-22, chờ chủ",
   },
   {
-    nhom: "Thùng rác",
-    manHinh: "Chi tiết đơn › thanh việc (người được Toàn quyền cấp «Quyền xoá», và Toàn quyền)",
+    nhom: "Dữ liệu đã xoá",
+    manHinh: "Chi tiết đơn › thanh việc (người có «Quyền xoá», theo vai trò hoặc cấp riêng, và Toàn quyền)",
     ten: "Xoá",
-    thatSuLam: "Đưa đơn vào Thùng rác (ADR-0238 Đ1): không dòng nào bị xoá hay sửa; đơn rời mọi danh sách, tìm kiếm, số đếm của mọi vai, kể cả người vừa xoá; Sổ công nợ và chuyến đã kết thúc giữ dòng với chữ «Đơn đã xoá». Lý do không bắt buộc (để trống thì ghi «Không nêu lý do»); ghi nhật ký «Xoá đơn» (mã đơn và lý do, không tên khách). Đường dẫn biên nhận, vé, mã QR đã gửi khách hết hiệu lực cho tới khi đơn được khôi phục. Đơn đã có tiền chỉ Toàn quyền xoá; nháp chỉ người lập xoá; đơn còn khách trên chuyến chưa chạy xong hoặc còn vé đã cấp chưa đóng thì không xoá được. Xoá xong trang về «Đơn hàng».",
+    thatSuLam: "Đưa đơn vào dữ liệu đã xoá (ADR-0238 Đ1): không dòng nào bị xoá hay sửa; đơn rời mọi danh sách, tìm kiếm, số đếm của mọi vai, kể cả người vừa xoá; Sổ công nợ và chuyến đã kết thúc giữ dòng với chữ «Đơn đã xoá». Lý do không bắt buộc (để trống thì ghi «Không nêu lý do»); ghi nhật ký «Xoá đơn» (mã đơn và lý do, không tên khách). Đường dẫn biên nhận, vé, mã QR đã gửi khách hết hiệu lực cho tới khi đơn được khôi phục. Đơn đã có tiền chỉ Toàn quyền xoá; nháp chỉ người lập xoá; đơn còn khách trên chuyến chưa chạy xong hoặc còn vé đã cấp chưa đóng thì không xoá được. Xoá xong trang về «Đơn hàng».",
     hoiLai: "có: hộp «Xoá đơn <mã>?» hỏi «Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.», kèm ô lý do không bắt buộc (chủ 2026-12-03); đơn trang biết đã có tiền mà người bấm không phải Toàn quyền: hộp báo phải nhờ Toàn quyền, không gửi lệnh",
-    hoanTac: "được: chỉ Toàn quyền, bằng «Khôi phục» ở trang Thùng rác hoặc trên chính đơn (người xoá không tự khôi phục)",
+    hoanTac: "được: chỉ Toàn quyền, bằng «Khôi phục» ở trang «Dữ liệu đã xoá» hoặc trên chính đơn (người xoá không tự khôi phục)",
     duongLenh: ["/api/orders/:x/xoa"],
     maNhatKy: ["order_trashed"],
     noiDat: [
@@ -6392,10 +6392,10 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     nguonTen: "chủ 2026-12-01 (ADR-0238 «Tên gọi», Câu 3 — nguyên văn «theo khuyến nghị cả ba câu»)",
   },
   {
-    nhom: "Thùng rác",
-    manHinh: "Thùng rác › dòng đơn; Chi tiết đơn › dải «Đơn này đang ở Thùng rác» (chỉ Toàn quyền)",
+    nhom: "Dữ liệu đã xoá",
+    manHinh: "Dữ liệu đã xoá › dòng đơn; Chi tiết đơn › dải «Đơn này đã bị xoá» (chỉ Toàn quyền)",
     ten: "Khôi phục",
-    thatSuLam: "Đưa đơn ra khỏi Thùng rác: đơn trở lại y nguyên như trước khi xoá (không đổi dòng nào của đơn, không tự bật lại gì — ADR-0164 Đ5), hiện lại ở mọi màn của người được xem đơn. Chỉ Toàn quyền; bắt buộc lý do, ghi nhật ký «Khôi phục đơn».",
+    thatSuLam: "Đưa đơn ra khỏi dữ liệu đã xoá: đơn trở lại y nguyên như trước khi xoá (không đổi dòng nào của đơn, không tự bật lại gì — ADR-0164 Đ5), hiện lại ở mọi màn của người được xem đơn. Chỉ Toàn quyền; bắt buộc lý do, ghi nhật ký «Khôi phục đơn».",
     hoiLai: "có: hộp «Khôi phục đơn <mã>?» có ô lý do (chữ hộp chờ chủ chọn)",
     hoanTac: "được: «Xoá» lại (người có «Quyền xoá» hoặc Toàn quyền)",
     duongLenh: ["/api/orders/:x/khoi-phuc"],
@@ -6406,6 +6406,22 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     ],
     trangThai: "da-chot",
     nguonTen: "chủ 2026-12-01 (ADR-0238 «Tên gọi», Câu 3 — nguyên văn «theo khuyến nghị cả ba câu»)",
+  },
+  {
+    nhom: "Dữ liệu đã xoá",
+    manHinh: "Quản lý tài khoản › khối «Quyền xoá theo vai trò» (chỉ Toàn quyền)",
+    ten: "Bật / Tắt (Quyền xoá cho một vai trò)",
+    thatSuLam: "Gạt công tắc Quản trị, Kế toán hoặc Quản lý bán hàng: hộp xác nhận nêu số người có thêm, mất, bị đăng xuất vì đang dùng mã email, số tài khoản kiểu cũ không áp được; bấm «Bật» hoặc «Tắt» thì Quyền xoá của mọi người giữ vai trò đó đổi trong một lô, áp ngay (ADR-0240). Quyền cấp riêng từng người không đổi. Ghi nhật ký «Đổi Quyền xoá theo vai trò» (vai trò, bật hoặc tắt, số người; không tên).",
+    hoiLai: "có: hộp «Bật Quyền xoá cho vai trò <tên>?» (hoặc «Tắt …») nêu các con số; «Thôi» để không làm",
+    hoanTac: "được: gạt công tắc lại (cùng hộp xác nhận); người đã bị đăng xuất phải đăng nhập lại",
+    duongLenh: ["/api/staff/quyen-xoa-theo-vai"],
+    maNhatKy: ["role_grant_policy_changed"],
+    noiDat: [
+      { tep: "web/quyen-xoa-vai-tro.ts", chu: "Bật / Tắt" },
+      { tep: "web/quyen-xoa-vai-tro.ts", chu: "aria:Quyền xoá cho vai trò ${nhan}" },
+    ],
+    trangThai: "cho-chon",
+    nguonTen: "AI viết 2026-12-04 (ADR-0240 đợt giao diện), chờ chủ chọn",
   },
 ];
 

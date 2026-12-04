@@ -14,7 +14,7 @@ import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungR
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
 const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
-const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu trong Thùng rác.");
+const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
 /** 503: chỉ nhắc «tiền» khi luật «đơn có tiền chỉ Toàn quyền xoá» áp cho người gọi (`luatDonCoTienApCho`) — Toàn quyền không cần kiểm tiền để xoá (Task 8, điểm hoãn từ soát Task 3). */
 const CHUA_KIEM_DUOC = (kiemTien: boolean) =>
   error(503, "unavailable", kiemTien ? "Chưa kiểm được khách trên chuyến, vé đã cấp và tiền của đơn. Thử lại sau ít phút." : "Chưa kiểm được khách trên chuyến và vé đã cấp của đơn. Thử lại sau ít phút.");
@@ -116,7 +116,7 @@ export const thungRacRoutes = () => [
       cauKhoiPhucThungRac(env.DB, { orderId: id, at, by: staff.id, lyDo }),
       auditStatement(env.DB, { staffId: staff.id, action: "order_restored", at, orderId: id, targetType: "order", targetId: id, detail: `${don.order_code} · ${lyDo}` }, "changes() > 0"),
     ]);
-    if ((kq[0]?.meta?.changes ?? 0) === 0) return error(409, "khong_o_thung_rac", "Đơn này không nằm trong Thùng rác (có thể vừa được khôi phục). Tải lại để xem.");
+    if ((kq[0]?.meta?.changes ?? 0) === 0) return error(409, "khong_o_thung_rac", "Đơn này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
     return json({ ok: true });
   }),
 ];

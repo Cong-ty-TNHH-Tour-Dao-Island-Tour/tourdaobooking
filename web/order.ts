@@ -1902,7 +1902,7 @@ function daiThungRac(order: Order): HTMLElement {
       },
     }),
   );
-  return h("div", { class: "dai", "data-tong": "cat", role: "status", "data-khoi": "thung-rac" }, icon("trash", 18), h("span", { class: "dai-cau" }, "Đơn này đang ở Thùng rác."), nut);
+  return h("div", { class: "dai", "data-tong": "cat", role: "status", "data-khoi": "thung-rac" }, icon("trash", 18), h("span", { class: "dai-cau" }, "Đơn này đã bị xoá."), nut);
 }
 
 /**

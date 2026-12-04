@@ -1,25 +1,20 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Thùng rác — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
-<body data-rong="rong" data-khung-goc="danh-sach" data-title="Thùng rác" data-back="/thiet-lap">
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Island Booking"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/giao-dien.css"><title>Dữ liệu đã xoá — Island Booking System</title><script src="/js/giu-cho-dai.js"></script></head>
+<body data-rong="rong" data-khung-goc="danh-sach" data-title="Dữ liệu đã xoá" data-back="/thiet-lap">
 <header id="topbar"></header>
 <div id="strips"></div>
 <main>
-  <!-- Thùng rác (ADR-0238 Đ6; tên chủ chọn 2026-12-01): chỉ Toàn quyền (ô data.restore — chốt chặn moTrang của bảng mục; máy chủ kiểm lại). Khuôn Danh sách của khung gốc (ADR-0222):
-       đoạn dẫn, khối «Đơn hàng» (mỗi đơn đã xoá một dòng .ds-dong: mã, tên khách, ai xoá, lúc nào, lý do, nút «Khôi phục»), khối «Người giữ Quyền xoá» (mỗi người một dòng, lối sang
-       màn sửa tài khoản có sẵn — không lệnh ghi mới). Rỗng / đang tải / lỗi: khuôn trạng thái chung TRONG khối (web/thung-rac.ts). -->
-  <h1>Thùng rác</h1>
+  <!-- Dữ liệu đã xoá (ADR-0238 Đ6; ADR-0240 Đ4 đổi tên, đường dẫn /thung-rac giữ nguyên): chỉ Toàn quyền (ô data.restore — chốt chặn moTrang của bảng mục; máy chủ kiểm lại). Khuôn Danh sách của khung gốc (ADR-0222):
+       đoạn dẫn, khối «Đơn hàng» (mỗi đơn đã xoá một dòng .ds-dong: mã, tên khách, ai xoá, lúc nào, lý do, nút «Khôi phục»). Khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản
+       (ADR-0240); ở đây chỉ còn một lối sang. Rỗng / đang tải / lỗi: khuôn trạng thái chung TRONG khối (web/thung-rac.ts). -->
+  <h1>Dữ liệu đã xoá</h1>
   <p class="doan-dan">Đơn đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn để xem đủ nội dung, bấm «Khôi phục» để đưa đơn trở lại y nguyên.</p>
+  <p id="lien-ket-quyen-xoa" class="doan-dan" hidden><a href="/staff#quyen-xoa">Quyền xoá: bật theo vai trò và người đang giữ</a></p>
   <div id="error" class="alert" role="alert" hidden></div>
   <section id="tr-don" class="khoi" data-kieu="bang" aria-labelledby="tr-don-tieu-de">
     <header class="khoi-dau"><h2 id="tr-don-tieu-de">Đơn hàng</h2></header>
     <div id="tr-don-trang-thai"></div>
     <div id="tr-don-danh-sach" class="ds-dong" hidden></div>
-  </section>
-  <section id="tr-quyen" class="khoi" data-kieu="bang" aria-labelledby="tr-quyen-tieu-de">
-    <header class="khoi-dau"><h2 id="tr-quyen-tieu-de">Người giữ Quyền xoá</h2></header>
-    <p class="khoi-mo-ta">Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, ở màn sửa tài khoản.</p>
-    <div id="tr-quyen-trang-thai"></div>
-    <div id="tr-quyen-danh-sach" class="ds-dong" hidden></div>
   </section>
 </main>
 <script type="module" src="/js/thung-rac.js"></script>

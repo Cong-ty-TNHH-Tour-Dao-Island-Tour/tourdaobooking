@@ -241,6 +241,6 @@ test("lyDoKhongSuaBieuMau (ADR-0238, Task 7 vòng sửa 1): đơn ở Thùng rá
   assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "confirmed" }), "Chỉ sửa được đơn chưa xác nhận.");
   assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "draft" }), null);
   assert.equal(lyDoKhongSuaBieuMau({ canModify: true, status: "draft", daXoa: false }), null, "máy chủ cũ / đơn còn sống: vắng cờ = sửa được");
-  assert.match(CAU_SUA_DON_THUNG_RAC, /Thùng rác/);
+  assert.match(CAU_SUA_DON_THUNG_RAC, /đã bị xoá nên không sửa được/);
   assert.match(CAU_SUA_DON_THUNG_RAC, /«Khôi phục»/);
 });

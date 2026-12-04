@@ -35,7 +35,7 @@ const TRANG_THANH_BEN_CU: readonly KhoaTrang[] = [
   "veDoiChieu",
   // Cài đặt lập đơn (đặc tả 2026-11-26 menu Thiết lập, câu 3; 30/11): ô settings.ops, chỉ Toàn quyền — mười một công tắc lập đơn rời trang Tôi.
   "caiDatLapDon",
-  // Thùng rác (ADR-0238 Đ6, 1/12/2026): ô data.restore, chỉ Toàn quyền — nhóm Thiết lập › Hệ thống.
+  // Dữ liệu đã xoá, tên cũ «Thùng rác» (ADR-0238 Đ6, ADR-0240 Đ4): ô data.restore, chỉ Toàn quyền — nhóm Thiết lập › Tài khoản & an toàn.
   "thungRac",
 ];
 const holder = (permissions: readonly PermissionCode[]) => ({ id: "x", permissions });

@@ -120,7 +120,7 @@ export function khongQuyenSuaText(input: { ownerName: string; status: OrderStatu
 }
 
 /** Câu khi mở biểu mẫu sửa của đơn đang ở Thùng rác (ADR-0238 Đ1 — chỉ Toàn quyền tới được: người khác nhận 410). Chữ chờ chủ chọn (bảng tham chiếu, «cho-chon»). */
-export const CAU_SUA_DON_THUNG_RAC = "Đơn này đang ở Thùng rác nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước.";
+export const CAU_SUA_DON_THUNG_RAC = "Đơn này đã bị xoá nên không sửa được. Mở trang đơn, bấm «Khôi phục» trước.";
 /**
  * Biểu mẫu sửa đơn (`/order-form?id=`) có cho sửa không: `null` = sửa được; còn lại là câu cho khuôn «không sửa được». Đơn ở Thùng rác xét TRƯỚC — máy chủ vẫn gửi `canModify` thật
  * cho Toàn quyền nhưng CSDL từ chối mọi lệnh ghi vào đơn đã xoá (ADR-0238; Task 7 vòng sửa 1). `canModify` do máy chủ quyết (người lập, Hướng dẫn viên của đơn — ADR-0009 —

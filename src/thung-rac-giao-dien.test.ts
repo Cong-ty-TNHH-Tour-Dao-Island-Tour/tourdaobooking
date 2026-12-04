@@ -1,4 +1,4 @@
-// ADR-0238 Đ1, Đ6, «Tên gọi» (kế hoạch 2026-12-01 Phần 1, Task 7): giao diện nút «Xoá», trang «Thùng rác», nút «Khôi phục».
+// ADR-0238 Đ1, Đ6, «Tên gọi» (kế hoạch 2026-12-01 Phần 1, Task 7): giao diện nút «Xoá», trang «Dữ liệu đã xoá» (tên cũ «Thùng rác», ADR-0240 Đ4), nút «Khôi phục».
 // Phần 1 chạy hàm thuần của bảng mục trên ĐỦ 4096 tập quyền; phần 2 quét mã nguồn giao diện (đã che chú thích, giữ chuỗi) và đỏ khi một dây bị đứt.
 // Giới hạn: phần quét canh QUÊN, không canh CỐ Ý, không kiểm hành vi chạy — hành vi thật ở kịch bản Chrome docs/evidence/2026-12-01-thung-rac/kich-ban/thung-rac-smoke.mjs (ngoài `npm test`).
 import { test } from "node:test";
@@ -15,7 +15,7 @@ const tho = (tep: string): string => readFileSync(fileURLToPath(new URL(`../${te
 const doc = (tep: string): string => maskSource(tho(tep), { strings: false, comments: true });
 const nguoi = (m: number): PermissionHolder => ({ id: `tap-${m}`, permissions: PERMISSION_CODES.filter((_, i) => m & (1 << i)) });
 
-test("mục «Thùng rác»: hiện ở thanh bên (Thiết lập › Hệ thống) ĐÚNG khi có ô data.restore, và trang tự mở cho đúng người đó — 4096 tập", () => {
+test("mục «Dữ liệu đã xoá»: hiện ở thanh bên (Thiết lập › Tài khoản & an toàn, cạnh «Nhật ký») ĐÚNG khi có ô data.restore, và trang tự mở cho đúng người đó — 4096 tập", () => {
   assert.equal(TRANG.thungRac.duong, "/thung-rac");
   let hien = 0;
   for (let m = 0; m < 1 << PERMISSION_CODES.length; m++) {
@@ -26,15 +26,16 @@ test("mục «Thùng rác»: hiện ở thanh bên (Thiết lập › Hệ thố
     assert.equal(moTrang("thungRac", s), duoc, `moTrang ${s.permissions.join("+")}`);
     if (muc) {
       hien++;
-      assert.equal(muc.nhan, "Thùng rác");
+      assert.equal(muc.nhan, "Dữ liệu đã xoá");
+      assert.equal(muc.nhomGap?.nhan, "Tài khoản & an toàn");
       assert.equal(muc.href, "/thung-rac");
     }
   }
   assert.ok(hien > 0 && hien < 1 << PERMISSION_CODES.length, "chống bài rỗng: có tập thấy và tập không thấy");
-  assert.ok(!coHien({ trang: "thungRac", nhan: "Thùng rác" }, { khungNho: { admin: true, seesAll: true, office: true, canCreate: true } }), "khung tạm không vẽ (không suy được từ bốn cờ)");
+  assert.ok(!coHien({ trang: "thungRac", nhan: "Dữ liệu đã xoá" }, { khungNho: { admin: true, seesAll: true, office: true, canCreate: true } }), "khung tạm không vẽ (không suy được từ bốn cờ)");
 });
 
-test("trang /thung-rac: có trong PAGES, PRECACHE (trang + gói js), build:web, đo khung (kèm số giây), đường gọi chính là route Thùng rác của máy chủ", () => {
+test("trang /thung-rac: có trong PAGES, PRECACHE (trang + gói js), build:web, đo khung (kèm số giây), đường gọi chính là route «Dữ liệu đã xoá» của máy chủ", () => {
   assert.ok(PAGES.includes("/thung-rac"));
   assert.ok(PRECACHE.includes("/thung-rac") && PRECACHE.includes("/js/thung-rac.js"));
   const kichBan = (JSON.parse(tho("package.json")) as { scripts: Record<string, string> }).scripts["build:web"]!;
@@ -46,18 +47,21 @@ test("trang /thung-rac: có trong PAGES, PRECACHE (trang + gói js), build:web, 
   assert.ok(existsSync(fileURLToPath(new URL("../public/thung-rac.html", import.meta.url))));
   const html = tho("public/thung-rac.html");
   assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/);
-  assert.match(html, /<title>Thùng rác — Island Booking System<\/title>/);
+  assert.match(html, /<title>Dữ liệu đã xoá — Island Booking System<\/title>/);
   assert.match(html, /data-khung-goc="danh-sach"/);
 });
 
-test("web/thung-rac.ts: chốt chặn trình duyệt là CHÍNH hàm của bảng mục; đọc đúng route; «Khôi phục» và khối «Người giữ Quyền xoá» qua hàm dùng chung", () => {
+test("web/thung-rac.ts: chốt chặn trình duyệt là CHÍNH hàm của bảng mục; đọc đúng route; «Khôi phục» qua hàm dùng chung; khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản (ADR-0240 Đ4)", () => {
   const src = doc("web/thung-rac.ts");
   assert.match(src, /if \(!moTrang\("thungRac", staff\)\)/);
   assert.match(src, /api<Api\.ThungRacDonResponse>\("\/api\/orders\/thung-rac"\)/);
   assert.match(src, /\/api\/orders\/\$\{encodeURIComponent\([a-z.]+\)\}\/khoi-phuc/);
   assert.match(src, /hopCoLyDo\(/);
-  assert.match(src, /"\/api\/staff"/);
-  assert.match(src, /"DATA_TRASH"/, "khối «Người giữ Quyền xoá» lọc theo mã quyền (danh tính người giữ mã — không phải câu hỏi «được làm gì»)");
+  assert.doesNotMatch(src, /"\/api\/staff"|DATA_TRASH/, "khối «Người giữ Quyền xoá» không còn ở trang này");
+  const qx = doc("web/quyen-xoa-vai-tro.ts");
+  assert.match(qx, /s\.quyenXoaNguon !== null/, "khối «Người giữ Quyền xoá» lọc theo nguồn máy chủ trả (không tự suy từ mã quyền)");
+  assert.match(qx, /"\/api\/staff\/quyen-xoa-theo-vai"/);
+  assert.match(doc("web/staff.ts"), /dungKhoiQuyenXoa\(/);
   assert.doesNotMatch(src, /innerHTML/);
 });
 
