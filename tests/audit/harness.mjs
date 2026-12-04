@@ -356,7 +356,11 @@ export function khoR2Gia() {
  *   người khác vừa đổi chuyến / đơn giữa lúc đọc và lúc ghi). Không thay luật nào.
  */
 const GHI_DE_DUOC_PHEP = ["dongBangTin", "baoThayDoiChuyen"]; // baoThayDoiChuyen: CHỈ để bài NHÌN lời gọi hàm tiêm (ADR-0052 D6.3) — không nới luật nghiệp vụ
-const TIEM_NEM_LOI_DUOC_PHEP = ["donDaCoTien", "donConKhachTrenChuyenMo", "donConVeMo", "cauChanKhachTrenChuyen", "cauChanVeMo", "cauChanDonCoTien"]; // ADR-0238 Task 3 vòng sửa 1 (m1)
+const TIEM_NEM_LOI_DUOC_PHEP = [
+  "donDaCoTien", "donConKhachTrenChuyenMo", "donConVeMo", "cauChanKhachTrenChuyen", "cauChanVeMo", "cauChanDonCoTien", // ADR-0238 Task 3 vòng sửa 1 (m1)
+  // ADR-0238 Phần 2 Task 3: lệnh Xoá / Khôi phục hồ sơ, tài khoản phải trả 503 (không chạy lô) khi điều kiện hay câu của module khác không có — chỉ để bài NHÌN đường từ chối kín.
+  "vuongXoaHoSo", "cauGacXoaHoSo", "vuongXoaTaiKhoan", "cauGacXoaTaiKhoan", "cauHoSoTaiKhoanVaoThungRac", "cauHoSoTaiKhoanRaThungRac", "cauTatThongBaoTaiKhoan",
+];
 export function world(tuyChon = {}) {
   if (tuyChon.ghiDe !== undefined) {
     const la = Object.keys(tuyChon.ghiDe).filter((k) => !GHI_DE_DUOC_PHEP.includes(k));

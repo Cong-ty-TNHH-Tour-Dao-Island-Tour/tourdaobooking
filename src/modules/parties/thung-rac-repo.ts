@@ -1,0 +1,61 @@
+// SQL THÙNG RÁC CỦA HỒ SƠ (ADR-0238 Phần 2, Task 3; migration 0198 — bảng pty_party_trash, view v_pty_party_trash). Tệp NGHIÊM (STRICT của src/architecture.test.ts): mọi câu qua
+// `defineSql` (câu TĨNH, tham số ?N, bài EXPLAIN). Chỉ chạm bảng của parties — parties KHÔNG có cạnh tới staff: tên người xoá ở trang «Thùng rác» tới qua `ctx.nhanNhanVien`.
+// Câu ghi trả CHƯA CHẠY. Hai cách dùng:
+//   - route Xoá / Khôi phục HỒ SƠ không gắn tài khoản (`thung-rac-route.ts` của parties, `nguon = 'HO_SO'`);
+//   - lô Xoá / Khôi phục TÀI KHOẢN của module accounts (`nguon = 'TAI_KHOAN'`): accounts không import parties — gốc lắp ráp tiêm câu qua ctx (khuôn `gopHoSo.cauDongHanMucKhiHetVai`).
+// Câu chèn KHÔNG có lính gác «chưa có dòng mở»: lần hai vấp chỉ mục duy nhất một phần `pty_party_trash_open_uq` ⇒ CẢ LÔ lui (route dịch ra 409 «đã xoá») — không lặng lẽ chèn 0 dòng.
+// Import kèm đuôi .ts (bài kiểm kiến trúc nạp tệp này thẳng bằng Node).
+import { defineSql } from "../../shared/sql-registry.ts";
+
+export type NguonThungRacHoSo = "HO_SO" | "TAI_KHOAN";
+
+/** Hồ sơ đang là «hồ sơ đã xoá»: có dòng mở, HOẶC là hồ sơ phụ đã gộp vào hồ sơ có dòng mở (view v_pty_party_trash — tập hồ sơ của kế hoạch). */
+const DA_XOA = defineSql("parties", "thung_rac_ho_so_da_xoa", "SELECT EXISTS (SELECT 1 FROM v_pty_party_trash x WHERE x.party_id = ?1) AS co");
+export async function hoSoTrongThungRac(db: D1Database, partyId: string): Promise<boolean> {
+  return ((await db.prepare(DA_XOA).bind(partyId).first<{ co: number }>())?.co ?? 0) !== 0;
+}
+
+/** Nguồn của dòng MỞ của chính hồ sơ (`null` = không có dòng mở). Lệnh Khôi phục hồ sơ từ chối dòng `TAI_KHOAN` (khôi phục qua tài khoản). */
+const NGUON_DONG_MO = defineSql("parties", "thung_rac_ho_so_nguon_dong_mo", "SELECT t.nguon FROM pty_party_trash t WHERE t.party_id = ?1 AND t.restored_at IS NULL");
+export async function nguonDongMoHoSo(db: D1Database, partyId: string): Promise<NguonThungRacHoSo | null> {
+  return (await db.prepare(NGUON_DONG_MO).bind(partyId).first<{ nguon: NguonThungRacHoSo }>())?.nguon ?? null;
+}
+
+/** Xoá: dòng mở. `?6` = lý do (NULL khi người xoá để trống — cột nhận NULL, 0198). */
+const CHEN = defineSql(
+  "parties",
+  "thung_rac_ho_so_chen",
+  `INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?4, ?5, ?4, ?5)`,
+);
+export const cauChenThungRacHoSo = (db: D1Database, v: { partyId: string; nguon: NguonThungRacHoSo; at: string; by: string; lyDo: string | null }): D1PreparedStatement =>
+  db.prepare(CHEN).bind(crypto.randomUUID(), v.partyId, v.nguon, v.at, v.by, v.lyDo);
+/** Lỗi lô Xoá do hồ sơ đã có dòng mở (hai lệnh Xoá cùng lúc). */
+export const laVaDongMoThungRacHoSo = (e: unknown): boolean => /UNIQUE constraint failed: pty_party_trash\.party_id/.test(e instanceof Error ? e.message : String(e));
+
+/** Khôi phục: đóng dòng mở ĐÚNG nguồn (một lần — trigger xoa_hs_trash_restore_once). Không có dòng mở nguồn đó ⇒ `changes() = 0`. Hồ sơ không bị sửa dòng nào (tiêu chí 7). */
+const KHOI_PHUC = defineSql(
+  "parties",
+  "thung_rac_ho_so_khoi_phuc",
+  `UPDATE pty_party_trash SET restored_at = ?2, restored_by = ?3, restore_reason = ?4, updated_at = ?2, updated_by = ?3
+   WHERE party_id = ?1 AND restored_at IS NULL AND nguon = ?5`,
+);
+export const cauKhoiPhucThungRacHoSo = (db: D1Database, v: { partyId: string; nguon: NguonThungRacHoSo; at: string; by: string; lyDo: string }): D1PreparedStatement =>
+  db.prepare(KHOI_PHUC).bind(v.partyId, v.at, v.by, v.lyDo, v.nguon);
+
+export interface HoSoTrongThungRacRow { id: string; display_name: string; party_kind: string; deleted_by: string; deleted_at: string; reason: string | null }
+/**
+ * Trang «Thùng rác» (ADR-0238 Đ6 — route hỏi `data.restore`): hồ sơ KHÔNG gắn tài khoản đang có dòng mở (`nguon = 'HO_SO'`), mới xoá trước. Hồ sơ của tài khoản đã xoá hiện ở khối
+ * «Tài khoản» (khôi phục cùng tài khoản). Tên hiển thị đủ; không liên hệ, không giấy tờ. `deleted_by` là mã tài khoản — route đổi ra tên qua `ctx.nhanNhanVien`.
+ */
+const DANH_SACH = defineSql(
+  "parties",
+  "thung_rac_ho_so_danh_sach",
+  `SELECT t.party_id AS id, p.display_name, p.party_kind, t.deleted_by, t.deleted_at, t.reason
+   FROM pty_party_trash t JOIN pty_party p ON p.id = t.party_id
+   WHERE t.restored_at IS NULL AND t.nguon = 'HO_SO'
+   ORDER BY t.deleted_at DESC, t.party_id`,
+);
+export async function danhSachThungRacHoSo(db: D1Database): Promise<HoSoTrongThungRacRow[]> {
+  return (await db.prepare(DANH_SACH).all<HoSoTrongThungRacRow>()).results;
+}

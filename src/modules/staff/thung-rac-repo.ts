@@ -1,0 +1,66 @@
+// SQL THÙNG RÁC CỦA TÀI KHOẢN (ADR-0238 Phần 2, Task 3; migration 0198 — bảng stf_staff_trash, view v_stf_staff_trash). Tệp NGHIÊM (STRICT của src/architecture.test.ts): mọi câu
+// qua `defineSql` (câu TĨNH, tham số ?N, bài EXPLAIN). Chỉ chạm bảng của staff và view công bố v_pty_party_label (tên hồ sơ — cạnh staff → parties có sẵn).
+// Câu ghi trả CHƯA CHẠY: module accounts ghép vào MỘT `db.batch()` cùng câu gác, câu ngưng tài khoản, nhật ký (accounts không có SQL riêng).
+// KHUÔN LÔ (khác Phần 1): câu chèn KHÔNG có lính gác «chưa có dòng mở» — lô Xoá tài khoản có nhiều câu không điều kiện sau nó, nên lần xoá thứ hai phải ĐỔ CẢ LÔ ở chỉ mục duy nhất một
+// phần `stf_staff_trash_open_uq` (route dịch `laVaDongMoThungRacTaiKhoan` ra 409 «đã xoá»), không được lặng lẽ chèn 0 dòng rồi chạy tiếp. Lô Khôi phục đặt câu gác «đang ở Thùng rác»
+// (`cauGacDangOThungRacTaiKhoan`) ĐẦU lô vì cùng lý do.
+// Import kèm đuôi .ts (bài kiểm kiến trúc nạp tệp này thẳng bằng Node).
+import { defineSql } from "../../shared/sql-registry.ts";
+import { NO_PARTY_LABEL } from "./repository.ts";
+
+/** Dấu của câu gác lô Khôi phục: tài khoản không còn dòng mở (người khác vừa khôi phục). Chữ thường + gạch dưới, không chứa / không nằm trong dấu nào của DAU_VUONG_XOA, DAU_CHAN_XOA. */
+export const DAU_KHONG_O_THUNG_RAC_TAI_KHOAN = "khoi_phuc_tai_khoan_khong_o_thung_rac";
+
+const TRONG_THUNG_RAC = defineSql("staff", "thung_rac_tai_khoan_co_dong_mo", "SELECT EXISTS (SELECT 1 FROM v_stf_staff_trash x WHERE x.staff_id = ?1) AS co");
+/** Tài khoản đang ở Thùng rác (có dòng mở). Một truy vấn. */
+export async function taiKhoanTrongThungRac(db: D1Database, staffId: string): Promise<boolean> {
+  return ((await db.prepare(TRONG_THUNG_RAC).bind(staffId).first<{ co: number }>())?.co ?? 0) !== 0;
+}
+
+/** Xoá: dòng mở. `?5` = lý do (NULL khi người xoá để trống — cột nhận NULL, 0198). Lần hai vấp chỉ mục duy nhất một phần ⇒ cả lô lui. */
+const CHEN = defineSql(
+  "staff",
+  "thung_rac_tai_khoan_chen",
+  `INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+   VALUES (?1, ?2, ?3, ?4, ?5, ?3, ?4, ?3, ?4)`,
+);
+export const cauChenThungRacTaiKhoan = (db: D1Database, v: { staffId: string; at: string; by: string; lyDo: string | null }): D1PreparedStatement =>
+  db.prepare(CHEN).bind(crypto.randomUUID(), v.staffId, v.at, v.by, v.lyDo);
+/** Lỗi lô Xoá do đã có dòng mở (hai lệnh Xoá cùng lúc). */
+export const laVaDongMoThungRacTaiKhoan = (e: unknown): boolean => /UNIQUE constraint failed: stf_staff_trash\.staff_id/.test(e instanceof Error ? e.message : String(e));
+
+/** Câu gác ĐẦU lô Khôi phục: không còn dòng mở ⇒ ném lỗi mang dấu ⇒ cả lô lui (không câu quyền nào chạy cho tài khoản không ở Thùng rác). */
+const GAC_DANG_O = defineSql(
+  "staff",
+  "thung_rac_tai_khoan_gac_dang_o",
+  `SELECT json_extract('{}', '${DAU_KHONG_O_THUNG_RAC_TAI_KHOAN}') WHERE NOT EXISTS (SELECT 1 FROM stf_staff_trash t WHERE t.staff_id = ?1 AND t.restored_at IS NULL)`,
+);
+export const cauGacDangOThungRacTaiKhoan = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(GAC_DANG_O).bind(staffId);
+export const laKhongOThungRacTaiKhoan = (e: unknown): boolean => (e instanceof Error ? e.message : String(e)).includes(DAU_KHONG_O_THUNG_RAC_TAI_KHOAN);
+
+/**
+ * Khôi phục: đóng dòng mở (một lần — trigger xoa_tk_trash_restore_once). PHẢI đứng TRƯỚC mọi câu chèn stf_permission của cùng lô: trigger xoa_tk_stf_permission đọc Thùng rác lúc chèn
+ * (ruling 9 của sổ điều phối).
+ */
+const KHOI_PHUC = defineSql(
+  "staff",
+  "thung_rac_tai_khoan_khoi_phuc",
+  `UPDATE stf_staff_trash SET restored_at = ?2, restored_by = ?3, restore_reason = ?4, updated_at = ?2, updated_by = ?3
+   WHERE staff_id = ?1 AND restored_at IS NULL`,
+);
+export const cauKhoiPhucThungRacTaiKhoan = (db: D1Database, v: { staffId: string; at: string; by: string; lyDo: string }): D1PreparedStatement =>
+  db.prepare(KHOI_PHUC).bind(v.staffId, v.at, v.by, v.lyDo);
+
+export interface TaiKhoanTrongThungRacRow { id: string; ten: string; nguoi_xoa: string; deleted_at: string; reason: string | null }
+/** Trang «Thùng rác» (ADR-0238 Đ6 — route hỏi `data.restore`): mọi tài khoản đang có dòng mở, mới xoá trước. Tên = tên hồ sơ (Toàn quyền xem đủ); người xoá = tên hiển thị. Không SĐT. */
+const DANH_SACH = defineSql(
+  "staff",
+  "thung_rac_tai_khoan_danh_sach",
+  `SELECT t.staff_id AS id, COALESCE(pl.display_name, '${NO_PARTY_LABEL}') AS ten, COALESCE(sl.label, '') AS nguoi_xoa, t.deleted_at, t.reason
+   FROM stf_staff_trash t JOIN staff s ON s.id = t.staff_id LEFT JOIN v_pty_party_label pl ON pl.id = s.party_id LEFT JOIN v_stf_staff_label sl ON sl.id = t.deleted_by
+   WHERE t.restored_at IS NULL
+   ORDER BY t.deleted_at DESC, t.staff_id`,
+);
+export async function danhSachThungRacTaiKhoan(db: D1Database): Promise<TaiKhoanTrongThungRacRow[]> {
+  return (await db.prepare(DANH_SACH).all<TaiKhoanTrongThungRacRow>()).results;
+}

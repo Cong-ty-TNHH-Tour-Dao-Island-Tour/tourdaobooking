@@ -117,7 +117,8 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
     `nhóm miễn ${soMien} mục ≠ TRAN_MIEN_HO_SO ${TRAN_MIEN_HO_SO} — gỡ mục miễn thì hạ TRAN_MIEN_HO_SO trong CÙNG lần lưu; thêm mục miễn = nới hàng rào, trình người điều phối`);
   assert.equal(soChua, TRAN_CHUA_GAN_CONG_HO_SO,
     `nhóm chưa gắn cổng ${soChua} mục ≠ TRAN_CHUA_GAN_CONG_HO_SO ${TRAN_CHUA_GAN_CONG_HO_SO} — gắn cổng xong, gỡ mục thì hạ TRAN_CHUA_GAN_CONG_HO_SO trong CÙNG lần lưu; nhóm tạm rỗng ở cuối Task 6`);
-  assert.ok(TRAN_MIEN_HO_SO <= 39, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026; Task 3 Bước 1 nâng đúng +4 cho Xoá / Khôi phục hồ sơ, tài khoản — có ruling, sửa cả số ở đây)");
+  // 39 lúc lập 04/12/2026; Task 3 nâng đúng +4 (ruling 10a): POST /api/parties/:id/xoa, POST /api/parties/:id/khoi-phuc, POST /api/staff/:id/xoa, POST /api/staff/:id/khoi-phuc.
+  assert.ok(TRAN_MIEN_HO_SO <= 43, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a)");
   assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
   assert.equal(SAN_CAN_CONG_HO_SO, 77, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026); hạ sàn phải nói vì sao xếp lúc lập là sai");
 });

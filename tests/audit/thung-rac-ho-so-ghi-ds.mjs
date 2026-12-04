@@ -20,8 +20,8 @@
 // GIỚI HẠN (người sau cần biết):
 //   - Xếp «không chạm» dựa vào người xếp ĐỌC thân handler và hàm nó gọi; máy chỉ chặn đường dẫn mang mã. Thân mới nhận mã hồ sơ / tài khoản trên một route đã «không chạm»
 //     thì bài không thấy — người sửa route phải xếp lại (khuôn KHONG_CHAM_DON của Phần 1).
-//   - Task 3 Bước 1 sẽ thêm bốn route ghi `POST /api/parties/:id/xoa`, `/khoi-phuc`, `POST /api/staff/:id/xoa`, `/khoi-phuc` (đường dẫn mang mã ⇒ không «không chạm»): chính lệnh
-//     Xoá / Khôi phục là «miễn» (khuôn XOA / KHOI_PHUC của Phần 1) ⇒ Task 3 nâng TRAN_MIEN_HO_SO thêm đúng bốn, có ruling của người điều phối.
+//   - Bốn route ghi của Task 3 `POST /api/parties/:id/xoa`, `/khoi-phuc`, `POST /api/staff/:id/xoa`, `/khoi-phuc` (đường dẫn mang mã ⇒ không «không chạm»): chính lệnh
+//     Xoá / Khôi phục là «miễn» (khuôn XOA / KHOI_PHUC của Phần 1); TRAN_MIEN_HO_SO nâng đúng bốn theo ruling 10a của người điều phối.
 
 // ---- Lý do «không chạm» --------------------------------------------------------------------------------------------------------------------------------------
 const TU_PHUC_VU = "việc trên CHÍNH tài khoản / hồ sơ của người đang đăng nhập (PIN, Face ID, lớp hai, thông báo, phiếu tự khai, ngày bận, hỏi trợ lý) — tài khoản đã xoá không đăng nhập được (`staff.active = 0`, phiên đóng cùng lô Xoá)";
@@ -50,6 +50,9 @@ const KICH_HOAT = "đặt PIN kích hoạt từ phiếu đăng ký — kế ho�
 const PHIEU_XOA_DLCN = "phiếu xoá dữ liệu cá nhân (Hiến chương 5.24): phiếu của hồ sơ đang ở Thùng rác vẫn quyết, thực hiện trọn lô — kế hoạch Trọng tâm soát 4, Task 5 Bước 3 «phiếu xoá không lọc»; miễn (a) của trigger 0198";
 const XOA_ANH_HET_GIU = "xoá HẲN ảnh giấy tờ hết lý do giữ (ADR-0126 đ6) theo danh sách mã tệp — dọn theo hạn giữ, không theo việc của hồ sơ: ảnh của hồ sơ đã xoá vẫn phải dọn đúng hạn; CSDL cho qua theo miễn (c) của trigger 0198";
 const CHI_DOC_CO_MA = "route POST chỉ ĐỌC (xem trước gộp — ROUTE_CHI_DOC của Phần 1), không ghi dòng nào; đường dẫn mang mã hồ sơ nên bài quét ĐƯỜNG ĐỌC (tests/audit/thung-rac-ho-so-khung.mjs) canh 410 và dấu lộ";
+// ADR-0238 Phần 2 Task 3 (ruling 10a; khuôn XOA / KHOI_PHUC của tests/audit/thung-rac-route-ghi-ds.mjs): chính hai lệnh của Thùng rác.
+const XOA = "chính lệnh Xoá hồ sơ / tài khoản (ADR-0164 Đ4, ADR-0238 Đ3) — cổng riêng: bản ghi đã ở Thùng rác ⇒ 409 da_xoa (không 410), còn vướng ⇒ 409 nêu từng điều";
+const KHOI_PHUC = "chính lệnh Khôi phục hồ sơ / tài khoản (ADR-0164 Đ4, Đ5; ADR-0238 Đ6) — chỉ chạy được trên bản ghi đang ở Thùng rác, chỉ Toàn quyền";
 const SO_TIEN = "lệnh sổ tiền (cọc, hoàn, nộp, quyết toán, điều chỉnh, phân định, Thay lần thu, soát, gỡ biên lai, nhập phần mềm kế toán) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; sổ bil_* miễn ở trigger 0198; hồ sơ còn số dư thì không xoá được, phân định MỚI lên hồ sơ đã xoá bị bil_attribution_ruling_check từ chối (cột active)";
 
 /** Đường dẫn mang mã hồ sơ / tài khoản (khuôn MANG_MA_DON của Phần 1): không được ở «không chạm». `:pid` KHÔNG tính — mỗi chỗ một nghĩa (phiếu tự khai, phiếu xoá, phiếu của tôi). */
@@ -64,7 +67,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 39;
+export const TRAN_MIEN_HO_SO = 43; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 77;
 /**
@@ -113,6 +116,10 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN,
   "POST /api/orders/:id/nhap-ke-toan": SO_TIEN,
   "POST /api/orders/:id/payments/:receiptId/bien-lai/go": SO_TIEN,
+  "POST /api/parties/:id/xoa": XOA,
+  "POST /api/parties/:id/khoi-phuc": KHOI_PHUC,
+  "POST /api/staff/:id/xoa": XOA,
+  "POST /api/staff/:id/khoi-phuc": KHOI_PHUC,
 };
 
 /** @type {Record<string, { task: string; cong: string; ghiChu: string }>} */

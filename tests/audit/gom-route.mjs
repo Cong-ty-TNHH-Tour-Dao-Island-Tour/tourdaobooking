@@ -35,6 +35,9 @@ export const GUARDS = [
   { name: "quyenToChuc", file: "src/modules/parties/quyen-to-chuc.ts", hoiBang: false },
   // ADR-0238 Đ3 (kế hoạch 2026-12-01 Task 3): quyền xoá đơn — MỘT hàm thuần hỏi bảng hai lần (`data.trash`, rồi `order.modify` đúng phạm vi) và luật đơn có tiền (`data.restore`).
   { name: "quyenXoaDon", file: "src/shared/quyen-xoa.ts", hoiBang: true },
+  // ADR-0238 Phần 2 (Task 3): quyền xoá hồ sơ không gắn tài khoản (`data.trash` → `party.write`) và tài khoản (`data.trash` → `account.edit` → cấp bậc → quyền tiền) — cùng tệp, cùng khuôn.
+  { name: "quyenXoaHoSo", file: "src/shared/quyen-xoa.ts", hoiBang: true },
+  { name: "quyenXoaTaiKhoan", file: "src/shared/quyen-xoa.ts", hoiBang: true },
 ];
 export const GUARD_CALL_RE = new RegExp(`\\b(?:${GUARDS.map((g) => g.name).join("|")})\\s*\\(|\\bMATRIX\\[`, "g");
 
@@ -60,7 +63,7 @@ export function isGuardedBody(body) {
  * trốn khỏi hàng rào.
  * @type {Record<string, string[]>}
  */
-export const TEP_ROUTE_PHU = { orders: ["xac-nhan-route.ts", "thanh-vien-route.ts", "checkin-dich-vu-route.ts", "thung-rac-route.ts"], catalog: ["dac-diem-route.ts", "co-ve-route.ts", "nguon-ve-route.ts", "so-ho-tro-route.ts", "ngung-ban-ngay-route.ts", "gia-mua-vu-route.ts", "chi-tiet-route.ts", "anh-route.ts"], dispatch: ["ban-hang-route.ts"], pricing: ["phi-don-route.ts", "giam-phi-don-route.ts", "chuong-trinh-phi-don-route.ts"], billing: ["tra-sau-dich-vu-route.ts"] }; // orders: thung-rac-route.ts — ADR-0238 Đ6 (Xoá / Khôi phục / Thùng rác); // billing: tra-sau-dich-vu-route.ts — ADR-0230 Đ1 (dấu Trả sau theo dịch vụ); // orders: thanh-vien-route.ts — ADR-0213 Đ8 (Task 16); catalog: ADR-0152 T7 (route đặc điểm dịch vụ); ADR-0175 Đ1.2 (ô «Vé do ai phát»); ADR-0231 (ô «Hotline trên vé»); ADR-0201 Đ1 (chi tiết dịch vụ)
+export const TEP_ROUTE_PHU = { parties: ["thung-rac-route.ts"], accounts: ["thung-rac-route.ts"], orders: ["xac-nhan-route.ts", "thanh-vien-route.ts", "checkin-dich-vu-route.ts", "thung-rac-route.ts"], catalog: ["dac-diem-route.ts", "co-ve-route.ts", "nguon-ve-route.ts", "so-ho-tro-route.ts", "ngung-ban-ngay-route.ts", "gia-mua-vu-route.ts", "chi-tiet-route.ts", "anh-route.ts"], dispatch: ["ban-hang-route.ts"], pricing: ["phi-don-route.ts", "giam-phi-don-route.ts", "chuong-trinh-phi-don-route.ts"], billing: ["tra-sau-dich-vu-route.ts"] }; // parties, accounts: thung-rac-route.ts — ADR-0238 Phần 2 Task 3 (Xoá / Khôi phục / Thùng rác của hồ sơ, tài khoản); // orders: thung-rac-route.ts — ADR-0238 Đ6 (Xoá / Khôi phục / Thùng rác); // billing: tra-sau-dich-vu-route.ts — ADR-0230 Đ1 (dấu Trả sau theo dịch vụ); // orders: thanh-vien-route.ts — ADR-0213 Đ8 (Task 16); catalog: ADR-0152 T7 (route đặc điểm dịch vụ); ADR-0175 Đ1.2 (ô «Vé do ai phát»); ADR-0231 (ô «Hotline trên vé»); ADR-0201 Đ1 (chi tiết dịch vụ)
 
 /**
  * @typedef {object} RouteInfo

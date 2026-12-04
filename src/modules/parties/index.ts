@@ -63,6 +63,8 @@ const CAM_CHE_DO = () => error(403, "forbidden", "Chỉ người quản lý củ
 const CAM_MOI = () => error(403, "forbidden", "Chỉ người quản lý của tổ chức hoặc Tour Đảo mời được thành viên.");
 import { DO_DANG_SAU_MS, LOAI_NOI_DUNG, LY_DO_XOA_TEP, TOI_DA_THAN, bamSha256, dauPhanHoiTep, khoaNgauNhien, kiemTepTaiLen } from "./tep";
 import { chepBanNgoai, ghiRoiXoaKho, xoaKhoiKho } from "./kho-tep";
+import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo } from "./thung-rac-repo";
+import { thungRacHoSoRoutes } from "./thung-rac-route";
 import { CAU_KHONG_GUI, kiemChinhSach, kiemPhieuTuKhai, lyDoKhongGhi, lyDoKhongGui, type LoaiPhieu, type TinhTrangTuKhai } from "./tu-khai";
 import { nhanLoaiPhieu } from "../../shared/tu-khai-hien-thi";
 import { CAU_KHONG_GUI_XOA, LY_DO_TU_CHOI_XOA } from "../../shared/xoa-an-danh-hien-thi";
@@ -88,6 +90,12 @@ export { tcQuanLyMo, tcToChucCuaNguoi } from "./repository";
 export { tcCheDo } from "./repository";
 // ADR-0238 Phần 2 (Task 2): tập hồ sơ của lệnh Xoá (hồ sơ + hồ sơ phụ đã gộp) và câu gác «tập không đổi» — CHỈ gốc lắp ráp gọi (src/index.ts vuongXoaHoSo / cauGacXoaHoSo).
 export { cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa } from "./repository";
+// ADR-0238 Phần 2 (Task 3): dòng Thùng rác `nguon = 'TAI_KHOAN'` của hồ sơ gắn tài khoản — CHỈ gốc lắp ráp gọi, tiêm vào MỘT lô Xoá / Khôi phục tài khoản của accounts
+// (accounts không có cạnh tới parties; kế hoạch «Một lệnh cho tài khoản và hồ sơ của nó»). Câu chưa chạy.
+export const cauHoSoTaiKhoanVaoThungRac = (db: D1Database, partyId: string, v: { at: string; by: string; lyDo: string | null }): D1PreparedStatement =>
+  cauChenThungRacHoSo(db, { partyId, nguon: "TAI_KHOAN", ...v });
+export const cauHoSoTaiKhoanRaThungRac = (db: D1Database, partyId: string, v: { at: string; by: string; lyDo: string }): D1PreparedStatement =>
+  cauKhoiPhucThungRacHoSo(db, { partyId, nguon: "TAI_KHOAN", ...v });
 // Lời mời vào tổ chức (ADR-0213 Đ7.5; mốc B2 Task 15): dang-ky (đường phiếu, lô duyệt, lô kết thúc, tác nhân dọn) chỉ gọi các hàm / câu chưa chạy này, không đọc bảng pty_org_invite.
 export {
   DAU_AN_DANH_LOI_MOI, LOI_GAC_LOI_MOI, lmAnDanhStatement as cauAnDanhLoiMoi, lmBoGiuStatement as cauBoGiuChoLoiMoi, lmChinhSach as chinhSachLoiMoi, lmDungPhieuStatement as cauDungLoiMoiPhieu,
@@ -1140,6 +1148,8 @@ function phieuXoaDto(r: PhieuXoaRow): PhieuXoaCuaToiDto {
 export const partiesModule: AppModule = {
   name: "parties",
   routes: [
+    // ADR-0238 Phần 2 (Task 3): «Thùng rác», «Xoá», «Khôi phục» hồ sơ — ĐẦU mảng, trước `GET /api/parties/:id` (thung-rac-route.ts).
+    ...thungRacHoSoRoutes(),
     // Chính sách riêng tư hiệu lực, công khai (ADR-0206 Đ6): người đăng ký đọc TRƯỚC khi có tài khoản. Chỉ đọc; không cookie.
     route("GET", "/api/chinh-sach-rieng-tu", "public", async ({ env }) => {
       const p = await chinhSachRiengTuCongKhai(env.DB, new Date().toISOString());

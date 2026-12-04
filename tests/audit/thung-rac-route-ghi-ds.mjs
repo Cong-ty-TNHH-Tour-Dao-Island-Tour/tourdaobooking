@@ -275,6 +275,8 @@ export const KHONG_CHAM_DON = {
   "POST /api/to-chuc/:id/yeu-cau-chuyen": HO_SO,
   "POST /api/to-chuc/loi-moi/nhan": HO_SO,
   "PUT /api/parties/:id": HO_SO,
+  "POST /api/parties/:id/xoa": HO_SO, // ADR-0238 Phần 2 Task 3: lô Xoá hồ sơ chỉ ghi pty_party_trash + nhật ký — «đơn gắn với hồ sơ» chặn lệnh Xoá, không bị sửa
+  "POST /api/parties/:id/khoi-phuc": HO_SO,
   "PUT /api/parties/:id/tai-khoan-nhan-tien": HO_SO,
   "PUT /api/parties/document-types/:code": HO_SO,
   "PUT /api/parties/license-classes/:code": HO_SO,
@@ -301,6 +303,8 @@ export const KHONG_CHAM_DON = {
   "DELETE /api/account/passkeys/:id": TAI_KHOAN,
   "DELETE /api/auth/xem-nhu-vai": TAI_KHOAN,
   "PATCH /api/staff/:id": TAI_KHOAN,
+  "POST /api/staff/:id/xoa": TAI_KHOAN, // ADR-0238 Phần 2 Task 3: lô Xoá tài khoản ghi stf_staff_trash, pty_party_trash, staff, aut_*, ntf_push_sub, nhật ký — không bảng ord_*
+  "POST /api/staff/:id/khoi-phuc": TAI_KHOAN,
   "POST /api/account/change-pin": TAI_KHOAN,
   "POST /api/account/dung-thu-vai": TAI_KHOAN,
   "POST /api/account/mfa/email/confirm": TAI_KHOAN,

@@ -195,5 +195,7 @@ test("TC-3 parties/index.ts xuất đúng hai mươi hai hàm mới (sdtChinhCua
     // ADR-0213 Đ8.2 (mốc B2 Task 16): chế độ thành viên hiện hành — gốc lắp ráp tiêm `ctx.cheDoThanhVien` cho orders (orders không đọc bảng của parties)
     "tcCheDo",
     // ADR-0238 Phần 2 (Task 2): tập hồ sơ của lệnh Xoá, câu gác «tập không đổi», quan hệ mở (ruling 6) — CHỈ gốc lắp ráp gọi (vuongXoaHoSo / cauGacXoaHoSo của src/index.ts)
-    "tapHoSoXoa", "cauGacTapHoSo", "demQuanHeCuaTap", "cauGacQuanHeCuaTap"].sort());
+    "tapHoSoXoa", "cauGacTapHoSo", "demQuanHeCuaTap", "cauGacQuanHeCuaTap",
+    // ADR-0238 Phần 2 (Task 3): dòng Thùng rác `TAI_KHOAN` của hồ sơ gắn tài khoản — CHỈ gốc lắp ráp gọi, tiêm vào lô Xoá / Khôi phục tài khoản (accounts không có cạnh tới parties)
+    "cauHoSoTaiKhoanVaoThungRac", "cauHoSoTaiKhoanRaThungRac"].sort());
 });

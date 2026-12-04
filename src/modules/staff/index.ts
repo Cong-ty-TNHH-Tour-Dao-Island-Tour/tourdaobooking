@@ -545,6 +545,29 @@ export async function accountRoleCodesOf(db: D1Database, staffId: string): Promi
 export { cauChotChinhSach, cauChotQuanTriKhac, demTaiKhoanKieuCuGiuQuyen, docNguoiCapRiengQuyenXoa };
 // ADR-0238 Phần 2 (Task 2): Toàn quyền / quản trị viên cuối, hồ sơ gắn kèm không đổi — điều kiện chặn Xoá tài khoản + câu gác cùng định nghĩa. CHỈ gốc lắp ráp gọi.
 export { cauGacTaiKhoan, demQuyenCuoi, demToanQuyenConLai } from "./repository";
+// ADR-0238 Phần 2 (Task 3): Thùng rác của tài khoản — câu chưa chạy cho lô Xoá / Khôi phục của accounts, trang «Thùng rác» (khối Tài khoản).
+export {
+  cauChenThungRacTaiKhoan, cauGacDangOThungRacTaiKhoan, cauKhoiPhucThungRacTaiKhoan, danhSachThungRacTaiKhoan, laKhongOThungRacTaiKhoan, laVaDongMoThungRacTaiKhoan, taiKhoanTrongThungRac,
+} from "./thung-rac-repo";
+
+/**
+ * «Quyền xoá» của tài khoản vừa KHÔI PHỤC (ADR-0238 Phần 2, Task 3; ADR-0240 L1; ruling 9 của sổ điều phối): tính lại theo chính sách HIỆN HÀNH bằng CHÍNH đường của lô đổi vai —
+ * `effectivePermissions` (L1) trên vai + chỉnh tay đang mở, rồi câu ghi quyền của lô đổi vai (`setPermissionStatements`, một lô). Không giữ quyền của lúc xoá: lúc ở Thùng rác, công tắc
+ * đổi không chạm tài khoản này (câu chọn chung CHON_TAI_KHOAN_TU bỏ qua nó). CHỈ mã DATA_TRASH đổi — vai, chỉnh tay, quyền khác không đổi được khi ở Thùng rác (trigger 0198), lệch thì
+ * không phải việc của lệnh Khôi phục. Tài khoản ngoài câu chọn chung (không vai tài khoản NỘI BỘ đang mở — kiểu cũ, chỉ vai bên ngoài) ⇒ không câu nào (công tắc không chạm nó — ADR-0240 Đ5).
+ * Người gọi đặt `chot` («chính sách vẫn là bản vừa đọc») ĐẦU lô và đóng dòng Thùng rác TRƯỚC `statements` (trigger xoa_tk_stf_permission đọc Thùng rác lúc chèn).
+ */
+export async function quyenXoaSauKhoiPhuc(
+  db: D1Database, account: StaffAccount, chinhSach: ChinhSachQuyenXoa, actorId: string, at: string,
+): Promise<{ chot: D1PreparedStatement; statements: D1PreparedStatement[]; next: PermissionCode[]; doi: boolean }> {
+  const chot = cauChotChinhSach(db, dauVanChinhSach(chinhSach));
+  const state = await getAccountRoleState(db, account, vnToday(new Date(at)));
+  if (!state || !state.roles.some((r) => ROLES[r].group === "INTERNAL")) return { chot, statements: [], next: [...account.permissions], doi: false };
+  const { permissions: l1 } = effectivePermissions(state.roles, { adds: state.adds, removes: state.removes }, chinhSach);
+  const next = PERMISSION_CODES.filter((p) => (p === "DATA_TRASH" ? l1.includes(p) : account.permissions.includes(p)));
+  const perm = setPermissionStatements(db, { staffId: account.id, current: account.permissions, next, actorId, at, motLo: true });
+  return { chot, statements: perm.rest, next, doi: perm.changed };
+}
 
 export interface HangChinhSachQuyenXoa { goc: GocQuyenXoa; bat: boolean; luc: string | null; nguoi: string | null }
 /** Chính sách hiện hành. Quyền gốc chưa có dòng nào = TẮT, `luc`/`nguoi` null. `nguoi` = nhãn tài khoản người đổi (route CHỈ trả cho Toàn quyền — vai ẩn, ADR-0042). */

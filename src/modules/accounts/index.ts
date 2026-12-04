@@ -46,6 +46,7 @@ import { vnDateTimeText, vnToday } from "../../shared/vn-date";
 import { DAU_CHAN_QUYEN_XOA, loaiChanQuyenXoa, tinhDoiCongTac, type TaiKhoanCongTac } from "../../shared/quyen-xoa-theo-vai";
 import { GOC_QUYEN_XOA_THU_TU, effectivePermissions, type ChinhSachQuyenXoa, type GocQuyenXoa } from "../../shared/roles";
 import { cauConNoTraSau } from "../../shared/tra-sau";
+import { thungRacTaiKhoanRoutes } from "./thung-rac-route";
 
 const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed: staff\.phone/.test(e.message);
 // A-1: trùng khoá passkey là một ràng buộc UNIQUE KHÁC (aut_passkey.credential_id) — isUniqueViolation ở trên KHÔNG khớp, nên phải kiểm riêng.
@@ -348,6 +349,8 @@ const NO_SESSION = () => error(401, "unauthenticated", "Chưa đăng nhập ho�
 export const accountsModule: AppModule = {
   name: "accounts",
   routes: [
+    // ADR-0238 Phần 2 (Task 3): «Thùng rác», «Xoá», «Khôi phục» tài khoản (cùng hồ sơ gắn kèm) — ĐẦU mảng, trước mọi route `/api/staff/:id…` (thung-rac-route.ts).
+    ...thungRacTaiKhoanRoutes({ haiLopSauDoiQuyen, loiChotQuyenXoa }),
     // ---- Đổi PIN của chính mình -------------------------------------------------
     route("POST", "/api/account/change-pin", "staff", async ({ request, env, staff, sessionId, dongBangTin }) => {
       if (!sessionId) return NO_SESSION();

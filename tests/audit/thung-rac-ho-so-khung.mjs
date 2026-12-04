@@ -164,6 +164,18 @@ export const TQ_DUOC_THAY_HO_SO = {
   "GET /api/audit": "nhật ký: chỉ Toàn quyền đọc (ô audit.view), không bao giờ lọc hay xoá (ADR-0238 Đ1)",
   "GET /api/parties/phieu-xoa": "phiếu xoá dữ liệu cá nhân: Toàn quyền quyết và thực hiện phiếu của hồ sơ đã xoá (Trọng tâm soát 4) — người điều phối ghi rõ ngoại lệ này",
   "GET /api/parties/phieu-xoa/:pid": "chi tiết phiếu xoá dữ liệu cá nhân — như GET /api/parties/phieu-xoa",
+  "GET /api/parties/thung-rac": "trang «Thùng rác» khối Hồ sơ (ADR-0238 Đ6, Task 3): Toàn quyền xem đủ bản ghi đã xoá — ghế khác 403 (TRANG_THUNG_RAC_HO_SO)",
+  "GET /api/staff/thung-rac": "trang «Thùng rác» khối Tài khoản (ADR-0238 Đ6, Task 3): Toàn quyền xem đủ bản ghi đã xoá — ghế khác 403 (TRANG_THUNG_RAC_HO_SO)",
+};
+
+/**
+ * TRANG THÙNG RÁC của hồ sơ / tài khoản (ADR-0238 Đ6; Task 3 — khuôn TRANG_TOAN_QUYEN của bài quét Phần 1): route CHỈ có nội dung SAU khi xoá, nên không bao giờ «nhạy» ở S1 và
+ * cũng không «không đọc hồ sơ». Xếp nhóm riêng có ĐIỀU KIỆN (siết, không miễn): ở S2 ghế Toàn quyền PHẢI thấy dấu tên của bản ghi vừa xoá (tiêu chí 5 — trang hiện đúng bản ghi), mọi ghế
+ * khác 403 ở cả S1 lẫn S2; route phải có tên ở TQ_DUOC_THAY_HO_SO. Bài riêng: src/thung-rac-ho-so.test.ts (tiêu chí 5).
+ */
+export const TRANG_THUNG_RAC_HO_SO = {
+  "GET /api/parties/thung-rac": "khối Hồ sơ — hồ sơ không gắn tài khoản đã xoá (HS)",
+  "GET /api/staff/thung-rac": "khối Tài khoản — tài khoản đã xoá cùng hồ sơ của nó (TK)",
 };
 
 /**
@@ -711,7 +723,7 @@ export async function kiemPhanHoSo(phan) {
   test(`${nhan} cổng đủ danh sách: mọi route quét được xếp — thấy dấu ở S1 và có tên ở PHAI_NHAY_HO_SO (${[...nhay.keys()].length}), máy tự xếp «không đọc hồ sơ» (${tuXep.length}: có ghế 2xx ở S1, mọi câu SQL trừ câu nền không nhắc ${NGUON_HO_SO.size} bảng / view nguồn hồ sơ), hoặc có tên ở CHUA_NHAY_HO_SO / KHONG_DOC_HO_SO / KHONG_VOI_TOI_HO_SO`, () => {
     const nhayChuaTen = routes.filter((k) => nhay.has(k) && !PHAI_NHAY_HO_SO.includes(k));
     assert.deepEqual(nhayChuaTen, [], "route thấy dấu ở S1 mà chưa có tên ở PHAI_NHAY_HO_SO — thêm vào (chống bỏ gieo)");
-    const coTen = (k) => CHUA_NHAY_HO_SO[k] !== undefined || KHONG_DOC_HO_SO[k] !== undefined || KHONG_VOI_TOI_HO_SO[k] !== undefined;
+    const coTen = (k) => CHUA_NHAY_HO_SO[k] !== undefined || KHONG_DOC_HO_SO[k] !== undefined || KHONG_VOI_TOI_HO_SO[k] !== undefined || TRANG_THUNG_RAC_HO_SO[k] !== undefined;
     const chuaXep = routes.filter((k) => !nhay.has(k) && !tuXep.includes(k) && !coTen(k));
     assert.deepEqual(chuaXep, [], "route chưa được xếp: đọc hồ sơ mà gieo chưa tới ⇒ gieo cho route thấy dấu ở S1 (rồi PHAI_NHAY_HO_SO) hoặc ghi CHUA_NHAY_HO_SO kèm cần gieo gì; chắc chắn không đọc hồ sơ ⇒ KHONG_DOC_HO_SO kèm lý do");
     const thua = Object.keys(KHONG_DOC_HO_SO).filter((k) => routes.includes(k) && tuXep.includes(k));
@@ -719,6 +731,22 @@ export async function kiemPhanHoSo(phan) {
     // Vòng sửa 1 (soát Minor 3): hai danh sách ghi tay kia cũng không được giữ route máy đã tự xếp «không đọc hồ sơ».
     const thuaKhac = [...Object.keys(KHONG_VOI_TOI_HO_SO), ...Object.keys(CHUA_NHAY_HO_SO)].filter((k) => routes.includes(k) && tuXep.includes(k));
     assert.deepEqual(thuaKhac, [], "KHONG_VOI_TOI_HO_SO / CHUA_NHAY_HO_SO thừa: máy đã tự xếp route này «không đọc hồ sơ» — bỏ dòng ghi tay");
+  });
+
+  test(`${nhan} trang Thùng rác (TRANG_THUNG_RAC_HO_SO): Toàn quyền thấy bản ghi vừa xoá ở S2, ghế khác 403 ở S1 và S2; không «nhạy» ở S1`, () => {
+    const loiTrang = [];
+    for (const k of Object.keys(TRANG_THUNG_RAC_HO_SO).filter((x) => routes.includes(x))) {
+      if (TQ_DUOC_THAY_HO_SO[k] === undefined) loiTrang.push(`${k}: thiếu ở TQ_DUOC_THAY_HO_SO`);
+      if (nhay.has(k)) loiTrang.push(`${k}: thấy dấu ở S1 (trang Thùng rác phải rỗng trước khi xoá)`);
+      for (const [lt, l] of [["S1", s1], ["S2", s2]]) {
+        for (const r of [...l.values()].filter((x) => x.k === k)) {
+          if (r.ghe === GHE_TOAN_QUYEN) {
+            if (lt === "S2" && !vetMoi(r.text, s0.get(`${k}|${r.bien}|${r.ghe}`)?.text).includes("ten")) loiTrang.push(`${k}${r.bien ? ` (${r.bien})` : ""}: Toàn quyền không thấy bản ghi vừa xoá ở S2`);
+          } else if (r.status !== 403) loiTrang.push(`${k}: ${lt} ghế ${r.ghe} nhận ${r.status} (phải 403)`);
+        }
+      }
+    }
+    assert.deepEqual(loiTrang, []);
   });
 
   if (phan === 0) kiemTinh();
@@ -772,7 +800,8 @@ function kiemTinh() {
   test("[tĩnh hồ sơ] danh sách: tên là route quét có thật, có lý do; một route ở tối đa một nhóm xếp; CHUA_LOC_HO_SO không trùng; tham số riêng chỉ cho route có tham số", () => {
     for (const [ten, ds] of [["CHUA_LOC_HO_SO", CHUA_LOC_HO_SO], ["NGOAI_LE_CO_CHU_Y_HO_SO", Object.keys(NGOAI_LE_CO_CHU_Y_HO_SO)], ["TQ_DUOC_THAY_HO_SO", Object.keys(TQ_DUOC_THAY_HO_SO)],
       ["PHAI_NHAY_HO_SO", PHAI_NHAY_HO_SO], ["CHUA_NHAY_HO_SO", Object.keys(CHUA_NHAY_HO_SO)], ["KHONG_DOC_HO_SO", Object.keys(KHONG_DOC_HO_SO)], ["KHONG_VOI_TOI_HO_SO", Object.keys(KHONG_VOI_TOI_HO_SO)],
-      ["THAM_SO_HO_SO", Object.keys(THAM_SO_HO_SO)], ["TRUY_VAN_HO_SO", Object.keys(TRUY_VAN_HO_SO)], ["CHI_TIET_MO_THANG_HO_SO", Object.keys(CHI_TIET_MO_THANG_HO_SO)]]) {
+      ["THAM_SO_HO_SO", Object.keys(THAM_SO_HO_SO)], ["TRUY_VAN_HO_SO", Object.keys(TRUY_VAN_HO_SO)], ["CHI_TIET_MO_THANG_HO_SO", Object.keys(CHI_TIET_MO_THANG_HO_SO)],
+      ["TRANG_THUNG_RAC_HO_SO", Object.keys(TRANG_THUNG_RAC_HO_SO)]]) {
       assert.deepEqual(ds.filter((k) => !ROUTE_QUET.includes(k)), [], `${ten}: tên không phải route quét`);
     }
     assert.equal(new Set(CHUA_LOC_HO_SO).size, CHUA_LOC_HO_SO.length, "CHUA_LOC_HO_SO có tên trùng");
@@ -783,8 +812,11 @@ function kiemTinh() {
       assert.ok(Array.isArray(v.dauVetDuocPhep) && v.dauVetDuocPhep.every((d) => d === "id"), `${k}: chỉ «id» được thêm vào dấu được phép (SĐT, email, giấy tờ không bao giờ)`);
     }
     for (const [k, v] of Object.entries({ ...TQ_DUOC_THAY_HO_SO, ...CHUA_NHAY_HO_SO, ...KHONG_DOC_HO_SO, ...KHONG_VOI_TOI_HO_SO })) assert.ok(typeof v === "string" && v.length > 10, `${k}: thiếu lý do`);
-    const nhom = [PHAI_NHAY_HO_SO, Object.keys(CHUA_NHAY_HO_SO), Object.keys(KHONG_DOC_HO_SO), Object.keys(KHONG_VOI_TOI_HO_SO)].flat();
-    assert.equal(new Set(nhom).size, nhom.length, "một route ở hai nhóm PHAI_NHAY_HO_SO / CHUA_NHAY_HO_SO / KHONG_DOC_HO_SO / KHONG_VOI_TOI_HO_SO");
+    const nhom = [PHAI_NHAY_HO_SO, Object.keys(CHUA_NHAY_HO_SO), Object.keys(KHONG_DOC_HO_SO), Object.keys(KHONG_VOI_TOI_HO_SO), Object.keys(TRANG_THUNG_RAC_HO_SO)].flat();
+    assert.equal(new Set(nhom).size, nhom.length, "một route ở hai nhóm PHAI_NHAY_HO_SO / CHUA_NHAY_HO_SO / KHONG_DOC_HO_SO / KHONG_VOI_TOI_HO_SO / TRANG_THUNG_RAC_HO_SO");
+    // Trang Thùng rác: đúng hai route của Task 3, cả hai ở TQ_DUOC_THAY_HO_SO (tập cố định — thêm route = sửa bài có chủ đích).
+    assert.deepEqual(Object.keys(TRANG_THUNG_RAC_HO_SO).sort(), ["GET /api/parties/thung-rac", "GET /api/staff/thung-rac"]);
+    for (const k of Object.keys(TRANG_THUNG_RAC_HO_SO)) assert.ok(TQ_DUOC_THAY_HO_SO[k] !== undefined, `${k}: phải có tên ở TQ_DUOC_THAY_HO_SO`);
     assert.ok(ROUTE_QUET.length >= 230, `chống bài rỗng: chỉ ${ROUTE_QUET.length} route quét`);
     // Chi tiết mở thẳng (Toàn quyền miễn SĐT / email / giấy tờ): mỗi route có dòng `ganHoSo` ở THAM_SO_HO_SO.
     const fThu = { tk: true, giayToHs: GIA };

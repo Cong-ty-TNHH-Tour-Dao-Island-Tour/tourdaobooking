@@ -37,6 +37,7 @@ import { maintenanceBlock, maintenanceModule, type MaintenanceState } from "./mo
 import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
+  cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac,
 } from "./modules/parties";
 import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
 import { cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
@@ -614,6 +615,11 @@ const APP_OPTIONS: AppOptions = {
     cauGacXoaHoSo: (env, id) => cauGacXoaHoSo(env.DB, id),
     vuongXoaTaiKhoan: (env, id) => vuongXoaTaiKhoan(env.DB, id),
     cauGacXoaTaiKhoan: (env, id) => cauGacXoaTaiKhoan(env.DB, id),
+    // LÔ XOÁ / KHÔI PHỤC TÀI KHOẢN (ADR-0238 Phần 2, Task 3): accounts không import parties / thongbao — gốc lắp ráp tiêm câu chưa chạy (khuôn cauChanDonCoTien). Dòng Thùng rác của hồ sơ
+    // gắn tài khoản (`nguon = 'TAI_KHOAN'`) và câu tắt mọi máy nhận tin đẩy (lý do «tai-khoan-doi», cùng lý do của dongBangTin khi tài khoản đổi) đi vào CHÍNH lô của accounts.
+    cauHoSoTaiKhoanVaoThungRac: (env, partyId, v) => cauHoSoTaiKhoanVaoThungRac(env.DB, partyId, v),
+    cauHoSoTaiKhoanRaThungRac: (env, partyId, v) => cauHoSoTaiKhoanRaThungRac(env.DB, partyId, v),
+    cauTatThongBaoTaiKhoan: (env, staffId, at, by) => tatMayStatement(env.DB, staffId, null, "tai-khoan-doi", at, by),
     // KÊNH THU ĐỐI TÁC (ADR-0178 Đ1): `orders` không import billing — gốc lắp ráp tiêm hàm đọc công tắc «Khách của đối tác trả cho Công ty» (chụp lên đơn lúc lập).
     kenhThuHienTai: (env) => kenhThuHienTai(env.DB),
     chanKhaiCocLai: (env, staffId) => chanKhaiCocLai(env.DB, staffId),
