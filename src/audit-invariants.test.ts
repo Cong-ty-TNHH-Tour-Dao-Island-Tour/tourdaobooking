@@ -1113,6 +1113,11 @@ test("R-STF-DAXOA-2: khi hệ thống có Toàn quyền, phải còn ít nhất 
   db.exec("UPDATE staff SET active = 1 WHERE id = 's-cuu'");
   db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE id = 'p-s-cuu-SUPER_ADMIN'").run(T3);
   assert.equal(violations(db, c), 1, "dòng Toàn quyền đã đóng không tính");
+  // Đợt sửa cuối Task 7b mục 19 (soát Task 7a, nhỏ 1): đóng TAY mọi dòng Toàn quyền — hệ thống không còn Toàn quyền nào ⇒ kiểm vẫn đỏ (điều kiện chạy: đã TỪNG có dòng SUPER_ADMIN, không
+  // phải còn dòng mở — dạng cũ im lặng đúng lúc lỗi nó hứa bắt xảy ra).
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE permission_type_code = 'SUPER_ADMIN' AND valid_to_at IS NULL").run(T3);
+  assert.equal(Number((db.prepare("SELECT count(*) AS n FROM stf_permission WHERE permission_type_code = 'SUPER_ADMIN' AND valid_to_at IS NULL").get() as { n: number }).n), 0);
+  assert.equal(violations(db, c), 1, "mọi dòng Toàn quyền bị đóng tay: kiểm không im");
 });
 
 test("R-STF-DAXOA-2 dùng ĐÚNG câu «Toàn quyền còn lại» của lệnh Xoá tài khoản (DEM_TOAN_QUYEN_CON_LAI của staff, bỏ vế «khác tài khoản bị xoá») — sửa một bên quên bên kia ⇒ đỏ", async () => {

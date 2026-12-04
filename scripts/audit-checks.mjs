@@ -2332,12 +2332,13 @@ export const CHECKS = [
                OR EXISTS (SELECT 1 FROM aut_passkey k WHERE k.staff_id = s.id AND k.valid_to_at IS NULL))`,
     level: "fail",
   },
-  // DAXOA-2: chỉ xét khi hệ thống có Toàn quyền (còn ít nhất một dòng SUPER_ADMIN mở, kể cả của tài khoản ngưng / ở Thùng rác) — dữ liệu thử chưa từng có Toàn quyền không đỏ oan.
+  // DAXOA-2: chỉ xét khi hệ thống ĐÃ TỪNG có Toàn quyền (có dòng SUPER_ADMIN, mở hay đã đóng, của bất kỳ tài khoản nào) — dữ liệu thử chưa từng có Toàn quyền không đỏ oan. Đợt sửa cuối
+  // Task 7b mục 19 (soát Task 7a, nhỏ 1): trước đây đòi «còn dòng mở», nên đóng tay MỌI dòng Toàn quyền làm kiểm im lặng đúng lúc hệ thống không còn Toàn quyền nào.
   // Giới hạn đã biết: lệnh «Ngưng» không chặn ngưng Toàn quyền cuối (chỉ chặn quản trị viên cuối — OTHER_ADMIN), nên kiểm này cũng đỏ khi Toàn quyền cuối bị NGƯNG, không chỉ khi bị xoá.
   {
     code: "R-STF-DAXOA-2",
     what: "còn ít nhất một Toàn quyền đang hoạt động, không ở Thùng rác",
-    sql: `SELECT CASE WHEN EXISTS (SELECT 1 FROM stf_permission q WHERE q.permission_type_code = 'SUPER_ADMIN' AND q.valid_to_at IS NULL)
+    sql: `SELECT CASE WHEN EXISTS (SELECT 1 FROM stf_permission q WHERE q.permission_type_code = 'SUPER_ADMIN')
             AND (SELECT count(*) FROM staff s WHERE s.active = 1 AND s.id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)
      AND EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = s.id AND p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL)) = 0
           THEN 1 ELSE 0 END`,
