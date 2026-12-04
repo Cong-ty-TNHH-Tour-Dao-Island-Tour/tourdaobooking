@@ -341,8 +341,11 @@ export async function vuongXoaTaiKhoan(db: D1Database, staffId: string): Promise
   ]);
   return vuongTuDem({ ...hoSo, ...don, ...phieu, ...quyen });
 }
-export async function cauGacXoaTaiKhoan(db: D1Database, staffId: string): Promise<D1PreparedStatement[]> {
-  const { partyId } = await taiKhoanDeXoa(db, staffId);
+/**
+ * `partyId` = mã hồ sơ mà ROUTE đã đọc và dùng cho dòng Thùng rác hồ sơ của cùng lô (đợt sửa cuối Task 7b mục 10; soát Task 3, nhỏ 3) — không đọc lại: hồ sơ gắn tài khoản đổi ở bất kỳ lúc
+ * nào sau lần đọc của route ⇒ câu gác `ho_so_tai_khoan_doi` (so `staff.party_id` với ĐÚNG mã này) ném, cả lô lui.
+ */
+export async function cauGacXoaTaiKhoan(db: D1Database, staffId: string, partyId: string | null): Promise<D1PreparedStatement[]> {
   const hoSo = partyId === null ? [] : await cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
   return [...cauGacTaiKhoan(db, staffId, partyId), cauGacDonDangLam(db, staffId), cauGacPhieuHoTroDangGiu(db, staffId), ...hoSo];
 }
@@ -619,7 +622,7 @@ const APP_OPTIONS: AppOptions = {
     vuongXoaHoSo: (env, id) => vuongXoaHoSo(env.DB, id),
     cauGacXoaHoSo: (env, id) => cauGacXoaHoSo(env.DB, id),
     vuongXoaTaiKhoan: (env, id) => vuongXoaTaiKhoan(env.DB, id),
-    cauGacXoaTaiKhoan: (env, id) => cauGacXoaTaiKhoan(env.DB, id),
+    cauGacXoaTaiKhoan: (env, id, partyId) => cauGacXoaTaiKhoan(env.DB, id, partyId),
     // LÔ XOÁ / KHÔI PHỤC TÀI KHOẢN (ADR-0238 Phần 2, Task 3): accounts không import parties / thongbao — gốc lắp ráp tiêm câu chưa chạy (khuôn cauChanDonCoTien). Dòng Thùng rác của hồ sơ
     // gắn tài khoản (`nguon = 'TAI_KHOAN'`) và câu tắt mọi máy nhận tin đẩy (lý do «tai-khoan-doi», cùng lý do của dongBangTin khi tài khoản đổi) đi vào CHÍNH lô của accounts.
     cauHoSoTaiKhoanVaoThungRac: (env, partyId, v) => cauHoSoTaiKhoanVaoThungRac(env.DB, partyId, v),

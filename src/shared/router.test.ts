@@ -978,7 +978,7 @@ test("ctx vuongXoa… / cauGacXoa…: có tiêm ⇒ kết quả; không tiêm / 
   const mod: AppModule = {
     name: "xoa-ho-so-gia",
     routes: [route("GET", "/api/thu-xoa", "staff", async (ctx) => json({
-      hs: await ctx.vuongXoaHoSo("p-1"), gacHs: await ctx.cauGacXoaHoSo("p-1"), tk: await ctx.vuongXoaTaiKhoan("s-1"), gacTk: await ctx.cauGacXoaTaiKhoan("s-1"),
+      hs: await ctx.vuongXoaHoSo("p-1"), gacHs: await ctx.cauGacXoaHoSo("p-1"), tk: await ctx.vuongXoaTaiKhoan("s-1"), gacTk: await ctx.cauGacXoaTaiKhoan("s-1", "p-9"),
     }))],
   };
   const base = { modules: [mod], currentStaff: async () => phien(staffOf(["SUPER_ADMIN"])) };
@@ -990,10 +990,10 @@ test("ctx vuongXoa… / cauGacXoa…: có tiêm ⇒ kết quả; không tiêm / 
     vuongXoaHoSo: async (_e: Env, id: string) => (thay.push(`hs:${id}`), [{ ma: "so_du", cau: "c" }]),
     cauGacXoaHoSo: async (_e: Env, id: string) => (thay.push(`gac-hs:${id}`), ["cau-1"]),
     vuongXoaTaiKhoan: async (_e: Env, id: string) => (thay.push(`tk:${id}`), []),
-    cauGacXoaTaiKhoan: async (_e: Env, id: string) => (thay.push(`gac-tk:${id}`), ["cau-2"]),
+    cauGacXoaTaiKhoan: async (_e: Env, id: string, partyId: string | null) => (thay.push(`gac-tk:${id}:${partyId}`), ["cau-2"]),
   } } as any);
   assert.deepEqual(await goi(co), { hs: [{ ma: "so_du", cau: "c" }], gacHs: ["cau-1"], tk: [], gacTk: ["cau-2"] });
-  assert.deepEqual(thay, ["hs:p-1", "gac-hs:p-1", "tk:s-1", "gac-tk:s-1"]);
+  assert.deepEqual(thay, ["hs:p-1", "gac-hs:p-1", "tk:s-1", "gac-tk:s-1:p-9"], "câu gác tài khoản nhận ĐÚNG mã hồ sơ route truyền (đợt sửa cuối Task 7b mục 10)");
   assert.deepEqual(await goi(createApp({ ...base, injected } as any)), { hs: null, gacHs: null, tk: null, gacTk: null }, "không tiêm ⇒ null");
   const hong = async () => { throw new Error("bi mat 0912345678"); };
   const { kq, log } = await imLog(async () => goi(createApp({ ...base, injected: { ...injected, vuongXoaHoSo: hong, cauGacXoaHoSo: hong, vuongXoaTaiKhoan: hong, cauGacXoaTaiKhoan: hong } } as any)));

@@ -462,7 +462,8 @@ export interface Ctx<A extends Access = Access> {
   vuongXoaHoSo: (partyId: string) => Promise<VuongXoa[] | null>;
   cauGacXoaHoSo: (partyId: string) => Promise<D1PreparedStatement[] | null>;
   vuongXoaTaiKhoan: (staffId: string) => Promise<VuongXoa[] | null>;
-  cauGacXoaTaiKhoan: (staffId: string) => Promise<D1PreparedStatement[] | null>;
+  /** `partyId` = mã hồ sơ route ĐÃ đọc và dùng cho dòng Thùng rác hồ sơ của cùng lô — câu gác so đúng mã này (đợt sửa cuối Task 7b mục 10). */
+  cauGacXoaTaiKhoan: (staffId: string, partyId: string | null) => Promise<D1PreparedStatement[] | null>;
   /**
    * LÔ XOÁ / KHÔI PHỤC TÀI KHOẢN (ADR-0238 Phần 2, Task 3; kế hoạch «Một lệnh cho tài khoản và hồ sơ của nó») — câu CHƯA CHẠY của module khác cho MỘT lô của `accounts` (accounts không
    * import parties / thongbao, không có cạnh tới chúng — khuôn `cauChanDonCoTien`): dòng Thùng rác `nguon = 'TAI_KHOAN'` của hồ sơ gắn tài khoản (parties: chèn khi Xoá, đóng khi Khôi phục) và
@@ -739,7 +740,7 @@ export interface AppOptions {
     vuongXoaHoSo: (env: Env, partyId: string) => Promise<VuongXoa[]>;
     cauGacXoaHoSo: (env: Env, partyId: string) => Promise<D1PreparedStatement[]>;
     vuongXoaTaiKhoan: (env: Env, staffId: string) => Promise<VuongXoa[]>;
-    cauGacXoaTaiKhoan: (env: Env, staffId: string) => Promise<D1PreparedStatement[]>;
+    cauGacXoaTaiKhoan: (env: Env, staffId: string, partyId: string | null) => Promise<D1PreparedStatement[]>;
     /** ADR-0238 Phần 2 (Task 3). BẮT BUỘC trong mã chạy thật (`src/index.ts`: parties / thongbao); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     cauHoSoTaiKhoanVaoThungRac: (env: Env, partyId: string, v: { at: string; by: string; lyDo: string | null }) => D1PreparedStatement;
     cauHoSoTaiKhoanRaThungRac: (env: Env, partyId: string, v: { at: string; by: string; lyDo: string }) => D1PreparedStatement;
@@ -1075,7 +1076,7 @@ export function createApp(opts: AppOptions) {
       vuongXoaHoSo: (id) => { const f = opts.injected.vuongXoaHoSo; return hoiKin("vuong_ho_so", typeof f === "function" ? () => f(envH, id) : null); },
       cauGacXoaHoSo: (id) => { const f = opts.injected.cauGacXoaHoSo; return hoiKin("gac_ho_so", typeof f === "function" ? () => f(envH, id) : null); },
       vuongXoaTaiKhoan: (id) => { const f = opts.injected.vuongXoaTaiKhoan; return hoiKin("vuong_tai_khoan", typeof f === "function" ? () => f(envH, id) : null); },
-      cauGacXoaTaiKhoan: (id) => { const f = opts.injected.cauGacXoaTaiKhoan; return hoiKin("gac_tai_khoan", typeof f === "function" ? () => f(envH, id) : null); },
+      cauGacXoaTaiKhoan: (id, partyId) => { const f = opts.injected.cauGacXoaTaiKhoan; return hoiKin("gac_tai_khoan", typeof f === "function" ? () => f(envH, id, partyId) : null); },
       // ADR-0238 Phần 2 (Task 3): câu của parties / thongbao đi vào CHÍNH lô Xoá / Khôi phục tài khoản ⇒ dựng trên `envH` (khuôn cauChanDonCoTien). Thiếu tiêm / ném lỗi ⇒ null.
       cauHoSoTaiKhoanVaoThungRac: (id, v) => dungCauGac("ho_so_tk_vao", () => opts.injected.cauHoSoTaiKhoanVaoThungRac?.(envH, id, v)),
       cauHoSoTaiKhoanRaThungRac: (id, v) => dungCauGac("ho_so_tk_ra", () => opts.injected.cauHoSoTaiKhoanRaThungRac?.(envH, id, v)),

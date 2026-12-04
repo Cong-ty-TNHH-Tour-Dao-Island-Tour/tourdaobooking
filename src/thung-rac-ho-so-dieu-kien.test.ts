@@ -35,8 +35,11 @@ async function chayGac(cau: unknown[], w: W): Promise<MaVuongXoa | null> {
     return ma;
   }
 }
+/** Mã hồ sơ gắn tài khoản như route Xoá đọc (getStaffAccount) rồi truyền vào câu gác (đợt sửa cuối Task 7b mục 10). */
+const hoSoCuaTk = (w: W, id: string): string | null => (w.q("SELECT party_id AS p FROM staff WHERE id = ?", id)[0] as { p: string | null } | undefined)?.p ?? null;
+const cauGacTk = (w: W, id: string) => app.cauGacXoaTaiKhoan(w.env.DB, id, hoSoCuaTk(w, id));
 const gacHs = async (w: W, id: string) => chayGac(await app.cauGacXoaHoSo(w.env.DB, id), w);
-const gacTk = async (w: W, id: string) => chayGac(await app.cauGacXoaTaiKhoan(w.env.DB, id), w);
+const gacTk = async (w: W, id: string) => chayGac(await cauGacTk(w, id), w);
 /**
  * Hai phía cùng kết quả trên CÙNG dữ liệu (bài so đôi phần chạy — phần chữ ở src/thung-rac-ho-so-cau-gac.test.ts): danh sách mã còn vướng = `mong`; chạy RIÊNG TỪNG câu gác thì đúng các câu
  * của `mong` ném, mỗi câu một dấu (không thừa, không thiếu); cả lô câu gác ném khi `mong` khác rỗng, qua khi rỗng.
@@ -44,7 +47,7 @@ const gacTk = async (w: W, id: string) => chayGac(await app.cauGacXoaTaiKhoan(w.
 async function kiem(w: W, loai: "hs" | "tk", id: string, mong: MaVuongXoa[], viec: string) {
   const v = loai === "hs" ? await vuongHs(w, id) : await vuongTk(w, id);
   assert.deepEqual(v.map((x) => x.ma), mong, `${viec}: câu đọc`);
-  const cau = loai === "hs" ? await app.cauGacXoaHoSo(w.env.DB, id) : await app.cauGacXoaTaiKhoan(w.env.DB, id);
+  const cau = loai === "hs" ? await app.cauGacXoaHoSo(w.env.DB, id) : await cauGacTk(w, id);
   const nem: MaVuongXoa[] = [];
   for (const c of cau) {
     const m = await chayGac([c], w);
@@ -176,17 +179,17 @@ test("câu gác bắt việc CHEN GIỮA lúc đọc và lúc ghi: dựng câu g
   assert.equal(await chayGac(gac2, w), "tap_ho_so_doi", "tập hồ sơ đổi giữa lúc đọc và lúc ghi");
   assert.equal(await gacHs(w, chinh), null, "dựng lại câu gác trên tập mới ⇒ qua");
   // Tài khoản: câu gác việc dở của người lập.
-  const gac3 = await app.cauGacXoaTaiKhoan(w.env.DB, B);
+  const gac3 = await cauGacTk(w, B);
   await lap(w, B, [svc("ZB1", inDays(3))]);
   assert.equal(await chayGac(gac3, w), "don_dang_lam");
 });
 
-test("tài khoản chưa có hồ sơ (dữ liệu cũ): chỉ xét việc riêng của tài khoản; tài khoản không có ⇒ ném (route trả 503 qua ctx)", async () => {
+test("tài khoản chưa có hồ sơ (dữ liệu cũ): chỉ xét việc riêng của tài khoản; tài khoản không có ⇒ câu đọc ném (route trả 503 qua ctx)", async () => {
   const w = setup();
   w.sqlite.prepare("INSERT INTO staff (id, full_name, phone, pin_hash, role, active, created_at, party_id) VALUES ('tk-khong-ho-so', '', '0907000099', 'x', 'sales', 1, ?, NULL)").run(AT);
   await kiem(w, "tk", "tk-khong-ho-so", [], "không hồ sơ, không việc");
   await assert.rejects(() => vuongTk(w, "khong-co-tai-khoan-nay"));
-  await assert.rejects(() => app.cauGacXoaTaiKhoan(w.env.DB, "khong-co-tai-khoan-nay"));
+  // Câu gác không đọc lại tài khoản (nhận mã hồ sơ route đã đọc — mục 10); tài khoản không có thì route đã trả 404 từ trước.
 });
 
 // ---- Tiền và thoả thuận thương mại (billing, pricing) ---------------------------------------------------------------------------------------------------------
@@ -444,7 +447,7 @@ test("Trọng tâm soát 2: hai Toàn quyền xoá lẫn nhau cùng lúc ⇒ đ�
   assert.deepEqual(await vuongTk(w, SUP), []);
   assert.deepEqual(await vuongTk(w, TQ2), []);
   const lo = async (bi: string, nguoi: string) => [
-    ...(await app.cauGacXoaTaiKhoan(w.env.DB, bi)),
+    ...(await cauGacTk(w, bi)),
     w.env.DB.prepare("INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), bi, AT, nguoi, AT, nguoi, AT, nguoi),
     w.env.DB.prepare("UPDATE staff SET active = 0 WHERE id = ?").bind(bi),
   ];
@@ -467,12 +470,23 @@ test("quản trị viên cuối (OTHER_ADMIN, bất biến R-N1-5): chỉ chặn
 
 test("tài khoản đổi hồ sơ gắn kèm giữa lúc đọc và lúc ghi ⇒ câu gác ném", async () => {
   const w = setup();
-  const gac = await app.cauGacXoaTaiKhoan(w.env.DB, B);
+  const gac = await cauGacTk(w, B);
   const moi = hoSo(w, pid(71), "Hồ Sơ Mới Của B");
   w.sqlite.prepare("UPDATE staff SET party_id = ? WHERE id = ?").run(moi, B);
   const nem = new Set<string>();
   for (const c of gac) { const m = await chayGac([c], w); if (m) nem.add(m); }
   assert.deepEqual([...nem], ["ho_so_tai_khoan_doi"]);
+});
+
+test("đợt sửa cuối Task 7b mục 10 (soát Task 3, nhỏ 3): câu gác dựng theo ĐÚNG mã hồ sơ route đã đọc — hồ sơ gắn tài khoản đổi TRƯỚC lúc dựng câu gác ⇒ vẫn ném ho_so_tai_khoan_doi", async () => {
+  const w = setup();
+  const cu = (w.q("SELECT party_id AS p FROM staff WHERE id = ?", B)[0] as { p: string }).p; // mã hồ sơ route đọc (getStaffAccount) lúc đầu lệnh Xoá
+  const moi = hoSo(w, pid(96), "Hồ Sơ Mới Của B");
+  w.sqlite.prepare("UPDATE staff SET party_id = ? WHERE id = ?").run(moi, B); // đổi giữa lúc route đọc và lúc gốc lắp ráp dựng câu gác
+  const gac = await app.cauGacXoaTaiKhoan(w.env.DB, B, cu);
+  const nem = new Set<string>();
+  for (const c of gac) { const m = await chayGac([c], w); if (m) nem.add(m); }
+  assert.deepEqual([...nem], ["ho_so_tai_khoan_doi"], "câu gác so với mã hồ sơ route đã dùng (dòng Thùng rác hồ sơ của lô), không đọc lại mã mới");
 });
 
 test("Trọng tâm soát 4: phiếu xoá dữ liệu cá nhân đang chờ của hồ sơ KHÔNG chặn lệnh Xoá", async () => {

@@ -66,7 +66,7 @@ export const thungRacTaiKhoanRoutes = (dep: PhuThuocThungRacTaiKhoan) => [
     const vuong = await ctx.vuongXoaTaiKhoan(id);
     if (vuong === null) return CHUA_KIEM_DUOC();
     if (vuong.length > 0) return json(thanVuongXoa(vuong), 409);
-    const cauGac = await ctx.cauGacXoaTaiKhoan(id);
+    const cauGac = await ctx.cauGacXoaTaiKhoan(id, t.partyId); // CÙNG mã hồ sơ với dòng Thùng rác hồ sơ bên dưới (đợt sửa cuối Task 7b mục 10)
     if (cauGac === null) return CHUA_KIEM_DUOC();
     const at = new Date().toISOString();
     const lyDo = lyDoCotThungRac(lyDoCua(raw));
