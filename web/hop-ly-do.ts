@@ -28,7 +28,8 @@ export function hopCoLyDo(o: {
   const giu = h("button", { type: "button", class: "nut", "data-co": "lon" }, "Thôi");
   const chot = h("button", { type: "button", class: "nut", "data-co": "lon", ...(o.nguyHiem === false ? { "data-cap": "chinh" } : { "data-tong": "nguy-hiem" }) }, o.nhanNguyHiem);
   const oLyDo = h("input", { type: "text", class: "o", id: idO(o.nhanLyDo), maxLength: LY_DO_MAX, autocomplete: "off", required: batBuoc });
-  const loi = h("p", { class: "alert", role: "alert", hidden: true });
+  // Câu lỗi có thể nhiều dòng (409 «còn vướng» của Xoá hồ sơ / tài khoản nối các điều bằng xuống dòng — thanVuongXoa): lớp `hop-ly-do-loi` giữ xuống dòng (public/app.css).
+  const loi = h("p", { class: "alert hop-ly-do-loi", role: "alert", hidden: true });
   const bang = moBangTruot({
     title: o.tieuDe,
     body: [h("div", { class: "sheet-canh-bao" }, icon("alertCircle", 24)), ...o.hauQua.map((c) => h("p", null, c)), truong(o.nhanLyDo, oLyDo), loi],

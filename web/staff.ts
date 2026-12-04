@@ -25,6 +25,10 @@ import { CHU_CAP, suaDuocCot, thayCotCap } from "../src/shared/cap-hien-hanh-hie
 import { datTieuDiemODongCap, oCap, oCapDangNap, oCapKhongTai, taiCapHienHanh } from "./cot-cap-dai-ly";
 import type { CapHienHanhDto } from "../src/shared/contracts";
 import { cap, luoi, thanhNut, truong } from "./khung";
+import { quyenXoaTaiKhoan } from "../src/shared/quyen-xoa";
+import { CAU_HOI_XOA } from "../src/shared/thung-rac";
+import { hopCoLyDo } from "./hop-ly-do";
+import { hienBaoNgan } from "./toast";
 
 const errorEl = byId("error");
 const listEl = byId("list");
@@ -247,6 +251,37 @@ const huyHieuCua = (s: Api.StaffListRowDto): HTMLElement =>
     nhanHaiLopEl(s),
   );
 
+/**
+ * Nút «Xoá» tài khoản (ADR-0238 Phần 2, Đ1, Đ3, Đ6) — MỘT hàm cho hàng bảng và thẻ điện thoại. Hiện khi CHÍNH hàm quyền của máy chủ (`quyenXoaTaiKhoan`: «Quyền xoá», ô sửa tài khoản, không phải
+ * chính mình, cấp bậc, tài khoản giữ quyền tiền chỉ Toàn quyền) cho phép; điều kiện dữ liệu (việc dở, số dư, Toàn quyền cuối…) chỉ máy chủ biết ⇒ hộp hiện nguyên câu 409 / 410 / 503 máy chủ trả.
+ * Hộp theo lời chủ 3/12: chỉ câu CAU_HOI_XOA, lý do không bắt buộc. Xoá xong: tài khoản (cùng hồ sơ của nó) rời danh sách — nạp lại.
+ */
+function nutXoaTaiKhoan(s: Api.StaffListRowDto): HTMLButtonElement | null {
+  if (!quyenXoaTaiKhoan(me, { id: s.id, permissions: s.permissions }).duoc) return null;
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-tai-khoan" }, "Xoá");
+  nut.addEventListener("click", () =>
+    hopCoLyDo({
+      tieuDe: `Xoá tài khoản ${s.fullName}?`,
+      hauQua: [CAU_HOI_XOA],
+      nhanLyDo: "Lý do xoá (không bắt buộc, không ghi số điện thoại)",
+      batBuocLyDo: false,
+      nhanNguyHiem: "Xoá",
+      opener: nut,
+      gui: async (lyDo) => {
+        try {
+          await api(`/api/staff/${encodeURIComponent(s.id)}/xoa`, { method: "POST", body: { lyDo } });
+        } catch (err) {
+          return reasonOf(err);
+        }
+        hienBaoNgan(`Đã xoá tài khoản ${s.fullName}.`, { tong: "la" });
+        void load();
+        return null;
+      },
+    }),
+  );
+  return nut;
+}
+
 function row(s: Api.StaffListRowDto): HTMLElement {
   const btn = (label: string, onclick: (b: HTMLButtonElement) => void, cap = "loi") => {
     const b = h("button", { type: "button", class: "nut", "data-cap": cap }, label);
@@ -321,6 +356,7 @@ function row(s: Api.StaffListRowDto): HTMLElement {
             },
             s.active ? "nguy-hiem" : "loi",
           ),
+        nutXoaTaiKhoan(s),
       ),
     ),
   );
@@ -384,6 +420,7 @@ function card(s: Api.StaffListRowDto): HTMLElement {
           },
           s.active ? "nguy-hiem" : "loi",
         ),
+      nutXoaTaiKhoan(s),
     ),
   );
 }

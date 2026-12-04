@@ -4017,6 +4017,8 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
 .sheet-canh-bao { display: flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); margin: 0 auto var(--s3); color: var(--c-danger-text); background: var(--c-danger-soft); border: 1px solid var(--c-danger-border); border-radius: var(--radius-pill); }
 .sheet-foot.sheet-foot-xac-nhan { display: flex; flex-direction: column-reverse; gap: var(--s2); }
 .sheet-foot-xac-nhan .btn { min-height: var(--tap-min); }
+/* Hộp có ô lý do (web/hop-ly-do.ts): câu lỗi nhiều dòng (409 «còn vướng» của Xoá hồ sơ / tài khoản — ADR-0238 Phần 2) giữ xuống dòng, vẫn tự ngắt dòng dài. */
+.hop-ly-do-loi { white-space: pre-line; }
 @media (min-width: 641px) {
   .sheet-foot.sheet-foot-xac-nhan { flex-direction: row; justify-content: space-between; }
 }

@@ -112,3 +112,55 @@ test("vòng sửa 1: biểu mẫu sửa đơn — 410 ⇒ cả trang «Dữ li�
   assert.match(form, /const khongSua = lyDoKhongSuaBieuMau\(\{ canModify, status: order\.status, daXoa \}\);\s*if \(khongSua\) return khongSuaDuoc\(order\.id, khongSua\);/);
   assert.match(doc("web/staff.ts"), /url\.searchParams\.delete\("id"\);\s*history\.replaceState\(/, "tải lại trang Quản lý tài khoản không tự mở lại màn sửa");
 });
+
+// ---- ADR-0238 Phần 2 (Task 7 Bước 1): «Xoá» tài khoản, hồ sơ; khối «Hồ sơ», «Tài khoản» và lọc theo loại ở trang «Dữ liệu đã xoá» -------------------------------------------
+/** Đoạn của hộp «Xoá» theo lời chủ 3/12: chỉ câu CAU_HOI_XOA, lý do không bắt buộc, cùng nhãn ô với hộp xoá đơn. */
+const HOP_XOA_GON = /hauQua: \[CAU_HOI_XOA\],\s*nhanLyDo: "Lý do xoá \(không bắt buộc, không ghi số điện thoại\)",\s*batBuocLyDo: false,\s*nhanNguyHiem: "Xoá",/;
+
+test("web/staff.ts: nút «Xoá» tài khoản — MỘT hàm dựng cho cả hàng bảng và thẻ, hiện theo CHÍNH quyenXoaTaiKhoan của máy chủ, hộp gọn, gọi đúng route", () => {
+  const src = doc("web/staff.ts");
+  assert.match(src, /function nutXoaTaiKhoan\(s: Api\.StaffListRowDto\): HTMLButtonElement \| null \{/);
+  assert.match(src, /if \(!quyenXoaTaiKhoan\(me, \{ id: s\.id, permissions: s\.permissions \}\)\.duoc\) return null;/, "ẩn / hiện bằng chính hàm quyền dùng chung, không tự suy luật");
+  const hang = src.slice(src.indexOf("function row("), src.indexOf("function card("));
+  const the = src.slice(src.indexOf("function card("), src.indexOf("async function openEdit("));
+  assert.match(hang, /nutXoaTaiKhoan\(s\)/, "hàng bảng dùng hàm chung");
+  assert.match(the, /nutXoaTaiKhoan\(s\)/, "thẻ điện thoại dùng hàm chung");
+  assert.equal(src.split("/xoa`").length - 1, 1, "một chỗ gọi lệnh Xoá duy nhất");
+  assert.match(src, /api\(`\/api\/staff\/\$\{encodeURIComponent\(s\.id\)\}\/xoa`, \{ method: "POST", body: \{ lyDo \} \}\)/);
+  const hop = src.slice(src.indexOf("function nutXoaTaiKhoan("));
+  assert.match(hop, HOP_XOA_GON);
+  assert.match(hop, /"data-cap": "nguy-hiem"/);
+});
+
+test("web/parties.ts: nút «Xoá» hồ sơ cạnh «Gộp vào hồ sơ khác…» theo CHÍNH quyenXoaHoSo (qua cachXoaHoSo); hồ sơ gắn tài khoản ⇒ lối sang Quản lý tài khoản", () => {
+  const src = doc("web/parties.ts");
+  assert.match(src, /cachXoaHoSo\(me, \{ ganTaiKhoan: p\.accountLinked, congTyChu: laChu, daGop \}\)/);
+  assert.match(src, /api\(`\/api\/parties\/\$\{encodeURIComponent\(p\.id\)\}\/xoa`, \{ method: "POST", body: \{ lyDo \} \}\)/);
+  assert.match(src.slice(src.indexOf("function nutXoaHoSo(")), HOP_XOA_GON);
+  assert.match(src, /cach === "sang-tai-khoan"[\s\S]{0,200}href: "\/staff"/, "lối sang màn tài khoản");
+  assert.match(src, /thanhNut\(null, nutGop, nutXoa, button\("Đóng"/, "đứng cạnh «Gộp vào hồ sơ khác…»");
+});
+
+test("web/thung-rac.ts: khối «Hồ sơ», «Tài khoản» đọc đúng route; «Khôi phục» bắt buộc lý do ở cả ba khối; lý do NULL ⇒ «Không nêu lý do»; lọc theo loại qua hàm thuần", () => {
+  const src = doc("web/thung-rac.ts");
+  assert.match(src, /api<Api\.ThungRacHoSoResponse>\("\/api\/parties\/thung-rac"\)/);
+  assert.match(src, /api<Api\.ThungRacTaiKhoanResponse>\("\/api\/staff\/thung-rac"\)/);
+  assert.match(src, /\/api\/parties\/\$\{encodeURIComponent\(x\.id\)\}\/khoi-phuc/);
+  assert.match(src, /\/api\/staff\/\$\{encodeURIComponent\(x\.id\)\}\/khoi-phuc/);
+  assert.equal(src.split('nhanLyDo: "Lý do khôi phục (bắt buộc, không ghi số điện thoại)"').length - 1, 1, "một hộp Khôi phục dùng chung, nhãn ô bắt buộc");
+  assert.equal(src.split("nutKhoiPhuc(").length - 1, 4, "hàm dựng nút Khôi phục + ba khối gọi nó");
+  assert.doesNotMatch(src, /batBuocLyDo: false/, "Khôi phục luôn bắt buộc lý do (kiemLyDoXoa)");
+  assert.match(src, /chuLyDoDaXoa\(x\.lyDo\)/);
+  assert.match(src, /nhanKieuHoSo\(x\.loai\)/);
+  assert.match(src, /nutLocDaXoa\(/);
+  assert.match(src, /hienKhoiDaXoa\(/);
+  const html = tho("public/thung-rac.html");
+  for (const id of ["tr-don", "tr-ho-so", "tr-tai-khoan"]) assert.match(html, new RegExp(`<section id="${id}" class="khoi" data-kieu="bang"`));
+  assert.match(html, /<div id="tr-loc" class="thanh-loc" role="group" aria-label="Lọc theo loại"/);
+  assert.match(html, /<a class="nut" data-cap="phu" href="\/staff#quyen-xoa">Quyền xoá theo vai trò<\/a>/, "giữ chữ nút lối sang của ADR-0240 (hết tràn ngang ở 360)");
+});
+
+test("hộp có ô lý do: câu lỗi nhiều dòng (409 «còn vướng» nối các điều bằng xuống dòng) hiện đủ từng dòng", () => {
+  assert.match(doc("web/hop-ly-do.ts"), /h\("p", \{ class: "alert hop-ly-do-loi", role: "alert", hidden: true \}\)/);
+  assert.match(tho("public/app.css"), /\.hop-ly-do-loi \{ white-space: pre-line; \}/);
+});
