@@ -132,7 +132,11 @@ export async function donTraSauCuaCacBen(db: D1Database, partyIds: readonly stri
 }
 const DON_THEO_ID = defineSql("billing", "credit_order_by_id", `SELECT id, order_code, booker_party_id, status, delivered_at, credit_due_at, credit_grace_until, credit_basis FROM v_ord_don_tra_sau WHERE id = ?1`);
 export const donTraSauTheoId = (db: D1Database, orderId: string): Promise<DonTraSauRow | null> => db.prepare(DON_THEO_ID).bind(orderId).first<DonTraSauRow>();
-const BEN_CO_DON = defineSql("billing", "credit_parties_with_orders", `SELECT DISTINCT booker_party_id AS party_id FROM v_ord_don_tra_sau WHERE status = 'confirmed' AND booker_party_id IS NOT NULL`);
+// ADR-0238 Phần 2 (Task 6 phần 2; kế hoạch Task 6 Bước 1 «billing bỏ hàng hồ sơ đã xoá có số dư 0»): bên đặt ở Thùng rác không vào danh sách hạn mức Trả sau — nó không còn đơn
+// sống, không hạn mức mở và không còn nợ Trả sau kể cả đơn đã xoá (ba điều chặn lệnh Xoá), nên dòng của nó luôn số 0 (view công bố v_pty_party_trash). Đơn đã xoá vẫn «đã xác nhận» trong view.
+const BEN_CO_DON = defineSql("billing", "credit_parties_with_orders",
+  `SELECT DISTINCT booker_party_id AS party_id FROM v_ord_don_tra_sau WHERE status = 'confirmed' AND booker_party_id IS NOT NULL
+     AND booker_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t)`);
 export const benCoDonTraSau = async (db: D1Database): Promise<string[]> => (await db.prepare(BEN_CO_DON).all<{ party_id: string }>()).results.map((r) => r.party_id);
 
 // ---- Dòng sổ và dấu đối chiếu của NHIỀU đơn (một câu, không lặp theo đơn) ----

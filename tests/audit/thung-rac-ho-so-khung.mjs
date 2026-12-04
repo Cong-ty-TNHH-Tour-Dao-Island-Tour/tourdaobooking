@@ -212,7 +212,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 15; // Task 6 phần 2: −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 14; // Task 6 phần 2: −1 (danh sách hạn mức Trả sau gieo tới — Minor 8); −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -247,6 +247,7 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/pricing/cung-ung", "GET /api/pricing/hoa-hong", "GET /api/pricing/chuong-trinh-phi-don", "GET /api/pricing/muc-ta", "GET /api/pricing/loai-doi-tac",
   // Task 6 phần 2: lần Từ chối của TK trên đơn cũ; lịch sử công tắc kênh thu do TK đổi; tin quan trọng do TK gửi.
   "GET /api/orders/:id/tu-choi-truoc", "GET /api/kenh-thu-doi-tac", "GET /api/thong-bao/tom-tat",
+  "GET /api/tra-sau/han-muc", // Task 6 phần 2 (Minor 8): bên đặt TC của đơn Trả sau đã xoá, số dư 0
 ];
 
 /**
@@ -263,7 +264,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/orders/:id/nhap-ke-toan": "chưa xét: đọc nhãn người của đơn — đơn cũ do TK lập, phụ trách mà thân không mang dấu; cần đọc mã: nhãn dùng vào đâu",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
   "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — S1 không thấy dấu (chưa đọc mã: tin nào vào route này); từ 4bfd58275 mọi câu đọc tin của module chỉ nối tên người làm / người gửi khi tài khoản không ở Thùng rác. Cần đọc mã, gieo tin nêu tên TK mà route này trả",
-  "GET /api/tra-sau/han-muc": "danh sách hạn mức Trả sau — cần gieo hạn mức ĐÃ ĐÓNG của HS (hạn mức mở chặn xoá — P2-2)",
   "GET /api/van-chuyen/chi-phi": "bảng kê chi phí xe — cần gieo chi phí của chuyến TK lái (người nhận / người ghi)",
   "GET /api/van-chuyen/chuyen/:id/chi-phi": "chi phí của chuyến TK lái — cần gieo dòng chi phí (người ghi / người nhận là TK)",
   "GET /api/van-chuyen/xe-cua-don/:orderId": "xe của đơn — đơn cũ không có chặng đón; cần gieo đơn cũ có chặng lên chuyến TK lái",
@@ -767,6 +767,18 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(crypto.randomUUID(), ORG_Q, at, at);
   // CHUYẾN ĐÃ CHẠY: TK lái chuyến gián đoạn có từ trước S0.
   taiXeChuyenDaChay(w, nen.chuyenGianDoan, ghe[GHE_TOAN_QUYEN].id, at);
+  // (p) Task 6 phần 2 (Minor 8 của soát phần 1 — billing «bỏ hàng hồ sơ đã xoá có số dư 0»): TC có hạn mức Trả sau, một đơn Trả sau của TC đã xác nhận rồi Toàn quyền XOÁ đơn, hạn mức
+  // của TC ngừng — TC không còn đơn sống, không hạn mức mở (không chặn lệnh Xoá). Đơn Trả sau đã xoá vẫn «đã xác nhận» trong view nên danh sách hạn mức Trả sau nêu TC ở S1.
+  await goi(w, "POST", "/api/tra-sau/han-muc", TQ, { partyId: TC.id, hanMuc: 10_000_000, gioTra: 168, gioAnHan: 12, lyDo: "Hạn mức thử" }, [201], "hạn mức Trả sau của TC");
+  const donTs = (await goi(w, "POST", "/api/orders", cookie["SALES chủ đơn"], {
+    customerName: "Khách Trả Sau Thử", customerPhone: "0652846392", bookerPartyId: TC.id, paymentTerm: "CREDIT",
+    services: [{ kind: "catalog", pickupChoice: "KHONG_DON", catalogCode: "ZB1", pax: { adult: 1, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 300000 }, departDate: ngayVn(), legs: [] }],
+  }, [201], "lập đơn Trả sau của TC")).json.order.id;
+  await goi(w, "POST", `/api/orders/${donTs}/status`, cookie["SALES chủ đơn"], { status: "confirmed" }, [200], "xác nhận đơn Trả sau của TC");
+  // Đơn Trả sau còn nợ (kể cả đơn đã xoá) chặn lệnh Xoá bên đặt ⇒ thu đủ trước (người lập giữ tiền mặt — số dư thuộc người lập, không thuộc TC).
+  await goi(w, "POST", `/api/orders/${donTs}/payments`, cookie["SALES chủ đơn"], { soTien: 300_000, hinhThuc: "CASH", nguoiThu: "toi" }, [201], "thu đủ đơn Trả sau của TC");
+  await goi(w, "POST", `/api/orders/${donTs}/xoa`, TQ, { lyDo: "Nhập trùng đơn, xoá thử" }, [200], "xoá đơn Trả sau của TC");
+  await goi(w, "POST", `/api/tra-sau/han-muc/${TC.id}/ngung`, TQ, {}, [200], "ngừng hạn mức Trả sau của TC");
   // (o, tiếp) Tin thủ công QUAN TRỌNG do TK gửi tới «noi-bo» (chèn thẳng đúng hình dòng của lệnh gửi tin; TK không giữ ô gửi tin).
   const tinTk = crypto.randomUUID();
   const lucTin = new Date().toISOString();
