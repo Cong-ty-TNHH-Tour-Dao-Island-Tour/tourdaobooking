@@ -197,6 +197,10 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   // (403) nên ruling 7d (mã rỗng) không có chỗ áp; số liên lạc, giấy tờ vẫn kiểm. Gieo: chuyến thuê của TC, dòng chi phí do lệnh thật ghi (gieo (l), THAM_SO_HO_SO).
   "GET /api/van-chuyen/chuyen/:id/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31, ruling 33(a); chi phí xe): màn chi phí một chuyến nêu nhà xe chịu chi phí (tên + mã cho ghế nội bộ), người ghi từng dòng`, dauVetDuocPhep: ["id"] },
   "GET /api/van-chuyen/xe-cua-don/:orderId": { lyDo: `${P21} — chuyến đã chạy (ruling 31, ruling 30): xe của đơn nêu tài xế của chuyến đã kết thúc chở khách của đơn`, dauVetDuocPhep: [] },
+  // Vòng sửa 1 (soát Minor 3; ruling 33(b)): bảng kiểm khoá tháng là ẢNH CHỤP sổ tại ngày cuối tháng — giữ hàng của hồ sơ đã xoá, kể cả hàng chỉ có khoản phân định (ADR-0165 Đ2 «bảng
+  // kiểm khoá tháng giữ nguyên»); số liên lạc, giấy tờ vẫn kiểm. Hàng chỉ có tên + số (KySoResponse.soDuCuoiThang không mang mã hồ sơ) nên không khai «id» dù ruling 33(a) cho ghế nội
+  // bộ — route mà thêm mã thì bài đỏ để người sửa quyết có chủ đích. Gieo (u): HS giữ tiền cuối tháng trước, nộp đủ tháng này.
+  "GET /api/ledger/ky": { lyDo: `${P21} — sổ tiền (ruling 33(b), ADR-0165 Đ2): bảng kiểm khoá tháng nêu số dư cuối tháng của từng bên, gồm bên đã xoá (kể cả hàng chỉ có khoản phân định)`, dauVetDuocPhep: [] },
   "GET /api/orders/:id/nhap-ke-toan": { lyDo: `${P21} — đơn cũ / sổ tiền (ruling 31): lịch sử dấu «đã nhập phần mềm kế toán» nêu người bấm`, dauVetDuocPhep: [] },
   "GET /api/orders/thung-rac": { lyDo: "ruling 31 (khuôn ruling 28): trang Thùng rác của đơn — dấu vết ai đã xoá đơn, chỉ Toàn quyền", dauVetDuocPhep: [], chiToanQuyen: true },
   "GET /api/ve/lo/:id/ve-trong-lo": { lyDo: `${P21} — vé (ruling 31: vé là chứng từ tiền gắn đơn): danh sách vé của lô nêu người huỷ vé`, dauVetDuocPhep: [] },
@@ -271,6 +275,7 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/van-chuyen/chi-phi", "GET /api/van-chuyen/chuyen/:id/chi-phi", "GET /api/van-chuyen/xe-cua-don/:orderId",
   "GET /api/orders/:id/nhap-ke-toan", "GET /api/orders/thung-rac", "GET /api/ve/lo/:id/ve-trong-lo", "GET /api/ve/tim",
   "GET /api/thong-bao/moi-nhat", // Task 6 phần 2 vòng 2: tin «chờ nhận» của đơn TK lập là tin chưa đọc mới nhất của Toàn quyền
+  "GET /api/ledger/ky", // vòng sửa 1 (ruling 33(b)): số dư cuối tháng trước của HS trên bảng kiểm khoá tháng — gieo (u)
 ];
 
 /**
@@ -858,6 +863,16 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   const ct = w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id;
   const yc = (await goi(w, "POST", "/api/ledger/adjustments", KT, { loai: "dieu_chinh", loaiDong: "HELD", orderId: donCu.id, benNo: HS.id, benDuocNo: ct, soTien: 10_000, lyDo: "Ghi thử bên nợ" }, [201], "yêu cầu điều chỉnh bên nợ HS")).json.yeuCauId;
   await goi(w, "POST", `/api/ledger/adjustment-requests/${yc}/reject`, QT, { lyDo: "số tiền chưa đúng với biên nhận" }, [201], "từ chối yêu cầu điều chỉnh");
+  // (u) Vòng sửa 1 (soát Minor 3; ruling 33(b)) — bảng kiểm khoá tháng (GET /api/ledger/ky). Mọi dòng sổ khác của thế giới quét ở tháng này nên không có tháng khoá được (bảng null —
+  // máy từng tự xếp route «không đọc»). Lệnh thật: Kế toán ghi bổ sung «HS giữ 20.000 của công ty» với ngày phát sinh ngày 15 THÁNG TRƯỚC, Quản trị duyệt; hôm nay HS nộp đủ (Kế toán
+  // ghi nộp) ⇒ số dư HS về 0 (lệnh Xoá cho). Tháng trước thành tháng khoá được kế tiếp; bảng số dư cuối tháng đó nêu tên HS ở S1, GIỮ ở S2 (ảnh chụp sổ tại một ngày — ADR-0165 Đ2).
+  const [nam, thang] = ngayVn().split("-").map(Number);
+  const ngayThangTruoc = `${thang === 1 ? nam - 1 : nam}-${String(thang === 1 ? 12 : thang - 1).padStart(2, "0")}-15`;
+  const ycTruoc = (await goi(w, "POST", "/api/ledger/adjustments", KT, {
+    loai: "dieu_chinh", loaiDong: "HELD", orderId: donCu.id, benNo: HS.id, benDuocNo: ct, soTien: 20_000, lyDo: "Ghi bổ sung tiền HS giữ từ tháng trước", ngayPhatSinh: ngayThangTruoc,
+  }, [201], "yêu cầu điều chỉnh tháng trước của HS")).json.yeuCauId;
+  await goi(w, "POST", `/api/ledger/adjustment-requests/${ycTruoc}/approve`, QT, {}, [200, 201], "duyệt điều chỉnh tháng trước của HS");
+  await goi(w, "POST", "/api/ledger/settlements", KT, { chieu: "nop", partyId: HS.id, phanBo: [{ orderId: donCu.id, soTien: 20_000 }] }, [201], "HS nộp khoản giữ từ tháng trước");
   taiXeChuyenDaChay(w, nen.y.chuyen, ghe[GHE_TOAN_QUYEN].id, at);
   const donXoaTk2 = (await goi(w, "POST", "/api/orders", TK2.id, {
     customerName: "Khách Xoá Thử", customerPhone: "0652846395",
