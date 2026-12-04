@@ -121,6 +121,13 @@ const nguoiGoi = (staff: PermissionHolder & { partyId: string | null }, o: { ghi
   ghiTien: o.ghiTien === true,
 });
 
+/** Mã hồ sơ người thu chọn trong thân lần thu (`nguoiThu: { partyId }` — Kế toán ghi thay người khác); khác dạng ⇒ null (service kiểm và báo lỗi như cũ). */
+const hoSoNguoiThuDuocChon = (raw: unknown): string | null => {
+  const nt = raw && typeof raw === "object" ? (raw as { nguoiThu?: unknown }).nguoiThu : undefined;
+  const pid = nt && typeof nt === "object" ? (nt as { partyId?: unknown }).partyId : undefined;
+  return typeof pid === "string" && PARTY_ID_RE.test(pid) ? pid : null;
+};
+
 /**
  * ADR-0187 Đ3 mức (a) — hàm kiểm chung của nhóm O_GHI_TIEN cho route chỉ biết đơn SAU khi ghi (theo khoản thu, phiếu phân định, nộp gộp): có đơn nào trong `orderIds` do chính
  * người gọi lập không. Cùng luật thuần `tuGhiDonMinhLap`; route biết đơn trước thì gọi thẳng luật thuần. Bài quét src/tach-nhiem-vu-route.test.ts đòi mọi route ghi tiền gọi một trong hai.
@@ -225,7 +232,7 @@ export const billingModule: AppModule = {
     // Sau "Đã giao" → 409 (NT-S3).
     // ADR-0196 Đ2: thân có thể kèm MỘT ảnh biên lai (base64) — chặn Content-Length TRƯỚC khi đọc thân; ghi D1 trước, đặt kho ảnh sau (ghiLanThu). Bài
     // src/kho-tep-bien-lai.test.ts (3) ghim thứ tự TOI_DA_THAN_KHOAN_THU_CO_ANH → readJson.
-    route("POST", "/api/orders/:id/payments", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/payments", "orders", async ({ chanGhiDonDaXoa, chanGhiHoSoDaXoa, env, request, params, staff, isAssigned, baoThayDoi }) => {
       if (Number(request.headers.get("content-length") ?? "0") > TOI_DA_THAN_KHOAN_THU_CO_ANH) return QUA_CO_THAN_BIEN_LAI();
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
@@ -242,8 +249,14 @@ export const billingModule: AppModule = {
       const ghiTien = info.status === "cancelled";
       const tuGhi = ghiTien && tuGhiDonMinhLap(info.ownerId, staff.id);
       // Sổ đại lý đợt 2 Task 5 (Ruling R-22): bản chụp quyết bên đặt / nhà cung cấp của lần thu — hàm công bố của orders KHÔNG tự kiểm quyền nên chỉ gọi ở đây, SAU `can(`.
+      const raw = await readJson(request);
+      const ai = nguoiGoi(staff, { ghiTien });
+      // ADR-0238 Phần 2 (Task 6; sổ việc hoãn Task 1 việc c): người thu là hồ sơ KHÁC do Kế toán / Toàn quyền chọn (ô ledger.write — đều xem được Danh bạ) mà hồ sơ đó ở Thùng rác ⇒ 410
+      // «Dữ liệu này đã bị xoá» thay cho «Không tìm thấy người thu tiền». Người khác chỉ ghi được chính mình (câu cũ, không dò); bên đặt / nhà cung cấp của đơn còn sống chặn lệnh Xoá.
+      const daXoaThu = await chanGhiHoSoDaXoa(ai.laKeToan ? hoSoNguoiThuDuocChon(raw) : null);
+      if (daXoaThu) return daXoaThu;
       const phan = await phanThuongMaiCuaDon(env.DB, id);
-      const kq = await ghiLanThu(env.DB, { orderId: id, deliveredAt: info.deliveredAt, phan, raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien }), kho: env.BIEN_LAI });
+      const kq = await ghiLanThu(env.DB, { orderId: id, deliveredAt: info.deliveredAt, phan, raw, ai, kho: env.BIEN_LAI });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: id, thayDoi: "tien" });
       return json({ ok: true, ...dauTuGhiThan(tuGhi), ...(kq.value.bienLaiChuaTaiXong ? { bienLaiChuaTaiXong: true } : {}) }, 201, { location: trangDon(id) });
@@ -989,10 +1002,14 @@ export const billingModule: AppModule = {
     }),
     // Bật / đổi Trả sau (ADR-0172 Đ1, Đ3; ADR-0173 Đ1 mục 1). Thân { partyId, hanMuc, gioTra, gioAnHan, lyDo? }. Không tự đặt cho hồ sơ của chính mình (ADR-0172 «Chỗ dễ nhầm»).
     // Người không giữ ô mức tối đa (Quản trị) chỉ đặt tới mức tối đa hiện hành; chưa có mức tối đa ⇒ 403. Nhật ký ghi người đặt (dòng nhật ký) và số tiền, giờ.
-    route("POST", "/api/tra-sau/han-muc", "office", async ({ env, request, staff }) => {
+    // ADR-0238 Phần 2 (Task 6): hồ sơ ở Thùng rác ⇒ 410 ngay sau ô quyền và mã hồ sơ, trước kiểm số / trạng thái / lô (Quản trị, Toàn quyền đều xem được Danh bạ). Hạn mức mở chặn
+    // lệnh Xoá (P2-2) nên ở «Ngừng» cổng là lưới cho dữ liệu cũ — CSDL không chặn đóng hạn mức.
+    route("POST", "/api/tra-sau/han-muc", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "credit.limit.write") || holdsPartner(staff)) return error(403, "forbidden", "Chỉ Quản trị, Toàn quyền mới bật được Trả sau cho đại lý.");
       const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
       if (typeof b.partyId !== "string" || !PARTY_ID_RE.test(b.partyId)) return error(400, "invalid_input", "Chọn hồ sơ đối tác.");
+      const daXoa = await chanGhiHoSoDaXoa(b.partyId);
+      if (daXoa) return daXoa;
       if (typeof b.hanMuc !== "number" || !Number.isInteger(b.hanMuc) || b.hanMuc <= 0 || b.hanMuc > MAX_SO_TIEN) return error(400, "invalid_input", "Hạn mức phải là số tiền nguyên dương (đồng).");
       if (!kiemSoGio(b.gioTra, 1)) return error(400, "invalid_input", `Thời hạn trả là số giờ nguyên từ 1 đến ${GIO_TOI_DA}.`);
       if (!kiemSoGio(b.gioAnHan, 0)) return error(400, "invalid_input", `Ân hạn là số giờ nguyên từ 0 đến ${GIO_TOI_DA}.`);
@@ -1019,10 +1036,12 @@ export const billingModule: AppModule = {
       }
       return json({ ok: true }, 201, { location: "/cap-dai-ly" });
     }),
-    route("POST", "/api/tra-sau/han-muc/:partyId/ngung", "office", async ({ env, params, staff }) => {
+    route("POST", "/api/tra-sau/han-muc/:partyId/ngung", "office", async ({ env, params, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "credit.limit.write") || holdsPartner(staff)) return error(403, "forbidden", "Chỉ Quản trị, Toàn quyền mới ngừng được Trả sau của đại lý.");
       const partyId = params.partyId!;
       if (await tuDatTraSau(env.DB, staff, partyId)) return TU_DAT_TRA_SAU();
+      const daXoa = PARTY_ID_RE.test(partyId) ? await chanGhiHoSoDaXoa(partyId) : null;
+      if (daXoa) return daXoa;
       if (!PARTY_ID_RE.test(partyId) || !(await hanMucDangMo(env.DB, partyId))) return error(404, "not_found", "Hồ sơ này chưa có hạn mức trả sau đang hiệu lực.");
       const at = new Date().toISOString();
       await env.DB.batch([

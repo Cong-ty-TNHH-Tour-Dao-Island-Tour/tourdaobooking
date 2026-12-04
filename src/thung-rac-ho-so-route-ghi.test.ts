@@ -351,3 +351,19 @@ test("pricing (Task 6) — mức hoa hồng, cấp riêng, điều khoản cung 
   ];
   assert.deepEqual(await chayCa(w, ca, [ORGX, mucHh[ORGX]!, capRieng[ORGX]!]), []);
 });
+
+test("billing (Task 6) — bật / ngừng hạn mức Trả sau của ĐỐI TÁC ở Thùng rác: Quản trị, Toàn quyền ⇒ 410; ghế khác ⇒ đúng mã của đối tác còn sống; không dòng nào đổi", async () => {
+  const w = setup();
+  // Hạn mức MỞ của cả hai tổ chức; hạn mức mở chặn lệnh Xoá (P2-2) ⇒ ORGX vào Thùng rác bằng chèn tay (lưới cho dữ liệu cũ).
+  await okGieo(w.call("POST", "/api/tra-sau/muc-toi-da", { as: SUP, body: { so: 100_000_000 } }), 201, "mức tối đa Quản trị được cấp");
+  for (const org of [ORGX, ORGY]) {
+    await okGieo(w.call("POST", "/api/tra-sau/han-muc", { as: SUP, body: { partyId: org, hanMuc: 5_000_000, gioTra: 48, gioAnHan: 0 } }), 201, "bật Trả sau");
+  }
+  vaoThungRacTay(w, ORGX);
+  const XEM_ORG = (y: BanGhi) => `/api/parties/${y.org}`;
+  const ca: Ca[] = [
+    { ten: "bật / đổi Trả sau", m: "POST", p: () => "/api/tra-sau/han-muc", body: (x) => ({ partyId: x.org, hanMuc: 6_000_000, gioTra: 48, gioAnHan: 0 }), doiChung: XEM_ORG, thay: [ADM, SUP], khongThay: [KT, A, PARTNER] },
+    { ten: "ngừng Trả sau", m: "POST", p: (x) => `/api/tra-sau/han-muc/${x.org}/ngung`, body: RONG, doiChung: XEM_ORG, thay: [ADM, SUP], khongThay: [KT, A, PARTNER] },
+  ];
+  assert.deepEqual(await chayCa(w, ca, [ORGX]), []);
+});
