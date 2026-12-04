@@ -135,7 +135,12 @@ const LA_COT_HO_SO = /(^|_)party_id$|^merged_into_id$/;
 /** Cột trỏ tài khoản: khoá ngoại tới staff, mọi cột tên `*staff_id`, và hai cột không mang tên đó của bản kiểm kê. */
 const LA_COT_TAI_KHOAN = /(^|_)staff_id$/;
 const COT_TAI_KHOAN_KHAC_TEN = ["fbk_ticket.assignee_id", "fbk_ticket.submitter_id"];
-/** Cột chỉ được đặt bằng câu UPDATE (khảo sát vế SET, đầu migration): trigger chặn chèn không đủ, phải có trigger chặn sửa `xoa_hs_sua_<bảng>` xét NEW.<cột>. */
+/**
+ * Cột chỉ được đặt bằng câu UPDATE (khảo sát vế SET, đầu migration): trigger chặn chèn không đủ, phải có trigger chặn sửa `xoa_hs_sua_<bảng>` xét NEW.<cột>.
+ * ĐIỂM YẾU (soát Task 1, nhỏ 3): danh sách TAY, và không có bản cho cột trỏ TÀI KHOẢN. Một cột trỏ hồ sơ / tài khoản MỚI chỉ được đặt bằng câu sửa mà không ai thêm tên vào đây vẫn qua
+ * bài quét nhờ trigger chặn CHÈN — ví dụ có sẵn: `fbk_ticket.assignee_id` (người xử lý đổi bằng UPDATE; lớp chặn thật là cổng máy chủ `chanGhiTaiKhoanDaXoa` của hai lệnh giao phiếu và
+ * điều kiện `s.active = 1` trong câu PATCH_TICKET). Đừng đọc «bài xanh» là «mọi đường đặt cột đều bị chặn».
+ */
 const COT_HO_SO_DAT_BANG_SUA = ["orders.booker_party_id", "orders.acting_party_id", "orders.sales_invitee_party_id", "dk_registration.match_party_id",
   "dk_registration.referrer_party_id", "dk_registration.org_match_party_id", "dk_registration.party_id", "staff.party_id"];
 
@@ -175,7 +180,8 @@ const MIEN_TAI_KHOAN: Record<string, string> = {
   "vc_transfer_request.proposed_by_staff_id": LY_VC,
 };
 
-const tatCaBang = (d: Db) => (d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%cf_%' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+// Loại bảng nội bộ `_cf_*` của D1 (vd `_cf_KV`) — `_` trong LIKE là ký tự đại diện nên phải ESCAPE (soát Task 1, nhỏ 2: dạng cũ `'%cf_%'` loại lặng lẽ MỌI bảng có chữ «cf»).
+const tatCaBang = (d: Db) => (d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
 function cotTro(d: Db): { hoSo: string[]; taiKhoan: string[] } {
   const hs = new Set<string>();
   const tk = new Set<string>(COT_TAI_KHOAN_KHAC_TEN);
@@ -204,6 +210,8 @@ test("quét lược đồ: mọi cột trỏ hồ sơ / tài khoản có trigger
   assert.ok(tk.length >= 25, `chống bài rỗng: ${tk.length} cột trỏ tài khoản`);
   const trig = triggerMap(d);
   const thieu: string[] = [];
+  // `xet` là phép canh LƯỢC ĐỒ, không phải phép chứng minh: chỉ đòi thân trigger CÓ `NEW.<cột>` và CÓ tên view, KHÔNG đòi hai thứ gắn với nhau (soát Task 1, nhỏ 8 — vd
+  // `NEW.col IS NOT NULL AND EXISTS (… v_pty_party_trash …)` vẫn qua). Phần «chặn đúng giá trị» do các bài hành vi bên dưới (chèn / sửa trỏ hồ sơ đã xoá ⇒ da_xoa) canh.
   const xet = (k: string, ten: string, kieu: "INSERT" | "UPDATE", view: string) => {
     const [b, c] = k.split(".") as [string, string];
     const t = trig.get(ten);
