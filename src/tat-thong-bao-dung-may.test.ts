@@ -92,9 +92,10 @@ test("ADR-0046 điểm 2–3: MỌI route gọi dongBangTin khai cờ tatThongBa
   const goc = new URL("./modules/", import.meta.url);
   const tep = (readdirSync(goc, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   const coGoi = tep.filter((f) => readFileSync(new URL(f, goc), "utf8").includes("dongBangTin("));
-  assert.deepEqual(coGoi.sort(), ["accounts/index.ts", "auth/index.ts", "maintenance/index.ts"], "module mới gọi dongBangTin → thêm vào bảng dưới, xếp loại theo ADR-0046");
+  // accounts/thung-rac-route.ts (ADR-0238 Phần 2 Task 3): tệp route phụ của accounts — đọc cùng accounts/index.ts, route của nó vào bảng dưới.
+  assert.deepEqual(coGoi.sort(), ["accounts/index.ts", "accounts/thung-rac-route.ts", "auth/index.ts", "maintenance/index.ts"], "module mới gọi dongBangTin → thêm vào bảng dưới, xếp loại theo ADR-0046");
   // auth (ADR-0075 điều 6) chỉ dùng nhánh theo PHIÊN (kiểm riêng ở bài dưới) — không thuộc bảng cờ tatThongBao.
-  const src = coGoi.filter((f) => f === "accounts/index.ts").map((f) => readFileSync(new URL(f, goc), "utf8")).join("\n");
+  const src = coGoi.filter((f) => f.startsWith("accounts/")).map((f) => readFileSync(new URL(f, goc), "utf8")).join("\n");
   const RE_ROUTE = /route\("(GET|POST|PUT|PATCH|DELETE)", "([^"]+)"/g;
   const moc = [...src.matchAll(RE_ROUTE)].map((m) => ({ ten: `${m[1]} ${m[2]}`, tu: m.index ?? 0 }));
   const thay: Record<string, (boolean | string)[]> = {};
@@ -129,6 +130,7 @@ test("ADR-0046 điểm 2–3: MỌI route gọi dongBangTin khai cờ tatThongBa
     "POST /api/staff/:id/reset-pin": [true], // quản trị đặt lại PIN
     "POST /api/staff/:id/passkeys/remove-all": [true], // quản trị gỡ mọi Face ID
     "POST /api/staff/:id/mfa-reset": [true], // ADR-0074 đ5 (Phần B Task 6): Quản trị/Toàn quyền tắt bảo mật hai lớp — mọi phiên kết thúc
+    "POST /api/staff/:id/xoa": [true], // ADR-0238 Phần 2 Task 3: xoá tài khoản (tự ngưng, kết thúc mọi phiên) — thao tác bảo mật; máy nhận tin đẩy tắt cả trong lô
     "POST /api/sessions/:id/revoke": ["chỉ-phiên"], // ADR-0075 điều 6b–7: IT/Toàn quyền gỡ phiên — tắt CHỈ máy của phiên bị gỡ (không phải mọi máy)
     "PUT /api/sessions/policy": ["chỉ-phiên danh sách"], // ADR-0085 Q3: lưu chính sách — tắt CHỈ máy của các phiên vừa kết thúc (một lời gọi cho cả danh sách)
   });

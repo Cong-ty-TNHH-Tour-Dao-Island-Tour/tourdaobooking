@@ -95,8 +95,9 @@ export const thungRacTaiKhoanRoutes = (dep: PhuThuocThungRacTaiKhoan) => [
       if (ma !== null) return json(thanVuongXoa(vuongSauGac((await ctx.vuongXoaTaiKhoan(id)) ?? [], ma)), 409); // đọc lại để nói đúng điều và số
       throw e;
     }
-    // BẢNG TIN (KN-2): đóng các kết nối đang mở của tài khoản vừa xoá (người đang mở màn hình). Máy nhận tin đẩy đã tắt TRONG lô ⇒ `tatThongBao: false` (không chạy lại câu tắt).
-    ctx.dongBangTin({ staffId: id, tatThongBao: false });
+    // BẢNG TIN (KN-2): đóng các kết nối đang mở của tài khoản vừa xoá (người đang mở màn hình). Xoá = thao tác bảo mật như ngưng (ADR-0046 điểm 3) ⇒ `tatThongBao: true`;
+    // máy nhận tin đẩy đã tắt TRONG lô, lần tắt sau lô chỉ là lưới (không còn máy nào đang bật).
+    ctx.dongBangTin({ staffId: id, tatThongBao: true });
     return json({ ok: true });
   }),
 

@@ -1148,8 +1148,6 @@ function phieuXoaDto(r: PhieuXoaRow): PhieuXoaCuaToiDto {
 export const partiesModule: AppModule = {
   name: "parties",
   routes: [
-    // ADR-0238 Phần 2 (Task 3): «Thùng rác», «Xoá», «Khôi phục» hồ sơ — ĐẦU mảng, trước `GET /api/parties/:id` (thung-rac-route.ts).
-    ...thungRacHoSoRoutes(),
     // Chính sách riêng tư hiệu lực, công khai (ADR-0206 Đ6): người đăng ký đọc TRƯỚC khi có tài khoản. Chỉ đọc; không cookie.
     route("GET", "/api/chinh-sach-rieng-tu", "public", async ({ env }) => {
       const p = await chinhSachRiengTuCongKhai(env.DB, new Date().toISOString());
@@ -2294,6 +2292,9 @@ export const partiesModule: AppModule = {
       return kemLocation(await respondParty(ctx, made.partyId, 201), `/parties?id=${made.partyId}`);
     }),
 
+    // ADR-0238 Phần 2 (Task 3): «Thùng rác», «Xoá», «Khôi phục» hồ sơ (thung-rac-route.ts) — SAU mọi route đường dẫn chữ cố định (`POST /api/parties/anh-can-xoa/xoa` phải
+    // khớp trước `POST /api/parties/:id/xoa`), TRƯỚC `GET /api/parties/:id` («thung-rac» không bị bắt làm `:id`). Router lấy route ĐẦU TIÊN khớp.
+    ...thungRacHoSoRoutes(),
     route("GET", "/api/parties/:id", "office", async (ctx) => {
       const { params, staff } = ctx;
       if (!can(staff, "party.view")) return FORBIDDEN_VIEW();

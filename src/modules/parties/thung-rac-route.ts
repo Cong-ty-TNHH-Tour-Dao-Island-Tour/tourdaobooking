@@ -1,6 +1,6 @@
 // ROUTE THÙNG RÁC CỦA HỒ SƠ (ADR-0238 Phần 2, Task 3; ADR-0238 Đ1, Đ3, Đ6; ADR-0164 Đ2, Đ4): «Xoá», «Khôi phục» hồ sơ KHÔNG gắn tài khoản (khách, đại lý, đối tác) và trang
-// «Thùng rác» của hồ sơ. Khuôn: src/modules/orders/thung-rac-route.ts (Phần 1). Tệp riêng — có tên ở `TEP_ROUTE_PHU.parties` của tests/audit/gom-route.mjs; mảng route trải ĐẦU mảng của
-// `partiesModule` (TRƯỚC `GET /api/parties/:id` — router lấy route ĐẦU TIÊN khớp, «thung-rac» không bị bắt làm `:id`).
+// «Thùng rác» của hồ sơ. Khuôn: src/modules/orders/thung-rac-route.ts (Phần 1). Tệp riêng — có tên ở `TEP_ROUTE_PHU.parties` của tests/audit/gom-route.mjs; mảng route trải ngay
+// TRƯỚC `GET /api/parties/:id` của `partiesModule` («thung-rac» không bị bắt làm `:id`) và SAU `POST /api/parties/anh-can-xoa/xoa` (không bị `:id/xoa` nuốt) — router lấy route ĐẦU TIÊN khớp.
 // SQL ở `thung-rac-repo.ts` (nghiêm). Điều kiện chặn của module khác (đơn, số dư, chuyến, thoả thuận…) tới qua `ctx.vuongXoaHoSo` / `ctx.cauGacXoaHoSo` do gốc lắp ráp ghép; «hồ sơ gắn tài khoản»
 // qua `ctx.partyAccount`; tên người xoá qua `ctx.nhanNhanVien` — parties không import staff, không đọc bảng của module khác.
 // Hồ sơ GẮN tài khoản chỉ xoá / khôi phục qua lệnh của tài khoản (một lô, hai dòng Thùng rác — kế hoạch «Quyết định»): ở đây 409 dẫn sang màn tài khoản.
