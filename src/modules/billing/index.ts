@@ -17,6 +17,7 @@ import { vnToday } from "../../shared/vn-date";
 import { dongTien } from "../../shared/tra-sau";
 import { docGhiChuKy, khoaKyStatements, kiemKhoaKy, thangDaKhoa } from "../ky-so";
 import { auditStatement } from "../audit";
+import { hoSoTrongThungRac } from "../parties";
 import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThungRac, locDonConSong, phanThuongMaiCuaDon, thongTinGiaoDon } from "../orders";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
@@ -120,6 +121,14 @@ const nguoiGoi = (staff: PermissionHolder & { partyId: string | null }, o: { ghi
   // ADR-0187 Đ3 mức (a): route của nhóm O_GHI_TIEN đặt `ghiTien: true` ⇒ phiếu sổ trong lệnh mang dấu «tự ghi đơn mình lập» khi người gọi là người lập đơn.
   ghiTien: o.ghiTien === true,
 });
+
+/**
+ * ADR-0238 Phần 2 (Task 6): đường dẫn MỞ THẲNG một hồ sơ ở Thùng rác (cả tập — hồ sơ phụ đã gộp cũng tính) ⇒ 410 «Dữ liệu này đã bị xoá» cho ghế đã qua ô xem của route; Toàn quyền
+ * (ô `data.restore`) mở thẳng được (ruling 8a). Gọi SAU mọi cổng xem. Hồ sơ đã xoá không còn hạn mức / nợ Trả sau (điều kiện Xoá) nên không mất dữ liệu đang chạy.
+ */
+async function moThangHoSoDaXoa(db: D1Database, staff: PermissionHolder, partyId: string): Promise<Response | null> {
+  return !can(staff, "data.restore") && (await hoSoTrongThungRac(db, partyId)) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+}
 
 /** Mã hồ sơ người thu chọn trong thân lần thu (`nguoiThu: { partyId }` — Kế toán ghi thay người khác); khác dạng ⇒ null (service kiểm và báo lỗi như cũ). */
 const hoSoNguoiThuDuocChon = (raw: unknown): string | null => {
@@ -984,6 +993,8 @@ export const billingModule: AppModule = {
       const partyId = params.partyId!;
       const ten = PARTY_ID_RE.test(partyId) ? (await partyLabels(env.DB, [partyId])).get(partyId) : undefined;
       if (!ten) return error(404, "not_found", "Không tìm thấy hồ sơ.");
+      const daXoa = await moThangHoSoDaXoa(env.DB, staff, partyId);
+      if (daXoa) return daXoa;
       const no = await noCuaBenDat(env.DB, partyId);
       const res: DonNoTraSauResponse = { partyId, ten: ten.label, don: (await boDongDonDaXoa(env.DB, no.don)).sort((a, b) => b.no - a.no || a.maDon.localeCompare(b.maDon)) };
       return json(res);
@@ -993,6 +1004,8 @@ export const billingModule: AppModule = {
       if (!can(staff, "credit.limit.view") || holdsPartner(staff)) return FORBIDDEN_CREDIT_VIEW();
       const partyId = params.partyId!;
       if (!PARTY_ID_RE.test(partyId) || !(await partyLabels(env.DB, [partyId])).has(partyId)) return error(404, "not_found", "Không tìm thấy hồ sơ.");
+      const daXoa = await moThangHoSoDaXoa(env.DB, staff, partyId);
+      if (daXoa) return daXoa;
       const [h, no] = await Promise.all([hanMucHieuLuc(env.DB, partyId), noCuaBenDat(env.DB, partyId)]);
       const res: TraSauHoSoResponse = {
         partyId, hanMuc: h?.hanMuc ?? null, gioTra: h?.gioTra ?? null, gioAnHan: h?.gioAnHan ?? null, dangNo: no.tongHanMuc, dangNoDichVu: no.tongDichVu, conDuocDung: h ? Math.max(0, h.hanMuc - no.tongHanMuc) : null,
