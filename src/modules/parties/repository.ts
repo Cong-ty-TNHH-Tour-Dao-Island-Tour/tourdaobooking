@@ -2127,8 +2127,10 @@ const TC_YEU_CAU_MO = defineSql(
   "parties",
   "tc_yeu_cau_mo",
   `SELECT q.id, q.proposed_person_party_id, p.display_name, q.created_at FROM pty_org_transfer_request q JOIN pty_party p ON p.id = q.proposed_person_party_id
-   WHERE q.org_party_id = ?1 AND q.status = 'MO' ORDER BY q.created_at, q.id`,
+   WHERE q.org_party_id = ?1 AND q.status = 'MO' AND q.proposed_person_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) ORDER BY q.created_at, q.id`,
 );
+// ADR-0238 Phần 2 (Task 5 Bước 3): yêu cầu chuyển quyền quản lý đang mở mà người được đề xuất đã ở Thùng rác (rời tổ chức rồi bị xoá) KHÔNG hiện — màn tổ chức không nêu tên người đã xoá.
+// Dòng vẫn mở: lô «giao / chuyển người quản lý» của văn phòng đóng MỌI yêu cầu đang mở của tổ chức (tcDongYeuCauStatement), không dòng nào kẹt.
 export async function tcYeuCauMo(db: D1Database, org: string): Promise<{ id: string; personPartyId: string; ten: string; luc: string }[]> {
   const { results } = await db.prepare(TC_YEU_CAU_MO).bind(org).all<{ id: string; proposed_person_party_id: string; display_name: string; created_at: string }>();
   return results.map((r) => ({ id: r.id, personPartyId: r.proposed_person_party_id, ten: r.display_name, luc: r.created_at }));

@@ -134,6 +134,7 @@ export const TRAN_HANG_CHO = 200;
 // cho đúng bước đã từ chối (xác minh ⇒ người xác minh; duyệt ⇒ người duyệt), chỉ khi danh tính còn email. Cột `thu` = lệnh thư báo MỚI NHẤT của phiếu (một câu, không hỏi từng dòng).
 // Phiếu TỪ CHỐI chỉ được xét khi danh tính còn email (tác nhân ẩn danh sau số ngày của chính sách ⇒ số dòng TỪ CHỐI được xét có trần tự nhiên).
 // Xếp: việc làm được ngay (CHỜ XÁC MINH, CHỜ DUYỆT) trước, rồi gửi sớm nhất trước. Chỉ mã, loại, mốc — không tên, không liên hệ.
+// ADR-0238 Phần 2 (Task 5 Bước 5): phiếu ĐÃ DUYỆT chưa kích hoạt mà tài khoản sinh ra đã ở Thùng rác (v_stf_staff_trash) KHÔNG còn là việc — «Gửi lại lời mời» trả 410, kích hoạt bị từ chối.
 const HANG_CHO = defineSql(
   "dang-ky",
   "queue_by_capability",
@@ -144,6 +145,7 @@ const HANG_CHO = defineSql(
      FROM dk_registration r
      WHERE r.status IN ('CHO_XAC_MINH', 'CAN_BO_SUNG', 'CHO_DUYET', 'DA_DUYET', 'TU_CHOI')
        AND (r.status <> 'DA_DUYET' OR r.activated_at IS NULL)
+       AND (r.status <> 'DA_DUYET' OR r.staff_id IS NULL OR r.staff_id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x))
        AND (r.status <> 'TU_CHOI' OR EXISTS (SELECT 1 FROM dk_identity t WHERE t.registration_id = r.id AND t.contact_email IS NOT NULL))
    ) q
    WHERE (?1 = 1 AND status IN ('CHO_XAC_MINH', 'CAN_BO_SUNG', 'CHO_DUYET'))

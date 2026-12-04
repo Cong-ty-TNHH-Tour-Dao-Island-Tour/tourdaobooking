@@ -485,8 +485,12 @@ test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, chưa 
   assert.equal(duyet.status, 200, duyet.text);
   const tk = w.q("SELECT id, active FROM staff WHERE phone = ?", sdt.replace(/ /g, ""))[0] as { id: string; active: number };
   assert.equal(tk.active, 0, "chưa kích hoạt");
+  const trongHangCho = async () => ((await w.call("GET", "/api/dang-ky/hang-cho", { as: HR })).json.phieu as { id: string }[]).some((x) => x.id === id);
+  assert.equal(await trongHangCho(), true, "đối chứng: phiếu đã duyệt chưa kích hoạt nằm ở hàng chờ của người duyệt");
   const xoa = await xoaTk(w, SUP, tk.id, "Phiếu đăng ký nhầm");
   assert.equal(xoa.status, 200, xoa.text);
+  // Task 5 Bước 5: tài khoản sinh từ phiếu đã ở Thùng rác ⇒ phiếu không còn là việc của người duyệt (gửi lại lời mời 410, kích hoạt bị từ chối).
+  assert.equal(await trongHangCho(), false, "hàng chờ bỏ phiếu của tài khoản đã xoá");
   const maId = crypto.randomUUID();
   const emailKey = await khoaBam(SECRET, "email", email);
   w.sqlite.prepare("INSERT INTO dk_email_code (id, email_key, code_hash, expires_at, attempts, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)")
