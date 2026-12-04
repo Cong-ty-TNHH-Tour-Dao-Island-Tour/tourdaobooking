@@ -1080,3 +1080,76 @@ test("ruling 20 (vòng 4): tải tệp ảnh giấy tờ của hồ sơ đã xo�
   assert.equal(song.status, 200, song.text);
   assert.ok(song.text.includes(L), "đối chứng còn sống: đủ byte");
 });
+
+// ---- Vòng sửa 1 sau soát Task 5 (I3 — kế hoạch «Trọng tâm soát 4», bài ở Task 2 VÀ Task 5): phiếu xoá dữ liệu cá nhân (HC 5.24; ADR-0164 Đ3) của hồ sơ / tài khoản ĐANG Ở THÙNG RÁC vẫn xem,
+// quyết và thực hiện TRỌN LÔ bằng ROUTE THẬT, đúng ghế xử lý hôm nay (xetXuLyPhieuXoa): hồ sơ không tài khoản — chỉ Toàn quyền (ghế khác: «không tài khoản» ⇒ như không có phiếu, GIỐNG HỆT hồ sơ còn
+// sống); tài khoản Bán hàng — Quản trị (cấp bậc cho phép) và Toàn quyền. Phiếu gửi TRƯỚC khi xoá (phiếu đang chờ không chặn lệnh Xoá — Task 2). Sau thực hiện: giấy tờ, liên hệ ẩn danh, IP /
+// User-Agent của sổ phiên làm rỗng, bản ghi VẪN ở Thùng rác, mọi luật mức fail = 0. Task 5 không chạm đường phiếu xoá (không lọc, không cổng — MIEN_GHI_HO_SO): bài giữ chống thoái lui.
+test("Trọng tâm soát 4 (vòng sửa 1, I3): phiếu xoá dữ liệu cá nhân của hồ sơ / tài khoản ở Thùng rác — xem, từ chối, thực hiện trọn lô bằng route thật, đúng ghế xử lý hôm nay", async () => {
+  const w = setup();
+  const cccd = (p: string, so: string) => w.sqlite.prepare("INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_date, created_at, updated_at) VALUES (?, ?, 'CCCD', ?, ?, '2021-05-01', ?, ?)")
+    .run(crypto.randomUUID(), p, so, so, AT, AT);
+  /** Phiếu xoá của hồ sơ không tài khoản (không ai tự gửi được — chèn như dữ liệu cũ, khuôn src/giay-to-khong-lo-so.test.ts); người gửi QT (không phải người xử lý ở đây). */
+  const phieuXoaTay = (p: string): string => {
+    const id = crypto.randomUUID();
+    w.sqlite.prepare("INSERT INTO pty_erasure_request (id, party_id, status, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'CHO_XU_LY', ?, ?, ?, ?)").run(id, p, AT, QT, AT, QT);
+    return id;
+  };
+  const D1 = hoSo(w, pid(101), "Khách Phiếu Xoá Một");
+  const D2 = hoSo(w, pid(102), "Khách Phiếu Xoá Hai");
+  const L = hoSo(w, pid(103), "Khách Phiếu Xoá Còn Sống");
+  cccd(D1, "079655010111");
+  const [pD1, pD2, pL] = [D1, D2, L].map(phieuXoaTay);
+  // Tài khoản Bán hàng B (thực hiện — Quản trị) và A (từ chối — Toàn quyền) tự gửi phiếu bằng route thật; B có CCCD và một phiên cũ mang IP / User-Agent.
+  cccd(`pty-${B}`, "079655010211");
+  w.sqlite.prepare(`INSERT INTO aut_session (id, staff_id, method, single, device_label, user_agent, ip, created_at, last_seen_at, expires_at, ended_at, end_reason, created_by, updated_at)
+     VALUES ('phien-cu-b', ?, 'PIN', 0, 'Máy cũ', 'Trình duyệt thử', '203.0.113.9', ?, ?, ?, ?, 'dang_xuat', ?, ?)`).run(B, AT, AT, AT, AT, B, AT);
+  for (const tk of [B, A]) {
+    const r = await w.call("POST", "/api/parties/cua-toi/phieu-xoa", { as: tk, body: { xacNhan: true } });
+    assert.equal(r.status, 201, `${tk} gửi phiếu xoá: ${r.text}`);
+  }
+  const phieuCua = (p: string): string => (w.q("SELECT id FROM pty_erasure_request WHERE party_id = ? AND status = 'CHO_XU_LY'", p)[0] as { id: string }).id;
+  const [pB, pA] = [`pty-${B}`, `pty-${A}`].map(phieuCua);
+  for (const p of [D1, D2]) assert.equal((await xoaHs(w, QT, p)).status, 200, "phiếu xoá đang chờ không chặn lệnh Xoá hồ sơ");
+  for (const tk of [B, A]) assert.equal((await xoaTk(w, SUP, tk)).status, 200, "phiếu xoá đang chờ không chặn lệnh Xoá tài khoản");
+  // XEM: hàng chờ và xem trước.
+  const hangCho = async (as: string): Promise<Set<string>> => {
+    const r = await w.call("GET", "/api/parties/phieu-xoa", { as });
+    assert.equal(r.status, 200, r.text);
+    return new Set((r.json.phieu as { id: string }[]).map((x) => x.id));
+  };
+  const cuaSup = await hangCho(SUP);
+  for (const p of [pD1, pD2, pB, pA]) assert.ok(cuaSup.has(p), `Toàn quyền: hàng chờ có phiếu ${p} của bản ghi đã xoá`);
+  const cuaAdm = await hangCho(ADM);
+  assert.ok(cuaAdm.has(pB) && cuaAdm.has(pA), "Quản trị: hàng chờ có phiếu của tài khoản Bán hàng đã xoá (cấp bậc cho phép)");
+  assert.deepEqual([cuaAdm.has(pD1), cuaAdm.has(pD2)], [cuaAdm.has(pL), cuaAdm.has(pL)], "Quản trị: phiếu của hồ sơ không tài khoản — như hồ sơ còn sống");
+  for (const [as, p] of [[SUP, pD1], [SUP, pD2], [ADM, pB], [SUP, pA]] as const) {
+    const r = await w.call("GET", `/api/parties/phieu-xoa/${p}`, { as });
+    assert.equal(r.status, 200, `xem trước ${p}: ${r.text}`);
+    assert.equal(r.json.xuLyDuoc, true, `xem trước ${p}: xử lý được — ${r.text}`);
+  }
+  const admXoa = await w.call("GET", `/api/parties/phieu-xoa/${pD1}`, { as: ADM });
+  const admSong = await w.call("GET", `/api/parties/phieu-xoa/${pL}`, { as: ADM });
+  assert.deepEqual([admXoa.status, admXoa.json], [admSong.status, admSong.json], "Quản trị xem phiếu của hồ sơ không tài khoản đã xoá: giống hệt hồ sơ còn sống");
+  // QUYẾT: từ chối.
+  for (const p of [pD2, pA]) {
+    const r = await w.call("POST", `/api/parties/phieu-xoa/${p}/tu-choi`, { as: SUP, body: { lyDo: "CAN_GIU_THEO_LUAT" } });
+    assert.equal(r.status, 200, `từ chối ${p}: ${r.text}`);
+  }
+  // THỰC HIỆN trọn lô: hồ sơ D1 (Toàn quyền), tài khoản B (Quản trị).
+  for (const [as, p] of [[SUP, pD1], [ADM, pB]] as const) {
+    const r = await w.call("POST", `/api/parties/phieu-xoa/${p}/thuc-hien`, { as, body: { xacNhan: true } });
+    assert.equal(r.status, 200, `thực hiện ${p}: ${r.text}`);
+    assert.equal(r.json.ok, true);
+  }
+  const trangThai = (p: string) => (w.q("SELECT status FROM pty_erasure_request WHERE id = ?", p)[0] as { status: string }).status;
+  assert.deepEqual([pD1, pB, pD2, pA].map(trangThai), ["DA_THUC_HIEN", "DA_THUC_HIEN", "TU_CHOI", "TU_CHOI"]);
+  for (const p of [D1, `pty-${B}`]) {
+    assert.equal(dem(w, "SELECT count(*) AS n FROM pty_person_document WHERE party_id = ? AND erased_at IS NULL", p), 0, `${p}: giấy tờ đã ẩn danh`);
+    assert.equal(dem(w, "SELECT count(*) AS n FROM pty_contact_point WHERE party_id = ? AND value IN ('0652 846 001', '0652846001')", p), 0, `${p}: liên hệ đã ẩn danh`);
+    assert.equal(dongMoHs(w, p).length, 1, `${p}: hồ sơ vẫn ở Thùng rác`);
+  }
+  assert.deepEqual(w.q("SELECT ip, user_agent FROM aut_session WHERE id = 'phien-cu-b'").map((x) => ({ ...(x as object) })), [{ ip: null, user_agent: null }], "IP / User-Agent của sổ phiên làm rỗng cùng lô");
+  assert.equal(dongMoTk(w, B).length, 1, "tài khoản vẫn ở Thùng rác");
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "mọi luật mức fail = 0 sau khi thực hiện");
+});
