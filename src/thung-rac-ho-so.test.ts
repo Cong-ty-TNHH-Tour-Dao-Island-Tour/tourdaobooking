@@ -177,6 +177,27 @@ test("hồ sơ — tiêu chí 7: không dòng nào của hồ sơ đổi khi xo�
   assert.equal(k2.fail, 0, `sau khi khôi phục: ${k2.loi.join("; ")}`);
 });
 
+test("hồ sơ — mở thẳng (đợt sửa cuối Task 7b mục 16; ADR-0238 Đ1, Đ6; khuôn DTO đơn của Phần 1): Toàn quyền mở hồ sơ đã xoá (cả hồ sơ phụ của nó) nhận PartyResponse kèm daXoa: true; hồ sơ còn sống / sau khôi phục không có khoá daXoa; ghế khác 410", async () => {
+  const w = setup();
+  const x = hoSo(w, pid(61), "Khách Mở Thẳng");
+  const phu = hoSo(w, pid(62), "Khách Phụ Mở Thẳng");
+  assert.equal((await w.call("POST", `/api/parties/${phu}/merge`, { as: ADM, body: { intoPartyId: x, xacNhan: "Khách Phụ Mở Thẳng" } })).status, 200, "gộp");
+  const mo = (as: string, id: string) => w.call("GET", `/api/parties/${id}`, { as });
+  const song = await mo(SUP, x);
+  assert.equal(song.status, 200, song.text);
+  assert.equal("daXoa" in song.json, false, "hồ sơ còn sống: không khoá daXoa");
+  assert.equal((await xoaHs(w, QT, x)).status, 200);
+  for (const id of [x, phu]) {
+    const r = await mo(SUP, id);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.daXoa, true, `${id}: Toàn quyền mở thẳng hồ sơ đã xoá ⇒ daXoa: true`);
+    assert.equal(r.json.party.id, id);
+    assert.equal((await mo(ADM, id)).status, 410, "ghế khác 410 (không đổi)");
+  }
+  assert.equal((await kpHs(w, SUP, x, LY_DO_KP)).status, 200, "khôi phục");
+  assert.equal("daXoa" in (await mo(SUP, x)).json, false, "sau khôi phục: không khoá daXoa");
+});
+
 test("hồ sơ — tiêu chí 8 và trạng thái của chính hồ sơ: công ty chủ → 409 la_cong_ty_chu; hồ sơ gắn tài khoản → 409 dẫn sang tài khoản; hồ sơ đã gộp → 409 ho_so_da_gop; không dòng nào", async () => {
   const w = setup();
   const congTy = (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;

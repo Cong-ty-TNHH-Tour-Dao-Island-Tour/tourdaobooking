@@ -988,7 +988,7 @@ function chanGhiRiengTu(staff: StaffProfile, id: string | null, acc: PartyAccoun
  * Hồ sơ đầy đủ cho NGƯỜI ĐANG XEM: `editable` = đúng điều kiện mà route ghi hỏi (ADR-0013 điều 3; hồ sơ công ty chủ: ô company.legal.write — ADR-0024 6.4).
  * Gọi được từ route "office" hoặc "admin" (cả hai luôn có `staff`).
  */
-async function respondParty<A extends "office" | "admin">(ctx: Ctx<A>, id: string, status = 200): Promise<Response> {
+async function respondParty<A extends "office" | "admin">(ctx: Ctx<A>, id: string, status = 200, daXoa = false): Promise<Response> {
   const [detail, acc, chu, vao] = await Promise.all([getPartyDetail(ctx.env.DB, id), ctx.partyAccount(id), laCongTyChu(ctx.env.DB, id), mergedFromOf(ctx.env.DB, id)]);
   if (!detail) return NOT_FOUND();
   // ADR-0068 G16: hồ sơ đã gộp chỉ đọc (mọi route ghi trả 409 party_merged).
@@ -1005,7 +1005,8 @@ async function respondParty<A extends "office" | "admin">(ctx: Ctx<A>, id: strin
   if (acc.linked && acc.vaiAn && !can(ctx.staff, "admin.manage.superadmin")) party.roles = party.roles.filter((r) => r.validFrom <= today && (r.validTo === null || r.validTo >= today));
   // ADR-0122 đ5: ngày sinh + liên hệ ADDRESS chỉ cho chính chủ hoặc người giữ party.personal.view (Quản trị theo cấp bậc — ruling R6). Mọi phản hồi hồ sơ đi qua đây.
   const xem = xemDuocRiengTu(nguoiXemRiengTu(ctx.staff, id, acc));
-  return json({ party: xem ? party : anTruongRiengTu(party) } satisfies PartyResponse, status);
+  // ADR-0238 Phần 2 (đợt sửa cuối Task 7b mục 16): `daXoa` chỉ do GET mở thẳng truyền (Toàn quyền, hồ sơ ở Thùng rác) — route ghi không bao giờ chạy trên hồ sơ đã xoá.
+  return json({ party: xem ? party : anTruongRiengTu(party), ...(daXoa ? { daXoa: true as const } : {}) } satisfies PartyResponse, status);
 }
 
 // ---- Hồ sơ của tôi + chính sách riêng tư (ADR-0124, ADR-0126 đ1; lát H-3 Gói 2) ----------------------------------------------------------------------
@@ -2361,7 +2362,7 @@ export const partiesModule: AppModule = {
       // ADR-0238 Phần 2 (Task 5 Bước 1 — N2): hồ sơ ở Thùng rác (cả tập) ⇒ 410 sau cổng xem; Toàn quyền mở thẳng được (ruling 8a).
       const xoa = await xetHoSoDaXoa(ctx.env.DB, staff, id);
       if ("chan" in xoa) return xoa.chan;
-      return respondParty(ctx, id);
+      return respondParty(ctx, id, 200, xoa.daXoa); // Toàn quyền mở hồ sơ đã xoá ⇒ DTO kèm daXoa: true (giao diện hiện dải «đã xoá»)
     }),
 
     route("PUT", "/api/parties/:id", "office", async (ctx) => {

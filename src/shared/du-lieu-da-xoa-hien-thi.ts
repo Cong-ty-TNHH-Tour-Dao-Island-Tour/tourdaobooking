@@ -44,3 +44,18 @@ export function cachXoaHoSo(who: PermissionHolder, hs: { ganTaiKhoan: boolean; c
   if (q.duoc) return "xoa";
   return q.ma === "ho_so_gan_tai_khoan" && can(who, "account.view") ? "sang-tai-khoan" : null;
 }
+
+// ---- Dải «Hồ sơ này đã bị xoá.» trên màn hồ sơ (đợt sửa cuối Task 7b mục 16; ADR-0238 Đ1, Đ6 — Toàn quyền mở thẳng hồ sơ đã xoá; khuôn dải trên đơn đã xoá của Phần 1) -----------------
+/** Hậu quả trong hộp «Khôi phục hồ sơ <tên>?» — MỘT bản cho trang «Dữ liệu đã xoá» và dải trên hồ sơ. */
+export const HAU_QUA_KHOI_PHUC_HO_SO = "Hồ sơ trở lại y nguyên như trước khi xoá và hiện lại ở Danh bạ, ô chọn, tìm kiếm của người được xem hồ sơ.";
+/** Hồ sơ bị xoá cùng tài khoản chỉ khôi phục qua tài khoản — câu 409 `khoi_phuc_qua_tai_khoan` của máy chủ và chữ trên dải hồ sơ (một bản; CHỜ CHỦ CHỌN — bảng tham chiếu). */
+export const CAU_KHOI_PHUC_QUA_TAI_KHOAN = "Hồ sơ này bị xoá cùng tài khoản của nó. Hãy khôi phục tài khoản ở khối «Tài khoản»; hồ sơ trở lại cùng tài khoản.";
+/**
+ * Dải trên hồ sơ đã xoá đặt gì cạnh câu «Hồ sơ này đã bị xoá.»: `"khoi-phuc"` ⇒ nút «Khôi phục» (đường `POST /api/parties/:id/khoi-phuc` nhận được); `"qua-tai-khoan"` ⇒ câu
+ * CAU_KHOI_PHUC_QUA_TAI_KHOAN + lối sang trang «Dữ liệu đã xoá» (hồ sơ gắn tài khoản — máy chủ trả 409 nếu khôi phục riêng); `null` ⇒ không gì (thiếu ô `data.restore`, hoặc hồ sơ phụ đã gộp —
+ * nó ra khỏi Thùng rác cùng hồ sơ chính, dải «Đã gộp vào …» có lối sang đó). Máy chủ luôn hỏi lại.
+ */
+export function cachKhoiPhucHoSo(who: PermissionHolder, hs: { ganTaiKhoan: boolean; daGop: boolean }): "khoi-phuc" | "qua-tai-khoan" | null {
+  if (!can(who, "data.restore") || hs.daGop) return null;
+  return hs.ganTaiKhoan ? "qua-tai-khoan" : "khoi-phuc";
+}

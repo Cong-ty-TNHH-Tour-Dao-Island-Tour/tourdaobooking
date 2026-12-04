@@ -6395,7 +6395,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Dữ liệu đã xoá",
-    manHinh: "Dữ liệu đã xoá › dòng đơn, dòng hồ sơ, dòng tài khoản; Chi tiết đơn › dải «Đơn này đã bị xoá» (chỉ Toàn quyền)",
+    manHinh: "Dữ liệu đã xoá › dòng đơn, dòng hồ sơ, dòng tài khoản; Chi tiết đơn › dải «Đơn này đã bị xoá» (chỉ Toàn quyền); Danh bạ › dải «Hồ sơ này đã bị xoá» (chỉ Toàn quyền, hồ sơ không gắn tài khoản)",
     ten: "Khôi phục",
     thatSuLam: "Đưa bản ghi ra khỏi dữ liệu đã xoá: trở lại y nguyên như trước khi xoá (không đổi dòng nào, không tự bật lại gì — ADR-0164 Đ5), hiện lại ở mọi màn của người được xem. Chỉ Toàn quyền; bắt buộc lý do, ghi nhật ký «Khôi phục đơn» / «Khôi phục hồ sơ» / «Khôi phục tài khoản». Tài khoản trở lại cùng hồ sơ của nó nhưng vẫn ngưng (mở lại bằng «Kích hoạt lại»), «Quyền xoá» tính lại theo công tắc vai trò hiện hành (ADR-0240). Hồ sơ bị xoá cùng tài khoản chỉ khôi phục qua dòng tài khoản.",
     hoiLai: "có: hộp «Khôi phục đơn <mã>?» / «Khôi phục hồ sơ <tên>?» / «Khôi phục tài khoản <tên>?» có ô lý do (chữ hộp chờ chủ chọn)",
@@ -6405,6 +6405,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     noiDat: [
       { tep: "web/thung-rac.ts", chu: "Khôi phục" },
       { tep: "web/order.ts", chu: "Khôi phục" },
+      { tep: "web/parties.ts", chu: "Khôi phục" },
     ],
     trangThai: "da-chot",
     nguonTen: "chủ 2026-12-01 (ADR-0238 «Tên gọi», Câu 3 — nguyên văn «theo khuyến nghị cả ba câu»)",

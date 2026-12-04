@@ -1387,7 +1387,15 @@ export interface PartyDto extends PartyListItemDto {
 
 export interface PartyListResponse { parties: PartyListItemDto[]; hasMore: boolean }
 export interface PartyLookupResponse { matches: PartyListItemDto[] }
-export interface PartyResponse { party: PartyDto }
+export interface PartyResponse {
+  party: PartyDto;
+  /**
+   * ADR-0238 Đ1, Đ6 (Phần 2 — đợt sửa cuối Task 7b mục 16; khuôn `daXoa` của DTO đơn Phần 1): hồ sơ (cả tập — hồ sơ phụ của hồ sơ đã xoá) đang ở Thùng rác. CHỈ có (= true) ở
+   * `GET /api/parties/:id` khi Toàn quyền (ô `data.restore`) mở thẳng — người khác nhận 410 «Dữ liệu này đã bị xoá». Vắng khoá = hồ sơ còn sống (hoặc máy chủ cũ). Giao diện hiện dải
+   * «Hồ sơ này đã bị xoá.» + «Khôi phục» và ẩn việc sửa theo cờ này.
+   */
+  daXoa?: true;
+}
 export interface PartyMetaResponse {
   /** MỌI loại vai (cả vai đã ngưng — để hiện đúng tên); `group` OTHER là vai gán được ở trang Danh bạ (/parties), INTERNAL/EXTERNAL chỉ gán ở màn Quản lý tài khoản (/staff) (ADR-0018). */
   /** `partnerLabel` (ADR-0117): loại đối tác được hưởng hoa hồng (nhóm OTHER) — hồ sơ nội bộ không gắn được (máy chủ chặn 409 role_partner_label_conflict). */

@@ -8,6 +8,7 @@
 import { auditStatement } from "../audit";
 import type { ThungRacHoSoResponse } from "../../shared/contracts";
 import { OWNER_COMPANY_ROLE } from "../../shared/cong-ty-chu";
+import { CAU_KHOI_PHUC_QUA_TAI_KHOAN } from "../../shared/du-lieu-da-xoa-hien-thi";
 import { error, json, readJson } from "../../shared/http";
 import { can } from "../../shared/permissions";
 import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaHoSo } from "../../shared/quyen-xoa";
@@ -26,8 +27,7 @@ const CHUA_KIEM_DUOC = () => error(503, "unavailable", CAU_CHUA_KIEM_XOA);
 const CHUA_DOC_DUOC_NGUOI_XOA = () => error(503, "unavailable", "Chưa đọc được danh sách dữ liệu đã xoá. Thử lại sau ít phút.");
 // CHỜ CHỦ CHỌN (Task 7 khai bảng tham chiếu): hai câu của lệnh Khôi phục hồ sơ.
 const KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", "Hồ sơ này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
-const KHOI_PHUC_QUA_TAI_KHOAN = () =>
-  error(409, "khoi_phuc_qua_tai_khoan", "Hồ sơ này bị xoá cùng tài khoản của nó. Hãy khôi phục tài khoản ở khối «Tài khoản»; hồ sơ trở lại cùng tài khoản.");
+const KHOI_PHUC_QUA_TAI_KHOAN = () => error(409, "khoi_phuc_qua_tai_khoan", CAU_KHOI_PHUC_QUA_TAI_KHOAN); // một bản với dải trên màn hồ sơ (Task 7b mục 16)
 /**
  * ĐƯỜNG ĐỌC mở thẳng một hồ sơ (ADR-0238 Phần 2, Task 5 Bước 1, 3; khuôn `xetDonDaXoa` của Phần 1; kế hoạch «410 hay 404», ruling 8a): gọi SAU mọi cổng xem của route. Hồ sơ (cả tập — hồ sơ phụ
  * của hồ sơ đã xoá) ở Thùng rác ⇒ người không giữ ô `data.restore` nhận 410 câu chung, không nội dung; Toàn quyền mở thẳng được (`daXoa: true`).

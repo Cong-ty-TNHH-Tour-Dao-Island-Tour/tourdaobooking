@@ -10,7 +10,7 @@
 // Khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản (ADR-0240 Đ4): ở đây chỉ còn lối sang.
 // Khuôn Danh sách của khung gốc (ADR-0222): rỗng / đang tải / lỗi là khuôn trạng thái chung trong khối; mỗi khối tải riêng (một khối lỗi không chặn hai khối kia). Không innerHTML.
 import { ApiError, api, type Api } from "./api";
-import { LOAI_DA_XOA, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa, type LoaiDaXoa, type LocDaXoa } from "../src/shared/du-lieu-da-xoa-hien-thi";
+import { HAU_QUA_KHOI_PHUC_HO_SO, LOAI_DA_XOA, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa, type LoaiDaXoa, type LocDaXoa } from "../src/shared/du-lieu-da-xoa-hien-thi";
 import { moTrang } from "../src/shared/muc-giao-dien";
 import { can } from "../src/shared/permissions";
 import { homeRedirect } from "../src/shared/start-page";
@@ -110,7 +110,7 @@ function dongHoSo(x: Api.HoSoTrongThungRacDto): HTMLElement {
   const kieu = nhanKieuHoSo(x.loai);
   const nut = nutKhoiPhuc({
     tieuDe: `Khôi phục hồ sơ ${x.tenHienThi}?`,
-    hauQua: "Hồ sơ trở lại y nguyên như trước khi xoá và hiện lại ở Danh bạ, ô chọn, tìm kiếm của người được xem hồ sơ.",
+    hauQua: HAU_QUA_KHOI_PHUC_HO_SO, // một bản với dải trên màn hồ sơ (web/parties.ts)
     duong: `/api/parties/${encodeURIComponent(x.id)}/khoi-phuc`,
     baoXong: `Đã khôi phục hồ sơ ${x.tenHienThi}.`,
     taiLai: taiHoSo,

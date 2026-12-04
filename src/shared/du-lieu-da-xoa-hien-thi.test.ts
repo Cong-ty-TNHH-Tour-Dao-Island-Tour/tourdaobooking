@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PermissionCode } from "./permissions.ts";
 import { CHU_KHONG_NEU_LY_DO } from "./thung-rac.ts";
-import { LOAI_DA_XOA, NHAN_LOAI_DA_XOA, cachXoaHoSo, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa } from "./du-lieu-da-xoa-hien-thi.ts";
+import {
+  CAU_KHOI_PHUC_QUA_TAI_KHOAN, HAU_QUA_KHOI_PHUC_HO_SO, LOAI_DA_XOA, NHAN_LOAI_DA_XOA, cachKhoiPhucHoSo, cachXoaHoSo, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa,
+} from "./du-lieu-da-xoa-hien-thi.ts";
 
 const ai = (id: string, ...permissions: PermissionCode[]) => ({ id, permissions });
 const hs = (v: { ganTaiKhoan?: boolean; congTyChu?: boolean; daGop?: boolean } = {}) => ({ ganTaiKhoan: v.ganTaiKhoan ?? false, congTyChu: v.congTyChu ?? false, daGop: v.daGop ?? false });
@@ -67,4 +69,13 @@ test("hồ sơ gắn tài khoản: thay nút «Xoá» bằng lối sang Quản l
   assert.equal(cachXoaHoSo(ai("kt", "ACCOUNTING", "DATA_TRASH"), hs({ ganTaiKhoan: true })), null, "Kế toán không vào được Quản lý tài khoản");
   assert.equal(cachXoaHoSo(ai("qt", "ADMIN"), hs({ ganTaiKhoan: true })), null, "thiếu «Quyền xoá»: không mời sang");
   assert.equal(cachXoaHoSo(ai("tq", "SUPER_ADMIN"), hs({ ganTaiKhoan: true, congTyChu: true })), null, "công ty chủ xét TRƯỚC gắn tài khoản (thứ tự của quyenXoaHoSo)");
+});
+
+test("dải hồ sơ đã xoá (đợt sửa cuối Task 7b mục 16): «Khôi phục» ngay trên hồ sơ chỉ khi đường máy chủ nhận — hồ sơ gắn tài khoản ⇒ lối sang «Dữ liệu đã xoá» (khôi phục qua tài khoản); hồ sơ phụ đã gộp ⇒ không gì; thiếu ô data.restore ⇒ không gì", () => {
+  assert.equal(cachKhoiPhucHoSo(ai("tq", "SUPER_ADMIN"), { ganTaiKhoan: false, daGop: false }), "khoi-phuc");
+  assert.equal(cachKhoiPhucHoSo(ai("tq", "SUPER_ADMIN"), { ganTaiKhoan: true, daGop: false }), "qua-tai-khoan");
+  assert.equal(cachKhoiPhucHoSo(ai("tq", "SUPER_ADMIN"), { ganTaiKhoan: false, daGop: true }), null, "hồ sơ phụ đi theo hồ sơ chính (dải «Đã gộp vào …» có lối)");
+  assert.equal(cachKhoiPhucHoSo(ai("qt", "ADMIN", "DATA_TRASH"), { ganTaiKhoan: false, daGop: false }), null, "«Quyền xoá» không cho khôi phục");
+  assert.match(CAU_KHOI_PHUC_QUA_TAI_KHOAN, /khôi phục tài khoản/);
+  assert.match(HAU_QUA_KHOI_PHUC_HO_SO, /^Hồ sơ trở lại y nguyên/);
 });
