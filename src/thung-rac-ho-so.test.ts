@@ -5,6 +5,7 @@
 // Khuôn: src/thung-rac-don.test.ts (Phần 1). Tên, số điện thoại, email ở đây là dữ liệu GIẢ.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { SECRET, seedStaff, world } from "../tests/audit/harness.mjs";
 import { A, ACC, ADM, B, PARTNER, SUP, inDays, lap, svc } from "../tests/audit/xac-nhan-khung.mjs";
@@ -995,6 +996,34 @@ test("vòng sửa 1 (I1, m4): lời mời ĐANG GIỮ CHỖ cho phiếu / hồ s
   assert.equal(trangThaiPhieu(w, "DK_VSDATXOA"), "CHO_XAC_MINH", "«Đạt» bị chặn không đổi phiếu");
   const song = await dat("DK_VSDATSON", { hoSo: { kieu: "CO_SAN", partyId: L } });
   assert.equal(song.status, 200, `đối chứng hồ sơ còn sống: ${song.text}`);
+});
+
+// ---- Ruling 24 — bài ghim vế «staff_id, party_id của phiếu chỉ có sau khi duyệt» (lý do TEP_PHIEU_DANG_KY của tests/audit/thung-rac-ho-so-khung.mjs; đợt sửa cuối Task 7b mục 5) --------
+// Lý do «tệp phiếu không bao giờ trả tệp của bản ghi đã xoá» dựa vào: phiếu CHỜ XÁC MINH chưa có tài khoản / hồ sơ sinh ra. Quét MÃ (mọi tệp .ts không phải bài ở src/, mọi migration):
+// mọi câu ghi `dk_registration` có gán `party_id` / `staff_id` (đúng tên cột, không tính match_party_id…) chỉ được là MỘT câu — câu duyệt `registration_approve`, đổi phiếu CHỜ DUYỆT
+// sang ĐÃ DUYỆT trong cùng câu. Câu mới gán hai cột đó (kể cả đặt NULL) ⇒ đỏ: xét lại lý do TEP_PHIEU_DANG_KY trước khi sửa bài.
+test("ruling 24 (bài ghim TEP_PHIEU_DANG_KY): chỉ câu duyệt registration_approve gán staff_id / party_id của phiếu đăng ký — quét mọi câu ghi dk_registration ở mã và migration", () => {
+  const goc = new URL("..", import.meta.url);
+  const tep = [
+    ...(readdirSync(new URL("src/", goc), { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => `src/${f}`),
+    ...readdirSync(new URL("migrations/", goc)).filter((f) => f.endsWith(".sql")).map((f) => `migrations/${f}`),
+  ];
+  assert.ok(tep.length > 300, `chống bài rỗng: ${tep.length} tệp`);
+  const GAN = /(?<![a-z_])(?:party_id|staff_id)\s*=/;
+  const capNhat: { tep: string; set: string; where: string }[] = [];
+  const chen: { tep: string; cot: string }[] = [];
+  for (const f of tep) {
+    const text = readFileSync(new URL(f, goc), "utf8");
+    for (const m of text.matchAll(/UPDATE\s+dk_registration\s+SET\s+([\s\S]*?)\s+WHERE\s+([\s\S]*?)(?=[`";]|$)/g)) capNhat.push({ tep: f, set: m[1]!, where: m[2]! });
+    for (const m of text.matchAll(/INSERT\s+(?:OR\s+\w+\s+)?INTO\s+dk_registration\s*\(([^)]*)\)/g)) chen.push({ tep: f, cot: m[1]! });
+  }
+  assert.ok(capNhat.length >= 8 && chen.length >= 1, `chống bài rỗng: ${capNhat.length} câu sửa, ${chen.length} câu chèn dk_registration`);
+  assert.deepEqual(chen.filter((c) => /(?<![a-z_])(?:party_id|staff_id)(?![a-z_])/.test(c.cot)).map((c) => c.tep), [], "câu CHÈN phiếu không được mang sẵn tài khoản / hồ sơ sinh ra");
+  const gan = capNhat.filter((c) => GAN.test(c.set));
+  assert.equal(gan.length, 1, `đúng MỘT câu gán staff_id / party_id của phiếu: ${gan.map((c) => `${c.tep}: SET ${c.set.slice(0, 80)}`).join(" | ")}`);
+  assert.equal(gan[0]!.tep, "src/modules/dang-ky/repository.ts");
+  assert.match(gan[0]!.set, /status\s*=\s*'DA_DUYET'/, "câu gán cũng đổi phiếu sang ĐÃ DUYỆT");
+  assert.match(gan[0]!.where, /status\s*=\s*'CHO_DUYET'/, "chỉ phiếu CHỜ DUYỆT (đã qua xác minh)");
 });
 
 // ---- Vòng sửa 2 sau soát Task 5 (ruling 24 a, phần màn phiếu): GET /api/dang-ky/phieu/:id của phiếu mà TÀI KHOẢN SINH RA từ nó (staff_id) hoặc hồ sơ của tài khoản đó (party_id) ở Thùng rác
