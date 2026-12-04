@@ -4160,8 +4160,8 @@ main select { max-width: 100%; }
 .kv-chu { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .kv-ten { font-size: var(--fs-ui); font-weight: var(--fw-semibold); color: var(--c-text); overflow-wrap: anywhere; }
 /* Công tắc giữ nguyên hình, vùng chạm đủ --tap-min: phần đệm trong suốt trên dưới. */
-.kv-dong .dp-switch, .kv-o .dp-switch, .nhom-dua-don .dp-switch, .dp-toggle .dp-switch { box-sizing: border-box; height: var(--tap-min); padding-block: calc((var(--tap-min) - var(--h-switch)) / 2); background-clip: content-box; }
-.kv-dong .dp-switch-knob, .kv-o .dp-switch-knob, .nhom-dua-don .dp-switch-knob, .dp-toggle .dp-switch-knob { top: calc((var(--tap-min) - var(--h-switch)) / 2 + var(--switch-inset)); }
+.kv-dong .dp-switch, .kv-o .dp-switch, .nhom-dua-don .dp-switch, .dp-toggle .dp-switch, .qx-khoi .dp-switch { box-sizing: border-box; height: var(--tap-min); padding-block: calc((var(--tap-min) - var(--h-switch)) / 2); background-clip: content-box; }
+.kv-dong .dp-switch-knob, .kv-o .dp-switch-knob, .nhom-dua-don .dp-switch-knob, .dp-toggle .dp-switch-knob, .qx-khoi .dp-switch-knob { top: calc((var(--tap-min) - var(--h-switch)) / 2 + var(--switch-inset)); }
 /* ADR-0169 Đ4: công tắc kiểm vé ở màn Dịch vụ & giá; khối đặt riêng trống thì ẩn */
 .kv-tu-kiem-the:empty { display: none; }
 .kv-dong-ve { flex-wrap: wrap; }
@@ -4709,3 +4709,7 @@ body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 .abg-chu { text-indent: var(--s2); font-size: var(--fs-badge); line-height: 1.6; }
 .abg-lon { display: block; max-width: 100%; max-height: var(--h-quet-video); object-fit: contain; }
 .abg-tai-xe > summary { min-height: var(--tap-min); display: flex; align-items: center; font-weight: var(--fw-bold); color: var(--c-primary); cursor: pointer; }
+/* ADR-0240 Đ4: khối «Quyền xoá theo vai trò» ở Quản lý tài khoản — thu gọn mặc định (dòng tiêu đề kèm tóm tắt, bấm mở); chữ trong khối cùng lề với dòng (--kg-dem). */
+body[data-khung-goc] .qx-khoi > summary { flex-wrap: wrap; gap: var(--s1) var(--s3); padding: 0 var(--kg-dem); }
+body[data-khung-goc] .qx-khoi .qx-tieu { font-size: var(--fs-h2); line-height: var(--lh-24); font-weight: var(--fw-bold); }
+body[data-khung-goc] .qx-khoi > .qx-nho-de { margin: 0; padding: var(--s3) var(--kg-dem) var(--s2); font-size: var(--fs-ui); line-height: var(--lh-24); }

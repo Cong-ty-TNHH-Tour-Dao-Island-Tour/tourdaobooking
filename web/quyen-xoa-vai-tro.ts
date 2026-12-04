@@ -28,6 +28,12 @@ export function dongSoXemTruoc(x: Api.QuyenXoaTheoVaiSo): string[] {
   return c;
 }
 
+/** Câu mở đầu của hộp xác nhận: không hứa điều chưa xảy ra khi số người đổi bằng 0 (ADR-0240 Đ4, người đánh giá giao diện 4/12). */
+export function cauMoDau(x: Api.QuyenXoaTheoVaiXemTruoc): string {
+  if (x.bat) return x.coThem === 0 ? "Chưa ai có thêm Quyền xoá lúc này. Người được gán vai trò này về sau sẽ có Quyền xoá." : "Người giữ vai trò này sẽ có Quyền xoá. Quyền áp ngay, không cần đăng nhập lại.";
+  return x.matDi === 0 ? "Chưa ai mất Quyền xoá lúc này. Người được gán vai trò này về sau sẽ không có Quyền xoá nhờ vai trò." : "Người chỉ có Quyền xoá nhờ vai trò này sẽ mất quyền ngay. Quyền cấp riêng cho từng người vẫn giữ.";
+}
+
 export function dungKhoiQuyenXoa(o: {
   goc: HTMLElement;
   /** Người xem là Toàn quyền (ô gán / gỡ Toàn quyền). Không phải thì khối ẩn hẳn. */
@@ -51,7 +57,7 @@ export function dungKhoiQuyenXoa(o: {
       title: `${bat ? "Bật" : "Tắt"} Quyền xoá cho vai trò ${tenGoc(d.goc)}?`,
       body: [
         h("div", { class: "sheet-canh-bao" }, icon("alertCircle", 24)),
-        h("p", null, bat ? "Mọi tài khoản đang giữ vai trò này sẽ có Quyền xoá. Quyền áp ngay, không cần đăng nhập lại." : "Các tài khoản chỉ có Quyền xoá nhờ vai trò này sẽ mất quyền ngay. Quyền cấp riêng cho từng người vẫn giữ."),
+        h("p", null, cauMoDau(xt)),
         h("ul", null, ...dongSoXemTruoc(xt).map((c) => h("li", null, c))),
         loi,
       ],
@@ -129,15 +135,16 @@ export function dungKhoiQuyenXoa(o: {
     );
   }
 
+  const tomTat = h("span", { class: "o-phu" });
   const dsVai = h("div", { class: "ds-dong" });
   const dsNguoi = h("div", { class: "ds-dong" });
   const ttNguoi = h("p", { class: "khoi-mo-ta", hidden: true }, "Chưa ai có Quyền xoá.");
   replaceChildren(
     o.goc,
-    h("header", { class: "khoi-dau" }, h("h2", { id: "qx-tieu-de" }, "Quyền xoá theo vai trò")),
+    h("summary", null, h("span", { class: "qx-tieu" }, "Quyền xoá theo vai trò"), tomTat),
     h("p", { class: "khoi-mo-ta" }, "Chỉ Toàn quyền cấp hoặc gỡ Quyền xoá, theo vai trò hoặc cho từng người."),
     dsVai,
-    h("h3", null, "Người giữ Quyền xoá"),
+    h("h3", { class: "qx-nho-de" }, "Người giữ Quyền xoá"),
     ttNguoi,
     dsNguoi,
   );
@@ -148,6 +155,8 @@ export function dungKhoiQuyenXoa(o: {
       if (!o.duocDoi) return;
       replaceChildren(dsVai, ...r.quyenXoaTheoVai.map(dongVaiTro));
       const giu = r.staff.filter((s) => s.quyenXoaNguon !== null);
+      const soVaiBat = r.quyenXoaTheoVai.filter((d) => d.bat).length;
+      tomTat.textContent = `${soVaiBat} trong ${r.quyenXoaTheoVai.length} vai trò đang bật · ${giu.length} người giữ`;
       ttNguoi.hidden = giu.length > 0;
       replaceChildren(
         dsNguoi,

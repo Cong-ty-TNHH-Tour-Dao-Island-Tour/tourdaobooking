@@ -401,7 +401,8 @@ async function openEdit(s: Api.StaffListRowDto, opener: HTMLElement | null): Pro
   const name = h("input", { id: "sua-ten", class: "o", type: "text", value: s.fullName, maxLength: 200 });
   const phone = h("input", { id: "sua-sdt", class: "o", type: "tel", value: s.phone });
   const isMe = s.id === me.id;
-  const picker = rolePicker({ initial: saved, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: s.permissions, tenVai, chinhSach: chinhSachQuyenXoa });
+  const picker = rolePicker({ initial: saved, actorIsSuperAdmin: meSuper, actorLaQuanTri: meQuanTri, current: s.permissions, tenVai, chinhSach: chinhSachQuyenXoa, // ADR-0240 Đ4: người có «Quyền xoá» nhờ vai trò — câu nằm NGAY TRÊN «Chỉnh riêng cho người này»; chỉ Toàn quyền đổi dòng «Bớt đi», người khác được chỉ sang Toàn quyền.
+    ghiChuChinhRieng: !legacy && s.quyenXoaNguon === "vai_tro" ? (meSuper ? CAU_QUYEN_XOA_NHO_VAI_TRO_TOAN_QUYEN : CAU_QUYEN_XOA_NHO_VAI_TRO) : undefined });
   const boxes = new Map<PermissionCode, HTMLInputElement>();
   const permissionBoxes = PERMISSION_CODES.map((code) => {
     const box = h("input", { type: "checkbox", class: "o-tick", checked: s.permissions.includes(code), disabled: isMe });
@@ -426,8 +427,6 @@ async function openEdit(s: Api.StaffListRowDto, opener: HTMLElement | null): Pro
         legacy && h("p", { class: "alert warn" }, `Tài khoản này chưa gán vai trò, đang dùng quyền cũ: ${permissionsLabel(s.permissions)}. Chọn vai trò để chuyển sang cách mới — xem dòng "Sẽ mất" trước khi lưu.`),
         isMe && h("p", { class: "muted" }, meSuper ? "Bạn chỉ đổi được vai trò của chính mình khi quyền không đổi. Toàn quyền đã làm được mọi việc của mọi vai trò — không cần tự gán thêm vai trò." : "Bạn chỉ đổi được vai trò của chính mình khi quyền không đổi (xem dòng xem trước)."),
         picker.el,
-        // ADR-0240 Đ4: người có «Quyền xoá» nhờ vai trò — muốn bỏ riêng người này thì «Bớt đi»; chỉ Toàn quyền đổi dòng này, người khác được chỉ sang Toàn quyền.
-        !legacy && s.quyenXoaNguon === "vai_tro" && h("p", { class: "muted", "data-quyen-xoa-vai-tro": "" }, meSuper ? CAU_QUYEN_XOA_NHO_VAI_TRO_TOAN_QUYEN : CAU_QUYEN_XOA_NHO_VAI_TRO),
         !legacy && meQuanTri && h("p", { class: "muted" }, CAU_NHAC_DAT_LAI_PIN_SAU_GAN_VAI), // ADR-0191 mục 3: Quản trị gán được vai xem mọi khách, nhắc đặt lại PIN nếu có người đã biết
         quyenCu && h("details", null, h("summary", null, "Quyền cũ (chỉ dùng khi chưa gán vai trò)"), ...permissionBoxes),
       ),
@@ -725,7 +724,10 @@ else {
   for (const th of document.querySelectorAll<HTMLElement>("#tk-khoi th")) if (["Số điện thoại", "Tạo lúc", "Đăng nhập gần nhất"].includes(th.textContent ?? "")) th.setAttribute("data-cot-phu", "");
   khoiQuyenXoa = dungKhoiQuyenXoa({ goc: quyenXoaEl, duocDoi: meSuper, taiLai: load, baoLoi, quanDuoc: (s) => quanDuoc(s), moSua: (s, nut) => void openEdit(s, nut) });
   await load();
-  if (location.hash === "#quyen-xoa" && !quyenXoaEl.hidden) quyenXoaEl.scrollIntoView({ block: "start" }); // lối từ trang «Dữ liệu đã xoá»: khối hiện sau lần nạp nên trình duyệt chưa nhảy tới được
+  if (location.hash === "#quyen-xoa" && !quyenXoaEl.hidden) {
+    (quyenXoaEl as HTMLDetailsElement).open = true; // khối thu gọn mặc định; đi từ trang «Dữ liệu đã xoá» thì mở sẵn
+    quyenXoaEl.scrollIntoView({ block: "start" });
+  } // lối từ trang «Dữ liệu đã xoá»: khối hiện sau lần nạp nên trình duyệt chưa nhảy tới được
   // ADR-0238 Đ6 (đặc tả ADR-0240 Đ4): lối «Sửa» ở khối «Người giữ Quyền xoá» (trên trang này) — `/staff?id=<mã tài khoản>` mở thẳng màn sửa có sẵn của đúng tài khoản đó (khi người xem quản lý
   // được tài khoản — cùng điều kiện nút «Sửa» của dòng). Không lệnh ghi mới: cấp / gỡ «Quyền xoá» vẫn qua đường đổi quyền có sẵn.
   const idMo = new URLSearchParams(location.search).get("id");
