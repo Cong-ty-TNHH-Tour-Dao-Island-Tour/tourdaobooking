@@ -308,9 +308,10 @@ export const KHONG_DOC_HO_SO = {
   "GET /api/ledger/coc/dem": "số đếm của Sổ cọc — chỉ số, không tên / số liên lạc",
   "GET /api/orders/:id/khoan-nop/:nopId/bien-lai": "byte ảnh biên lai khoản nộp (tham số giả ⇒ 404)",
   "GET /api/orders/:id/payments/:receiptId/bien-lai": "byte ảnh biên lai (khoản thu tiền mặt không có ảnh ⇒ 404)",
-  "GET /api/pricing/cap-mac-dinh/se-ap": "xem thử cấp mặc định sẽ áp cho một loại hồ sơ — tính trên bảng cấp, không đọc hồ sơ",
+  // Task 6 (điểm nhỏ M4 của soát Task 4): lý do viết lại cho thật — hai route NHẬN mã hồ sơ (đọc vai / cấp của nó) nhưng thân chỉ có cấp / mức, không tên, liên hệ, giấy tờ, mã người khác.
+  "GET /api/pricing/cap-mac-dinh/se-ap": "xem thử cấp mặc định sẽ áp (tham số `hoSo` = mã hồ sơ — route đọc vai đang mở của hồ sơ đó) — thân chỉ mã / tên CẤP, không tên, liên hệ, giấy tờ của hồ sơ; bài gọi không tham số (400)",
   "GET /api/pricing/phi-don/thu-tra": "thử tra mức phí đưa đón theo vùng — tính trên bảng phí, không đọc hồ sơ",
-  "GET /api/pricing/thu-tra": "thử tra mức hoa hồng / giá — tính trên bảng mức, không đọc hồ sơ",
+  "GET /api/pricing/thu-tra": "thử tra mức hoa hồng (tham số `doiTac` = mã hồ sơ — route đọc vai / cấp riêng của hồ sơ đó để chọn mức) — thân chỉ người hưởng dạng loại + tên VAI và dòng mức, không tên, liên hệ, giấy tờ của hồ sơ; bài gọi không tham số (400)",
   "GET /api/sessions/policy/preview": "xem trước chính sách phiên đăng nhập (thiếu tham số ⇒ 400) — không đọc hồ sơ",
   "GET /api/staff/quyen-xoa-theo-vai/xem-truoc":
     "xem trước công tắc «Quyền xoá» theo vai (ADR-0240 L3, chỉ Toàn quyền; thiếu tham số ⇒ 400) — chỉ trả số đếm, không tên / số liên lạc. Đếm bỏ tài khoản đã xoá: câu chọn chung ở Task 3 Bước 0, số «kiểu cũ» ở Task 6 Bước 2",
@@ -566,8 +567,11 @@ function taiXeChuyenDaChay(w, chuyen, nguoiDong, at) {
   const ten = ["vc_trip_driver_trip_final_ins", "vc_trip_driver_trip_final_upd"];
   const cu = ten.map((t) => w.sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(t).sql);
   for (const t of ten) w.sqlite.exec(`DROP TRIGGER ${t}`);
-  w.sqlite.prepare("UPDATE vc_trip_driver SET valid_to_at = ?, close_reason = 'REASSIGNED', closed_by = ?, updated_at = ? WHERE trip_id = ? AND valid_to_at IS NULL").run(at, nguoiDong, at, chuyen);
-  w.sqlite.prepare("INSERT INTO vc_trip_driver (id, trip_id, driver_party_id, valid_from_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), chuyen, TK.party, at, at, at);
+  // Task 6 (điểm nhỏ M4 của soát Task 4): dòng của TK bắt đầu ĐÚNG lúc dòng cũ bắt đầu (dòng cũ đóng ngay tại mốc đó — CHECK cho phép độ dài 0), nên TK là người lái suốt thời gian chạy —
+  // route chọn tài xế theo giờ chạy thấy TK như hệ thống thật (trước: dòng TK bắt đầu SAU khi chuyến đã xong).
+  const tu = w.q("SELECT valid_from_at AS t FROM vc_trip_driver WHERE trip_id = ? AND valid_to_at IS NULL", chuyen)[0].t;
+  w.sqlite.prepare("UPDATE vc_trip_driver SET valid_to_at = ?, close_reason = 'REASSIGNED', closed_by = ?, updated_at = ? WHERE trip_id = ? AND valid_to_at IS NULL").run(tu, nguoiDong, at, chuyen);
+  w.sqlite.prepare("INSERT INTO vc_trip_driver (id, trip_id, driver_party_id, valid_from_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), chuyen, TK.party, tu, at, at);
   for (const sql of cu) w.sqlite.exec(sql);
 }
 /** Số dư ròng của hồ sơ `p` với từng bên (dòng sổ). Hồ sơ còn số dư không xoá được (kế hoạch «Quyết định»). */
