@@ -200,6 +200,8 @@ test("TC-3 parties/index.ts xuất đúng hai mươi hai hàm mới (sdtChinhCua
     "cauHoSoTaiKhoanVaoThungRac", "cauHoSoTaiKhoanRaThungRac",
     // ADR-0238 Phần 2 (Task 5 Bước 4): «hồ sơ đã xoá» theo tập — CHỈ gốc lắp ráp gọi, tiêm cho cổng ghi ctx.chanGhiHoSoDaXoa (module khác không đọc bảng Thùng rác của parties)
     "hoSoTrongThungRac",
+    // ADR-0238 Phần 2 (vòng sửa 1 Task 6 phần 2, soát m5): cùng định nghĩa theo tập cho MỘT danh sách mã, một câu đọc — billing (Sổ công nợ bỏ hàng số dư 0 của hồ sơ đã xoá) thay N lần hoSoTrongThungRac
+    "hoSoDaXoaTrongDs",
     // Ruling 16 (Task 5 vòng 2): lời mời đang giữ chỗ cho phiếu chưa xong, yêu cầu đổi người quản lý đang mở chặn Xoá — CHỈ gốc lắp ráp gọi
     "demToChucCuaTap", "cauGacToChucCuaTap"].sort());
 });
