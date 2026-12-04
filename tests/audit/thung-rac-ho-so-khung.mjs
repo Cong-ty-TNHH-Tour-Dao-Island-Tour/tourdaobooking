@@ -130,7 +130,6 @@ export const CHUA_LOC_HO_SO = [
   // Task 4 (2026-12-04, trước cổng ADR-0240): chưa route nào lọc. Mỗi dòng: task nhận + chỗ lộ.
   "GET /api/dispatch/handlers", // Task 6 (dispatch): ghế bên ngoài (tài khoản lai) nhận mã người phụ trách đã xoá
   "GET /api/feedback/admin/teams", // Task 6 (feedback): thành viên nhóm hỗ trợ đã xoá
-  "GET /api/ledger/ben/:partyId", // chờ người điều phối: sổ của một bên (sổ tiền, P2-1 — chuyển sang ngoại lệ) hay mở thẳng hồ sơ (Task 6 billing: 410)
   "GET /api/orders/:id", // Task 6 (orders): ghế bên ngoài (tài khoản lai) nhận mã người lập đã xoá
   "GET /api/orders/nguoi-lap", // Task 6 (orders): ô chọn «Người lập» còn người đã xoá
   // Task 5 (2026-12-04) đã lọc và rút: GET /api/parties/:id, …/documents (410, Toàn quyền mở thẳng), GET /api/parties/lookup (N1), GET /api/sessions, GET /api/staff (N4),
@@ -160,6 +159,9 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   // Sổ tiền
   "GET /api/orders/:id/payments": { lyDo: `${P21} — sổ tiền: người thu trên khoản thu của đơn cũ`, dauVetDuocPhep: ["id"] },
   "GET /api/ledger/phan-dinh": { lyDo: `${P21} — sổ tiền: bên chịu của phân định đã ghi sổ`, dauVetDuocPhep: [] },
+  // Ruling 7b (sổ điều phối): sổ của MỘT bên mở theo mã hồ sơ là SỔ TIỀN — không lọc, không 410 (HC 4.2, ADR-0165 Đ3), tên và mã giữ cho ghế nội bộ; SĐT, email, giấy tờ vẫn bị kiểm
+  // (Toàn quyền cũng vậy — đường dẫn này không ở CHI_TIET_MO_THANG_HO_SO).
+  "GET /api/ledger/ben/:partyId": { lyDo: `${P21} — sổ tiền (ruling 7b): sổ công nợ của một bên mở theo mã hồ sơ, gồm bên đã xoá`, dauVetDuocPhep: ["id"] },
   // Phiếu hỗ trợ
   "GET /api/feedback": { lyDo: `${P21} — phiếu hỗ trợ: người gửi, người xử lý`, dauVetDuocPhep: ["id"] },
   "GET /api/feedback/:id": { lyDo: `${P21} — phiếu hỗ trợ: người gửi, người xử lý, người viết tin`, dauVetDuocPhep: ["id"] },
@@ -200,7 +202,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo TRONG CÙNG lần lưu — bài tĩnh đòi số mục BẰNG trần
  * và trần không vượt số lúc lưu.
  */
-export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
+export const TRAN_CHUA_LOC_HO_SO = 11; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b)
 export const TRAN_CHUA_NHAY_HO_SO = 58; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
@@ -393,8 +395,7 @@ export const THAM_SO_HO_SO = {
   "GET /api/parties/:id/to-chuc": (f) => (f.tk ? [...haiBen(f, (p) => `/api/parties/${p}/to-chuc`), { bien: "org", duong: `/api/parties/${ORG_Q}/to-chuc`, ganHoSo: true }] : []),
   "GET /api/staff/:id/roles": (f) => (f.tk ? [{ bien: "tk", duong: `/api/staff/${TK.id}/roles`, ganHoSo: true }] : []),
   "GET /api/pricing/ho-so/:id/hoa-hong": (f) => haiBen(f, (p) => `/api/pricing/ho-so/${p}/hoa-hong`),
-  // Sổ của MỘT bên, tham số là hồ sơ đã xoá: theo chữ luật 410 là «mở thẳng» (bản chặt). Sổ tiền (P2-1, giữ tên) hay mở thẳng — chờ người điều phối; danh sách chỉ đi một
-  // chiều (CHUA_LOC_HO_SO → ngoại lệ là co lại, được), nên giữ bên chặt.
+  // Sổ của MỘT bên, tham số là hồ sơ đã xoá: ruling 7b — sổ tiền, ngoại lệ giữ tên (NGOAI_LE_CO_CHU_Y_HO_SO); `ganHoSo` giữ để Toàn quyền vẫn bị kiểm số (không ở chi tiết mở thẳng).
   "GET /api/ledger/ben/:partyId": (f) => haiBen(f, (p) => `/api/ledger/ben/${p}`),
   "GET /api/tra-sau/han-muc/:partyId": (f) => haiBen(f, (p) => `/api/tra-sau/han-muc/${p}`),
   "GET /api/tra-sau/han-muc/:partyId/don": (f) => haiBen(f, (p) => `/api/tra-sau/han-muc/${p}/don`),
