@@ -132,16 +132,16 @@ export const laVaDongMoThungRac = (e: unknown): boolean => /UNIQUE constraint fa
 // CHỈ gốc lắp ráp gọi (qua index.ts). Câu đếm và câu gác dựng từ CÙNG một hằng biểu thức (bài so đôi src/thung-rac-ho-so-cau-gac.test.ts). Đơn ĐÃ XOÁ không tính ở điều kiện nào.
 
 /**
+ * Bộ cột hồ sơ là BÊN của đơn (ruling 12): hai cột của `orders`, ba cột hồ sơ của `ord_service_terms`. MỘT nguồn cho «đơn gắn với hồ sơ» (`DEM_DON_GAN_HO_SO`, điều kiện Xoá) và cho
+ * lệnh Khôi phục đơn (`hoSoBenCuaDon` — đơn trở lại không được trỏ hồ sơ đang ở Thùng rác; ADR-0238 Phần 2, Task 6, ruling 10c).
+ */
+export const COT_BEN_DON = { orders: ["booker_party_id", "acting_party_id"], ord_service_terms: ["beneficiary_party_id", "seller_party_id", "supplier_party_id"] } as const;
+/**
  * «Đơn gắn với hồ sơ» (ADR-0164 Đ2; ruling 12 của sổ điều phối): đơn CHƯA XOÁ — kể cả đã huỷ, đã giao — mà hồ sơ của TẬP (?1, mảng JSON) là BÊN của đơn: bên đặt, bên thay mặt,
  * hoặc một trong ba cột hồ sơ của bản chụp phần đối tác (`ord_service_terms`: người hưởng, bên bán, nhà cung cấp — mọi dòng, kể cả dòng đã thay). Áp cho cả hồ sơ gắn tài khoản.
  * Người được mời Bán hàng (`sales_invitee_party_id`) KHÔNG phải bên của đơn: chỉ chặn qua việc dở (`DEM_DON_DUOC_MOI_BAN_HANG`), đúng lời chủ P2-1.
  * Bất biến `R-PTY-XOA-2` (Task 7) phải dùng ĐÚNG tập cột này.
  */
-/**
- * Bộ cột hồ sơ là BÊN của đơn (ruling 12): hai cột của `orders`, ba cột hồ sơ của `ord_service_terms`. MỘT nguồn cho «đơn gắn với hồ sơ» (`DEM_DON_GAN_HO_SO`, điều kiện Xoá) và cho
- * lệnh Khôi phục đơn (`hoSoBenCuaDon` — đơn trở lại không được trỏ hồ sơ đang ở Thùng rác; ADR-0238 Phần 2, Task 6, ruling 10c).
- */
-export const COT_BEN_DON = { orders: ["booker_party_id", "acting_party_id"], ord_service_terms: ["beneficiary_party_id", "seller_party_id", "supplier_party_id"] } as const;
 export const DEM_DON_GAN_HO_SO = `(SELECT count(*) FROM orders o WHERE o.id IN (
      SELECT x.id FROM orders x WHERE ${COT_BEN_DON.orders.map((c) => trongTap(`x.${c}`)).join(" OR ")}
      UNION SELECT t.order_id FROM ord_service_terms t WHERE ${COT_BEN_DON.ord_service_terms.map((c) => trongTap(`t.${c}`)).join(" OR ")})
