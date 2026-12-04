@@ -4,7 +4,7 @@
 //     lúc nào; lý do), «Khôi phục» → `POST /api/orders/:id/khoi-phuc`.
 //   - «Hồ sơ»: `GET /api/parties/thung-rac` — hồ sơ khách / đại lý / đối tác KHÔNG gắn tài khoản (tên mở Danh bạ — Toàn quyền mở thẳng được; kiểu Cá nhân / Tổ chức), «Khôi phục» →
 //     `POST /api/parties/:id/khoi-phuc` (hồ sơ trở lại y nguyên).
-//   - «Tài khoản»: `GET /api/staff/thung-rac` — tài khoản cùng hồ sơ của nó (một dòng; không có trang mở thẳng: Quản lý tài khoản không liệt kê tài khoản đã xoá), «Khôi phục» →
+//   - «Tài khoản»: `GET /api/staff/thung-rac` — tài khoản cùng hồ sơ của nó (một dòng; Quản lý tài khoản không liệt kê tài khoản đã xoá nên không có trang mở thẳng tài khoản — tên chỉ dẫn sang HỒ SƠ của nó ở Danh bạ qua `hoSoId`), «Khôi phục» →
 //     `POST /api/staff/:id/khoi-phuc` (tài khoản VẪN NGƯNG — ADR-0164 Đ5; «Quyền xoá» tính lại theo công tắc vai trò hiện hành — ADR-0240 L1).
 //   Lý do NULL (người xoá để trống — 0198) ⇒ «Không nêu lý do». Hộp «Khôi phục» dùng chung (`hopCoLyDo`, lý do BẮT BUỘC — kiemLyDoXoa).
 // Khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản (ADR-0240 Đ4): ở đây chỉ còn lối sang.
