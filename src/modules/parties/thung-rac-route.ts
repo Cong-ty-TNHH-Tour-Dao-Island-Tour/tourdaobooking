@@ -13,7 +13,7 @@ import { can } from "../../shared/permissions";
 import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaHoSo } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
 import { CAU_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
-import { CAU_CHUA_KIEM_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac } from "../../shared/thung-rac-ho-so";
+import { CAU_CHUA_KIEM_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laHoSoVuaGanTaiKhoan, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac } from "../../shared/thung-rac-ho-so";
 import { PARTY_ID_RE } from "./rules";
 import { findParty, isOwnerCompanyParty } from "./repository";
 import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, danhSachThungRacHoSo, hoSoTrongThungRac, laVaDongMoThungRacHoSo, nguonDongMoHoSo } from "./thung-rac-repo";
@@ -60,18 +60,21 @@ export const thungRacHoSoRoutes = () => [
     const vuong = await ctx.vuongXoaHoSo(id);
     if (vuong === null) return CHUA_KIEM_DUOC();
     if (vuong.length > 0) return json(thanVuongXoa(vuong), 409);
-    // Câu gác CHƯA CHẠY cùng định nghĩa với câu đọc trên, ĐẦU lô: lệnh khác chen giữa lúc đọc và lúc ghi (đơn mới, quan hệ mới, số dư…) ⇒ cả lô lui.
-    const cauGac = await ctx.cauGacXoaHoSo(id);
-    if (cauGac === null) return CHUA_KIEM_DUOC();
+    // Câu gác CHƯA CHẠY cùng định nghĩa với câu đọc trên, ĐẦU lô: lệnh khác chen giữa lúc đọc và lúc ghi (đơn mới, quan hệ mới, số dư…) ⇒ cả lô lui. Thêm câu gác của staff «hồ sơ vẫn
+    // chưa có tài khoản» (vế `ganTaiKhoan` của quyenXoaHoSo): tài khoản tạo chen giữa ⇒ 409 ho_so_gan_tai_khoan, không để hồ sơ của tài khoản còn sống ở Thùng rác dạng «HO_SO».
+    const [cauGac, chuaCoTaiKhoan] = [await ctx.cauGacXoaHoSo(id), ctx.cauGacHoSoChuaCoTaiKhoan(id)];
+    if (cauGac === null || chuaCoTaiKhoan === null) return CHUA_KIEM_DUOC();
     const at = new Date().toISOString();
     try {
       await env.DB.batch([
+        chuaCoTaiKhoan,
         ...cauGac,
         cauChenThungRacHoSo(env.DB, { partyId: id, nguon: "HO_SO", at, by: staff.id, lyDo: lyDoCotThungRac(lyDoCua(raw)) }),
         auditStatement(env.DB, { staffId: staff.id, action: "party_trashed", at, targetType: "party", targetId: id, detail: lyDoXoaDeLuu(lyDoCua(raw)) }),
       ]);
     } catch (e) {
       if (laVaDongMoThungRacHoSo(e) || laLoiDaXoa(e)) return DA_XOA(); // hai lệnh Xoá cùng lúc: chỉ mục «một dòng mở mỗi hồ sơ»
+      if (laHoSoVuaGanTaiKhoan(e)) return error(409, "ho_so_gan_tai_khoan", cauTuChoiXoa("ho_so_gan_tai_khoan", "ho_so"));
       const ma = loaiVuongXoa(e);
       if (ma !== null) return json(thanVuongXoa(vuongSauGac((await ctx.vuongXoaHoSo(id)) ?? [], ma)), 409); // đọc lại để nói đúng điều và số
       throw e;

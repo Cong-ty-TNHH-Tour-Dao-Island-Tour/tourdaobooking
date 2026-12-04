@@ -98,6 +98,13 @@ export function vuongTuDem(dem: Partial<Record<MaVuongXoa, number>>): VuongXoa[]
 }
 
 // ---- Phần thuần của route Xoá / Khôi phục hồ sơ, tài khoản (Task 3) -----------------------------------------------------------------------------------------------------
+/**
+ * Dấu câu gác «hồ sơ vẫn chưa có tài khoản» của lô Xoá HỒ SƠ (staff dựng, gốc lắp ráp tiêm): một tài khoản được tạo trên hồ sơ GIỮA lúc đọc và lúc ghi ⇒ cả lô lui, route trả 409
+ * `ho_so_gan_tai_khoan` (hồ sơ gắn tài khoản chỉ xoá qua lệnh của tài khoản). Không thuộc DAU_VUONG_XOA: chỉ lô Xoá hồ sơ có, lô Xoá tài khoản thì không.
+ */
+export const DAU_HO_SO_VUA_GAN_TAI_KHOAN = "xoa_ho_so_vua_gan_tai_khoan";
+export const laHoSoVuaGanTaiKhoan = (e: unknown): boolean => (e instanceof Error ? e.message : String(e)).includes(DAU_HO_SO_VUA_GAN_TAI_KHOAN);
+
 /** Mã lỗi máy của 409 «còn vướng» (không hiện cho người dùng). */
 export const MA_CON_VUONG = "con_vuong";
 /** Câu khi một câu gác ném mà đọc lại không còn thấy vướng (dữ kiện vừa đổi rồi đổi lại). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu. */

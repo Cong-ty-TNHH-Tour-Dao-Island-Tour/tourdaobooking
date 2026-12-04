@@ -7,6 +7,7 @@
 // Import kèm đuôi .ts (bài kiểm kiến trúc nạp tệp này thẳng bằng Node).
 import { defineSql } from "../../shared/sql-registry.ts";
 import { NO_PARTY_LABEL } from "./repository.ts";
+import { DAU_HO_SO_VUA_GAN_TAI_KHOAN } from "../../shared/thung-rac-ho-so.ts";
 
 /** Dấu của câu gác lô Khôi phục: tài khoản không còn dòng mở (người khác vừa khôi phục). Chữ thường + gạch dưới, không chứa / không nằm trong dấu nào của DAU_VUONG_XOA, DAU_CHAN_XOA. */
 export const DAU_KHONG_O_THUNG_RAC_TAI_KHOAN = "khoi_phuc_tai_khoan_khong_o_thung_rac";
@@ -50,6 +51,18 @@ const KHOI_PHUC = defineSql(
 );
 export const cauKhoiPhucThungRacTaiKhoan = (db: D1Database, v: { staffId: string; at: string; by: string; lyDo: string }): D1PreparedStatement =>
   db.prepare(KHOI_PHUC).bind(v.staffId, v.at, v.by, v.lyDo);
+
+/**
+ * Câu gác của lô Xoá HỒ SƠ (không phải lô Xoá tài khoản): hồ sơ `?1` vẫn chưa có tài khoản nào — tài khoản được tạo trên hồ sơ giữa lúc đọc (`partyAccount`) và lúc ghi ⇒ ném lỗi
+ * mang dấu ⇒ cả lô lui (không để hồ sơ của một tài khoản còn sống ở Thùng rác với `nguon = 'HO_SO'`, khiến lệnh Xoá tài khoản sau đó vấp chỉ mục «một dòng mở»). Hồ sơ phụ đã gộp
+ * không xét: gộp chặn hồ sơ phụ có tài khoản (parties/gop.ts `merge_source_has_account`). parties không đọc bảng staff ⇒ gốc lắp ráp tiêm câu này vào route của parties.
+ */
+const GAC_HO_SO_CHUA_CO_TAI_KHOAN = defineSql(
+  "staff",
+  "thung_rac_gac_ho_so_chua_co_tai_khoan",
+  `SELECT json_extract('{}', '${DAU_HO_SO_VUA_GAN_TAI_KHOAN}') WHERE EXISTS (SELECT 1 FROM staff s WHERE s.party_id = ?1)`,
+);
+export const cauGacHoSoChuaCoTaiKhoan = (db: D1Database, partyId: string): D1PreparedStatement => db.prepare(GAC_HO_SO_CHUA_CO_TAI_KHOAN).bind(partyId);
 
 export interface TaiKhoanTrongThungRacRow { id: string; ten: string; nguoi_xoa: string; deleted_at: string; reason: string | null }
 /** Trang «Thùng rác» (ADR-0238 Đ6 — route hỏi `data.restore`): mọi tài khoản đang có dòng mở, mới xoá trước. Tên = tên hồ sơ (Toàn quyền xem đủ); người xoá = tên hiển thị. Không SĐT. */

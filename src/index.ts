@@ -43,7 +43,7 @@ import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, cauGacKyDieu
 import { cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
-import { accountOfParty, cauGacTaiKhoan, demQuyenCuoi, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh } from "./modules/staff";
+import { accountOfParty, cauGacHoSoChuaCoTaiKhoan, cauGacTaiKhoan, demQuyenCuoi, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh } from "./modules/staff";
 import { dayGoCua, dayGoCuaDoi, dongChuyenTheoId, tatMayCuaCacPhienStatement, tatMayCuaPhienStatement, tatMayStatement, tatMayTruPhienStatement, thongbaoModule } from "./modules/thongbao";
 import { troLyModule } from "./modules/tro-ly";
 import { cauChanXoaKhachTrenChuyen, cauGacXeChuyenCuaTap, chuyenChoTinTheoId, demXeChuyenCuaTap, dongBoChuyenChoDon, mocToiThieuHienHanh, nguongHetHanHienHanh, soKhachTrenChuyenChuaXong, suKienTheoYeuCau, taiXeLaiChang, vanChuyenModule, viecXeCuaNguoi } from "./modules/van-chuyen";
@@ -620,6 +620,8 @@ const APP_OPTIONS: AppOptions = {
     cauHoSoTaiKhoanVaoThungRac: (env, partyId, v) => cauHoSoTaiKhoanVaoThungRac(env.DB, partyId, v),
     cauHoSoTaiKhoanRaThungRac: (env, partyId, v) => cauHoSoTaiKhoanRaThungRac(env.DB, partyId, v),
     cauTatThongBaoTaiKhoan: (env, staffId, at, by) => tatMayStatement(env.DB, staffId, null, "tai-khoan-doi", at, by),
+    // Lô Xoá HỒ SƠ: câu gác của staff «hồ sơ vẫn chưa có tài khoản» (parties không đọc bảng staff).
+    cauGacHoSoChuaCoTaiKhoan: (env, partyId) => cauGacHoSoChuaCoTaiKhoan(env.DB, partyId),
     // KÊNH THU ĐỐI TÁC (ADR-0178 Đ1): `orders` không import billing — gốc lắp ráp tiêm hàm đọc công tắc «Khách của đối tác trả cho Công ty» (chụp lên đơn lúc lập).
     kenhThuHienTai: (env) => kenhThuHienTai(env.DB),
     chanKhaiCocLai: (env, staffId) => chanKhaiCocLai(env.DB, staffId),

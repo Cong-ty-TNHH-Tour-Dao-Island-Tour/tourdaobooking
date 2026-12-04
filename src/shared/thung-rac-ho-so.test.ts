@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
-  CAU_VUA_DOI_XOA, CAU_VUONG_XOA, DAU_VUONG_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, MA_CON_VUONG, cauDemVuongMau, cauGacVuongMau, gacTuDem, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac, vuongTuDem,
+  CAU_VUA_DOI_XOA, CAU_VUONG_XOA, DAU_HO_SO_VUA_GAN_TAI_KHOAN, DAU_VUONG_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, MA_CON_VUONG, laHoSoVuaGanTaiKhoan, cauDemVuongMau, cauGacVuongMau, gacTuDem, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac, vuongTuDem,
   type MaVuongXoa,
 } from "./thung-rac-ho-so.ts";
 import type { MaTuChoiXoa } from "./quyen-xoa.ts";
@@ -91,4 +91,16 @@ test("thanVuongXoa: 409 «còn vướng» nêu MỌI câu (mỗi câu một dòn
   assert.deepEqual(vuongSauGac([], "tap_ho_so_doi"), [{ ma: "tap_ho_so_doi", cau: CAU_VUONG_XOA.tap_ho_so_doi(0) }]);
   assert.deepEqual(vuongSauGac([], "don_chua_xoa"), [{ ma: "don_chua_xoa", cau: CAU_VUA_DOI_XOA }]);
   assert.doesNotMatch(CAU_VUA_DOI_XOA, /\b0\b/);
+});
+
+test("dấu «hồ sơ vừa gắn tài khoản» (câu gác riêng của lô Xoá hồ sơ): không nằm trong / không chứa dấu nào khác; loaiVuongXoa không nhận nó, laHoSoVuaGanTaiKhoan nhận", () => {
+  const khac = [...Object.values(DAU_VUONG_XOA), ...Object.values(DAU_CHAN_XOA), ...Object.values(DAU_CHAN_QUYEN_XOA)];
+  for (const d of khac) assert.ok(!d.includes(DAU_HO_SO_VUA_GAN_TAI_KHOAN) && !DAU_HO_SO_VUA_GAN_TAI_KHOAN.includes(d), d);
+  const db = new DatabaseSync(":memory:");
+  let loi: unknown = null;
+  try { db.prepare(`SELECT json_extract('{}', '${DAU_HO_SO_VUA_GAN_TAI_KHOAN}') WHERE 1`).all(); } catch (e) { loi = e; }
+  assert.ok(loi, "câu gác điều kiện đúng phải ném");
+  assert.equal(laHoSoVuaGanTaiKhoan(loi), true);
+  assert.equal(loaiVuongXoa(loi), null);
+  assert.equal(laHoSoVuaGanTaiKhoan(new Error("vuong_xoa_so_du_cong_no")), false);
 });

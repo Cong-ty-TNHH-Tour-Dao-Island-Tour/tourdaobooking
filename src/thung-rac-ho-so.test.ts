@@ -231,8 +231,25 @@ test("hồ sơ — còn vướng: là bên đặt của một đơn chưa xoá �
   assert.equal(dem(w, "SELECT count(*) AS n FROM audit_log WHERE action = 'party_trashed'"), 0);
 });
 
+test("hồ sơ — có tài khoản được tạo trên hồ sơ GIỮA lúc kiểm và lúc ghi ⇒ câu gác của staff làm cả lô lui, 409 ho_so_gan_tai_khoan (không để hồ sơ «HO_SO» của một tài khoản còn sống)", async () => {
+  const w = setup();
+  const k = hoSo(w, pid(1));
+  const TK_MOI = sid(51);
+  w.chenTruocLo((stmts: { sql: string }[]) => stmts.some((x) => /INSERT INTO pty_party_trash/.test(x.sql)), () => {
+    w.sqlite.prepare("INSERT INTO staff (id, full_name, phone, pin_hash, role, active, created_at, party_id) VALUES (?, '', '0907238451', 'x', 'sales', 1, ?, ?)").run(TK_MOI, AT, k);
+  });
+  const r = await xoaHs(w, QT, k);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "ho_so_gan_tai_khoan");
+  assert.equal(r.json.error.message, CAU_TU_CHOI_XOA.ho_so_gan_tai_khoan);
+  assert.deepEqual(dongMoHs(w, k), [], "cả lô lui");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM audit_log WHERE action = 'party_trashed'"), 0);
+  // Tài khoản đó vẫn xoá được bằng lệnh của tài khoản (không vướng dòng «HO_SO» mồ côi).
+  assert.equal((await xoaTk(w, SUP, TK_MOI)).status, 200);
+});
+
 test("hồ sơ — không kiểm được điều kiện (hàm tiêm ném lỗi) → 503, không ghi gì", async () => {
-  for (const ten of ["vuongXoaHoSo", "cauGacXoaHoSo"]) {
+  for (const ten of ["vuongXoaHoSo", "cauGacXoaHoSo", "cauGacHoSoChuaCoTaiKhoan"]) {
     const w = setup({ tiemNemLoi: ten });
     const k = hoSo(w, pid(1));
     const r = await xoaHs(w, QT, k);

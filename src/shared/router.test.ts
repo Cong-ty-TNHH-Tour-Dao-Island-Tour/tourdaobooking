@@ -962,3 +962,37 @@ test("ctx vuongXoa… / cauGacXoa…: có tiêm ⇒ kết quả; không tiêm / 
   assert.equal(log.length, 4);
   assert.equal(log.some((l) => /0912345678|bi mat/.test(l)), false, "log không mang nội dung lỗi");
 });
+
+// LÔ XOÁ / KHÔI PHỤC (ADR-0238 Phần 2, Task 3): bốn câu CHƯA CHẠY do gốc lắp ráp tiêm (accounts không có cạnh tới parties / thongbao; parties không đọc staff). Có tiêm ⇒ câu dựng trên env
+// BỌC của lệnh với đúng tham số; KHÔNG tiêm / hàm tiêm ném lỗi ⇒ null (route chặn 503, không chạy lô thiếu câu); log chỉ tên việc + tên lỗi.
+test("ctx cauHoSoTaiKhoanVaoThungRac / …RaThungRac / cauTatThongBaoTaiKhoan / cauGacHoSoChuaCoTaiKhoan: có tiêm ⇒ câu; không tiêm / lỗi ⇒ null, log không mang dữ liệu", async () => {
+  const env = { ten: "env-thu" } as unknown as Env;
+  const v = { at: "2026-12-04T00:00:00.000Z", by: "s-0", lyDo: null };
+  const mod: AppModule = {
+    name: "lo-xoa-gia",
+    routes: [route("GET", "/api/thu-lo-xoa", "staff", async (ctx) => json({
+      vao: ctx.cauHoSoTaiKhoanVaoThungRac("p-1", v), ra: ctx.cauHoSoTaiKhoanRaThungRac("p-1", { ...v, lyDo: "Xoá nhầm" }),
+      tat: ctx.cauTatThongBaoTaiKhoan("s-1", v.at, v.by), gac: ctx.cauGacHoSoChuaCoTaiKhoan("p-2"),
+    }))],
+  };
+  const base = { modules: [mod], currentStaff: async () => phien(staffOf(["SUPER_ADMIN"])) };
+  const injected = { isAssigned: async () => false, banHang: () => ({}) as never, maintenanceBlock: async () => null, partyAccount: async () => ({ linked: false }), baoThayDoi: async () => {}, dongBangTin: async () => {}, giaoLoDay: async () => [], lanGui: lanGuiGia().noi };
+  const goi = async (app: ReturnType<typeof createApp>) => (await (await app.fetch(new Request("http://x/api/thu-lo-xoa"), env, {} as ExecutionContext)).json()) as Record<string, unknown>;
+  const co = createApp({ ...base, injected: {
+    ...injected,
+    cauHoSoTaiKhoanVaoThungRac: (_e: Env, id: string, x: unknown) => ({ cau: "vao", id, x }),
+    cauHoSoTaiKhoanRaThungRac: (_e: Env, id: string, x: unknown) => ({ cau: "ra", id, x }),
+    cauTatThongBaoTaiKhoan: (_e: Env, id: string, at: string, by: string) => ({ cau: "tat", id, at, by }),
+    cauGacHoSoChuaCoTaiKhoan: (_e: Env, id: string) => ({ cau: "gac", id }),
+  } } as any);
+  assert.deepEqual(await goi(co), {
+    vao: { cau: "vao", id: "p-1", x: v }, ra: { cau: "ra", id: "p-1", x: { ...v, lyDo: "Xoá nhầm" } },
+    tat: { cau: "tat", id: "s-1", at: v.at, by: v.by }, gac: { cau: "gac", id: "p-2" },
+  });
+  assert.deepEqual(await goi(createApp({ ...base, injected } as any)), { vao: null, ra: null, tat: null, gac: null }, "không tiêm ⇒ null");
+  const hong = () => { throw new Error("bi mat 0912345678"); };
+  const { kq: kq2, log } = await imLog(async () => goi(createApp({ ...base, injected: { ...injected, cauHoSoTaiKhoanVaoThungRac: hong, cauHoSoTaiKhoanRaThungRac: hong, cauTatThongBaoTaiKhoan: hong, cauGacHoSoChuaCoTaiKhoan: hong } } as any)));
+  assert.deepEqual(kq2, { vao: null, ra: null, tat: null, gac: null }, "ném lỗi ⇒ null");
+  assert.equal(log.length, 4);
+  assert.equal(log.some((l) => /0912345678|bi mat/.test(l)), false, "log không mang nội dung lỗi");
+});

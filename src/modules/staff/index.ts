@@ -547,7 +547,7 @@ export { cauChotChinhSach, cauChotQuanTriKhac, demTaiKhoanKieuCuGiuQuyen, docNgu
 export { cauGacTaiKhoan, demQuyenCuoi, demToanQuyenConLai } from "./repository";
 // ADR-0238 Phần 2 (Task 3): Thùng rác của tài khoản — câu chưa chạy cho lô Xoá / Khôi phục của accounts, trang «Thùng rác» (khối Tài khoản).
 export {
-  cauChenThungRacTaiKhoan, cauGacDangOThungRacTaiKhoan, cauKhoiPhucThungRacTaiKhoan, danhSachThungRacTaiKhoan, laKhongOThungRacTaiKhoan, laVaDongMoThungRacTaiKhoan, taiKhoanTrongThungRac,
+  cauChenThungRacTaiKhoan, cauGacDangOThungRacTaiKhoan, cauGacHoSoChuaCoTaiKhoan, cauKhoiPhucThungRacTaiKhoan, danhSachThungRacTaiKhoan, laKhongOThungRacTaiKhoan, laVaDongMoThungRacTaiKhoan, taiKhoanTrongThungRac,
 } from "./thung-rac-repo";
 
 /**
