@@ -1308,9 +1308,11 @@ export const accountsModule: AppModule = {
       if (staffId !== null && !UUID_RE.test(staffId)) return error(400, "invalid_input", "Mã tài khoản không hợp lệ.");
       const liveOnly = url.searchParams.get("live") === "1";
       const nowIso = new Date().toISOString();
-      // ADR-0238 Phần 2 (Task 5 Bước 2 — N4): phiên của tài khoản ở Thùng rác (đã đóng cùng lô Xoá) không hiện ở sổ phiên.
-      const [tatCa, daXoa] = await Promise.all([listSessions(env.DB, staffId, liveOnly, nowIso), taiKhoanDaXoaTatCa(env.DB)]);
-      const rows = tatCa.filter((r) => !daXoa.has(r.staff_id));
+      // ADR-0238 Phần 2 (Task 5 Bước 2 — N4; vòng sửa 1 sau soát, m5): phiên của tài khoản ở Thùng rác (đã đóng cùng lô Xoá) không hiện ở sổ phiên — lọc TRONG câu listSessions, trước LIMIT 200.
+      // Mở thẳng một tài khoản (`staffId`) theo luật đường dẫn mở thẳng như GET /api/staff/:id/roles: tài khoản ở Thùng rác ⇒ 410 cho ghế xem được sổ phiên mà không giữ ô data.restore;
+      // Toàn quyền mở thẳng được (ruling 8a). Hôm nay auth.session.viewAll và data.restore cùng chỉ Toàn quyền ⇒ nhánh 410 là lưới cho ngày ô xem sổ phiên mở rộng.
+      if (staffId !== null && !can(staff, "data.restore") && (await taiKhoanTrongThungRac(env.DB, staffId))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+      const rows = await listSessions(env.DB, staffId, liveOnly, nowIso);
       const owners = await chuPhienTheoId(env.DB, [...new Set(rows.map((r) => r.staff_id))]);
       // Nút "Gỡ phiên + đặt lại PIN" chỉ hiện khi route reset-pin sẽ nhận: MỘT hàm datLaiPinDuoc (src/shared/roles.ts) — hai ô, không phải chính mình,
       // cấp dưới, luật quyền tiền (ADR-0090 đ2). Máy chủ tính để giao diện không chép luật cấp bậc.

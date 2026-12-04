@@ -664,6 +664,38 @@ test("Quản lý tài khoản: tài khoản đã xoá không còn ở danh sách
   assert.equal((await w.call("GET", `/api/staff/${QL}/roles`, { as: SUP })).status, 200, "Toàn quyền mở thẳng được (ruling 8a)");
 });
 
+// ---- Vòng sửa 1 sau soát Task 5 (m5): sổ phiên (GET /api/sessions, chỉ Toàn quyền — auth.session.viewAll) bỏ tài khoản đã xoá NGAY TRONG CÂU, trước LIMIT 200 (trước đây lọc sau: phiên
+// của tài khoản đã xoá chiếm trang, phiên người còn sống rơi khỏi trang). `?staffId=<tài khoản đã xoá>` theo luật đường dẫn mở thẳng như GET /api/staff/:id/roles: ghế xem được mà không giữ
+// ô data.restore ⇒ 410 (hôm nay không ghế nào như vậy — hai ô cùng chỉ Toàn quyền); Toàn quyền mở thẳng được (ruling 8a); ghế không xem được giữ 403 như với tài khoản còn sống.
+test("vòng sửa 1 (m5): sổ phiên lọc tài khoản đã xoá trước LIMIT 200 — 201 phiên mới hơn của tài khoản đã xoá không đẩy phiên người còn sống khỏi trang; ?staffId= tài khoản đã xoá: Toàn quyền mở thẳng, ghế khác 403 như cũ", async () => {
+  const w = setup();
+  await w.token(A); // một phiên còn sống của A (cũ hơn mọi phiên của B dưới đây)
+  const phienA = (w.q("SELECT id FROM aut_session WHERE staff_id = ?", A)[0] as { id: string }).id;
+  const chen = w.sqlite.prepare(`INSERT INTO aut_session (id, staff_id, method, single, device_label, created_at, last_seen_at, expires_at, ended_at, end_reason, created_by, updated_at)
+     VALUES (?, ?, 'PIN', 0, 'Máy cũ', ?, ?, ?, ?, 'dang_xuat', ?, ?)`);
+  const t0 = Date.now() + 60_000;
+  for (let i = 0; i < 201; i++) {
+    const at = new Date(t0 + i * 1000).toISOString();
+    chen.run(crypto.randomUUID(), B, at, at, at, at, B, at);
+  }
+  assert.equal((await xoaTk(w, SUP, B)).status, 200);
+  const ds = await w.call("GET", "/api/sessions", { as: SUP });
+  assert.equal(ds.status, 200, ds.text);
+  const phien = ds.json.sessions as { id: string; staffId: string }[];
+  assert.equal(phien.some((s) => s.staffId === B), false, "sổ phiên không còn phiên của tài khoản đã xoá");
+  assert.equal(phien.some((s) => s.id === phienA), true, `phiên của tài khoản còn sống phải còn trên trang 200 dòng (có ${phien.length} dòng)`);
+  // Mở thẳng một tài khoản: Toàn quyền thấy phiên của tài khoản đã xoá (ruling 8a); ghế khác 403 giống hệt tài khoản còn sống.
+  const mo = await w.call("GET", `/api/sessions?staffId=${B}`, { as: SUP });
+  assert.equal(mo.status, 200, mo.text);
+  assert.equal((mo.json.sessions as { staffId: string }[]).length, 200, "Toàn quyền mở thẳng: đủ trang phiên của tài khoản đã xoá");
+  for (const ghe of [ADM, QT]) {
+    const xoa = await w.call("GET", `/api/sessions?staffId=${B}`, { as: ghe });
+    const song = await w.call("GET", `/api/sessions?staffId=${A}`, { as: ghe });
+    assert.equal(song.status, 403, `${ghe} (đối chứng): ${song.text}`);
+    assert.deepEqual([xoa.status, xoa.json], [song.status, song.json], `${ghe}: ghế không xem sổ phiên giữ đúng 403`);
+  }
+});
+
 // ---- Ruling 18 (Task 5 vòng 2): định danh của bản ghi ĐÃ XOÁ VẪN GIỮ CHỖ (số CCCD — trigger 0032 —, số đăng nhập staff.phone UNIQUE). Khi người giữ là bản ghi đã xoá, 409 có sẵn GIỐNG HỆT
 // 409 khi người giữ còn sống (không câu nào lộ việc đã xoá) và thân không mang tên, mã, số điện thoại, số giấy tờ của bản ghi đã xoá. Không 500 (máy chủ không bỏ qua người giữ đã xoá).
 /** Phiếu đăng ký cá nhân tới CHỜ DUYỆT (khuôn bài «Trọng tâm soát 1»): số đăng nhập `sdt`, số CCCD `cccd`; `loiMoi` = mã lời mời phiếu đã dùng (vòng 3 — màn duyệt); `dat` = thân «Đạt»
