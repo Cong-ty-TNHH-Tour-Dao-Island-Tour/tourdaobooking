@@ -146,14 +146,25 @@ export const DEM_DON_GAN_HO_SO = `(SELECT count(*) FROM orders o WHERE o.id IN (
      SELECT x.id FROM orders x WHERE ${COT_BEN_DON.orders.map((c) => trongTap(`x.${c}`)).join(" OR ")}
      UNION SELECT t.order_id FROM ord_service_terms t WHERE ${COT_BEN_DON.ord_service_terms.map((c) => trongTap(`t.${c}`)).join(" OR ")})
    AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
-/** Mọi hồ sơ là BÊN của một đơn (theo `COT_BEN_DON`, mọi dòng bản chụp kể cả dòng đã thay), không NULL. */
-const HO_SO_BEN_CUA_DON = defineSql("orders", "thung_rac_ho_so_ben_cua_don", `SELECT DISTINCT p FROM (
+/** Mọi hồ sơ là BÊN của đơn ?1 (theo `COT_BEN_DON`, mọi dòng bản chụp kể cả dòng đã thay), cột `p` — MỘT đoạn cho câu đọc lẫn câu gác của lô Khôi phục. */
+const BEN_CUA_DON = `SELECT DISTINCT p FROM (
      ${COT_BEN_DON.orders.map((c) => `SELECT ${c} AS p FROM orders WHERE id = ?1`).join(" UNION ALL ")}
-     UNION ALL ${COT_BEN_DON.ord_service_terms.map((c) => `SELECT ${c} AS p FROM ord_service_terms WHERE order_id = ?1`).join(" UNION ALL ")}) WHERE p IS NOT NULL`);
+     UNION ALL ${COT_BEN_DON.ord_service_terms.map((c) => `SELECT ${c} AS p FROM ord_service_terms WHERE order_id = ?1`).join(" UNION ALL ")}) WHERE p IS NOT NULL`;
+const HO_SO_BEN_CUA_DON = defineSql("orders", "thung_rac_ho_so_ben_cua_don", BEN_CUA_DON);
 export async function hoSoBenCuaDon(db: D1Database, orderId: string): Promise<string[]> {
   const r = await db.prepare(HO_SO_BEN_CUA_DON).bind(orderId).all<{ p: string }>();
   return r.results.map((x) => x.p);
 }
+/**
+ * Câu gác CHƯA CHẠY của lô KHÔI PHỤC ĐƠN (đợt sửa cuối Task 7b mục 7; soát Task 6 phần 1, nhỏ 4): cổng `chanGhiHoSoDaXoa(...hoSoBenCuaDon)` của route kiểm TRƯỚC lô — lệnh Xoá hồ sơ chạy
+ * chen giữa (đơn đang ở Thùng rác nên không chặn nó) sẽ để lại đơn sống trỏ hồ sơ đã xoá (trái R-PTY-XOA-2). Câu này dựng từ CÙNG đoạn `BEN_CUA_DON`, đứng ĐẦU lô: một bên của đơn đang ở
+ * Thùng rác (tập hồ sơ — kể cả hồ sơ phụ — qua view công bố `v_pty_party_trash`) ⇒ ném lỗi mang dấu `DAU_KHOI_PHUC_BEN_DA_XOA` ⇒ cả lô lui; route trả 409 `ho_so_cua_don_da_xoa`.
+ */
+export const DAU_KHOI_PHUC_BEN_DA_XOA = "khoi_phuc_don_ben_da_xoa";
+const GAC_KHOI_PHUC_BEN_DA_XOA = defineSql("orders", "thung_rac_gac_khoi_phuc_ben_da_xoa",
+  `SELECT json_extract('{}', '${DAU_KHOI_PHUC_BEN_DA_XOA}') WHERE EXISTS (SELECT 1 FROM (${BEN_CUA_DON}) b WHERE b.p IN (SELECT t.party_id FROM v_pty_party_trash t))`);
+export const cauGacKhoiPhucBenDaXoa = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(GAC_KHOI_PHUC_BEN_DA_XOA).bind(orderId);
+export const laGacKhoiPhucBenDaXoa = (e: unknown): boolean => (e instanceof Error ? e.message : String(e)).includes(DAU_KHOI_PHUC_BEN_DA_XOA);
 /**
  * Câu gác của lô LẬP / LƯU NHÁP (ADR-0238 Phần 2, Task 6 — ruling 4; khuôn `SELECT json_extract('{}', '<dấu>') WHERE …` của DAU_CHAN_XOA): bên đặt gửi lên đã vào Thùng rác giữa lúc route
  * kiểm và lúc lô chạy ⇒ `BOOKER_VALUE` của repository.ts ra NULL, đơn sẽ lặng lẽ mất bên đặt. Câu này đứng TRƯỚC câu ghi đơn: dấu mở đầu bằng `da_xoa:` ⇒ đường hỏng làm cả lô lui và router

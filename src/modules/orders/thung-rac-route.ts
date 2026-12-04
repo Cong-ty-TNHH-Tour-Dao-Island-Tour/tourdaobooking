@@ -11,7 +11,10 @@ import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../../shared/q
 import { route } from "../../shared/router";
 import { HTTP_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, loaiChanXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
 import { CHI_TOAN_QUYEN, DA_XOA, lyDoCua, xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
-import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, hoSoBenCuaDon, laVaDongMoThungRac, nhapNguoiLapDaXoa } from "./thung-rac-repo";
+import {
+  cauChanLoiKhaiCoc, cauChenThungRac, cauGacKhoiPhucBenDaXoa, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, hoSoBenCuaDon, laGacKhoiPhucBenDaXoa, laVaDongMoThungRac,
+  nhapNguoiLapDaXoa,
+} from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
 /** ADR-0238 Phần 2 (Task 6, ruling 10c): một BÊN của đơn (COT_BEN_DON) đang ở Thùng rác ⇒ đơn khôi phục sẽ trỏ hồ sơ đã xoá. Câu chờ chủ chọn (Task 7 Bước 3 khai bảng tham chiếu). */
@@ -113,11 +116,19 @@ export const thungRacRoutes = () => [
     const benDaXoa = await chanGhiHoSoDaXoa(...(await hoSoBenCuaDon(env.DB, id)));
     if (benDaXoa) return benDaXoa.status === HTTP_DA_XOA ? KHOI_PHUC_HO_SO_TRUOC() : benDaXoa;
     const at = new Date().toISOString();
-    const kq = await env.DB.batch([
-      cauKhoiPhucThungRac(env.DB, { orderId: id, at, by: staff.id, lyDo }),
-      auditStatement(env.DB, { staffId: staff.id, action: "order_restored", at, orderId: id, targetType: "order", targetId: id, detail: `${don.order_code} · ${lyDo}` }, "changes() > 0"),
-    ]);
-    if ((kq[0]?.meta?.changes ?? 0) === 0) return error(409, "khong_o_thung_rac", "Đơn này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
+    // Đợt sửa cuối Task 7b (mục 7): câu gác CÙNG bộ cột đứng ĐẦU lô — lệnh Xoá hồ sơ chen giữa lúc qua cổng và lúc lô chạy ⇒ cả lô lui, cùng câu 409.
+    let kq: D1Result[];
+    try {
+      kq = await env.DB.batch([
+        cauGacKhoiPhucBenDaXoa(env.DB, id),
+        cauKhoiPhucThungRac(env.DB, { orderId: id, at, by: staff.id, lyDo }),
+        auditStatement(env.DB, { staffId: staff.id, action: "order_restored", at, orderId: id, targetType: "order", targetId: id, detail: `${don.order_code} · ${lyDo}` }, "changes() > 0"),
+      ]);
+    } catch (e) {
+      if (laGacKhoiPhucBenDaXoa(e)) return KHOI_PHUC_HO_SO_TRUOC();
+      throw e;
+    }
+    if ((kq[1]?.meta?.changes ?? 0) === 0) return error(409, "khong_o_thung_rac", "Đơn này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
     return json({ ok: true });
   }),
 ];

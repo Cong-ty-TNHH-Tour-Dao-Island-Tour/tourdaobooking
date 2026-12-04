@@ -203,6 +203,24 @@ test("orders (Task 6, ruling 10c) — khôi phục ĐƠN khi một BÊN của đ
   assert.deepEqual(loi, []);
 });
 
+test("orders (đợt sửa cuối Task 7b mục 7; soát Task 6 phần 1, nhỏ 4) — lệnh Xoá hồ sơ chen GIỮA lúc «Khôi phục» đơn qua cổng và lúc lô chạy ⇒ câu gác trong lô làm cả lô lui, 409 ho_so_cua_don_da_xoa; đơn vẫn ở Thùng rác, không nhật ký", async () => {
+  const w = setup();
+  const don = (await w.call("POST", "/api/orders", { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZB1", inDays(3))], bookerPartyId: HSY } })).json.order;
+  assert.equal((await w.call("POST", `/api/orders/${don.id}/status`, { as: A, body: { status: "confirmed" } })).status, 200);
+  assert.equal((await w.call("POST", `/api/orders/${don.id}/xoa`, { as: SUP, body: {} })).status, 200, "xoá đơn");
+  // Đơn đã xoá không chặn lệnh Xoá hồ sơ của nó ⇒ lệnh Xoá HSY (giả bằng dòng Thùng rác — đúng dòng lô Xoá hồ sơ chèn) chen vào ngay trước lô Khôi phục đơn.
+  w.chenTruocLo((stmts: { sql: string }[]) => stmts.some((s) => /UPDATE ord_order_trash SET restored_at/.test(s.sql)), () => {
+    const at = new Date().toISOString();
+    w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+      .run(crypto.randomUUID(), HSY, at, SUP, at, SUP, at, SUP);
+  });
+  const r = await w.call("POST", `/api/orders/${don.id}/khoi-phuc`, { as: SUP, body: { lyDo: "Khôi phục nhầm lần trước" } });
+  assert.equal(r.status, 409, `khôi phục đơn: ${r.text}`);
+  assert.equal(r.json?.error?.code, "ho_so_cua_don_da_xoa");
+  assert.equal(Number(w.q("SELECT count(*) AS n FROM ord_order_trash WHERE order_id = ? AND restored_at IS NULL", don.id)[0].n), 1, "đơn vẫn ở Thùng rác (trước: đơn sống trỏ hồ sơ đã xoá — trái R-PTY-XOA-2)");
+  assert.equal(Number(w.q("SELECT count(*) AS n FROM audit_log WHERE action = 'order_restored' AND target_id = ?", don.id)[0].n), 0, "không nhật ký khôi phục");
+});
+
 test("van-chuyen (Task 6; ruling 1) — xe, dòng giá thuê, chuyến, người đi kèm trỏ HỒ SƠ ở Thùng rác (bảng vc_* không có trigger): ghế làm được ⇒ 410, ghế khác ⇒ đúng mã của hồ sơ còn sống; không dòng nào đổi", async () => {
   const tat = batDongHo();
   try {
