@@ -31,6 +31,8 @@ import { giamPhiDonRoutes } from "./giam-phi-don-route";
 import { chuongTrinhPhiDonRoutes } from "./chuong-trinh-phi-don-route";
 export { chuongTrinhPhiDonHieuLuc } from "./chuong-trinh-phi-don-repo";
 export { mucGiamPhiDonTheoNgay } from "./giam-phi-don-repo";
+// ADR-0238 Phần 2 (Task 2): thoả thuận thương mại còn hiệu lực / sắp áp chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacThoaThuanCuaTap, demThoaThuanCuaTap } from "./repository";
 import { mucGiamPhiDonTheoNgay as mucGiamTheoNgay } from "./giam-phi-don-repo";
 import { chuongTrinhPhiDonHieuLuc as chuongTrinhHieuLuc } from "./chuong-trinh-phi-don-repo";
 import { capCuaBenDatNgay } from "./phi-don-repo.ts";

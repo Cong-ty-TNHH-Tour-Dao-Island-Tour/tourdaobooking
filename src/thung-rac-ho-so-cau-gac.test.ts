@@ -9,6 +9,9 @@ import { DEM_DON_DANG_LAM, DEM_DON_GAN_HO_SO } from "./modules/orders/thung-rac-
 import { DEM_BAN_HANG_PHU_TRACH_CUA_TAP, DEM_DON_DANG_PHU_TRACH_CUA_TAP } from "./modules/dispatch/repository.ts";
 import { DEM_CHUYEN_CHUA_XONG_CUA_TAP, DEM_XE_DANG_DUNG_CUA_TAP } from "./modules/van-chuyen/chuyen-repo.ts";
 import { DK_TAP_HO_SO_DOI } from "./modules/parties/repository.ts";
+import { DEM_HAN_MUC_MO_CUA_TAP, DEM_SO_DU_CUA_TAP } from "./modules/billing/repository.ts";
+import { DK_TRA_SAU_DOI } from "./modules/billing/tra-sau-repo.ts";
+import { DEM_CAP_RIENG_CUA_TAP, DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP } from "./modules/pricing/repository.ts";
 
 const sqlCua = (khoa: string): string => {
   const e = registeredSql().find((x) => `${x.module}.${x.name}` === khoa);
@@ -28,6 +31,14 @@ const CAP: readonly Cap[] = [
     doc: "van-chuyen.xoa_ho_so_vuong",
     cot: [["chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_chuyen"], ["xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_xe"]],
   },
+  { doc: "billing.xoa_ho_so_vuong", cot: [["so_du", DEM_SO_DU_CUA_TAP, "billing.xoa_ho_so_gac_so_du"], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP, "billing.xoa_ho_so_gac_han_muc"]] },
+  {
+    doc: "pricing.xoa_ho_so_vuong",
+    cot: [
+      ["dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP, "pricing.xoa_ho_so_gac_dieu_khoan"], ["muc_hoa_hong_rieng", DEM_MUC_RIENG_CUA_TAP, "pricing.xoa_ho_so_gac_muc_rieng"],
+      ["cap_rieng", DEM_CAP_RIENG_CUA_TAP, "pricing.xoa_ho_so_gac_cap_rieng"],
+    ],
+  },
 ];
 
 test("câu đọc = cauDemVuongMau(đúng các hằng); câu gác = gacTuDem(mã, đúng hằng) — từng chữ", () => {
@@ -42,4 +53,9 @@ test("mỗi mã điều kiện đếm có đúng một cặp đọc / gác; câu
   assert.equal(new Set(ma).size, ma.length, "một mã hai nơi đếm");
   for (const m of ma) assert.ok(m in DAU_VUONG_XOA, m);
   assert.equal(sqlCua("parties.xoa_gac_tap_ho_so"), cauGacVuongMau("tap_ho_so_doi", DK_TAP_HO_SO_DOI));
+});
+
+test("nợ Trả sau (đếm bằng hàm TypeScript, không có biểu thức SQL): câu gác số đơn = khuôn với tham số; câu gác phiên bản = khuôn + DK_TRA_SAU_DOI", () => {
+  assert.equal(sqlCua("billing.xoa_ho_so_gac_tra_sau_con_no"), cauGacVuongMau("tra_sau_con_no", "?1 > 0"));
+  assert.equal(sqlCua("billing.xoa_ho_so_gac_tra_sau_doi"), cauGacVuongMau("tra_sau_doi", DK_TRA_SAU_DOI));
 });

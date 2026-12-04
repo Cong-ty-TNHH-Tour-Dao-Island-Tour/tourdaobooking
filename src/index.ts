@@ -22,7 +22,7 @@ import { accountsModule } from "./modules/accounts";
 import { auditModule, auditStatement, auditToChucStatement, soatTienHangNgay } from "./modules/audit";
 import { anDanhPhienCuaTaiKhoanStatement, authModule, checkAuthConfig, clearAttempts, currentStaff, reserveAttempts } from "./modules/auth";
 import { bangtinModule, dongCua, phatChuyen, phatDon, xepHangDay } from "./modules/bangtin";
-import { billingModule, cauChanXoaDonCoTien, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
+import { billingModule, cauChanXoaDonCoTien, cauGacTienCuaTap, cauGacTraSauCuaTap, demTienCuaTap, traSauCuaTap, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
 import { receiptModule } from "./modules/receipt";
 import { catalogModule, danhMucChoTraSauDichVu, runScheduledSync } from "./modules/catalog";
 import { companyModule } from "./modules/company";
@@ -38,7 +38,7 @@ import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacTapHoSo, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
 } from "./modules/parties";
-import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
+import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
 import { cauGacDonDangLam, cauGacDonGanHoSo, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
@@ -301,18 +301,27 @@ async function loDuyetDangKy(db: D1Database, v: LoDuyetDangKyVao): Promise<LoDuy
  * Toàn quyền / quản trị viên cuối) CỘNG mọi điều kiện của hồ sơ gắn với nó (một lệnh xoá cả hai — kế hoạch «Quyết định»). Ngày «hôm nay» là ngày Việt Nam lúc gọi.
  */
 async function demVuongHoSo(db: D1Database, tap: readonly string[]): Promise<Partial<Record<MaVuongXoa, number>>> {
-  const [don, phuTrach, xeChuyen] = await Promise.all([demDonGanHoSo(db, tap), demPhuTrachCuaTap(db, tap), demXeChuyenCuaTap(db, tap)]);
-  return { ...don, ...phuTrach, ...xeChuyen };
+  const homNay = vnToday(new Date());
+  const [don, phuTrach, xeChuyen, tien, traSau, thoaThuan] = await Promise.all([
+    demDonGanHoSo(db, tap), demPhuTrachCuaTap(db, tap), demXeChuyenCuaTap(db, tap), demTienCuaTap(db, tap, homNay), traSauCuaTap(db, tap), demThoaThuanCuaTap(db, tap, homNay),
+  ]);
+  return { ...don, ...phuTrach, ...xeChuyen, ...tien, tra_sau_con_no: traSau.soDon, ...thoaThuan };
 }
-const cauGacHoSoTheoTap = (db: D1Database, partyId: string, tap: readonly string[]): D1PreparedStatement[] => [
-  cauGacTapHoSo(db, partyId, tap), cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap),
-];
+/** Câu gác theo tập đã đọc. Nợ Trả sau: số đơn còn nợ và phiên bản công nợ đọc NGAY LÚC DỰNG (khuôn cauGacPhienBan của ADR-0168). */
+async function cauGacHoSoTheoTap(db: D1Database, partyId: string, tap: readonly string[]): Promise<D1PreparedStatement[]> {
+  const homNay = vnToday(new Date());
+  const traSau = await traSauCuaTap(db, tap);
+  return [
+    cauGacTapHoSo(db, partyId, tap), cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap), ...cauGacTienCuaTap(db, tap, homNay),
+    ...cauGacTraSauCuaTap(db, traSau), ...cauGacThoaThuanCuaTap(db, tap, homNay),
+  ];
+}
 /** Hồ sơ KHÔNG gắn tài khoản (quyền xét trước bằng `quyenXoaHoSo`). */
 export async function vuongXoaHoSo(db: D1Database, partyId: string): Promise<VuongXoa[]> {
   return vuongTuDem(await demVuongHoSo(db, await tapHoSoXoa(db, partyId)));
 }
 export async function cauGacXoaHoSo(db: D1Database, partyId: string): Promise<D1PreparedStatement[]> {
-  return cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
+  return await cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
 }
 async function taiKhoanDeXoa(db: D1Database, staffId: string): Promise<{ partyId: string | null }> {
   const tk = await getStaffAccount(db, staffId);
@@ -330,7 +339,7 @@ export async function vuongXoaTaiKhoan(db: D1Database, staffId: string): Promise
 }
 export async function cauGacXoaTaiKhoan(db: D1Database, staffId: string): Promise<D1PreparedStatement[]> {
   const { partyId } = await taiKhoanDeXoa(db, staffId);
-  const hoSo = partyId === null ? [] : cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
+  const hoSo = partyId === null ? [] : await cauGacHoSoTheoTap(db, partyId, await tapHoSoXoa(db, partyId));
   return [cauGacDonDangLam(db, staffId), ...hoSo];
 }
 

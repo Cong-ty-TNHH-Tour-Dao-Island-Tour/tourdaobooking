@@ -188,3 +188,107 @@ test("tài khoản chưa có hồ sơ (dữ liệu cũ): chỉ xét việc riên
   await assert.rejects(() => vuongTk(w, "khong-co-tai-khoan-nay"));
   await assert.rejects(() => app.cauGacXoaTaiKhoan(w.env.DB, "khong-co-tai-khoan-nay"));
 });
+
+// ---- Tiền và thoả thuận thương mại (billing, pricing) ---------------------------------------------------------------------------------------------------------
+const homQuaVn = () => inDays(-1);
+/** Hồ sơ mang một vai (nhà cung cấp, đại lý…) — không tài khoản. */
+function hoSoVai(w: W, id: string, vai: string, ten: string): string {
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', ?, 1, ?, ?)").run(id, ten, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(id, ten, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, ?, '2026-01-01', ?, ?)").run(`r-${id}`, id, vai, AT, AT);
+  return id;
+}
+
+test("số dư: xét MỌI cặp nợ — số dư giữa hai bên đều không phải công ty chủ ⇒ chặn cả hai bên; cặp về 0 ⇒ hết chặn", async () => {
+  const w = setup();
+  const x = hoSo(w, pid(11), "Bên X");
+  const y = hoSo(w, pid(12), "Bên Y");
+  const d = await lap(w, A, [svc("ZB1", inDays(3))]);
+  // Dòng sổ thẳng (sổ chỉ thêm; loại «Hoa hồng» giữa hai bên đều không phải công ty chủ — đủ để thấy phép cộng theo CẶP, không phải đường nghiệp vụ thật).
+  const dong = (id: string, no: string, duocNo: string) =>
+    w.sqlite.prepare("INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at) VALUES (?, 'ps-xy', ?, ?, 150000, 'HOA_HONG', ?, ?, ?)").run(id, no, duocNo, d.id, AT, AT);
+  w.sqlite.prepare("INSERT INTO bil_posting (id, kind_code, order_id, occurred_date, created_at, updated_at) VALUES ('ps-xy', 'SETTLEMENT', ?, '2026-11-01', ?, ?)").run(d.id, AT, AT);
+  dong("ln-xy", x, y);
+  const congTy = (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;
+  assert.notEqual(x, congTy);
+  await kiem(w, "hs", x, ["so_du"], "bên nợ");
+  await kiem(w, "hs", y, ["so_du"], "bên được nợ");
+  dong("ln-yx", y, x);
+  await kiem(w, "hs", x, [], "dòng ngược chiều cùng số ⇒ số dư của cặp về 0");
+  await kiem(w, "hs", y, [], "dòng ngược chiều cùng số ⇒ số dư của cặp về 0");
+});
+
+test("Trả sau: đơn trả sau còn nợ chặn kể cả khi đơn ĐÃ XOÁ; hạn mức trả sau mở chặn tới khi «Đóng hạn mức»; câu gác bắt công nợ trả sau đổi giữa lúc đọc và lúc ghi", async () => {
+  const w = setup();
+  const DT = "0e238222-0000-4000-8000-00000000d701";
+  const ben = `pty-${DT}`;
+  const { seedStaff } = await import("../tests/audit/harness.mjs");
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  seedStaff(w.sqlite, { id: DT, phone: "0900000071", name: "Đại Lý Trả Sau", perms: ["PARTNER"] });
+  assert.equal((await w.call("POST", "/api/tra-sau/han-muc", { as: SUP, body: { partyId: ben, hanMuc: 10_000_000, gioTra: 36, gioAnHan: 12, lyDo: "thử" } })).status, 201);
+  await kiem(w, "hs", ben, ["han_muc_tra_sau"], "hạn mức mở");
+  const r = await w.call("POST", "/api/orders", { as: A, body: { customerName: "Khách Trả Sau", customerPhone: "0912345678", bookerPartyId: ben, paymentTerm: "CREDIT", services: [svc("ZB1", inDays(2))] } });
+  assert.equal(r.status, 201, r.text);
+  await xacNhan(w, r.json.order.id);
+  await kiem(w, "hs", ben, ["don_chua_xoa", "tra_sau_con_no", "han_muc_tra_sau"], "đơn trả sau còn sống còn nợ");
+  const x = await w.call("POST", `/api/orders/${r.json.order.id}/xoa`, { as: SUP, body: { lyDo: "Nhập trùng đơn" } });
+  assert.equal(x.status, 200, x.text);
+  await kiem(w, "hs", ben, ["tra_sau_con_no", "han_muc_tra_sau"], "đơn đã xoá: không còn «đơn gắn», nợ trả sau vẫn tính (chủ C2)");
+  await kiem(w, "tk", DT, ["tra_sau_con_no", "han_muc_tra_sau"], "tài khoản xét cả hồ sơ của nó");
+  const gac = await app.cauGacXoaHoSo(w.env.DB, ben);
+  assert.equal((await w.call("POST", `/api/tra-sau/han-muc/${ben}/ngung`, { as: SUP, body: {} })).status, 200, "Đóng hạn mức (đường thật)");
+  await kiem(w, "hs", ben, ["tra_sau_con_no"], "đã đóng hạn mức");
+  const nem = new Set<string>();
+  for (const c of gac) { const m = await chayGac([c], w); if (m) nem.add(m); }
+  assert.ok(nem.has("tra_sau_doi"), "câu gác dựng trước khi đóng hạn mức bắt phiên bản công nợ trả sau đã đổi");
+  assert.equal(nem.has("han_muc_tra_sau"), false, "hạn mức đã đóng: câu gác hạn mức qua");
+});
+
+test("điều khoản nhà cung cấp còn hiệu lực ⇒ không xoá được; (đối chứng) bỏ qua điều kiện mà xoá thì xác nhận đơn của dịch vụ đó HỎNG; ngừng điều khoản bằng route thật rồi xoá ⇒ xác nhận đơn vẫn chạy", async () => {
+  const w = setup();
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const ncc = hoSoVai(w, pid(21), "SUPPLIER", "Nhà Cung Cấp Thử");
+  const t = await w.call("POST", "/api/pricing/cung-ung", { as: SUP, body: { phamVi: "SERVICE", catalogCode: "ZB1", nguoiBanPartyId: ncc, tyLeMuaBp: 8000, tuNgay: "2026-01-01" } });
+  assert.equal(t.status, 201, t.text);
+  const termId = t.json.dong.id as string;
+  await kiem(w, "hs", ncc, ["dieu_khoan_cung_ung"], "điều khoản đang hiệu lực");
+  // Đối chứng (vì sao phải chặn): đặt thẳng dòng Thùng rác khi điều khoản còn mở ⇒ xác nhận đơn ZB1 của NGƯỜI KHÁC vấp trigger xoa_hs_ord_service_terms.
+  const trashId = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)").run(trashId, ncc, AT, SUP, AT, SUP, AT, SUP);
+  const hong = await lap(w, B, [svc("ZB1", inDays(3))]);
+  const xnHong = await w.xacNhanDon(hong.id, B);
+  assert.equal(xnHong.status, 410, "xác nhận đơn của người khác hỏng (410 «đã bị xoá») khi nhà cung cấp đã xoá mà điều khoản còn mở");
+  assert.equal(xnHong.json?.error?.code, "da_xoa");
+  w.sqlite.prepare("UPDATE pty_party_trash SET restored_at = ?, restored_by = ?, restore_reason = 'đối chứng', updated_at = ?, updated_by = ? WHERE id = ?").run(AT, SUP, AT, SUP, trashId);
+  // Đường đúng: ngừng điều khoản (ngày cuối = hôm qua) ở màn «Nhà cung cấp» ⇒ hết vướng ⇒ xoá ⇒ xác nhận đơn ZB1 vẫn chạy, bên bán về công ty chủ.
+  const dong = await w.call("POST", `/api/pricing/cung-ung/${termId}/dong`, { as: SUP, body: { denNgay: homQuaVn() } });
+  assert.equal(dong.status, 200, dong.text);
+  await kiem(w, "hs", ncc, [], "điều khoản đã ngừng (ngày cuối đã qua)");
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), ncc, AT, SUP, AT, SUP, AT, SUP);
+  const tot = await lap(w, B, [svc("ZB1", inDays(4))]);
+  const xn = await w.xacNhanDon(tot.id, B);
+  assert.equal(xn.status, 200, xn.text);
+  const congTy = (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;
+  assert.deepEqual(w.q("SELECT DISTINCT seller_party_id AS s FROM ord_service_terms WHERE order_id = ?", tot.id).map((x: any) => x.s), [congTy], "bên bán về công ty chủ");
+});
+
+test("mức hoa hồng riêng và cấp riêng: đang hiệu lực, SẮP ÁP đều chặn; đã huỷ hoặc ngày cuối đã qua thì không", async () => {
+  const w = setup();
+  const dl = hoSoVai(w, pid(31), "TRAVEL_AGENCY", "Đại Lý Thử");
+  w.sqlite.prepare("INSERT INTO prc_rate_tier (code, name, name_key, active, created_at, updated_at) VALUES ('CAP-THU-XOA', 'Cấp thử xoá', 'cap thu xoa', 1, ?, ?)").run(AT, AT);
+  const muc = (id: string, tu: string, den: string | null) =>
+    w.sqlite.prepare("INSERT INTO prc_commission_rule (id, target_party_id, scope, kind, rate_bp, valid_from_date, valid_to_date, created_at, updated_at) VALUES (?, ?, 'ALL', 'RATE', 500, ?, ?, ?, ?)").run(id, dl, tu, den, AT, AT);
+  muc("muc-cu", "2026-01-01", "2026-02-01");
+  w.sqlite.prepare("INSERT INTO prc_party_tier (id, party_id, tier_code, valid_from_date, valid_to_date, created_at, updated_at) VALUES ('cap-cu', ?, 'CAP-THU-XOA', '2026-01-01', '2026-02-01', ?, ?)").run(dl, AT, AT);
+  await kiem(w, "hs", dl, [], "chỉ còn dòng đã hết hạn");
+  muc("muc-sap", inDays(10), null);
+  w.sqlite.prepare("INSERT INTO prc_party_tier (id, party_id, tier_code, valid_from_date, created_at, updated_at) VALUES ('cap-sap', ?, 'CAP-THU-XOA', ?, ?, ?)").run(dl, inDays(10), AT, AT);
+  await kiem(w, "hs", dl, ["muc_hoa_hong_rieng", "cap_rieng"], "mức riêng, cấp riêng sắp áp");
+  w.sqlite.prepare("UPDATE prc_commission_rule SET voided_at = ?, voided_by = ?, updated_at = ? WHERE id = 'muc-sap'").run(AT, ADM, AT);
+  w.sqlite.prepare("UPDATE prc_party_tier SET voided_at = ?, voided_by = ?, updated_at = ? WHERE id = 'cap-sap'").run(AT, ADM, AT);
+  await kiem(w, "hs", dl, [], "đã huỷ");
+  muc("muc-nay", "2026-03-01", null);
+  await kiem(w, "hs", dl, ["muc_hoa_hong_rieng"], "đang hiệu lực, chưa có ngày cuối");
+  w.sqlite.prepare("UPDATE prc_commission_rule SET valid_to_date = ?, updated_at = ? WHERE id = 'muc-nay'").run(inDays(0), AT);
+  await kiem(w, "hs", dl, ["muc_hoa_hong_rieng"], "ngày cuối là hôm nay: vẫn còn hiệu lực hôm nay");
+});

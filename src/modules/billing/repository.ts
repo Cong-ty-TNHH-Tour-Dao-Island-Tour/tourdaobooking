@@ -8,6 +8,7 @@
 // bên thua đua không để lại dòng nào (kế hoạch §3.3).
 import { defineSql } from "../../shared/sql-registry.ts";
 import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
+import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Đọc
@@ -612,3 +613,24 @@ export async function donDaCoDongTien(db: D1Database, orderId: string): Promise<
  */
 const CHAN_XOA_DON_CO_TIEN = defineSql("billing", "chan_xoa_don_co_tien", `SELECT json_extract('{}', '${DAU_CHAN_XOA.tien}') WHERE ${DK_DON_CO_DONG_TIEN}`);
 export const cauChanXoaDonCoTien = (db: D1Database, orderId: string): D1PreparedStatement => db.prepare(CHAN_XOA_DON_CO_TIEN).bind(orderId);
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»; ADR-0164 Đ2) ---------------------------------------------------
+// ?1 = TẬP HỒ SƠ (mảng JSON; hồ sơ + hồ sơ phụ đã gộp), ?2 = hôm nay (ngày Việt Nam). CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng (bài so đôi
+// src/thung-rac-ho-so-cau-gac.test.ts). Sổ bil_* không bị trigger 0198 chặn (ADR-0165 Đ3) nên «còn số dư thì không xoá» là lớp chặn của hồ sơ có dòng sổ.
+/**
+ * «Không còn số dư» xét MỌI cặp nợ có hồ sơ của tập — không chỉ cặp với công ty chủ như `balanceOfParty`: số cặp (hồ sơ của tập, bên kia bất kỳ) có tổng hai chiều qua mọi đơn khác 0
+ * (cùng phép cộng của view `v_bil_party_balance`). Nợ Trả sau theo đơn tính riêng (`traSauCuaTap`).
+ */
+export const DEM_SO_DU_CUA_TAP = `(SELECT count(*) FROM (SELECT b.party_id FROM v_bil_party_balance b WHERE ${trongTap("b.party_id")}
+     GROUP BY b.party_id, b.counterparty_id HAVING SUM(b.balance) <> 0))`;
+/** Hạn mức Trả sau còn hiệu lực hoặc sắp áp (ngày cuối chưa qua) — «Đóng hạn mức» đặt ngày cuối là hôm qua nên hết vướng ngay. */
+export const DEM_HAN_MUC_MO_CUA_TAP = `(SELECT count(*) FROM bil_credit_limit c WHERE ${trongTap("c.party_id")} AND (c.valid_to_date IS NULL OR c.valid_to_date >= ?2))`;
+const VUONG_XOA = defineSql("billing", "xoa_ho_so_vuong", cauDemVuongMau([["so_du", DEM_SO_DU_CUA_TAP], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP]]));
+const GAC_SO_DU = defineSql("billing", "xoa_ho_so_gac_so_du", gacTuDem("so_du", DEM_SO_DU_CUA_TAP));
+const GAC_HAN_MUC = defineSql("billing", "xoa_ho_so_gac_han_muc", gacTuDem("han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP));
+export async function demTienCuaTap(db: D1Database, tap: readonly string[], homNay: string): Promise<{ so_du: number; han_muc_tra_sau: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap), homNay).first<{ so_du: number; han_muc_tra_sau: number }>();
+  return { so_du: r?.so_du ?? 0, han_muc_tra_sau: r?.han_muc_tra_sau ?? 0 };
+}
+export const cauGacTienCuaTap = (db: D1Database, tap: readonly string[], homNay: string): D1PreparedStatement[] =>
+  [db.prepare(GAC_SO_DU).bind(JSON.stringify(tap)), db.prepare(GAC_HAN_MUC).bind(JSON.stringify(tap), homNay)];

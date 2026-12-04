@@ -6,7 +6,7 @@ import { addDays, vnToday } from "../../shared/vn-date";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
 import { dauTraSauDichVu } from "./tra-sau-dich-vu-route";
 import {
-  benCoDonTraSau, benDuocHuong, donTraSauCuaCacBen, donTraSauTheoId, hanMucRowMoiBen, hanMucRowTai, phienBanHienTai,
+  benCoDonTraSau, benDuocHuong, donTraSauCuaCacBen, donTraSauTheoId, hanMucRowMoiBen, hanMucRowTai, phienBanCuaTap, phienBanHienTai,
   type DonTraSauRow, type HanMucRow,
 } from "./tra-sau-repo";
 
@@ -54,6 +54,15 @@ export async function noCacBenDat(db: D1Database, partyIds: readonly string[], b
     if (quaHan(moc)) b.coDonQuaHan = true;
   }
   return out;
+}
+/**
+ * Xoá hồ sơ / tài khoản (ADR-0238 Phần 2, Task 2; kế hoạch «Quyết định»: «Không còn số dư» cộng `conNoTraSau`): số đơn Trả sau còn nợ của TẬP hồ sơ — kể cả đơn ĐÃ XOÁ (chủ C2: nợ
+ * Trả sau vẫn tính đơn đã xoá) — cùng phiên bản công nợ của từng bên, đọc TRƯỚC khi tính nợ (nợ đổi sau lúc đọc phiên bản ⇒ phiên bản tăng ⇒ câu gác `tra_sau_doi` bắt).
+ */
+export async function traSauCuaTap(db: D1Database, tap: readonly string[]): Promise<{ soDon: number; phienBan: { p: string; v: number }[] }> {
+  const phienBan = await phienBanCuaTap(db, tap);
+  const no = await noCacBenDat(db, tap);
+  return { soDon: [...no.values()].reduce((n, b) => n + b.don.length, 0), phienBan };
 }
 export const noCuaBenDat = async (db: D1Database, partyId: string, bayGio: string = bayGioMacDinh()): Promise<NoBenDat> =>
   (await noCacBenDat(db, [partyId], bayGio)).get(partyId)!;

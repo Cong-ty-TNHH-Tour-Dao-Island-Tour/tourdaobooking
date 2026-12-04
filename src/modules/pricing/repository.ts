@@ -1,6 +1,7 @@
 // SQL của module pricing (ADR-0077, ADR-0078 B1; ADR-0117 lần 2): các bảng prc_* + đọc view công bố của parties (v_pty_open_role, v_pty_party_label) và catalog
 // (v_ctl_service_group). Không JOIN bảng của module khác (Hiến chương 5.3). Câu TĨNH.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 
 export interface RuleRow {
   id: string; target_party_id: string | null; target_role_code: string | null; scope: "SERVICE" | "GROUP" | "ALL"; catalog_code: string | null; group_code: string | null;
@@ -366,3 +367,26 @@ export const cauApCsDangKy = (db: D1Database, v: { id: string; partyId: string; 
   db.prepare(CS_DK_AP).bind(v.id, v.partyId, v.roleCode, v.ngayDuyet, v.at, v.approverId, v.policyId);
 export const cauThemGioiHanNhap =(db: D1Database, v: { id: string; tranTyLeBp: number; buocTien: number; tuLuc: string; tuLucDaDoc: string; at: string; by: string }): D1PreparedStatement =>
   db.prepare(GIOI_HAN_THEM).bind(v.id, v.tranTyLeBp, v.buocTien, v.tuLuc, v.at, v.by, v.tuLucDaDoc);
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; lời chủ P2-2 2026-12-03: thoả thuận thương mại còn hiệu lực hoặc sắp áp thì phải đóng trước) -------------------
+// ?1 = TẬP HỒ SƠ (mảng JSON), ?2 = hôm nay (ngày Việt Nam). «Còn hiệu lực hoặc sắp áp» = chưa huỷ và ngày cuối chưa qua (cùng nghĩa R-PRC-5 / VIEC_DO_KHI_THOI_VAI). CHỈ gốc lắp ráp gọi.
+// Đường đóng thật: điều khoản — màn «Nhà cung cấp» (POST /api/pricing/cung-ung/:id/dong); mức riêng — màn «Hoa hồng đối tác» (/hoa-hong/:id/dong); cấp riêng — màn «Cấp độ đại lý» và
+// Danh bạ (/muc-rieng/:id/ket-thuc). Điều khoản bị lô XÁC NHẬN ĐƠN chép vào ord_service_terms (DK_NGAY ở ngày xác nhận) — xoá nhà cung cấp còn điều khoản mở sẽ làm hỏng xác nhận đơn của
+// người khác (trigger xoa_hs_ord_service_terms), nên điều kiện này là bắt buộc, không phải lọc đọc.
+export const DEM_DIEU_KHOAN_CUA_TAP = `(SELECT count(*) FROM prc_supply_term t WHERE (${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")})
+     AND (t.valid_to_date IS NULL OR t.valid_to_date >= ?2))`;
+export const DEM_MUC_RIENG_CUA_TAP = `(SELECT count(*) FROM prc_commission_rule r WHERE ${trongTap("r.target_party_id")} AND r.voided_at IS NULL
+     AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))`;
+export const DEM_CAP_RIENG_CUA_TAP = `(SELECT count(*) FROM prc_party_tier g WHERE ${trongTap("g.party_id")} AND g.voided_at IS NULL
+     AND (g.valid_to_date IS NULL OR g.valid_to_date >= ?2))`;
+const VUONG_XOA = defineSql("pricing", "xoa_ho_so_vuong",
+  cauDemVuongMau([["dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP], ["muc_hoa_hong_rieng", DEM_MUC_RIENG_CUA_TAP], ["cap_rieng", DEM_CAP_RIENG_CUA_TAP]]));
+const GAC_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_gac_dieu_khoan", gacTuDem("dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP));
+const GAC_MUC_RIENG = defineSql("pricing", "xoa_ho_so_gac_muc_rieng", gacTuDem("muc_hoa_hong_rieng", DEM_MUC_RIENG_CUA_TAP));
+const GAC_CAP_RIENG = defineSql("pricing", "xoa_ho_so_gac_cap_rieng", gacTuDem("cap_rieng", DEM_CAP_RIENG_CUA_TAP));
+export async function demThoaThuanCuaTap(db: D1Database, tap: readonly string[], homNay: string): Promise<{ dieu_khoan_cung_ung: number; muc_hoa_hong_rieng: number; cap_rieng: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap), homNay).first<{ dieu_khoan_cung_ung: number; muc_hoa_hong_rieng: number; cap_rieng: number }>();
+  return { dieu_khoan_cung_ung: r?.dieu_khoan_cung_ung ?? 0, muc_hoa_hong_rieng: r?.muc_hoa_hong_rieng ?? 0, cap_rieng: r?.cap_rieng ?? 0 };
+}
+export const cauGacThoaThuanCuaTap = (db: D1Database, tap: readonly string[], homNay: string): D1PreparedStatement[] =>
+  [GAC_DIEU_KHOAN, GAC_MUC_RIENG, GAC_CAP_RIENG].map((sql) => db.prepare(sql).bind(JSON.stringify(tap), homNay));
