@@ -22,6 +22,7 @@ import { can, holdsPartner, type PermissionCode } from "../../shared/permissions
 import { normalizePhone } from "../../shared/phone";
 import { route, type AppModule, type Ctx } from "../../shared/router";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, veKhoiPhucTruoc } from "../../shared/thung-rac";
+import { CHU_HO_SO_DA_XOA } from "../../shared/thung-rac-ho-so";
 import { cauConNoTraSau, laLoiPhienBanTraSau, type MaKhongTraSau } from "../../shared/tra-sau";
 import type { DonCuaNguoiDatTom, GopHoSoNoi, PartyAccountVerdict, TaiKhoanXacMinh, ViecDoKhiThoiVai } from "../../shared/router";
 import { vnToday } from "../../shared/vn-date";
@@ -1753,8 +1754,10 @@ export const partiesModule: AppModule = {
       if (!can(staff, "admin.manage")) return ADMIN_ONLY();
       if (!can(staff, "party.erasure.process")) return ERASURE_FORBIDDEN();
       const ds = await anhTrongPham(env.DB, staff, await taiKhoanXacMinh(), vnToday(new Date()));
+      // Ruling 21 (ADR-0238 Phần 2, Task 5 vòng 3): ảnh của hồ sơ ở Thùng rác VẪN ở hàng chờ (dọn đúng hạn — khuôn Phần 1); route mở cho Quản trị (không chỉ Toàn quyền) ⇒ tên thay bằng
+      // chữ trung tính, không mã hồ sơ.
       return json({
-        anh: ds.map((r): AnhCanXoaDto => ({ id: r.id, tenHoSo: r.ten_ho_so, loaiGiayTo: r.loai_giay_to, lyDo: r.ly_do as AnhCanXoaDto["lyDo"], taiLuc: r.created_at })),
+        anh: ds.map((r): AnhCanXoaDto => ({ id: r.id, tenHoSo: r.ho_so_da_xoa ? CHU_HO_SO_DA_XOA : r.ten_ho_so, loaiGiayTo: r.loai_giay_to, lyDo: r.ly_do as AnhCanXoaDto["lyDo"], taiLuc: r.created_at })),
       } satisfies AnhCanXoaResponse);
     }),
 

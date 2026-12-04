@@ -1366,7 +1366,8 @@ export interface PhieuXoaRow {
   reason_code: string | null; name_kept: number | null; retained_codes: string | null; offsite_at: string | null; created_at: string; created_by: string;
 }
 /** `storage_key` chỉ để xoá kho SAU lô quyết xoá — route KHÔNG đưa ra DTO. `loai_giay_to` = tên loại giấy tờ đang nối (null = không nối đâu). */
-export interface AnhHetGiuRow { id: string; party_id: string; storage_key: string; created_at: string; ten_ho_so: string; loai_giay_to: string | null; ly_do: string }
+/** `ho_so_da_xoa` (ruling 21, Task 5 vòng 3): hồ sơ của ảnh đang ở Thùng rác (cả tập) — hàng chờ dọn ảnh GIỮ dòng (ảnh vẫn phải dọn) nhưng route thay tên bằng chữ trung tính. */
+export interface AnhHetGiuRow { id: string; party_id: string; storage_key: string; created_at: string; ten_ho_so: string; ho_so_da_xoa: number; loai_giay_to: string | null; ly_do: string }
 export interface XemTruocXoa { giayTo: number; phieuTuKhai: number; lienHe: number; coNgaySinh: boolean; tep: number }
 
 /** Tập hồ sơ của một phiếu: hồ sơ chính + hồ sơ đã gộp vào nó (một bước — ADR-0068 Đ3). `n` = số thứ tự tham số mang mã hồ sơ. */
@@ -1520,6 +1521,7 @@ const LY_DO_ANH = `CASE
   ELSE 'KHONG_NOI' END`;
 const LIST_ANH_HET_GIU = defineSql("parties", "list_attachments_without_keep_reason",
   `SELECT a.id, a.party_id, a.storage_key, a.created_at, p.display_name AS ten_ho_so,
+     EXISTS (SELECT 1 FROM v_pty_party_trash x WHERE x.party_id = a.party_id) AS ho_so_da_xoa,
      COALESCE(
        (SELECT t.name FROM pty_attachment_link l JOIN pty_person_document d ON l.target_kind = 'PERSON_DOCUMENT' AND d.id = l.target_id
           JOIN pty_person_document_type t ON t.code = d.document_type_code WHERE l.attachment_id = a.id ORDER BY l.created_at, l.target_id LIMIT 1),

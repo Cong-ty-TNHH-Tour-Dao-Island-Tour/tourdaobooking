@@ -86,6 +86,8 @@ export const HP = {
 export const TK2 = { id: "0d238504-0000-4000-8000-000000000001", ten: "Nhân Viên Hai Wqtkz", sdt: "0648259374" };
 TK2.party = `pty-${TK2.id}`;
 export const ORG_Q = "0d238505-0000-4000-8000-000000000001";
+/** Vòng 3 (ruling 21): mã một ảnh của HS hết lý do giữ (hàng chờ dọn ảnh). */
+const ANH_HS = "0d238506-0000-4000-8000-000000000001";
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
 /** Ngăn cách giữa các chữ số: dấu cách, chấm, gạch, ngoặc (tối đa hai ký tự liền). */
@@ -188,7 +190,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
-export const TRAN_CHUA_NHAY_HO_SO = 63; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»)
+export const TRAN_CHUA_NHAY_HO_SO = 62; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -209,6 +211,7 @@ export const PHAI_NHAY_HO_SO = [
   "POST /api/parties/:id/merge/preview", // Task 5 Bước 5: gieo bằng đường dẫn mở thẳng hồ sơ phụ đã xoá (THAM_SO_HO_SO)
   // Task 5 vòng 2: cặp nghi trùng HS – TK; phiếu tự khai đang chờ của TK2 (hàng chờ + chi tiết); màn tổ chức của ORG_Q (mở thẳng); màn xác minh phiếu đăng ký khai số CCCD của HS (gợi ý khớp).
   "GET /api/parties/duplicates", "GET /api/parties/xac-minh", "GET /api/parties/xac-minh/:pid", "GET /api/parties/:id/to-chuc", "GET /api/dang-ky/phieu/:id",
+  "GET /api/parties/anh-can-xoa", // vòng 3 (ruling 21): ảnh hết lý do giữ của HS — S2 giữ dòng, tên thay bằng chữ trung tính
 ];
 
 /**
@@ -245,9 +248,7 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
   "GET /api/parties/:id/documents/:did/tep/:tid":
-    "byte tệp giấy tờ của hồ sơ — Task 5 vòng 2 đọc mã: chỉ Toàn quyền (party.attachment.view = chiToanQuyen), CHƯA có cổng hồ sơ đã xoá — theo ruling 8a Toàn quyền mở thẳng được (như …/documents/:did/tep, CHI_TIET_MO_THANG). Chờ người điều phối: tải ảnh ghi nhật ký giống «xem đủ số» (POST …/reveal đã 410 cả Toàn quyền) — có 410 luôn không. Cần gieo tệp ảnh CCCD của HS (kho HO_SO giả có sẵn ở harness)",
-  "GET /api/parties/anh-can-xoa":
-    "ảnh giấy tờ cần xoá (quá hạn giữ; Quản trị + party.erasure.process) — Task 5 vòng 2 đọc mã: liệt kê tenHoSo, CHƯA lọc hồ sơ đã xoá. Chờ người điều phối: ảnh quá hạn giữ của hồ sơ đã xoá vẫn phải xoá đúng hạn (nghĩa vụ giữ dữ liệu) — giữ dòng bỏ tên, hay bỏ dòng. Cần gieo ảnh giấy tờ của HS quá hạn giữ",
+    "byte tệp giấy tờ của hồ sơ — chỉ Toàn quyền (party.attachment.view = chiToanQuyen), KHÔNG cổng hồ sơ đã xoá theo ruling 20 (ADR-0238 Đ1 / ruling 8a: Toàn quyền mở thẳng; nhật ký xem chỉ thêm). Route CHƯA có ở CHI_TIET_MO_THANG_HO_SO (ở đó là …/documents/:did/tep — danh sách tệp): gieo tệp ảnh của HS (kho HO_SO giả có ở harness) thì Toàn quyền thấy ở S2 ⇒ phải thêm dòng thứ năm vào CHI_TIET_MO_THANG — danh sách ngoại lệ nở, chờ người điều phối",
   "GET /api/pricing/cap-cua-to-chuc/:id": "cấp của một tổ chức (tham số = tổ chức của Phần 1) — cần gieo tổ chức đã xoá (không cấp riêng còn hiệu lực)",
   "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
   "GET /api/pricing/cung-ung": "điều khoản cung ứng — cần gieo điều khoản ĐÃ ĐÓNG của HS (còn hiệu lực chặn xoá — P2-2)",
@@ -632,6 +633,9 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
       expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Người Đăng Ký', '1990-05-06', '12 Đường Thử, Nha Trang', '0652 846 113', '0652846113', 'CCCD', ?, ?, '2021-01-02', 'Cục thử',
       '2040-01-02', ?, ?, ?, ?)`).run(`sub-${phieuDk}`, phieuDk, HS.giayTo, HS.giayTo, chinhSachRt, at, at, at);
   w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ?, status = 'CHO_XAC_MINH' WHERE id = ?").run(at, phieuDk);
+  // (e) vòng 3 (ruling 21): một ảnh của HS không nối giấy tờ nào (hết lý do giữ — KHONG_NOI) ⇒ hàng chờ dọn ảnh nêu tên HS ở S1; S2 giữ dòng, tên thay bằng chữ trung tính.
+  w.sqlite.prepare(`INSERT INTO pty_attachment (id, party_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 'jpg', 3, ?, ?, ?, 'x', ?, 'x')`).run(ANH_HS, HS.id, `pty/${ANH_HS.replace(/-/g, "")}`, "c".repeat(64), at, at, at);
   // (c) ORG_Q: tổ chức đại lý không dấu, không quan hệ, không lời mời — xoá được bằng route thật.
   w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', 'Tổ Chức Thử Xoá', 1, ?, ?)").run(ORG_Q, at, at);
   w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, created_at, updated_at) VALUES (?, 'Tổ Chức Thử Xoá', ?, ?)").run(ORG_Q, at, at);

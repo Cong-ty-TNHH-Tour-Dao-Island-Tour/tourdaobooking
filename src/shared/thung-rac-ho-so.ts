@@ -122,6 +122,11 @@ export const CAU_CHUA_KIEM_XOA = "Chưa kiểm được các điều kiện đ�
  */
 export const CAU_CHUA_KIEM_HO_SO = "Chưa kiểm được hồ sơ này. Thử lại sau ít phút.";
 export const CAU_CHUA_KIEM_TAI_KHOAN = "Chưa kiểm được tài khoản này. Thử lại sau ít phút.";
+/**
+ * Chữ thay TÊN hồ sơ ở chỗ có chủ ý còn giữ dòng của hồ sơ đã xoá mà người xem không chỉ là Toàn quyền (ruling 21 — hàng chờ dọn ảnh hết lý do giữ: ảnh vẫn phải dọn đúng hạn). Không kèm mã hồ sơ.
+ * Khuôn «Đơn đã xoá» của Phần 1. Khác «Người đã xoá dữ liệu» (hồ sơ đã ẨN DANH theo phiếu xoá dữ liệu cá nhân — ADR-0126). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu.
+ */
+export const CHU_HO_SO_DA_XOA = "Hồ sơ đã xoá";
 
 /** Lý do «Xoá» để ghi vào cột `reason` của Thùng rác hồ sơ / tài khoản (đã qua `kiemLyDoTuyChon`): để trống ⇒ NULL (0198 nhận NULL; màn Thùng rác hiện «Không nêu lý do»). Nhật ký dùng `lyDoXoaDeLuu`. */
 export const lyDoCotThungRac = (lyDo: unknown): string | null => (typeof lyDo === "string" && lyDo.trim() ? lyDo.trim() : null);
