@@ -31,13 +31,13 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Nhóm tạm `CHUA_GAN_CONG_HO_SO` rỗng | Task 6 Bước 3 | |
 | Cổng máy chủ cho bảng `vc_*` không đặt được trigger | Task 6 Bước 1 | |
 | Dòng bổ sung ADR-0238 cho P2-1, P2-2 | Task 7 Bước 3 | |
-| Gỡ va chạm công tắc theo vai | Task 3 Bước 0 | |
+| Gỡ va chạm công tắc theo vai | Task 3 Bước 0 | `52739852b` |
 | Gộp hồ sơ còn sống có quan hệ với hồ sơ đã xoá: báo câu rõ thay vì 410 (Task 1, việc a) | Task 5 Bước 4 | |
 | Cổng máy chủ cho câu sửa CSDL không chặn: đặt lại PIN, mở cửa sổ bật lại lớp hai của tài khoản đã xoá, huỷ / giữ chỗ / bỏ giữ lời mời của tổ chức đã xoá (Task 1, việc b) | Task 5 Bước 4 | |
 | Chuyển phiếu hỗ trợ cho người đã xoá: cổng máy chủ (Task 1, việc b) | Task 6 Bước 1 | |
 | Ghi lần thu có người thu là hồ sơ đã xoá: xem câu chữ từ chối của billing (Task 1, việc c) | Task 6 Bước 1 | |
 | Lý do `LY_DO_ANH` của bài Phần 1 thêm ý «ẩn ảnh đã chặn ở trigger N5» (Task 1, việc d) | Task 7 Bước 3 | |
-| Quét ghi Task 4 Bước 2 (chờ cổng; ruling 5) | sau cổng, trước Task 5 | |
+| Quét ghi Task 4 Bước 2 (chờ cổng; ruling 5) | sau cổng, trước Task 5 | `4ca3b5eab` (chờ soát) |
 | Điều kiện chặn xoá «còn quan hệ mở với hồ sơ còn sống» + bài canh: chặn khi còn quan hệ; đóng quan hệ rồi xoá thì tổ chức còn sống gỡ người quản lý, đóng thành viên khác bình thường (ruling 6) | Task 2 Bước 2 (sau cổng) | |
 | Không dùng lối thoát «không có đường đóng thì để nguyên» cho loại thoả thuận nào mà `DK_NGAY` không lọc hồ sơ đã xoá (xác nhận đơn của người khác sẽ đổ) — soát Task 1, nhỏ 6 | Task 2 Bước 2 (sau cổng) | |
 | Route quyết xoá tệp của hồ sơ đi qua `chanGhiHoSoDaXoa` (CSDL cho qua theo hình cột của miễn c) — soát Task 1, nhỏ 4 | Task 5 Bước 4 | |
@@ -55,7 +55,11 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Số «tài khoản kiểu cũ» ở xem trước công tắc (`DEM_KIEU_CU`, không đi qua câu chọn chung) không tính tài khoản đã xoá (ruling 9) | Task 6 Bước 2 | |
 | Danh sách «cấp riêng» Quyền xoá (`NGUOI_CAP_RIENG`) và khối «Người giữ Quyền xoá» ở Quản lý tài khoản bỏ tài khoản đã xoá (ruling 9) | Task 5 Bước 2 | |
 | Lô «Khôi phục» tài khoản: đóng dòng Thùng rác TRƯỚC mọi câu chèn quyền của L1, có ca công tắc đang bật lúc khôi phục (ruling 9) | Task 3 Bước 1 | |
-| Trước Task 7 và trước khi đưa lệnh nhập: `git merge-base --is-ancestor 8788f7451 origin/main` phải đúng; sai thì dừng, dựng lại (ruling 9) | Task 7 (đầu) | |
+| Bốn route Xoá / Khôi phục hồ sơ, tài khoản vào `MIEN_GHI_HO_SO` (lý do Xoá / Khôi phục), nâng `TRAN_MIEN_HO_SO` đúng bằng số route đó; khai `GUARDS`, `TEP_ROUTE_PHU` ở `tests/audit/gom-route.mjs` (ruling 10a) | Task 3 Bước 1 | |
+| Rà lại mục «không chạm» mang lý do `DONG_THOA_THUAN`, `CHUYEN`, `XE`, `TREN_DON` khi điều kiện chặn Xoá xong, và `PHIEN`, `THONG_BAO` khi lô Xoá xong (ruling 10b) | Task 2 Bước 2 (bốn lý do đầu), Task 3 Bước 1 (hai lý do sau) | |
+| `POST /api/orders/:id/khoi-phuc` từ chối khi hồ sơ nào của đơn (sáu cột của «đơn gắn với hồ sơ») đang ở Thùng rác, câu nói khôi phục hồ sơ trước; có bài đỏ (ruling 10c) | Task 6 Bước 1 | |
+| Chú thích còn trỏ `GUARDS` / `TEP_ROUTE_PHU` về `src/route-write-guard.test.ts` (bảy tệp mã, dòng hàng rào 2 ở `docs/SO-HANG-RAO.md`), cộng dòng sổ hàng rào cho bài quét ghi mới (ruling 10d) | Task 7 Bước 3 | |
+| Trước Task 7 và trước khi đưa lệnh nhập: `git merge-base --is-ancestor 8788f7451 origin/main` phải đúng; sai thì dừng, dựng lại (ruling 9) | Task 7 (đầu) | đã đúng 04/12 (`origin/main` = `f88a3583a`), gộp ở `e05f5a758` |
 
 ## Task
 
@@ -113,3 +117,7 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 - Gộp `main` trên máy vào nhánh Phần 2: `fdc6190fb`, không xung đột (từ điển dữ liệu tự gộp, `npm run dict` không đổi gì). Chạy lại bài Task 1, 2, 4 cùng bài của ADR-0240: 490/491; bài đỏ duy nhất là bài quét đọc chưa xếp route mới `GET /api/staff/quyen-xoa-theo-vai/xem-truoc` ⇒ xếp «không đọc hồ sơ» (chỉ trả số đếm), hai tệp quét đọc 18/18.
 
 9. **Gộp `main` trên máy dù lượt kiểm GitHub đỏ.** Cổng máy kiểm của kế hoạch là `main` (trên máy) có bảng `stf_role_grant_policy` — đúng. Chỗ đỏ là một phép đo giao diện ở trang «Dữ liệu đã xoá»; mọi phần `npm test` của lượt đó xanh. Task 3 Bước 0, quét ghi, phần còn lại của Task 2, Task 3, 5, 6 không phụ thuộc trang đó. **Giữ lại tới khi GitHub có ADR-0240 cùng bản sửa:** mọi sửa `web/thung-rac.ts` và phần giao diện của Task 7, đo lại nền lượt kiểm 30 giây, đọc trần gói trang Đơn hàng. Khi bản sửa vào, gộp `main` lần nữa. Không sửa lỗi tràn trong nhánh Phần 2 (lẫn phạm vi, và ADR-0240 kẹt sau Phần 2). Sai thì: nếu phiên ADR-0240 sửa bằng cách viết lại lịch sử thay vì thêm lần lưu, Phần 2 mang lần lưu cũ và phải dựng lại — điểm chặn ở bảng việc hoãn (Task 7 đầu). Cùng lúc ghi hai chỗ Bước 0 không phủ (hai câu đọc không đi qua câu chọn chung) và thứ tự bắt buộc của lô Khôi phục: trigger `xoa_tk_stf_permission` đọc Thùng rác lúc chèn, nên lô phải đóng dòng Thùng rác trước câu chèn quyền của L1.
+
+- 04/12 chiều: `main` = `origin/main` = `f88a3583a` (bản sửa tràn ngang 360 của ADR-0240; phiên kế hoạch báo đã lên 3.65 và 0197 đã áp remote — phiên này chưa tự kiểm bản chạy thật). `8788f7451` nằm trong `origin/main` ⇒ điểm chặn của ruling 9 đạt; các mục «giữ lại» của ruling 9 hết hiệu lực. Liệt kê migration mọi nhánh và bản làm việc chưa lưu: 0198 chỉ có trên nhánh Phần 2. Gộp ở `e05f5a758` (bốn dòng chữ, không xung đột); bộ kiểm tập trung 171/171, bảng tham chiếu 32/32, kiểm kiểu 0 lỗi.
+
+10. **Bốn lo ngại của người thi công quét ghi (Task 4 Bước 2).** (a) Lệnh Xoá / Khôi phục hồ sơ, tài khoản là chính lệnh của kế hoạch, Phần 1 cũng xếp hai lệnh của đơn vào nhóm miễn từ đầu; vì kế hoạch đặt Task 4 trước Task 3 nên trần chưa tính chúng. Task 3 được nâng `TRAN_MIEN_HO_SO` đúng bằng số route đó và nêu tên chúng ở chú thích, không coi là nới hàng rào. Sai thì nhóm miễn rộng hơn bốn mục, mỗi mục có lý do. (b) Một số lý do «không chạm» dựa vào điều kiện chặn Xoá và lô Xoá chưa xây: task xây chúng rà lại các mục đó. (c) Khôi phục một đơn mà hồ sơ của nó đang ở Thùng rác sẽ để lại đơn còn sống trỏ hồ sơ đã xoá (trái bất biến dự kiến `R-PTY-XOA-2`), CSDL không chặn: lệnh Khôi phục đơn phải từ chối, kèm bài đỏ, ở Task 6 Bước 1. (d) Chú thích trỏ chỗ cũ và dòng sổ hàng rào: Task 7 Bước 3.
