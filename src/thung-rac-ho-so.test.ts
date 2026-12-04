@@ -388,6 +388,10 @@ test("Trọng tâm soát 3 + không tin nào: người đang mở màn hình b�
   assert.deepEqual(w.q("SELECT revoke_reason FROM ntf_push_sub WHERE id = 'ps-b'").map((x: object) => ({ ...x })), [{ revoke_reason: "tai-khoan-doi" }], "máy nhận tin đẩy tắt cùng lô");
   const sau = await w.call("GET", "/api/auth/me", { headers: { cookie: `td_session=${tok}` } });
   assert.equal(sau.status, 401, sau.text);
+  // Lý do «không chạm» PHIEN của bài quét ghi (ruling 10b): phiên của tài khoản đã xoá đóng cùng lô ⇒ lệnh thu hồi phiên đó trả 409 «Máy này đã đăng xuất» trước câu ghi.
+  const thuHoi = await w.call("POST", `/api/sessions/${sess}/revoke`, { as: SUP, body: {} });
+  assert.equal(thuHoi.status, 409, thuHoi.text);
+  assert.equal(ma(thuHoi), "already_ended");
   // Tài khoản Kế toán (giữ tiền) — đường «ngưng» cũ sinh tin cho Toàn quyền; lệnh Xoá thì không.
   assert.equal((await xoaTk(w, SUP, ACC)).status, 200);
   assert.deepEqual(tin(), truoc, "không tin thủ công, không đích nhận, không sự kiện «ngưng tài khoản» nào");
