@@ -1004,9 +1004,18 @@ test("vòng sửa 2 (ruling 24 a): màn phiếu đăng ký mà tài khoản sinh
   const w = setup();
   const { XM, HR } = nguoiPhieu(w, 93);
   const ids = { tk: "DK_VSHAITKX", hs: "DK_VSHAIHSX", song: "DK_VSHAISON" };
+  const tepCua = new Map<string, string>();
   let n = 50;
   for (const id of Object.values(ids)) {
     await phieuChoDuyet(w, id, `09121820${n}`, `07965500${n}11`, XM);
+    // Ảnh CCCD người đăng ký đã tải (tệp chờ đã lưu) — lô duyệt sẽ chuyển sang hồ sơ (ruling 24 sửa, phần tệp).
+    const tid = crypto.randomUUID();
+    const khoa = `pty/${crypto.randomUUID().replace(/-/g, "")}`;
+    w.sqlite.prepare(`INSERT INTO pty_registration_attachment (id, registration_id, slot, storage_key, content_kind, byte_size, content_hash, created_at, created_by, updated_at, updated_by)
+       VALUES (?, ?, 'CCCD_MAT_TRUOC', ?, 'png', 16, ?, ?, 'ident', ?, 'ident')`).run(tid, id, khoa, "e".repeat(64), AT, AT);
+    await w.r2.put(khoa, new TextEncoder().encode(`PNG 07965500${n}11`));
+    w.sqlite.prepare("UPDATE pty_registration_attachment SET stored_at = ? WHERE id = ?").run(AT, tid);
+    tepCua.set(id, tid);
     n++;
     const d = await duyetDy(w, HR, id);
     assert.equal(d.status, 200, d.text);
@@ -1032,6 +1041,20 @@ test("vòng sửa 2 (ruling 24 a): màn phiếu đăng ký mà tài khoản sinh
       const s = await cha(ghe, ids.song);
       assert.equal(s.status, 403, `${ghe} (đối chứng): ${s.text}`);
       assert.deepEqual([x.status, x.json], [s.status, s.json], `${id} · ${ghe}: ghế không xem được phiếu giữ 403`);
+    }
+  }
+  // Ruling 24 (sửa) — phần TỆP: lô duyệt đã CHUYỂN ảnh sang hồ sơ (transferred_at); route tệp của phiếu trả 403 cho MỌI ghế, phiếu của tài khoản đã xoá GIỐNG HỆT phiếu còn sống (không 410 — không
+  // dò được việc xoá). Đây là sự thật mà lý do KHONG_VOI_TOI_HO_SO của route này dựa vào (tests/audit/thung-rac-ho-so-khung.mjs).
+  for (const id of Object.values(ids)) {
+    assert.equal((w.q("SELECT transferred_at IS NOT NULL AS c FROM pty_registration_attachment WHERE id = ?", tepCua.get(id))[0] as { c: number }).c, 1, `${id}: lô duyệt chuyển ảnh sang hồ sơ`);
+  }
+  const tep = (as: string, id: string) => w.call("GET", `/api/dang-ky/phieu/${id}/tep/${tepCua.get(id)}`, { as });
+  for (const ghe of [XM, SUP, ADM, HR, A]) {
+    const s = await tep(ghe, ids.song);
+    assert.equal(s.status, 403, `tệp phiếu đã duyệt (đối chứng) · ${ghe}: ${s.text.slice(0, 120)}`);
+    for (const id of [ids.tk, ids.hs]) {
+      const x = await tep(ghe, id);
+      assert.deepEqual([x.status, x.json], [s.status, s.json], `tệp phiếu ${id} · ${ghe}: giống hệt phiếu còn sống`);
     }
   }
 });

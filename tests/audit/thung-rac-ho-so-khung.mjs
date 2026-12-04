@@ -201,7 +201,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
-export const TRAN_CHUA_NHAY_HO_SO = 59; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa)
+export const TRAN_CHUA_NHAY_HO_SO = 58; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -234,10 +234,6 @@ export const PHAI_NHAY_HO_SO = [
 export const CHUA_NHAY_HO_SO = {
   "GET /api/anh-ban-giao/don/:orderId/tom-tat": "đọc người phụ trách của đơn (kiểm quyền) — cần gieo ảnh bàn giao do TK tải trên đơn cũ, xem tóm tắt có tên người tải không",
   "GET /api/catalog/for-order": "danh mục cho form lập đơn, đọc hồ sơ / tài khoản (bên đặt của người gọi?) — cần đọc mã: có liệt kê người khác không",
-  // Ruling 23 (vòng sửa 1 sau soát Task 5, I2): tệp theo ĐÚNG luật hiển thị của phiếu cha — không xếp «không đọc hồ sơ» (ảnh giấy tờ của người đăng ký là dữ liệu cá nhân). Gieo thử rồi bỏ:
-  // không gieo được mà không thêm ngoại lệ (lý do ở dòng).
-  "GET /api/dang-ky/phieu/:id/tep/:tid":
-    "tệp đính kèm phiếu đăng ký — theo ĐÚNG luật hiển thị của phiếu cha GET /api/dang-ky/phieu/:id (ruling 23: một hàm banKhaiMoNoiDung cho cả hai; bài «(ruling 23)» của src/modules/dang-ky/xac-minh-route.test.ts so màn và tệp ở mọi trạng thái, mọi ghế): byte chỉ trả khi màn phiếu có nội dung (phiếu sống CHỜ XÁC MINH có bản khai), là tệp NGƯỜI ĐĂNG KÝ tải cho chính phiếu (kho tệp chờ). Phiếu chờ xác minh trỏ hồ sơ (bốn cột) chặn lệnh Xoá; phiếu đã chuyển bước thì màn và tệp cùng đóng. Vòng sửa 1 đã GIEO THỬ (rồi bỏ): tệp của phiếu DK_QUETHSCC mang dấu số CCCD của HS ⇒ S1 nhạy (Quản lý bán hàng, Toàn quyền), S2 «thân có dấu pii» ở đúng hai ghế đó — vì màn cha VẪN có nội dung (phiếu sống của người khác không bị giấu khi một hồ sơ trùng số bị xoá), tệp vẫn trả byte; rút khỏi danh sách theo cách đó cần ngoại lệ mới (cấm). Vòng sửa 2 (ruling 24): phiếu ĐÃ DUYỆT của tài khoản đã xoá cũng không làm route nhạy — tài khoản / hồ sơ sinh ra chỉ có sau khi duyệt (một chiều), lô duyệt CHUYỂN tệp chờ sang hồ sơ (transferred_at), nên ở S1 lẫn S2 tệp của phiếu đó 403 «đã xử lý» với mọi ghế; ảnh giấy tờ ấy nằm ở GET /api/parties/:id/documents/:did/tep/:tid (410 mọi ghế — ruling 20). Màn cha của phiếu đó đã có biến thể mở thẳng «tkDaDuyet» (410 — ruling 24 a). Ở lại tới khi có trạng thái tới được mà việc xoá làm tệp đổi",
   "GET /api/dispatch/mine": "việc của người gọi (người phụ trách) — cần gieo đơn do TK lập / nhận Bán hàng mà một ghế phụ trách, xem thân có tên TK không",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ — TK là thành viên mà thân không mang dấu; cần gieo TK làm trưởng nhóm, xem thân có tên không",
   "GET /api/kenh-thu-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: nhãn của ai, gieo cho TK là người đó",
@@ -326,12 +322,18 @@ export const KHONG_DOC_HO_SO = {
 /** Route đọc hồ sơ mà hồ sơ / tài khoản đã xoá KHÔNG BAO GIỜ tới được theo cấu trúc (điều kiện của lệnh Xoá, trigger 0198) — kèm lý do. Thấy dấu ở S1 ⇒ đỏ. */
 const TU_THAN = "chỉ đọc hồ sơ / tài khoản của CHÍNH người gọi — tài khoản đã xoá không đăng nhập được (staff.active = 0, phiên đóng cùng lô Xoá; câu nền getActiveStaff)";
 const CONG_TY_CHU = "chỉ đọc hồ sơ công ty chủ (tên, liên hệ) — công ty chủ không xoá được (kế hoạch «Không xoá được»)";
+/**
+ * Ruling 24 (sửa, vòng sửa 2 sau soát Task 5): route tệp đính kèm phiếu đăng ký theo CẤU TRÚC không bao giờ trả tệp của bản ghi đã xoá. Mỗi vế có bài canh nêu tên.
+ */
+const TEP_PHIEU_DANG_KY =
+  "ruling 24: tệp chỉ phục vụ khi phiếu CHỜ XÁC MINH — cùng luật hiển thị với phiếu cha (ruling 23, hàm banKhaiMoNoiDung; bài «(ruling 23)» của src/modules/dang-ky/xac-minh-route.test.ts), lúc đó chưa có tài khoản / hồ sơ sinh ra (staff_id, party_id chỉ có sau khi duyệt, đồ thị một chiều), và phiếu chờ trỏ hồ sơ (bốn cột) chặn lệnh Xoá hồ sơ đó (điều kiện Task 2); lô duyệt CHUYỂN tệp sang hồ sơ (transferred_at) và từ đó route trả 403 «đã xử lý» cho mọi ghế, trước lẫn sau khi xoá tài khoản (bài «vòng sửa 2 (ruling 24 a)» của src/thung-rac-ho-so.test.ts); ảnh giấy tờ ấy nằm ở GET /api/parties/:id/documents/:did/tep/:tid — 410 mọi ghế (ruling 20). Phiếu chỉ KHỚP / khai trùng số với hồ sơ đã xoá thì tệp là ảnh của chính người đăng ký còn sống (vòng sửa 1 gieo thử: dấu đó ở S2 là dương tính giả của cách gieo)";
 export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/account/mfa": TU_THAN,
   "GET /api/account/sessions": TU_THAN,
   "GET /api/auth/config": CONG_TY_CHU,
   "GET /api/auth/me": TU_THAN,
   "GET /api/company": CONG_TY_CHU,
+  "GET /api/dang-ky/phieu/:id/tep/:tid": TEP_PHIEU_DANG_KY,
   "GET /api/parties/:id/tai-khoan-nhan-tien": `tài khoản nhận tiền chỉ của hồ sơ công ty chủ (trigger bank_account_not_owner, migration 0087) — công ty chủ không xoá được; hai bên đã xoá trả 403 / 409`,
   "GET /api/parties/cua-toi": TU_THAN,
   "GET /api/parties/documents/mine": TU_THAN,
