@@ -98,8 +98,9 @@ export const TC = {
   id: "0d238507-0000-4000-8000-000000000001", ten: "Đại Lý Tcvqk", dau: "Tcvqk", sdt: "0468352719", email: "tc.vqkzm@example.invalid", giayTo: "4206385927",
 };
 const LM_TC_MO = "0d238507-0000-4000-8000-000000000002";
-/** Task 6 phần 2: xe đã ngừng đứng tên nhà xe TC. */
+/** Task 6 phần 2: xe đã ngừng đứng tên nhà xe TC; mức hoa hồng riêng đã hết hạn của HS (không làm tham số: xem trước Sửa dòng hết hạn là 400 câu cố định). */
 const XE_TC = "0d238508-0000-4000-8000-000000000001";
+const MUC_HS = "0d238508-0000-4000-8000-000000000002";
 const LM_TC_HUY = "0d238507-0000-4000-8000-000000000003";
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
@@ -211,7 +212,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 32; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 26; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -242,6 +243,8 @@ export const PHAI_NHAY_HO_SO = [
   // Task 6 phần 2: xe đã ngừng đứng tên nhà xe TC — danh sách xe, chi tiết xe (mở thẳng).
   "GET /api/van-chuyen/xe", "GET /api/van-chuyen/xe/:id",
   "GET /api/van-chuyen/ban-tai-xe", // Task 6 phần 2: khung bận TK tự báo
+  // Task 6 phần 2 (pricing): điều khoản cung ứng, mức riêng đã hết hạn, chương trình đưa đón theo đối tác, người tạo / sửa cấp đại lý và loại đối tác.
+  "GET /api/pricing/cung-ung", "GET /api/pricing/hoa-hong", "GET /api/pricing/chuong-trinh-phi-don", "GET /api/pricing/muc-ta", "GET /api/pricing/loai-doi-tac",
 ];
 
 /**
@@ -266,12 +269,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/orders/cho-chup-bu": "đơn cũ chưa có bản chụp thương mại — cần gieo đơn chưa chụp (dữ liệu cũ) do TK lập",
   "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
-  "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
-  "GET /api/pricing/cung-ung": "điều khoản cung ứng — cần gieo điều khoản ĐÃ ĐÓNG của HS (còn hiệu lực chặn xoá — P2-2)",
-  "GET /api/pricing/hoa-hong": "mức hoa hồng — cần gieo mức riêng ĐÃ HẾT HẠN trỏ HS (còn hiệu lực chặn xoá — P2-2)",
-  "GET /api/pricing/hoa-hong/:id/sua": "xem trước Sửa một mức (tham số = mức theo loại của Phần 1) — cần gieo mức riêng đã hết hạn của HS",
-  "GET /api/pricing/loai-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: người tạo / người sửa loại đối tác? gieo cho TK",
-  "GET /api/pricing/muc-ta": "chưa xét: đọc nhãn người và hồ sơ — cần đọc mã: hồ sơ / người nào hiện ở chính sách mức, gieo cho HS / TK",
   "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — S1 không thấy dấu (chưa đọc mã: tin nào vào route này); từ 4bfd58275 mọi câu đọc tin của module chỉ nối tên người làm / người gửi khi tài khoản không ở Thùng rác. Cần đọc mã, gieo tin nêu tên TK mà route này trả",
   "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
   "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
@@ -300,6 +297,8 @@ export const KHONG_DOC_HO_SO = {
   // Task 6 (điểm nhỏ M4 của soát Task 4): lý do viết lại cho thật — hai route NHẬN mã hồ sơ (đọc vai / cấp của nó) nhưng thân chỉ có cấp / mức, không tên, liên hệ, giấy tờ, mã người khác.
   "GET /api/pricing/cap-mac-dinh/se-ap": "xem thử cấp mặc định sẽ áp (tham số `hoSo` = mã hồ sơ — route đọc vai đang mở của hồ sơ đó) — thân chỉ mã / tên CẤP, không tên, liên hệ, giấy tờ của hồ sơ; bài gọi không tham số (400)",
   "GET /api/pricing/phi-don/thu-tra": "thử tra mức phí đưa đón theo vùng — tính trên bảng phí, không đọc hồ sơ",
+  // Task 6 phần 2: ruleById đọc nhãn đối tượng nhưng thân không dùng; xem trước Sửa dòng đã huỷ / hết hạn là 400 câu cố định (gieo mức hết hạn của HS: 400 ở S1).
+  "GET /api/pricing/hoa-hong/:id/sua": "xem trước Sửa một dòng mức (xemTruoc): thân chỉ cách sửa + ngày sớm nhất, hoặc 400 câu cố định (đã huỷ / hết hạn / hết ngày) — không tên, mã đối tượng của dòng",
   "GET /api/pricing/thu-tra": "thử tra mức hoa hồng (tham số `doiTac` = mã hồ sơ — route đọc vai / cấp riêng của hồ sơ đó để chọn mức) — thân chỉ người hưởng dạng loại + tên VAI và dòng mức, không tên, liên hệ, giấy tờ của hồ sơ; bài gọi không tham số (400)",
   "GET /api/sessions/policy/preview": "xem trước chính sách phiên đăng nhập (thiếu tham số ⇒ 400) — không đọc hồ sơ",
   "GET /api/staff/quyen-xoa-theo-vai/xem-truoc":
@@ -731,6 +730,21 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   const banTu = Date.parse(`${ngayVn(2)}T08:00:00.000+07:00`);
   w.sqlite.prepare(`INSERT INTO vc_unavailability (id, subject, driver_party_id, start_ms, end_ms, start_at, end_at, reason_code, created_at, created_by, updated_at, updated_by)
      VALUES (?, 'DRIVER', ?, ?, ?, ?, ?, 'BTX_OM', ?, ?, ?, ?)`).run(crypto.randomUUID(), TK.party, banTu, banTu + 7_200_000, new Date(banTu).toISOString(), new Date(banTu + 7_200_000).toISOString(), at, TK.id, at, TK.id);
+  // (n) Task 6 phần 2 (pricing): thoả thuận ĐÃ HẾT HẠN không chặn lệnh Xoá (P2-2 chỉ chặn thoả thuận còn hiệu lực / sắp áp) — TC mở vai Nhà cung cấp (vai để nguyên) và có một điều
+  // khoản cung ứng tháng 1; HS có một mức hoa hồng riêng tháng 1; một chương trình miễn phí đưa đón đang chạy theo đối tác HS (chương trình không chặn lệnh Xoá); TK đã tạo một
+  // cấp đại lý và sửa loại đối tác «Tài xế taxi» (người tạo / sửa hiện tên ở màn Cấp độ đại lý, Loại đối tác). S2: các dòng / phạm vi của hồ sơ ở Thùng rác rời danh sách, xem
+  // tên người tạo / sửa đã xoá thành trống.
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'SUPPLIER', '2026-01-01', ?, ?)").run(crypto.randomUUID(), TC.id, at, at);
+  w.sqlite.prepare(`INSERT INTO prc_supply_term (id, scope, catalog_code, seller_party_id, supplier_party_id, cost_rate_bp, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by)
+     VALUES (?, 'SERVICE', 'ZB1', ?, ?, 1000, '2026-01-01', '2026-01-31', ?, ?, ?, ?)`).run(crypto.randomUUID(), TC.id, TC.id, at, ghe[GHE_TOAN_QUYEN].id, at, ghe[GHE_TOAN_QUYEN].id);
+  w.sqlite.prepare(`INSERT INTO prc_commission_rule (id, target_party_id, scope, catalog_code, kind, rate_bp, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, 'SERVICE', 'ZB1', 'RATE', 500, '2026-01-01', '2026-01-31', ?, ?, ?, ?)`).run(MUC_HS, HS.id, at, ghe[GHE_TOAN_QUYEN].id, at, ghe[GHE_TOAN_QUYEN].id);
+  const ctPhiDon = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO prc_transfer_fee_program (id, name, scope, trip_from, trip_to, created_at, created_by, updated_at, updated_by) VALUES (?, 'Miễn phí đón thử quét', 'PARTNERS', ?, ?, ?, ?, ?, ?)`)
+    .run(ctPhiDon, ngayVn(), ngayVn(30), at, ghe[GHE_TOAN_QUYEN].id, at, ghe[GHE_TOAN_QUYEN].id);
+  w.sqlite.prepare("INSERT INTO prc_transfer_fee_program_scope (program_id, party_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)").run(ctPhiDon, HS.id, at, ghe[GHE_TOAN_QUYEN].id, at, ghe[GHE_TOAN_QUYEN].id);
+  w.sqlite.prepare("INSERT INTO prc_rate_tier (code, name, name_key, created_at, created_by, updated_at, updated_by) VALUES ('QUETTK', 'Cấp thử quét', 'cap thu quet', ?, ?, ?, ?)").run(at, TK.id, at, TK.id);
+  w.sqlite.prepare("UPDATE pty_role_type SET updated_by = ?, updated_at = ? WHERE code = 'TAXI_DRIVER'").run(TK.id, at);
   // (k) Task 6 phần 2 (ruling 28): TK đã hỏi trợ lý một câu (lượt + dòng hỏi đáp), đã sửa bộ não và lời dặn một lần (bản CŨ — mốc hiệu lực 2026-01-01, không thành bản đang dùng
   // khi còn bản mới hơn). Không cái nào chặn lệnh Xoá. Ba màn lịch sử của Toàn quyền nêu tên TK ở S1; S2 giữ tên (như nhật ký), không số.
   const luotTl = crypto.randomUUID();

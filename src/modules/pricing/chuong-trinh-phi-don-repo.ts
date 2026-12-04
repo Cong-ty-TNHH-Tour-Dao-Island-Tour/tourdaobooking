@@ -39,9 +39,20 @@ function gom(hang: readonly Hang[]): DongChuongTrinh[] {
 export async function chuongTrinhPhiDonHieuLuc(db: D1Database, luc: string): Promise<DongChuongTrinh[]> {
   return gom((await db.prepare(TU_MOC).bind(luc).all<Hang>()).results);
 }
+/**
+ * Câu của MÀN QUẢN LÝ: như TU_MOC nhưng phạm vi bỏ hồ sơ ở Thùng rác (ADR-0238 Phần 2, Task 6 phần 2 — dòng phạm vi để nguyên tới khi khôi phục, rời màn nhờ lọc đọc; view công bố
+ * v_pty_party_trash). Câu tính phí (TU_MOC, chuongTrinhPhiDonHieuLuc) KHÔNG đổi: bỏ dòng phạm vi ở đó có thể làm chương trình «theo đối tác» mất hết đối tác.
+ */
+const DS_TU_MOC = defineSql("pricing", "transfer_program_list_from",
+  `SELECT p.id, p.name, p.scope, p.trip_from, p.trip_to, p.include_private, p.created_at, p.ended_at, s.catalog_code, s.party_id, l.display_name AS party_name
+   FROM prc_transfer_fee_program p
+   LEFT JOIN prc_transfer_fee_program_scope s ON s.program_id = p.id AND (s.party_id IS NULL OR s.party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t))
+   LEFT JOIN v_pty_party_label l ON l.id = s.party_id
+   WHERE p.ended_at IS NULL OR p.ended_at > ?1
+   ORDER BY p.created_at, p.id, s.catalog_code, s.party_id`);
 /** Cho màn quản lý: chương trình còn hiệu lực + chương trình đã kết thúc từ `tuLuc` (ISO) trở đi. */
 export async function chuongTrinhPhiDonDanhSach(db: D1Database, tuLuc: string): Promise<DongChuongTrinh[]> {
-  return gom((await db.prepare(TU_MOC).bind(tuLuc).all<Hang>()).results);
+  return gom((await db.prepare(DS_TU_MOC).bind(tuLuc).all<Hang>()).results);
 }
 
 const THEO_ID = defineSql("pricing", "transfer_program_by_id",

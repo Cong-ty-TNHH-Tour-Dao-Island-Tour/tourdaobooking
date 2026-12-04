@@ -24,9 +24,12 @@ export interface TermRow {
 const COT_MUC = `r.id, r.target_party_id, r.target_role_code, r.scope, r.catalog_code, r.group_code, r.kind, r.rate_bp, r.per_pax_amount, r.valid_from_date, r.valid_to_date, r.note, r.target_tier_code, p.child_amount AS pax_child, p.senior_amount AS pax_senior,
   r.voided_at, r.replaces_id, r.change_reason`;
 const COT_DK = `t.id, t.scope, t.catalog_code, t.group_code, t.seller_party_id, t.supplier_party_id, t.cost_rate_bp, t.valid_from_date, t.valid_to_date, t.note`;
+// ADR-0238 Phần 2 (Task 6 phần 2): dòng mức / điều khoản trỏ hồ sơ ở Thùng rác (chỉ dòng đã hết hạn hay đã huỷ — dòng còn hiệu lực / sắp áp chặn lệnh Xoá, P2-2) để nguyên tới khi
+// khôi phục và RỜI hai màn danh sách nhờ lọc đọc (view công bố v_pty_party_trash, cả tập hồ sơ). Câu theo NGÀY (rules_on, terms_on — tính tiền) và theo mã không đổi.
 const MUC_TAT_CA = defineSql("pricing", "rules_all",
   `SELECT ${COT_MUC}, l.display_name AS target_name, mt.name AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id LEFT JOIN v_pty_party_label l ON l.id = r.target_party_id
      LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code
+   WHERE r.target_party_id IS NULL OR r.target_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t)
    ORDER BY (r.voided_at IS NOT NULL), (r.valid_to_date IS NOT NULL), r.valid_from_date DESC, r.id`);
 const MUC_NGAY = defineSql("pricing", "rules_on",
   `SELECT ${COT_MUC}, NULL AS target_name, NULL AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id
@@ -62,6 +65,7 @@ const MUC_DOI_PAX_THEM = defineSql("pricing", "rule_change_pax_insert",
    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?5, ?6 WHERE changes() > 0`);
 const DK_TAT_CA = defineSql("pricing", "terms_all",
   `SELECT ${COT_DK}, l.display_name AS seller_name FROM prc_supply_term t LEFT JOIN v_pty_party_label l ON l.id = t.seller_party_id
+   WHERE t.seller_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY (t.valid_to_date IS NOT NULL), t.valid_from_date DESC, t.id`);
 const DK_NGAY = defineSql("pricing", "terms_on",
   `SELECT ${COT_DK}, NULL AS seller_name FROM prc_supply_term t WHERE t.valid_from_date <= ?1 AND (t.valid_to_date IS NULL OR t.valid_to_date >= ?1)`);
@@ -79,7 +83,10 @@ const VAI_MO = defineSql("pricing", "open_roles_of",
 const VAI_HUONG_TAT_CA = defineSql("pricing", "beneficiary_roles_all", "SELECT role_type_code, active FROM prc_beneficiary_role ORDER BY role_type_code");
 // Mã định danh 5.26: tên người tạo / người sửa loại đối tác qua view công bố nhãn nhân viên của staff (cạnh pricing → staff, chỉ tầng SQL); số hồ sơ đang mang từng loại qua
 // v_pty_open_role (chỉ đếm). Một tham số JSON (`json_each`) — câu tĩnh dù số id đổi.
-const TEN_NHAN_VIEN = defineSql("pricing", "staff_labels", "SELECT id, label FROM v_stf_staff_label WHERE id IN (SELECT value FROM json_each(?1))");
+// Tên «người tạo / người sửa» của danh mục (Mã định danh 5.26). ADR-0238 Phần 2 (Task 6 phần 2): tài khoản ở Thùng rác không trả tên (không phải dòng lịch sử của P2-1) ⇒ màn hiện trống
+// như «không còn tên» (view công bố v_stf_staff_trash).
+const TEN_NHAN_VIEN = defineSql("pricing", "staff_labels",
+  "SELECT id, label FROM v_stf_staff_label WHERE id IN (SELECT value FROM json_each(?1)) AND id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)");
 // ADR-0238 Phần 2 (Task 6 Bước 2; ruling 7a): vai của hồ sơ ở Thùng rác để nguyên (P2-2) nên số «hồ sơ đang mang loại» bỏ hồ sơ đó (cả tập, view công bố v_pty_party_trash).
 const SO_HO_SO_THEO_VAI = defineSql("pricing", "open_role_counts",
   "SELECT role_type_code, count(DISTINCT party_id) AS n FROM v_pty_open_role WHERE party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t) GROUP BY role_type_code");
