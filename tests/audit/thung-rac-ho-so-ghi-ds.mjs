@@ -76,6 +76,19 @@ export const TRAN_CHUA_GAN_CONG_HO_SO = 77;
  */
 export const SAN_CAN_CONG_HO_SO = 77;
 
+/** Tên hàm cổng của từng loại cổng (loại trong LOAI_CONG). Một nguồn cho bài «route → cổng bắt buộc». */
+export const HAM_CUA_LOAI_CONG = { "hồ sơ": ["chanGhiHoSoDaXoa"], "tài khoản": ["chanGhiTaiKhoanDaXoa"], "cả hai": ["chanGhiHoSoDaXoa", "chanGhiTaiKhoanDaXoa"] };
+
+/**
+ * BẢNG SỐNG «route → cổng bắt buộc» (Task 5 Bước 4; soát Task 4 Bước 2, nhỏ 6): MỌI route «qua cổng» có tên ở đây cùng loại cổng nó PHẢI gọi (hồ sơ / tài khoản / cả hai). Nguồn là
+ * trường `cong` của mục CHUA_GAN_CONG_HO_SO lúc route rời nhóm tạm (chép nguyên loại; đổi loại = nói vì sao ở chú thích dòng). Bài src/thung-rac-ho-so-ghi.test.ts ép: route qua cổng
+ * mà không có tên ⇒ đỏ; có tên mà không qua cổng ⇒ đỏ; tập hàm cổng thân route DÙNG KẾT QUẢ phải BẰNG đúng tập của loại (thiếu một cổng của «cả hai», hay gọi cổng tài khoản cho
+ * route «hồ sơ» ⇒ đỏ — loại sai thì sửa bảng có chủ đích). Bảng chỉ lớn lên tới cuối Task 6 (CHUA_GAN_CONG_HO_SO rỗng).
+ * @type {Record<string, "hồ sơ" | "tài khoản" | "cả hai">}
+ */
+export const DA_GAN_CONG_HO_SO = {
+};
+
 export const MIEN_GHI_HO_SO = {
   "POST /api/auth/login": DANG_NHAP,
   "POST /api/auth/mfa/email": DANG_NHAP,

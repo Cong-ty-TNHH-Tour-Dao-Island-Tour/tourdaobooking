@@ -25,7 +25,8 @@ import { maskSource } from "../scripts/source-mask-lib.mjs";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { GUARD_CALL_RE, WRITE_METHODS, caTuKiemCong, collectRoutes, key, viTriCongDaDung } from "../tests/audit/gom-route.mjs";
 import {
-  CHUA_GAN_CONG_HO_SO, KHONG_CHAM_HO_SO, LOAI_CONG, MANG_MA_HO_SO, MIEN_GHI_HO_SO, MODULE_TASK_5, SAN_CAN_CONG_HO_SO, TASK_CONG, TRAN_CHUA_GAN_CONG_HO_SO, TRAN_MIEN_HO_SO,
+  CHUA_GAN_CONG_HO_SO, DA_GAN_CONG_HO_SO, HAM_CUA_LOAI_CONG, KHONG_CHAM_HO_SO, LOAI_CONG, MANG_MA_HO_SO, MIEN_GHI_HO_SO, MODULE_TASK_5, SAN_CAN_CONG_HO_SO, TASK_CONG, TRAN_CHUA_GAN_CONG_HO_SO,
+  TRAN_MIEN_HO_SO,
 } from "../tests/audit/thung-rac-ho-so-ghi-ds.mjs";
 
 interface RouteInfo { module: string; method: string; path: string; access: string; guarded: boolean; body: string }
@@ -51,6 +52,31 @@ export function loiThuTuCong(masked: string): string[] {
     if (hoi === -1 || hoi > v) loi.push(`${ten} đứng TRƯỚC lời hỏi quyền đầu tiên (ghế không thấy bản ghi sẽ dò được bản ghi nào đã xoá)`);
     if (lo !== -1 && lo < v) loi.push(`${ten} đứng SAU lô ghi (.batch) đầu tiên của thân`);
     if (traVe !== -1 && traVe < v) loi.push(`${ten} đứng SAU thân trả về (json) đầu tiên`);
+  }
+  return loi;
+}
+
+const BANG_CONG = DA_GAN_CONG_HO_SO as Record<string, string>;
+const HAM_LOAI = HAM_CUA_LOAI_CONG as Record<string, readonly string[]>;
+/**
+ * Luật bảng sống «route → cổng bắt buộc» (Task 5 Bước 4): `quaCong` = route qua cổng → tên các hàm cổng thân DÙNG kết quả; `bang` = DA_GAN_CONG_HO_SO; `chua` = khoá CHUA_GAN_CONG_HO_SO.
+ * Trả danh sách lỗi (rỗng = đạt). Hàm thuần để bài tự kiểm trên dữ liệu mẫu.
+ */
+export function loiBangCong(quaCong: ReadonlyMap<string, readonly string[]>, bang: Readonly<Record<string, string>>, chua: ReadonlySet<string>): string[] {
+  const loi: string[] = [];
+  for (const [k, ham] of quaCong) {
+    const loai = bang[k];
+    if (loai === undefined) { loi.push(`${k}: qua cổng mà chưa có tên ở DA_GAN_CONG_HO_SO — chép loại cổng từ trường «cong» của mục CHUA_GAN_CONG_HO_SO vừa gỡ`); continue; }
+    const can = HAM_LOAI[loai];
+    if (!can) { loi.push(`${k}: loại cổng «${loai}» không thuộc ${(LOAI_CONG as string[]).join(" / ")}`); continue; }
+    const thieu = can.filter((h) => !ham.includes(h));
+    const thua = ham.filter((h) => !can.includes(h));
+    if (thieu.length) loi.push(`${k}: bảng ghi cổng «${loai}» mà thân không gọi (dùng kết quả) ${thieu.join(", ")}`);
+    if (thua.length) loi.push(`${k}: thân gọi ${thua.join(", ")} ngoài loại «${loai}» của bảng — sửa loại có chủ đích (vd «cả hai»)`);
+  }
+  for (const k of Object.keys(bang)) {
+    if (!quaCong.has(k)) loi.push(`${k}: có tên ở DA_GAN_CONG_HO_SO mà thân không qua cổng`);
+    if (chua.has(k)) loi.push(`${k}: có tên ở cả DA_GAN_CONG_HO_SO và CHUA_GAN_CONG_HO_SO`);
   }
   return loi;
 }
@@ -160,4 +186,27 @@ test("CONG_HO_SO_DA_XOA: bộ bắt cổng hồ sơ / tài khoản nhận đúng
     "hai cổng: mỗi cổng xét thứ tự riêng (cổng hồ sơ trước lời hỏi quyền, cổng tài khoản sau — một lỗi)");
   assert.equal(loiThuTuCong(maskSource(`{ const a = await chanGhiHoSoDaXoa(p); if (a) return a; const b = await chanGhiTaiKhoanDaXoa(s); if (b) return b; if (!can(staff, "x")) return F(); }`)).length, 2,
     "hai cổng cùng đứng trước lời hỏi quyền — hai lỗi");
+});
+
+test("CONG_HO_SO_DA_XOA: bảng sống «route → cổng bắt buộc» (DA_GAN_CONG_HO_SO) — mọi route qua cổng có tên, gọi ĐÚNG tập cổng của loại; mục nào cũng là route qua cổng, không còn ở nhóm tạm", () => {
+  const quaCong = new Map<string, string[]>();
+  for (const r of ghi) {
+    const cong = congDaDung(maskSource(r.body)).map(([ten]) => ten);
+    if (cong.length > 0) quaCong.set(key(r.method, r.path), cong);
+  }
+  assert.deepEqual(loiBangCong(quaCong, BANG_CONG, new Set(Object.keys(CHUA))), []);
+  assert.equal(Object.keys(BANG_CONG).length, quaCong.size, "số mục bảng = số route qua cổng");
+});
+
+test("CONG_HO_SO_DA_XOA: luật bảng sống tự kiểm trên dữ liệu mẫu — thiếu tên, thiếu cổng của «cả hai», gọi cổng ngoài loại, mục không qua cổng, mục còn ở nhóm tạm đều đỏ", () => {
+  const HS = "chanGhiHoSoDaXoa";
+  const TK = "chanGhiTaiKhoanDaXoa";
+  const qc = (m: Record<string, string[]>) => new Map(Object.entries(m));
+  assert.deepEqual(loiBangCong(qc({ "POST /a": [HS], "POST /b": [TK], "POST /c": [HS, TK] }), { "POST /a": "hồ sơ", "POST /b": "tài khoản", "POST /c": "cả hai" }, new Set()), []);
+  assert.equal(loiBangCong(qc({ "POST /a": [HS] }), {}, new Set()).length, 1, "qua cổng mà chưa có tên");
+  assert.equal(loiBangCong(qc({ "POST /c": [HS] }), { "POST /c": "cả hai" }, new Set()).length, 1, "«cả hai» thiếu cổng tài khoản");
+  assert.equal(loiBangCong(qc({ "POST /a": [TK] }), { "POST /a": "hồ sơ" }, new Set()).length, 2, "route «hồ sơ» gọi cổng tài khoản: thiếu cổng hồ sơ + gọi ngoài loại");
+  assert.equal(loiBangCong(qc({}), { "POST /a": "hồ sơ" }, new Set()).length, 1, "mục không qua cổng");
+  assert.equal(loiBangCong(qc({ "POST /a": [HS] }), { "POST /a": "hồ sơ" }, new Set(["POST /a"])).length, 1, "mục còn ở nhóm tạm");
+  assert.equal(loiBangCong(qc({ "POST /a": [HS] }), { "POST /a": "hồ sơ lẫn tài khoản" }, new Set()).length, 1, "loại lạ");
 });
