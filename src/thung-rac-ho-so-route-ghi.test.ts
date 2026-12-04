@@ -367,3 +367,12 @@ test("billing (Task 6) — bật / ngừng hạn mức Trả sau của ĐỐI T�
   ];
   assert.deepEqual(await chayCa(w, ca, [ORGX]), []);
 });
+
+test("dispatch (Task 6) — đặt lại hạn mức Từ chối của MỘT người ở Thùng rác: Toàn quyền ⇒ 410 (trước: «không tìm thấy»); ghế khác ⇒ đúng mã của hồ sơ còn sống", async () => {
+  const w = setup();
+  assert.equal((await w.call("POST", `/api/parties/${HSX}/xoa`, { as: SUP, body: {} })).status, 200);
+  const ca: Ca[] = [
+    { ten: "đặt lại hạn mức Từ chối", m: "POST", p: () => "/api/dispatch/han-muc-tu-choi/dat-lai", body: (x) => ({ partyId: x.hs }), doiChung: XEM_HS, thay: [SUP], khongThay: [ADM, A, PARTNER] },
+  ];
+  assert.deepEqual(await chayCa(w, ca, [HSX]), []);
+});

@@ -76,3 +76,19 @@ test("billing (Task 6) — lần thu với NGƯỜI THU là hồ sơ ở Thùng 
   await soDoi(w, "lần thu · người lập (Bán hàng)", thu(A), false, [HSX], loi);
   assert.deepEqual(loi, []);
 });
+
+test("dispatch (Task 6) — giao người phụ trách / đặt Bán hàng phụ trách là TÀI KHOẢN ở Thùng rác: ghế văn phòng giao được ⇒ 410 (trước: «đã ngưng hoạt động»); ghế không giao được ⇒ đúng mã của tài khoản còn sống", async () => {
+  const w = setup();
+  const don = await lap(w, A, [svc("ZB1", inDays(3))]);
+  assert.equal((await w.call("POST", `/api/orders/${don.id}/status`, { as: A, body: { status: "confirmed" } })).status, 200);
+  await xoaThat(w);
+  const loi: string[] = [];
+  const giao = (as: string) => (ben: "x" | "y") => w.call("PUT", `/api/orders/${don.id}/handler`, { as, body: { staffId: ben === "x" ? TKX : TKY } });
+  const banHang = (as: string) => (ben: "x" | "y") => w.call("PUT", `/api/orders/${don.id}/ban-hang`, { as, body: { staffId: ben === "x" ? TKX : TKY } });
+  const ids = [TKX, `pty-${TKX}`];
+  for (const ghe of [A, ADM, SUP]) await soDoi(w, `giao người phụ trách · ${ghe}`, giao(ghe), true, ids, loi);
+  for (const ghe of [ADM, SUP]) await soDoi(w, `đặt Bán hàng phụ trách · ${ghe}`, banHang(ghe), true, ids, loi);
+  await soDoi(w, "đặt Bán hàng phụ trách · Bán hàng (không có ô)", banHang(A), false, ids, loi);
+  await soDoi(w, "giao người phụ trách · Kế toán (không có ô)", giao(ACC), false, ids, loi);
+  assert.deepEqual(loi, []);
+});
