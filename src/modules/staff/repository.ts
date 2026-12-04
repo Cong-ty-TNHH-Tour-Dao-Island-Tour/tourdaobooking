@@ -324,8 +324,10 @@ export const chenChinhSachStatement = (db: D1Database, v: { goc: GocQuyenXoa; ba
 const DEM_KIEU_CU = defineSql(
   "staff",
   "quyen_xoa_dem_kieu_cu",
+  // ADR-0238 Phần 2 (Task 6 Bước 2; ruling 9): tài khoản ở Thùng rác không đếm (quyền của nó để nguyên tới khi khôi phục) — câu đọc này không đi qua câu chọn tài khoản chung.
   `SELECT count(DISTINCT s.id) AS n FROM staff s JOIN v_stf_quyen_mo q ON q.staff_id = s.id AND q.permission_code = ?1
-   WHERE NOT EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_TAT_CA}))`,
+   WHERE NOT EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_TAT_CA}))
+     AND s.id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)`,
 );
 export async function demTaiKhoanKieuCuGiuQuyen(db: D1Database, goc: GocQuyenXoa): Promise<number> {
   return (await db.prepare(DEM_KIEU_CU).bind(goc).first<{ n: number }>())?.n ?? 0;

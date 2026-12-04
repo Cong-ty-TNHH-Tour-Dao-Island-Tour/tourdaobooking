@@ -80,7 +80,9 @@ const VAI_HUONG_TAT_CA = defineSql("pricing", "beneficiary_roles_all", "SELECT r
 // Mã định danh 5.26: tên người tạo / người sửa loại đối tác qua view công bố nhãn nhân viên của staff (cạnh pricing → staff, chỉ tầng SQL); số hồ sơ đang mang từng loại qua
 // v_pty_open_role (chỉ đếm). Một tham số JSON (`json_each`) — câu tĩnh dù số id đổi.
 const TEN_NHAN_VIEN = defineSql("pricing", "staff_labels", "SELECT id, label FROM v_stf_staff_label WHERE id IN (SELECT value FROM json_each(?1))");
-const SO_HO_SO_THEO_VAI = defineSql("pricing", "open_role_counts", "SELECT role_type_code, count(DISTINCT party_id) AS n FROM v_pty_open_role GROUP BY role_type_code");
+// ADR-0238 Phần 2 (Task 6 Bước 2; ruling 7a): vai của hồ sơ ở Thùng rác để nguyên (P2-2) nên số «hồ sơ đang mang loại» bỏ hồ sơ đó (cả tập, view công bố v_pty_party_trash).
+const SO_HO_SO_THEO_VAI = defineSql("pricing", "open_role_counts",
+  "SELECT role_type_code, count(DISTINCT party_id) AS n FROM v_pty_open_role WHERE party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t) GROUP BY role_type_code");
 const VAI_HUONG_THEM = defineSql("pricing", "beneficiary_role_insert",
   `INSERT INTO prc_beneficiary_role (role_type_code, active, created_at, created_by, updated_at, updated_by) VALUES (?1, 1, ?2, ?3, ?2, ?3)`);
 // Không có `AND active <> ?2`: dòng lệch cờ (đặt tay) vẫn được kéo về đúng trạng thái. `changes() > 0` = câu đứng ngay trước (cập nhật loại ở parties) đã đổi dòng —
