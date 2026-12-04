@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { seedStaff } from "../tests/audit/harness.mjs";
-import { A, ACC, ADM, SUP, inDays, lap, setup as setupDon, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { A, ACC, ADM, PARTNER, SUP, inDays, lap, setup as setupDon, svc } from "../tests/audit/xac-nhan-khung.mjs";
 import { DRIVER, SALES as BH_VC, batDongHo, don as donVc, nhaXeKhung, setup as setupVc, taoChuyen, thanhTaiXe, uuid, xe as xeCongTy } from "../tests/audit/dieu-phoi-khung.mjs";
 import { CAU_DA_XOA } from "./shared/thung-rac.ts";
 
@@ -91,6 +91,37 @@ test("dispatch (Task 6) — giao người phụ trách / đặt Bán hàng phụ
   for (const ghe of [ADM, SUP]) await soDoi(w, `đặt Bán hàng phụ trách · ${ghe}`, banHang(ghe), true, ids, loi);
   await soDoi(w, "đặt Bán hàng phụ trách · Bán hàng (không có ô)", banHang(A), false, ids, loi);
   await soDoi(w, "giao người phụ trách · Kế toán (không có ô)", giao(ACC), false, ids, loi);
+  assert.deepEqual(loi, []);
+});
+
+test("orders (Task 6) — lập / lưu nháp / đổi bên đặt / ghi tay bên bán với HỒ SƠ hay TÀI KHOẢN ở Thùng rác: ghế văn phòng ⇒ 410 (trước: «không còn dùng được» / «đã ngưng»), Đối tác ⇒ đúng mã của bản ghi còn sống", async () => {
+  const w = setup();
+  const nhap = await lap(w, A, [svc("ZB1", inDays(3))]);
+  const daXn = await lap(w, A, [svc("ZB1", inDays(4))]);
+  assert.equal((await w.call("POST", `/api/orders/${daXn.id}/status`, { as: A, body: { status: "confirmed" } })).status, 200);
+  await xoaThat(w);
+  const loi: string[] = [];
+  const ids = [HSX, TKX, `pty-${TKX}`];
+  const lapVoi = (as: string, them: (ben: "x" | "y") => Record<string, unknown>) => (ben: "x" | "y") =>
+    w.call("POST", "/api/orders", { as, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZB1", inDays(3))], ...them(ben) } });
+  const tk = (ben: "x" | "y") => (ben === "x" ? TKX : TKY);
+  const hs = (ben: "x" | "y") => (ben === "x" ? HSX : HSY);
+  await soDoi(w, "lập đơn · bên đặt · Bán hàng", lapVoi(A, (b) => ({ bookerPartyId: hs(b) })), true, ids, loi);
+  await soDoi(w, "lập đơn · người phụ trách chọn sẵn · Bán hàng", lapVoi(A, (b) => ({ handlerStaffId: tk(b) })), true, ids, loi);
+  await soDoi(w, "lập đơn · mời Bán hàng · Bán hàng", lapVoi(A, (b) => ({ banHangMoiStaffId: tk(b) })), true, ids, loi);
+  await soDoi(w, "lập đơn · bên đặt · Đối tác", lapVoi(PARTNER, (b) => ({ bookerPartyId: hs(b) })), false, ids, loi);
+  const doc = async (id: string) => (await w.call("GET", `/api/orders/${id}`, { as: A })).json.order;
+  const luu = (them: (ben: "x" | "y") => Record<string, unknown>) => async (ben: "x" | "y") => {
+    const o = await doc(nhap.id);
+    return w.call("PUT", `/api/orders/${nhap.id}`, { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", expectedUpdatedAt: o.updatedAt, services: [svc("ZB1", inDays(3), [], { id: o.services[0].id })], ...them(ben) } });
+  };
+  await soDoi(w, "lưu nháp · bên đặt", luu((b) => ({ bookerPartyId: hs(b) })), true, ids, loi);
+  await soDoi(w, "lưu nháp · mời Bán hàng", luu((b) => ({ banHangMoiStaffId: tk(b) })), true, ids, loi);
+  const doiBen = async (ben: "x" | "y") => w.call("PUT", `/api/orders/${nhap.id}/booker`, { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", bookerPartyId: hs(ben), expectedUpdatedAt: (await doc(nhap.id)).updatedAt } });
+  await soDoi(w, "đổi bên đặt", doiBen, true, ids, loi);
+  const ghiTay = (as: string) => (ben: "x" | "y") => w.call("POST", `/api/orders/${daXn.id}/thuong-mai/${daXn.services[0].id}`, { as, body: { lyDo: "Ghi tay theo hợp đồng mới", nguoiBan: { partyId: hs(ben), tyLeMuaBp: 1000 } } });
+  for (const ghe of [ACC, SUP]) await soDoi(w, `ghi tay bên bán · ${ghe}`, ghiTay(ghe), true, ids, loi);
+  await soDoi(w, "ghi tay bên bán · Bán hàng (không có ô)", ghiTay(A), false, ids, loi);
   assert.deepEqual(loi, []);
 });
 
