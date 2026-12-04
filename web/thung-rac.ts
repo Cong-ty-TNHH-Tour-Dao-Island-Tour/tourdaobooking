@@ -103,7 +103,7 @@ function dongDon(d: Api.DonTrongThungRacDto): HTMLElement {
   });
   return h(
     "div",
-    { class: "dong", "data-order-id": d.id },
+    { class: "dong", "data-nut-xuong": "", "data-order-id": d.id },
     h("span", { class: "dong-chu" }, h("span", null, h("a", { href: `/order?id=${encodeURIComponent(d.id)}` }, d.maDon), d.tenHienThi ? ` · ${d.tenHienThi}` : null), ...dongPhu(d, d.lyDo)),
     nut,
   );
@@ -120,7 +120,7 @@ function dongHoSo(x: Api.HoSoTrongThungRacDto): HTMLElement {
   });
   return h(
     "div",
-    { class: "dong", "data-party-id": x.id },
+    { class: "dong", "data-nut-xuong": "", "data-party-id": x.id },
     h("span", { class: "dong-chu" }, h("span", null, h("a", { href: `/parties?id=${encodeURIComponent(x.id)}` }, x.tenHienThi), kieu ? ` · ${kieu}` : null), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))),
     nut,
   );
@@ -136,7 +136,7 @@ function dongTaiKhoan(x: Api.TaiKhoanTrongThungRacDto): HTMLElement {
   });
   // Lối mở bản ghi đầy đủ (ADR-0238 Đ6; đợt sửa cuối Task 7b mục 17): hồ sơ của tài khoản ở Danh bạ — dải «đã xoá», khôi phục qua dòng này. Tài khoản chưa có hồ sơ ⇒ chỉ tên.
   const ten = x.hoSoId ? h("a", { href: `/parties?id=${encodeURIComponent(x.hoSoId)}` }, x.tenHienThi) : x.tenHienThi;
-  return h("div", { class: "dong", "data-staff-id": x.id }, h("span", { class: "dong-chu" }, h("span", null, ten), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
+  return h("div", { class: "dong", "data-nut-xuong": "", "data-staff-id": x.id }, h("span", { class: "dong-chu" }, h("span", null, ten), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
 }
 
 /** Tải một khối: đếm cho hàng lọc, dòng hoặc câu rỗng; lỗi ⇒ khuôn lỗi máy chủ có «Thử lại» (chỉ khối đó). */

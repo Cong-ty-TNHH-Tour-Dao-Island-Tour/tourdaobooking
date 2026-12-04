@@ -180,9 +180,11 @@ test("trang «Dữ liệu đã xoá»: khối rỗng gọn khi trang còn dữ l
   assert.match(src, /toggleAttribute\("data-gon", conDuLieu && dem\[l\] === 0\)/);
   const css = tho("public/app.css");
   assert.match(css, /\.khoi\[data-gon\] \.trang-thai\[data-loai="rong"\] > \.vong \{ display: none; \}/);
-  assert.match(css, /@container khoi \(max-width: 480px\) \{[^}]*#tr-ho-so-danh-sach > \.dong > \.dong-chu[^}]*flex-basis: 100%/);
+  assert.equal((src.match(/"data-nut-xuong": ""/g) ?? []).length, 3, "ba loại dòng đều đánh dấu nút xuống dưới");
+  assert.match(css, /\.ds-dong > \.dong\[data-nut-xuong\] > \.dong-chu \{ flex-basis: 100%; \}/);
+  assert.match(css, /@container khoi \(min-width: 560px\) \{ body\[data-khung-goc\] \.ds-dong > \.dong\[data-nut-xuong\] > \.dong-chu \{ flex-basis: var\(--kg-cot-dai\); \}/);
 });
 
 test("Quản lý tài khoản: ô nút cuối dòng của bảng đủ rộng cho hai hàng cân (không nút lẻ ở hàng thứ ba) khi khối hẹp hơn 1040", () => {
-  assert.match(tho("public/app.css"), /@container khoi \(min-width: 800px\) and \(max-width: 1039px\) \{ body\[data-khung-goc="danh-sach"\] \.bang td > \.hang\[data-mot-hang\] \{ min-width: calc\(var\(--kg-cot-dai\) \* 2\); \}/);
+  assert.match(tho("public/app.css"), /@container khoi \(min-width: 800px\) \{ body\[data-khung-goc="danh-sach"\] \.bang td > \.hang\[data-mot-hang\] \{ min-width: calc\(var\(--kg-cot-dai\) \* 2\); \}/);
 });

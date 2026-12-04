@@ -4614,7 +4614,8 @@ body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] { padding: 0 
 body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] > .vong { display: none; }
 body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] .trang-thai-tieu-de { font-size: var(--fs-step-3); color: var(--c-text-muted); }
 /* Dòng của trang «Dữ liệu đã xoá» ở khối hẹp (điện thoại): phần chữ kín hàng, nút «Khôi phục» xuống dưới — không ép nhãn «Cá nhân» bẻ giữa chữ. */
-@container khoi (max-width: 480px) { body[data-khung-goc] #tr-don-danh-sach > .dong > .dong-chu, body[data-khung-goc] #tr-ho-so-danh-sach > .dong > .dong-chu, body[data-khung-goc] #tr-tai-khoan-danh-sach > .dong > .dong-chu { flex-basis: 100%; } }
+body[data-khung-goc] .ds-dong > .dong[data-nut-xuong] > .dong-chu { flex-basis: 100%; }
+@container khoi (min-width: 560px) { body[data-khung-goc] .ds-dong > .dong[data-nut-xuong] > .dong-chu { flex-basis: var(--kg-cot-dai); } }
 
 /* -- Khuôn Tổng quan (đợt B, 24/11/2026): đầu trang (đoạn dẫn hoặc bộ chọn ngày bên trái, tối đa MỘT nút chính bên phải) → dải số (tuỳ chọn, một khối)
    → lưới khối (.luoi; mỗi khối khai data-cot 3 · 4 · 6 · 8 hoặc kín hàng). Dòng thời gian của Điều phối xe là vùng tự do trong một khối (sổ ngoại lệ).
@@ -4666,8 +4667,8 @@ body[data-khung-goc="danh-sach"] .bang [data-manh] > * { white-space: nowrap; }
 body[data-khung-goc="danh-sach"] .bang td[data-co] { width: 1%; }
 body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { justify-content: flex-end; white-space: nowrap; }
 /* Khối hẹp hơn 1040: ô nút đủ rộng cho hai hàng cân (không để một nút lẻ ở hàng thứ ba — sửa sau đánh giá giao diện 5/12/2026, /staff). */
-@container khoi (min-width: 800px) and (max-width: 1039px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { min-width: calc(var(--kg-cot-dai) * 2); } }
-@container khoi (min-width: 1040px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { flex-wrap: nowrap; } }
+@container khoi (min-width: 800px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { min-width: calc(var(--kg-cot-dai) * 2); } }
+@container khoi (min-width: 1040px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { flex-wrap: nowrap; min-width: 0; } }
 /* .thanh-loc[data-o-deu] (thanh lọc có nhãn trên ô, như Danh bạ): mọi ô cùng một bề rộng cơ sở (điện thoại: mỗi ô kín hàng), nút canh đáy ngang ô nhập;
    vùng nội dung hẹp hơn 560 thì ô tích đứng riêng một hàng, các nút chung hàng dưới. */
 body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] { align-items: flex-end; }
