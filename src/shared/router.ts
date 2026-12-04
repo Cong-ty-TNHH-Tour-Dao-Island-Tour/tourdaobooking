@@ -95,7 +95,8 @@ export interface BaoThayDoiDon { orderId: string; thayDoi: ThayDoiDon; handlerTr
 
 export interface BanHangNoi {
   laBanHangPhuTrach: (staffId: string, orderId: string) => Promise<boolean>;
-  kiemBanHangMoi: (staffId: string) => Promise<{ ok: true; partyId: string; name: string } | { ok: false; message: string }>;
+  /** `ngung: true` = tài khoản lẽ ra mời được nhưng không còn hoạt động (ngưng / đã xoá) — chỉ khi đó route hỏi cổng tài khoản đã xoá (ADR-0238 Phần 2, đợt sửa cuối Task 7b mục 12). */
+  kiemBanHangMoi: (staffId: string) => Promise<{ ok: true; partyId: string; name: string } | { ok: false; message: string; ngung?: true }>;
   /** Như `kiemBanHangMoi` nhưng đi từ HỒ SƠ (ý định mời ghi trên đơn là hồ sơ). */
   kiemBanHangMoiTheoHoSo: (partyId: string) => Promise<{ ok: true; partyId: string; name: string; staffId: string } | { ok: false; message: string }>;
   danhSachBanHangMoi: () => Promise<{ staffId: string; name: string }[]>;

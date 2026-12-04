@@ -5,17 +5,21 @@ import type { StaffAccount } from "../../shared/contracts";
 import { getStaffAccount, getStaffAccountOfParty, listStaffAccounts } from "../staff";
 import { loiMoiMoTho } from "./ban-hang";
 
-/** Hồ sơ mời được làm Bán hàng phụ trách: đang hoạt động, có hồ sơ, giữ `SALES`, không giữ `PARTNER` (kể cả tài khoản lai). */
-function hopLeMoi(a: StaffAccount | null): { ok: true; partyId: string; name: string } | { ok: false; message: string } {
+/**
+ * Hồ sơ mời được làm Bán hàng phụ trách: có hồ sơ, giữ `SALES`, không giữ `PARTNER` (kể cả tài khoản lai), đang hoạt động. «Đang hoạt động» xét CUỐI và mang cờ `ngung` (ADR-0238 Phần 2, đợt
+ * sửa cuối Task 7b mục 12): tài khoản không mời được vì lý do khác (Thực tập, Đối tác…) nhận ĐÚNG câu đó dù còn sống hay đã ngưng / đã xoá — không ai dò được tài khoản chưa từng hiện ở danh
+ * sách mời đã bị xoá; route chỉ hỏi cổng tài khoản đã xoá khi `ngung` (tài khoản lẽ ra mời được — đã từng hiện ở danh sách).
+ */
+function hopLeMoi(a: StaffAccount | null): { ok: true; partyId: string; name: string } | { ok: false; message: string; ngung?: true } {
   if (!a) return { ok: false, message: "Không tìm thấy nhân viên được chọn." };
-  if (!a.active) return { ok: false, message: "Nhân viên này đã ngưng hoạt động, không mời được." };
   if (!a.partyId) return { ok: false, message: "Nhân viên này chưa có hồ sơ, không mời được." };
   if (holdsPartner(a)) return { ok: false, message: "Tài khoản có quyền Đối tác không làm người phụ trách được." };
   if (!hasPermission(a, "SALES")) return { ok: false, message: "Chỉ mời được người có quyền Bán hàng." };
+  if (!a.active) return { ok: false, message: "Nhân viên này đã ngưng hoạt động, không mời được.", ngung: true };
   return { ok: true, partyId: a.partyId, name: a.fullName };
 }
 
-export async function kiemBanHangMoi(db: D1Database, staffId: string): Promise<{ ok: true; partyId: string; name: string } | { ok: false; message: string }> {
+export async function kiemBanHangMoi(db: D1Database, staffId: string): Promise<{ ok: true; partyId: string; name: string } | { ok: false; message: string; ngung?: true }> {
   return hopLeMoi(await getStaffAccount(db, staffId));
 }
 

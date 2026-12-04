@@ -157,6 +157,30 @@ test("orders (Task 6) — lập / lưu nháp / đổi bên đặt / ghi tay bên
   assert.deepEqual(loi, []);
 });
 
+test("orders (đợt sửa cuối Task 7b mục 12; soát Task 6 phần 1, nhỏ 5) — ô mời Bán hàng với mã tài khoản KHÔNG mời được kể cả khi còn sống (Thực tập, Đối tác) đã xoá ⇒ GIỐNG HỆT từng byte tài khoản sống cùng loại (400), không 410; lập lẫn lưu nháp", async () => {
+  const w = setup();
+  const TT_X = "0e238600-0000-4000-8000-0000000000c1", TT_Y = "0e238600-0000-4000-8000-0000000000c2"; // Thực tập
+  const DT_X = "0e238600-0000-4000-8000-0000000000c3", DT_Y = "0e238600-0000-4000-8000-0000000000c4"; // Đối tác
+  seedStaff(w.sqlite, { id: TT_X, phone: "0911000631", name: "Thực Tập Xoá", perms: ["INTERN"] });
+  seedStaff(w.sqlite, { id: TT_Y, phone: "0911000632", name: "Thực Tập Sống", perms: ["INTERN"] });
+  seedStaff(w.sqlite, { id: DT_X, phone: "0911000633", name: "Đối Tác Xoá", perms: ["PARTNER"] });
+  seedStaff(w.sqlite, { id: DT_Y, phone: "0911000634", name: "Đối Tác Sống", perms: ["PARTNER"] });
+  for (const id of [TT_X, DT_X]) assert.equal((await w.call("POST", `/api/staff/${id}/xoa`, { as: SUP, body: {} })).status, 200, `xoá ${id} bằng route Xoá`);
+  const nhap = await lap(w, A, [svc("ZB1", inDays(3))]);
+  const lapVoi = (moi: string) => w.call("POST", "/api/orders", { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZB1", inDays(3))], banHangMoiStaffId: moi } });
+  const luuVoi = async (moi: string) => {
+    const o = (await w.call("GET", `/api/orders/${nhap.id}`, { as: A })).json.order;
+    return w.call("PUT", `/api/orders/${nhap.id}`, { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", expectedUpdatedAt: o.updatedAt, services: [svc("ZB1", inDays(3), [], { id: o.services[0].id })], banHangMoiStaffId: moi } });
+  };
+  for (const [ten, goi] of [["lập đơn", lapVoi], ["lưu nháp", luuVoi]] as const) {
+    for (const [x, y] of [[TT_X, TT_Y], [DT_X, DT_Y]]) {
+      const [rx, ry] = [await goi(x), await goi(y)];
+      assert.equal(ry.status, 400, `${ten}: đối chứng tài khoản sống không mời được: ${ry.text}`);
+      assert.deepEqual([rx.status, rx.text], [ry.status, ry.text], `${ten}: tài khoản đã xoá không mời được trả GIỐNG HỆT tài khoản sống cùng loại`);
+    }
+  }
+});
+
 test("orders (Task 6, ruling 4) — bên đặt vào Thùng rác GIỮA lúc route kiểm và lúc lô chạy (BOOKER_VALUE ra NULL): lập và lưu nháp ⇒ 410, không ghi đơn mất bên đặt", async () => {
   const w = setup();
   const trash = (pid: string) => () => {

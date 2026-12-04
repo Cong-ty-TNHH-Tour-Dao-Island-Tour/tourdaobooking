@@ -1516,7 +1516,10 @@ export const ordersModule: AppModule = {
       // resolveBooker / newOrderHandler / kiemBanHangMoi (ba hàm báo «không còn dùng được», «đã ngưng hoạt động» với mọi bản ghi ngưng) và lô. Lỡ giữa lúc kiểm và lúc ghi: câu gác của lô.
       const daXoaBen = await chanGhiHoSoDaXoa(ben.booker.kind === "existing" ? ben.booker.partyId : null);
       if (daXoaBen) return daXoaBen;
-      const daXoaNguoi = await chanGhiTaiKhoanDaXoa(pick.staffId, moi.staffId);
+      // Đợt sửa cuối Task 7b (mục 12): người được mời đọc TRƯỚC cổng (trả 400 ở chỗ cũ bên dưới); cổng chỉ hỏi khi tài khoản lẽ ra mời được (`ngung`) — mã không mời được kể cả khi còn
+      // sống (Thực tập, Đối tác…) đã xoá nhận câu y như tài khoản sống cùng loại, không 410 (chưa từng hiện ở danh sách mời).
+      const xMoi = moi.staffId === null ? null : await banHang.kiemBanHangMoi(moi.staffId);
+      const daXoaNguoi = await chanGhiTaiKhoanDaXoa(pick.staffId, xMoi && !xMoi.ok && xMoi.ngung ? moi.staffId : null);
       if (daXoaNguoi) return daXoaNguoi;
       const booker = await resolveBooker(env.DB, ben.booker, staff.id, new Date());
       if (!booker.ok) return error(400, "invalid_input", booker.message);
@@ -1549,8 +1552,7 @@ export const ordersModule: AppModule = {
       // ADR-0168 Đ2 mục 1, 3: Trả sau chỉ nhận khi bên đặt có hạn mức còn hiệu lực và đơn không kèm lời khai đặt cọc — báo sớm lúc lưu, chốt thật ở lô xác nhận.
       const chanTraSauLap = await congTraSauKhiLuu({ kiemTraSau, nguoiGuiLaDoiTac: laDoiTacTraSau(staff) }, { id: null, paymentTerm: donGhi.paymentTerm ?? "PREPAID", bookerPartyId: booker.write.partyId, total: donGhi.total, maDichVu: placed.value.services.map((s) => s.catalogCode ?? null) });
       if (chanTraSauLap) return chanTraSauLap;
-      // ADR-0142: người được mời kiểm NGAY (đang hoạt động, có hồ sơ, giữ Bán hàng, không giữ Đối tác); sai ⇒ 400, không tạo đơn. Ghi hồ sơ của họ trên đơn nháp CÙNG lô tạo đơn (chưa có lời mời — chỉ có từ lúc ghi nhận).
-      const xMoi = moi.staffId === null ? null : await banHang.kiemBanHangMoi(moi.staffId);
+      // ADR-0142: người được mời (đã đọc ở trên, trước cổng) — có hồ sơ, giữ Bán hàng, không giữ Đối tác, đang hoạt động; sai ⇒ 400, không tạo đơn. Ghi hồ sơ của họ trên đơn nháp CÙNG lô tạo đơn (chưa có lời mời — chỉ có từ lúc ghi nhận).
       if (xMoi && !xMoi.ok) return error(400, "invalid_invitee", xMoi.message);
       const taoThem = handler || xMoi
         ? (orderId: string, at: string) => [...(handler?.statements(orderId, at) ?? []), ...(xMoi?.ok ? [cauGhiNguoiMoi(env.DB, { orderId, partyId: xMoi.partyId })] : [])]
@@ -1722,10 +1724,11 @@ export const ordersModule: AppModule = {
       // ADR-0142 L1: vắng khoá `banHangMoiStaffId` ⇒ GIỮ lời mời đang lưu; `null` ⇒ xoá; mã tài khoản ⇒ kiểm rồi ghi (ghi trong chính câu UPDATE của lần lưu). Đọc từ thân GỐC.
       const moi = parseBanHangMoi(thanGui);
       if (!moi.ok) return error(400, "invalid_invitee", moi.message);
-      // ADR-0238 Phần 2 (Task 6): Bán hàng được mời là tài khoản ở Thùng rác ⇒ 410, trước kiemBanHangMoi («đã ngưng hoạt động» với mọi tài khoản ngưng).
-      const daXoaMoi = await chanGhiTaiKhoanDaXoa(moi.co ? moi.staffId : null);
-      if (daXoaMoi) return daXoaMoi;
+      // ADR-0238 Phần 2 (Task 6): Bán hàng được mời là tài khoản ở Thùng rác ⇒ 410, trước câu 400 («đã ngưng hoạt động» với mọi tài khoản ngưng). Đợt sửa cuối Task 7b (mục 12): cổng chỉ hỏi
+      // khi tài khoản lẽ ra mời được (`ngung`) — mã không mời được kể cả khi còn sống (Thực tập, Đối tác…) đã xoá nhận câu y như tài khoản sống cùng loại.
       const xMoi = moi.co && moi.staffId !== null ? await banHang.kiemBanHangMoi(moi.staffId) : null;
+      const daXoaMoi = await chanGhiTaiKhoanDaXoa(xMoi && !xMoi.ok && xMoi.ngung ? moi.staffId : null);
+      if (daXoaMoi) return daXoaMoi;
       if (xMoi && !xMoi.ok) return error(400, "invalid_invitee", xMoi.message);
       const partyMoi = xMoi?.ok ? xMoi.partyId : null;
       // Thân yêu cầu không có CẢ HAI khoá `bookerPartyId`/`newBooker` (một `order-form.js` PWA cũ trong bộ nhớ đệm chưa biết trường người đặt) → GIỮ NGUYÊN
