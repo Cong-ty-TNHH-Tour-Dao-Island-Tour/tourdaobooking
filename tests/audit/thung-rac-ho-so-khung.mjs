@@ -15,8 +15,8 @@
 //      HP = hồ sơ PHỤ (cá nhân không tài khoản, dấu riêng) GỘP vào HS bằng route gộp thật (Quản trị) — «tập hồ sơ» của kế hoạch: xoá HS thì HP cũng là hồ sơ đã xoá
 //      (v_pty_party_trash); liên hệ của HP được lô gộp chép sang HS, CCCD của HP bị lô gộp huỷ (HS đã có CCCD) nên không hiện ở đâu.
 //      Lượt S1 = lượt NHẠY: route nào thấy dấu khi các bản ghi còn sống.
-//   3. Xoá (xoaHoSo) — LỆNH XOÁ CHƯA CÓ (Task 3, sau cổng ADR-0240) nên chèn thẳng như lô Xoá sẽ làm: dòng mở stf_staff_trash + pty_party_trash (nguon 'TAI_KHOAN') cho
-//      TK, pty_party_trash (nguon 'HO_SO') cho HS; ngưng TK (active = 0), đóng phiên. KHI TASK 3 CÓ ROUTE THẬT THÌ ĐỔI SANG GỌI ROUTE. Lượt S2.
+//   3. Xoá (xoaHoSo) bằng ROUTE THẬT của Task 3, ghế Toàn quyền: `POST /api/staff/:id/xoa` cho TK (một lô: stf_staff_trash + pty_party_trash nguon 'TAI_KHOAN', ngưng, đóng phiên,
+//      gỡ Face ID, thu hồi máy tin, tắt tin đẩy), `POST /api/parties/:id/xoa` cho HS (nguon 'HO_SO'). Route từ chối ⇒ đỏ ở bước gieo. Lượt S2.
 //   Biến thể: route không tham số gọi thêm `?q=<dấu tên HS>` và các truy vấn ở TRUY_VAN (Phần 1) + TRUY_VAN_HO_SO; route có tham số trỏ hồ sơ / tài khoản (THAM_SO_HO_SO,
 //   `ganHoSo`) gọi với HS («hs»), hồ sơ của TK («tk») và hồ sơ phụ HP («hsPhu»); route có tham số khác dùng THAM_SO của Phần 1 (đơn = đơn cũ của TK, chuyến = chuyến TK lái, phiếu = phiếu của TK).
 //   Route công khai (khai `"public"`, đọc tĩnh từ mã) gọi một lần, không phiên.
@@ -600,16 +600,16 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc };
 }
 
-/** Xoá TK và HS — chèn thẳng như lô Xoá (Task 3 chưa có route; có route thì đổi sang gọi route): dòng Thùng rác, ngưng tài khoản, đóng phiên. */
-export function xoaHoSo(w, tq) {
-  const at = new Date().toISOString();
-  w.sqlite.prepare(`INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(crypto.randomUUID(), TK.id, at, tq, at, tq, at, tq);
-  const hs = w.sqlite.prepare(`INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  hs.run(crypto.randomUUID(), TK.party, "TAI_KHOAN", at, tq, at, tq, at, tq);
-  hs.run(crypto.randomUUID(), HS.id, "HO_SO", at, tq, at, tq, at, tq);
-  w.sqlite.prepare("UPDATE staff SET active = 0 WHERE id = ?").run(TK.id);
-  w.sqlite.prepare("UPDATE aut_session SET ended_at = ?2, end_reason = 'ngung', ended_by = ?3, updated_at = ?2, updated_by = ?3 WHERE staff_id = ?1 AND ended_at IS NULL").run(TK.id, at, tq);
+/**
+ * Xoá TK và HS bằng ROUTE THẬT của Task 3 (ghế Toàn quyền): `POST /api/staff/:id/xoa` (một lô: hai dòng Thùng rác — tài khoản và hồ sơ «TAI_KHOAN» —, ngưng, đóng phiên, gỡ Face ID,
+ * thu hồi máy tin, tắt tin đẩy) rồi `POST /api/parties/:id/xoa` (dòng «HO_SO»). Phải 200: route từ chối (còn vướng) thì sửa phần GIEO cho đủ điều kiện, không nới điều kiện (việc hoãn
+ * Task 4 việc a, sổ điều phối). Trước Task 3 bước này chèn thẳng các dòng.
+ */
+export async function xoaHoSo(w, cookieTq) {
+  await goi(w, "POST", `/api/staff/${TK.id}/xoa`, cookieTq, { lyDo: "Nhân viên nghỉ việc" }, [200], "xoá tài khoản TK bằng route Xoá");
+  await goi(w, "POST", `/api/parties/${HS.id}/xoa`, cookieTq, {}, [200], "xoá hồ sơ HS bằng route Xoá");
+  assert.equal(w.q("SELECT count(*) AS n FROM aut_session WHERE staff_id = ? AND ended_at IS NULL", TK.id)[0].n, 0, "xoá: phiên của TK đóng cùng lô");
+  assert.deepEqual(w.q("SELECT nguon FROM pty_party_trash WHERE party_id IN (?, ?) AND restored_at IS NULL ORDER BY nguon", TK.party, HS.id).map((x) => x.nguon), ["HO_SO", "TAI_KHOAN"]);
   assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?, ?) ORDER BY id", TK.party, HS.id, HP.id).map((x) => x.active), [0, 0, 0], "xoá: nhãn hồ sơ (kể cả hồ sơ phụ) phải ngưng");
   assert.equal(w.q("SELECT count(*) AS n FROM v_pty_party_trash WHERE party_id = ?", HP.id)[0].n, 1, "xoá: hồ sơ phụ thuộc tập hồ sơ đã xoá");
 }
@@ -645,7 +645,7 @@ export async function kiemPhanHoSo(phan) {
   const s0 = await luot(w, cookie, routes, { nen });
   const f = await gieoHoSoSeXoa(w, cookie, nen, ghe);
   const s1 = await luot(w, cookie, routes, f);
-  xoaHoSo(w, ghe[GHE_TOAN_QUYEN].id);
+  await xoaHoSo(w, cookie[GHE_TOAN_QUYEN]);
   const s2 = await luot(w, cookie, routes, f);
   const gio = Date.now() - batDau;
   const laNgoai = (g) => g === KHACH || ghe[g].ngoai;
