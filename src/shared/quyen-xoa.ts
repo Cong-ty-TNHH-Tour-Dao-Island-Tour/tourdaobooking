@@ -12,7 +12,7 @@ export type MaTuChoiXoa =
   | "la_cong_ty_chu" | "ho_so_gan_tai_khoan" | "ho_so_da_gop" | "chinh_minh" | "tai_khoan_cap_tren" | "tai_khoan_giu_tien";
 export type KetQuaQuyenXoa = { duoc: true } | { duoc: false; ma: MaTuChoiXoa };
 
-/** Câu «ngoài phạm vi» theo loại bản ghi. Chữ của «don» giữ NGUYÊN như hôm nay (màn đơn). Chữ «ho_so», «tai_khoan» và các câu mã mới bên dưới: CHỜ CHỦ CHỌN, chưa khai bảng tham chiếu. */
+/** Câu «ngoài phạm vi» theo loại bản ghi. Chữ của «don» giữ NGUYÊN như hôm nay (màn đơn). Chữ «ho_so», «tai_khoan» và các câu mã mới bên dưới: CHỜ CHỦ CHỌN, đã khai bảng tham chiếu (khái niệm «Câu báo của lệnh Xoá và Khôi phục hồ sơ, tài khoản», trạng thái «chờ chọn»). */
 export const CAU_NGOAI_PHAM_VI_THEO_LOAI = {
   don: "Đơn này ngoài phạm vi bạn được xoá: bạn chỉ xoá được đơn mình được sửa.",
   ho_so: "Bạn không được sửa hồ sơ này nên cũng không xoá được hồ sơ này.",

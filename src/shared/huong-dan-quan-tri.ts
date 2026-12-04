@@ -214,12 +214,12 @@ Mở [[Lý do điều phối]]. Thêm: [[+ Thêm lý do]] ở nhóm cần, gõ l
     {
       tieuDe: "Câu hỏi thường gặp",
       noiDung: `- **PIN vừa tạo bị mất, xem lại được không?** Không. Bấm [[Đặt lại PIN]] để tạo PIN khác.
-- **Xoá được tài khoản hay hồ sơ không?** Không. Chỉ ngưng tài khoản, hoặc bỏ tick Đang dùng ở hồ sơ.
+- **Xoá được tài khoản hay hồ sơ không?** Được, khi có «Quyền xoá» (bấm [[Xoá]]).
 - **Đổi giá thì đơn cũ có đổi tiền không?** Không. Đơn đã lập giữ giá lúc lập.`,
     },
     {
       tieuDe: "Chỉ tài khoản Toàn quyền",
-      noiDung: `Toàn quyền làm mọi việc của Quản trị, thêm các việc dưới đây. Menu có thêm [[Chính sách điều phối]], [[Nhật ký]], [[Gửi thông báo]], [[Máy đang đăng nhập]], [[Dữ liệu đã xoá]] ([[Khôi phục]] đơn đã xoá).
+      noiDung: `Toàn quyền làm mọi việc của Quản trị, thêm các việc dưới đây. Menu có thêm [[Chính sách điều phối]], [[Nhật ký]], [[Gửi thông báo]], [[Máy đang đăng nhập]], [[Dữ liệu đã xoá]] ([[Khôi phục]] đơn, hồ sơ, tài khoản đã xoá).
 
 ### Tài khoản
 - Gán được vai trò Giám đốc, Điều hành chung, IT, Hành chính nhân sự; sửa được cả tài khoản Quản trị và Hành chính nhân sự.
