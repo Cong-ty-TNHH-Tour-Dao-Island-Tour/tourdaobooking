@@ -663,3 +663,62 @@ test("Quản lý tài khoản: tài khoản đã xoá không còn ở danh sách
   assert.equal(vai.status, 410, vai.text);
   assert.equal((await w.call("GET", `/api/staff/${QL}/roles`, { as: SUP })).status, 200, "Toàn quyền mở thẳng được (ruling 8a)");
 });
+
+// ---- Ruling 18 (Task 5 vòng 2): định danh của bản ghi ĐÃ XOÁ VẪN GIỮ CHỖ (số CCCD — trigger 0032 —, số đăng nhập staff.phone UNIQUE). Khi người giữ là bản ghi đã xoá, 409 có sẵn GIỐNG HỆT
+// 409 khi người giữ còn sống (không câu nào lộ việc đã xoá) và thân không mang tên, mã, số điện thoại, số giấy tờ của bản ghi đã xoá. Không 500 (máy chủ không bỏ qua người giữ đã xoá).
+/** Phiếu đăng ký cá nhân tới CHỜ DUYỆT (khuôn bài «Trọng tâm soát 1»): số đăng nhập `sdt`, số CCCD `cccd`. */
+async function phieuChoDuyet(w: W, id: string, sdt: string, cccd: string, nguoiXm: string) {
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', ?, ?)").run(id, AT, AT);
+  w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)")
+    .run(`ident-${id}`, id, `${id.toLowerCase()}@example.com`, `lh-${id.toLowerCase()}@example.com`, AT, AT);
+  w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+      expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Đăng Ký Trùng', '1990-05-06', '12 Đường Thử, Nha Trang', ?, ?, 'CCCD', ?, ?, '2021-01-02', 'Cục thử', '2040-01-02', 'pol', ?, ?, ?)`)
+    .run(`sub-${id}`, id, sdt, sdt, cccd, cccd, AT, AT, AT);
+  w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ?, status = 'CHO_XAC_MINH' WHERE id = ?").run(AT, id);
+  for (const m of ["ROLE", "CALLED", "HO_TEN", "NGAY_SINH", "CCCD"]) assert.equal((await w.call("POST", `/api/dang-ky/phieu/${id}/ket-luan`, { as: nguoiXm, body: { phienBan: 1, muc: m, dat: true } })).status, 200, m);
+  assert.equal((await w.call("POST", `/api/dang-ky/phieu/${id}/dat`, { as: nguoiXm, body: { phienBan: 1, hoSo: { kieu: "MOI" } } })).status, 200);
+}
+
+test("ruling 18: số CCCD / số đăng nhập của hồ sơ, tài khoản ĐÃ XOÁ vẫn giữ chỗ — văn phòng (thêm giấy tờ, tạo tài khoản, đổi số đăng nhập) và lô duyệt phiếu đăng ký nhận ĐÚNG 409 như khi người giữ còn sống; thân không lộ bản ghi đã xoá", async () => {
+  const w = setup();
+  const XM = sid(31);
+  const HR = sid(32);
+  seedStaff(w.sqlite, { id: XM, phone: "0900000083", name: "Quản Lý Bán Hàng", perms: ["SALES_MANAGER", "SALES"] });
+  seedStaff(w.sqlite, { id: HR, phone: "0900000084", name: "Nhân Sự", perms: ["HR"] });
+  w.sqlite.exec(`INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('pol', 1, 'thử', 'thử', '${AT}', '${AT}', 'x', '${AT}', 'x')`);
+  const cccd = (p: string, so: string) => w.sqlite.prepare("INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_date, created_at, updated_at) VALUES (?, ?, 'CCCD', ?, ?, '2021-05-01', ?, ?)")
+    .run(crypto.randomUUID(), p, so, so, AT, AT);
+  // Người giữ ĐÃ XOÁ: hồ sơ D (CCCD 079655000181) và tài khoản B (số đăng nhập 0900000002 — hồ sơ của B cũng ở Thùng rác cùng lô). Người giữ CÒN SỐNG: hồ sơ L (CCCD 079655000182), tài khoản A.
+  const D = hoSo(w, pid(31), "Người Giữ Số Đã Xoá");
+  const L = hoSo(w, pid(32), "Người Giữ Số Còn Sống");
+  cccd(D, "079655000181");
+  cccd(L, "079655000182");
+  assert.equal((await xoaHs(w, QT, D)).status, 200);
+  assert.equal((await xoaTk(w, SUP, B)).status, 200);
+  const T = hoSo(w, pid(33), "Hồ Sơ Đích");
+  const lo = (r: { text: string }, viec: string) => {
+    for (const dau of ["Người Giữ Số Đã Xoá", D, "079655000181", "0652 846 001", "0652846001", "Bình", B, `pty-${B}`, "0900000002"]) assert.ok(!r.text.includes(dau), `${viec}: thân lộ «${dau}» — ${r.text.slice(0, 200)}`);
+  };
+  const giong = (xoa: { status: number; text: string; json: any }, song: { status: number; json: any }, viec: string) => {
+    assert.equal(xoa.status, 409, `${viec}: ${xoa.text}`);
+    assert.equal(song.status, 409, `${viec} (đối chứng người giữ còn sống)`);
+    // Câu có sẵn y hệt nhau, chỉ khác ở chỗ người giữ là ai thì không được khác (đối chứng còn sống chỉ đổi số đầu vào — số không bao giờ có trong câu).
+    assert.deepEqual(xoa.json, song.json, `${viec}: thân khác giữa người giữ đã xoá và còn sống`);
+    lo(xoa, viec);
+  };
+  // Văn phòng: thêm CCCD trùng (trigger 0032 ⇒ docProblem 409 cccd_taken).
+  giong(await w.call("POST", `/api/parties/${T}/documents`, { as: ADM, body: { typeCode: "CCCD", number: "079 655 000 181", expiryDate: "2040-01-01" } }),
+    await w.call("POST", `/api/parties/${T}/documents`, { as: ADM, body: { typeCode: "CCCD", number: "079 655 000 182", expiryDate: "2040-01-01" } }), "thêm giấy tờ");
+  // Văn phòng: tạo tài khoản / đổi số đăng nhập trùng số của tài khoản (staff.phone UNIQUE ⇒ findStaffByPhone ⇒ 409 phone_taken).
+  giong(await w.call("POST", "/api/staff", { as: SUP, body: { roles: ["SALES_STAFF"], fullName: "Người Mới Một", phone: "0900000002", taoHoSoMoi: true } }),
+    await w.call("POST", "/api/staff", { as: SUP, body: { roles: ["SALES_STAFF"], fullName: "Người Mới Một", phone: "0900000001", taoHoSoMoi: true } }), "tạo tài khoản");
+  giong(await w.call("PATCH", `/api/staff/${QL}`, { as: SUP, body: { phone: "0900000002" } }), await w.call("PATCH", `/api/staff/${QL}`, { as: SUP, body: { phone: "0900000001" } }), "đổi số đăng nhập");
+  // Lô duyệt phiếu đăng ký: số đăng nhập trùng (phone_taken), CCCD trùng (document_other_person — canCuocThuocHoSoKhac).
+  const duyet = (id: string) => w.call("POST", `/api/dang-ky/phieu/${id}/duyet`, { as: HR, body: { roleCode: "GUIDE_FREELANCE", phienBan: 1 } });
+  await phieuChoDuyet(w, "DK_RBSOXOAA", "0900000002", "079655000190", XM);
+  await phieuChoDuyet(w, "DK_RBSOSONG", "0900000001", "079655000191", XM);
+  giong(await duyet("DK_RBSOXOAA"), await duyet("DK_RBSOSONG"), "duyệt phiếu — số đăng nhập");
+  await phieuChoDuyet(w, "DK_RBCCXOAA", "0912181001", "079655000181", XM);
+  await phieuChoDuyet(w, "DK_RBCCSONG", "0912181002", "079655000182", XM);
+  giong(await duyet("DK_RBCCXOAA"), await duyet("DK_RBCCSONG"), "duyệt phiếu — số CCCD");
+});
