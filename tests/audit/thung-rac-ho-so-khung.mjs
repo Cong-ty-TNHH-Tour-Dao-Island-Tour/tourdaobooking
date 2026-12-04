@@ -193,7 +193,9 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   "GET /api/ledger/khoan-nop-cho": { lyDo: `${P21} — sổ tiền (ruling 31): khoản nộp đại lý đang chờ nêu đại lý (ADR-0165 Đ3: khoản nộp giữ nguyên, kèm «Đơn đã xoá»)`, dauVetDuocPhep: [] },
   "GET /api/ledger/tu-ghi": { lyDo: `${P21} — sổ tiền (ruling 31): dòng tiền «tự ghi đơn mình lập» (ADR-0187) nêu người ghi, người soát`, dauVetDuocPhep: ["id"] },
   "GET /api/van-chuyen/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31; chi phí xe — cùng lý do ruling 25): bảng kê nêu nhà xe chịu chi phí của chuyến`, dauVetDuocPhep: ["id"] },
-  "GET /api/van-chuyen/chuyen/:id/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31; chi phí xe): màn chi phí một chuyến nêu nhà xe chịu chi phí, người ghi từng dòng`, dauVetDuocPhep: [] },
+  // Vòng sửa 1 (soát Important 1; ruling 33(a)): dòng sổ tiền — ghế NỘI BỘ thấy tên và MÃ nội bộ của nhà xe đã xoá (đối soát, nối chứng từ); ghế bên ngoài bị ô transport.cost.view chặn
+  // (403) nên ruling 7d (mã rỗng) không có chỗ áp; số liên lạc, giấy tờ vẫn kiểm. Gieo: chuyến thuê của TC, dòng chi phí do lệnh thật ghi (gieo (l), THAM_SO_HO_SO).
+  "GET /api/van-chuyen/chuyen/:id/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31, ruling 33(a); chi phí xe): màn chi phí một chuyến nêu nhà xe chịu chi phí (tên + mã cho ghế nội bộ), người ghi từng dòng`, dauVetDuocPhep: ["id"] },
   "GET /api/van-chuyen/xe-cua-don/:orderId": { lyDo: `${P21} — chuyến đã chạy (ruling 31, ruling 30): xe của đơn nêu tài xế của chuyến đã kết thúc chở khách của đơn`, dauVetDuocPhep: [] },
   "GET /api/orders/:id/nhap-ke-toan": { lyDo: `${P21} — đơn cũ / sổ tiền (ruling 31): lịch sử dấu «đã nhập phần mềm kế toán» nêu người bấm`, dauVetDuocPhep: [] },
   "GET /api/orders/thung-rac": { lyDo: "ruling 31 (khuôn ruling 28): trang Thùng rác của đơn — dấu vết ai đã xoá đơn, chỉ Toàn quyền", dauVetDuocPhep: [], chiToanQuyen: true },
@@ -434,6 +436,9 @@ export const THAM_SO_HO_SO = {
   "GET /api/van-chuyen/xe-cua-don/:orderId": (f) => [{ bien: "y", duong: `/api/van-chuyen/xe-cua-don/${f.nen.y.id}` }],
   // Ruling 31: lô vé có vé TK huỷ (sinh lúc gieo — không lượt S0).
   "GET /api/ve/lo/:id/ve-trong-lo": (f) => (f.tk ? [{ bien: "loTk", duong: `/api/ve/lo/${f.loVeTk}/ve-trong-lo` }] : []),
+  // Vòng sửa 1 (soát Important 1): chuyến THUÊ của nhà xe TC — dòng chi phí do lệnh thật ghi (gieo (l)); sinh lúc gieo, không lượt S0. Thay chuyến gián đoạn của công ty của Phần 1 (không
+  // nhà xe nào chịu chi phí ⇒ route không bao giờ nêu nhà xe đã xoá).
+  "GET /api/van-chuyen/chuyen/:id/chi-phi": (f) => (f.tk ? [{ bien: "tc", duong: `/api/van-chuyen/chuyen/${f.chuyenTc}/chi-phi` }] : []),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
@@ -735,8 +740,10 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare(`INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_place, license_class_code, issued_date, expiry_date, created_at, updated_at)
      VALUES (?, ?, 'GPLX', '640000005551', '640000005551', 'Nơi cấp thử', 'D', '2021-05-01', ?, ?, ?)`).run(crypto.randomUUID(), TK.party, ngayVn(5), at, at);
   // (l) Task 6 phần 2: một xe ĐÃ NGỪNG đứng tên nhà xe TC (xe đã ngừng không chặn lệnh Xoá) — danh sách xe và chi tiết xe nêu tên TC ở S1; S2 bỏ xe khỏi danh sách, chi tiết 410.
-  // Ruling 31: trước khi ngừng, xe chở một chuyến THUÊ của TC ngày NGAY (Phần 1) có giá thoả thuận do TK ghi, rồi chuyến HUỶ (chèn thẳng đúng hình — chuyến đã huỷ không chặn lệnh Xoá)
-  // ⇒ bảng kê chi phí xe nêu nhà xe chịu chi phí TC (dòng sổ tiền — giữ tên).
+  // Vòng sửa 1 (soát Important 1 + m2; ruling 31, 33(a)): trước khi ngừng, xe chở một chuyến THUÊ của TC ngày NGAY (Phần 1). Chỉ DÒNG CHUYẾN chèn thẳng (lên kế hoạch, xe của TC, không
+  // tài xế — khuôn chuyenDaChay của Phần 1); mọi DÒNG CHI PHÍ do LỆNH THẬT ghi: Kế toán nhập giá thoả thuận (…/chi-phi/gia-thoa-thuan), Quản trị huỷ chuyến (…/huy — lô huỷ đảo dòng
+  // giá, R-VC-COST), Kế toán ghi phí huỷ muộn cho nhà xe (…/chi-phi/dieu-chinh). Chuyến đã huỷ không chặn lệnh Xoá. Màn chi phí của chuyến (THAM_SO_HO_SO) và bảng kê chi phí xe nêu
+  // nhà xe chịu chi phí TC (tên + mã) — dòng sổ tiền, giữ tên (ruling 31); người ghi các dòng là ghế Kế toán / Quản trị còn sống.
   w.sqlite.prepare(`INSERT INTO vc_vehicle (id, plate_number, plate_key, chassis_number, chassis_key, name, model_year, passenger_capacity, owner_party_id, status, valid_from_date,
      created_at, updated_at) VALUES (?, '79D23861', '79D23861', 'KHUNGTC2386', 'KHUNGTC2386', 'Xe đã ngừng của nhà xe', 2018, 16, ?, 'active', '2026-01-01', ?, ?)`).run(XE_TC, TC.id, at, at);
   const ngayP1 = w.q("SELECT service_date d FROM vc_trip WHERE id = ?", nen.chuyenGianDoan)[0].d;
@@ -744,10 +751,14 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   const tuTc = Date.parse(`${ngayP1}T18:00:00.000+07:00`);
   w.sqlite.prepare(`INSERT INTO vc_trip (id, code, vehicle_id, carrier_party_id, service_date, planned_start_ms, planned_end_ms, earliest_start_ms, rest_minutes_snapshot, rented, last_cmd_id, created_at, updated_at)
      VALUES (?, 'CX-QUET-TC', ?, ?, ?, ?, ?, ?, 30, 1, ?, ?, ?)`).run(chuyenTc, XE_TC, TC.id, ngayP1, tuTc, tuTc + 3_600_000, tuTc, crypto.randomUUID(), at, at);
-  const dongTc = crypto.randomUUID();
-  w.sqlite.prepare(`INSERT INTO vc_trip_cost_line (id, trip_id, carrier_party_id, kind, amount, reason_code, note, occurred_date, cmd_id, created_at, created_by, updated_at, updated_by)
-     VALUES (?, ?, ?, 'AGREED', 900000, 'CPX_GIA_THOA_THUAN', 'đã chốt với nhà xe', ?, ?, ?, ?, ?, ?)`).run(dongTc, chuyenTc, TC.id, ngayP1, dongTc, at, TK.id, at, TK.id);
-  w.sqlite.prepare("UPDATE vc_trip SET status = 'CANCELLED', cancel_reason_code = 'HUY_KHAC', version = version + 1, updated_at = ? WHERE id = ?").run(at, chuyenTc);
+  const chiPhiTc = async (duoi, than, viec) => {
+    const pb = w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE trip_id = ?", chuyenTc)[0].n;
+    await goi(w, "POST", `/api/van-chuyen/chuyen/${chuyenTc}/chi-phi/${duoi}`, KT, { requestId: crypto.randomUUID(), phienBanChiPhi: pb, ...than }, [201], viec);
+  };
+  await chiPhiTc("gia-thoa-thuan", { soTien: 900_000, ghiChu: "đã chốt với nhà xe" }, "giá thoả thuận chuyến thuê của TC");
+  const banTc = w.q("SELECT version v FROM vc_trip WHERE id = ?", chuyenTc)[0].v;
+  await goi(w, "POST", `/api/van-chuyen/chuyen/${chuyenTc}/huy`, QT, { version: banTc, requestId: crypto.randomUUID(), lyDo: "HUY_KHAC" }, [200], "huỷ chuyến thuê của TC");
+  await chiPhiTc("dieu-chinh", { soTien: 300_000, lyDo: "CPX_HUY_MUON", ghiChu: "nhà xe đã điều xe tới bến" }, "phí huỷ muộn cho nhà xe TC");
   w.sqlite.prepare("UPDATE vc_vehicle SET status = 'retired', valid_to_date = '2026-06-30', updated_at = ? WHERE id = ?").run(at, XE_TC);
   // (m) Task 6 phần 2: một khung bận của TK ngày kia (khung bận không chặn lệnh Xoá) — dải «Tài xế bận» của văn phòng nêu tên, mã TK ở S1; S2 bỏ khung của người ở Thùng rác
   // (mã không lộ). Chèn thẳng đúng hình dòng mà lệnh «Báo bận» ghi (route chỉ mở cho Tài xế đối tác — ô unavailability.self; TK là tài xế công ty).
@@ -828,25 +839,22 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   // (s) Task 6 phần 2 (ruling 31 — dòng lịch sử / sổ tiền giữ tên người đã xoá). Chèn thẳng đúng hình dòng của lệnh thật khi lệnh đó cần quyền TK không có:
   //   - dòng nhật ký «tự ghi đơn mình lập» của TK trên đơn cũ (danh sách dòng tự ghi chờ soát nêu người ghi);
   //   - dấu «đã nhập phần mềm kế toán» do TK bấm trên đơn cũ (lịch sử dấu nhập nêu người bấm);
-  //   - dòng chi phí xe (điều chỉnh) của nhà xe TC trên chuyến gián đoạn, TK ghi (màn chi phí chuyến nêu nhà xe, người ghi; bảng kê nêu nhà xe);
   //   - vé Tour Đảo TK huỷ (danh sách vé của lô, tìm vé theo số sê-ri nêu người huỷ).
+  // (Dòng chi phí xe của nhà xe TC: lệnh thật ở (l) — vòng sửa 1 bỏ dòng điều chỉnh chèn thẳng trên chuyến gián đoạn của công ty: hình đó không lệnh thật nào ghi ra.)
   // Qua route thật: yêu cầu điều chỉnh bên nợ HS, Kế toán tạo, Quản trị từ chối (danh sách yêu cầu nêu bên nợ); TK lái chuyến đã chạy chở khách của đơn Y (xe của đơn nêu tài xế);
   // TK2 (Quyền xoá) xoá một đơn không tiền (trang Thùng rác của đơn nêu người xoá).
   w.sqlite.prepare("INSERT INTO audit_log (id, order_id, staff_id, action, target_type, target_id, detail, created_at, tu_ghi_don_minh_lap) VALUES (?, ?, ?, 'ledger_reversal', NULL, NULL, 'thử quét', ?, 1)")
     .run(crypto.randomUUID(), donCu.id, TK.id, at);
   w.sqlite.prepare("INSERT INTO bil_accounting_entry (id, order_id, entered, invoice_number, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 1, 'HD-QUET-01', ?, ?, ?, ?)")
     .run(crypto.randomUUID(), donCu.id, at, TK.id, at, TK.id);
-  const dongDc = crypto.randomUUID(); // dòng do người ghi: mã lệnh = mã dòng (requestId) — không phải dòng máy tự ghi
-  w.sqlite.prepare(`INSERT INTO vc_trip_cost_line (id, trip_id, carrier_party_id, kind, amount, reason_code, occurred_date, cmd_id, created_at, created_by, updated_at, updated_by)
-     VALUES (?, ?, (SELECT carrier_party_id FROM vc_trip WHERE id = ?2), 'ADJUSTMENT', 150000, 'CPX_KHAC', (SELECT service_date FROM vc_trip WHERE id = ?2), ?, ?, ?, ?, ?)`)
-    .run(dongDc, nen.chuyenGianDoan, dongDc, at, TK.id, at, TK.id);
   const loVeTk = crypto.randomUUID();
   w.sqlite.prepare("INSERT INTO vdt_batch (id, catalog_code, pax_group, printed_name, status, source, created_at, updated_at) VALUES (?, 'ZB1', 'ADULT', 'Vé quét hồ sơ', 'ACTIVE', 'TOUR_DAO', ?, ?)").run(loVeTk, at, at);
   w.sqlite.prepare("INSERT INTO vdt_serial (serial, batch_id, created_at, updated_at) VALUES (?, ?, ?, ?)").run(SERI_VE_TK, loVeTk, at, at);
   const veTk = crypto.randomUUID();
   w.sqlite.prepare(`INSERT INTO vdt_ticket (id, batch_id, ticket_code, valid_from, valid_to, storage_key, content_kind, byte_size, content_hash, stored_at, status, serial, created_at, updated_at)
      VALUES (?, ?, ?, '2026-01-01', '2099-12-31', ?, 'image/png', 19, ?, ?, 'AVAILABLE', ?, ?, ?)`).run(veTk, loVeTk, "TD1." + "S".repeat(26), `ve/${"7".repeat(32)}`, "7".repeat(64), at, SERI_VE_TK, at, at);
-  w.sqlite.prepare("UPDATE vdt_ticket SET status = 'VOID', voided_at = ?, voided_by = ?, void_reason = 'Vé in hỏng', updated_at = ? WHERE id = ?").run(at, TK.id, at, veTk);
+  // Đúng cột câu huỷ vé thật (ve-dien-tu/repository.ts: voided_*, updated_at, updated_by = người huỷ) — vòng sửa 1, soát m2.
+  w.sqlite.prepare("UPDATE vdt_ticket SET status = 'VOID', voided_at = ?1, voided_by = ?2, void_reason = 'Vé in hỏng', updated_at = ?1, updated_by = ?2 WHERE id = ?3").run(at, TK.id, veTk);
   const ct = w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id;
   const yc = (await goi(w, "POST", "/api/ledger/adjustments", KT, { loai: "dieu_chinh", loaiDong: "HELD", orderId: donCu.id, benNo: HS.id, benDuocNo: ct, soTien: 10_000, lyDo: "Ghi thử bên nợ" }, [201], "yêu cầu điều chỉnh bên nợ HS")).json.yeuCauId;
   await goi(w, "POST", `/api/ledger/adjustment-requests/${yc}/reject`, QT, { lyDo: "số tiền chưa đúng với biên nhận" }, [201], "từ chối yêu cầu điều chỉnh");
@@ -877,7 +885,7 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   await goi(w, "POST", `/api/orders/${donMoiNhat}/status`, TK.id, { status: "cancelled", lyDo: "KHACH_DOI_Y" }, [200], "TK huỷ đơn tin mới nhất");
   // Đơn ĐÃ XOÁ (DIEU_KIEN_DON_CON_SONG) và đơn ĐÃ HUỶ không phải việc dở — (r), (t) gieo đơn đã xoá, đơn đã huỷ của TK.
   assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL AND status <> 'cancelled' AND id NOT IN (SELECT order_id FROM v_ord_order_trash)", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
-  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk, phieuDuyet, phieuTkDuyet, loVeTk };
+  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk, phieuDuyet, phieuTkDuyet, loVeTk, chuyenTc };
 }
 
 /**
