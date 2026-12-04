@@ -202,7 +202,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 55; // Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 53; // Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -258,7 +258,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/orders/chua-co-ban-hang": "đơn chưa có Bán hàng phụ trách — cần gieo đơn đã giao / đã huỷ do TK lập, chưa có Bán hàng (đơn chưa giao là việc dở)",
   "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
-  "GET /api/pricing/cap-cua-to-chuc/:id": "cấp của một tổ chức (tham số = tổ chức của Phần 1) — cần gieo tổ chức đã xoá (không cấp riêng còn hiệu lực)",
   "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
   "GET /api/pricing/cung-ung": "điều khoản cung ứng — cần gieo điều khoản ĐÃ ĐÓNG của HS (còn hiệu lực chặn xoá — P2-2)",
   "GET /api/pricing/hoa-hong": "mức hoa hồng — cần gieo mức riêng ĐÃ HẾT HẠN trỏ HS (còn hiệu lực chặn xoá — P2-2)",
@@ -266,17 +265,15 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/pricing/loai-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: người tạo / người sửa loại đối tác? gieo cho TK",
   "GET /api/pricing/muc-ta": "chưa xét: đọc nhãn người và hồ sơ — cần đọc mã: hồ sơ / người nào hiện ở chính sách mức, gieo cho HS / TK",
   "GET /api/thong-bao/da-gui": "tin đã gửi (người gửi) — cần gieo tin thủ công do TK gửi (TK cần quyền gửi tin)",
-  "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — hộp tin của Toàn quyền lộ câu «TK vừa lập đơn…» (GET /api/thong-bao) mà route này không: cần đọc mã, gieo tin quan trọng nêu tên TK",
+  "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — S1 không thấy dấu (chưa đọc mã: tin nào vào route này); từ 4bfd58275 mọi câu đọc tin của module chỉ nối tên người làm / người gửi khi tài khoản không ở Thùng rác. Cần đọc mã, gieo tin nêu tên TK mà route này trả",
   "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
-  "GET /api/to-chuc/:id/nhap-thanh-vien":
-    "nháp của thành viên tổ chức (module orders) — Task 5 vòng 4 đọc mã: thân chỉ mã đơn, tên NGƯỜI LẬP (thành viên), ngày đi, hai cờ — không trường nào của tổ chức; cổng đòi người gọi là người quản lý CÓ HIỆU LỰC của tổ chức tham số, mà tổ chức đã xoá không còn người quản lý (quan hệ mở chặn Xoá — ruling 6) ⇒ mọi ghế 403 ở S2. Lối còn lại là THÀNH VIÊN đã xoá: nháp còn sống của người lập chặn Xoá tài khoản (don_dang_lam), nháp đã xoá bị DIEU_KIEN_DON_CON_SONG bỏ. Gieo tới đòi một tài khoản thành viên mang dấu có nháp đặt vào Thùng rác rồi xoá — tên người lập khi đó hiện ở trang Thùng rác của đơn (GET /api/orders/thung-rac, Toàn quyền, Task 6, chưa có ngoại lệ) ⇒ không gieo ở Task 5",
   "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt — hạn mức mở chặn xoá (P2-2); cần xét hạn mức đã đóng có hiện, không thì ghi không với tới",
   "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
   "GET /api/tra-sau/han-muc": "danh sách hạn mức Trả sau — cần gieo hạn mức ĐÃ ĐÓNG của HS (hạn mức mở chặn xoá — P2-2)",
   "GET /api/tro-ly/bo-nao/lich-su": "lịch sử sửa bộ não trợ lý (người sửa) — cần gieo một lần sửa do TK làm (TK cần quyền)",
   "GET /api/tro-ly/lich-su": "lịch sử hỏi trợ lý (người hỏi) — cần gieo lượt hỏi của TK",
   "GET /api/tro-ly/loi-dan": "chưa xét: đọc nhãn người (người viết lời dặn?) — cần đọc mã, gieo lời dặn do TK viết",
-  "GET /api/van-chuyen/ban-tai-xe": "bàn tài xế — TK là tài xế công ty mà thân không mang dấu ở S1: cần gieo GPLX còn hạn cho TK (điều kiện hiện)",
+  "GET /api/van-chuyen/ban-tai-xe": "bàn tài xế — TK là tài xế công ty CÓ GPLX còn hạn (gieo từ bc5a5ed60) mà thân vẫn không mang dấu ở S1: điều kiện hiện chưa rõ (chưa đọc mã — ngày, chuyến, khung bận?)",
   "GET /api/van-chuyen/ban-xe": "bàn xe (xe, chủ xe, tài xế) — chuyến TK lái là chuyến của NGÀY MAI mà thân không mang dấu; cần đọc mã: điều kiện ngày, gieo theo đó",
   "GET /api/van-chuyen/chi-phi": "bảng kê chi phí xe — cần gieo chi phí của chuyến TK lái (người nhận / người ghi)",
   "GET /api/van-chuyen/chuyen/:id/chi-phi": "chi phí của chuyến TK lái — cần gieo dòng chi phí (người ghi / người nhận là TK)",
@@ -343,6 +340,11 @@ export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/to-chuc/:id":
     "màn tổ chức của NGƯỜI QUẢN LÝ có hiệu lực (Task 5 vòng 2 đọc mã: dtoToChuc chỉ nêu tên ở liên kết MỞ và yêu cầu đổi người quản lý ĐANG MỞ; thư báo chỉ trạng thái, lời mời không tên): tổ chức đã xoá không còn người quản lý (quan hệ mở chặn Xoá — ruling 6) nên không ai mở được; ở tổ chức còn sống, người đã xoá không có liên kết mở (ruling 6) và không ở yêu cầu đang mở (ruling 16 chặn Xoá, TC_YEU_CAU_MO còn lọc)",
   "GET /api/tro-ly/khung": TU_THAN,
+  // Task 6 (lời giao «Xong khi» nêu tên hai route này): cùng một cổng — người gọi là người quản lý CÓ HIỆU LỰC của tổ chức tham số (laQuanLyCuaBen).
+  "GET /api/pricing/cap-cua-to-chuc/:id":
+    "cấp đại lý của MỘT tổ chức cho người quản lý có hiệu lực của chính tổ chức đó (laQuanLyCuaBen) — thân chỉ cấp của tổ chức tham số. Tổ chức đã xoá không còn người quản lý (quan hệ MANAGER_OF mở với hồ sơ còn sống chặn lệnh Xoá ở cả hai đầu — ruling 6) ⇒ mọi ghế 403; tổ chức còn sống thì thân không mang hồ sơ nào khác, và từ b52fca7d8 câu cấp (open_beneficiary_roles_all) bỏ hồ sơ ở Thùng rác",
+  "GET /api/to-chuc/:id/nhap-thanh-vien":
+    "nháp của thành viên tổ chức (module orders; Task 5 vòng 4 đọc mã) — thân chỉ mã đơn, tên NGƯỜI LẬP (thành viên), ngày đi, hai cờ; cổng là người quản lý CÓ HIỆU LỰC của tổ chức tham số: tổ chức đã xoá không còn người quản lý (ruling 6) ⇒ mọi ghế 403. Thành viên đã xoá: nháp CÒN SỐNG của người lập chặn lệnh Xoá tài khoản (điều kiện don_dang_lam — DEM_DON_DANG_LAM đếm nháp), nháp ĐÃ XOÁ bị câu member_drafts_of_org bỏ (WHERE … AND DIEU_KIEN_DON_CON_SONG(o), chang-hanh-khach-repo.ts) ⇒ không dòng nào mang tên người đã xoá",
   "GET /api/van-chuyen/chuyen/:id/xe-nhan": `chuyến :id phải ĐANG CHẠY (khác ⇒ 409); xe nhận là chuyến đang chạy — tài xế, người đi kèm đã xoá không có chuyến PLANNED / RUNNING (việc dở chặn xoá — kế hoạch «Quyết định»)`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id": `chỉ phục vụ chuyến NGƯỜI GỌI đang lái (src/CLAUDE.md) — chuyến TK lái trả 404 mọi ghế; tài khoản đã xoá không đăng nhập được`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id/xe-nhan": `như GET /api/van-chuyen/cuoc-cua-toi/:id, cộng điều kiện chuyến đang chạy của GET /api/van-chuyen/chuyen/:id/xe-nhan`,
