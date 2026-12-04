@@ -66,6 +66,12 @@ const SO_TIEN_THEO_DONG = "lệnh sổ tiền trên MỘT dòng / phiếu / đơ
 // nên ở lại nhóm miễn với lý do sổ tiền, chờ chủ quyết T2 (nếu T2-A thì bốn lệnh này qua cổng 410). Danh sách và căn cứ: sổ điều phối, «Câu chờ chủ — về tiền».
 const SO_TIEN_LAY_GIAN_TIEP_T2 = "lệnh sổ tiền ghi dòng tiền MỚI mà bên trả / bên nhận lấy gián tiếp từ yêu cầu hoặc khoản thu đã tạo trước (duyệt yêu cầu điều chỉnh; xác nhận khoản thu của bên kia) — thân không nhận mã hồ sơ, nhưng bên đó có thể đã ở Thùng rác: chờ T2. ADR-0165 Đ3: lệnh sổ tiền vẫn chạy trên dòng của bản ghi đã xoá; sổ bil_* miễn ở trigger 0198";
 const SO_TIEN_LAY_GIAN_TIEP_T2_T1 = "lệnh sổ tiền ghi dòng tiền MỚI mà bên nộp / bên thu lấy từ người khai trên phiếu đã có (xác nhận khoản công ty nhận; xác nhận khoản nộp) — thân không nhận mã hồ sơ, nhưng người khai có thể đã xoá được nhờ số ròng bằng 0: chờ T2, phụ thuộc T1. ADR-0165 Đ3: lệnh sổ tiền vẫn chạy trên dòng của bản ghi đã xoá; sổ bil_* miễn ở trigger 0198";
+// Ruling 37(a) (kiểm bổ sung độc lập, I-2): lệnh huỷ chuyến đảo MỌI dòng chi phí còn hiệu lực, dòng đảo mang nhà xe của dòng GỐC (tien-xe-lo.ts) — nhà xe lấy gián tiếp từ dòng chi phí cũ
+// của chuyến, không phải nhà xe đang gắn với chuyến. Rời «không chạm» (lý do CHUYEN nói «không nhận hồ sơ mới» — sai với dòng tiền). Điều kiện Xoá chi_phi_chua_chot chặn nhà xe còn dòng
+// như thế trên chuyến chưa kết thúc, nên đường này chỉ còn qua T2 (dòng ghi cho nhà xe cũ SAU khi xoá).
+const CHUYEN_DAO_CHI_PHI_T2 = "lệnh trên CHUYẾN ghi dòng chi phí xe thuê MỚI (dòng đảo khi huỷ chuyến) mang nhà xe lấy gián tiếp từ dòng chi phí cũ của chuyến (nhà xe chịu chi phí — có thể là nhà xe CŨ của chuyến đã đổi sang xe công ty) — thân không nhận mã hồ sơ, nhưng nhà xe đó có thể đang ở Thùng rác: chờ T2. Điều kiện Xoá chi_phi_chua_chot (ruling 37(a)) chặn xoá nhà xe còn dòng chi phí chưa chốt trên chuyến chưa kết thúc; còn hở khi phí được ghi cho nhà xe cũ SAU khi xoá (T2). ADR-0165 Đ3: lệnh sổ tiền vẫn chạy";
+// Ruling 37(b) (kiểm bổ sung độc lập, I-1): tạo yêu cầu điều chỉnh nhận bên nợ / bên được nợ từ thân mà chỉ kiểm hồ sơ TỒN TẠI, không kiểm Thùng rác — chờ chủ quyết T2 (mở rộng).
+const SO_TIEN_NHAN_MA_T2 = "lệnh sổ tiền NHẬN mã hồ sơ từ thân (bên nợ / bên được nợ của yêu cầu điều chỉnh) — chỉ kiểm hồ sơ tồn tại, không kiểm Thùng rác: tạo rồi duyệt được điều chỉnh cho bên đã xoá (kiểm bổ sung I-1) — chờ T2 (ruling 37(b)). ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; sổ bil_* miễn ở trigger 0198";
 // Ruling 25 (Task 6 phần 2) từng có lý do miễn riêng CHI_PHI_CHUYEN cho lệnh sổ chi phí chuyến xe thuê. Ruling 32 chuyển hai lệnh đặt giá, vòng sửa 1 (soát m1) chuyển nốt điều chỉnh và
 // đảo dòng sang «qua cổng» (cổng chỉ trên chuyến chưa chạy xong) — lý do đó không còn route nào dùng nên đã bỏ.
 
@@ -85,7 +91,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 30; // ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2 (sửa lại chỗ thu quá tay, không phải nới; vẫn dưới 45 trước đó). Trước đó 26: đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
+export const TRAN_MIEN_HO_SO = 31; // ruling 37(a): + 1 POST /api/van-chuyen/chuyen/:id/huy rời «không chạm» (dòng đảo chi phí mang nhà xe lấy gián tiếp — chờ T2). PUT /api/van-chuyen/chuyen/:id KHÔNG vào đây: route đó «qua cổng» (DA_GAN_CONG_HO_SO), một route chỉ ở một nhóm, bỏ cổng là nới — đánh dấu «chờ T2» ở dòng của nó. Trước đó 30 — ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2 (sửa lại chỗ thu quá tay, không phải nới; vẫn dưới 45 trước đó). Trước đó 26: đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 0; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −5 orders; Task 6 phần 2: −4 (ruling 25: bốn lệnh chi phí chuyến sang miễn) ⇒ RỖNG
 /**
@@ -187,6 +193,8 @@ export const DA_GAN_CONG_HO_SO = {
   "POST /api/van-chuyen/bang-gia": "hồ sơ",
   "POST /api/van-chuyen/bang-gia/:id/ket-thuc": "hồ sơ", // «[mơ hồ]» lúc lập — quyết CỔNG: dòng giá của nhà xe đã xoá để nguyên (khôi phục y nguyên), như tư cách nhóm hỗ trợ
   "POST /api/van-chuyen/chuyen": "hồ sơ",
+  // Ruling 37(a): cổng ở đây chỉ phủ tài xế MỚI gửi lên; lô sửa chuyến (đổi xe, nhà xe, tuyến, ngày chạy) còn ghi dòng đảo chi phí mang nhà xe lấy gián tiếp từ dòng cũ — chờ T2. Không
+  // chuyển sang miễn (route qua cổng không ở hai nhóm; bỏ cổng tài xế là nới); điều kiện Xoá chi_phi_chua_chot chặn nhà xe còn dòng chưa chốt trên chuyến chưa kết thúc.
   "PUT /api/van-chuyen/chuyen/:id": "hồ sơ",
   "POST /api/van-chuyen/chuyen/:id/phan-bo": "hồ sơ",
   // Task 6 Bước 1 — orders: cổng sau ô quyền và luật bên đặt theo ghế (Đối tác chỉ tới hồ sơ được phép), trước resolveBooker / kiểm người nhận và lô.
@@ -217,7 +225,7 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/parties/phieu-xoa/:pid/thuc-hien": PHIEU_XOA_DLCN,
   "POST /api/parties/phieu-xoa/:pid/tu-choi": PHIEU_XOA_DLCN,
   "POST /api/parties/:id/merge/preview": CHI_DOC_CO_MA,
-  "POST /api/ledger/adjustments": SO_TIEN,
+  "POST /api/ledger/adjustments": SO_TIEN_NHAN_MA_T2, // ruling 37(b): chờ T2 (mục có sẵn, chỉ đổi lý do — trần không đổi)
   "POST /api/ledger/phan-dinh/:id/doi-ben-chiu": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/ghi": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/huy": SO_TIEN,
@@ -226,6 +234,7 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/ledger/counterparty-receipts/:receiptId/confirm": SO_TIEN_LAY_GIAN_TIEP_T2,
   "POST /api/ledger/company-receipts/:receiptId/confirm": SO_TIEN_LAY_GIAN_TIEP_T2_T1,
   "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN_LAY_GIAN_TIEP_T2_T1,
+  "POST /api/van-chuyen/chuyen/:id/huy": CHUYEN_DAO_CHI_PHI_T2, // ruling 37(a): rời «không chạm» — chờ T2
   "POST /api/ledger/receipt-replacements": SO_TIEN,
   "POST /api/ledger/refunds": SO_TIEN,
   "POST /api/ledger/settlements": SO_TIEN,
@@ -467,7 +476,6 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/van-chuyen/chuyen/:id/cuu-ho": CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/diem/:sid/da-toi": CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/doi": CHUYEN,
-  "POST /api/van-chuyen/chuyen/:id/huy": CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/ket-thuc": CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/ket-thuc-gian-doan": CHUYEN,
   "POST /api/van-chuyen/chuyen/:id/phan-bo/:aid/bao-huy": CHUYEN,
