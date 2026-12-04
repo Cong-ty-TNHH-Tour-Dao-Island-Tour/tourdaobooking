@@ -37,7 +37,7 @@ import { maintenanceBlock, maintenanceModule, type MaintenanceState } from "./mo
 import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
-  cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac, hoSoTrongThungRac,
+  cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac, hoSoTrongThungRac, cauGacToChucCuaTap, demToChucCuaTap,
 } from "./modules/parties";
 import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
 import { cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
@@ -303,11 +303,12 @@ async function loDuyetDangKy(db: D1Database, v: LoDuyetDangKyVao): Promise<LoDuy
  */
 async function demVuongHoSo(db: D1Database, tap: readonly string[]): Promise<Partial<Record<MaVuongXoa, number>>> {
   const homNay = vnToday(new Date());
-  const [don, phuTrach, xeChuyen, tien, thoaThuan, chupBu, quanHe, phieu] = await Promise.all([
+  const [don, phuTrach, xeChuyen, tien, thoaThuan, chupBu, quanHe, phieu, toChuc] = await Promise.all([
     demDonGanHoSo(db, tap), demPhuTrachCuaTap(db, tap), demXeChuyenCuaTap(db, tap), tienCuaTapDeXoa(db, tap, homNay), demThoaThuanCuaTap(db, tap, homNay),
     kyDieuKhoanCuaTap(db, tap).then((ky) => demDonChoChupBuTrongKy(db, ky)), demQuanHeCuaTap(db, tap), demPhieuDangKyCuaTap(db, tap),
+    demToChucCuaTap(db, tap), // ruling 16 (Task 5 vòng 2): lời mời đang giữ chỗ cho phiếu chưa xong, yêu cầu đổi người quản lý đang mở
   ]);
-  return { ...don, ...phuTrach, ...xeChuyen, so_du: tien.so_du, han_muc_tra_sau: tien.han_muc_tra_sau, tra_sau_con_no: tien.tra_sau_con_no, ...thoaThuan, ...chupBu, ...quanHe, ...phieu };
+  return { ...don, ...phuTrach, ...xeChuyen, so_du: tien.so_du, han_muc_tra_sau: tien.han_muc_tra_sau, tra_sau_con_no: tien.tra_sau_con_no, ...thoaThuan, ...chupBu, ...quanHe, ...phieu, ...toChuc };
 }
 /** Câu gác theo tập đã đọc. Tiền (billing): số dư, hạn mức, nợ Trả sau — nợ Trả sau đếm và phiên bản công nợ đọc NGAY LÚC DỰNG (khuôn cauGacPhienBan của ADR-0168). */
 async function cauGacHoSoTheoTap(db: D1Database, partyId: string, tap: readonly string[]): Promise<D1PreparedStatement[]> {
@@ -316,6 +317,7 @@ async function cauGacHoSoTheoTap(db: D1Database, partyId: string, tap: readonly 
   return [
     cauGacTapHoSo(db, partyId, tap), ...cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap), ...tien.cauGac,
     ...cauGacThoaThuanCuaTap(db, tap, homNay), cauGacKyDieuKhoanCuaTap(db, tap, ky), cauGacDonChoChupBuTrongKy(db, ky), ...cauGacQuanHeCuaTap(db, tap), cauGacPhieuDangKyCuaTap(db, tap),
+    ...cauGacToChucCuaTap(db, tap),
   ];
 }
 /** Hồ sơ KHÔNG gắn tài khoản (quyền xét trước bằng `quyenXoaHoSo`). */

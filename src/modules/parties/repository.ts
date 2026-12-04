@@ -2129,8 +2129,8 @@ const TC_YEU_CAU_MO = defineSql(
   `SELECT q.id, q.proposed_person_party_id, p.display_name, q.created_at FROM pty_org_transfer_request q JOIN pty_party p ON p.id = q.proposed_person_party_id
    WHERE q.org_party_id = ?1 AND q.status = 'MO' AND q.proposed_person_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) ORDER BY q.created_at, q.id`,
 );
-// ADR-0238 Phần 2 (Task 5 Bước 3): yêu cầu chuyển quyền quản lý đang mở mà người được đề xuất đã ở Thùng rác (rời tổ chức rồi bị xoá) KHÔNG hiện — màn tổ chức không nêu tên người đã xoá.
-// Dòng vẫn mở: lô «giao / chuyển người quản lý» của văn phòng đóng MỌI yêu cầu đang mở của tổ chức (tcDongYeuCauStatement), không dòng nào kẹt.
+// ADR-0238 Phần 2 (Task 5 Bước 3): yêu cầu chuyển quyền quản lý đang mở mà người được đề xuất đã ở Thùng rác KHÔNG hiện — màn tổ chức không nêu tên người đã xoá. Từ ruling 16 lệnh Xoá chặn
+// người được đề xuất khi yêu cầu còn mở (DEM_YEU_CAU_CHUYEN_MO_CUA_TAP), nên lọc này chỉ phòng dữ liệu cũ / chèn tay; lô «giao người quản lý» vẫn đóng mọi yêu cầu đang mở của tổ chức.
 export async function tcYeuCauMo(db: D1Database, org: string): Promise<{ id: string; personPartyId: string; ten: string; luc: string }[]> {
   const { results } = await db.prepare(TC_YEU_CAU_MO).bind(org).all<{ id: string; proposed_person_party_id: string; display_name: string; created_at: string }>();
   return results.map((r) => ({ id: r.id, personPartyId: r.proposed_person_party_id, ten: r.display_name, luc: r.created_at }));
@@ -2440,3 +2440,22 @@ export async function demQuanHeCuaTap(db: D1Database, tap: readonly string[]): P
 }
 export const cauGacQuanHeCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
   [db.prepare(GAC_QUAN_LY).bind(JSON.stringify(tap)), db.prepare(GAC_QUAN_HE).bind(JSON.stringify(tap))];
+/**
+ * Ruling 16 của sổ điều phối (Task 5 vòng 2), ?1 = TẬP HỒ SƠ (mảng JSON):
+ * (a) lời mời vào tổ chức ĐANG GIỮ CHỖ cho một phiếu đăng ký chưa xong (`GIU_CHO_PHIEU` — mọi lô kết thúc phiếu: duyệt, từ chối ở hai bước, người đăng ký rút, tác nhân dọn hết hạn, đều
+ *     bỏ giữ / dùng lời mời) ⇒ chặn xoá tổ chức: ba lệnh đóng phiếu phải bỏ giữ được nên tổ chức không vào Thùng rác trước. Lời mời MỞ chưa giữ không chặn (người nhận gặp «mã sai» / 410).
+ * (b) yêu cầu đổi người quản lý ĐANG MỞ trỏ tập — ở tổ chức hay ở người được đề xuất ⇒ chặn, tới khi văn phòng giao người quản lý (lô giao đóng mọi yêu cầu đang mở của tổ chức).
+ */
+export const DEM_LOI_MOI_DANG_GIU_CUA_TAP = `(SELECT count(*) FROM pty_org_invite i WHERE i.status = 'GIU_CHO_PHIEU' AND ${trongTap("i.org_party_id")})`;
+export const DEM_YEU_CAU_CHUYEN_MO_CUA_TAP = `(SELECT count(*) FROM pty_org_transfer_request q WHERE q.status = 'MO'
+     AND (${trongTap("q.org_party_id")} OR ${trongTap("q.proposed_person_party_id")}))`;
+const VUONG_TO_CHUC = defineSql("parties", "xoa_ho_so_vuong_to_chuc",
+  cauDemVuongMau([["loi_moi_dang_giu", DEM_LOI_MOI_DANG_GIU_CUA_TAP], ["yeu_cau_chuyen_mo", DEM_YEU_CAU_CHUYEN_MO_CUA_TAP]]));
+const GAC_LOI_MOI_DANG_GIU = defineSql("parties", "xoa_ho_so_gac_loi_moi_dang_giu", gacTuDem("loi_moi_dang_giu", DEM_LOI_MOI_DANG_GIU_CUA_TAP));
+const GAC_YEU_CAU_CHUYEN_MO = defineSql("parties", "xoa_ho_so_gac_yeu_cau_chuyen_mo", gacTuDem("yeu_cau_chuyen_mo", DEM_YEU_CAU_CHUYEN_MO_CUA_TAP));
+export async function demToChucCuaTap(db: D1Database, tap: readonly string[]): Promise<{ loi_moi_dang_giu: number; yeu_cau_chuyen_mo: number }> {
+  const r = await db.prepare(VUONG_TO_CHUC).bind(JSON.stringify(tap)).first<{ loi_moi_dang_giu: number; yeu_cau_chuyen_mo: number }>();
+  return { loi_moi_dang_giu: r?.loi_moi_dang_giu ?? 0, yeu_cau_chuyen_mo: r?.yeu_cau_chuyen_mo ?? 0 };
+}
+export const cauGacToChucCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
+  [db.prepare(GAC_LOI_MOI_DANG_GIU).bind(JSON.stringify(tap)), db.prepare(GAC_YEU_CAU_CHUYEN_MO).bind(JSON.stringify(tap))];

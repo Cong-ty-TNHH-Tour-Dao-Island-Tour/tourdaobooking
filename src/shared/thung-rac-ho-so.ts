@@ -30,6 +30,8 @@ export const DAU_VUONG_XOA = {
   quan_ly_to_chuc: "vuong_xoa_quan_ly_to_chuc",
   quan_he_mo: "vuong_xoa_quan_he_mo",
   phieu_dang_ky: "vuong_xoa_phieu_dang_ky",
+  loi_moi_dang_giu: "vuong_xoa_loi_moi_dang_giu_cho",
+  yeu_cau_chuyen_mo: "vuong_xoa_yeu_cau_doi_nguoi_quan_ly",
   phieu_ho_tro: "vuong_xoa_phieu_ho_tro",
   toan_quyen_cuoi: "vuong_xoa_toan_quyen_cuoi",
   quan_tri_cuoi: "vuong_xoa_quan_tri_cuoi",
@@ -83,6 +85,9 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   quan_ly_to_chuc: (n) => `Người này đang là người quản lý của ${n} tổ chức. Hãy giao người quản lý mới hoặc gỡ ở phần tổ chức của màn «Danh bạ» trước. ${NHO_QUAN_TRI}`,
   quan_he_mo: (n) => `Hồ sơ này còn ${n} quan hệ đang mở với hồ sơ khác (thành viên, người liên hệ, người giới thiệu, tài xế của…). Hãy kết thúc các quan hệ đó ở màn «Danh bạ» (mục quan hệ hoặc phần tổ chức) trước. ${NHO_QUAN_TRI}`,
   phieu_dang_ky: (n) => `Còn ${n} phiếu đăng ký đối tác đang chờ văn phòng xác minh hoặc duyệt trỏ tới hồ sơ này. Hãy duyệt, từ chối hoặc trả về xác minh các phiếu đó ở màn «Phiếu đăng ký đối tác» trước.`,
+  // Ruling 16 (Task 5 vòng 2) — CHỜ CHỦ CHỌN: hai câu mới.
+  loi_moi_dang_giu: (n) => `Tổ chức này còn ${n} lời mời vào tổ chức đang giữ chỗ cho phiếu đăng ký đối tác chưa xong. Hãy duyệt hoặc từ chối các phiếu đó ở màn «Phiếu đăng ký đối tác» trước (phiếu người đăng ký còn đang điền tự hết hạn).`,
+  yeu_cau_chuyen_mo: (n) => `Còn ${n} yêu cầu đổi người quản lý tổ chức đang chờ gắn với hồ sơ này. Hãy giao người quản lý cho tổ chức đó ở phần tổ chức của màn «Danh bạ» — yêu cầu đang chờ sẽ đóng — trước.`,
   phieu_ho_tro: (n) => `Người này còn giữ ${n} yêu cầu hỗ trợ chưa xong. Hãy giao cho người khác ở màn «Hỗ trợ» trước.`,
   toan_quyen_cuoi: () => "Đây là Toàn quyền cuối cùng đang hoạt động nên không xoá được.",
   quan_tri_cuoi: () => "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.", // nguyên văn LAST_ADMIN của accounts

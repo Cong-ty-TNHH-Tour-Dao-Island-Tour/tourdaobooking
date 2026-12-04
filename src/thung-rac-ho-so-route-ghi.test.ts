@@ -180,19 +180,11 @@ test("accounts — route ghi trên TÀI KHOẢN / HỒ SƠ ở Thùng rác: gh�
 
 test("parties — route ghi trên HỒ SƠ / TỔ CHỨC ở Thùng rác (hồ sơ, liên hệ, giấy tờ, tệp, vai, quan hệ, gộp, tổ chức, lời mời): ghế từng thấy ⇒ 410, ghế không thấy ⇒ đúng mã của bản ghi còn sống; không dòng nào đổi", async () => {
   const w = setup();
-  // Yêu cầu chuyển quyền quản lý đang mở của tổ chức CÒN SỐNG đề xuất HSX (người được đề xuất rời tổ chức rồi bị xoá — dựng thẳng): màn tổ chức không còn nêu tên HSX sau khi xoá.
-  const at0 = new Date().toISOString();
-  w.sqlite.prepare("INSERT INTO pty_org_transfer_request (id, org_party_id, requested_by_staff_id, proposed_person_party_id, status, created_at, updated_at) VALUES ('yc-hsx', ?, ?, ?, 'MO', ?, ?)")
-    .run(ORGY, A, HSX, at0, at0);
-  const coYeuCau = async () => ((await w.call("GET", `/api/parties/${ORGY}/to-chuc`, { as: ADM })).json.toChuc.yeuCauChuyen as { nguoiDeXuat: { partyId: string } }[]).some((x) => x.nguoiDeXuat.partyId === HSX);
-  assert.equal(await coYeuCau(), true, "đối chứng: trước khi xoá yêu cầu hiện");
   for (const id of [HSX, ORGX]) {
     const r = await w.call("POST", `/api/parties/${id}/xoa`, { as: SUP, body: {} });
     assert.equal(r.status, 200, r.text);
   }
   assert.deepEqual(await chayCa(w, CA_HO_SO, [HSX, ORGX, dong(HSX, "c"), dong(HSX, "d"), dong(HSX, "e")]), []);
-  assert.equal(await coYeuCau(), false, "màn tổ chức còn sống không nêu yêu cầu đề xuất người đã xoá");
-  khongLo(await w.call("GET", `/api/parties/${ORGY}/to-chuc`, { as: ADM }), "màn tổ chức còn sống");
   // Đường ĐỌC mở thẳng tổ chức / hồ sơ / giấy tờ đã xoá (Task 5 Bước 1, 3): 410 với văn phòng, Toàn quyền mở thẳng được (ruling 8a); ghế không thấy giữ 403.
   for (const [p, ghe, mong] of [
     [`/api/parties/${ORGX}/to-chuc`, ADM, 410], [`/api/parties/${ORGX}/to-chuc`, SUP, 200], [`/api/parties/${ORGX}/to-chuc`, A, 403],
@@ -210,7 +202,15 @@ test("parties — đầu KIA của quan hệ mới là hồ sơ đã xoá ⇒ 41
   w.sqlite.prepare(`INSERT INTO pty_party_relationship (id, from_party_id, to_party_id, relationship_type_code, valid_from_date, created_at, updated_at) VALUES ('qh-mo', ?, ?, 'CONTACT_OF', '2026-01-01', ?, ?)`)
     .run(HSY, HSX, AT, AT);
   const at = new Date().toISOString();
+  // Yêu cầu đổi người quản lý ĐANG MỞ của tổ chức còn sống đề xuất HSX — cùng loại dữ liệu chèn tay (ruling 16 chặn Xoá người được đề xuất khi yêu cầu còn mở): màn tổ chức còn sống không nêu
+  // tên HSX sau khi HSX vào Thùng rác (TC_YEU_CAU_MO lọc — phòng dữ liệu cũ).
+  w.sqlite.prepare("INSERT INTO pty_org_transfer_request (id, org_party_id, requested_by_staff_id, proposed_person_party_id, status, created_at, updated_at) VALUES ('yc-hsx', ?, ?, ?, 'MO', ?, ?)")
+    .run(ORGY, A, HSX, at, at);
+  const coYeuCau = async () => ((await w.call("GET", `/api/parties/${ORGY}/to-chuc`, { as: ADM })).json.toChuc.yeuCauChuyen as { nguoiDeXuat: { partyId: string } }[]).some((x) => x.nguoiDeXuat.partyId === HSX);
+  assert.equal(await coYeuCau(), true, "đối chứng: trước khi xoá yêu cầu hiện");
   w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES ('tr-hsx', ?, 'HO_SO', ?, ?, ?, ?, ?, ?)").run(HSX, at, SUP, at, SUP, at, SUP);
+  assert.equal(await coYeuCau(), false, "màn tổ chức còn sống không nêu yêu cầu đề xuất người đã xoá");
+  khongLo(await w.call("GET", `/api/parties/${ORGY}/to-chuc`, { as: ADM }), "màn tổ chức còn sống");
   const truoc = w.q("SELECT count(*) AS n FROM pty_party_relationship")[0];
   const moi = await w.call("POST", `/api/parties/${HSZ}/relationships`, { as: ADM, body: { relationshipTypeCode: "CONTACT_OF", fromPartyId: HSZ, toPartyId: HSX } });
   assert.equal(moi.status, 410, moi.text);

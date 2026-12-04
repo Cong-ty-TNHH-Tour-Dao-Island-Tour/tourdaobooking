@@ -90,6 +90,8 @@ export { tcQuanLyMo, tcToChucCuaNguoi } from "./repository";
 export { tcCheDo } from "./repository";
 // ADR-0238 Phần 2 (Task 2): tập hồ sơ của lệnh Xoá (hồ sơ + hồ sơ phụ đã gộp) và câu gác «tập không đổi» — CHỈ gốc lắp ráp gọi (src/index.ts vuongXoaHoSo / cauGacXoaHoSo).
 export { cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa } from "./repository";
+// Ruling 16 (Task 5 vòng 2): lời mời đang giữ chỗ cho phiếu chưa xong, yêu cầu đổi người quản lý đang mở — CHỈ gốc lắp ráp gọi (vuongXoaHoSo / cauGacXoaHoSo).
+export { cauGacToChucCuaTap, demToChucCuaTap } from "./repository";
 // ADR-0238 Phần 2 (Task 3): dòng Thùng rác `nguon = 'TAI_KHOAN'` của hồ sơ gắn tài khoản — CHỈ gốc lắp ráp gọi, tiêm vào MỘT lô Xoá / Khôi phục tài khoản của accounts
 // (accounts không có cạnh tới parties; kế hoạch «Một lệnh cho tài khoản và hồ sơ của nó»). Câu chưa chạy.
 export const cauHoSoTaiKhoanVaoThungRac = (db: D1Database, partyId: string, v: { at: string; by: string; lyDo: string | null }): D1PreparedStatement =>

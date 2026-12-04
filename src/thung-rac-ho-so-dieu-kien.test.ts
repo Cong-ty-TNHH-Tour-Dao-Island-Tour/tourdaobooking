@@ -635,3 +635,30 @@ test("chụp bù: câu gác bắt việc chen giữa — đơn chờ chụp bù 
   for (const c of gac2) { const m = await chayGac([c], w); if (m) nem2.add(m); }
   assert.deepEqual([...nem2], ["dieu_khoan_doi"]);
 });
+
+// Ruling 16 của sổ điều phối (Task 5 vòng 2): (a) tổ chức còn lời mời ĐANG GIỮ CHỖ cho một phiếu đăng ký chưa xong (`GIU_CHO_PHIEU` — lô kết thúc phiếu bỏ giữ) ⇒ không xoá được: ba lệnh
+// đóng phiếu (từ chối ở hai bước, người đăng ký rút) phải bỏ giữ được, nên tổ chức của lời mời không được vào Thùng rác trước; lời mời MỞ (chưa giữ) không chặn. (b) yêu cầu đổi người quản lý ĐANG
+// MỞ (`pty_org_transfer_request`) chặn xoá cả tổ chức lẫn người được đề xuất, tới khi yêu cầu đóng (văn phòng giao người quản lý — lô giao đóng mọi yêu cầu đang mở của tổ chức).
+test("ruling 16: lời mời đang giữ chỗ cho phiếu đăng ký chặn xoá tổ chức (lời mời mở thì không); yêu cầu đổi người quản lý đang mở chặn xoá tổ chức và người được đề xuất; đóng / bỏ giữ ⇒ hết chặn", async () => {
+  const w = setup();
+  const org = hoSoVai(w, pid(81), "TRAVEL_AGENCY", "Tổ Chức Lời Mời");
+  const at = new Date().toISOString();
+  const han = new Date(Date.now() + 7 * 86_400_000).toISOString();
+  w.sqlite.prepare("INSERT INTO pty_org_invite (id, org_party_id, phone_key, code_hash, status, expires_at, created_at, updated_at) VALUES ('lm-r16', ?, '0912000816', 'bam-r16', 'MO', ?, ?, ?)").run(org, han, at, at);
+  await kiem(w, "hs", org, [], "lời mời MỞ (chưa giữ chỗ) không chặn");
+  w.sqlite.prepare("UPDATE pty_org_invite SET status = 'GIU_CHO_PHIEU', held_registration_id = 'DK_R16', updated_at = ? WHERE id = 'lm-r16'").run(at);
+  await kiem(w, "hs", org, ["loi_moi_dang_giu"], "lời mời đang giữ chỗ cho phiếu chưa xong");
+  assert.equal(soCua(await vuongHs(w, org), "loi_moi_dang_giu"), 1);
+  w.sqlite.prepare("UPDATE pty_org_invite SET status = 'MO', held_registration_id = NULL, updated_at = ? WHERE id = 'lm-r16'").run(at);
+  await kiem(w, "hs", org, [], "phiếu kết thúc đã bỏ giữ");
+  // (b) yêu cầu đổi người quản lý đang mở.
+  const org2 = hoSoVai(w, pid(82), "TRAVEL_AGENCY", "Tổ Chức Yêu Cầu");
+  const deXuat = hoSo(w, pid(83), "Người Được Đề Xuất");
+  w.sqlite.prepare("INSERT INTO pty_org_transfer_request (id, org_party_id, requested_by_staff_id, proposed_person_party_id, status, created_at, updated_at) VALUES ('yc-r16', ?, ?, ?, 'MO', ?, ?)")
+    .run(org2, ADM, deXuat, at, at);
+  await kiem(w, "hs", org2, ["yeu_cau_chuyen_mo"], "tổ chức còn yêu cầu đổi người quản lý đang mở");
+  await kiem(w, "hs", deXuat, ["yeu_cau_chuyen_mo"], "người được đề xuất trong yêu cầu đang mở");
+  w.sqlite.prepare("UPDATE pty_org_transfer_request SET status = 'DA_XU_LY', closed_at = ?, closed_by = ?, updated_at = ?, updated_by = ? WHERE id = 'yc-r16'").run(at, ADM, at, ADM);
+  await kiem(w, "hs", org2, [], "yêu cầu đã đóng — tổ chức");
+  await kiem(w, "hs", deXuat, [], "yêu cầu đã đóng — người được đề xuất");
+});
