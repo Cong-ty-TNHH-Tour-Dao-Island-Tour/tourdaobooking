@@ -19,7 +19,7 @@ import {
 import { getStaffAccountOfParty } from "../staff";
 import {
   banKhaiToChucDayDu, banKhaiXet, boSungStatement, cauXepThu, chinhSachHienHanh, datStatement, hangCho, ketLuanMoiNhat, ketLuanMucStatement, mucRiengCuaPhieu, phieuXet, soDayDuCuaBanKhai, suKienNhanVienStatement, tuChoiStatement,
-  type PhieuXetRow,
+  type BanKhaiRow, type PhieuXetRow,
 } from "./repository.ts";
 import { kiemDat, kiemKetLuan, kiemLyDo, laMaPhieu, laMaTep, loiLoXacMinh, mucBatBuoc, mucChuaDat, type KetQuaMuc } from "./xac-minh.ts";
 import { TRANG_THAI_CUA_THU, docLenhThu, maLenhThu } from "./rules.ts";
@@ -74,6 +74,16 @@ export async function xemHangCho({ env, staff }: Ctx<"staff">): Promise<Response
   return json({ phieu: ds.map((r) => ({ id: r.id, trangThai: r.status, loai: r.role_code, tenLoai: ten.get(r.role_code) ?? r.role_code, phienBan: r.current_version, guiLuc: r.submitted_at, thu: thuCuaDong(r) })), conNua });
 }
 
+/**
+ * LUẬT HIỂN THỊ NỘI DUNG của phiếu ở bước xác minh (ADR-0125 đ6 «xử lý xong không xem lại», ADR-0207 Đ9): chỉ phiếu CHỜ XÁC MINH có bản khai của phiên bản đang xét. MỘT hàm cho màn phiếu
+ * (`xemPhieu`) và tệp đính kèm (`moTep`) — tệp theo ĐÚNG luật của phiếu cha (ADR-0238 Phần 2, ruling 23; vòng sửa 1 sau soát Task 5, I2). Trả bản khai khi mở; null ⇒ màn chỉ tóm tắt, tệp 403.
+ * Phiếu sống không đổi luật này vì một hồ sơ khác (kể cả hồ sơ nó khai trùng số) vào Thùng rác — dữ liệu của bản ghi đã xoá chỉ tới màn qua GỢI Ý, và gợi ý đã lọc.
+ */
+async function banKhaiMoNoiDung(db: D1Database, p: PhieuXetRow): Promise<BanKhaiRow | null> {
+  if (p.status !== "CHO_XAC_MINH" || p.current_version < 1) return null;
+  return banKhaiXet(db, p.id, p.current_version);
+}
+
 // ---- GET /api/dang-ky/phieu/:id ----
 export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<Response> {
   const id = idPhieu(params);
@@ -81,12 +91,12 @@ export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<R
   if (!p) return KHONG_THAY();
   const tenLoai = (await tenLoaiVai(env.DB)).get(p.role_code) ?? p.role_code;
   // Chỉ phiếu CHỜ XÁC MINH có nội dung. Đã xử lý, đã chuyển bước, hay đang điền: chỉ tóm tắt (mã, loại, trạng thái) — không tên, không liên hệ, không số.
-  if (p.status !== "CHO_XAC_MINH" || p.current_version < 1) return json({ id: p.id, loai: p.role_code, tenLoai, trangThai: p.status, phienBan: p.current_version, daXuLy: true });
-  const at = new Date().toISOString();
-  const [bk, batBuoc, kl, tep, org] = await Promise.all([
-    banKhaiXet(env.DB, p.id, p.current_version), mucPhaiDat(env.DB, at, p), moiNhat(env.DB, p), tepChoDeXemCuaPhieu(env.DB, p.id), banKhaiToChucDayDu(env.DB, p.id, p.current_version),
-  ]);
+  const bk = await banKhaiMoNoiDung(env.DB, p);
   if (!bk) return json({ id: p.id, loai: p.role_code, tenLoai, trangThai: p.status, phienBan: p.current_version, daXuLy: true });
+  const at = new Date().toISOString();
+  const [batBuoc, kl, tep, org] = await Promise.all([
+    mucPhaiDat(env.DB, at, p), moiNhat(env.DB, p), tepChoDeXemCuaPhieu(env.DB, p.id), banKhaiToChucDayDu(env.DB, p.id, p.current_version),
+  ]);
   const hoTen = [bk.family_name, bk.middle_name, bk.given_name].filter((x): x is string => !!x).join(" ");
   const [theoTen, theoSo] = await Promise.all([
     hoSoCaNhanKhop(env.DB, { phone: bk.phone_key, ten: hoTen }),
@@ -214,7 +224,7 @@ export async function moTep({ request, env, staff, params }: Ctx<"office">): Pro
   const tid = laMaTep(params.tid) ? params.tid! : null;
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p || !tid) return KHONG_THAY();
-  if (p.status !== "CHO_XAC_MINH" || p.current_version < 1) return DA_XU_LY();
+  if (!(await banKhaiMoNoiDung(env.DB, p))) return DA_XU_LY(); // ruling 23: CÙNG luật hiển thị với màn phiếu cha
   const tep = await timTepChoDeXem(env.DB, p.id, tid);
   if (!tep) return error(404, "not_found", "Không tìm thấy tệp này.");
   // Nhật ký TRƯỚC khi đọc kho; chỉ mã phiếu và mã tệp (không khoá kho). Ghi lỗi thì ném lên (500), KHÔNG đọc kho.
