@@ -146,10 +146,12 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
   // 39 lúc lập 04/12/2026; Task 3 nâng đúng +4 (ruling 10a): POST /api/parties/:id/xoa, POST /api/parties/:id/khoi-phuc, POST /api/staff/:id/xoa, POST /api/staff/:id/khoi-phuc.
   // + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui — route công khai, mã của tổ chức đã xoá trả giống mã không có (lọc ở nguồn).
   // + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut — route công khai, không 410 (dò); ruling 16 làm route không gặp tổ chức đã xoá.
-  assert.ok(TRAN_MIEN_HO_SO <= 45, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19)");
+  // + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan — lệnh sổ chi phí chuyến (ADR-0165 Đ3).
+  assert.ok(TRAN_MIEN_HO_SO <= 49, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19 + 4 lệnh chi phí chuyến — ruling 25)");
   assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
-  // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn) − 1 (ruling 19: POST /api/dang-ky/phieu/rut, cùng lý do).
-  assert.equal(SAN_CAN_CONG_HO_SO, 75, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026) − 1 (ruling 17) − 1 (ruling 19); hạ sàn phải nói vì sao xếp lúc lập là sai");
+  // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn) − 1 (ruling 19: POST /api/dang-ky/phieu/rut, cùng lý do)
+  // − 4 (ruling 25: bốn lệnh chi phí chuyến xe thuê là lệnh sổ tiền, thân không nhận mã hồ sơ — xếp lúc lập là sai, nay miễn).
+  assert.equal(SAN_CAN_CONG_HO_SO, 71, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026) − 1 (ruling 17) − 1 (ruling 19) − 4 (ruling 25); hạ sàn phải nói vì sao xếp lúc lập là sai");
 });
 
 test("CONG_HO_SO_DA_XOA: bộ gom thấy route đã biết ở đúng nhóm (chống bài rỗng); MANG_MA_HO_SO bắt đúng khuôn", () => {
