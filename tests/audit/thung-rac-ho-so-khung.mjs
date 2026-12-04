@@ -222,7 +222,7 @@ export const CHUA_NHAY_HO_SO = {
   // Dữ liệu đã xoá chỉ tới được qua gợi ý khớp (màn xác minh — đã gieo, PHAI_NHAY) và TÊN tổ chức ở dòng lời mời (đã huỷ / không còn giữ — lời mời đó không chặn Xoá): đã bỏ tên ở mã,
   // bài chạy thật «Task 5 vòng 2: màn xác minh…» của src/thung-rac-ho-so.test.ts. Thế giới quét chưa gieo: cần tổ chức đã xoá MANG DẤU (đổi tên tổ chức ⇒ mọi route liệt kê tổ chức mang dấu ở S1).
   "GET /api/dang-ky/phieu/:id/tep/:tid": "tệp của phiếu đăng ký — chỉ phục vụ phiếu CHỜ XÁC MINH (khác ⇒ 409), thân là tệp NGƯỜI ĐĂNG KÝ tải lên (chưa thành hồ sơ); phiếu chờ trỏ hồ sơ chặn lệnh Xoá. Cần gieo tệp phiếu (kho tệp chờ) để chứng bằng quét",
-  "GET /api/dang-ky/phieu/:id/xem-duyet": "màn duyệt (phiếu CHỜ DUYỆT): không có gợi ý khớp; tên hồ sơ / tổ chức đích chỉ khi phiếu trỏ tới (chặn Xoá); dòng lời mời dùng CHUNG hàm với màn xác minh (tên tổ chức đã xoá đã bỏ — bài chạy thật nêu trên). Cần gieo phiếu chờ duyệt có lời mời đã huỷ của tổ chức đã xoá MANG DẤU",
+  "GET /api/dang-ky/phieu/:id/xem-duyet": "màn duyệt (phiếu CHỜ DUYỆT): không có gợi ý khớp; tên hồ sơ / tổ chức đích chỉ khi phiếu trỏ tới (chặn Xoá); dòng lời mời dùng CHUNG hàm loiMoiCuaPhieu với màn xác minh (tên tổ chức đã xoá đã bỏ — bài chạy thật nêu trên CHỈ gọi màn xác minh; màn duyệt chưa có bài riêng). Cần gieo phiếu chờ duyệt có lời mời đã huỷ của tổ chức đã xoá MANG DẤU",
   "GET /api/dispatch/mine": "việc của người gọi (người phụ trách) — cần gieo đơn do TK lập / nhận Bán hàng mà một ghế phụ trách, xem thân có tên TK không",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ — TK là thành viên mà thân không mang dấu; cần gieo TK làm trưởng nhóm, xem thân có tên không",
   "GET /api/kenh-thu-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: nhãn của ai, gieo cho TK là người đó",
@@ -390,7 +390,8 @@ export const THAM_SO_HO_SO = {
   "POST /api/parties/:id/merge/preview": (f) => haiBen(f, (p) => `/api/parties/${p}/merge/preview`),
   // Task 5 vòng 2: chi tiết phiếu tự khai ĐANG CHỜ của TK2 — mở thẳng một bản ghi của hồ sơ đã xoá ⇒ 410 (Toàn quyền mở thẳng được).
   "GET /api/parties/xac-minh/:pid": (f) => (f.tk ? [{ bien: "tk2", duong: `/api/parties/xac-minh/${f.phieuTuKhai}`, ganHoSo: true }] : []),
-  // Task 5 vòng 2: phiếu đăng ký CÒN SỐNG của người lạ khai số CCCD của HS — không mở thẳng hồ sơ đã xoá; S2 chỉ xét dấu (gợi ý hồ sơ khớp phải bỏ HS).
+  // Task 5 vòng 2: phiếu đăng ký CÒN SỐNG của người lạ khai số CCCD của HS — không mở thẳng hồ sơ đã xoá; S2 chỉ xét dấu (gợi ý hồ sơ khớp phải bỏ HS). Lối CCCD vốn sạch (nhãn hồ sơ):
+  // quét chứng route tới được và không lộ HS; hai lỗ đã vá của màn này (gợi ý tổ chức, tên tổ chức ở dòng lời mời) chỉ có bài chạy thật ở src/thung-rac-ho-so.test.ts.
   "GET /api/dang-ky/phieu/:id": (f) => (f.tk ? [{ bien: "cccdHs", duong: `/api/dang-ky/phieu/${f.phieuDk}` }] : []),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
