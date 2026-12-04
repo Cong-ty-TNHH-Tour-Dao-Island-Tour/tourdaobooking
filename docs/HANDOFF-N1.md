@@ -2,7 +2,23 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.64 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.63 siết bài quét Thùng rác, xem trước gộp hồ sơ không đếm đơn đã xoá; 3.64 hộp «Xoá» một câu hỏi, lý do xoá không bắt buộc, ba câu chủ duyệt về đơn đã xoá) — không migration — triển khai 2026-12-03 10:11 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.65 ĐÃ LÊN PRODUCTION (ADR-0240: «Quyền xoá» cấp theo vai trò — ba công tắc Quản trị, Kế toán, Quản lý bán hàng, đều TẮT lúc phát hành; trang «Thùng rác» đổi tên «Dữ liệu đã xoá», chuyển sang nhóm «Tài khoản & an toàn») — migration 0197 — triển khai 2026-12-04 15:15 giờ Việt Nam
+
+Chủ tự chạy `day-len` rồi `trien-khai` ở ô Terminal của phiên điều phối «Thiết kế quản lý dữ liệu toàn hệ thống»; phiên đó đọc kết quả rồi chuyển lại cho phiên thi công. Điều phiên thi công tự kiểm ở dòng cuối.
+
+- Ngày giờ: 2026-12-04 15:15 (giờ Việt Nam)
+- Commit: f88a3583a Dữ liệu đã xoá: rút chữ nút lối sang thành «Quyền xoá theo vai trò» (hết tràn ngang ở 360)
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/47294435622
+- Tệp luật đã đổi — lý do của chủ (cả hai lần hỏi): «ADR-0240 chủ duyệt 4/12, nới trang Đơn hàng 20 byte»
+- Migration đã áp: 0197_quyen_xoa_theo_vai
+- Worker Version ID: 6d4c7495-d8a7-4ae0-9dc4-a151e814d1c3
+- Điểm khôi phục Time Travel (trước migration): 00003a42-00000014-00005137-b06adeac39775263bdbf72574f5c5e02
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT; R-STF-XOA-1 và R-STF-XOA-2 đều đạt (không tài khoản giữ Quyền xoá thiếu dòng «Cộng thêm»); 2 cảnh báo cũ không liên quan (R-VC-14 giấy tờ xe, R-ORD-9 số người có tên).
+- Phiên bản: 3.65. Thời gian tổng: 9 phút 43 giây.
+- Lượt nhập đầu (`8788f7451`) ĐỎ ở đo khung gốc mảnh 4: trang `/thung-rac` tràn ngang ở 360 (nút lối sang chữ quá dài, `.nut` không xuống dòng); sửa ở `f88a3583a` rồi nhập lại. `main` trên GitHub không đổi ở lượt đỏ.
+- Phiên thi công tự kiểm (04/12): `origin/main` = f88a3583a; GET công khai `/api/auth/config` báo 3.65, bảo trì tắt. **Chưa kiểm:** chưa ai bật công tắc nào trên production, chưa bấm thử khối «Quyền xoá theo vai trò» ở bản chạy thật; cảnh báo ở Cloudflare.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.64 ĐÃ LÊN PRODUCTION (gộp hai lần nhập: 3.63 siết bài quét Thùng rác, xem trước gộp hồ sơ không đếm đơn đã xoá; 3.64 hộp «Xoá» một câu hỏi, lý do xoá không bắt buộc, ba câu chủ duyệt về đơn đã xoá) — không migration — triển khai 2026-12-03 10:11 giờ Việt Nam
 
 Chủ tự chạy `day-len` (3.63 rồi 3.64) và `trien-khai` một lần cho cả hai. Khối dưới do phiên «Audit giao diện Tour đảo Booking» đọc ô Terminal của chủ rồi chuyển lại; phiên thi công không đọc được ô đó. Điều phiên thi công tự kiểm ở dòng cuối.
 
