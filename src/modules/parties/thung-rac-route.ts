@@ -22,6 +22,8 @@ const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy hồ sơ.")
 const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
 const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
 const CHUA_KIEM_DUOC = () => error(503, "unavailable", CAU_CHUA_KIEM_XOA);
+// CHỜ CHỦ CHỌN (Task 7 khai bảng tham chiếu): trang «Dữ liệu đã xoá» không đọc được tên người xoá (hàm nhãn nhân viên thiếu tiêm / lỗi).
+const CHUA_DOC_DUOC_NGUOI_XOA = () => error(503, "unavailable", "Chưa đọc được danh sách dữ liệu đã xoá. Thử lại sau ít phút.");
 // CHỜ CHỦ CHỌN (Task 7 khai bảng tham chiếu): hai câu của lệnh Khôi phục hồ sơ.
 const KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", "Hồ sơ này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
 const KHOI_PHUC_QUA_TAI_KHOAN = () =>
@@ -37,7 +39,9 @@ export const thungRacHoSoRoutes = () => [
     if (!can(staff, "data.restore")) return CHI_TOAN_QUYEN();
     const rows = await danhSachThungRacHoSo(env.DB);
     const nhan = await nhanNhanVien([...new Set(rows.map((r) => r.deleted_by))]);
-    const hoSo = rows.map((r) => ({ id: r.id, tenHienThi: r.display_name, loai: r.party_kind, nguoiXoa: nhan?.get(r.deleted_by) ?? "", xoaLuc: r.deleted_at, lyDo: r.reason }));
+    // ADR-0238 Phần 2 (Task 5 Bước 3; soát Task 3, nhỏ 5): hàm ctx thiếu tiêm / lỗi ⇒ không đoán — 503, không để cột «người xoá» rỗng lặng lẽ.
+    if (nhan === null) return CHUA_DOC_DUOC_NGUOI_XOA();
+    const hoSo = rows.map((r) => ({ id: r.id, tenHienThi: r.display_name, loai: r.party_kind, nguoiXoa: nhan.get(r.deleted_by) ?? "", xoaLuc: r.deleted_at, lyDo: r.reason }));
     return json({ hoSo } satisfies ThungRacHoSoResponse);
   }),
 

@@ -259,6 +259,19 @@ test("hồ sơ — không kiểm được điều kiện (hàm tiêm ném lỗi)
   }
 });
 
+// Soát Task 3 (nhỏ 5 — đóng ở Task 5 Bước 3): trang «Dữ liệu đã xoá» khối Hồ sơ đổi mã người xoá ra tên qua ctx.nhanNhanVien; hàm thiếu tiêm / lỗi (null) ⇒ 503 như nguyên tắc «hàm ctx
+// thiếu thì không đoán», không để cột «người xoá» rỗng lặng lẽ. Có tiêm ⇒ 200, người xoá có tên.
+test("trang Thùng rác khối Hồ sơ: không đổi được mã người xoá ra tên (nhanNhanVien thiếu tiêm) ⇒ 503; có tiêm ⇒ 200 kèm tên người xoá", async () => {
+  for (const [khongTiemNhan, mong] of [[true, 503], [false, 200]] as const) {
+    const w = setup(khongTiemNhan ? { khongTiemNhan } : {});
+    assert.equal((await xoaHs(w, QT, hoSo(w, pid(1)))).status, 200);
+    const r = await w.call("GET", "/api/parties/thung-rac", { as: SUP });
+    assert.equal(r.status, mong, r.text);
+    if (mong === 503) assert.equal(r.json.error.code, "unavailable");
+    else assert.deepEqual(r.json.hoSo.map((x: { nguoiXoa: string }) => x.nguoiXoa), ["Quản Trị Xoá"]);
+  }
+});
+
 // =================================================================================================================================================
 // TÀI KHOẢN (cùng hồ sơ gắn kèm)
 // =================================================================================================================================================
