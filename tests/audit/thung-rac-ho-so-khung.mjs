@@ -228,7 +228,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 1; // Task 6 phần 2 vòng 2: −13 (ruling 31: 12 gieo tới, «phân định của tôi» «không đọc»). Task 6 phần 2: −1 (danh sách hạn mức Trả sau gieo tới — Minor 8); −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 0; // RỖNG. Task 6 phần 2 vòng 2: −13 (ruling 31: 12 gieo tới, «phân định của tôi» «không đọc»), −1 (tin mới nhất gieo tới). Task 6 phần 2: −1 (danh sách hạn mức Trả sau gieo tới — Minor 8); −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -268,16 +268,15 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/ledger", "GET /api/ledger/adjustment-requests", "GET /api/ledger/coc", "GET /api/ledger/khoan-nop-cho", "GET /api/ledger/tu-ghi",
   "GET /api/van-chuyen/chi-phi", "GET /api/van-chuyen/chuyen/:id/chi-phi", "GET /api/van-chuyen/xe-cua-don/:orderId",
   "GET /api/orders/:id/nhap-ke-toan", "GET /api/orders/thung-rac", "GET /api/ve/lo/:id/ve-trong-lo", "GET /api/ve/tim",
+  "GET /api/thong-bao/moi-nhat", // Task 6 phần 2 vòng 2: tin «chờ nhận» của đơn TK lập là tin chưa đọc mới nhất của Toàn quyền
 ];
 
 /**
  * Route ĐỌC dữ liệu hồ sơ / tài khoản mà bài quét CHƯA làm cho thấy dấu ở S1 (gieo chưa tới). CHỈ CO LẠI: route có tên mà đã thấy dấu ở S1 ⇒ đỏ «đã nhạy — chuyển sang
  * PHAI_NHAY_HO_SO». Mỗi dòng: cần gieo gì. Rỗng ở cuối Task 6.
  */
-// Task 6 phần 2 (ruling 31): mười hai route giữ tên đã gieo tới (PHAI_NHAY_HO_SO + NGOAI_LE_CO_CHU_Y_HO_SO); «phân định của tôi» xếp «không đọc». Còn «Tin mới nhất».
-export const CHUA_NHAY_HO_SO = {
-  "GET /api/thong-bao/moi-nhat": "VIỆC GIEO CHƯA XONG (không phải câu hỏi): thân = { cau, lienKet } của tin chưa đọc ĐẦU TIÊN trong CÙNG hộp tin hop(…, 'cua-toi') mà GET /api/thong-bao trả (đã gieo tới, mọi câu nối tên bỏ tài khoản ở Thùng rác — 4bfd58275). Cần một tin nêu tên TK là tin MỚI NHẤT chưa đọc của một ghế ở S1. Đã thử (Task 6 phần 2, không lưu): cuối lúc gieo TK lập đơn giao sẵn cho «FIELD được giao», xác nhận, huỷ ⇒ không ghế nào thấy tên ở moi-nhat — câu tin đơn chỉ kèm tên người làm cho người qua xemTenNguoiLam (Toàn quyền, CAU.coTen ở src/shared/thong-bao.ts); tin thủ công chỉ hiện tiêu đề. Hướng gieo kế: việc cuối của TK phải sinh tin vào ngăn «Của tôi» của ghế Toàn quyền",
-};
+// Task 6 phần 2 vòng 2: RỖNG — ruling 31 (mười hai route giữ tên gieo tới; «phân định của tôi» «không đọc»), «Tin mới nhất» gieo tới (gieo (t): tin «chờ nhận» của Toàn quyền).
+export const CHUA_NHAY_HO_SO = {};
 
 /** Route ĐÃ ĐỌC mã và KHÔNG đọc tên / số liên lạc / giấy tờ của hồ sơ — ghi tay, CHỈ cho route máy không tự xếp được. Route có tên mà máy tự xếp được ⇒ đỏ «thừa». */
 export const KHONG_DOC_HO_SO = {
@@ -867,8 +866,17 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   // Trạng thái lệnh Xoá cho phép (kế hoạch «Quyết định», ruling 6): không số dư, không quan hệ mở với hồ sơ còn sống, đơn của TK đã giao.
   for (const p of [TK.party, HS.id, HP.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE (from_party_id IN (?1, ?2) OR to_party_id IN (?1, ?2)) AND valid_to_date IS NULL", HS.id, TK.party)[0].n, 0, "gieo: còn quan hệ mở");
-  // Đơn ĐÃ XOÁ không phải việc dở (DIEU_KIEN_DON_CON_SONG) — (r) gieo một đơn đã xoá của TK.
-  assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL AND id NOT IN (SELECT order_id FROM v_ord_order_trash)", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
+  // (t) Task 6 phần 2 (tin mới nhất) — việc CUỐI CÙNG của lúc gieo: TK lập và xác nhận một đơn CHƯA có Hướng dẫn viên (tin «chờ nhận» vào ngăn «Của tôi» của người nhận được đơn —
+  // Toàn quyền, người duy nhất thấy tên người làm: xemTenNguoiLam), rồi HUỶ đơn (đơn đã huỷ không phải việc dở; tin huỷ chỉ tới người lập). Tin chưa đọc MỚI NHẤT của Toàn quyền nêu tên TK
+  // ở S1; S2 câu «không tên» (4bfd58275).
+  const donMoiNhat = (await goi(w, "POST", "/api/orders", TK.id, {
+    customerName: "Khách Tin Mới", customerPhone: "0652846397",
+    services: [{ kind: "catalog", pickupChoice: "KHONG_DON", catalogCode: "ZB1", pax: { adult: 1, child: 0, senior: 0, infant: 0 }, catalogPriceSeen: { adult: 300000 }, departDate: ngayVn(2), legs: [] }],
+  }, [201], "TK lập đơn tin mới nhất")).json.order.id;
+  await goi(w, "POST", `/api/orders/${donMoiNhat}/status`, TK.id, { status: "confirmed" }, [200], "TK xác nhận đơn tin mới nhất");
+  await goi(w, "POST", `/api/orders/${donMoiNhat}/status`, TK.id, { status: "cancelled", lyDo: "KHACH_DOI_Y" }, [200], "TK huỷ đơn tin mới nhất");
+  // Đơn ĐÃ XOÁ (DIEU_KIEN_DON_CON_SONG) và đơn ĐÃ HUỶ không phải việc dở — (r), (t) gieo đơn đã xoá, đơn đã huỷ của TK.
+  assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL AND status <> 'cancelled' AND id NOT IN (SELECT order_id FROM v_ord_order_trash)", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
   return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk, phieuDuyet, phieuTkDuyet, loVeTk };
 }
 
