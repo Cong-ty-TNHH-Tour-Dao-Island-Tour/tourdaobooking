@@ -20,6 +20,8 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 
 7. **Bốn câu của người thi công Task 4 (quét đọc)**, áp khuyến nghị theo nguyên tắc có sẵn: (a) có bài riêng cho số đếm «người đang…» không tính người đã xoá — đúng chữ kế hoạch Task 6 Bước 2; (b) `GET /api/ledger/ben/:partyId` là **sổ tiền**: chuyển sang ngoại lệ giữ tên (HC 4.2 sổ không bị lọc, ADR-0165 Đ3, lời chủ P2-1 «tên vẫn hiện trên sổ tiền»); số điện thoại, email, giấy tờ vẫn không được lộ — bài quét vẫn kiểm; (c) phiếu xoá dữ liệu cá nhân giữ như hiện nay (kế hoạch Task 5 Bước 3 «phiếu xoá không lọc», ADR-0164 Đ3 và HC 5.24); (d) ghế bên ngoài (Đối tác, tài khoản lai) **không** nhận mã nội bộ của người đã xoá trên dòng lịch sử, chỉ tên — khuôn Phần 1 «Đối tác không nhận mã đơn đã xoá». Sai thì: (b) sổ của một bên đã xoá mở được với văn phòng; (d) một Đối tác không thấy mã mờ mà trước đây thấy (không mất việc gì).
 
+8. **Sau soát lại vòng sửa 1 của Task 4.** (a) Toàn quyền thấy tên, mã và không nhận 410 ở sáu đường dẫn mở thẳng khác (hạn mức, mức của hồ sơ…): giữ, vì ADR-0238 Đ1 cho Toàn quyền «mở thẳng đường dẫn được»; số điện thoại, email, giấy tờ ở các route đó vẫn bị kiểm. (b) Route còn trong danh sách «còn lộ» thì mọi kiểu lộ trên nó tạm bị che (khuôn Phần 1): giữ, vì cuối Task 6 danh sách phải rỗng và route rời danh sách là bị kiểm đủ mọi lớp; trần số mục chặn thêm route mới trong lúc chờ. Sai thì một kiểu lộ mới trên route đang chờ lọc chỉ hiện ra lúc route rời danh sách (vẫn trước khi nhập).
+
 ## Việc hoãn — task nhận
 
 | Việc | Task nhận | Đóng ở lần lưu |
@@ -47,7 +49,8 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Bài riêng: số đếm «người đang…» không tính người đã xoá (ruling 7a) | Task 6 Bước 2 | |
 | Ẩn mã nội bộ của người đã xoá với ghế bên ngoài ở bốn route lịch sử (ruling 7d) | Task 6 Bước 1 | |
 | Chuyển `GET /api/ledger/ben/:partyId` sang ngoại lệ sổ tiền giữ tên (ruling 7b) | Task 6 Bước 1 | |
-| `CHUA_NHAY_HO_SO` (71 route chưa gieo tới) về rỗng: đọc mã, gieo thêm hoặc xếp «không đọc hồ sơ» | Task 5 Bước 5 (route của parties, staff, accounts, dang-ky, auth), Task 6 Bước 3 (còn lại) | |
+| `CHUA_NHAY_HO_SO` (72 route chưa gieo tới sau vòng sửa 1) về rỗng: đọc mã, gieo thêm hoặc xếp «không đọc hồ sơ» | Task 5 Bước 5 (route của parties, staff, accounts, dang-ky, auth), Task 6 Bước 3 (còn lại) | |
+| Dấu số điện thoại của bài quét đọc chưa bắt dạng có số 0 đứng trước dấu ngăn («0 648…», «+84 (0) 648…») — soát lại Task 4, nhỏ B | Task 7 Bước 5 (đợt sửa cuối) | |
 | Các điểm nhỏ của soát Task 1 (ghi sổ Bước 5 kèm điều kiện «mọi dòng mở thì quét bảng nhỏ»; `LIKE '%cf_%'` thiếu ESCAPE; chú thích điểm yếu cột chỉ đặt bằng câu sửa và hàm `xet`; ca 8 thử lại «đơn mới đặt tên hồ sơ» sau khôi phục) | Task 7 Bước 5 (đợt sửa cuối) | |
 
 ## Task
@@ -93,3 +96,9 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 - Trần số mục: danh sách còn lộ 18, danh sách «chưa gieo tới» 72, chỉ được hạ. Thêm kiểm «thừa»: nhóm «không với tới» và «chưa gieo tới» không được giữ route mà máy đã tự xếp «không đọc hồ sơ».
 - Số danh sách sau vòng sửa: phải nhạy 42, máy tự xếp 95, chưa gieo tới 72, không đọc hồ sơ 18 (ghi tay), không với tới 12, còn lộ 18, ngoại lệ 16. Giờ chạy không đổi (3,3 giây mỗi tệp trên Mac, tải 1,5–2,0), không sửa số giây.
 - Tự kiểm (P16), mỗi lần đỏ rồi hoàn nguyên: cho tạm khoản thu của đơn cũ (route ngoại lệ, tên được phép) trả thêm số điện thoại của người lập ⇒ bài «không lộ» đỏ chỉ vì dấu số; đưa hai route máy tự xếp được vào nhóm «chưa gieo tới» ⇒ bài «thừa» đỏ ở cả hai phần và bài trần đỏ (74 mục, trần 72); thêm một route vào danh sách còn lộ ⇒ bài trần đỏ (19 mục, trần 18). Lần thử đầu dùng chi tiết đơn như người soát gợi ý thì KHÔNG đỏ, vì route đó đã nằm trong danh sách còn lộ (ghế lai nhận mã): một route đã có tên ở danh sách còn lộ thì mọi kiểu lộ mới trên nó đều bị che, tới khi nó rời danh sách (khuôn này có từ Phần 1).
+
+**Kết quả soát.** Người soát (đọc độc lập): khớp phạm vi, hai lỗi quan trọng (sổ công nợ xếp nhầm nhóm; chưa phủ hồ sơ phụ đã gộp) và bốn điểm nhỏ; người điều phối nâng ba điểm nhỏ làm yếu bài quét lên phải sửa. Vòng sửa 1 (`e0c216a30`): người soát lại kết luận cả năm điểm đã sửa, không lỗi mới mức quan trọng; hai điểm nhỏ mới xử lý ở ruling 8 và bảng việc hoãn. Phần quét ghi (Bước 2) chờ cổng (ruling 5).
+
+## Dừng ở cổng ADR-0240 (2026-12-04)
+
+`git grep -l stf_role_grant_policy main -- migrations/` vẫn không trả tệp nào (`main` = `e6b4bfd7e`). Đã xong mọi phần được làm trước cổng: Task 1; Task 2 phần hàm thuần; Task 4 phần quét đọc. Mỗi phần đã qua người soát độc lập. Chưa chạy `npm test` đủ bộ, e2e (để Task 7). Bước tiếp khi ADR-0240 vào `main`: `git merge main`, chạy lại bài của Task 1, 2, 4, rồi Task 3 Bước 0 trước mọi việc khác.
