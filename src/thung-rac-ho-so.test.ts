@@ -997,6 +997,45 @@ test("vòng sửa 1 (I1, m4): lời mời ĐANG GIỮ CHỖ cho phiếu / hồ s
   assert.equal(song.status, 200, `đối chứng hồ sơ còn sống: ${song.text}`);
 });
 
+// ---- Vòng sửa 2 sau soát Task 5 (ruling 24 a, phần màn phiếu): GET /api/dang-ky/phieu/:id của phiếu mà TÀI KHOẢN SINH RA từ nó (staff_id) hoặc hồ sơ của tài khoản đó (party_id) ở Thùng rác
+// ⇒ 410 câu chung cho ghế xem được phiếu (Quản lý bán hàng — trước khi xoá nhận màn tóm tắt 200); Toàn quyền mở thẳng được (ruling 8a); ghế không xem được phiếu giữ 403. Phiếu chỉ KHỚP / khai trùng
+// số với hồ sơ đã xoá (người đăng ký còn sống) vẫn hiện — bài «(ruling 23)» của src/modules/dang-ky/xac-minh-route.test.ts.
+test("vòng sửa 2 (ruling 24 a): màn phiếu đăng ký mà tài khoản sinh ra từ phiếu (hoặc hồ sơ của nó) ở Thùng rác ⇒ 410 với ghế xem được phiếu, Toàn quyền mở thẳng, ghế khác 403 như cũ", async () => {
+  const w = setup();
+  const { XM, HR } = nguoiPhieu(w, 93);
+  const ids = { tk: "DK_VSHAITKX", hs: "DK_VSHAIHSX", song: "DK_VSHAISON" };
+  let n = 50;
+  for (const id of Object.values(ids)) {
+    await phieuChoDuyet(w, id, `09121820${n}`, `07965500${n}11`, XM);
+    n++;
+    const d = await duyetDy(w, HR, id);
+    assert.equal(d.status, 200, d.text);
+  }
+  const cua = (id: string) => w.q("SELECT staff_id, party_id FROM dk_registration WHERE id = ?", id)[0] as { staff_id: string; party_id: string };
+  // (1) tài khoản sinh ra bị xoá bằng route thật (một lô: tài khoản + hồ sơ của nó); (2) CHỈ hồ sơ của tài khoản vào Thùng rác — chèn tay (lệnh Xoá hồ sơ gắn tài khoản đi qua màn tài khoản).
+  assert.equal((await xoaTk(w, SUP, cua(ids.tk).staff_id)).status, 200);
+  thungRacTay(w, cua(ids.hs).party_id);
+  const cha = (as: string, id: string) => w.call("GET", `/api/dang-ky/phieu/${id}`, { as });
+  const DA_XOA = { error: { code: "da_xoa", message: CAU_DA_XOA } };
+  const song = await cha(XM, ids.song);
+  assert.equal(song.status, 200, `đối chứng: tài khoản còn sống — màn tóm tắt: ${song.text}`);
+  assert.equal(song.json.daXuLy, true);
+  for (const id of [ids.tk, ids.hs]) {
+    const r = await cha(XM, id);
+    assert.equal(r.status, 410, `${id} · Quản lý bán hàng: ${r.text}`);
+    assert.deepEqual(r.json, DA_XOA);
+    const tq = await cha(SUP, id);
+    assert.equal(tq.status, 200, `${id} · Toàn quyền mở thẳng (ruling 8a): ${tq.text}`);
+    assert.equal(tq.json.daXuLy, true);
+    for (const ghe of [ADM, HR, A]) {
+      const x = await cha(ghe, id);
+      const s = await cha(ghe, ids.song);
+      assert.equal(s.status, 403, `${ghe} (đối chứng): ${s.text}`);
+      assert.deepEqual([x.status, x.json], [s.status, s.json], `${id} · ${ghe}: ghế không xem được phiếu giữ 403`);
+    }
+  }
+});
+
 test("vòng sửa 1 (m8 + hệ quả phụ của I1): phiếu ĐÃ KẾT THÚC mà hồ sơ khớp bị xoá về sau ⇒ «Duyệt», «Từ chối» ở bước duyệt trả 409 «không còn chờ» GIỐNG HỆT đối chứng còn sống (kể cả Nhân sự — ghế không xem Danh bạ)", async () => {
   const w = setup();
   const { XM, HR } = nguoiPhieu(w, 88);

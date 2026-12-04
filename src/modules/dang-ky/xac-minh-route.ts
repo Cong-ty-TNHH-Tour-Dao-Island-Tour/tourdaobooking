@@ -14,9 +14,10 @@ import { auditStatement } from "../audit";
 import {
   accountRolesOf, cauGoTepChoNeuTruocDoi, cheSo, hoSoCaNhanKhop, hoSoTheoSoGiayTo, hoSoToChucKhop, khoTepChoSanSang, moTepChoTuKho, mucXacMinhBatBuocCaNhan, mucXacMinhBatBuocToChuc, tenLoaiGiayToToChuc,
   partySummary, tepChoDeXemCuaPhieu, timTepChoDeXem, toChucDichHopLe, trungToChucKhac, xoaKhoTepChoDaGo,
-  tenLoaiVai, cauBoGiuChoLoiMoi, loiMoiTheoId, type LoiMoiDong,
+  tenLoaiVai, cauBoGiuChoLoiMoi, hoSoTrongThungRac, loiMoiTheoId, type LoiMoiDong,
 } from "../parties";
-import { getStaffAccountOfParty } from "../staff";
+import { getStaffAccountOfParty, taiKhoanTrongThungRac } from "../staff";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac.ts";
 import {
   banKhaiToChucDayDu, banKhaiXet, boSungStatement, cauXepThu, chinhSachHienHanh, datStatement, hangCho, ketLuanMoiNhat, ketLuanMucStatement, mucRiengCuaPhieu, phieuXet, soDayDuCuaBanKhai, suKienNhanVienStatement, tuChoiStatement,
   type BanKhaiRow, type PhieuXetRow,
@@ -84,11 +85,22 @@ async function banKhaiMoNoiDung(db: D1Database, p: PhieuXetRow): Promise<BanKhai
   return banKhaiXet(db, p.id, p.current_version);
 }
 
+/**
+ * Phiếu mà TÀI KHOẢN SINH RA khi duyệt (staff_id) hoặc hồ sơ của tài khoản đó (party_id) ở Thùng rác (ADR-0238 Phần 2, ruling 24 a — vòng sửa 2 sau soát Task 5). Hai cột chỉ có sau khi duyệt.
+ * Phiếu chỉ KHỚP / khai trùng số với một hồ sơ đã xoá thì KHÔNG tính: người đăng ký vẫn sống, bản khai và tệp là của chính họ, không phải dữ liệu của bản ghi đã xoá.
+ */
+async function ketQuaPhieuDaXoa(db: D1Database, p: Pick<PhieuXetRow, "staff_id" | "party_id">): Promise<boolean> {
+  if (p.staff_id !== null && (await taiKhoanTrongThungRac(db, p.staff_id))) return true;
+  return p.party_id !== null && (await hoSoTrongThungRac(db, p.party_id));
+}
+
 // ---- GET /api/dang-ky/phieu/:id ----
 export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<Response> {
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p) return KHONG_THAY();
+  // Ruling 24 a: tài khoản sinh ra từ phiếu (hoặc hồ sơ của nó) đã xoá ⇒ 410 cho ghế xem được phiếu (cổng ô ở thân route đã qua); Toàn quyền mở thẳng được (ruling 8a).
+  if (!can(staff, "data.restore") && (await ketQuaPhieuDaXoa(env.DB, p))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
   const tenLoai = (await tenLoaiVai(env.DB)).get(p.role_code) ?? p.role_code;
   // Chỉ phiếu CHỜ XÁC MINH có nội dung. Đã xử lý, đã chuyển bước, hay đang điền: chỉ tóm tắt (mã, loại, trạng thái) — không tên, không liên hệ, không số.
   const bk = await banKhaiMoNoiDung(env.DB, p);

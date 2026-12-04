@@ -115,12 +115,14 @@ export interface PhieuXetRow {
   org_role_code: string | null; org_match_kind: "NEW" | "EXISTING" | null; org_match_party_id: string | null;
   /** Lời mời vào tổ chức mà phiếu đã gắn lúc gửi (ADR-0213 Đ7.5; migration 0176). Chỉ mã định danh — trạng thái giữ chỗ đọc ở parties. */
   invite_id: string | null;
+  /** Tài khoản và hồ sơ SINH RA khi duyệt (chỉ có sau khi duyệt) — ADR-0238 Phần 2, ruling 24 a: màn phiếu của tài khoản đã xoá trả 410. */
+  staff_id: string | null; party_id: string | null;
 }
 const PHIEU_XET = defineSql(
   "dang-ky",
   "registration_for_review",
   `SELECT id, kind, status, role_code, current_version, reason_code, match_kind, match_party_id, verified_by, verified_version, submitted_at, activated_at, created_at,
-          referrer_party_id, verified_at, org_role_code, org_match_kind, org_match_party_id, invite_id
+          referrer_party_id, verified_at, org_role_code, org_match_kind, org_match_party_id, invite_id, staff_id, party_id
    FROM dk_registration WHERE id = ?1`,
 );
 export const phieuXet = (db: D1Database, id: string): Promise<PhieuXetRow | null> => db.prepare(PHIEU_XET).bind(id).first<PhieuXetRow>();
