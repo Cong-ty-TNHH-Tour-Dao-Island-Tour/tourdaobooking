@@ -54,7 +54,7 @@ export const cauKhoiPhucThungRacTaiKhoan = (db: D1Database, v: { staffId: string
 
 /**
  * Câu gác của lô Xoá HỒ SƠ (không phải lô Xoá tài khoản): hồ sơ `?1` vẫn chưa có tài khoản nào — tài khoản được tạo trên hồ sơ giữa lúc đọc (`partyAccount`) và lúc ghi ⇒ ném lỗi
- * mang dấu ⇒ cả lô lui (không để hồ sơ của một tài khoản còn sống ở Thùng rác với `nguon = 'HO_SO'`, khiến lệnh Xoá tài khoản sau đó vấp chỉ mục «một dòng mở»). Hồ sơ phụ đã gộp
+ * mang dấu ⇒ cả lô lui (không để hồ sơ của một tài khoản còn sống ở Thùng rác như hồ sơ riêng lẻ, khiến lệnh Xoá tài khoản sau đó vấp chỉ mục «một dòng mở»). Hồ sơ phụ đã gộp
  * không xét: gộp chặn hồ sơ phụ có tài khoản (parties/gop.ts `merge_source_has_account`). parties không đọc bảng staff ⇒ gốc lắp ráp tiêm câu này vào route của parties.
  */
 const GAC_HO_SO_CHUA_CO_TAI_KHOAN = defineSql(
