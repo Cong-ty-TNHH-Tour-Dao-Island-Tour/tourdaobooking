@@ -14,6 +14,8 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 3. **Ai tạo hai cổng ghi `chanGhiHoSoDaXoa`, `chanGhiTaiKhoanDaXoa`.** Kế hoạch không nêu. Tạo ở Task 5 Bước 4 (task đầu tiên gắn cổng; nằm ở `src/index.ts`, vùng chờ cổng ADR-0240). Bài quét ghi của Task 4 thêm nhóm tạm `CHUA_GAN_CONG_HO_SO`, chỉ co lại, rỗng ở cuối Task 6 (khuôn `CHUA_LOC_HO_SO`), để Task 4 xanh khi lưu.
 4. **Ba nơi đọc cột `active` mới của `v_pty_party_label`** (kế hoạch mục «Quyết định»): `bil_attribution_ruling_check` và `LINH_GAC` (gộp vào hồ sơ đã xoá) là luật ở cơ sở dữ liệu ⇒ bài canh ở Task 1. `BOOKER_VALUE` ra NULL khi lưu đơn với hồ sơ vừa bị xoá phải thành lỗi, không lặng lẽ mất bên đặt ⇒ mã máy chủ của `orders`, nhận ở **Task 6 Bước 1**.
 
+5. **Quét ghi của Task 4 (Bước 2) chờ cổng.** Bộ gom route và bộ bắt «kết quả cổng phải được dùng» của Phần 1 nằm trong `src/route-write-guard.test.ts`, một tệp của vùng mã chung với ADR-0240. Nạp thẳng một tệp bài từ tệp bài khác làm chạy lại cả bài đó (tốn giờ lượt kiểm); chép tay thì trái kế hoạch. Sau cổng: tách hai bộ đó ra một tệp dùng chung rồi viết quét ghi. Trước cổng, Task 4 chỉ làm quét đọc và đo giờ của nó. Sai thì quét ghi trễ một bước; trong lúc đó bài `CONG_DON_DA_XOA` vẫn canh route ghi chạm đơn.
+
 ## Việc hoãn — task nhận
 
 | Việc | Task nhận | Đóng ở lần lưu |
@@ -24,6 +26,12 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
 | Cổng máy chủ cho bảng `vc_*` không đặt được trigger | Task 6 Bước 1 | |
 | Dòng bổ sung ADR-0238 cho P2-1, P2-2 | Task 7 Bước 3 | |
 | Gỡ va chạm công tắc theo vai | Task 3 Bước 0 | |
+| Gộp hồ sơ còn sống có quan hệ với hồ sơ đã xoá: báo câu rõ thay vì 410 (Task 1, việc a) | Task 5 Bước 4 | |
+| Cổng máy chủ cho câu sửa CSDL không chặn: đặt lại PIN, mở cửa sổ bật lại lớp hai của tài khoản đã xoá, huỷ / giữ chỗ / bỏ giữ lời mời của tổ chức đã xoá (Task 1, việc b) | Task 5 Bước 4 | |
+| Chuyển phiếu hỗ trợ cho người đã xoá: cổng máy chủ (Task 1, việc b) | Task 6 Bước 1 | |
+| Ghi lần thu có người thu là hồ sơ đã xoá: xem câu chữ từ chối của billing (Task 1, việc c) | Task 6 Bước 1 | |
+| Lý do `LY_DO_ANH` của bài Phần 1 thêm ý «ẩn ảnh đã chặn ở trigger N5» (Task 1, việc d) | Task 7 Bước 3 | |
+| Quét ghi Task 4 Bước 2 (chờ cổng; ruling 5) | sau cổng, trước Task 5 | |
 
 ## Task
 
