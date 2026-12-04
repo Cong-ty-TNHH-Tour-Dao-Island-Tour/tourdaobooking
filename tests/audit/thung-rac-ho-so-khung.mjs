@@ -16,7 +16,8 @@
 //      (v_pty_party_trash); liên hệ của HP được lô gộp chép sang HS, CCCD của HP bị lô gộp huỷ (HS đã có CCCD) nên không hiện ở đâu.
 //      Lượt S1 = lượt NHẠY: route nào thấy dấu khi các bản ghi còn sống.
 //   3. Xoá (xoaHoSo) bằng ROUTE THẬT của Task 3, ghế Toàn quyền: `POST /api/staff/:id/xoa` cho TK (một lô: stf_staff_trash + pty_party_trash nguon 'TAI_KHOAN', ngưng, đóng phiên,
-//      gỡ Face ID, thu hồi máy tin, tắt tin đẩy), `POST /api/parties/:id/xoa` cho HS (nguon 'HO_SO'). Route từ chối ⇒ đỏ ở bước gieo. Lượt S2.
+//      gỡ Face ID, thu hồi máy tin, tắt tin đẩy), `POST /api/parties/:id/xoa` cho HS (nguon 'HO_SO'). Route từ chối ⇒ đỏ ở bước gieo. Sau đó (sauKhiXoa — vòng sửa 1, soát m4) Kế toán
+//      tạo và Quản trị duyệt một điều chỉnh của HS: lệnh sổ tiền vẫn chạy trên bên đã xoá (ADR-0165 Đ3) ⇒ HS đã xoá có số dư khác 0. Lượt S2.
 //   Biến thể: route không tham số gọi thêm `?q=<dấu tên HS>` và các truy vấn ở TRUY_VAN (Phần 1) + TRUY_VAN_HO_SO; route có tham số trỏ hồ sơ / tài khoản (THAM_SO_HO_SO,
 //   `ganHoSo`) gọi với HS («hs»), hồ sơ của TK («tk») và hồ sơ phụ HP («hsPhu»); route có tham số khác dùng THAM_SO của Phần 1 (đơn = đơn cũ của TK, chuyến = chuyến TK lái, phiếu = phiếu của TK).
 //   Route công khai (khai `"public"`, đọc tĩnh từ mã) gọi một lần, không phiên.
@@ -187,14 +188,18 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   "GET /api/tro-ly/loi-dan": { lyDo: "ruling 28: lời dặn trợ lý và các bản cũ (ADR-0069) — như nhật ký, chỉ Toàn quyền; tên người đã sửa trên từng bản", dauVetDuocPhep: ["id"], chiToanQuyen: true },
   // Ruling 31 (Task 6 phần 2): dòng ghi AI ĐÃ LÀM một việc có hệ quả đơn / tiền / vé / chuyến đã chạy giữ TÊN người đã xoá; số liên lạc, giấy tờ vẫn kiểm. Màn trạng thái hiện hành
   // và màn quản lý cấu hình thì lọc (các lần lưu trước của Task 6 phần 2).
-  "GET /api/ledger": { lyDo: `${P21} — sổ tiền (ruling 31): «chờ xác nhận» nêu người khai và bên kia (bên đặt thu) của khoản thu chưa đối chiếu, kể cả trên đơn đã xoá`, dauVetDuocPhep: [] },
+  // Vòng sửa 1 (soát m4; ruling 33(a)): hàng số dư mang mã hồ sơ (partyId) — bên đã xoá còn số dư khác 0 sau khi xoá (lệnh sổ tiền vẫn chạy: sauKhiXoa) hiện tên và MÃ cho ghế nội bộ;
+  // ghế bên ngoài không có mã trong thân ở lượt quét nào (bài vẫn cấm «id» cho ghế bên ngoài — ruling 7d). Hàng số dư 0 của bên đã xoá vẫn bỏ (Minor 8); ba ô tổng tính trên toàn bộ sổ
+  // (ruling 33(c)).
+  "GET /api/ledger": { lyDo: `${P21} — sổ tiền (ruling 31, ruling 33(a)): «chờ xác nhận» nêu người khai và bên kia của khoản thu chưa đối chiếu, kể cả trên đơn đã xoá; hàng số dư của bên đã xoá còn số dư (tên + mã cho ghế nội bộ)`, dauVetDuocPhep: ["id"] },
   "GET /api/ledger/adjustment-requests": { lyDo: `${P21} — sổ tiền (ruling 31): yêu cầu điều chỉnh nêu bên nợ / bên được nợ, người tạo / người quyết`, dauVetDuocPhep: [] },
   "GET /api/ledger/coc": { lyDo: `${P21} — sổ tiền (ruling 31): «đối chiếu» của Sổ cọc nêu bên kia (bên đặt / nhà cung cấp thu) của khoản chưa đối chiếu, kể cả trên đơn đã xoá`, dauVetDuocPhep: [] },
   "GET /api/ledger/khoan-nop-cho": { lyDo: `${P21} — sổ tiền (ruling 31): khoản nộp đại lý đang chờ nêu đại lý (ADR-0165 Đ3: khoản nộp giữ nguyên, kèm «Đơn đã xoá»)`, dauVetDuocPhep: [] },
   "GET /api/ledger/tu-ghi": { lyDo: `${P21} — sổ tiền (ruling 31): dòng tiền «tự ghi đơn mình lập» (ADR-0187) nêu người ghi, người soát`, dauVetDuocPhep: ["id"] },
   "GET /api/van-chuyen/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31; chi phí xe — cùng lý do ruling 25): bảng kê nêu nhà xe chịu chi phí của chuyến`, dauVetDuocPhep: ["id"] },
-  // Vòng sửa 1 (soát Important 1; ruling 33(a)): dòng sổ tiền — ghế NỘI BỘ thấy tên và MÃ nội bộ của nhà xe đã xoá (đối soát, nối chứng từ); ghế bên ngoài bị ô transport.cost.view chặn
-  // (403) nên ruling 7d (mã rỗng) không có chỗ áp; số liên lạc, giấy tờ vẫn kiểm. Gieo: chuyến thuê của TC, dòng chi phí do lệnh thật ghi (gieo (l), THAM_SO_HO_SO).
+  // Vòng sửa 1 (soát Important 1; ruling 33(a)): dòng sổ tiền — ghế NỘI BỘ thấy tên và MÃ nội bộ của nhà xe đã xoá (đối soát, nối chứng từ); ô transport.cost.view chỉ cho Kế toán,
+  // Quản trị, Toàn quyền nên ghế bên ngoài không đọc được route (bài vẫn cấm «id» cho ghế bên ngoài — ruling 7d); số liên lạc, giấy tờ vẫn kiểm. Gieo: chuyến thuê của TC, dòng chi phí do
+  // lệnh thật ghi (gieo (l), THAM_SO_HO_SO).
   "GET /api/van-chuyen/chuyen/:id/chi-phi": { lyDo: `${P21} — sổ tiền (ruling 31, ruling 33(a); chi phí xe): màn chi phí một chuyến nêu nhà xe chịu chi phí (tên + mã cho ghế nội bộ), người ghi từng dòng`, dauVetDuocPhep: ["id"] },
   "GET /api/van-chuyen/xe-cua-don/:orderId": { lyDo: `${P21} — chuyến đã chạy (ruling 31, ruling 30): xe của đơn nêu tài xế của chuyến đã kết thúc chở khách của đơn`, dauVetDuocPhep: [] },
   // Vòng sửa 1 (soát Minor 3; ruling 33(b)): bảng kiểm khoá tháng là ẢNH CHỤP sổ tại ngày cuối tháng — giữ hàng của hồ sơ đã xoá, kể cả hàng chỉ có khoản phân định (ADR-0165 Đ2 «bảng
@@ -919,6 +924,19 @@ export async function xoaHoSo(w, cookieTq) {
   assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?, ?) ORDER BY id", TK.party, HS.id, HP.id).map((x) => x.active), [0, 0, 0], "xoá: nhãn hồ sơ (kể cả hồ sơ phụ) phải ngưng");
   assert.equal(w.q("SELECT count(*) AS n FROM v_pty_party_trash WHERE party_id = ?", HP.id)[0].n, 1, "xoá: hồ sơ phụ thuộc tập hồ sơ đã xoá");
 }
+/**
+ * Vòng sửa 1 (soát m4; ruling 33(a)): lệnh SỔ TIỀN chạy SAU khi xoá (ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; hai route ở nhóm miễn SO_TIEN của bài quét ghi) — Kế toán tạo yêu cầu điều
+ * chỉnh «HS còn giữ 10.000» trên đơn cũ, Quản trị duyệt ⇒ HS đã xoá có số dư khác 0 ở S2: hàng số dư của Sổ công nợ mang tên và MÃ HS. Tạo và duyệt đều sau lượt S1 (yêu cầu chờ duyệt
+ * ở S1 sẽ hiện tên HS với ghế chỉ thấy yêu cầu chờ — Quản trị — rồi biến mất ở S2 vì đã duyệt, không vì lọc: phép giữ tên đỏ giả). Lệnh từ chối ⇒ bài đỏ ở bước này.
+ */
+export async function sauKhiXoa(w, cookie, f) {
+  const ct = w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id;
+  const yc = (await goi(w, "POST", "/api/ledger/adjustments", cookie.ACCOUNTING, {
+    loai: "dieu_chinh", loaiDong: "HELD", orderId: f.donCu.id, benNo: HS.id, benDuocNo: ct, soTien: 10_000, lyDo: "Ghi bổ sung tiền HS còn giữ của đơn cũ",
+  }, [201], "yêu cầu điều chỉnh HS sau khi xoá")).json.yeuCauId;
+  await goi(w, "POST", `/api/ledger/adjustment-requests/${yc}/approve`, cookie.ADMIN, {}, [200, 201], "duyệt điều chỉnh của HS sau khi xoá");
+  assert.notDeepEqual(soDuTheoCap(w, HS.id), [], "sau khi xoá: HS có số dư khác 0");
+}
 
 // ---- Lượt gọi -------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -952,6 +970,7 @@ export async function kiemPhanHoSo(phan) {
   const f = await gieoHoSoSeXoa(w, cookie, nen, ghe);
   const s1 = await luot(w, cookie, routes, f);
   await xoaHoSo(w, cookie[GHE_TOAN_QUYEN]);
+  await sauKhiXoa(w, cookie, f);
   const s2 = await luot(w, cookie, routes, f);
   const gio = Date.now() - batDau;
   const laNgoai = (g) => g === KHACH || ghe[g].ngoai;
