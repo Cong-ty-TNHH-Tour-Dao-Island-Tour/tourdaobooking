@@ -4610,9 +4610,9 @@ body[data-khung-goc] .rong > strong { font-weight: var(--fw-regular); color: var
 /* Cùng luật cho câu chính của khuôn trạng thái chung khi rỗng (đợt C, 25/11/2026): trạng thái rỗng nói khẽ, không phải thứ đậm của khối. */
 body[data-khung-goc] .trang-thai[data-loai="rong"] .trang-thai-tieu-de { font-weight: var(--fw-regular); }
 /* Khối rỗng GỌN (web/thung-rac.ts, sửa sau đánh giá giao diện 5/12/2026): khối nào rỗng mà trang còn khối có dữ liệu thì chỉ một dòng chữ, không vòng hình; rỗng cả trang giữ khuôn đầy đủ. */
-body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] { padding: var(--s2) 0; text-align: left; align-items: flex-start; max-width: none; margin: 0; }
+body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] { padding: 0 var(--kg-dem) var(--s3); text-align: left; align-items: flex-start; max-width: none; margin: 0; }
 body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] > .vong { display: none; }
-body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] .trang-thai-tieu-de { font-size: var(--fs-step-5); color: var(--c-text-muted); }
+body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] .trang-thai-tieu-de { font-size: var(--fs-step-3); color: var(--c-text-muted); }
 /* Dòng của trang «Dữ liệu đã xoá» ở khối hẹp (điện thoại): phần chữ kín hàng, nút «Khôi phục» xuống dưới — không ép nhãn «Cá nhân» bẻ giữa chữ. */
 @container khoi (max-width: 480px) { body[data-khung-goc] #tr-don-danh-sach > .dong > .dong-chu, body[data-khung-goc] #tr-ho-so-danh-sach > .dong > .dong-chu, body[data-khung-goc] #tr-tai-khoan-danh-sach > .dong > .dong-chu { flex-basis: 100%; } }
 
