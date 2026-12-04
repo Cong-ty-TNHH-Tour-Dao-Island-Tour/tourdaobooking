@@ -397,3 +397,22 @@ test("feedback (Task 6) — thêm / gỡ thành viên nhóm hỗ trợ, giao phi
   assert.deepEqual(await chayCa(w, ca, [TKX, `pty-${TKX}`]), []);
   assert.equal(w.q("SELECT count(*) AS n FROM fbk_team_member WHERE staff_id = ? AND valid_to_at IS NULL", TKX)[0].n, 1, "tư cách thành viên của tài khoản đã xoá còn nguyên (khôi phục y nguyên)");
 });
+
+test("feedback (đợt sửa cuối Task 7b mục 12; soát Task 6 phần 1, nhỏ 5) — Trưởng nhóm giao phiếu cho tài khoản đã xoá NGOÀI nhóm (chưa từng thấy trong nhóm) ⇒ GIỐNG HỆT từng byte tài khoản sống ngoài nhóm (400), không 410", async () => {
+  const w = setup();
+  const NGOAI_X = "0e238500-0000-4000-8000-0000000000d1";
+  const NGOAI_Y = "0e238500-0000-4000-8000-0000000000d2";
+  seedStaff(w.sqlite, { id: NGOAI_X, phone: "0911000521", name: "Ngoài Nhóm Xoá", perms: ["SALES"], vai: "SALES_STAFF" });
+  seedStaff(w.sqlite, { id: NGOAI_Y, phone: "0911000522", name: "Ngoài Nhóm Sống", perms: ["SALES"], vai: "SALES_STAFF" });
+  const phieu = (await okGieo(w.call("POST", "/api/feedback", { as: A, body: { kind: "QUESTION", title: "Hỏi thử giao việc", body: "Nhờ xem giúp", clientRequestId: crypto.randomUUID() } }), 201, "gửi phiếu")).json;
+  const phieuId = (phieu.id ?? phieu.ticket?.id) as string;
+  const nhom = String(w.q("SELECT team_id FROM fbk_ticket WHERE id = ?", phieuId)[0].team_id);
+  await okGieo(w.call("PUT", `/api/feedback/admin/teams/${nhom}/members/${KT}`, { as: SUP, body: { role: "LEAD" } }), 200, "Trưởng nhóm");
+  assert.equal((await w.call("POST", `/api/staff/${NGOAI_X}/xoa`, { as: SUP, body: {} })).status, 200, "xoá tài khoản ngoài nhóm bằng route Xoá");
+  const truoc = w.q("SELECT assignee_id, status_code, updated_at FROM fbk_ticket WHERE id = ?", phieuId).map((x: object) => ({ ...x }));
+  const giao = (ai: string) => w.call("PATCH", `/api/feedback/${phieuId}/xu-ly`, { as: KT, body: { assigneeId: ai } });
+  const [x, y] = [await giao(NGOAI_X), await giao(NGOAI_Y)];
+  assert.equal(y.status, 400, `đối chứng tài khoản sống ngoài nhóm: ${y.text}`);
+  assert.deepEqual([x.status, x.text], [y.status, y.text], "tài khoản đã xoá ngoài nhóm trả GIỐNG HỆT tài khoản sống ngoài nhóm");
+  assert.deepEqual(w.q("SELECT assignee_id, status_code, updated_at FROM fbk_ticket WHERE id = ?", phieuId).map((r: object) => ({ ...r })), truoc, "phiếu không đổi");
+});

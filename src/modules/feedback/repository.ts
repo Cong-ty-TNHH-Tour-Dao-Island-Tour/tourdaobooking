@@ -180,6 +180,10 @@ const MEMBERSHIPS_OF = defineSql(
   `SELECT m.team_id, m.role FROM fbk_team_member m
    WHERE m.staff_id = ?1 AND m.valid_to_at IS NULL AND EXISTS (SELECT 1 FROM v_stf_staff_label s WHERE s.id = ?1 AND s.active = 1)`,
 );
+// Tài khoản ?2 có dòng thành viên ĐANG hiệu lực của nhóm ?1 — KHÔNG xét tài khoản còn hoạt động (ADR-0238 Phần 2, đợt sửa cuối Task 7b mục 12): thành viên đã xoá vẫn còn dòng (để nguyên
+// — ruling 26) và Trưởng nhóm đã thấy họ trong nhóm. Chỉ route giao việc dùng để quyết có hỏi cổng tài khoản đã xoá hay không.
+const LA_THANH_VIEN_NHOM = defineSql("feedback", "la_thanh_vien_nhom",
+  "SELECT EXISTS (SELECT 1 FROM fbk_team_member m WHERE m.team_id = ?1 AND m.staff_id = ?2 AND m.valid_to_at IS NULL) AS co");
 
 // Quản lý nhóm (ADR-0119, chỉ route có `feedback.team.manage` gọi): mọi nhóm kể cả đã ngưng; thành viên ĐANG hiệu lực kèm tên (view nhãn của staff).
 const LIST_TEAMS_ALL = defineSql("feedback", "list_teams_all", `SELECT id, code, name, description, sensitive, active, sort_order FROM fbk_team ORDER BY sort_order, name`);
@@ -257,6 +261,8 @@ export async function badgeCounts(db: D1Database, staffId: string, isSuper: bool
 }
 export const listTeamsActive = async (db: D1Database): Promise<TeamRow[]> => (await db.prepare(LIST_TEAMS_ACTIVE).all<TeamRow>()).results;
 export const getTeam = (db: D1Database, id: string) => db.prepare(GET_TEAM).bind(id).first<TeamRow>();
+export const laThanhVienNhom = async (db: D1Database, teamId: string, staffId: string): Promise<boolean> =>
+  ((await db.prepare(LA_THANH_VIEN_NHOM).bind(teamId, staffId).first<{ co: number }>())?.co ?? 0) !== 0;
 export const membershipsOf = async (db: D1Database, staffId: string): Promise<Membership[]> =>
   (await db.prepare(MEMBERSHIPS_OF).bind(staffId).all<{ team_id: string; role: "LEAD" | "MEMBER" }>()).results.map((r) => ({ teamId: r.team_id, role: r.role }));
 export interface TeamMemberRow { team_id: string; staff_id: string; name: string | null; role: "LEAD" | "MEMBER" }

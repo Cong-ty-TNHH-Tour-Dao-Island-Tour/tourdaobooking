@@ -23,7 +23,7 @@ import { choPhepNhomGui, quyenPhieu, type Membership, type QuyenPhieu } from "./
 import {
   badgeCounts, claimStatement, datChoXoaTepStatement, demTepGanDay, endMemberStatement, findByRequest, findTepCuaVe, findTepDeTai, getDonCuaToi, insertTepStatement, listTepChoXoa, listTepCuaTin, getTeam, getTicket, insertEventStatement, insertFirstMessageStatement, insertMemberStatement, insertReplyStatement, insertTeamStatement,
   insertTicketStatement, insertTransferNoteStatement, listAssignable, listDonCuaToi, listEvents, listEventsSince, listMembersAll, listMessages, listMessagesSince, listMine, listQueue, listQueueTeam, countQueueTeam, listTeamsActive, listTeamsAll, markSeen, markSeenAfterWriteStatement,
-  membershipsOf, messageExists, patchTeamStatement, patchTicketStatement, setNotified, statsTeam, touchAfterReplyStatement, transferStatement, weeklyStats, type EventRow, type MessageRow, type TeamMemberRow, type TeamRow, type TicketRow,
+  laThanhVienNhom, membershipsOf, messageExists, patchTeamStatement, patchTicketStatement, setNotified, statsTeam, touchAfterReplyStatement, transferStatement, weeklyStats, type EventRow, type MessageRow, type TeamMemberRow, type TeamRow, type TicketRow,
 } from "./repository";
 import {
   CAU_DON_LIEN_QUAN_SAI, LY_DO_XOA_TEP_VE, MESSAGE_LIMIT_PER_HOUR, trangThaiTep, MESSAGES_SINCE_LIMIT, TEAM_ID_RE, TICKET_LIMIT_PER_HOUR, parseContext, parseTimHangDoi, parseTrangThaiHangDoi, validateMemberRole, validateMessageInput, validatePatchInput, validateTeamInput, validateTeamPatch,
@@ -549,7 +549,10 @@ export const feedbackModule: AppModule = {
       const v = validatePatchInput(raw);
       if (!v.ok) return error(400, "invalid_input", v.message);
       if (v.value.assignee && !q.giaoViecChoNguoiKhac) return error(403, "forbidden", "Chỉ Trưởng nhóm được giao việc; bạn hãy bấm «Nhận việc» để nhận cho mình.");
-      const daXoaTk = await chanGhiTaiKhoanDaXoa(nguoiNhanMoi(v.value.assignee, t.assignee_id));
+      // ADR-0238 Phần 2 (đợt sửa cuối Task 7b mục 12): 410 chỉ cho ghế TỪNG THẤY — người nhận là thành viên của nhóm giữ phiếu (Trưởng nhóm thấy danh sách thành viên). Mã tài khoản đã xoá
+      // NGOÀI nhóm đi tiếp như tài khoản sống ngoài nhóm: câu PATCH_TICKET đòi thành viên đang hoạt động ⇒ 0 dòng ⇒ BAD_ASSIGNEE, giống hệt từng byte (không ai dò được tài khoản nào đã xoá).
+      const moi = nguoiNhanMoi(v.value.assignee, t.assignee_id);
+      const daXoaTk = await chanGhiTaiKhoanDaXoa(moi !== null && (await laThanhVienNhom(env.DB, t.team_id, moi)) ? moi : null);
       if (daXoaTk) return daXoaTk;
       const from = t.status_code as FeedbackStatus;
       const to = v.value.status ?? null;
