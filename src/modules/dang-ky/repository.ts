@@ -2,7 +2,7 @@
 import { CACH_HIEN, type CachHien, type DongOTep } from "../../shared/dang-ky-o-tep.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
 import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
-import { TRANG_THAI_KET_THUC } from "./rules.ts";
+import type { TrangThai } from "./rules.ts";
 import type { PhanToChucMoi } from "../../shared/to-chuc.ts";
 
 export interface ChinhSachDangKyRow {
@@ -920,9 +920,15 @@ export async function xoaLuotTaiCu(db: D1Database, mocMs: number): Promise<numbe
   return (await db.prepare(TEP_MANG_XOA).bind(mocMs).run()).meta.changes ?? 0;
 }
 
-// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»): phiếu đăng ký CHƯA KẾT THÚC trỏ tới hồ sơ của tập (?1, mảng JSON) ở một trong
-// bốn cột hồ sơ — trigger 0198 chặn câu duyệt / đạt ghi hồ sơ đã xoá, phiếu sẽ kẹt. Trạng thái kết thúc lấy từ MỘT nguồn (`TRANG_THAI_KET_THUC` của rules.ts). CHỈ gốc lắp ráp gọi.
-export const DEM_PHIEU_DANG_KY_CUA_TAP = `(SELECT count(*) FROM dk_registration r WHERE r.status NOT IN (${TRANG_THAI_KET_THUC.map((t) => `'${t}'`).join(", ")})
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»: «phiếu đăng ký chờ duyệt trỏ tới hồ sơ»): phiếu trỏ tới hồ sơ của tập (?1, mảng
+// JSON) ở một trong bốn cột hồ sơ, ở trạng thái mà VĂN PHÒNG có đường đóng thật (vòng sửa 1, phép thử như thoả thuận) — trigger 0198 chặn câu «Đạt» / «Duyệt» ghi hồ sơ đã xoá, phiếu
+// sẽ kẹt. CHỈ gốc lắp ráp gọi.
+//   CHO_XAC_MINH: «Từ chối» (POST /api/dang-ky/phieu/:id/tu-choi, câu registration_reject) và «Yêu cầu bổ sung» (…/bo-sung) — màn «Phiếu đăng ký đối tác» (web/dang-ky-hang-cho.ts).
+//   CHO_DUYET: «Duyệt» (…/duyet), «Từ chối» ở bước duyệt (…/tu-choi-duyet, registration_reject_at_approval), «Trả về xác minh» (…/tra-ve-xac-minh — xoá cả bốn cột) — cùng màn.
+//   KHÔNG chặn: DANG_DIEN, CAN_BO_SUNG — phiếu ở tay người đăng ký, văn phòng không có lệnh nào (chỉ người đăng ký rút / gửi, hoặc tác nhân dọn cho hết hạn); đường thật cũng không ghi
+//   cột hồ sơ ở hai trạng thái này (chỉ «Đạt» ghi khi sang CHỜ DUYỆT, «Trả về xác minh» xoá). Trạng thái kết thúc (`TRANG_THAI_KET_THUC`) không chặn.
+export const TRANG_THAI_PHIEU_CHAN_XOA: readonly TrangThai[] = ["CHO_XAC_MINH", "CHO_DUYET"];
+export const DEM_PHIEU_DANG_KY_CUA_TAP = `(SELECT count(*) FROM dk_registration r WHERE r.status IN (${TRANG_THAI_PHIEU_CHAN_XOA.map((t) => `'${t}'`).join(", ")})
      AND (${trongTap("r.match_party_id")} OR ${trongTap("r.referrer_party_id")} OR ${trongTap("r.org_match_party_id")} OR ${trongTap("r.party_id")}))`;
 const VUONG_XOA = defineSql("dang-ky", "xoa_ho_so_vuong", cauDemVuongMau([["phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP]]));
 const GAC_XOA = defineSql("dang-ky", "xoa_ho_so_gac_phieu", gacTuDem("phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP));

@@ -381,12 +381,22 @@ test("ruling 6 (b): đóng quan hệ bằng route thật rồi xoá ⇒ tổ ch�
   await kiem(w, "hs", ql, [], "người quản lý đã được gỡ");
 });
 
-test("phiếu đăng ký chưa xong trỏ tới hồ sơ ⇒ chặn; phiếu đã kết thúc (đã rút) không tính", async () => {
+test("phiếu đăng ký: chỉ chặn ở trạng thái VĂN PHÒNG đóng được (chờ xác minh: Từ chối / Yêu cầu bổ sung; chờ duyệt: Duyệt / Từ chối / Trả về xác minh); đang điền, cần bổ sung (ở tay người đăng ký) và phiếu đã kết thúc không chặn", async () => {
   const w = setup();
   const p = hoSo(w, pid(61), "Người Có Phiếu");
+  const dat = (st: string) => w.sqlite.prepare("UPDATE dk_registration SET status = ?, updated_at = ? WHERE id = 'DK_XOAHSABC'").run(st, AT);
+  // Cột hồ sơ đặt thẳng ở mọi trạng thái (đường thật chỉ ghi khi «Đạt» sang CHỜ DUYỆT, «Trả về xác minh» xoá) — để thử RIÊNG phép lọc theo trạng thái.
   w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, match_kind, match_party_id, created_at, updated_at) VALUES ('DK_XOAHSABC', 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', 'EXISTING', ?, ?, ?)").run(p, AT, AT);
-  await kiem(w, "hs", p, ["phieu_dang_ky"], "phiếu đang điền đã khớp hồ sơ");
-  w.sqlite.prepare("UPDATE dk_registration SET status = 'DA_RUT', updated_at = ? WHERE id = 'DK_XOAHSABC'").run(AT);
+  await kiem(w, "hs", p, [], "đang điền: phiếu ở tay người đăng ký");
+  dat("CHO_XAC_MINH");
+  await kiem(w, "hs", p, ["phieu_dang_ky"], "chờ xác minh: văn phòng Từ chối / Yêu cầu bổ sung được");
+  dat("CAN_BO_SUNG");
+  await kiem(w, "hs", p, [], "cần bổ sung: phiếu ở tay người đăng ký");
+  dat("CHO_XAC_MINH");
+  dat("CHO_DUYET");
+  await kiem(w, "hs", p, ["phieu_dang_ky"], "chờ duyệt");
+  assert.match((await vuongHs(w, p))[0]!.cau, /«Phiếu đăng ký đối tác»/);
+  dat("DA_RUT");
   await kiem(w, "hs", p, [], "phiếu đã rút");
 });
 

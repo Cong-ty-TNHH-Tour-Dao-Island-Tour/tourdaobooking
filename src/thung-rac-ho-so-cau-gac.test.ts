@@ -10,7 +10,8 @@ import { DEM_DON_DANG_LAM, DEM_DON_DUOC_MOI_BAN_HANG, DEM_DON_GAN_HO_SO } from "
 import { DEM_BAN_HANG_PHU_TRACH_CUA_TAP, DEM_DON_DANG_PHU_TRACH_CUA_TAP } from "./modules/dispatch/repository.ts";
 import { DEM_CHUYEN_CHUA_XONG_CUA_TAP, DEM_XE_DANG_DUNG_CUA_TAP } from "./modules/van-chuyen/chuyen-repo.ts";
 import { DEM_QUAN_HE_MO_CUA_TAP, DEM_QUAN_LY_TO_CHUC_CUA_TAP, DK_TAP_HO_SO_DOI } from "./modules/parties/repository.ts";
-import { DEM_PHIEU_DANG_KY_CUA_TAP } from "./modules/dang-ky/repository.ts";
+import { DEM_PHIEU_DANG_KY_CUA_TAP, TRANG_THAI_PHIEU_CHAN_XOA } from "./modules/dang-ky/repository.ts";
+import { TRANG_THAI_KET_THUC } from "./modules/dang-ky/rules.ts";
 import { DEM_PHIEU_HO_TRO_DANG_GIU } from "./modules/feedback/repository.ts";
 import { DEM_QUAN_TRI_CUOI, DEM_TOAN_QUYEN_CON_LAI, DEM_TOAN_QUYEN_CUOI, DK_HO_SO_TAI_KHOAN_DOI } from "./modules/staff/repository.ts";
 import { DEM_HAN_MUC_MO_CUA_TAP, DEM_SO_DU_CUA_TAP } from "./modules/billing/repository.ts";
@@ -120,4 +121,13 @@ test("điều khoản nhà cung cấp: cột nhà cung cấp (supplier_party_id)
     CREATE TABLE prc_party_tier (party_id TEXT, voided_at TEXT, valid_to_date TEXT);`);
   db.prepare("INSERT INTO prc_supply_term (id, seller_party_id, supplier_party_id, valid_from_date, valid_to_date) VALUES ('t1', 'hs-khac', 'hs-x', '2026-01-01', NULL)").run();
   assert.equal((db.prepare(sqlCua("pricing.xoa_ho_so_vuong")).get(TAP, "2026-12-04") as { dieu_khoan_cung_ung: number }).dieu_khoan_cung_ung, 1);
+});
+
+test("phiếu đăng ký: trạng thái chặn Xoá là trạng thái văn phòng đóng được, không trạng thái nào đã kết thúc, không trạng thái ở tay người đăng ký", () => {
+  assert.deepEqual([...TRANG_THAI_PHIEU_CHAN_XOA].sort(), ["CHO_DUYET", "CHO_XAC_MINH"]);
+  for (const t of TRANG_THAI_PHIEU_CHAN_XOA) assert.equal(TRANG_THAI_KET_THUC.includes(t), false, t);
+  // Câu văn phòng đóng phiếu phải nhận đúng các trạng thái này (từ chối ở bước xác minh / bước duyệt, trả về xác minh, yêu cầu bổ sung).
+  assert.match(sqlCua("dang-ky.registration_reject"), /status = 'CHO_XAC_MINH'/);
+  assert.match(sqlCua("dang-ky.registration_reject_at_approval"), /status = 'CHO_DUYET'/);
+  assert.match(sqlCua("dang-ky.registration_return_to_verification"), /status = 'CHO_DUYET'/);
 });
