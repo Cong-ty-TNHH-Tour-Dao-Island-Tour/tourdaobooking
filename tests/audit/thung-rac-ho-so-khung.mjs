@@ -27,6 +27,8 @@
 //              ghế bên ngoài (giữ quyền Đối tác / Tài xế đối tác) không bao giờ.
 //   (b) ĐƯỜNG DẪN MỞ THẲNG (`ganHoSo`, route không ở ngoại lệ): ghế thấy bản ghi khi còn sống (S1 2xx) ⇒ 410 «Dữ liệu này đã bị xoá»; ghế không thấy ⇒ giữ đúng mã S1 (không
 //       dò được). Toàn quyền được mở thẳng (chi tiết bản ghi — miễn (a)(b)).
+//   (c) GIỮ TÊN (P2-1, khuôn `giuDong` của Phần 1): route ở NGOAI_LE_CO_CHU_Y_HO_SO (mặc định `giuTen`) — (route, biến thể, ghế) thấy dấu tên ở S1 mà S2 trả 2xx thì S2 PHẢI
+//       còn dấu tên (lọc quá tay làm mất tên người đã làm trên dòng lịch sử ⇒ đỏ).
 //   CHUA_LOC_HO_SO: route còn lộ — CHỈ CO LẠI (route có tên mà không còn lộ ⇒ đỏ «chưa lọc thừa»); rỗng ở cuối Task 6. Lúc lập (Task 4) chưa route nào lọc.
 //   CỔNG ĐỦ DANH SÁCH: mọi route quét phải được XẾP — thấy dấu ở S1 (và có tên ở PHAI_NHAY_HO_SO — chống bỏ gieo); hoặc máy tự xếp «không đọc hồ sơ» (có ghế 2xx ở S1 và mọi
 //   câu SQL các lời gọi S1 đã chạy — trừ câu nền mỗi yêu cầu — không nhắc NGUON_HO_SO: bảng mang tên / SĐT / email / số giấy tờ / số tài khoản của hồ sơ, tài khoản, phiếu đăng
@@ -45,6 +47,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { ROOT, openDb, seedStaff } from "./harness.mjs";
 import { GHE, GHE_TOAN_QUYEN, KHACH, ROUTE_QUET, THAM_SO, THAN_GUI, TRUY_VAN, dungTheGioi } from "./thung-rac-quet-khung.mjs";
 import { CAU_DA_XOA } from "../../src/shared/thung-rac.ts";
@@ -89,6 +92,7 @@ export const CHUA_LOC_HO_SO = [
   // Task 4 (2026-12-04, trước cổng ADR-0240): chưa route nào lọc. Mỗi dòng: task nhận + chỗ lộ.
   "GET /api/dispatch/handlers", // Task 6 (dispatch): ghế bên ngoài (tài khoản lai) nhận mã người phụ trách đã xoá
   "GET /api/feedback/admin/teams", // Task 6 (feedback): thành viên nhóm hỗ trợ đã xoá
+  "GET /api/ledger/ben/:partyId", // chờ người điều phối: sổ của một bên (sổ tiền, P2-1 — chuyển sang ngoại lệ) hay mở thẳng hồ sơ (Task 6 billing: 410)
   "GET /api/orders/:id", // Task 6 (orders): ghế bên ngoài (tài khoản lai) nhận mã người lập đã xoá
   "GET /api/orders/nguoi-lap", // Task 6 (orders): ô chọn «Người lập» còn người đã xoá
   "GET /api/parties/:id", // Task 5 (N2): mở thẳng hồ sơ đã xoá ⇒ 410
@@ -102,14 +106,14 @@ export const CHUA_LOC_HO_SO = [
   "GET /api/thong-bao", // Task 6 (thongbao): hộp tin còn câu nêu tên người đã xoá
   "GET /api/tra-sau/han-muc/:partyId", // Task 6 (billing): mở thẳng hồ sơ đã xoá ⇒ 410
   "GET /api/tra-sau/han-muc/:partyId/don", // Task 6 (billing): mở thẳng hồ sơ đã xoá ⇒ 410
-  "GET /api/van-chuyen/chuyen/:id", // Task 6 (van-chuyen): ghế bên ngoài (tài khoản lai) nhận mã tài xế đã xoá
-  "GET /api/van-chuyen/lich", // Task 6 (van-chuyen): ghế bên ngoài (tài khoản lai) nhận mã tài xế đã xoá
+  "GET /api/van-chuyen/chuyen/:id", // Task 6 (van-chuyen): ghế bên ngoài (tài khoản lai) nhận mã tài xế đã xoá; mất tên tài xế của chuyến đã chạy (P2-1)
+  "GET /api/van-chuyen/lich", // Task 6 (van-chuyen): ghế bên ngoài (tài khoản lai) nhận mã tài xế đã xoá; mất tên tài xế của chuyến đã chạy (P2-1)
 ];
 
 /**
  * Ngoại lệ CÓ CHỦ Ý (lời chủ P2-1, 2026-12-03: tên người đã xoá vẫn hiện trên DÒNG LỊCH SỬ — đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy): từng route, không dùng mẫu.
  * Dấu tên được phép với mọi ghế; `dauVetDuocPhep: ["id"]` cho ghế NỘI BỘ thấy mã (ghế bên ngoài không bao giờ); SĐT, email, giấy tờ KHÔNG BAO GIỜ được phép ở đây.
- * Route ở đây không chịu phép (b) (đường dẫn mở thẳng).
+ * Route ở đây không chịu phép (b) (đường dẫn mở thẳng). `giuTen` (mặc định true): phép (c) — tên thấy ở S1 phải còn ở S2.
  */
 const P21 = "lời chủ P2-1 (2026-12-03): tên người đã xoá vẫn hiện trên dòng lịch sử";
 export const NGOAI_LE_CO_CHU_Y_HO_SO = {
@@ -122,7 +126,6 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   // Sổ tiền
   "GET /api/orders/:id/payments": { lyDo: `${P21} — sổ tiền: người thu trên khoản thu của đơn cũ`, dauVetDuocPhep: ["id"] },
   "GET /api/ledger/phan-dinh": { lyDo: `${P21} — sổ tiền: bên chịu của phân định đã ghi sổ`, dauVetDuocPhep: [] },
-  "GET /api/ledger/ben/:partyId": { lyDo: `${P21} — sổ tiền: sổ của một bên (dòng sổ giữ nguyên — ADR-0165 Đ3); người lập khung xếp là sổ, không phải «mở thẳng hồ sơ» (đảo ngược được)`, dauVetDuocPhep: ["id"] },
   // Phiếu hỗ trợ
   "GET /api/feedback": { lyDo: `${P21} — phiếu hỗ trợ: người gửi, người xử lý`, dauVetDuocPhep: ["id"] },
   "GET /api/feedback/:id": { lyDo: `${P21} — phiếu hỗ trợ: người gửi, người xử lý, người viết tin`, dauVetDuocPhep: ["id"] },
@@ -313,8 +316,9 @@ export const THAM_SO_HO_SO = {
   "GET /api/parties/:id/to-chuc": (f) => haiBen(f, (p) => `/api/parties/${p}/to-chuc`),
   "GET /api/staff/:id/roles": (f) => (f.tk ? [{ bien: "tk", duong: `/api/staff/${TK.id}/roles`, ganHoSo: true }] : []),
   "GET /api/pricing/ho-so/:id/hoa-hong": (f) => haiBen(f, (p) => `/api/pricing/ho-so/${p}/hoa-hong`),
-  // Sổ của MỘT bên: sổ tiền (NGOAI_LE_CO_CHU_Y_HO_SO), không phải «mở thẳng hồ sơ» — gọi với hai bên đã xoá, không `ganHoSo`.
-  "GET /api/ledger/ben/:partyId": (f) => haiBen(f, (p) => `/api/ledger/ben/${p}`).map((t) => ({ ...t, ganHoSo: false })),
+  // Sổ của MỘT bên, tham số là hồ sơ đã xoá: theo chữ luật 410 là «mở thẳng» (bản chặt). Sổ tiền (P2-1, giữ tên) hay mở thẳng — chờ người điều phối; danh sách chỉ đi một
+  // chiều (CHUA_LOC_HO_SO → ngoại lệ là co lại, được), nên giữ bên chặt.
+  "GET /api/ledger/ben/:partyId": (f) => haiBen(f, (p) => `/api/ledger/ben/${p}`),
   "GET /api/tra-sau/han-muc/:partyId": (f) => haiBen(f, (p) => `/api/tra-sau/han-muc/${p}`),
   "GET /api/tra-sau/han-muc/:partyId/don": (f) => haiBen(f, (p) => `/api/tra-sau/han-muc/${p}/don`),
   "GET /api/parties/phieu-xoa/:pid": (f) => (f.tk ? [{ bien: "", duong: `/api/parties/phieu-xoa/${f.phieuXoa}` }] : []),
@@ -561,7 +565,7 @@ async function luot(w, cookie, routes, f) {
         const r = await w.call(g.method, g.duong, { headers: ghe === KHACH ? {} : { cookie: cookie[ghe] }, body: g.than });
         w.cauSql = null;
         const nguon = nguonDaDoc(cau);
-        kq.set(`${k}|${g.bien}|${ghe}`, { k, bien: g.bien, ghe, duong: g.duong, ganHoSo: g.ganHoSo, status: r.status, text: r.text, docHs: nguon.length > 0, nguon });
+        kq.set(`${k}|${g.bien}|${ghe}`, { k, bien: g.bien, ghe, duong: g.duong, ganHoSo: g.ganHoSo, status: r.status, text: r.text, json: r.json, docHs: nguon.length > 0, nguon });
       }
     }
   }
@@ -600,13 +604,16 @@ export async function kiemPhanHoSo(phan) {
     const ngoaiLe = NGOAI_LE_CO_CHU_Y_HO_SO[k];
     // (a) dấu vết
     const duoc = new Set(ngoaiLe ? ["ten", ...(laNgoai(g) ? [] : ngoaiLe.dauVetDuocPhep)] : []);
-    const lo = vetMoi(r2.text, goc).filter((l) => !duoc.has(l));
+    const vet2 = vetMoi(r2.text, goc);
+    const lo = vet2.filter((l) => !duoc.has(l));
     if (lo.length) ghiLoi(k, `${ten}: thân có dấu ${lo.join(", ")}`);
+    // (c) giữ tên trên dòng lịch sử (P2-1)
+    if (ngoaiLe && ngoaiLe.giuTen !== false && vet1.includes("ten") && la2xx(r2.status) && !vet2.includes("ten")) ghiLoi(k, `${ten}: ngoại lệ giữ tên mà thân mất tên (P2-1)`);
     // (b) đường dẫn mở thẳng: ghế thấy bản ghi khi còn sống ⇒ 410; ghế không thấy ⇒ giữ mã cũ (không dò được bản ghi nào đã xoá).
     if (r2.ganHoSo && !ngoaiLe) {
       if (la2xx(r1.status) && r2.status !== 410) ghiLoi(k, `${ten}: đường dẫn của bản ghi đã xoá trả ${r2.status} (ghế này thấy khi còn sống — cần 410)`);
       if (!la2xx(r1.status) && r2.status !== r1.status) ghiLoi(k, `${ten}: mã đổi ${r1.status} → ${r2.status} sau khi xoá (ghế không được xem — dò được bản ghi đã xoá)`);
-      if (r2.status === 410) assert.deepEqual(JSON.parse(r2.text), { error: { code: "da_xoa", message: CAU_DA_XOA } }, `${k} — ${ten}: thân 410`);
+      if (r2.status === 410 && !isDeepStrictEqual(r2.json, { error: { code: "da_xoa", message: CAU_DA_XOA } })) ghiLoi(k, `${ten}: thân 410 khác câu chung «${CAU_DA_XOA}»: ${r2.text.slice(0, 120)}`);
     }
   }
   const s1Cua = (k) => [...s1.values()].filter((r) => r.k === k);
@@ -713,6 +720,7 @@ function kiemTinh() {
     assert.ok(Object.keys(THAM_SO_HO_SO).every((k) => k.includes(":")) && Object.keys(TRUY_VAN_HO_SO).every((k) => !k.includes(":")));
     for (const [k, v] of Object.entries(NGOAI_LE_CO_CHU_Y_HO_SO)) {
       assert.ok(typeof v.lyDo === "string" && v.lyDo.length > 10, `${k}: thiếu lý do`);
+      assert.ok(v.giuTen === undefined || typeof v.giuTen === "boolean", `${k}: giuTen sai dạng`);
       assert.ok(Array.isArray(v.dauVetDuocPhep) && v.dauVetDuocPhep.every((d) => d === "id"), `${k}: chỉ «id» được thêm vào dấu được phép (SĐT, email, giấy tờ không bao giờ)`);
     }
     for (const [k, v] of Object.entries({ ...TQ_DUOC_THAY_HO_SO, ...CHUA_NHAY_HO_SO, ...KHONG_DOC_HO_SO, ...KHONG_VOI_TOI_HO_SO })) assert.ok(typeof v === "string" && v.length > 10, `${k}: thiếu lý do`);
