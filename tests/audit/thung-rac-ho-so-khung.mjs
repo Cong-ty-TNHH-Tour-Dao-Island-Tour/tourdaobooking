@@ -143,7 +143,7 @@ export const CHUA_LOC_HO_SO = [
  * Ngoại lệ CÓ CHỦ Ý (lời chủ P2-1, 2026-12-03: tên người đã xoá vẫn hiện trên DÒNG LỊCH SỬ — đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy): từng route, không dùng mẫu.
  * Dấu tên được phép với mọi ghế; `dauVetDuocPhep: ["id"]` cho ghế NỘI BỘ thấy mã (ghế bên ngoài không bao giờ); SĐT, email, giấy tờ KHÔNG BAO GIỜ được phép ở đây.
  * Route ở đây không chịu phép (b) (đường dẫn mở thẳng). `giuTen` (mặc định true): phép (c) — tên thấy ở S1 phải còn ở S2; `giuTenBien` (tuỳ chọn): phép (c) chỉ áp các biến thể kê
- * tên (route gộp ô chọn — phải lọc — với dòng lịch sử ở một biến thể khác). `chiToanQuyen` (tuỳ chọn, ruling 28): ghế khác Toàn quyền nhận 2xx ⇒ đỏ.
+ * tên (route gộp ô chọn — phải lọc — với dòng lịch sử ở một biến thể khác), và biến thể KHÔNG kê không được dấu tên ở phép (a) (chặt hai chiều — Minor 1 của soát Task 6 phần 1). `chiToanQuyen` (tuỳ chọn, ruling 28): ghế khác Toàn quyền nhận 2xx ⇒ đỏ.
  */
 const P21 = "lời chủ P2-1 (2026-12-03): tên người đã xoá vẫn hiện trên dòng lịch sử";
 export const NGOAI_LE_CO_CHU_Y_HO_SO = {
@@ -811,8 +811,10 @@ export async function kiemPhanHoSo(phan) {
     const ngoaiLe = NGOAI_LE_CO_CHU_Y_HO_SO[k];
     // Ruling 28: ngoại lệ «chỉ Toàn quyền» mà ghế khác đọc được (S1 hay S2) ⇒ đỏ — route phải lọc, không giữ tên cho ghế đó.
     if (ngoaiLe?.chiToanQuyen && !laTq && (la2xx(r1.status) || la2xx(r2.status))) ghiLoi(k, `${ten}: ngoại lệ chỉ Toàn quyền (ruling 28) mà ghế này nhận ${r1.status} / ${r2.status}`);
-    // (a) dấu vết
-    const duoc = new Set(tqMoThang ? ["ten", "id"] : ngoaiLe ? ["ten", ...(laNgoai(g) ? [] : ngoaiLe.dauVetDuocPhep)] : []);
+    // (a) dấu vết. Minor 1 của soát Task 6 phần 1 (ruling 29 chặt hai chiều): route có `giuTenBien` — biến thể KHÔNG kê không được dấu tên (ô chọn gộp chung route phải bỏ
+    // người đã xoá); mã vẫn theo `dauVetDuocPhep` của route.
+    const tenDuoc = !ngoaiLe?.giuTenBien || ngoaiLe.giuTenBien.includes(bien);
+    const duoc = new Set(tqMoThang ? ["ten", "id"] : ngoaiLe ? [...(tenDuoc ? ["ten"] : []), ...(laNgoai(g) ? [] : ngoaiLe.dauVetDuocPhep)] : []);
     const vet2 = vetMoi(r2.text, goc);
     const lo = vet2.filter((l) => !duoc.has(l));
     if (lo.length) ghiLoi(k, `${ten}: thân có dấu ${lo.join(", ")}`);
