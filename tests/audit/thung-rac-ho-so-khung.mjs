@@ -77,6 +77,15 @@ export const HP = {
   id: "0d238503-0000-4000-8000-000000000001", ten: "Hồ Sơ Phụ Pvqmz", ho: "Hồ", dem: "Sơ Phụ", dau: "Pvqmz", sdt: "0461758293", email: "hp.kwzqt@example.invalid",
   giayTo: "099468315720",
 };
+/**
+ * Task 5 vòng 2 (Bước 5): hai bản ghi xoá THÊM, không dấu riêng mới (không mở rộng lớp dò):
+ *   - TK2 = tài khoản thứ hai, tên mang DẤU TÊN của TK (cùng luật lộ), KHÔNG có phiếu xoá dữ liệu cá nhân — để gieo phiếu tự khai ĐANG CHỜ (CSDL cấm phiếu tự khai chờ khi hồ sơ có phiếu xoá
+ *     đang chờ — self_submission_erasure_open — nên không gieo được trên TK);
+ *   - ORG_Q = tổ chức không dấu, xoá bằng route thật — đường dẫn mở thẳng tổ chức đã xoá (nhạy theo «mở thẳng»: ghế thấy ở S1 ⇒ 410 ở S2).
+ */
+export const TK2 = { id: "0d238504-0000-4000-8000-000000000001", ten: "Nhân Viên Hai Wqtkz", sdt: "0648259374" };
+TK2.party = `pty-${TK2.id}`;
+export const ORG_Q = "0d238505-0000-4000-8000-000000000001";
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
 /** Ngăn cách giữa các chữ số: dấu cách, chấm, gạch, ngoặc (tối đa hai ký tự liền). */
@@ -179,7 +188,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
-export const TRAN_CHUA_NHAY_HO_SO = 70; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»)
+export const TRAN_CHUA_NHAY_HO_SO = 65; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −5 (4 gieo tới, màn tổ chức của người quản lý «không với tới»)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -198,6 +207,8 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/thong-bao/:id/nguoi-da-hieu", "GET /api/tra-sau/han-muc/:partyId", "GET /api/tra-sau/han-muc/:partyId/don",
   "GET /api/van-chuyen/chuyen/:id", "GET /api/van-chuyen/huong-dan-vien", "GET /api/van-chuyen/lich",
   "POST /api/parties/:id/merge/preview", // Task 5 Bước 5: gieo bằng đường dẫn mở thẳng hồ sơ phụ đã xoá (THAM_SO_HO_SO)
+  // Task 5 vòng 2: cặp nghi trùng HS – TK; phiếu tự khai đang chờ của TK2 (hàng chờ + chi tiết); màn tổ chức của ORG_Q (mở thẳng).
+  "GET /api/parties/duplicates", "GET /api/parties/xac-minh", "GET /api/parties/xac-minh/:pid", "GET /api/parties/:id/to-chuc",
 ];
 
 /**
@@ -233,13 +244,7 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
   "GET /api/parties/:id/documents/:did/tep/:tid": "byte tệp giấy tờ của hồ sơ — cần gieo tệp ảnh CCCD của HS (đang dùng mã giả)",
-  "GET /api/parties/:id/to-chuc": "liên kết tổ chức của hồ sơ — HS (quan hệ đã đóng) và TK trả 404; cần xét route có liệt kê quan hệ đã đóng không, không thì ghi không với tới (quan hệ mở chặn xoá — ruling 6). Task 5: chỉ liên kết MỞ; tổ chức đã xoá ⇒ 410 (Toàn quyền mở thẳng), yêu cầu chuyển đề xuất người đã xoá không hiện — bài chạy thật src/thung-rac-ho-so-route-ghi.test.ts; cần thế giới quét có tổ chức đã xoá",
   "GET /api/parties/anh-can-xoa": "ảnh giấy tờ cần xoá (quá hạn giữ) — cần gieo ảnh giấy tờ của HS quá hạn giữ",
-  "GET /api/parties/duplicates": "cặp nghi trùng — cần gieo hồ sơ còn sống TRÙNG TÊN với HS (không trùng SĐT: dấu SĐT phải chỉ nằm ở hồ sơ đã xoá)",
-  // Task 5 Bước 5 (2026-12-04): không gieo được trong thế giới quét — TK có phiếu xoá dữ liệu đang chờ (Trọng tâm soát 4), mà CSDL (self_submission_erasure_open) cấm phiếu tự khai chờ cùng lúc.
-  // Đã lọc ở mã (hàng chờ bỏ hồ sơ ở Thùng rác; chi tiết 410, Toàn quyền mở thẳng) — bài chạy thật ở src/thung-rac-ho-so-route-ghi.test.ts. Task 6 / 7 cần thế giới quét thứ hai để gieo.
-  "GET /api/parties/xac-minh": "hàng chờ xác minh (phiếu tự khai) — cần phiếu tự khai ĐANG CHỜ của tài khoản sẽ xoá (không gieo được cùng phiếu xoá dữ liệu đang chờ của TK — xem chú thích trên)",
-  "GET /api/parties/xac-minh/:pid": "chi tiết phiếu tự khai — như GET /api/parties/xac-minh (đang dùng mã giả); đã có 410 + bài chạy thật ở src/thung-rac-ho-so-route-ghi.test.ts",
   "GET /api/pricing/cap-cua-to-chuc/:id": "cấp của một tổ chức (tham số = tổ chức của Phần 1) — cần gieo tổ chức đã xoá (không cấp riêng còn hiệu lực)",
   "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
   "GET /api/pricing/cung-ung": "điều khoản cung ứng — cần gieo điều khoản ĐÃ ĐÓNG của HS (còn hiệu lực chặn xoá — P2-2)",
@@ -250,7 +255,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/thong-bao/da-gui": "tin đã gửi (người gửi) — cần gieo tin thủ công do TK gửi (TK cần quyền gửi tin)",
   "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — hộp tin của Toàn quyền lộ câu «TK vừa lập đơn…» (GET /api/thong-bao) mà route này không: cần đọc mã, gieo tin quan trọng nêu tên TK",
   "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
-  "GET /api/to-chuc/:id": "tổ chức (tham số = tổ chức HS từng là thành viên, quan hệ đã đóng) — cần xét thành viên đã rời có hiện không; quan hệ mở chặn xoá (ruling 6). Task 5: cùng DTO màn tổ chức (chỉ liên kết mở; yêu cầu chuyển đề xuất người đã xoá không hiện); cần gieo tổ chức có người quản lý là ghế quét",
   "GET /api/to-chuc/:id/nhap-thanh-vien": "nháp của thành viên tổ chức — cần gieo nháp ĐÃ XOÁ / đơn đã giao của thành viên đã xoá (nháp còn sống là việc dở)",
   "GET /api/to-chuc/loi-moi-cua-toi": "lời mời vào tổ chức gửi tới người gọi — cần gieo lời mời của một tổ chức đã xoá (bài quét chỉ xoá hồ sơ cá nhân). Task 5: đã lọc ở mã (LM_CUA_SO), bài chạy thật src/thung-rac-ho-so-route-ghi.test.ts",
   "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt — hạn mức mở chặn xoá (P2-2); cần xét hạn mức đã đóng có hiện, không thì ghi không với tới",
@@ -317,6 +321,8 @@ export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/parties/documents/mine": TU_THAN,
   "GET /api/to-chuc/cua-toi":
     "tư cách của CHÍNH người gọi (Task 5 Bước 5 đọc mã: tuCachCuaToi — hồ sơ của người gọi + tổ chức người gọi đang có liên kết MỞ «Người quản lý / Thành viên của»): tài khoản đã xoá không đăng nhập được; tổ chức còn liên kết mở với hồ sơ còn sống không xoá được (ruling 6)",
+  "GET /api/to-chuc/:id":
+    "màn tổ chức của NGƯỜI QUẢN LÝ có hiệu lực (Task 5 vòng 2 đọc mã: dtoToChuc chỉ nêu tên ở liên kết MỞ và yêu cầu đổi người quản lý ĐANG MỞ; thư báo chỉ trạng thái, lời mời không tên): tổ chức đã xoá không còn người quản lý (quan hệ mở chặn Xoá — ruling 6) nên không ai mở được; ở tổ chức còn sống, người đã xoá không có liên kết mở (ruling 6) và không ở yêu cầu đang mở (ruling 16 chặn Xoá, TC_YEU_CAU_MO còn lọc)",
   "GET /api/tro-ly/khung": TU_THAN,
   "GET /api/van-chuyen/chuyen/:id/xe-nhan": `chuyến :id phải ĐANG CHẠY (khác ⇒ 409); xe nhận là chuyến đang chạy — tài xế, người đi kèm đã xoá không có chuyến PLANNED / RUNNING (việc dở chặn xoá — kế hoạch «Quyết định»)`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id": `chỉ phục vụ chuyến NGƯỜI GỌI đang lái (src/CLAUDE.md) — chuyến TK lái trả 404 mọi ghế; tài khoản đã xoá không đăng nhập được`,
@@ -365,7 +371,8 @@ export const THAM_SO_HO_SO = {
   "GET /api/parties/:id/documents": (f) => haiBen(f, (p) => `/api/parties/${p}/documents`),
   "GET /api/parties/:id/documents/:did/tep": (f) => (f.tk ? [{ bien: "hs", duong: `/api/parties/${HS.id}/documents/${f.giayToHs}/tep`, ganHoSo: true }] : []),
   "GET /api/parties/:id/tai-khoan-nhan-tien": (f) => haiBen(f, (p) => `/api/parties/${p}/tai-khoan-nhan-tien`),
-  "GET /api/parties/:id/to-chuc": (f) => haiBen(f, (p) => `/api/parties/${p}/to-chuc`),
+  // + tổ chức đã xoá ORG_Q (Task 5 vòng 2): mở thẳng ⇒ ghế văn phòng thấy ở S1 thì 410 ở S2.
+  "GET /api/parties/:id/to-chuc": (f) => (f.tk ? [...haiBen(f, (p) => `/api/parties/${p}/to-chuc`), { bien: "org", duong: `/api/parties/${ORG_Q}/to-chuc`, ganHoSo: true }] : []),
   "GET /api/staff/:id/roles": (f) => (f.tk ? [{ bien: "tk", duong: `/api/staff/${TK.id}/roles`, ganHoSo: true }] : []),
   "GET /api/pricing/ho-so/:id/hoa-hong": (f) => haiBen(f, (p) => `/api/pricing/ho-so/${p}/hoa-hong`),
   // Sổ của MỘT bên, tham số là hồ sơ đã xoá: theo chữ luật 410 là «mở thẳng» (bản chặt). Sổ tiền (P2-1, giữ tên) hay mở thẳng — chờ người điều phối; danh sách chỉ đi một
@@ -376,12 +383,15 @@ export const THAM_SO_HO_SO = {
   "GET /api/parties/phieu-xoa/:pid": (f) => (f.tk ? [{ bien: "", duong: `/api/parties/phieu-xoa/${f.phieuXoa}` }] : []),
   // Task 5 Bước 5: xem trước gộp với hồ sơ phụ là hồ sơ đã xoá (thân của Phần 1: hồ sơ chính = một tổ chức ⇒ luôn có lý do chặn, bảng vẫn kê tên / liên hệ của hồ sơ phụ) ⇒ 410.
   "POST /api/parties/:id/merge/preview": (f) => haiBen(f, (p) => `/api/parties/${p}/merge/preview`),
+  // Task 5 vòng 2: chi tiết phiếu tự khai ĐANG CHỜ của TK2 — mở thẳng một bản ghi của hồ sơ đã xoá ⇒ 410 (Toàn quyền mở thẳng được).
+  "GET /api/parties/xac-minh/:pid": (f) => (f.tk ? [{ bien: "tk2", duong: `/api/parties/xac-minh/${f.phieuTuKhai}`, ganHoSo: true }] : []),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
   "GET /api/parties": { qTk: () => `q=${TK.dau}`, qSdt: () => `q=${HS.sdt}`, qGiayTo: () => `q=${HS.giayTo}` },
   "GET /api/parties/lookup": { sdtHs: () => `phone=${HS.sdt}`, sdtTk: () => `phone=${TK.sdt}` },
-  "GET /api/staff/ho-so-khop": { sdtHs: () => `phone=${HS.sdt}`, tenHs: () => `ten=${HS.dau}`, sdtTk: () => `phone=${TK.sdt}` },
+  // Task 5 vòng 2: thêm tên ĐẦY ĐỦ của HS — khớp tên so họ tên chuẩn hoá (personsForMatch), dấu tên đơn lẻ không bao giờ khớp.
+  "GET /api/staff/ho-so-khop": { sdtHs: () => `phone=${HS.sdt}`, tenHs: () => `ten=${HS.dau}`, sdtTk: () => `phone=${TK.sdt}`, tenHsDu: () => `ten=${encodeURIComponent(HS.ten)}` },
 };
 
 /** Dữ kiện theo hình của Phần 1 (THAM_SO / THAN_GUI / TRUY_VAN của khung Phần 1 đọc f.x1, f.xoa, f.chuyenX, f.phieu…): đơn = đơn cũ của TK, chuyến = chuyến TK lái. */
@@ -592,13 +602,29 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   await goi(w, "POST", `/api/account/thong-bao/${nen.tin}/da-hieu`, TK.id, {}, [200], "TK đã hiểu tin");
   await goi(w, "POST", "/api/parties/cua-toi/phieu-xoa", TK.id, { xacNhan: true }, [200, 201], "TK gửi phiếu xoá dữ liệu cá nhân");
   const phieuXoa = w.q("SELECT id FROM pty_erasure_request WHERE party_id = ?", TK.party)[0].id;
+  // Task 5 vòng 2 (Bước 5):
+  // (a) cặp nghi trùng: HS có thêm liên hệ mang số đăng nhập của TK (một người, hai bản ghi) ⇒ «Cặp nghi trùng» nêu HS – TK ở S1; cả hai đã xoá ở S2.
+  w.sqlite.prepare(`INSERT INTO pty_contact_point (id, party_id, contact_kind_code, value, value_normalized, is_primary, valid_from_date, created_at, updated_at)
+     VALUES (?, ?, 'PHONE', ?, ?, 0, '2026-01-01', ?, ?)`).run(crypto.randomUUID(), HS.id, TK.sdt, TK.sdt, at, at);
+  // (b) TK2 (Bán hàng) có phiếu tự khai ĐANG CHỜ (ngày sinh), đồng ý chính sách trước (R-PTY-13) — phiếu chờ không chặn lệnh Xoá.
+  seedStaff(w.sqlite, { id: TK2.id, phone: TK2.sdt, name: TK2.ten, perms: ["SALES"], vai: "SALES_STAFF" });
+  const chinhSachRt = w.q("SELECT id FROM pty_privacy_policy ORDER BY valid_from_at DESC LIMIT 1")[0]?.id ?? "pol-quet-ho-so";
+  if (chinhSachRt === "pol-quet-ho-so") w.sqlite.prepare("INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES (?, 1, 'thử', 'thử', ?, ?, 's', ?, 's')").run(chinhSachRt, at, at, at);
+  w.sqlite.prepare("INSERT INTO pty_consent (id, party_id, policy_id, decision, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 'DONG_Y', ?, ?, ?, ?)").run(crypto.randomUUID(), TK2.party, chinhSachRt, at, TK2.id, at, TK2.id);
+  const phieuTuKhai = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO pty_self_submission (id, party_id, subject_kind, policy_id, birth_date, status, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, 'NGAY_SINH', ?, '1990-01-01', 'CHO_XAC_MINH', ?, ?, ?, ?)`).run(phieuTuKhai, TK2.party, chinhSachRt, at, TK2.id, at, TK2.id);
+  // (c) ORG_Q: tổ chức đại lý không dấu, không quan hệ, không lời mời — xoá được bằng route thật.
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', 'Tổ Chức Thử Xoá', 1, ?, ?)").run(ORG_Q, at, at);
+  w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, created_at, updated_at) VALUES (?, 'Tổ Chức Thử Xoá', ?, ?)").run(ORG_Q, at, at);
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(crypto.randomUUID(), ORG_Q, at, at);
   // CHUYẾN ĐÃ CHẠY: TK lái chuyến gián đoạn có từ trước S0.
   taiXeChuyenDaChay(w, nen.chuyenGianDoan, ghe[GHE_TOAN_QUYEN].id, at);
   // Trạng thái lệnh Xoá cho phép (kế hoạch «Quyết định», ruling 6): không số dư, không quan hệ mở với hồ sơ còn sống, đơn của TK đã giao.
   for (const p of [TK.party, HS.id, HP.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE (from_party_id IN (?1, ?2) OR to_party_id IN (?1, ?2)) AND valid_to_date IS NULL", HS.id, TK.party)[0].n, 0, "gieo: còn quan hệ mở");
   assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
-  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc };
+  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai };
 }
 
 /**
@@ -609,6 +635,8 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
 export async function xoaHoSo(w, cookieTq) {
   await goi(w, "POST", `/api/staff/${TK.id}/xoa`, cookieTq, { lyDo: "Nhân viên nghỉ việc" }, [200], "xoá tài khoản TK bằng route Xoá");
   await goi(w, "POST", `/api/parties/${HS.id}/xoa`, cookieTq, {}, [200], "xoá hồ sơ HS bằng route Xoá");
+  await goi(w, "POST", `/api/staff/${TK2.id}/xoa`, cookieTq, {}, [200], "xoá tài khoản TK2 bằng route Xoá"); // Task 5 vòng 2
+  await goi(w, "POST", `/api/parties/${ORG_Q}/xoa`, cookieTq, {}, [200], "xoá tổ chức ORG_Q bằng route Xoá"); // Task 5 vòng 2
   assert.equal(w.q("SELECT count(*) AS n FROM aut_session WHERE staff_id = ? AND ended_at IS NULL", TK.id)[0].n, 0, "xoá: phiên của TK đóng cùng lô");
   assert.deepEqual(w.q("SELECT nguon FROM pty_party_trash WHERE party_id IN (?, ?) AND restored_at IS NULL ORDER BY nguon", TK.party, HS.id).map((x) => x.nguon), ["HO_SO", "TAI_KHOAN"]);
   assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?, ?) ORDER BY id", TK.party, HS.id, HP.id).map((x) => x.active), [0, 0, 0], "xoá: nhãn hồ sơ (kể cả hồ sơ phụ) phải ngưng");

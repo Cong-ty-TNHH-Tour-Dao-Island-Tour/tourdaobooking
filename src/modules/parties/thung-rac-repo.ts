@@ -15,6 +15,14 @@ export async function hoSoTrongThungRac(db: D1Database, partyId: string): Promis
   return ((await db.prepare(DA_XOA).bind(partyId).first<{ co: number }>())?.co ?? 0) !== 0;
 }
 
+/** Trong danh sách mã `ids`, những hồ sơ đang là «hồ sơ đã xoá» (cả tập). MỘT truy vấn cho cả danh sách (Task 5 vòng 2 — cặp nghi trùng). */
+const DA_XOA_TRONG_DS = defineSql("parties", "thung_rac_ho_so_da_xoa_trong_ds",
+  "SELECT DISTINCT x.party_id FROM v_pty_party_trash x WHERE x.party_id IN (SELECT value FROM json_each(?1))");
+export async function hoSoDaXoaTrongDs(db: D1Database, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  return new Set((await db.prepare(DA_XOA_TRONG_DS).bind(JSON.stringify(ids)).all<{ party_id: string }>()).results.map((r) => r.party_id));
+}
+
 /** Nguồn của dòng MỞ của chính hồ sơ (`null` = không có dòng mở). Lệnh Khôi phục hồ sơ từ chối dòng `TAI_KHOAN` (khôi phục qua tài khoản). */
 const NGUON_DONG_MO = defineSql("parties", "thung_rac_ho_so_nguon_dong_mo", "SELECT t.nguon FROM pty_party_trash t WHERE t.party_id = ?1 AND t.restored_at IS NULL");
 export async function nguonDongMoHoSo(db: D1Database, partyId: string): Promise<NguonThungRacHoSo | null> {

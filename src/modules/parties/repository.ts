@@ -882,12 +882,15 @@ export async function sdtChinhCuaHoSo(db: D1Database, ids: readonly string[]): P
   return new Map((await db.prepare(SDT_CHINH_CUA_HO_SO).bind(JSON.stringify(ids)).all<{ party_id: string; value: string }>()).results.map((r) => [r.party_id, r.value]));
 }
 // Hồ sơ nghi trùng (Đ8) + hồ sơ khớp khi tạo tài khoản (Đ9): hồ sơ cá nhân đang dùng, chưa gộp; SĐT liên hệ đang mở của chúng.
-const PERSONS_FOR_MATCH = defineSql("parties", "persons_for_match", "SELECT id, display_name FROM pty_party WHERE party_kind = 'PERSON' AND active = 1 AND merged_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM pty_erasure_request r WHERE r.party_id = pty_party.id AND r.status = 'DA_THUC_HIEN')"); // hồ sơ đã xoá dữ liệu mang tên dấu giữ chỗ chung, không đưa vào so khớp trùng (vòng sửa 1, m-4)
+// ADR-0238 Phần 2 (Task 5 vòng 2 — N3): hai câu so khớp (gợi ý khi tạo tài khoản, cặp nghi trùng, gợi ý của phiếu đăng ký) bỏ hồ sơ ở Thùng rác (cả tập — v_pty_party_trash). `pty_party.active`
+// thô KHÔNG phản ánh Thùng rác (hồ sơ không bị sửa dòng nào — tiêu chí 7). Đây là GỢI Ý, không phải luật duy nhất (ruling 18: luật duy nhất vẫn đếm bản ghi đã xoá).
+const PERSONS_FOR_MATCH = defineSql("parties", "persons_for_match", "SELECT id, display_name FROM pty_party WHERE party_kind = 'PERSON' AND active = 1 AND merged_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM pty_erasure_request r WHERE r.party_id = pty_party.id AND r.status = 'DA_THUC_HIEN') AND id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)"); // hồ sơ đã xoá dữ liệu mang tên dấu giữ chỗ chung, không đưa vào so khớp trùng (vòng sửa 1, m-4)
 const OPEN_PERSON_PHONES = defineSql(
   "parties",
   "open_person_phones",
   `SELECT c.party_id, c.value_normalized FROM pty_contact_point c JOIN pty_party p ON p.id = c.party_id
-   WHERE c.contact_kind_code = 'PHONE' AND c.valid_to_date IS NULL AND p.party_kind = 'PERSON' AND p.active = 1 AND p.merged_into_id IS NULL`,
+   WHERE c.contact_kind_code = 'PHONE' AND c.valid_to_date IS NULL AND p.party_kind = 'PERSON' AND p.active = 1 AND p.merged_into_id IS NULL
+     AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`,
 );
 // ?1 hôm nay, ?2 mảng JSON id hồ sơ — dòng danh sách (tên, SĐT chính, công việc hôm nay) cho các id đã biết.
 const LIST_BY_IDS = defineSql("parties", "list_by_ids", `${LIST_SELECT} WHERE p.id IN (SELECT value FROM json_each(?2)) ORDER BY p.sort_key COLLATE NOCASE, p.id`);

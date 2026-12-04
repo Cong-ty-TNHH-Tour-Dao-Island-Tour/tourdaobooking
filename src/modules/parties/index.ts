@@ -63,7 +63,7 @@ const CAM_CHE_DO = () => error(403, "forbidden", "Chỉ người quản lý củ
 const CAM_MOI = () => error(403, "forbidden", "Chỉ người quản lý của tổ chức hoặc Tour Đảo mời được thành viên.");
 import { DO_DANG_SAU_MS, LOAI_NOI_DUNG, LY_DO_XOA_TEP, TOI_DA_THAN, bamSha256, dauPhanHoiTep, khoaNgauNhien, kiemTepTaiLen } from "./tep";
 import { chepBanNgoai, ghiRoiXoaKho, xoaKhoiKho } from "./kho-tep";
-import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoTrongThungRac } from "./thung-rac-repo";
+import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoDaXoaTrongDs, hoSoTrongThungRac } from "./thung-rac-repo";
 import { thungRacHoSoRoutes, xetHoSoDaXoa } from "./thung-rac-route";
 import { CAU_KHONG_GUI, kiemChinhSach, kiemPhieuTuKhai, lyDoKhongGhi, lyDoKhongGui, type LoaiPhieu, type TinhTrangTuKhai } from "./tu-khai";
 import { nhanLoaiPhieu } from "../../shared/tu-khai-hien-thi";
@@ -1192,7 +1192,10 @@ export const partiesModule: AppModule = {
         sdtLienHe: soLienHe.map((c) => ({ partyId: c.party_id, so: c.value_normalized })),
         sdtDangNhap: dangNhap.map((d) => ({ partyId: d.partyId, so: d.phone })),
       });
-      const theoId = new Map((await listPartiesByIds(env.DB, [...new Set(cap.flatMap((c) => [c.aId, c.bId]))], today)).map((r) => [r.id, toListItem(r)]));
+      const idsCap = [...new Set(cap.flatMap((c) => [c.aId, c.bId]))];
+      // ADR-0238 Phần 2 (Task 5 vòng 2 — N3): số đăng nhập (soDangNhap) gồm cả tài khoản đã xoá ⇒ bỏ mọi cặp có một bên ở Thùng rác (hồ sơ / liên hệ đã lọc ở câu so khớp).
+      const [dong, daXoa] = await Promise.all([listPartiesByIds(env.DB, idsCap, today), hoSoDaXoaTrongDs(env.DB, idsCap)]);
+      const theoId = new Map(dong.filter((r) => !daXoa.has(r.id)).map((r) => [r.id, toListItem(r)]));
       const coTaiKhoan = new Set(dangNhap.map((d) => d.partyId));
       return json({
         pairs: cap.flatMap((c) => {
