@@ -37,13 +37,13 @@ import { maintenanceBlock, maintenanceModule, type MaintenanceState } from "./mo
 import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
-  cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac,
+  cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac, hoSoTrongThungRac,
 } from "./modules/parties";
 import { capMacDinhChoDuyet, capSeApChoDuyet, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
 import { cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
-import { accountOfParty, cauGacHoSoChuaCoTaiKhoan, cauGacTaiKhoan, demQuyenCuoi, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh } from "./modules/staff";
+import { accountOfParty, cauGacHoSoChuaCoTaiKhoan, cauGacTaiKhoan, demQuyenCuoi, createAccountOnPartyStatements, createPartnerAccountOnPartyStatements, getStaffAccount, getStaffAccountOfParty, listStaffAccounts, nhanNhanVienTheoId, soDangNhapTheoHoSo, taiKhoanChoXacMinh, taiKhoanTrongThungRac } from "./modules/staff";
 import { dayGoCua, dayGoCuaDoi, dongChuyenTheoId, tatMayCuaCacPhienStatement, tatMayCuaPhienStatement, tatMayStatement, tatMayTruPhienStatement, thongbaoModule } from "./modules/thongbao";
 import { troLyModule } from "./modules/tro-ly";
 import { cauChanXoaKhachTrenChuyen, cauGacXeChuyenCuaTap, chuyenChoTinTheoId, demXeChuyenCuaTap, dongBoChuyenChoDon, mocToiThieuHienHanh, nguongHetHanHienHanh, soKhachTrenChuyenChuaXong, suKienTheoYeuCau, taiXeLaiChang, vanChuyenModule, viecXeCuaNguoi } from "./modules/van-chuyen";
@@ -606,6 +606,9 @@ const APP_OPTIONS: AppOptions = {
     donConKhachTrenChuyenMo: (env, id) => soKhachTrenChuyenChuaXong(env.DB, id),
     donConVeMo: (env, id) => veDaCapChuaDongCuaDon(env.DB, id),
     donTrongThungRac: (env, id) => donTrongThungRac(env.DB, id), // cổng ghi đơn đã xoá (`chanGhiDonDaXoa` — ADR-0238 Đ1, ADR-0164 Đ4)
+    // Hai cổng ghi hồ sơ / tài khoản đã xoá (`chanGhiHoSoDaXoa`, `chanGhiTaiKhoanDaXoa` — ADR-0238 Phần 2, Task 5 Bước 4; ruling 3): hồ sơ theo TẬP (v_pty_party_trash), tài khoản theo dòng mở.
+    hoSoTrongThungRac: (env, id) => hoSoTrongThungRac(env.DB, id),
+    taiKhoanTrongThungRac: (env, id) => taiKhoanTrongThungRac(env.DB, id),
     // Vòng sửa 1 (I-1): ba câu gác CHƯA CHẠY cùng định nghĩa — route Xoá đặt chúng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô (`env` = env bọc của lệnh, như cauChanDuoiSoDaDung).
     cauChanKhachTrenChuyen: (env, id) => cauChanXoaKhachTrenChuyen(env.DB, id),
     cauChanVeMo: (env, id) => cauChanXoaVeDaCap(env.DB, id),

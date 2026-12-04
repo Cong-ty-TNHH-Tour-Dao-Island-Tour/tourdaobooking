@@ -96,6 +96,8 @@ export const cauHoSoTaiKhoanVaoThungRac = (db: D1Database, partyId: string, v: {
   cauChenThungRacHoSo(db, { partyId, nguon: "TAI_KHOAN", ...v });
 export const cauHoSoTaiKhoanRaThungRac = (db: D1Database, partyId: string, v: { at: string; by: string; lyDo: string }): D1PreparedStatement =>
   cauKhoiPhucThungRacHoSo(db, { partyId, nguon: "TAI_KHOAN", ...v });
+// ADR-0238 Phần 2 (Task 5 Bước 4): «hồ sơ đã xoá» theo TẬP (dòng mở, hoặc hồ sơ phụ đã gộp vào hồ sơ có dòng mở) — CHỈ gốc lắp ráp gọi, tiêm cho cổng ghi `ctx.chanGhiHoSoDaXoa`.
+export { hoSoTrongThungRac } from "./thung-rac-repo";
 // Lời mời vào tổ chức (ADR-0213 Đ7.5; mốc B2 Task 15): dang-ky (đường phiếu, lô duyệt, lô kết thúc, tác nhân dọn) chỉ gọi các hàm / câu chưa chạy này, không đọc bảng pty_org_invite.
 export {
   DAU_AN_DANH_LOI_MOI, LOI_GAC_LOI_MOI, lmAnDanhStatement as cauAnDanhLoiMoi, lmBoGiuStatement as cauBoGiuChoLoiMoi, lmChinhSach as chinhSachLoiMoi, lmDungPhieuStatement as cauDungLoiMoiPhieu,

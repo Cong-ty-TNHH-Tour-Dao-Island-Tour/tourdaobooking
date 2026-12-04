@@ -932,6 +932,45 @@ test("ctx.chanGhiDonDaXoa: mã ở Thùng rác ⇒ 410 da_xoa; còn sống ⇒ n
   assert.equal(((await r503.json()) as { error: { code: string } }).error.code, "unavailable");
 });
 
+// CỔNG GHI HỒ SƠ / TÀI KHOẢN ĐÃ XOÁ (ADR-0238 Phần 2, Task 5 Bước 4; ruling 3; khuôn ctx.chanGhiDonDaXoa): ctx.chanGhiHoSoDaXoa / ctx.chanGhiTaiKhoanDaXoa, gốc lắp ráp tiêm
+// `hoSoTrongThungRac` / `taiKhoanTrongThungRac`. Một mã ở Thùng rác ⇒ 410 «Dữ liệu này đã bị xoá» (mọi người); không ⇒ null; mã rỗng / null bỏ qua, không hỏi; không tiêm / ném lỗi ⇒ 503.
+for (const [cong, tiem] of [["chanGhiHoSoDaXoa", "hoSoTrongThungRac"], ["chanGhiTaiKhoanDaXoa", "taiKhoanTrongThungRac"]] as const) {
+  test(`ctx.${cong}: mã ở Thùng rác ⇒ 410 da_xoa; còn sống ⇒ null; mã rỗng / null không hỏi; không tiêm / lỗi ⇒ 503 (tiêm ${tiem})`, async () => {
+    const hoi: string[] = [];
+    const env = { ten: "env-thu" } as unknown as Env;
+    const mod: AppModule = {
+      name: "cong-xoa-ho-so-gia",
+      routes: [route("POST", "/api/ghi", "staff", async (ctx) => {
+        const ids = ((await ctx.request.json()) as { ids: (string | null)[] }).ids;
+        return (await ctx[cong](...ids)) ?? json({ ok: true });
+      })],
+    };
+    const base = { modules: [mod], currentStaff: async () => phien(staffOf(["SUPER_ADMIN"])) };
+    const injected = { isAssigned: async () => false, banHang: () => ({}) as never, maintenanceBlock: async () => null, partyAccount: async () => ({ linked: false }), baoThayDoi: async () => {}, dongBangTin: async () => {}, giaoLoDay: async () => [], lanGui: lanGuiGia().noi };
+    const goi = (app: ReturnType<typeof createApp>, ids: (string | null)[]) =>
+      app.fetch(new Request("http://x/api/ghi", { method: "POST", headers: { origin: "http://x", "content-type": "application/json" }, body: JSON.stringify({ ids }) }), env, {} as ExecutionContext);
+    const co = createApp({ ...base, injected: { ...injected, [tiem]: async (e: Env, id: string) => { assert.equal(e, env); hoi.push(id); return id === "da-xoa"; } } } as any);
+    const r410 = await goi(co, ["song", "da-xoa"]);
+    assert.equal(r410.status, 410);
+    assert.deepEqual(await r410.json(), { error: { code: "da_xoa", message: "Dữ liệu này đã bị xoá" } });
+    assert.equal((await goi(co, ["song", "song"])).status, 200);
+    hoi.length = 0;
+    assert.equal((await goi(co, ["", null])).status, 200);
+    assert.equal((await goi(co, [])).status, 200);
+    assert.deepEqual(hoi, [], "mã rỗng / null: không hỏi");
+    const khong = createApp({ ...base, injected } as any);
+    const k503 = await goi(khong, ["song"]);
+    assert.equal(k503.status, 503, "không tiêm ⇒ từ chối kín");
+    assert.equal(((await k503.json()) as { error: { code: string } }).error.code, "unavailable");
+    const loi = createApp({ ...base, injected: { ...injected, [tiem]: async () => { throw new Error("hong"); } } } as any);
+    const r503 = await goi(loi, ["song"]);
+    assert.equal(r503.status, 503, "hàm tiêm ném lỗi ⇒ từ chối kín");
+    const than = (await r503.json()) as { error: { code: string; message: string } };
+    assert.equal(than.error.code, "unavailable");
+    assert.doesNotMatch(than.error.message, /đơn/, "câu 503 của hồ sơ / tài khoản không nói «đơn»");
+  });
+}
+
 // XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2): bốn hàm ctx do gốc lắp ráp tiêm (vuongXoaHoSo, cauGacXoaHoSo, vuongXoaTaiKhoan, cauGacXoaTaiKhoan). Có tiêm ⇒ chuyển nguyên kết quả,
 // dùng env BỌC của lệnh; KHÔNG tiêm / hàm tiêm ném lỗi ⇒ null (route sẽ chặn 503, không đoán «không vướng», không chạy lô thiếu câu gác); log chỉ tên việc + tên lỗi.
 test("ctx vuongXoa… / cauGacXoa…: có tiêm ⇒ kết quả; không tiêm / lỗi ⇒ null, log không mang dữ liệu", async () => {

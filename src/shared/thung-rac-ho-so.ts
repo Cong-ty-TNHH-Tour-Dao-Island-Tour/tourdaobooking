@@ -111,6 +111,12 @@ export const MA_CON_VUONG = "con_vuong";
 export const CAU_VUA_DOI_XOA = "Dữ liệu vừa thay đổi trong lúc xoá. Hãy tải lại rồi thử xoá lần nữa.";
 /** Câu 503 khi không kiểm được điều kiện Xoá (hàm tiêm thiếu / đọc lỗi). CHỜ CHỦ CHỌN. */
 export const CAU_CHUA_KIEM_XOA = "Chưa kiểm được các điều kiện để xoá. Thử lại sau ít phút.";
+/**
+ * Câu 503 của hai cổng ghi `ctx.chanGhiHoSoDaXoa` / `ctx.chanGhiTaiKhoanDaXoa` (Task 5 Bước 4) khi không đọc được Thùng rác (hàm tiêm thiếu / đọc lỗi) — từ chối kín, không đoán
+ * «còn sống». Khác câu của cổng đơn («Chưa kiểm được đơn này…»). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu.
+ */
+export const CAU_CHUA_KIEM_HO_SO = "Chưa kiểm được hồ sơ này. Thử lại sau ít phút.";
+export const CAU_CHUA_KIEM_TAI_KHOAN = "Chưa kiểm được tài khoản này. Thử lại sau ít phút.";
 
 /** Lý do «Xoá» để ghi vào cột `reason` của Thùng rác hồ sơ / tài khoản (đã qua `kiemLyDoTuyChon`): để trống ⇒ NULL (0198 nhận NULL; màn Thùng rác hiện «Không nêu lý do»). Nhật ký dùng `lyDoXoaDeLuu`. */
 export const lyDoCotThungRac = (lyDo: unknown): string | null => (typeof lyDo === "string" && lyDo.trim() ? lyDo.trim() : null);

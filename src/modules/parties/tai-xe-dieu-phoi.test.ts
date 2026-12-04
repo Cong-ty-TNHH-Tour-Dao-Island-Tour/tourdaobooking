@@ -197,5 +197,7 @@ test("TC-3 parties/index.ts xuất đúng hai mươi hai hàm mới (sdtChinhCua
     // ADR-0238 Phần 2 (Task 2): tập hồ sơ của lệnh Xoá, câu gác «tập không đổi», quan hệ mở (ruling 6) — CHỈ gốc lắp ráp gọi (vuongXoaHoSo / cauGacXoaHoSo của src/index.ts)
     "tapHoSoXoa", "cauGacTapHoSo", "demQuanHeCuaTap", "cauGacQuanHeCuaTap",
     // ADR-0238 Phần 2 (Task 3): dòng Thùng rác `TAI_KHOAN` của hồ sơ gắn tài khoản — CHỈ gốc lắp ráp gọi, tiêm vào lô Xoá / Khôi phục tài khoản (accounts không có cạnh tới parties)
-    "cauHoSoTaiKhoanVaoThungRac", "cauHoSoTaiKhoanRaThungRac"].sort());
+    "cauHoSoTaiKhoanVaoThungRac", "cauHoSoTaiKhoanRaThungRac",
+    // ADR-0238 Phần 2 (Task 5 Bước 4): «hồ sơ đã xoá» theo tập — CHỈ gốc lắp ráp gọi, tiêm cho cổng ghi ctx.chanGhiHoSoDaXoa (module khác không đọc bảng Thùng rác của parties)
+    "hoSoTrongThungRac"].sort());
 });
