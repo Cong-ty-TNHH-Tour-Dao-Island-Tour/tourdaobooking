@@ -34,6 +34,12 @@ const NOT_FOUND = () => error(404, "not_found", "Không tìm thấy yêu cầu."
 const RATE_LIMITED = () => error(429, "rate_limited", "Bạn gửi quá nhiều trong một giờ, hãy thử lại sau.");
 const BAD_ASSIGNEE = () => error(400, "invalid_input", "Người xử lý phải là thành viên đang hoạt động của nhóm giữ yêu cầu (không phải người gửi).");
 const STALE_TEAM = () => error(409, "stale", "Yêu cầu vừa đổi nhóm, hãy tải lại.");
+/**
+ * Người xử lý MỚI mà lệnh đổi phiếu muốn giao (ADR-0238 Phần 2, Task 6 — sổ việc hoãn Task 1 việc b): chỉ khi thân đổi sang một người khác người đang giữ; gỡ (null) hay giữ nguyên ⇒
+ * null (cổng bỏ qua — phiếu của người xử lý đã xoá vẫn xử lý tiếp như dòng lịch sử, P2-1). CSDL chỉ chặn CHÈN phiếu, không chặn đổi người xử lý ⇒ cổng máy chủ là lớp duy nhất.
+ */
+const nguoiNhanMoi = (assignee: { value: string | null } | undefined, dangGiu: string | null): string | null =>
+  assignee !== undefined && assignee.value !== null && assignee.value !== dangGiu ? assignee.value : null;
 const CLOSED_NO_TRANSFER = () => error(409, "conflict", "Yêu cầu đã đóng, hãy mở lại trước khi chuyển nhóm.");
 const BAD_JSON = () => error(400, "invalid_input", "Nội dung gửi lên không hợp lệ.");
 const TEAM_FORBIDDEN = () => error(403, "forbidden", "Chỉ người phụ trách hệ thống được quản lý nhóm hỗ trợ.");
@@ -355,11 +361,15 @@ export const feedbackModule: AppModule = {
       return t ? json({ team: toAdminTeam(t, members) }) : TEAM_NOT_FOUND();
     }),
     // Gán / đổi vai: kết thúc dòng đang hiệu lực (nếu có) rồi mở dòng mới — cùng lô. Mọi điều kiện kiểm TRƯỚC lô (câu kết thúc chạy được dù câu chèn không chèn).
-    route("PUT", "/api/feedback/admin/teams/:id/members/:staffId", "staff", async ({ request, env, staff, params }) => {
+    // ADR-0238 Phần 2 (Task 6): tài khoản ở Thùng rác ⇒ 410 ngay sau ô quyền (chỉ Toàn quyền), trước đọc thân / nhóm. Gỡ cũng chặn: tư cách thành viên nhóm hỗ trợ để NGUYÊN để
+    // khôi phục y nguyên (kế hoạch P2-2 «Để nguyên»); màn quản lý nhóm không còn nêu người đã xoá.
+    route("PUT", "/api/feedback/admin/teams/:id/members/:staffId", "staff", async ({ request, env, staff, params, chanGhiTaiKhoanDaXoa }) => {
       if (!can(staff, "feedback.team.manage")) return TEAM_FORBIDDEN();
       const teamId = params.id!;
       const staffId = params.staffId!;
       if (!TEAM_ID_RE.test(teamId)) return TEAM_NOT_FOUND();
+      const daXoaTk = UUID_RE.test(staffId) ? await chanGhiTaiKhoanDaXoa(staffId) : null;
+      if (daXoaTk) return daXoaTk;
       const raw = await readJson(request);
       if (!raw) return BAD_JSON();
       const role = validateMemberRole(raw);
@@ -386,11 +396,13 @@ export const feedbackModule: AppModule = {
       return json({ team: toAdminTeam(t, members) });
     }),
     // Gỡ: kết thúc hiệu lực (không xoá dòng). Không phải thành viên ⇒ 404. Mất quyền ngay vì quyenPhieu đọc tư cách ĐANG hiệu lực mỗi request.
-    route("DELETE", "/api/feedback/admin/teams/:id/members/:staffId", "staff", async ({ env, staff, params }) => {
+    route("DELETE", "/api/feedback/admin/teams/:id/members/:staffId", "staff", async ({ env, staff, params, chanGhiTaiKhoanDaXoa }) => {
       if (!can(staff, "feedback.team.manage")) return TEAM_FORBIDDEN();
       const teamId = params.id!;
       const staffId = params.staffId!;
       if (!TEAM_ID_RE.test(teamId)) return TEAM_NOT_FOUND();
+      const daXoaTk = UUID_RE.test(staffId) ? await chanGhiTaiKhoanDaXoa(staffId) : null;
+      if (daXoaTk) return daXoaTk;
       const team = await getTeam(env.DB, teamId);
       if (!team) return TEAM_NOT_FOUND();
       const at = new Date().toISOString();
@@ -524,7 +536,7 @@ export const feedbackModule: AppModule = {
     // Đổi trạng thái / người xử lý theo nhóm: như tuyến cũ (bảng luật canTransition, khoá lạc quan theo trạng thái cũ) nhưng quyền theo quyenPhieu.
     // Đổi người xử lý (kể cả gỡ, kể cả tự gán) cần giaoViecChoNguoiKhac (Trưởng nhóm, Toàn quyền); thành viên thường nhận việc cho mình qua /claim
     // (có điều kiện chống giành — tự gán ở đây sẽ đè lên người đang giữ).
-    route("PATCH", "/api/feedback/:id/xu-ly", "staff", async ({ request, env, staff, params }) => {
+    route("PATCH", "/api/feedback/:id/xu-ly", "staff", async ({ request, env, staff, params, chanGhiTaiKhoanDaXoa }) => {
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const t = await getTicket(env.DB, id);
@@ -537,6 +549,8 @@ export const feedbackModule: AppModule = {
       const v = validatePatchInput(raw);
       if (!v.ok) return error(400, "invalid_input", v.message);
       if (v.value.assignee && !q.giaoViecChoNguoiKhac) return error(403, "forbidden", "Chỉ Trưởng nhóm được giao việc; bạn hãy bấm «Nhận việc» để nhận cho mình.");
+      const daXoaTk = await chanGhiTaiKhoanDaXoa(nguoiNhanMoi(v.value.assignee, t.assignee_id));
+      if (daXoaTk) return daXoaTk;
       const from = t.status_code as FeedbackStatus;
       const to = v.value.status ?? null;
       if (to !== null && !canTransition(from, to)) {
@@ -763,7 +777,7 @@ export const feedbackModule: AppModule = {
     }),
 
     // Admin đổi trạng thái / người xử lý. Trạng thái đi theo bảng luật (canTransition); khoá lạc quan theo trạng thái cũ.
-    route("PATCH", "/api/feedback/:id", "admin", async ({ request, env, staff, params }) => {
+    route("PATCH", "/api/feedback/:id", "admin", async ({ request, env, staff, params, chanGhiTaiKhoanDaXoa }) => {
       if (!can(staff, "feedback.triage")) return error(403, "forbidden", "Chỉ người phụ trách hệ thống được xử lý Góp ý.");
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
@@ -773,6 +787,8 @@ export const feedbackModule: AppModule = {
       if (!v.ok) return error(400, "invalid_input", v.message);
       const t = await getTicket(env.DB, id);
       if (!t) return NOT_FOUND();
+      const daXoaTk = await chanGhiTaiKhoanDaXoa(nguoiNhanMoi(v.value.assignee, t.assignee_id));
+      if (daXoaTk) return daXoaTk;
       const from = t.status_code as FeedbackStatus;
       const to = v.value.status ?? null;
       if (to !== null && !canTransition(from, to)) {

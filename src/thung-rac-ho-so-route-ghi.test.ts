@@ -83,7 +83,7 @@ function khongLo(r: { text: string }, tag: string): void {
 interface BanGhi { tk: string; hs: string; org: string }
 interface Ca {
   ten: string;
-  m: "POST" | "PUT" | "PATCH";
+  m: "POST" | "PUT" | "PATCH" | "DELETE";
   /** Đường dẫn trên bản ghi `x` (X đã xoá hoặc Y còn sống). */
   p: (x: BanGhi) => string;
   body: (x: BanGhi) => unknown;
@@ -375,4 +375,25 @@ test("dispatch (Task 6) — đặt lại hạn mức Từ chối của MỘT ng�
     { ten: "đặt lại hạn mức Từ chối", m: "POST", p: () => "/api/dispatch/han-muc-tu-choi/dat-lai", body: (x) => ({ partyId: x.hs }), doiChung: XEM_HS, thay: [SUP], khongThay: [ADM, A, PARTNER] },
   ];
   assert.deepEqual(await chayCa(w, ca, [HSX]), []);
+});
+
+test("feedback (Task 6) — thêm / gỡ thành viên nhóm hỗ trợ, giao phiếu cho TÀI KHOẢN ở Thùng rác: ghế làm được ⇒ 410 (tư cách thành viên để nguyên — P2-2), ghế khác ⇒ đúng mã của tài khoản còn sống; không dòng nào đổi", async () => {
+  const w = setup();
+  const phieu = (await okGieo(w.call("POST", "/api/feedback", { as: A, body: { kind: "QUESTION", title: "Hỏi thử cổng", body: "Nhờ xem giúp", clientRequestId: crypto.randomUUID() } }), 201, "gửi phiếu")).json;
+  const phieuId = (phieu.id ?? phieu.ticket?.id) as string;
+  const nhom = String(w.q("SELECT team_id FROM fbk_ticket WHERE id = ?", phieuId)[0].team_id);
+  for (const [ai, vai] of [[TKX, "MEMBER"], [TKY, "MEMBER"], [KT, "LEAD"]] as const) {
+    await okGieo(w.call("PUT", `/api/feedback/admin/teams/${nhom}/members/${ai}`, { as: SUP, body: { role: vai } }), 200, "vào nhóm hỗ trợ");
+  }
+  assert.equal((await w.call("POST", `/api/staff/${TKX}/xoa`, { as: SUP, body: {} })).status, 200, "thành viên nhóm hỗ trợ xoá được (tư cách để nguyên)");
+  const XEM_NHOM = () => "/api/feedback/admin/teams";
+  const XEM_PHIEU = () => `/api/feedback/${phieuId}`;
+  const ca: Ca[] = [
+    { ten: "thêm thành viên nhóm", m: "PUT", p: (x) => `/api/feedback/admin/teams/${nhom}/members/${x.tk}`, body: () => ({ role: "MEMBER" }), doiChung: XEM_NHOM, thay: [SUP], khongThay: [ADM, KT] },
+    { ten: "giao phiếu (Toàn quyền)", m: "PATCH", p: () => `/api/feedback/${phieuId}`, body: (x) => ({ assigneeId: x.tk }), doiChung: XEM_PHIEU, thay: [SUP], khongThay: [ADM] },
+    { ten: "giao phiếu (Trưởng nhóm)", m: "PATCH", p: () => `/api/feedback/${phieuId}/xu-ly`, body: (x) => ({ assigneeId: x.tk }), doiChung: XEM_PHIEU, thay: [KT], khongThay: [ADM] },
+    { ten: "gỡ thành viên nhóm", m: "DELETE", p: (x) => `/api/feedback/admin/teams/${nhom}/members/${x.tk}`, body: RONG, doiChung: XEM_NHOM, thay: [SUP], khongThay: [ADM, KT] },
+  ];
+  assert.deepEqual(await chayCa(w, ca, [TKX, `pty-${TKX}`]), []);
+  assert.equal(w.q("SELECT count(*) AS n FROM fbk_team_member WHERE staff_id = ? AND valid_to_at IS NULL", TKX)[0].n, 1, "tư cách thành viên của tài khoản đã xoá còn nguyên (khôi phục y nguyên)");
 });

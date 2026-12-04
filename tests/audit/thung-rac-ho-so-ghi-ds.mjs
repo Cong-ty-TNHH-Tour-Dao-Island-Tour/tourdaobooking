@@ -74,7 +74,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 45; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 20; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch
+export const TRAN_CHUA_GAN_CONG_HO_SO = 16; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -159,6 +159,11 @@ export const DA_GAN_CONG_HO_SO = {
   "PUT /api/orders/:id/handler": "tài khoản", // chỉ ghế không giữ quyền Đối tác (chọn từ danh sách người nhận nội bộ)
   "PUT /api/orders/:id/ban-hang": "tài khoản",
   "POST /api/dispatch/han-muc-tu-choi/dat-lai": "hồ sơ", // «[mơ hồ]» lúc lập — quyết CỔNG: chỉ Toàn quyền, 410 thay «không tìm thấy»
+  // Task 6 Bước 1 — feedback. Hai mục «[mơ hồ]» (thêm / gỡ thành viên nhóm) quyết CỔNG: kế hoạch P2-2 «Để nguyên … tư cách thành viên nhóm hỗ trợ» ⇒ gỡ cũng là sửa bản ghi đã xoá.
+  "PUT /api/feedback/admin/teams/:id/members/:staffId": "tài khoản",
+  "DELETE /api/feedback/admin/teams/:id/members/:staffId": "tài khoản",
+  "PATCH /api/feedback/:id": "tài khoản", // sổ việc hoãn Task 1 việc b: CSDL không chặn đổi người xử lý (chỉ chặn chèn phiếu) — cổng là lớp duy nhất
+  "PATCH /api/feedback/:id/xu-ly": "tài khoản", // như trên; sau ô «giao việc cho người khác» của Trưởng nhóm
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -214,10 +219,6 @@ export const CHUA_GAN_CONG_HO_SO = {
   // ---- Task 5 Bước 4: parties, staff, accounts, dang-ky, auth ----
   // Task 5 vòng 2: «Từ chối» ở hai bước gắn cổng làm LƯỚI (ruling 16); «Gửi» sang miễn (ruling 17). Vòng 3: «Rút» sang miễn (ruling 19). Task 5 không còn mục nào ở đây.
   // ---- Task 6 Bước 1: module khác ----
-  "DELETE /api/feedback/admin/teams/:id/members/:staffId": { task: "Task 6 Bước 1", cong: "tài khoản", ghiChu: "[mơ hồ] gỡ thành viên nhóm hỗ trợ — P2-2 để nguyên tư cách để khôi phục y nguyên" },
-  "PATCH /api/feedback/:id": { task: "Task 6 Bước 1", cong: "tài khoản", ghiChu: "giao phiếu cho người khác (thân assignee — sổ việc hoãn, Task 1 việc b)" },
-  "PATCH /api/feedback/:id/xu-ly": { task: "Task 6 Bước 1", cong: "tài khoản", ghiChu: "giao phiếu cho người khác (thân assignee — sổ việc hoãn, Task 1 việc b)" },
-  "PUT /api/feedback/admin/teams/:id/members/:staffId": { task: "Task 6 Bước 1", cong: "tài khoản", ghiChu: "[mơ hồ] thêm thành viên nhóm hỗ trợ (trigger chặn fbk_team_member)" },
   "POST /api/orders": { task: "Task 6 Bước 1", cong: "cả hai", ghiChu: "thân bookerPartyId (hồ sơ), handlerStaffId (tài khoản) — BOOKER_VALUE ra NULL (ruling 4)" },
   "POST /api/orders/:id/khoi-phuc": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] khôi phục đơn mà bên đặt / bên thay mặt đang ở Thùng rác — dòng sống trỏ hồ sơ đã xoá, CSDL không chặn" },
   "POST /api/orders/:id/thuong-mai/:serviceId": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân `nguoiBan.partyId` — ghi tay bên bán (trigger chặn ord_service_terms)" },
