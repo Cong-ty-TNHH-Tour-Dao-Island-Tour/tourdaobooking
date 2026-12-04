@@ -151,6 +151,26 @@ test("orders (Task 6, ruling 4) — bên đặt vào Thùng rác GIỮA lúc rou
   assert.deepEqual({ ...w.q("SELECT updated_at, booker_party_id FROM orders WHERE id = ?", nhap.id)[0] }, { updated_at: o.updatedAt, booker_party_id: null }, "nháp không đổi");
 });
 
+test("orders (Task 6, ruling 10c) — khôi phục ĐƠN khi một BÊN của đơn (bộ cột của «đơn gắn với hồ sơ») đang ở Thùng rác ⇒ 409 nói khôi phục hồ sơ trước; khôi phục hồ sơ rồi khôi phục đơn ⇒ 200", async () => {
+  const w = setup();
+  const loi: string[] = [];
+  // Đơn đã xác nhận, bên đặt HSX, chưa có tiền; Toàn quyền xoá đơn rồi xoá HSX (đơn đã xoá không chặn lệnh Xoá hồ sơ).
+  const don = (await w.call("POST", "/api/orders", { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZB1", inDays(3))], bookerPartyId: HSX } })).json.order;
+  assert.equal((await w.call("POST", `/api/orders/${don.id}/status`, { as: A, body: { status: "confirmed" } })).status, 200);
+  const xoaDon = await w.call("POST", `/api/orders/${don.id}/xoa`, { as: SUP, body: {} });
+  assert.equal(xoaDon.status, 200, `xoá đơn: ${xoaDon.text}`);
+  assert.equal((await w.call("POST", `/api/parties/${HSX}/xoa`, { as: SUP, body: {} })).status, 200, "xoá bên đặt sau khi đơn đã xoá");
+  const truoc = chup(w, [don.id, HSX]);
+  const r = await w.call("POST", `/api/orders/${don.id}/khoi-phuc`, { as: SUP, body: { lyDo: "Khôi phục nhầm lần trước" } });
+  if (r.status !== 409 || r.json?.error?.code !== "ho_so_cua_don_da_xoa") loi.push(`khôi phục đơn: ${r.status} ${r.text.slice(0, 160)}`);
+  khongLo(r, "khôi phục đơn");
+  assert.deepEqual(chup(w, [don.id, HSX]), truoc, "đơn vẫn ở Thùng rác, không dòng nào đổi");
+  assert.equal((await w.call("POST", `/api/parties/${HSX}/khoi-phuc`, { as: SUP, body: { lyDo: "Khôi phục hồ sơ trước" } })).status, 200, "khôi phục hồ sơ");
+  const lai = await w.call("POST", `/api/orders/${don.id}/khoi-phuc`, { as: SUP, body: { lyDo: "Khôi phục sau khi có hồ sơ" } });
+  if (lai.status !== 200) loi.push(`khôi phục đơn sau hồ sơ: ${lai.status} ${lai.text.slice(0, 160)}`);
+  assert.deepEqual(loi, []);
+});
+
 test("van-chuyen (Task 6; ruling 1) — xe, dòng giá thuê, chuyến, người đi kèm trỏ HỒ SƠ ở Thùng rác (bảng vc_* không có trigger): ghế làm được ⇒ 410, ghế khác ⇒ đúng mã của hồ sơ còn sống; không dòng nào đổi", async () => {
   const tat = batDongHo();
   try {

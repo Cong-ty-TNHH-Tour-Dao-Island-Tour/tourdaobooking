@@ -74,7 +74,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 45; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 5; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −4 orders
+export const TRAN_CHUA_GAN_CONG_HO_SO = 4; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −5 orders
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -177,6 +177,8 @@ export const DA_GAN_CONG_HO_SO = {
   "PUT /api/orders/:id": "cả hai", // bên đặt gửi lên; Bán hàng được mời (lưu nháp không chọn người phụ trách — ghi chú lúc lập nhầm)
   "PUT /api/orders/:id/booker": "hồ sơ",
   "POST /api/orders/:id/thuong-mai/:serviceId": "hồ sơ",
+  // «[mơ hồ]» lúc lập — ruling 10c: cổng trên mọi BÊN của đơn (COT_BEN_DON — đúng bộ cột của «đơn gắn với hồ sơ»); 410 của cổng đổi thành 409 «khôi phục hồ sơ trước», 503 giữ.
+  "POST /api/orders/:id/khoi-phuc": "hồ sơ",
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -232,7 +234,6 @@ export const CHUA_GAN_CONG_HO_SO = {
   // ---- Task 5 Bước 4: parties, staff, accounts, dang-ky, auth ----
   // Task 5 vòng 2: «Từ chối» ở hai bước gắn cổng làm LƯỚI (ruling 16); «Gửi» sang miễn (ruling 17). Vòng 3: «Rút» sang miễn (ruling 19). Task 5 không còn mục nào ở đây.
   // ---- Task 6 Bước 1: module khác ----
-  "POST /api/orders/:id/khoi-phuc": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] khôi phục đơn mà bên đặt / bên thay mặt đang ở Thùng rác — dòng sống trỏ hồ sơ đã xoá, CSDL không chặn" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/chup-lai": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, như chi-phi/dieu-chinh" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dao": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, như chi-phi/dieu-chinh" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, bên nhận là nhà xe / tài xế có thể đã xoá (vc_* không trigger) — hay miễn sổ tiền?" },

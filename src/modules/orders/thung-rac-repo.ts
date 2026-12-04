@@ -137,10 +137,23 @@ export const laVaDongMoThungRac = (e: unknown): boolean => /UNIQUE constraint fa
  * Người được mời Bán hàng (`sales_invitee_party_id`) KHÔNG phải bên của đơn: chỉ chặn qua việc dở (`DEM_DON_DUOC_MOI_BAN_HANG`), đúng lời chủ P2-1.
  * Bất biến `R-PTY-XOA-2` (Task 7) phải dùng ĐÚNG tập cột này.
  */
+/**
+ * Bộ cột hồ sơ là BÊN của đơn (ruling 12): hai cột của `orders`, ba cột hồ sơ của `ord_service_terms`. MỘT nguồn cho «đơn gắn với hồ sơ» (`DEM_DON_GAN_HO_SO`, điều kiện Xoá) và cho
+ * lệnh Khôi phục đơn (`hoSoBenCuaDon` — đơn trở lại không được trỏ hồ sơ đang ở Thùng rác; ADR-0238 Phần 2, Task 6, ruling 10c).
+ */
+export const COT_BEN_DON = { orders: ["booker_party_id", "acting_party_id"], ord_service_terms: ["beneficiary_party_id", "seller_party_id", "supplier_party_id"] } as const;
 export const DEM_DON_GAN_HO_SO = `(SELECT count(*) FROM orders o WHERE o.id IN (
-     SELECT x.id FROM orders x WHERE ${trongTap("x.booker_party_id")} OR ${trongTap("x.acting_party_id")}
-     UNION SELECT t.order_id FROM ord_service_terms t WHERE ${trongTap("t.beneficiary_party_id")} OR ${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")})
+     SELECT x.id FROM orders x WHERE ${COT_BEN_DON.orders.map((c) => trongTap(`x.${c}`)).join(" OR ")}
+     UNION SELECT t.order_id FROM ord_service_terms t WHERE ${COT_BEN_DON.ord_service_terms.map((c) => trongTap(`t.${c}`)).join(" OR ")})
    AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
+/** Mọi hồ sơ là BÊN của một đơn (theo `COT_BEN_DON`, mọi dòng bản chụp kể cả dòng đã thay), không NULL. */
+const HO_SO_BEN_CUA_DON = defineSql("orders", "thung_rac_ho_so_ben_cua_don", `SELECT DISTINCT p FROM (
+     ${COT_BEN_DON.orders.map((c) => `SELECT ${c} AS p FROM orders WHERE id = ?1`).join(" UNION ALL ")}
+     UNION ALL ${COT_BEN_DON.ord_service_terms.map((c) => `SELECT ${c} AS p FROM ord_service_terms WHERE order_id = ?1`).join(" UNION ALL ")}) WHERE p IS NOT NULL`);
+export async function hoSoBenCuaDon(db: D1Database, orderId: string): Promise<string[]> {
+  const r = await db.prepare(HO_SO_BEN_CUA_DON).bind(orderId).all<{ p: string }>();
+  return r.results.map((x) => x.p);
+}
 /**
  * Câu gác của lô LẬP / LƯU NHÁP (ADR-0238 Phần 2, Task 6 — ruling 4; khuôn `SELECT json_extract('{}', '<dấu>') WHERE …` của DAU_CHAN_XOA): bên đặt gửi lên đã vào Thùng rác giữa lúc route
  * kiểm và lúc lô chạy ⇒ `BOOKER_VALUE` của repository.ts ra NULL, đơn sẽ lặng lẽ mất bên đặt. Câu này đứng TRƯỚC câu ghi đơn: dấu mở đầu bằng `da_xoa:` ⇒ đường hỏng làm cả lô lui và router
