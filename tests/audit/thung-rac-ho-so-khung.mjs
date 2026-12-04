@@ -144,7 +144,8 @@ export const CHUA_LOC_HO_SO = [
 /**
  * Ngoại lệ CÓ CHỦ Ý (lời chủ P2-1, 2026-12-03: tên người đã xoá vẫn hiện trên DÒNG LỊCH SỬ — đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy): từng route, không dùng mẫu.
  * Dấu tên được phép với mọi ghế; `dauVetDuocPhep: ["id"]` cho ghế NỘI BỘ thấy mã (ghế bên ngoài không bao giờ); SĐT, email, giấy tờ KHÔNG BAO GIỜ được phép ở đây.
- * Route ở đây không chịu phép (b) (đường dẫn mở thẳng). `giuTen` (mặc định true): phép (c) — tên thấy ở S1 phải còn ở S2.
+ * Route ở đây không chịu phép (b) (đường dẫn mở thẳng). `giuTen` (mặc định true): phép (c) — tên thấy ở S1 phải còn ở S2; `giuTenBien` (tuỳ chọn): phép (c) chỉ áp các biến thể kê
+ * tên (route gộp ô chọn — phải lọc — với dòng lịch sử ở một biến thể khác).
  */
 const P21 = "lời chủ P2-1 (2026-12-03): tên người đã xoá vẫn hiện trên dòng lịch sử";
 export const NGOAI_LE_CO_CHU_Y_HO_SO = {
@@ -168,7 +169,9 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   "GET /api/feedback/mine": { lyDo: `${P21} — phiếu hỗ trợ: người xử lý trên phiếu của tôi`, dauVetDuocPhep: ["id"] },
   // Chuyến đã chạy
   "GET /api/van-chuyen/chuyen/:id": { lyDo: `${P21} — chuyến đã chạy: tài xế của chuyến đã kết thúc`, dauVetDuocPhep: ["id"] },
-  "GET /api/van-chuyen/lich": { lyDo: `${P21} — chuyến đã chạy: tài xế của chuyến đã kết thúc trên lịch ngày`, dauVetDuocPhep: ["id"] },
+  // Task 6: lịch ngày gộp HAI thứ — ô chọn tài xế (bảng tài xế điều phối: người đã xoá PHẢI rời) và dòng chuyến (tên người đã lái PHẢI còn). Chuyến đã chạy của thế giới quét nằm ở ngày
+  // NGAY (biến thể `ngay` của Phần 1); biến thể không ngày chỉ thấy tên trong ô chọn ở S1 ⇒ phép (c) chỉ áp biến thể `ngay` (`giuTenBien`).
+  "GET /api/van-chuyen/lich": { lyDo: `${P21} — chuyến đã chạy: tài xế của chuyến đã kết thúc trên lịch ngày`, dauVetDuocPhep: ["id"], giuTenBien: ["ngay"] },
   // Không phải P2-1: ngoại lệ có tên của kế hoạch.
   "GET /api/parties/phieu-xoa": { lyDo: "phiếu xoá dữ liệu cá nhân (HC 5.24) KHÔNG lọc — kế hoạch Task 5 Bước 3, Trọng tâm soát 4: phiếu của hồ sơ đang ở Thùng rác vẫn xem, quyết, thực hiện được", dauVetDuocPhep: ["id"] },
   "GET /api/parties/phieu-xoa/:pid": { lyDo: "phiếu xoá dữ liệu cá nhân (HC 5.24) KHÔNG lọc — kế hoạch Task 5 Bước 3, Trọng tâm soát 4", dauVetDuocPhep: ["id"] },
@@ -788,7 +791,8 @@ export async function kiemPhanHoSo(phan) {
     const lo = vet2.filter((l) => !duoc.has(l));
     if (lo.length) ghiLoi(k, `${ten}: thân có dấu ${lo.join(", ")}`);
     // (c) giữ tên trên dòng lịch sử (P2-1)
-    if (ngoaiLe && ngoaiLe.giuTen !== false && vet1.includes("ten") && la2xx(r2.status) && !vet2.includes("ten")) ghiLoi(k, `${ten}: ngoại lệ giữ tên mà thân mất tên (P2-1)`);
+    const apGiuTen = ngoaiLe && ngoaiLe.giuTen !== false && (ngoaiLe.giuTenBien === undefined || ngoaiLe.giuTenBien.includes(bien));
+    if (apGiuTen && vet1.includes("ten") && la2xx(r2.status) && !vet2.includes("ten")) ghiLoi(k, `${ten}: ngoại lệ giữ tên mà thân mất tên (P2-1)`);
     // (b) đường dẫn mở thẳng: ghế thấy bản ghi khi còn sống ⇒ 410; ghế không thấy ⇒ giữ mã cũ (không dò được bản ghi nào đã xoá).
     if (r2.ganHoSo && !ngoaiLe && !tqMoThang) {
       if (la2xx(r1.status) && r2.status !== 410) ghiLoi(k, `${ten}: đường dẫn của bản ghi đã xoá trả ${r2.status} (ghế này thấy khi còn sống — cần 410)`);
@@ -925,6 +929,11 @@ function kiemTinh() {
     for (const [k, v] of Object.entries(NGOAI_LE_CO_CHU_Y_HO_SO)) {
       assert.ok(typeof v.lyDo === "string" && v.lyDo.length > 10, `${k}: thiếu lý do`);
       assert.ok(v.giuTen === undefined || typeof v.giuTen === "boolean", `${k}: giuTen sai dạng`);
+      // `giuTenBien` (Task 6): phép (c) chỉ áp các biến thể kê tên — mảng KHÔNG rỗng, mỗi biến thể là biến thể có thật của route (truy vấn Phần 1 / Phần 2), không thì phép (c) mất lặng lẽ.
+      if (v.giuTenBien !== undefined) {
+        const coThat = Object.keys({ ...TRUY_VAN[k], ...TRUY_VAN_HO_SO[k] });
+        assert.ok(Array.isArray(v.giuTenBien) && v.giuTenBien.length > 0 && v.giuTenBien.every((b) => coThat.includes(b)), `${k}: giuTenBien phải kê biến thể có thật (${coThat.join(", ")})`);
+      }
       assert.ok(Array.isArray(v.dauVetDuocPhep) && v.dauVetDuocPhep.every((d) => d === "id"), `${k}: chỉ «id» được thêm vào dấu được phép (SĐT, email, giấy tờ không bao giờ)`);
     }
     for (const [k, v] of Object.entries({ ...TQ_DUOC_THAY_HO_SO, ...CHUA_NHAY_HO_SO, ...KHONG_DOC_HO_SO, ...KHONG_VOI_TOI_HO_SO })) assert.ok(typeof v === "string" && v.length > 10, `${k}: thiếu lý do`);

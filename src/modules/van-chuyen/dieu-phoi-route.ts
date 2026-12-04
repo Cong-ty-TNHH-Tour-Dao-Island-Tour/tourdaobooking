@@ -17,11 +17,11 @@ import { daoMoiSauDoi, diemDonChuaToiCuaDiemTra, sapDonTruocTra } from "../../sh
 import { msToVnLocal, ngayNgan } from "../../shared/vn-date";
 import { findRoute } from "./tien-xe-repo";
 import {
-  allocsByTrips, banChupCuoi, choChayThieuDaDung, choPhepThieuCuaChuyen, eventByRequest, eventsByTrips, legFlags, stopsByTrips, tenGiayCuaSuKien, tenNguoiDiKem, tripsByDate, type AllocRow, type StopRow, type SuKienYeuCauRow, type TripRow, type XeDieuPhoiRow,
+  allocsByTrips, banChupCuoi, choChayThieuDaDung, choPhepThieuCuaChuyen, eventByRequest, eventsByTrips, legFlags, stopsByTrips, tenGiayCuaSuKien, tenNguoiDiKem, tenTaiXeChuyenDaChay, tripsByDate, type AllocRow, type StopRow, type SuKienYeuCauRow, type TripRow, type XeDieuPhoiRow,
 } from "./chuyen-repo";
 import type { CauCoNhan, DiemMoi, SuKienCuaLo } from "./dieu-phoi";
 import {
-  banChupDto, canhBaoDto, choChayThieuDangAp, chuoiDichCuaDiem, chuyenTomTat, diemChuyenDto, gioVn, lyDoDangDung, lyDoGiuCuaChuyen, lyDoGiuDto, nhatKyChuyenDto, suatChuyenDto, taiXeChon,
+  banChupDto, canTenTaiXeLichSu, canhBaoDto, choChayThieuDangAp, chuoiDichCuaDiem, chuyenTomTat, diemChuyenDto, gioVn, lyDoDangDung, lyDoGiuCuaChuyen, lyDoGiuDto, nhatKyChuyenDto, suatChuyenDto, taiXeChon,
   xeChon,
 } from "./dieu-phoi-dto";
 import { boSungXe, chinhSachVao, choPhepCuaChuyen, docChung, docNguCanh, xeVao, type DuLieuChung, type NenChuyen, type NguCanhChuyen } from "./dieu-phoi-doc";
@@ -392,6 +392,8 @@ export async function chiTietChuyen(
   const lyDoNhan = new Map(c.lyDo.map((r) => [r.code, r.label]));
   const xeRow = c.xe.find((x) => x.id === t.vehicle_id);
   const daChay = t.status === "PLANNED" ? new Map<string, { ten: string }[]>() : await choChayThieuDaDung(db, [t.id]); // ADR-0184
+  // P2-1 (ADR-0238 Phần 2, Task 6): chỉ đọc tên khi chuyến đã rời lên kế hoạch và người lái không còn ở bảng tài xế điều phối.
+  const tenTaiXeDaChay = await tenTaiXeChuyenDaChay(db, canTenTaiXeLichSu([t], c.taiXe));
   // Đợt 4 G3: TÊN tuyến (kể cả đã ngưng dùng) để form sửa chuyến điền sẵn — chỉ tên, không giá.
   const tuyenRow = t.route_code ? await findRoute(db, t.route_code) : null;
   return {
@@ -400,6 +402,7 @@ export async function chiTietChuyen(
         xe: xeRow, chung: c, stops: nen.stops, allocs: nen.allocs, events: nen.events, lyDoGiu, nhan, bayGioMs,
         legDonHuy: new Set(nc.changNgoai.filter((x) => x.lyDo === "DON_DA_HUY").map((x) => x.legId)), // ADR-0104 Đ2.7 — cùng nguồn lý do giữ DON_DA_HUY
         choChayThieuDaChay: daChay,
+        tenTaiXeDaChay,
       }),
       nghiPhaLe: t.rest_override_reason_code !== null,
       lyDoHuy: t.cancel_reason_code ? (lyDoNhan.get(t.cancel_reason_code) ?? null) : null,
