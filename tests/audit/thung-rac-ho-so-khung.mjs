@@ -212,7 +212,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 26; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 15; // Task 6 phần 2: −11 (orders, dispatch, billing, thongbao: 3 gieo tới, 3 «không đọc», 5 «không với tới»); −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»), −3 (xe đã ngừng của nhà xe TC gieo tới; khung bận của xe «không đọc»), −3 (dải tài xế bận gieo tới; cứu hộ «không với tới»; chuyến của tôi «không đọc»), −6 (pricing: năm route gieo tới, xem trước Sửa mức «không đọc»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -245,6 +245,8 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/van-chuyen/ban-tai-xe", // Task 6 phần 2: khung bận TK tự báo
   // Task 6 phần 2 (pricing): điều khoản cung ứng, mức riêng đã hết hạn, chương trình đưa đón theo đối tác, người tạo / sửa cấp đại lý và loại đối tác.
   "GET /api/pricing/cung-ung", "GET /api/pricing/hoa-hong", "GET /api/pricing/chuong-trinh-phi-don", "GET /api/pricing/muc-ta", "GET /api/pricing/loai-doi-tac",
+  // Task 6 phần 2: lần Từ chối của TK trên đơn cũ; lịch sử công tắc kênh thu do TK đổi; tin quan trọng do TK gửi.
+  "GET /api/orders/:id/tu-choi-truoc", "GET /api/kenh-thu-doi-tac", "GET /api/thong-bao/tom-tat",
 ];
 
 /**
@@ -252,26 +254,15 @@ export const PHAI_NHAY_HO_SO = [
  * PHAI_NHAY_HO_SO». Mỗi dòng: cần gieo gì. Rỗng ở cuối Task 6.
  */
 export const CHUA_NHAY_HO_SO = {
-  "GET /api/dispatch/mine": "việc của người gọi (người phụ trách) — cần gieo đơn do TK lập / nhận Bán hàng mà một ghế phụ trách, xem thân có tên TK không",
-  "GET /api/kenh-thu-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: nhãn của ai, gieo cho TK là người đó",
   "GET /api/ledger": "cần gieo khoản thu «Công ty thu» chuyển khoản do tài khoản đã xoá khai, Kế toán chưa xác nhận (nhánh «chờ xác nhận» của Sổ công nợ hiện tên người khai, không có cổng số dư — soát Task 4 Important 1) — Task 6 gieo; nhiều khả năng thành ngoại lệ sổ tiền giữ tên (ruling 7b)",
   "GET /api/ledger/adjustment-requests": "yêu cầu điều chỉnh sổ — cần gieo yêu cầu đã duyệt có bên nợ / người gửi là TK",
   "GET /api/ledger/coc": "Sổ cọc — cần gieo đơn huỷ có cọc TK thu rồi đã hoàn / chuyển (cọc còn giữ là còn số dư — chặn xoá)",
   "GET /api/ledger/khoan-nop-cho": "khoản nộp đại lý đang chờ — cần gieo tổ chức đại lý đã xoá có khoản nộp đã quyết (khoản chờ: xét có phải việc dở)",
   "GET /api/ledger/phan-dinh-cua-toi": "phân định mà người gọi là bên chịu — cần gieo phân định do TK đề nghị / quyết (TK cần quyền Kế toán / Quản trị) cho một ghế",
   "GET /api/ledger/tu-ghi": "dòng tiền tự ghi chờ soát (ADR-0187) — TK tự thu đơn mình lập mà thân không mang dấu; cần đọc mã: dòng nào vào danh sách, gieo đúng dòng đó",
-  "GET /api/orders/:id/cong-no-dai-ly": "công nợ đại lý của đơn — đơn cũ không có bên đặt đại lý (409); cần gieo đơn cũ của TK có bên đặt là tổ chức đại lý",
   "GET /api/orders/:id/nhap-ke-toan": "chưa xét: đọc nhãn người của đơn — đơn cũ do TK lập, phụ trách mà thân không mang dấu; cần đọc mã: nhãn dùng vào đâu",
-  "GET /api/orders/:id/passengers": "chưa xét: đọc nhãn người của đơn (kiểm quyền?) — đơn cũ do TK lập; cần đọc mã: thân có tên người nhập hành khách không",
-  "GET /api/orders/:id/receipt": "chưa xét: đọc nhãn người và hồ sơ công ty chủ — người thu của đơn cũ là TK mà biên nhận không mang dấu; cần đọc mã: biên nhận có tên người thu không",
-  "GET /api/orders/:id/thuong-mai": "phần thương mại (bên cung ứng, người hưởng) — đơn chưa xoá đứng tên hồ sơ chặn xoá; cần xét người hưởng là tài xế taxi đã xoá trên đơn ĐÃ XOÁ hoặc ghi không với tới",
-  "GET /api/orders/:id/tu-choi-truoc": "lần Từ chối trước của đơn — cần gieo lần Từ chối của TK trên đơn cũ",
-  "GET /api/orders/cho-chup-bu": "đơn cũ chưa có bản chụp thương mại — cần gieo đơn chưa chụp (dữ liệu cũ) do TK lập",
-  "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
   "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — S1 không thấy dấu (chưa đọc mã: tin nào vào route này); từ 4bfd58275 mọi câu đọc tin của module chỉ nối tên người làm / người gửi khi tài khoản không ở Thùng rác. Cần đọc mã, gieo tin nêu tên TK mà route này trả",
-  "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
-  "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
   "GET /api/tra-sau/han-muc": "danh sách hạn mức Trả sau — cần gieo hạn mức ĐÃ ĐÓNG của HS (hạn mức mở chặn xoá — P2-2)",
   "GET /api/van-chuyen/chi-phi": "bảng kê chi phí xe — cần gieo chi phí của chuyến TK lái (người nhận / người ghi)",
   "GET /api/van-chuyen/chuyen/:id/chi-phi": "chi phí của chuyến TK lái — cần gieo dòng chi phí (người ghi / người nhận là TK)",
@@ -318,6 +309,9 @@ export const KHONG_DOC_HO_SO = {
   "GET /ve/:token": "trang vé CÔNG KHAI của khách (token giả ⇒ 404): chỉ ô ảnh vé theo thứ tự, nhóm khách, ngày hiệu lực — không tên, liên hệ người nào (kể cả người liên hệ của đơn)",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ (mã, tên, mô tả nhóm) + tư cách nhóm của CHÍNH người gọi (mã nhóm, vai) — không tên thành viên",
   "GET /api/van-chuyen/cuoc-cua-toi": "danh sách chuyến của CHÍNH tài xế gọi (cuocCuaToiItem): mã, giờ, trạng thái, biển số, số khách / điểm, điều kiện còn thiếu (câu gốc MA_GIU khi người gọi có ô Từ chối), tên loại giấy cho chạy thiếu — không tên người nào; câu đọc hồ sơ là giấy tờ / bảng tài xế của người gọi để tính điều kiện",
+  "GET /api/orders/:id/passengers": "danh sách hành khách của đơn (passengerList): họ tên, năm sinh khách do người lập đơn nhập (chữ của đơn, không phải hồ sơ), số khách — không tên người nhập / người lập; đọc người phụ trách, người quản lý bên đặt để kiểm quyền",
+  "GET /api/orders/pool": "hàng chờ nhận (PoolOrderDto): mã đơn, ngày đi, dịch vụ, cờ «được trả lại» (chỉ cờ — không tên, không lý do) — đọc người phụ trách để lọc đơn chưa có người",
+  "GET /api/dispatch/mine": "việc của CHÍNH người gọi (MyAssignmentDto): mã đơn, khách (chữ của đơn), trạng thái, tiền, dịch vụ — không tên người lập / người phụ trách / Bán hàng",
   "GET /api/van-chuyen/xe/:id/ban": "khung bận của MỘT xe (giờ, lý do, cờ đã rút / đã qua, phiên bản — khungBanXeDto) — không tên chủ xe / người ghi; findVehicle chỉ để biết xe có thật",
   "GET /api/catalog/for-order": "danh mục dịch vụ cho form lập đơn (mã, tên, giá, nhóm, giá mùa vụ) — câu đọc hồ sơ chỉ tìm bên đặt đang thay mặt của người gọi để áp luật bán (ADR-0146 Đ4); không tên, liên hệ người nào",
 };
@@ -356,6 +350,11 @@ export const KHONG_VOI_TOI_HO_SO = {
   // Task 6 phần 2 (đọc mã từng route).
   "GET /api/orders/:id/qr-thanh-toan": `${CONG_TY_CHU}: thân QR chỉ mã đơn, số tiền, tên công ty chủ và tài khoản nhận tiền của công ty chủ (taiKhoanNhanTienHienHanh); đơn đã xoá ⇒ 410 (Task 5). Đọc người phụ trách / người quản lý bên đặt chỉ để kiểm quyền`,
   "GET /api/van-chuyen/chuyen/:id/cuu-ho": "cứu hộ chuyến gián đoạn (cuuHoTu): chuyến hỏng (mã, ngày, số khách), chặng chờ xếp (nơi đón, giờ hẹn — chữ của đơn), xe nhận = chuyến PLANNED / RUNNING có tài xế công ty CÒN ở bảng tài xế (tên lấy từ bảng — bảng bỏ người đã xoá); người lái chuyến chưa xong không xoá được (DEM_CHUYEN_CHUA_XONG_CUA_TAP)",
+  "GET /api/orders/:id/receipt": `biên nhận: ${CONG_TY_CHU}; khách (chữ của đơn), dịch vụ, tiền, phần chia theo NGƯỜI BÁN — người bán là bên của đơn (ord_service_terms, COT_BEN_DON) nên chặn lệnh Xoá khi đơn chưa xoá (ruling 12); đơn đã xoá ⇒ 410 (Task 5); không tên người lập / người thu`,
+  "GET /api/orders/:id/thuong-mai": "phần thương mại của đơn (dungThuongMai): tên NGƯỜI HƯỞNG và NGƯỜI BÁN — cả hai là bên của đơn (ord_service_terms: beneficiary_party_id, seller_party_id — COT_BEN_DON) nên chặn lệnh Xoá khi đơn chưa xoá (ruling 12); đơn đã xoá ⇒ 410 (xetDonDaXoa); dòng dịch vụ chỉ tên dịch vụ, tiền",
+  "GET /api/orders/cho-chup-bu": "đơn chờ chụp bù: mã đơn, ngày xác nhận, tên BÊN ĐẶT, lý do — chỉ đơn ĐÃ XÁC NHẬN chưa giao còn sống (DK_CHO_CHUP_BU: DIEU_KIEN_DON_CON_SONG) nên bên đặt là bên của đơn chưa xoá — chặn lệnh Xoá (ruling 12); người lập / phụ trách đơn chưa giao là việc dở",
+  "GET /api/orders/:id/cong-no-dai-ly": `phiếu công nợ của đơn đại lý ĐÃ XÁC NHẬN: tên dịch vụ, giá đại lý, hạn trả, tài khoản nhận tiền của công ty chủ (${CONG_TY_CHU}), khoản nộp chỉ số / ngày / trạng thái / cờ «của tôi» — không tên người ghi / người quyết; bên đặt là bên của đơn chưa xoá (chặn lệnh Xoá — ruling 12); đơn đã xoá ⇒ 410`,
+  "GET /api/tra-sau/cua-toi": "Trả sau của CHÍNH người gọi và các tổ chức người gọi đang quản lý (toChucToiQuanLy — người quản lý có hiệu lực ⇒ tổ chức không xoá được, ruling 6): hạn mức, số nợ, đơn (mã, hạn, số nợ — đơn đã xoá bị bỏ: boDongDonDaXoa); tài khoản đã xoá không đăng nhập được",
   "GET /api/van-chuyen/ban-xe": "lịch xe bận theo tuần: chỉ xe CHƯA NGỪNG (xeDieuPhoi: status <> 'retired') kèm tên chủ xe — xe chưa ngừng đứng tên hồ sơ nào thì hồ sơ đó không xoá được («còn đứng tên xe đang dùng», DEM_XE_DANG_DUNG_CUA_TAP, cả tập hồ sơ); khung bận (lý do, giờ) và chuyến (mã, giờ) không mang tên người",
 };
 
@@ -745,6 +744,13 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare("INSERT INTO prc_transfer_fee_program_scope (program_id, party_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)").run(ctPhiDon, HS.id, at, ghe[GHE_TOAN_QUYEN].id, at, ghe[GHE_TOAN_QUYEN].id);
   w.sqlite.prepare("INSERT INTO prc_rate_tier (code, name, name_key, created_at, created_by, updated_at, updated_by) VALUES ('QUETTK', 'Cấp thử quét', 'cap thu quet', ?, ?, ?, ?)").run(at, TK.id, at, TK.id);
   w.sqlite.prepare("UPDATE pty_role_type SET updated_by = ?, updated_at = ? WHERE code = 'TAXI_DRIVER'").run(TK.id, at);
+  // (o) Task 6 phần 2: một lần TK «Từ chối» đơn cũ (sự kiện REFUSE — chèn thẳng đúng hình dòng của lệnh Từ chối; không chặn lệnh Xoá) — «lần Từ chối trước» của đơn nêu MÃ hồ sơ TK
+  // ở S1; một lần TK đổi công tắc «Khách của đối tác trả cho Công ty» (bản cũ, mốc 2026-01-01 — không đổi giá trị hiện hành) — lịch sử công tắc nêu tên TK ở S1; một tin thủ công
+  // QUAN TRỌNG do TK gửi tới cả công ty (gửi sau mọi việc gieo khác) — dải tin quan trọng chưa hiểu nêu tên người gửi TK ở S1. S2: mã / tên người ở Thùng rác vắng.
+  w.sqlite.prepare(`INSERT INTO dsp_release_event (id, seq, party_id, order_id, kind_code, reason_code, occurred_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM dsp_release_event), ?, ?, 'REFUSE', 'KHAC', ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), TK.party, donCu.id, at, at, TK.id, at, TK.id);
+  w.sqlite.prepare(`INSERT INTO bil_partner_channel_setting (id, company_collects, valid_from, valid_to, created_at, created_by, updated_at, updated_by)
+     VALUES (?, 1, '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z', ?, ?, ?, ?)`).run(crypto.randomUUID(), at, TK.id, at, TK.id);
   // (k) Task 6 phần 2 (ruling 28): TK đã hỏi trợ lý một câu (lượt + dòng hỏi đáp), đã sửa bộ não và lời dặn một lần (bản CŨ — mốc hiệu lực 2026-01-01, không thành bản đang dùng
   // khi còn bản mới hơn). Không cái nào chặn lệnh Xoá. Ba màn lịch sử của Toàn quyền nêu tên TK ở S1; S2 giữ tên (như nhật ký), không số.
   const luotTl = crypto.randomUUID();
@@ -761,6 +767,12 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(crypto.randomUUID(), ORG_Q, at, at);
   // CHUYẾN ĐÃ CHẠY: TK lái chuyến gián đoạn có từ trước S0.
   taiXeChuyenDaChay(w, nen.chuyenGianDoan, ghe[GHE_TOAN_QUYEN].id, at);
+  // (o, tiếp) Tin thủ công QUAN TRỌNG do TK gửi tới «noi-bo» (chèn thẳng đúng hình dòng của lệnh gửi tin; TK không giữ ô gửi tin).
+  const tinTk = crypto.randomUUID();
+  const lucTin = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO ntf_notice (id, tieu_de, noi_dung, quan_trong, client_request_id, created_at, created_by, updated_at, updated_by) VALUES (?, 'Nhắc lịch họp', 'Họp đầu tuần lúc tám giờ', 1, ?, ?, ?, ?, ?)")
+    .run(tinTk, crypto.randomUUID(), lucTin, TK.id, lucTin, TK.id);
+  w.sqlite.prepare("INSERT INTO ntf_notice_target (notice_id, tag, created_at, created_by, updated_at, updated_by) VALUES (?, 'noi-bo', ?, ?, ?, ?)").run(tinTk, lucTin, TK.id, lucTin, TK.id);
   // Trạng thái lệnh Xoá cho phép (kế hoạch «Quyết định», ruling 6): không số dư, không quan hệ mở với hồ sơ còn sống, đơn của TK đã giao.
   for (const p of [TK.party, HS.id, HP.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE (from_party_id IN (?1, ?2) OR to_party_id IN (?1, ?2)) AND valid_to_date IS NULL", HS.id, TK.party)[0].n, 0, "gieo: còn quan hệ mở");
