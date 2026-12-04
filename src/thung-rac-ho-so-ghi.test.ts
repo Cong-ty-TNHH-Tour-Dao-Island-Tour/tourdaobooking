@@ -148,11 +148,13 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
   // + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut — route công khai, không 410 (dò); ruling 16 làm route không gặp tổ chức đã xoá.
   // + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan — lệnh sổ chi phí chuyến (ADR-0165 Đ3).
   // − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng» (lưới — chỉ chạy trên chuyến chưa xuất bến).
-  assert.ok(TRAN_MIEN_HO_SO <= 47, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19 + 2 lệnh sổ chi phí chuyến — ruling 25, 32)");
+  // − 2 (vòng sửa 1 Task 6 phần 2, soát m1; ruling 25 «miễn chỉ cho chuyến đã chạy»): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong.
+  assert.ok(TRAN_MIEN_HO_SO <= 45, "TRAN_MIEN_HO_SO chỉ được giảm (39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19; bốn lệnh sổ chi phí chuyến của ruling 25 đã sang «qua cổng» — ruling 32, vòng sửa 1 m1)");
   assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
   // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn) − 1 (ruling 19: POST /api/dang-ky/phieu/rut, cùng lý do)
-  // − 4 (ruling 25: bốn lệnh chi phí chuyến xe thuê là lệnh sổ tiền, thân không nhận mã hồ sơ — xếp lúc lập là sai, nay miễn) + 2 (ruling 32: hai lệnh đặt giá qua cổng làm lưới).
-  assert.equal(SAN_CAN_CONG_HO_SO, 73, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026) − 1 (ruling 17) − 1 (ruling 19) − 4 (ruling 25) + 2 (ruling 32); hạ sàn phải nói vì sao xếp lúc lập là sai");
+  // − 4 (ruling 25: bốn lệnh chi phí chuyến xe thuê là lệnh sổ tiền, thân không nhận mã hồ sơ — xếp lúc lập là sai, nay miễn) + 2 (ruling 32: hai lệnh đặt giá qua cổng làm lưới)
+  // + 2 (vòng sửa 1 Task 6 phần 2, soát m1: điều chỉnh, đảo dòng qua cổng trên chuyến chưa chạy xong — siết).
+  assert.equal(SAN_CAN_CONG_HO_SO, 75, "SAN_CAN_CONG_HO_SO = số route cần cổng lúc lập (77, 04/12/2026) − 1 (ruling 17) − 1 (ruling 19) − 4 (ruling 25) + 2 (ruling 32) + 2 (vòng sửa 1 m1); hạ sàn phải nói vì sao xếp lúc lập là sai");
 });
 
 test("CONG_HO_SO_DA_XOA: bộ gom thấy route đã biết ở đúng nhóm (chống bài rỗng); MANG_MA_HO_SO bắt đúng khuôn", () => {

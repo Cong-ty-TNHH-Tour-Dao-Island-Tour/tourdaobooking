@@ -91,7 +91,12 @@ export function choChayThieuDangAp(t: TripRow, xe: XeDieuPhoiRow | undefined, ch
  * trạng thái). Ruling 30: chuyến huỷ không phải chuyến đã chạy ⇒ câu trung tính như chuyến lên kế hoạch.
  */
 export const canTenTaiXeLichSu = (trips: readonly TripRow[], taiXe: readonly { partyId: string }[]): string[] =>
-  trips.filter((t) => (t.status === "ENDED" || t.status === "ENDED_INTERRUPTED") && t.driver_party_id !== null && !taiXe.some((x) => x.partyId === t.driver_party_id)).map((t) => t.id);
+  trips.filter((t) => laChuyenDaChay(t.status) && t.driver_party_id !== null && !taiXe.some((x) => x.partyId === t.driver_party_id)).map((t) => t.id);
+/**
+ * Chuyến ĐÃ CHẠY XONG (ruling 30: ENDED, ENDED_INTERRUPTED — chuyến huỷ chưa từng chạy). MỘT luật cho tên người đã lái (`canTenTaiXeLichSu`; câu `TEN_TAI_XE_DA_CHAY` của chuyen-repo.ts
+ * cùng tập) và cổng hồ sơ của lệnh chi phí điều chỉnh / đảo dòng (ruling 25: miễn chặn chỉ cho chuyến đã chạy — vòng sửa 1 Task 6 phần 2, soát m1).
+ */
+export const laChuyenDaChay = (trangThai: string): boolean => trangThai === "ENDED" || trangThai === "ENDED_INTERRUPTED";
 
 export function chuyenTomTat(
   t: TripRow, v: { xe: XeDieuPhoiRow | undefined; chung: DuLieuChung; stops: readonly StopRow[]; allocs: readonly AllocRow[]; events: readonly EventRow[]; lyDoGiu: readonly LyDoGiu[];

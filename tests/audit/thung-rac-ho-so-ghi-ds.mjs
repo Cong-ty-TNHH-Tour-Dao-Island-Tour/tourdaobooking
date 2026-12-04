@@ -59,9 +59,8 @@ const MA_VAO_CONG_KHAI = "gửi phiếu đăng ký kèm «mã vào tổ chức»
 // Ruling 19 (Task 5 vòng 3): cùng nguyên tắc ruling 17 — route công khai không bao giờ trả 410 (dò).
 const RUT_CONG_KHAI = "người đăng ký RÚT phiếu của chính mình — route CÔNG KHAI (cổng là cookie đăng ký, không lời hỏi quyền): không trả 410 (dò). Ruling 16 chặn lệnh Xoá tổ chức khi lời mời của nó đang GIỮ CHỖ cho phiếu chưa xong, nên route này không bao giờ gặp tổ chức đã xoá; bỏ giữ chỗ chỉ gỡ một tham chiếu (ruling 19)";
 const SO_TIEN = "lệnh sổ tiền (cọc, hoàn, nộp, quyết toán, điều chỉnh, phân định, Thay lần thu, soát, gỡ biên lai, nhập phần mềm kế toán) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; sổ bil_* miễn ở trigger 0198; hồ sơ còn số dư thì không xoá được, phân định MỚI lên hồ sơ đã xoá bị bil_attribution_ruling_check từ chối (cột active)";
-// Ruling 25 (Task 6 phần 2): lệnh sổ CHI PHÍ CHUYẾN XE THUÊ — không dùng SO_TIEN (câu đó nói sổ bil_* và bil_attribution_ruling_check, sai với vc_trip_cost_line). Ruling 32: chỉ còn
-// điều chỉnh và đảo dòng (lấy lại giá bảng / giá thoả thuận sang «qua cổng» — DA_GAN_CONG_HO_SO).
-const CHI_PHI_CHUYEN = "lệnh sổ CHI PHÍ CHUYẾN XE THUÊ (điều chỉnh, đảo dòng) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy» (ruling 25): thân không nhận mã hồ sơ, nhà xe chịu chi phí lấy từ chuyến / dòng cũ (nhaXeChiuChiPhi); vc_trip_cost_line không có trigger 0198 (ruling 1). Điều chỉnh và đảo dòng của nhà xe ĐÃ XOÁ vẫn ghi được — chuyến đã chạy, chuyến huỷ, và phí huỷ muộn cho nhà xe cũ của chuyến đã đổi sang xe công ty (khuôn 4.7, chuyến đó không còn chặn lệnh Xoá nhà xe cũ). Bài src/thung-rac-ho-so-route-ghi-don.test.ts «ruling 25»";
+// Ruling 25 (Task 6 phần 2) từng có lý do miễn riêng CHI_PHI_CHUYEN cho lệnh sổ chi phí chuyến xe thuê. Ruling 32 chuyển hai lệnh đặt giá, vòng sửa 1 (soát m1) chuyển nốt điều chỉnh và
+// đảo dòng sang «qua cổng» (cổng chỉ trên chuyến chưa chạy xong) — lý do đó không còn route nào dùng nên đã bỏ.
 
 /** Đường dẫn mang mã hồ sơ / tài khoản (khuôn MANG_MA_DON của Phần 1): không được ở «không chạm». `:pid` KHÔNG tính — mỗi chỗ một nghĩa (phiếu tự khai, phiếu xoá, phiếu của tôi). */
 export const MANG_MA_HO_SO = /^\/api\/(?:parties|staff|to-chuc|pricing\/ho-so)\/:id\b|:partyId\b|:staffId\b/;
@@ -75,7 +74,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 47; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»
+export const TRAN_MIEN_HO_SO = 45; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 0; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −5 orders; Task 6 phần 2: −4 (ruling 25: bốn lệnh chi phí chuyến sang miễn) ⇒ RỖNG
 /**
@@ -87,7 +86,8 @@ export const TRAN_CHUA_GAN_CONG_HO_SO = 0; // 77 lúc lập; Task 5 Bước 4: �
 // Ruling 25 (Task 6 phần 2): bốn lệnh chi phí chuyến xe thuê (chi-phi/dieu-chinh, /dao, /chup-lai, /gia-thoa-thuan) xếp «chưa gắn cổng» lúc lập là sai — đó là lệnh SỔ TIỀN của
 // chuyến (ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»), thân không nhận mã hồ sơ; đúng là miễn ⇒ −4.
 // Ruling 32: hai trong bốn lệnh đó (lấy lại giá bảng, giá thoả thuận) qua cổng làm LƯỚI ⇒ +2 (siết lại sàn theo số route cần cổng).
-export const SAN_CAN_CONG_HO_SO = 73;
+// Vòng sửa 1 Task 6 phần 2 (soát m1; ruling 25 «miễn chỉ cho chuyến ĐÃ CHẠY»): hai lệnh còn lại (điều chỉnh, đảo dòng) qua cổng trên chuyến chưa chạy xong ⇒ +2 (siết).
+export const SAN_CAN_CONG_HO_SO = 75;
 
 /** Tên hàm cổng của từng loại cổng (loại trong LOAI_CONG). Một nguồn cho bài «route → cổng bắt buộc». */
 export const HAM_CUA_LOAI_CONG = { "hồ sơ": ["chanGhiHoSoDaXoa"], "tài khoản": ["chanGhiTaiKhoanDaXoa"], "cả hai": ["chanGhiHoSoDaXoa", "chanGhiTaiKhoanDaXoa"] };
@@ -188,6 +188,11 @@ export const DA_GAN_CONG_HO_SO = {
   // Ruling 32 (Task 6 phần 2): hai lệnh đặt giá chỉ chạy trên chuyến CHƯA XUẤT BẾN (chuyến đó chặn lệnh Xoá nhà xe / tài xế) — cổng là LƯỚI trên nhà xe và tài xế của chuyến PLANNED.
   "POST /api/van-chuyen/chuyen/:id/chi-phi/chup-lai": "hồ sơ",
   "POST /api/van-chuyen/chuyen/:id/chi-phi/gia-thoa-thuan": "hồ sơ",
+  // Vòng sửa 1 Task 6 phần 2 (soát m1; ruling 25 «miễn chặn chỉ cho chuyến ĐÃ CHẠY»): điều chỉnh, đảo dòng gọi cổng trên nhà xe / tài xế của chuyến CHƯA chạy xong (lên kế hoạch, đang chạy —
+  // lưới; đã huỷ — chặn thật); chuyến đã chạy xong (laChuyenDaChay) đi tiếp không cổng — lệnh sổ tiền vẫn chạy (ADR-0165 Đ3). Rời nhóm miễn (lý do CHI_PHI_CHUYEN cũ đã bỏ).
+  // Giới hạn đã báo người điều phối: chuyến đã đổi sang xe công ty — nhà xe chịu chi phí là nhà xe CŨ, cổng theo chuyến không chạm nhà xe đó.
+  "POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh": "hồ sơ",
+  "POST /api/van-chuyen/chuyen/:id/chi-phi/dao": "hồ sơ",
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -236,9 +241,8 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/staff/:id/khoi-phuc": KHOI_PHUC,
   "POST /api/dang-ky/phieu/gui": MA_VAO_CONG_KHAI, // ruling 17 (Task 5 vòng 2): +1 trần miễn
   "POST /api/dang-ky/phieu/rut": RUT_CONG_KHAI, // ruling 19 (Task 5 vòng 3): +1 trần miễn
-  // Ruling 25 (Task 6 phần 2): +4 trần miễn — rời «chưa gắn cổng». Ruling 32: −2 (lấy lại giá bảng, giá thoả thuận sang «qua cổng»).
-  "POST /api/van-chuyen/chuyen/:id/chi-phi/dao": CHI_PHI_CHUYEN,
-  "POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh": CHI_PHI_CHUYEN,
+  // Ruling 25 (Task 6 phần 2): +4 trần miễn — rời «chưa gắn cổng». Ruling 32: −2 (lấy lại giá bảng, giá thoả thuận sang «qua cổng»). Vòng sửa 1 (soát m1): −2 (điều chỉnh, đảo dòng
+  // sang «qua cổng» trên chuyến chưa chạy xong — DA_GAN_CONG_HO_SO).
 };
 
 /** @type {Record<string, { task: string; cong: string; ghiChu: string }>} */
