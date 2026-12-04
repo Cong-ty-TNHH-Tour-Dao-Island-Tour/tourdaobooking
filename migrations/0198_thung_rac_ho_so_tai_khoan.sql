@@ -67,8 +67,9 @@
 --     registration_org_fill_legal, tc_dong_quan_ly, tc_dong_thanh_vien, tc_dong_thanh_vien_gac, tc_dat_da_gui) → CHẶN (cổng máy chủ Task 5 trả 410 trước).
 --   Dọn kho tệp: purge_attachment, purge_attachment_without_keep_reason, mark_attachment_r2_deleted → MIỄN (c). Không lượt Cron nào chạm pty_attachment (Cron của src/index.ts:
 --     đồng bộ danh mục, dọn ảnh vé, nhắc hạn Trả sau, dọn phiếu đăng ký, soát tiền); lượt quét «tải dở dang» / «chạy lại» là route, một lô nhiều hồ sơ ⇒ miễn (c) đủ.
---   Lời mời tổ chức: lm_het_han, lm_an_danh (Cron dọn phiếu đăng ký, nhiều tổ chức một câu) → KHÔNG trigger sửa (đi qua); lm_dung / lm_dung_phieu chèn quan hệ MEMBER_OF
---     cùng lô ⇒ vấp chặn chèn quan hệ; lm_huy, lm_giu_cho, lm_bo_giu theo một lời mời ⇒ cổng máy chủ Task 5. tc_dong_yeu_cau (pty_org_transfer_request) → đi qua.
+--   Lời mời tổ chức: lm_het_han, lm_an_danh (Cron dọn phiếu đăng ký, nhiều tổ chức một câu) và lm_bo_giu (Cron: một lô bỏ giữ chỗ cho nhiều phiếu hết hạn) → KHÔNG
+--     trigger sửa (đi qua); lm_dung / lm_dung_phieu chèn quan hệ MEMBER_OF cùng lô ⇒ vấp chặn chèn quan hệ; lm_huy, lm_giu_cho (một lời mời, người bấm) ⇒ cổng máy chủ
+--     Task 5. tc_dong_yeu_cau (pty_org_transfer_request) → đi qua.
 --   staff (8 câu): set_pin_activate → CHẶN; update → CHẶN khi đổi SĐT / bật lại, ĐI QUA khi ngưng hoặc giữ nguyên; touch_credentials(_if_changed) (lô ngưng, gỡ Face ID) →
 --     đi qua; record_login, mfa_grace_if_null (WHERE active = 1) → không với tới; set_pin (đặt lại PIN), mfa_enroll_set → không chặn ở CSDL, cổng máy chủ Task 5.
 --   Đổi bên trỏ hồ sơ bằng UPDATE (khảo sát vế SET của mọi câu): orders changeBooker, sửa nháp (BOOKER_VALUE ra NULL — Task 6), order_sales_invitee_write → CHẶN khi giá trị
@@ -76,6 +77,14 @@
 --     vc_vehicle, vc_trip_driver, vc_transfer_request → cổng máy chủ Task 6.
 --   Câu chèn NHIỀU hồ sơ trong một câu: chỉ an_danh_xac_minh_lai (tập hồ sơ của một phiếu — miễn b). Mọi INSERT … SELECT … FROM khác vào bảng trỏ hồ sơ / tài khoản đều theo
 --     MỘT hồ sơ / một đơn (chép tệp phiếu đăng ký, xác minh khi duyệt, địa chỉ từ phiếu tự khai, hạng khi đăng ký, sự kiện nhả việc của một đơn).
+--   Lô / vòng lặp ghi NHIỀU bản ghi (bài học A1 Phần 1 — một bản ghi đã xoá trong lô làm đổ việc của mọi người) — đã kiểm: chèn stf_permission /
+--     stf_permission_adjustment chỉ theo MỘT tài khoản mỗi lô (staff setPermissionStatements, roleChangeStatements, tạo tài khoản); chưa có lô tính lại quyền cho nhiều
+--     tài khoản (L2 của ADR-0240 — va chạm giao Task 3 Bước 0). fbk_ticket: câu chèn (feedback insert yêu cầu) đặt submitter_id = người đang đăng nhập, KHÔNG đặt
+--     assignee_id (giao / nhận việc là UPDATE) ⇒ phiếu của người còn sống không vướng thành viên nhóm hỗ trợ đã xoá. fbk_team_member, ntf_push_sub: một tài khoản mỗi
+--     câu. dsp_*, ord_service_terms: một đơn mỗi lô — riêng lô XÁC NHẬN chép bên cung ứng / bên bán của MỌI điều khoản còn hiệu lực (DK_NGAY) vào ord_service_terms, nên
+--     dựa vào điều kiện Xoá của Task 2 (hồ sơ còn điều khoản cung ứng, mức hoa hồng, cấp riêng còn hiệu lực hoặc sắp áp thì không xoá được). Cron không chèn bảng nào
+--     được canh: đồng bộ danh mục, dọn ảnh vé, nhắc hạn Trả sau (bil_credit_reminder — miễn), dọn phiếu đăng ký (chỉ UPDATE, không chạm cột hồ sơ của dk_registration),
+--     soát tiền (chỉ đọc). Làm sạch bản dùng thử DROP bảng (không vướng trigger không-xoá dòng Thùng rác); bản mẫu dùng thử dựng lại trọn (đã thử xuất rồi nạp: 0 lỗi).
 
 CREATE TABLE pty_party_trash (
   id             TEXT PRIMARY KEY,
