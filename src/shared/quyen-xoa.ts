@@ -4,17 +4,36 @@
 // Bốn điều kiện của Đ3: (i) ô `data.trash`; (ii) ô quản lý loại bản ghi, ĐÚNG phạm vi — hai lần hỏi cùng một bảng quyền; (iii), (iv) điều kiện dữ liệu của ADR-0164 Đ2 (khách trên
 // chuyến, vé đã cấp) do route xét SAU hàm này vì cần đọc CSDL; luật «đơn đã có tiền chỉ Toàn quyền» (Đ4) xét ở đây, «là Toàn quyền» = có ô `data.restore` (không viết cứng mã).
 // Thuần, không I/O. Import kèm đuôi .ts. Test cạnh tệp: quyen-xoa.test.ts.
-import { can, type PermissionHolder } from "./permissions.ts";
+import { can, type PermissionCode, type PermissionHolder } from "./permissions.ts";
+import { canManageAccount, chamTaiKhoanTienDuoc, TIEN_CHI_TOAN_QUYEN_MESSAGE } from "./roles.ts";
 
-export type MaTuChoiXoa = "khong_co_quyen_xoa" | "ngoai_pham_vi" | "don_co_tien";
+export type MaTuChoiXoa =
+  | "khong_co_quyen_xoa" | "ngoai_pham_vi" | "don_co_tien"
+  | "la_cong_ty_chu" | "ho_so_gan_tai_khoan" | "ho_so_da_gop" | "chinh_minh" | "tai_khoan_cap_tren" | "tai_khoan_giu_tien";
 export type KetQuaQuyenXoa = { duoc: true } | { duoc: false; ma: MaTuChoiXoa };
+
+/** Câu «ngoài phạm vi» theo loại bản ghi. Chữ của «don» giữ NGUYÊN như hôm nay (màn đơn). Chữ «ho_so», «tai_khoan» và các câu mã mới bên dưới: CHỜ CHỦ CHỌN, chưa khai bảng tham chiếu. */
+export const CAU_NGOAI_PHAM_VI_THEO_LOAI = {
+  don: "Đơn này ngoài phạm vi bạn được xoá: bạn chỉ xoá được đơn mình được sửa.",
+  ho_so: "Bạn không được sửa hồ sơ này nên cũng không xoá được hồ sơ này.",
+  tai_khoan: "Bạn không được sửa tài khoản này nên cũng không xoá được tài khoản này.",
+} as const;
 
 /** Câu từ chối nói rõ lý do (tiêu chí 6) — một nguồn cho máy chủ (403) và giao diện (hộp báo). Tên «Quyền xoá», «Toàn quyền» theo bảng tham chiếu (ADR-0238 «Tên gọi», C4). */
 export const CAU_TU_CHOI_XOA: Readonly<Record<MaTuChoiXoa, string>> = {
   khong_co_quyen_xoa: "Bạn chưa có «Quyền xoá». Chỉ Toàn quyền cấp được quyền này.",
-  ngoai_pham_vi: "Đơn này ngoài phạm vi bạn được xoá: bạn chỉ xoá được đơn mình được sửa.",
+  ngoai_pham_vi: CAU_NGOAI_PHAM_VI_THEO_LOAI.don, // giữ chữ ký cũ cho các nơi đang dùng cho đơn; loại khác dùng CAU_NGOAI_PHAM_VI_THEO_LOAI
   don_co_tien: "Đơn đã có tiền nên chỉ Toàn quyền xoá được. Hãy nhờ Toàn quyền.",
+  la_cong_ty_chu: "Đây là hồ sơ công ty chủ của Nền tảng nên không xoá được.",
+  ho_so_gan_tai_khoan: "Hồ sơ này đang gắn với một tài khoản. Hãy xoá tài khoản, không xoá riêng hồ sơ.",
+  ho_so_da_gop: "Hồ sơ này đã được gộp vào hồ sơ khác nên không xoá riêng được.",
+  chinh_minh: "Bạn không tự xoá được tài khoản của chính mình.",
+  tai_khoan_cap_tren: "Tài khoản này ở cấp cao hơn quyền của bạn nên chỉ Toàn quyền xoá được.",
+  tai_khoan_giu_tien: TIEN_CHI_TOAN_QUYEN_MESSAGE, // nguyên văn ADR-0090 đ1
 };
+
+/** Chọn câu từ chối cho một loại bản ghi: chỉ «ngoai_pham_vi» khác nhau theo loại. */
+export const cauTuChoiXoa = (ma: MaTuChoiXoa, loai: keyof typeof CAU_NGOAI_PHAM_VI_THEO_LOAI): string => (ma === "ngoai_pham_vi" ? CAU_NGOAI_PHAM_VI_THEO_LOAI[loai] : CAU_TU_CHOI_XOA[ma]);
 
 /**
  * Đ4: luật «đơn đã có tiền chỉ Toàn quyền xoá» ÁP cho người này (không có ô `data.restore`). MỘT định nghĩa cho `quyenXoaDon` và cho route Xoá (thêm câu gác tiền vào lô đúng khi luật áp —
@@ -31,5 +50,31 @@ export function quyenXoaDon(who: PermissionHolder, don: { ownerId: string; assig
   if (!can(who, "data.trash")) return { duoc: false, ma: "khong_co_quyen_xoa" };
   if (!can(who, "order.modify", { ownerId: don.ownerId, assigned: don.assigned })) return { duoc: false, ma: "ngoai_pham_vi" };
   if (don.coTien && luatDonCoTienApCho(who)) return { duoc: false, ma: "don_co_tien" };
+  return { duoc: true };
+}
+
+/**
+ * Hồ sơ KHÔNG gắn tài khoản (ADR-0238 Phần 2, Đ3). Thứ tự xét CỐ ĐỊNH: `data.trash` → `party.write` → công ty chủ → gắn tài khoản → đã gộp.
+ * Các cờ do route đọc CSDL rồi truyền vào (đọc lỗi thì truyền `true` — từ chối kín). Điều kiện dữ liệu khác (đơn chưa xoá, số dư…) xét SAU hàm này ở module.
+ */
+export function quyenXoaHoSo(who: PermissionHolder, hs: { ganTaiKhoan: boolean; congTyChu: boolean; daGop: boolean }): KetQuaQuyenXoa {
+  if (!can(who, "data.trash")) return { duoc: false, ma: "khong_co_quyen_xoa" };
+  if (!can(who, "party.write")) return { duoc: false, ma: "ngoai_pham_vi" };
+  if (hs.congTyChu) return { duoc: false, ma: "la_cong_ty_chu" };
+  if (hs.ganTaiKhoan) return { duoc: false, ma: "ho_so_gan_tai_khoan" };
+  if (hs.daGop) return { duoc: false, ma: "ho_so_da_gop" };
+  return { duoc: true };
+}
+
+/**
+ * Tài khoản (ADR-0238 Phần 2, Đ3). Thứ tự xét CỐ ĐỊNH: `data.trash` → `account.edit` → chính mình → `canManageAccount` (cấp bậc) → `chamTaiKhoanTienDuoc` (ADR-0090 đ1).
+ * «Toàn quyền cuối cùng» KHÔNG xét ở đây: đó là câu gác trong lô ghi (cần đọc CSDL).
+ */
+export function quyenXoaTaiKhoan(who: PermissionHolder & { id: string }, tk: { id: string; permissions: readonly PermissionCode[] }): KetQuaQuyenXoa {
+  if (!can(who, "data.trash")) return { duoc: false, ma: "khong_co_quyen_xoa" };
+  if (!can(who, "account.edit")) return { duoc: false, ma: "ngoai_pham_vi" };
+  if (who.id === tk.id) return { duoc: false, ma: "chinh_minh" };
+  if (!canManageAccount(who.permissions, tk.permissions)) return { duoc: false, ma: "tai_khoan_cap_tren" };
+  if (!chamTaiKhoanTienDuoc(who, tk)) return { duoc: false, ma: "tai_khoan_giu_tien" };
   return { duoc: true };
 }
