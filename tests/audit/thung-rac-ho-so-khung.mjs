@@ -209,7 +209,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 50; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 38; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới), −12 (đọc mã: 10 «không đọc hồ sơ», 2 «không với tới»). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -244,10 +244,7 @@ export const PHAI_NHAY_HO_SO = [
  * PHAI_NHAY_HO_SO». Mỗi dòng: cần gieo gì. Rỗng ở cuối Task 6.
  */
 export const CHUA_NHAY_HO_SO = {
-  "GET /api/anh-ban-giao/don/:orderId/tom-tat": "đọc người phụ trách của đơn (kiểm quyền) — cần gieo ảnh bàn giao do TK tải trên đơn cũ, xem tóm tắt có tên người tải không",
-  "GET /api/catalog/for-order": "danh mục cho form lập đơn, đọc hồ sơ / tài khoản (bên đặt của người gọi?) — cần đọc mã: có liệt kê người khác không",
   "GET /api/dispatch/mine": "việc của người gọi (người phụ trách) — cần gieo đơn do TK lập / nhận Bán hàng mà một ghế phụ trách, xem thân có tên TK không",
-  "GET /api/feedback/teams": "danh sách nhóm hỗ trợ — TK là thành viên mà thân không mang dấu; cần gieo TK làm trưởng nhóm, xem thân có tên không",
   "GET /api/kenh-thu-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: nhãn của ai, gieo cho TK là người đó",
   "GET /api/ledger": "cần gieo khoản thu «Công ty thu» chuyển khoản do tài khoản đã xoá khai, Kế toán chưa xác nhận (nhánh «chờ xác nhận» của Sổ công nợ hiện tên người khai, không có cổng số dư — soát Task 4 Important 1) — Task 6 gieo; nhiều khả năng thành ngoại lệ sổ tiền giữ tên (ruling 7b)",
   "GET /api/ledger/adjustment-requests": "yêu cầu điều chỉnh sổ — cần gieo yêu cầu đã duyệt có bên nợ / người gửi là TK",
@@ -256,15 +253,12 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/ledger/phan-dinh-cua-toi": "phân định mà người gọi là bên chịu — cần gieo phân định do TK đề nghị / quyết (TK cần quyền Kế toán / Quản trị) cho một ghế",
   "GET /api/ledger/tu-ghi": "dòng tiền tự ghi chờ soát (ADR-0187) — TK tự thu đơn mình lập mà thân không mang dấu; cần đọc mã: dòng nào vào danh sách, gieo đúng dòng đó",
   "GET /api/orders/:id/cong-no-dai-ly": "công nợ đại lý của đơn — đơn cũ không có bên đặt đại lý (409); cần gieo đơn cũ của TK có bên đặt là tổ chức đại lý",
-  "GET /api/orders/:id/han-muc-tu-choi": "hạn mức Từ chối của người phụ trách đơn (đơn cũ đã giao ⇒ 403) — cần gieo đơn huỷ / đã giao mà TK từng Từ chối",
   "GET /api/orders/:id/nhap-ke-toan": "chưa xét: đọc nhãn người của đơn — đơn cũ do TK lập, phụ trách mà thân không mang dấu; cần đọc mã: nhãn dùng vào đâu",
   "GET /api/orders/:id/passengers": "chưa xét: đọc nhãn người của đơn (kiểm quyền?) — đơn cũ do TK lập; cần đọc mã: thân có tên người nhập hành khách không",
-  "GET /api/orders/:id/qr-thanh-toan": "chưa xét: đọc nhãn người của đơn — QR đọc tài khoản công ty chủ; cần đọc mã: thân có tên người lập / phụ trách không",
   "GET /api/orders/:id/receipt": "chưa xét: đọc nhãn người và hồ sơ công ty chủ — người thu của đơn cũ là TK mà biên nhận không mang dấu; cần đọc mã: biên nhận có tên người thu không",
   "GET /api/orders/:id/thuong-mai": "phần thương mại (bên cung ứng, người hưởng) — đơn chưa xoá đứng tên hồ sơ chặn xoá; cần xét người hưởng là tài xế taxi đã xoá trên đơn ĐÃ XOÁ hoặc ghi không với tới",
   "GET /api/orders/:id/tu-choi-truoc": "lần Từ chối trước của đơn — cần gieo lần Từ chối của TK trên đơn cũ",
   "GET /api/orders/cho-chup-bu": "đơn cũ chưa có bản chụp thương mại — cần gieo đơn chưa chụp (dữ liệu cũ) do TK lập",
-  "GET /api/orders/chua-co-ban-hang": "đơn chưa có Bán hàng phụ trách — cần gieo đơn đã giao / đã huỷ do TK lập, chưa có Bán hàng (đơn chưa giao là việc dở)",
   "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
   "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
@@ -273,14 +267,11 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/pricing/hoa-hong/:id/sua": "xem trước Sửa một mức (tham số = mức theo loại của Phần 1) — cần gieo mức riêng đã hết hạn của HS",
   "GET /api/pricing/loai-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: người tạo / người sửa loại đối tác? gieo cho TK",
   "GET /api/pricing/muc-ta": "chưa xét: đọc nhãn người và hồ sơ — cần đọc mã: hồ sơ / người nào hiện ở chính sách mức, gieo cho HS / TK",
-  "GET /api/thong-bao/da-gui": "tin đã gửi (người gửi) — cần gieo tin thủ công do TK gửi (TK cần quyền gửi tin)",
   "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — S1 không thấy dấu (chưa đọc mã: tin nào vào route này); từ 4bfd58275 mọi câu đọc tin của module chỉ nối tên người làm / người gửi khi tài khoản không ở Thùng rác. Cần đọc mã, gieo tin nêu tên TK mà route này trả",
   "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
-  "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt — hạn mức mở chặn xoá (P2-2); cần xét hạn mức đã đóng có hiện, không thì ghi không với tới",
   "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
   "GET /api/tra-sau/han-muc": "danh sách hạn mức Trả sau — cần gieo hạn mức ĐÃ ĐÓNG của HS (hạn mức mở chặn xoá — P2-2)",
   "GET /api/van-chuyen/ban-tai-xe": "bàn tài xế — TK là tài xế công ty CÓ GPLX còn hạn (gieo từ bc5a5ed60) mà thân vẫn không mang dấu ở S1: điều kiện hiện chưa rõ (chưa đọc mã — ngày, chuyến, khung bận?)",
-  "GET /api/van-chuyen/ban-xe": "bàn xe (xe, chủ xe, tài xế) — chuyến TK lái là chuyến của NGÀY MAI mà thân không mang dấu; cần đọc mã: điều kiện ngày, gieo theo đó",
   "GET /api/van-chuyen/chi-phi": "bảng kê chi phí xe — cần gieo chi phí của chuyến TK lái (người nhận / người ghi)",
   "GET /api/van-chuyen/chuyen/:id/chi-phi": "chi phí của chuyến TK lái — cần gieo dòng chi phí (người ghi / người nhận là TK)",
   "GET /api/van-chuyen/chuyen/:id/cuu-ho": "cứu hộ chuyến gián đoạn TK lái — thân không mang dấu: cần đọc mã (tài xế thay, xe nhận), gieo theo đó",
@@ -289,11 +280,8 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/van-chuyen/xe-cua-don/:orderId": "xe của đơn — đơn cũ không có chặng đón; cần gieo đơn cũ có chặng lên chuyến TK lái",
   "GET /api/van-chuyen/xe/:id": "chi tiết xe (tham số = xe công ty của Phần 1) — cần gieo xe đã ngừng của HS",
   "GET /api/van-chuyen/xe/:id/ban": "lịch bận của xe — như GET /api/van-chuyen/xe/:id",
-  "GET /api/ve/don/:orderId": "chưa xét: đọc nhãn người của đơn — đơn cũ không có vé; cần gieo vé do TK giao / quét trên đơn cũ",
   "GET /api/ve/lo/:id/ve-trong-lo": "vé trong lô (mã lô giả ⇒ 404) — cần gieo lô vé có vé do TK giao",
   "GET /api/ve/tim": "tìm vé theo số sê-ri (số sê-ri của Phần 1 không có ⇒ 404) — cần gieo vé do TK giao, xem thân có tên người giao",
-  "GET /ve/:token": "trang vé công khai (có thể hiện người liên hệ của đơn) — cần gieo vé của đơn do TK phụ trách",
-  "POST /api/ledger/balances": "số dư theo đơn — đơn cũ đã thu đủ, số dư 0: cần đọc mã: thân có tên người giữ tiền không, gieo đơn TK còn giữ một phần đã nộp",
 };
 
 /** Route ĐÃ ĐỌC mã và KHÔNG đọc tên / số liên lạc / giấy tờ của hồ sơ — ghi tay, CHỈ cho route máy không tự xếp được. Route có tên mà máy tự xếp được ⇒ đỏ «thừa». */
@@ -321,6 +309,17 @@ export const KHONG_DOC_HO_SO = {
   "GET /api/ve/anh/:allocationId": "byte ảnh vé của một phân bổ (mã giả ⇒ 404)",
   "GET /api/ve/lo-da-huy/:veId/anh": "byte ảnh một vé thuộc lô đã huỷ (mã giả ⇒ 404)",
   "GET /api/ve/lo/:id/xem-truoc-huy": "chỉ đếm vé của lô (mã giả ⇒ 404) — không tên / số liên lạc",
+  // Task 6 phần 2 (đọc mã từng route): câu đọc hồ sơ chỉ để xét quyền / bên đặt của NGƯỜI GỌI; thân không tên, liên hệ, giấy tờ, mã hồ sơ / tài khoản của ai.
+  "POST /api/ledger/balances": "số tiền theo mã đơn (balances: phải thu, đã thu, còn lại…; noDoiTac: số nợ + nhãn cố định) — câu đọc hồ sơ (người quản lý có hiệu lực, bên đặt, người lập) chỉ để lọc đơn xem được; mã đơn đã xoá bị bỏ (Task 5)",
+  "GET /api/orders/:id/han-muc-tu-choi": "thân chỉ số lượt Từ chối CÒN LẠI của người gọi ({ conLai }) — đọc người phụ trách đơn để kiểm quyền (chỉ chính người đang phụ trách)",
+  "GET /api/orders/chua-co-ban-hang": "thẻ «đơn chưa có Bán hàng phụ trách»: mã đơn, mã hiển thị, ngày, tên dịch vụ, cờ «của tôi» — không tên người lập / người phụ trách (view v_dsp_sales_owner chỉ để biết đơn đã có Bán hàng chưa)",
+  "GET /api/anh-ban-giao/don/:orderId/tom-tat": "tóm tắt ảnh bàn giao: số ảnh + cờ «tải được» — không tên người tải (đọc người phụ trách đơn để kiểm quyền)",
+  "GET /api/thong-bao/da-gui": "tin đã gửi (chỉ Toàn quyền): tiêu đề, nhóm nhận (mã vai), lúc gửi / thu hồi, số người nhận và số đã hiểu — không tên người gửi / người nhận; số người nhận chỉ tính tài khoản đang hoạt động (tài khoản đã xoá staff.active = 0)",
+  "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt: chỉ cờ và số (coHanMuc, conDuocDung, coDonQuaHan, giờ trả) — đọc tư cách thay mặt của người gọi để chọn bên đặt; không tên, liên hệ, mã người khác",
+  "GET /api/ve/don/:orderId": "khối vé của đơn: dịch vụ, số vé cần / giữ / đã dùng (chỉ con số — ADR-0175 §2.7), đường dẫn khách (mã, hạn, lượt mở — không token), mã phân bổ, cờ — không tên người giao / quét",
+  "GET /ve/:token": "trang vé CÔNG KHAI của khách (token giả ⇒ 404): chỉ ô ảnh vé theo thứ tự, nhóm khách, ngày hiệu lực — không tên, liên hệ người nào (kể cả người liên hệ của đơn)",
+  "GET /api/feedback/teams": "danh sách nhóm hỗ trợ (mã, tên, mô tả nhóm) + tư cách nhóm của CHÍNH người gọi (mã nhóm, vai) — không tên thành viên",
+  "GET /api/catalog/for-order": "danh mục dịch vụ cho form lập đơn (mã, tên, giá, nhóm, giá mùa vụ) — câu đọc hồ sơ chỉ tìm bên đặt đang thay mặt của người gọi để áp luật bán (ADR-0146 Đ4); không tên, liên hệ người nào",
 };
 
 /** Route đọc hồ sơ mà hồ sơ / tài khoản đã xoá KHÔNG BAO GIỜ tới được theo cấu trúc (điều kiện của lệnh Xoá, trigger 0198) — kèm lý do. Thấy dấu ở S1 ⇒ đỏ. */
@@ -354,6 +353,9 @@ export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/van-chuyen/chuyen/:id/xe-nhan": `chuyến :id phải ĐANG CHẠY (khác ⇒ 409); xe nhận là chuyến đang chạy — tài xế, người đi kèm đã xoá không có chuyến PLANNED / RUNNING (việc dở chặn xoá — kế hoạch «Quyết định»)`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id": `chỉ phục vụ chuyến NGƯỜI GỌI đang lái (src/CLAUDE.md) — chuyến TK lái trả 404 mọi ghế; tài khoản đã xoá không đăng nhập được`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id/xe-nhan": `như GET /api/van-chuyen/cuoc-cua-toi/:id, cộng điều kiện chuyến đang chạy của GET /api/van-chuyen/chuyen/:id/xe-nhan`,
+  // Task 6 phần 2 (đọc mã từng route).
+  "GET /api/orders/:id/qr-thanh-toan": `${CONG_TY_CHU}: thân QR chỉ mã đơn, số tiền, tên công ty chủ và tài khoản nhận tiền của công ty chủ (taiKhoanNhanTienHienHanh); đơn đã xoá ⇒ 410 (Task 5). Đọc người phụ trách / người quản lý bên đặt chỉ để kiểm quyền`,
+  "GET /api/van-chuyen/ban-xe": "lịch xe bận theo tuần: chỉ xe CHƯA NGỪNG (xeDieuPhoi: status <> 'retired') kèm tên chủ xe — xe chưa ngừng đứng tên hồ sơ nào thì hồ sơ đó không xoá được («còn đứng tên xe đang dùng», DEM_XE_DANG_DUNG_CUA_TAP, cả tập hồ sơ); khung bận (lý do, giờ) và chuyến (mã, giờ) không mang tên người",
 };
 
 /**
