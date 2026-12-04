@@ -313,7 +313,7 @@ async function cauGacHoSoTheoTap(db: D1Database, partyId: string, tap: readonly 
   const homNay = vnToday(new Date());
   const traSau = await traSauCuaTap(db, tap);
   return [
-    cauGacTapHoSo(db, partyId, tap), cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap), ...cauGacTienCuaTap(db, tap, homNay),
+    cauGacTapHoSo(db, partyId, tap), ...cauGacDonGanHoSo(db, tap), ...cauGacPhuTrachCuaTap(db, tap), ...cauGacXeChuyenCuaTap(db, tap), ...cauGacTienCuaTap(db, tap, homNay),
     ...cauGacTraSauCuaTap(db, traSau), ...cauGacThoaThuanCuaTap(db, tap, homNay), ...cauGacQuanHeCuaTap(db, tap), cauGacPhieuDangKyCuaTap(db, tap),
   ];
 }

@@ -131,19 +131,31 @@ export const laVaDongMoThungRac = (e: unknown): boolean => /UNIQUE constraint fa
 // CHỈ gốc lắp ráp gọi (qua index.ts). Câu đếm và câu gác dựng từ CÙNG một hằng biểu thức (bài so đôi src/thung-rac-ho-so-cau-gac.test.ts). Đơn ĐÃ XOÁ không tính ở điều kiện nào.
 
 /**
- * «Đơn gắn với hồ sơ» (ADR-0164 Đ2): đơn CHƯA XOÁ — kể cả đã huỷ, đã giao — có hồ sơ của TẬP (?1, mảng JSON) ở bên đặt, bên thay mặt, người được mời Bán hàng, hoặc một trong ba
- * cột hồ sơ của bản chụp phần đối tác (`ord_service_terms`: người hưởng, bên bán, nhà cung cấp — mọi dòng, kể cả dòng đã thay). Áp cho cả hồ sơ gắn tài khoản.
+ * «Đơn gắn với hồ sơ» (ADR-0164 Đ2; ruling 12 của sổ điều phối): đơn CHƯA XOÁ — kể cả đã huỷ, đã giao — mà hồ sơ của TẬP (?1, mảng JSON) là BÊN của đơn: bên đặt, bên thay mặt,
+ * hoặc một trong ba cột hồ sơ của bản chụp phần đối tác (`ord_service_terms`: người hưởng, bên bán, nhà cung cấp — mọi dòng, kể cả dòng đã thay). Áp cho cả hồ sơ gắn tài khoản.
+ * Người được mời Bán hàng (`sales_invitee_party_id`) KHÔNG phải bên của đơn: chỉ chặn qua việc dở (`DEM_DON_DUOC_MOI_BAN_HANG`), đúng lời chủ P2-1.
+ * Bất biến `R-PTY-XOA-2` (Task 7) phải dùng ĐÚNG tập cột này.
  */
 export const DEM_DON_GAN_HO_SO = `(SELECT count(*) FROM orders o WHERE o.id IN (
-     SELECT x.id FROM orders x WHERE ${trongTap("x.booker_party_id")} OR ${trongTap("x.acting_party_id")} OR ${trongTap("x.sales_invitee_party_id")}
+     SELECT x.id FROM orders x WHERE ${trongTap("x.booker_party_id")} OR ${trongTap("x.acting_party_id")}
      UNION SELECT t.order_id FROM ord_service_terms t WHERE ${trongTap("t.beneficiary_party_id")} OR ${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")})
    AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
-const DON_GAN_HO_SO = defineSql("orders", "thung_rac_ho_so_don_gan", cauDemVuongMau([["don_chua_xoa", DEM_DON_GAN_HO_SO]]));
+/**
+ * Việc dở của người được mời Bán hàng (ruling 12): đơn CHƯA XOÁ có hồ sơ của tập ở `sales_invitee_party_id`, còn nháp (kể cả chờ xác nhận) hoặc đã xác nhận chưa giao. Đơn đã giao,
+ * đã huỷ không chặn. Áp cho mọi hồ sơ (kể cả tài khoản lai ngoài công ty).
+ */
+export const DEM_DON_DUOC_MOI_BAN_HANG = `(SELECT count(*) FROM orders o WHERE ${trongTap("o.sales_invitee_party_id")} AND o.status IN ('draft', 'confirmed') AND o.delivered_at IS NULL
+     AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
+const DON_GAN_HO_SO = defineSql("orders", "thung_rac_ho_so_don_gan",
+  cauDemVuongMau([["don_chua_xoa", DEM_DON_GAN_HO_SO], ["ban_hang_duoc_moi", DEM_DON_DUOC_MOI_BAN_HANG]]));
 const GAC_DON_GAN_HO_SO = defineSql("orders", "thung_rac_ho_so_gac_don_gan", gacTuDem("don_chua_xoa", DEM_DON_GAN_HO_SO));
-export async function demDonGanHoSo(db: D1Database, tap: readonly string[]): Promise<{ don_chua_xoa: number }> {
-  return { don_chua_xoa: (await db.prepare(DON_GAN_HO_SO).bind(JSON.stringify(tap)).first<{ don_chua_xoa: number }>())?.don_chua_xoa ?? 0 };
+const GAC_DON_DUOC_MOI = defineSql("orders", "thung_rac_ho_so_gac_duoc_moi_ban_hang", gacTuDem("ban_hang_duoc_moi", DEM_DON_DUOC_MOI_BAN_HANG));
+export async function demDonGanHoSo(db: D1Database, tap: readonly string[]): Promise<{ don_chua_xoa: number; ban_hang_duoc_moi: number }> {
+  const r = await db.prepare(DON_GAN_HO_SO).bind(JSON.stringify(tap)).first<{ don_chua_xoa: number; ban_hang_duoc_moi: number }>();
+  return { don_chua_xoa: r?.don_chua_xoa ?? 0, ban_hang_duoc_moi: r?.ban_hang_duoc_moi ?? 0 };
 }
-export const cauGacDonGanHoSo = (db: D1Database, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_DON_GAN_HO_SO).bind(JSON.stringify(tap));
+export const cauGacDonGanHoSo = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
+  [db.prepare(GAC_DON_GAN_HO_SO).bind(JSON.stringify(tap)), db.prepare(GAC_DON_DUOC_MOI).bind(JSON.stringify(tap))];
 
 /**
  * «Việc dở» của TÀI KHOẢN ?1 ở orders (kế hoạch «Quyết định»): đơn do chính người đó LẬP (`orders.staff_id`) còn nháp (kể cả chờ xác nhận) hoặc đã xác nhận chưa giao, chưa xoá.

@@ -16,6 +16,7 @@ export const DAU_VUONG_XOA = {
   don_dang_lam: "vuong_xoa_don_nguoi_lap",
   don_dang_phu_trach: "vuong_xoa_don_dang_phu_trach",
   ban_hang_phu_trach: "vuong_xoa_ban_hang_phu_trach",
+  ban_hang_duoc_moi: "vuong_xoa_duoc_moi_ban_hang",
   chuyen_chua_xong: "vuong_xoa_chuyen_chua_xong",
   xe_dang_dung: "vuong_xoa_xe_dang_dung",
   so_du: "vuong_xoa_so_du_cong_no",
@@ -62,10 +63,11 @@ export const trongTap = (cot: string, n = 1): string => `${cot} IN (SELECT value
 const NHO_QUAN_TRI = "Người không phải Quản trị hãy nhờ Quản trị làm việc này.";
 const QUA_NGAY = "xoá được khi ngày kết thúc đã qua";
 export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> = {
-  don_chua_xoa: (n) => `Còn ${n} đơn chưa xoá gắn với hồ sơ này (người đặt, bên thay mặt, người được mời phụ trách hoặc bên trong phần đối tác; kể cả đơn đã huỷ, đơn khách đã trả đủ). Hãy xoá các đơn đó ở màn «Đơn hàng» trước.`,
+  don_chua_xoa: (n) => `Còn ${n} đơn chưa xoá gắn với hồ sơ này (người đặt, bên thay mặt hoặc bên trong phần đối tác; kể cả đơn đã huỷ, đơn khách đã trả đủ). Hãy xoá các đơn đó ở màn «Đơn hàng» trước.`,
   don_dang_lam: (n) => `Còn ${n} đơn do chính người này lập mà chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»). Hãy xử lý hoặc xoá các đơn đó ở màn «Đơn hàng» trước.`,
   don_dang_phu_trach: (n) => `Người này đang phụ trách ${n} đơn chưa tới bước «Khách đã trả đủ». Hãy đổi người phụ trách ở màn «Đơn hàng» trước.`,
   ban_hang_phu_trach: (n) => `Người này đang là Bán hàng phụ trách của ${n} đơn chưa tới bước «Khách đã trả đủ». Hãy đổi người phụ trách ở màn «Đơn hàng» trước.`,
+  ban_hang_duoc_moi: (n) => `Người này đang được mời làm Bán hàng phụ trách của ${n} đơn chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»). Hãy đổi người được mời hoặc xử lý các đơn đó ở màn «Đơn hàng» trước.`,
   chuyen_chua_xong: (n) => `Còn ${n} chuyến xe chưa kết thúc có người này lái, đi kèm hoặc là chủ xe. Hãy đổi người ở màn «Điều phối xe» trước.`,
   xe_dang_dung: (n) => `Còn ${n} xe đang dùng đứng tên hồ sơ này. Hãy đổi chủ xe hoặc cho xe ngừng dùng ở màn «Xe & giấy tờ» trước.`,
   so_du: (n) => `Hồ sơ này còn số dư công nợ với ${n} bên. Hãy quyết toán cho hết số dư ở màn «Sổ công nợ» trước.`,

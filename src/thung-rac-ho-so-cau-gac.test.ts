@@ -3,9 +3,10 @@
 // quên bên kia ⇒ đỏ. Phần CHẠY (hai câu trên cùng dữ liệu, từng câu gác một) ở src/thung-rac-ho-so-dieu-kien.test.ts (hàm `kiem`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { registeredSql } from "./shared/sql-registry.ts";
 import { DAU_VUONG_XOA, cauDemVuongMau, cauGacVuongMau, gacTuDem, type MaVuongXoa } from "./shared/thung-rac-ho-so.ts";
-import { DEM_DON_DANG_LAM, DEM_DON_GAN_HO_SO } from "./modules/orders/thung-rac-repo.ts";
+import { DEM_DON_DANG_LAM, DEM_DON_DUOC_MOI_BAN_HANG, DEM_DON_GAN_HO_SO } from "./modules/orders/thung-rac-repo.ts";
 import { DEM_BAN_HANG_PHU_TRACH_CUA_TAP, DEM_DON_DANG_PHU_TRACH_CUA_TAP } from "./modules/dispatch/repository.ts";
 import { DEM_CHUYEN_CHUA_XONG_CUA_TAP, DEM_XE_DANG_DUNG_CUA_TAP } from "./modules/van-chuyen/chuyen-repo.ts";
 import { DEM_QUAN_HE_MO_CUA_TAP, DEM_QUAN_LY_TO_CHUC_CUA_TAP, DK_TAP_HO_SO_DOI } from "./modules/parties/repository.ts";
@@ -24,7 +25,10 @@ const sqlCua = (khoa: string): string => {
 /** Một câu đọc (nhiều cột) và các câu gác của nó: [mã, hằng biểu thức, tên câu gác]. */
 interface Cap { doc: string; cot: readonly (readonly [MaVuongXoa, string, string])[] }
 const CAP: readonly Cap[] = [
-  { doc: "orders.thung_rac_ho_so_don_gan", cot: [["don_chua_xoa", DEM_DON_GAN_HO_SO, "orders.thung_rac_ho_so_gac_don_gan"]] },
+  {
+    doc: "orders.thung_rac_ho_so_don_gan",
+    cot: [["don_chua_xoa", DEM_DON_GAN_HO_SO, "orders.thung_rac_ho_so_gac_don_gan"], ["ban_hang_duoc_moi", DEM_DON_DUOC_MOI_BAN_HANG, "orders.thung_rac_ho_so_gac_duoc_moi_ban_hang"]],
+  },
   { doc: "orders.thung_rac_tai_khoan_don_dang_lam", cot: [["don_dang_lam", DEM_DON_DANG_LAM, "orders.thung_rac_tai_khoan_gac_don_dang_lam"]] },
   {
     doc: "dispatch.xoa_ho_so_vuong",
@@ -80,4 +84,40 @@ test("staff: «Toàn quyền cuối» dùng ĐÚNG biểu thức của demToanQu
   assert.ok(otherAdmin, "câu UPDATE_STAFF còn vế OTHER_ADMIN");
   assert.ok(DEM_QUAN_TRI_CUOI.includes(`NOT ${otherAdmin}`), "cùng câu OTHER_ADMIN với lô ngưng tài khoản");
   assert.equal(sqlCua("staff.xoa_tai_khoan_gac_ho_so"), cauGacVuongMau("ho_so_tai_khoan_doi", DK_HO_SO_TAI_KHOAN_DOI));
+});
+
+// ---- Từng cột hồ sơ, chạy CÂU ĐÃ ĐĂNG KÝ trên bảng TỐI THIỂU (chỉ các cột câu nhắc tới — không trigger, không CHECK) để mỗi cột được thử RIÊNG ---------------------------
+// Bảng thật có ràng buộc làm hai cột luôn đi cùng nhau (ord_service_terms / prc_supply_term: supplier_party_id = seller_party_id khi có) nên trên dữ liệu thật không tách được.
+const TAP = JSON.stringify(["hs-x"]);
+function bangDon() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE orders (id TEXT, staff_id TEXT, status TEXT, delivered_at TEXT, booker_party_id TEXT, acting_party_id TEXT, sales_invitee_party_id TEXT);
+    CREATE TABLE ord_service_terms (order_id TEXT, beneficiary_party_id TEXT, seller_party_id TEXT, supplier_party_id TEXT);
+    CREATE TABLE ord_order_trash (order_id TEXT, restored_at TEXT);`);
+  return db;
+}
+test("«đơn gắn với hồ sơ» đếm đúng năm cột BÊN của đơn — bên đặt, bên thay mặt, người hưởng, bên bán, nhà cung cấp — mỗi cột một mình; người được mời Bán hàng KHÔNG (ruling 12)", () => {
+  const doc = sqlCua("orders.thung_rac_ho_so_don_gan");
+  for (const cot of ["booker_party_id", "acting_party_id"]) {
+    const db = bangDon();
+    db.prepare(`INSERT INTO orders (id, status, ${cot}) VALUES ('d1', 'cancelled', 'hs-x')`).run();
+    assert.equal((db.prepare(doc).get(TAP) as { don_chua_xoa: number }).don_chua_xoa, 1, cot);
+  }
+  for (const cot of ["beneficiary_party_id", "seller_party_id", "supplier_party_id"]) {
+    const db = bangDon();
+    db.prepare("INSERT INTO orders (id, status) VALUES ('d1', 'confirmed')").run();
+    db.prepare(`INSERT INTO ord_service_terms (order_id, ${cot}) VALUES ('d1', 'hs-x')`).run();
+    assert.equal((db.prepare(doc).get(TAP) as { don_chua_xoa: number }).don_chua_xoa, 1, `ord_service_terms.${cot}`);
+  }
+  const db = bangDon();
+  db.prepare("INSERT INTO orders (id, status, delivered_at, sales_invitee_party_id) VALUES ('d1', 'confirmed', '2026-11-01', 'hs-x')").run();
+  assert.equal((db.prepare(doc).get(TAP) as { don_chua_xoa: number }).don_chua_xoa, 0, "người được mời Bán hàng không phải bên của đơn");
+});
+test("điều khoản nhà cung cấp: cột nhà cung cấp (supplier_party_id) tính MỘT MÌNH, không chỉ qua bên bán", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE prc_supply_term (id TEXT, seller_party_id TEXT, supplier_party_id TEXT, valid_from_date TEXT, valid_to_date TEXT);
+    CREATE TABLE prc_commission_rule (target_party_id TEXT, voided_at TEXT, valid_to_date TEXT);
+    CREATE TABLE prc_party_tier (party_id TEXT, voided_at TEXT, valid_to_date TEXT);`);
+  db.prepare("INSERT INTO prc_supply_term (id, seller_party_id, supplier_party_id, valid_from_date, valid_to_date) VALUES ('t1', 'hs-khac', 'hs-x', '2026-01-01', NULL)").run();
+  assert.equal((db.prepare(sqlCua("pricing.xoa_ho_so_vuong")).get(TAP, "2026-12-04") as { dieu_khoan_cung_ung: number }).dieu_khoan_cung_ung, 1);
 });

@@ -486,14 +486,33 @@ test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, CHƯA 
   // Việc đó thuộc Task 5 Bước 4 («đường kích hoạt theo mục Quyết định»); bài này chỉ ghim phần của Task 2 (không chặn nhầm, không bật lại).
 });
 
-test("định nghĩa NGUYÊN VĂN «đơn gắn với hồ sơ» có cột người được mời Bán hàng (sales_invitee_party_id — ghi lúc nháp, không xoá khi xác nhận): Bán hàng từng được mời trên một đơn chưa xoá (kể cả đã huỷ) bị chặn dù không còn việc dở — chờ điều phối đối chiếu lời chủ P2-1", async () => {
+test("ruling 12: người được mời Bán hàng (sales_invitee_party_id) KHÔNG thuộc «đơn gắn với hồ sơ» — chỉ chặn qua việc dở: đơn đã giao ⇒ xoá được; đơn đã huỷ ⇒ xoá được; đơn đang làm ⇒ chặn với câu việc dở", async () => {
   const w = setup();
-  const d = await lap(w, A, [svc("ZB1", inDays(3))]);
-  w.sqlite.prepare("UPDATE orders SET sales_invitee_party_id = ? WHERE id = ?").run(`pty-${B}`, d.id);
-  await xacNhan(w, d.id);
-  await huyDon(w, d.id);
-  assert.equal((w.q("SELECT sales_invitee_party_id AS s FROM orders WHERE id = ?", d.id)[0] as { s: string }).s, `pty-${B}`, "cột còn giữ sau xác nhận và huỷ");
-  await kiem(w, "tk", B, ["don_chua_xoa"], "Bán hàng B không có việc dở nhưng vẫn vướng «đơn gắn với hồ sơ»");
-  xoaDon(w, d.id);
-  await kiem(w, "tk", B, [], "xoá đơn đó thì hết vướng");
+  const moi = (id: string) => w.sqlite.prepare("UPDATE orders SET sales_invitee_party_id = ? WHERE id = ?").run(`pty-${B}`, id);
+  // Đơn ĐÃ GIAO (khách đã trả đủ): cột người được mời còn giữ nhưng không chặn.
+  const giao = await lap(w, A, [svc("ZB1", inDays(0))]);
+  moi(giao.id);
+  await xacNhan(w, giao.id);
+  assert.equal((await w.call("POST", `/api/orders/${giao.id}/payments`, { as: A, body: { soTien: 600_000, hinhThuc: "CASH", nguoiThu: "toi" } })).status, 201);
+  const g = await w.call("POST", `/api/orders/${giao.id}/delivered`, { as: ADM, body: {} });
+  assert.equal(g.status, 200, g.text);
+  assert.equal((w.q("SELECT sales_invitee_party_id AS s FROM orders WHERE id = ?", giao.id)[0] as { s: string }).s, `pty-${B}`, "cột còn giữ sau khi giao");
+  await kiem(w, "tk", B, [], "người được mời trên đơn đã giao");
+  // Đơn ĐÃ HUỶ: không chặn.
+  const huy = await lap(w, A, [svc("ZB1", inDays(3))]);
+  moi(huy.id);
+  await xacNhan(w, huy.id);
+  await huyDon(w, huy.id);
+  await kiem(w, "tk", B, [], "người được mời trên đơn đã huỷ");
+  // Đơn ĐANG LÀM (nháp, rồi đã xác nhận chưa giao): chặn qua việc dở, câu nói rõ.
+  const dang = await lap(w, A, [svc("ZB1", inDays(4))]);
+  moi(dang.id);
+  await kiem(w, "tk", B, ["ban_hang_duoc_moi"], "người được mời trên đơn nháp");
+  await xacNhan(w, dang.id);
+  await kiem(w, "hs", `pty-${B}`, ["ban_hang_duoc_moi"], "người được mời trên đơn đã xác nhận chưa giao (theo hồ sơ)");
+  const cau = (await vuongTk(w, B)).find((v) => v.ma === "ban_hang_duoc_moi")!.cau;
+  assert.match(cau, /được mời/);
+  assert.match(cau, /chưa xong/);
+  xoaDon(w, dang.id);
+  await kiem(w, "tk", B, [], "đơn đang làm đã xoá");
 });
