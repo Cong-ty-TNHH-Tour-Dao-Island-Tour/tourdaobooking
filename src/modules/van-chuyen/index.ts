@@ -3,14 +3,14 @@
 // expiringDriverDocuments — giấy tờ tài xế, KHÔNG số; nhaXeDangHopTac — nhà xe đối tác, ADR-0048 D1), audit (auditStatement) và ky-so (tháng đã khoá — ADR-0080: dòng chi phí xe không ghi được vào tháng khoá, lỗi trigger dịch ra 409). KHÔNG module nào import van-chuyen; ngoài AppModule chỉ xuất năm hàm công bố cho gốc lắp ráp: mocToiThieuHienHanh (ADR-0049 D2), nguongHetHanHienHanh (ADR-0040 D1), viecXeCuaNguoi (ADR-0068 Đ2), suKienTheoYeuCau và chuyenChoTinTheoId (tin chuyến — ADR-0052 D6.3).
 // Ô quyền: vehicle.manage (Quản trị + Toàn quyền) hỏi ở ĐẦU thân mọi route, trước khi đọc thân yêu cầu (403 trước 400).
 import { auditStatement } from "../audit";
-import { expiringDriverDocuments, nhaXeDangHopTac, ownerCompany } from "../parties";
+import { expiringDriverDocuments, hoSoTrongThungRac, nhaXeDangHopTac, ownerCompany } from "../parties";
 import type {
   CarrierListResponse, ExpiringListResponse, VanChuyenMetaResponse, VehicleDocumentDto, VehicleDto, VehicleListResponse, VehicleResponse,
 } from "../../shared/contracts";
 import { MA_LOAI_GIAY_TO_RE, TRANG_THAI_XE, kiemLoaiGiayToMoi, kiemSuaLoaiGiayTo, soNgayConLai } from "../../shared/giay-to";
 import { UUID_RE, error, json, kemLocation, readJson } from "../../shared/http";
 import { PARTY_ID_RE } from "../../shared/party-id";
-import { can } from "../../shared/permissions";
+import { can, holdsPartner, type PermissionHolder } from "../../shared/permissions";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { route, type AppModule } from "../../shared/router";
 import { addDays, vnToday } from "../../shared/vn-date";
@@ -492,6 +492,15 @@ async function trungXe(db: D1Database, v: XeNhap | XeSua, exceptId: string): Pro
   if (v.status !== "retired" && (await plateHolder(db, v.plateKey, exceptId))) return PLATE_TAKEN();
   if (await chassisHolder(db, v.chassisKey, exceptId)) return CHASSIS_TAKEN();
   return null;
+}
+
+/**
+ * Ruling 7d (ADR-0238 Phần 2, Task 6): ghế bên ngoài (giữ quyền Đối tác, kể cả tài khoản lai) không nhận MÃ hồ sơ của tài xế đã xoá trên tóm tắt chuyến — chỉ tên (chuyến đã chạy,
+ * P2-1); khuôn mã rỗng của Phần 1 («Đối tác không nhận mã đơn đã xoá»). Ghế nội bộ giữ nguyên.
+ */
+async function anMaTaiXeDaXoa<T extends { taiXe: { partyId: string } | null }>(db: D1Database, staff: PermissionHolder, chuyen: T): Promise<T> {
+  if (!holdsPartner(staff) || chuyen.taiXe === null || !(await hoSoTrongThungRac(db, chuyen.taiXe.partyId))) return chuyen;
+  return { ...chuyen, taiXe: { ...chuyen.taiXe, partyId: "" } };
 }
 
 export const vanChuyenModule: AppModule = {
@@ -1269,7 +1278,8 @@ export const vanChuyenModule: AppModule = {
       const bayGioMs = Date.now();
       const trips = await tripsByDate(env.DB, ngay);
       const lich = await lichChungChang(env.DB, addDays(ngay, -1), addDays(ngay, 1));
-      return json(await dungLichNgay(env.DB, ngay, trips, lich, nhanNhanVien, bayGioMs, can(staff, "order.leg.short_notice")));
+      const ra = await dungLichNgay(env.DB, ngay, trips, lich, nhanNhanVien, bayGioMs, can(staff, "order.leg.short_notice"));
+      return json({ ...ra, chuyen: await Promise.all(ra.chuyen.map((c) => anMaTaiXeDaXoa(env.DB, staff, c))) });
     }),
 
     route("GET", "/api/van-chuyen/chuyen/:id", "office", async ({ env, params, staff, nhanNhanVien, isAssigned, isSalesOwner }) => {
@@ -1278,7 +1288,8 @@ export const vanChuyenModule: AppModule = {
       if (!nen) return KHONG_CO_CHUYEN();
       const lich = await lichChungChang(env.DB, nen.tu, nen.den);
       const hk = await hanhKhachChoChuyen(env.DB, nen.legIds);
-      return json(await chiTietChuyen(env.DB, nen, lich.chang, hk, true, nhanNhanVien, quyenGoiBaoCua(staff, giaoChoGoiBao(isAssigned, isSalesOwner)), Date.now(), can(staff, "trip.dispatch")) satisfies ChuyenChiTietResponse);
+      const ct = await chiTietChuyen(env.DB, nen, lich.chang, hk, true, nhanNhanVien, quyenGoiBaoCua(staff, giaoChoGoiBao(isAssigned, isSalesOwner)), Date.now(), can(staff, "trip.dispatch"));
+      return json({ ...ct, chuyen: await anMaTaiXeDaXoa(env.DB, staff, ct.chuyen) } satisfies ChuyenChiTietResponse);
     }),
 
     // ADR-0238 Phần 2 (Task 6; ruling 1 — vc_trip / vc_trip_driver / vc_trip_allocation không có trigger hồ sơ đã xoá): tài xế / người đi kèm là hồ sơ ở Thùng rác ⇒ 410 ngay sau

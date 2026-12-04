@@ -10,6 +10,7 @@
 import { cancelOrderByHandler, donThanhVienCungToChuc, donTrongThungRac, editMoneyAsHandler, findOrderDepartDates, findOrderOwner, getMyAssignments } from "../orders";
 import { auditStatement, donDuocTraLai } from "../audit";
 import { getStaffAccount, listStaffAccounts } from "../staff";
+import { hoSoTrongThungRac } from "../parties";
 import type {
   AssigneeDto, AssigneesResponse, ConLaiTuChoiResponse, HandlerCancelResponse, HandlerDto, HandlerMoneyEditResponse, HandlerRefuseResponse, HandlersResponse,
   HanMucCaiDatResponse, HanMucDatLaiResponse, HanMucTuChoiNguoiDto, HanMucTuChoiResponse, MyAssignmentsResponse, SetHandlerResponse, StaffAccount, TuChoiTruocResponse,
@@ -214,6 +215,11 @@ export const dispatchModule: AppModule = {
       for (const id of ids) {
         const row = byOrder.get(id);
         handlers[id] = row ? toDto(row) : null;
+      }
+      // Ruling 7d (ADR-0238 Phần 2, Task 6): ghế bên ngoài (giữ quyền Đối tác, kể cả tài khoản lai) không nhận MÃ nội bộ của người phụ trách đã xoá — chỉ tên (dòng lịch sử, P2-1);
+      // khuôn Phần 1 «Đối tác không nhận mã đơn đã xoá» (mã rỗng). Ghế nội bộ giữ nguyên.
+      if (holdsPartner(staff)) {
+        for (const [id, h] of Object.entries(handlers)) if (h && (await hoSoTrongThungRac(env.DB, h.partyId))) handlers[id] = { ...h, partyId: "", staffId: null };
       }
       // ADR-0030 điều 3: cờ «được trả lại» chỉ cho đơn CHƯA có người — đọc qua hàm công bố của audit (dispatch không đọc audit_log trực tiếp).
       const choNhan = ids.filter((id) => handlers[id] === null);

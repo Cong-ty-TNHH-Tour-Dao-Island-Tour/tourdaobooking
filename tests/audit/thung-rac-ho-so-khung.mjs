@@ -128,17 +128,15 @@ export const vetMoi = (text, goc) => [...new Set(DAU_VET.filter(([, re]) => demK
 /** Route CÒN LỘ hồ sơ / tài khoản đã xoá. Chỉ co lại: route có tên mà không còn lộ ⇒ đỏ. Task 5 (parties, staff, accounts, dang-ky, auth), Task 6 (module khác). Rỗng ở cuối Task 6. */
 export const CHUA_LOC_HO_SO = [
   // Task 4 (2026-12-04, trước cổng ADR-0240): chưa route nào lọc. Mỗi dòng: task nhận + chỗ lộ.
-  "GET /api/dispatch/handlers", // Task 6 (dispatch): ghế bên ngoài (tài khoản lai) nhận mã người phụ trách đã xoá
   // Task 6 (feedback) đã lọc và rút: GET /api/feedback/admin/teams (câu thành viên bỏ tài khoản ở Thùng rác).
-  "GET /api/orders/:id", // Task 6 (orders): ghế bên ngoài (tài khoản lai) nhận mã người lập đã xoá
   // Task 6 (orders) đã lọc và rút: GET /api/orders/nguoi-lap (ô chọn «Người lập» bỏ tài khoản ở Thùng rác).
   // Task 5 (2026-12-04) đã lọc và rút: GET /api/parties/:id, …/documents (410, Toàn quyền mở thẳng), GET /api/parties/lookup (N1), GET /api/sessions, GET /api/staff (N4),
   // GET /api/staff/:id/roles (410, Toàn quyền mở thẳng).
   // Task 6 (pricing) đã lọc và rút: GET /api/pricing/cap-hien-hanh (câu vai được hưởng bỏ hồ sơ ở Thùng rác), GET /api/pricing/ho-so/:id/hoa-hong (410, Toàn quyền mở thẳng).
   "GET /api/thong-bao", // Task 6 (thongbao): hộp tin còn câu nêu tên người đã xoá
   // Task 6 (billing) đã lọc và rút: GET /api/tra-sau/han-muc/:partyId, …/don (410, Toàn quyền mở thẳng).
-  "GET /api/van-chuyen/chuyen/:id", // Task 6 (van-chuyen): ghế bên ngoài (tài khoản lai) nhận mã tài xế đã xoá; mất tên tài xế của chuyến đã chạy (P2-1)
-  "GET /api/van-chuyen/lich", // Task 6 (van-chuyen): ghế bên ngoài (tài khoản lai) nhận mã tài xế đã xoá; mất tên tài xế của chuyến đã chạy (P2-1)
+  // Task 6 (ruling 7d) đã lọc và rút: GET /api/dispatch/handlers, GET /api/orders/:id, GET /api/van-chuyen/chuyen/:id, GET /api/van-chuyen/lich — ghế bên ngoài nhận mã rỗng của người
+  // đã xoá, tên giữ (P2-1; tên tài xế của chuyến đã chạy — lần lưu trước).
 ];
 
 /**
@@ -203,7 +201,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo TRONG CÙNG lần lưu — bài tĩnh đòi số mục BẰNG trần
  * và trần không vượt số lúc lưu.
  */
-export const TRAN_CHUA_LOC_HO_SO = 5; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập)
+export const TRAN_CHUA_LOC_HO_SO = 1; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d)
 export const TRAN_CHUA_NHAY_HO_SO = 58; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
