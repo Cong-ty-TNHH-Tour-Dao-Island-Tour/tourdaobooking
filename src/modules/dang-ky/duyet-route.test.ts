@@ -1299,3 +1299,46 @@ test("(45) Đ7.5: lời mời bị huỷ NGAY TRƯỚC lô duyệt ⇒ lính gá
   assert.equal(r.json.error.code, "invite_changed");
   assert.deepEqual(anh(w), truoc);
 });
+
+// ADR-0238 Phần 2, ruling 18 (vòng sửa 1 sau soát Task 5 — m3): MÃ SỐ THUẾ và SỐ GPKD của tổ chức ĐÃ XOÁ vẫn giữ chỗ — lô duyệt phiếu có phần tổ chức nhận đúng 409 của KIỂM TRƯỚC
+// (trungToChucKhac) GIỐNG HỆT khi tổ chức giữ số còn sống. Mã số thuế không có luật duy nhất ở CSDL ⇒ chỉ kiểm trước chặn; GPKD có trigger 0103 ⇒ gỡ hai trigger trong CSDL THỬ để chắc 409 đến
+// từ kiểm trước (kiểm trước bỏ qua tổ chức đã xoá thì lô chạy, 200). Người giữ số được thêm SAU bước «Đạt» (bước đó cũng chạy trungToChucKhac), rồi xoá bằng route Xoá thật.
+test("(46) ruling 18: mã số thuế / số GPKD của tổ chức ĐÃ XOÁ vẫn giữ chỗ — duyệt phiếu có phần tổ chức ⇒ 409 của kiểm trước, thân GIỐNG HỆT người giữ còn sống, không lộ tổ chức đã xoá", async () => {
+  const w = setup();
+  const ca = [
+    ["mã số thuế", { mst: "0123456781", mstKhoa: "0123456781", gpkd: "41-0398-7781", gpkdKhoa: "4103987781" }, { mst: "0123456782", mstKhoa: "0123456782", gpkd: "41-0398-7782", gpkdKhoa: "4103987782" }],
+    ["số GPKD", { mst: "0123456783", mstKhoa: "0123456783", gpkd: "41-0398-7783", gpkdKhoa: "4103987783" }, { mst: "0123456784", mstKhoa: "0123456784", gpkd: "41-0398-7784", gpkdKhoa: "4103987784" }],
+  ] as const;
+  const phieuCua: Record<string, string> = {};
+  let soDt = 61;
+  for (const [viec, xoa, song] of ca) {
+    for (const [ben, t] of [["xoa", xoa], ["song", song]] as const) {
+      const id = phieu(w, { toChuc: t, dienThoai: `0912 345 6${soDt++}` }); // mỗi phiếu một số đăng nhập: lô lỡ chạy không làm phiếu sau vướng phone_taken
+      await tep(w, id, "GPKD");
+      await xacMinhTC(w, id);
+      phieuCua[`${viec}|${ben}`] = id;
+    }
+  }
+  // Người giữ số: tổ chức sẽ xoá (dấu «Qxw») và tổ chức còn sống — mỗi ca một cặp.
+  const giu = (id: string, ten: string, t: Partial<ToChucKhai>, laMst: boolean) => toChucCoSan(w, id, { ten, ...(laMst ? { mst: t.mst! } : { gpkdKhoa: t.gpkdKhoa! }) });
+  const OX1 = giu("pty-0e238600-0000-4000-8000-0000000000a1", "Qxw Tổ Chức Giữ Mã Số Thuế", ca[0][1], true);
+  giu("pty-0e238600-0000-4000-8000-0000000000a2", "Tổ Chức Giữ Mã Số Thuế Còn Sống", ca[0][2], true);
+  const OX2 = giu("pty-0e238600-0000-4000-8000-0000000000a3", "Qxw Tổ Chức Giữ GPKD", ca[1][1], false);
+  giu("pty-0e238600-0000-4000-8000-0000000000a4", "Tổ Chức Giữ GPKD Còn Sống", ca[1][2], false);
+  for (const o of [OX1, OX2]) {
+    const r = await w.call("POST", `/api/parties/${o}/xoa`, { as: SUP, body: {} });
+    assert.equal(r.status, 200, `xoá ${o}: ${r.text}`);
+  }
+  for (const t of ["pty_organization_document_gpkd_one_org_ins", "pty_organization_document_gpkd_one_org_upd"]) w.sqlite.exec(`DROP TRIGGER ${t}`); // CSDL THỬ
+  for (const [viec, maMong] of [["mã số thuế", "org_tax_other_org"], ["số GPKD", "org_gpkd_other_org"]] as const) {
+    const truoc = anh(w);
+    const rs = await duyet(w, HR, phieuCua[`${viec}|song`]!);
+    assert.equal(rs.status, 409, `${viec} (đối chứng người giữ còn sống): ${rs.text}`);
+    assert.equal(rs.json.error.code, maMong);
+    const rx = await duyet(w, HR, phieuCua[`${viec}|xoa`]!);
+    assert.equal(rx.status, 409, `${viec} — người giữ ĐÃ XOÁ: số phải vẫn giữ chỗ (kiểm trước): ${rx.text}`);
+    assert.deepEqual(rx.json, rs.json, `${viec}: thân khác giữa người giữ đã xoá và còn sống`);
+    for (const dau of ["Qxw", OX1, OX2]) assert.equal(rx.text.includes(dau), false, `${viec}: thân lộ «${dau}»`);
+    assert.deepEqual(anh(w), truoc, `${viec}: 409 trước lô, không dòng nào`);
+  }
+});

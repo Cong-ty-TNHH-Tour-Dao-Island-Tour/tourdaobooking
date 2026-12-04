@@ -758,7 +758,12 @@ test("ruling 18: số CCCD / số đăng nhập của hồ sơ, tài khoản Đ�
   giong(await duyet("DK_RBSOXOAA"), await duyet("DK_RBSOSONG"), "duyệt phiếu — số đăng nhập");
   await phieuChoDuyet(w, "DK_RBCCXOAA", "0912181001", "079655000181", XM);
   await phieuChoDuyet(w, "DK_RBCCSONG", "0912181002", "079655000182", XM);
-  giong(await duyet("DK_RBCCXOAA"), await duyet("DK_RBCCSONG"), "duyệt phiếu — số CCCD");
+  // Vòng sửa 1 sau soát (m3): 409 CCCD của lô duyệt phải đến từ KIỂM TRƯỚC của máy chủ (canCuocThuocHoSoKhac — mã document_other_person), không từ trigger 0032 (hai lớp trả cùng thân nên
+  // so thân không phân biệt được): gỡ hai trigger trong CSDL THỬ — kiểm trước bỏ qua người giữ đã xoá thì lô chạy, 200. Đường mã số thuế / GPKD: bài (46) của src/modules/dang-ky/duyet-route.test.ts.
+  for (const t of ["pty_person_document_cccd_one_person_ins", "pty_person_document_cccd_one_person_upd"]) w.sqlite.exec(`DROP TRIGGER ${t}`);
+  const ccXoa = await duyet("DK_RBCCXOAA");
+  assert.equal(ccXoa.json?.error?.code, "document_other_person", `duyệt phiếu — số CCCD: phải là 409 của kiểm trước — ${ccXoa.text}`);
+  giong(ccXoa, await duyet("DK_RBCCSONG"), "duyệt phiếu — số CCCD");
   // Ruling 22 (vòng 3): tạo tài khoản KHÔNG «tạo hồ sơ mới» — số ĐĂNG NHẬP của tài khoản đã xoá vẫn giữ chỗ: 409 phone_taken có sẵn, giống hệt người giữ còn sống (câu kiểm số đăng nhập đứng
   // TRƯỚC bước so hồ sơ khớp). Còn so khớp MỀM (SĐT liên hệ / họ tên của hồ sơ) thì không thấy hồ sơ đã xoá: trùng họ tên của D không còn 409 party_match_exists — tạo được (chấp nhận, ruling 22).
   giong(await w.call("POST", "/api/staff", { as: SUP, body: { roles: ["SALES_STAFF"], fullName: "Người Mới Hai", phone: "0900000002" } }),
