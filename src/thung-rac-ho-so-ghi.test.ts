@@ -13,8 +13,8 @@
 //       ≥ SAN_CAN_CONG_HO_SO (gỡ một mục «chưa gắn cổng» mà không gắn cổng ⇒ đỏ); đường dẫn mang mã hồ sơ / tài khoản (MANG_MA_HO_SO) không được «không chạm».
 //   (4) Chống bài rỗng: số route ghi ≥ 350; route đã biết của mỗi nhóm có mặt đúng nhóm.
 //   (5) Bộ bắt tự kiểm trên đoạn mã mẫu cho hai tên cổng mới (bảng ca CHUNG caTuKiemCong — cùng bảng luật CONG_DON_DA_XOA chạy cho chanGhiDonDaXoa — cộng ca riêng).
-// CHƯA CÓ BÀI CHẠY THẬT: hai cổng chưa tồn tại (ruling 3 — Task 5 Bước 4 tạo), lúc lập 0 route «qua cổng» ⇒ không có route nào để gọi thật xem 410. Bài chạy thật (ghế từng thấy
-// bản ghi ⇒ 410, ghế không thấy giữ 403 / 404 — khuôn src/thung-rac-route-ghi.test.ts của Phần 1) thuộc Task 5 Bước 4 / Task 6 Bước 1, thêm khi gắn cổng.
+// BÀI CHẠY THẬT (Task 5 Bước 4): src/thung-rac-ho-so-route-ghi.test.ts — ghế từng thấy bản ghi ⇒ 410, ghế không thấy giữ 403 / 404 (khuôn src/thung-rac-route-ghi.test.ts của Phần 1) cho
+// các route accounts, parties, tổ chức, phiếu tự khai đã gắn cổng; route Task 6 gắn cổng thì thêm ca vào đó. (6) Bảng sống DA_GAN_CONG_HO_SO: route qua cổng gọi ĐÚNG tập cổng của loại.
 // GIỚI HẠN (như CONG_DON_DA_XOA): canh QUÊN, không canh CỐ Ý — không biết mã đưa vào cổng có đúng hồ sơ / tài khoản của route không, không biết cổng hồ sơ hay cổng tài khoản mới
 // đúng loại; «sau lời hỏi quyền đầu tiên» không bảo đảm sau MỌI cổng xem. Chỉ đọc THÂN route ở index.ts / TEP_ROUTE_PHU: lời gọi cổng trong hàm mà thân route gọi tới (vd
 // dang-ky/*-route.ts, parties/to-chuc-route.ts) KHÔNG được thấy — Task 5 / 6 đặt lời gọi cổng ngay trong thân route. Xếp «không chạm» dựa vào người xếp đọc thân; máy chỉ
