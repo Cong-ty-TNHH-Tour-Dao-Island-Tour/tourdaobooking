@@ -12,21 +12,23 @@
 //      TRỢ đã xong và xử lý xong phiếu của một ghế; là thành viên nhóm hỗ trợ, bấm «Đã hiểu» một tin thủ công, gửi phiếu xoá dữ liệu cá nhân (đang chờ — Trọng tâm soát 4), lái CHUYẾN ĐÃ KẾT THÚC (chuyến
 //      gián đoạn của Phần 1, đổi tài xế), có phiên đăng nhập. HS: vai «Tài xế taxi» còn mở (vai để nguyên — P2-2), tư cách thành viên tổ chức ĐÃ ĐÓNG (quan hệ mở với hồ sơ
 //      còn sống chặn xoá — ruling 6). DÒNG SỔ: hai phân định trên đơn cũ, bên chịu TK và HS, đã ghi sổ và đã nộp đủ ⇒ mỗi bên số dư 0 (còn số dư thì không xoá được).
-//      Lượt S1 = lượt NHẠY: route nào thấy dấu khi hai bản ghi còn sống.
+//      HP = hồ sơ PHỤ (cá nhân không tài khoản, dấu riêng) GỘP vào HS bằng route gộp thật (Quản trị) — «tập hồ sơ» của kế hoạch: xoá HS thì HP cũng là hồ sơ đã xoá
+//      (v_pty_party_trash); liên hệ của HP được lô gộp chép sang HS, CCCD của HP bị lô gộp huỷ (HS đã có CCCD) nên không hiện ở đâu.
+//      Lượt S1 = lượt NHẠY: route nào thấy dấu khi các bản ghi còn sống.
 //   3. Xoá (xoaHoSo) — LỆNH XOÁ CHƯA CÓ (Task 3, sau cổng ADR-0240) nên chèn thẳng như lô Xoá sẽ làm: dòng mở stf_staff_trash + pty_party_trash (nguon 'TAI_KHOAN') cho
 //      TK, pty_party_trash (nguon 'HO_SO') cho HS; ngưng TK (active = 0), đóng phiên. KHI TASK 3 CÓ ROUTE THẬT THÌ ĐỔI SANG GỌI ROUTE. Lượt S2.
 //   Biến thể: route không tham số gọi thêm `?q=<dấu tên HS>` và các truy vấn ở TRUY_VAN (Phần 1) + TRUY_VAN_HO_SO; route có tham số trỏ hồ sơ / tài khoản (THAM_SO_HO_SO,
-//   `ganHoSo`) gọi với HS («hs») và hồ sơ của TK («tk»); route có tham số khác dùng THAM_SO của Phần 1 (đơn = đơn cũ của TK, chuyến = chuyến TK lái, phiếu = phiếu của TK).
+//   `ganHoSo`) gọi với HS («hs»), hồ sơ của TK («tk») và hồ sơ phụ HP («hsPhu»); route có tham số khác dùng THAM_SO của Phần 1 (đơn = đơn cũ của TK, chuyến = chuyến TK lái, phiếu = phiếu của TK).
 //   Route công khai (khai `"public"`, đọc tĩnh từ mã) gọi một lần, không phiên.
 //   ĐỎ khi (route, ghế) sau khi xoá:
-//   (a) DẤU VẾT — ba lớp, chỉ tính dấu KHÔNG có ở thân S0 của cùng lời gọi:
-//       «pii»: SĐT (kể cả có dấu cách / chấm / +84), email, số giấy tờ — KHÔNG route nào trả cho ai, trừ Toàn quyền ở đường dẫn mở thẳng bản ghi
-//              (`ganHoSo`) và TQ_DUOC_THAY_HO_SO (nhật ký, phiếu xoá dữ liệu cá nhân; ba route Thùng rác của Task 3 sẽ thêm vào đây);
+//   (a) DẤU VẾT — ba lớp, chỉ tính dấu xuất hiện NHIỀU LẦN HƠN ở thân S0 của cùng lời gọi (so số lần — chữ tìm vọng lại không che bản ghi thật):
+//       «pii»: SĐT (kể cả ngăn bằng dấu cách / chấm / gạch / ngoặc, «+84», «(+84)»), email, số giấy tờ — KHÔNG route nào trả cho ai, trừ Toàn quyền ở chi tiết bản ghi
+//              mở thẳng (CHI_TIET_MO_THANG_HO_SO) và TQ_DUOC_THAY_HO_SO (nhật ký, phiếu xoá dữ liệu cá nhân; ba route Thùng rác của Task 3 sẽ thêm vào đây);
 //       «ten»: dấu tên — chỉ ở NGOAI_LE_CO_CHU_Y_HO_SO (dòng lịch sử, P2-1: đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy — mỗi route một lý do);
 //       «id» : mã tài khoản / mã hồ sơ đã xoá (bắt «còn trong danh sách / ô chọn» kể cả khi không mang tên) — ngoại lệ chỉ cho ghế NỘI BỘ khi `dauVetDuocPhep` có "id";
 //              ghế bên ngoài (giữ quyền Đối tác / Tài xế đối tác) không bao giờ.
 //   (b) ĐƯỜNG DẪN MỞ THẲNG (`ganHoSo`, route không ở ngoại lệ): ghế thấy bản ghi khi còn sống (S1 2xx) ⇒ 410 «Dữ liệu này đã bị xoá»; ghế không thấy ⇒ giữ đúng mã S1 (không
-//       dò được). Toàn quyền được mở thẳng (chi tiết bản ghi — miễn (a)(b)).
+//       dò được). Toàn quyền được mở thẳng: ở CHI_TIET_MO_THANG_HO_SO miễn (a)(b); ở đường dẫn mở thẳng khác được tên, mã, khỏi (b) — SĐT / email / giấy tờ vẫn kiểm.
 //   (c) GIỮ TÊN (P2-1, khuôn `giuDong` của Phần 1): route ở NGOAI_LE_CO_CHU_Y_HO_SO (mặc định `giuTen`) — (route, biến thể, ghế) thấy dấu tên ở S1 mà S2 trả 2xx thì S2 PHẢI
 //       còn dấu tên (lọc quá tay làm mất tên người đã làm trên dòng lịch sử ⇒ đỏ).
 //   CHUA_LOC_HO_SO: route còn lộ — CHỈ CO LẠI (route có tên mà không còn lộ ⇒ đỏ «chưa lọc thừa»); rỗng ở cuối Task 6. Lúc lập (Task 4) chưa route nào lọc.
@@ -67,23 +69,37 @@ export const HS = {
   id: "0d238502-0000-4000-8000-000000000001", ten: "Đối Tác Hspvy", ho: "Đối", dem: "Tác", dau: "Hspvy", sdt: "0462953728", email: "ht.jxqmw@example.invalid",
   giayTo: "099376428593",
 };
+/**
+ * HP = hồ sơ PHỤ, cá nhân không tài khoản, gộp vào HS bằng route gộp thật trước khi xoá (vòng sửa 1, soát Important 2): «hồ sơ» trong mọi cổng đọc = hồ sơ đó và mọi hồ sơ
+ * phụ đã gộp vào nó (kế hoạch «Quyết định»; v_pty_party_trash của 0198) — mở thẳng hồ sơ phụ của hồ sơ đã xoá cũng ra 410. Dấu riêng chịu cùng luật lộ.
+ */
+export const HP = {
+  id: "0d238503-0000-4000-8000-000000000001", ten: "Hồ Sơ Phụ Pvqmz", ho: "Hồ", dem: "Sơ Phụ", dau: "Pvqmz", sdt: "0461758293", email: "hp.kwzqt@example.invalid",
+  giayTo: "099468315720",
+};
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
-/** Mẫu một dãy số cho phép dấu cách / chấm / gạch giữa các chữ số. SĐT: bỏ số 0 đầu, nhận cả «0…», «+84…», «84…». */
-const daySo = (s) => [...s].join("[\\s.\\-]?");
-const mauSdt = (s) => new RegExp(`(?<![0-9])(?:0|\\+?84[\\s.]?)${daySo(s.slice(1))}(?![0-9])`);
-const mauSo = (s) => new RegExp(`(?<![0-9])${daySo(s)}(?![0-9])`);
+/** Ngăn cách giữa các chữ số: dấu cách, chấm, gạch, ngoặc (tối đa hai ký tự liền). */
+const NGAN = "[\\s.\\-()]{0,2}";
+const daySo = (s) => [...s].join(NGAN);
+/** SĐT: bỏ số 0 đầu, nhận «0…», «+84…», «84…», «(+84) …», «84-…». */
+const mauSdt = (s) => new RegExp(`(?<![0-9])(?:0|\\(?\\+?84\\)?${NGAN})${daySo(s.slice(1))}(?![0-9])`, "g");
+const mauSo = (s) => new RegExp(`(?<![0-9])${daySo(s)}(?![0-9])`, "g");
 const thoat = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Dấu vết: [lớp, mẫu]. Lớp: «pii» (SĐT, email, số giấy tờ), «ten», «id». */
-export const DAU_VET = [TK, HS].flatMap((b) => [
-  ["ten", new RegExp(b.dau, "i")],
+/** Dấu vết: [lớp, mẫu]. Lớp: «pii» (SĐT, email, số giấy tờ), «ten», «id». Mẫu mang cờ g — chỉ dùng qua `demKhop`. */
+export const DAU_VET = [TK, HS, HP].flatMap((b) => [
+  ["ten", new RegExp(b.dau, "gi")],
   ["pii", mauSdt(b.sdt)],
-  ["pii", new RegExp(thoat(b.email), "i")],
+  ["pii", new RegExp(thoat(b.email), "gi")],
   ["pii", mauSo(b.giayTo)],
-  ["id", new RegExp(thoat(b.id), "i")],
+  ["id", new RegExp(thoat(b.id), "gi")],
 ]);
-/** Lớp dấu vết thân `text` mang mà thân S0 `goc` (cùng lời gọi) không mang. */
-export const vetMoi = (text, goc) => [...new Set(DAU_VET.filter(([, re]) => re.test(text) && !(goc !== undefined && re.test(goc))).map(([l]) => l))];
+export const demKhop = (re, s) => (s.match(re) ?? []).length;
+/**
+ * Lớp dấu vết thân `text` mang NHIỀU LẦN HƠN thân S0 `goc` của cùng lời gọi (vòng sửa 1, soát Minor 1: so số lần chứ không có / không — truy vấn vọng lại số ở S0 không làm mất
+ * lớp «pii» khi bản ghi thật cũng hiện số đó).
+ */
+export const vetMoi = (text, goc) => [...new Set(DAU_VET.filter(([, re]) => demKhop(re, text) > (goc === undefined ? 0 : demKhop(re, goc))).map(([l]) => l))];
 
 // ---- Danh sách chờ (chỉ co lại) / ngoại lệ có chủ ý / xếp nhóm -------------------------------------------------------------------------------------------
 
@@ -140,12 +156,19 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   "GET /api/parties/phieu-xoa/:pid": { lyDo: "phiếu xoá dữ liệu cá nhân (HC 5.24) KHÔNG lọc — kế hoạch Task 5 Bước 3, Trọng tâm soát 4", dauVetDuocPhep: ["id"] },
 };
 
-/** Route Toàn quyền ĐƯỢC thấy mọi dấu (kể cả SĐT, email, giấy tờ) — ngoài đường dẫn mở thẳng bản ghi. Ghế khác vẫn quét đủ. */
+/**
+ * Route Toàn quyền ĐƯỢC thấy mọi dấu (kể cả SĐT, email, giấy tờ) — cộng CHI_TIET_MO_THANG_HO_SO. Ghế khác vẫn quét đủ. Đường dẫn mở thẳng (`ganHoSo`) KHÁC: Toàn quyền được tên,
+ * mã, khỏi phép (b), nhưng SĐT / email / giấy tờ vẫn bị kiểm (vòng sửa 1, soát Minor 2; ruling 7b «sổ giữ tên nhưng không lộ số»).
+ */
 export const TQ_DUOC_THAY_HO_SO = {
   "GET /api/audit": "nhật ký: chỉ Toàn quyền đọc (ô audit.view), không bao giờ lọc hay xoá (ADR-0238 Đ1)",
   "GET /api/parties/phieu-xoa": "phiếu xoá dữ liệu cá nhân: Toàn quyền quyết và thực hiện phiếu của hồ sơ đã xoá (Trọng tâm soát 4) — người điều phối ghi rõ ngoại lệ này",
   "GET /api/parties/phieu-xoa/:pid": "chi tiết phiếu xoá dữ liệu cá nhân — như GET /api/parties/phieu-xoa",
 };
+
+/** Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo; bài tĩnh giữ trần không vượt số lúc lưu. */
+export const TRAN_CHUA_LOC_HO_SO = 18;
+export const TRAN_CHUA_NHAY_HO_SO = 72;
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -179,6 +202,7 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/dispatch/mine": "việc của người gọi (người phụ trách) — cần gieo đơn do TK lập / nhận Bán hàng mà một ghế phụ trách, xem thân có tên TK không",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ — TK là thành viên mà thân không mang dấu; cần gieo TK làm trưởng nhóm, xem thân có tên không",
   "GET /api/kenh-thu-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: nhãn của ai, gieo cho TK là người đó",
+  "GET /api/ledger": "cần gieo khoản thu «Công ty thu» chuyển khoản do tài khoản đã xoá khai, Kế toán chưa xác nhận (nhánh «chờ xác nhận» của Sổ công nợ hiện tên người khai, không có cổng số dư — soát Task 4 Important 1) — Task 6 gieo; nhiều khả năng thành ngoại lệ sổ tiền giữ tên (ruling 7b)",
   "GET /api/ledger/adjustment-requests": "yêu cầu điều chỉnh sổ — cần gieo yêu cầu đã duyệt có bên nợ / người gửi là TK",
   "GET /api/ledger/coc": "Sổ cọc — cần gieo đơn huỷ có cọc TK thu rồi đã hoàn / chuyển (cọc còn giữ là còn số dư — chặn xoá)",
   "GET /api/ledger/khoan-nop-cho": "khoản nộp đại lý đang chờ — cần gieo tổ chức đại lý đã xoá có khoản nộp đã quyết (khoản chờ: xét có phải việc dở)",
@@ -274,7 +298,6 @@ export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/auth/config": CONG_TY_CHU,
   "GET /api/auth/me": TU_THAN,
   "GET /api/company": CONG_TY_CHU,
-  "GET /api/ledger": `Sổ công nợ (soCongNo) chỉ hiện cặp còn số dư (HAVING SUM <> 0); hồ sơ / tài khoản còn số dư ở bất kỳ cặp nào không xoá được (kế hoạch «Quyết định») — TK, HS có dòng sổ, số dư 0, không hiện`,
   "GET /api/parties/:id/tai-khoan-nhan-tien": `tài khoản nhận tiền chỉ của hồ sơ công ty chủ (trigger bank_account_not_owner, migration 0087) — công ty chủ không xoá được; hai bên đã xoá trả 403 / 409`,
   "GET /api/parties/cua-toi": TU_THAN,
   "GET /api/parties/documents/mine": TU_THAN,
@@ -282,6 +305,17 @@ export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/van-chuyen/chuyen/:id/xe-nhan": `chuyến :id phải ĐANG CHẠY (khác ⇒ 409); xe nhận là chuyến đang chạy — tài xế, người đi kèm đã xoá không có chuyến PLANNED / RUNNING (việc dở chặn xoá — kế hoạch «Quyết định»)`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id": `chỉ phục vụ chuyến NGƯỜI GỌI đang lái (src/CLAUDE.md) — chuyến TK lái trả 404 mọi ghế; tài khoản đã xoá không đăng nhập được`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id/xe-nhan": `như GET /api/van-chuyen/cuoc-cua-toi/:id, cộng điều kiện chuyến đang chạy của GET /api/van-chuyen/chuyen/:id/xe-nhan`,
+};
+
+/**
+ * CHI TIẾT BẢN GHI MỞ THẲNG: route của màn chi tiết hồ sơ / tài khoản (web/parties.ts, web/staff.ts gọi theo mã bản ghi) — Toàn quyền mở thẳng bản ghi đã xoá thấy đủ (kể cả
+ * SĐT, email, giấy tờ). Mỗi route phải có dòng `ganHoSo` ở THAM_SO_HO_SO (bài tĩnh).
+ */
+export const CHI_TIET_MO_THANG_HO_SO = {
+  "GET /api/parties/:id": "chi tiết hồ sơ (liên hệ, vai, quan hệ)",
+  "GET /api/parties/:id/documents": "giấy tờ của hồ sơ (số giấy tờ)",
+  "GET /api/parties/:id/documents/:did/tep": "danh sách tệp của một giấy tờ",
+  "GET /api/staff/:id/roles": "vai và chỉnh riêng của một tài khoản (màn Quản lý tài khoản)",
 };
 
 // ---- Route: quyền khai (đọc tĩnh), tham số, truy vấn ----------------------------------------------------------------------------------------------------
@@ -307,7 +341,9 @@ const CONG_KHAI = new Set(ROUTE_QUET.filter((k) => QUYEN_ROUTE.get(k) === "publi
  * Tham số trỏ hồ sơ / tài khoản đã xoá (hoặc bản ghi gieo riêng cho chúng). Mỗi dòng: (f) => [{ bien, duong, ganHoSo? }]; f.tk vắng (lượt S0) ⇒ [] (bản ghi chưa có).
  * `ganHoSo`: đường dẫn MỞ THẲNG hồ sơ / tài khoản đã xoá ⇒ phép (b). Route có tham số không ở đây dùng THAM_SO của Phần 1.
  */
-const haiBen = (f, duong) => (f.tk ? [{ bien: "hs", duong: duong(HS.id), ganHoSo: true }, { bien: "tk", duong: duong(TK.party), ganHoSo: true }] : []);
+const haiBen = (f, duong) => (f.tk ? [
+  { bien: "hs", duong: duong(HS.id), ganHoSo: true }, { bien: "tk", duong: duong(TK.party), ganHoSo: true }, { bien: "hsPhu", duong: duong(HP.id), ganHoSo: true },
+] : []);
 export const THAM_SO_HO_SO = {
   "GET /api/parties/:id": (f) => haiBen(f, (p) => `/api/parties/${p}`),
   "GET /api/parties/:id/documents": (f) => haiBen(f, (p) => `/api/parties/${p}/documents`),
@@ -497,6 +533,13 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare("INSERT INTO pty_person (party_id, family_name, middle_name, given_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(HS.id, HS.ho, HS.dem, HS.dau, at, at);
   w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TAXI_DRIVER', '2026-01-01', ?, ?)").run(crypto.randomUUID(), HS.id, at, at);
   const giayToHs = noiDungHoSo(w, HS.id, HS, at);
+  // HP: hồ sơ phụ cá nhân không tài khoản, liên hệ + CCCD riêng, GỘP vào HS bằng route gộp thật (Quản trị) — đúng trạng thái đường gộp để lại (merged_into_id; liên hệ của
+  // HP đóng và chép sang HS; CCCD của HP bị huỷ vì HS đã có CCCD).
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', ?, 1, ?, ?)").run(HP.id, HP.ten, at, at);
+  w.sqlite.prepare("INSERT INTO pty_person (party_id, family_name, middle_name, given_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(HP.id, HP.ho, HP.dem, HP.dau, at, at);
+  noiDungHoSo(w, HP.id, HP, at);
+  await goi(w, "POST", `/api/parties/${HP.id}/merge`, cookie.ADMIN, { intoPartyId: HS.id, xacNhan: HP.ten }, [200], "gộp hồ sơ phụ vào HS");
+  assert.equal(w.q("SELECT merged_into_id AS m FROM pty_party WHERE id = ?", HP.id)[0].m, HS.id, "gieo: hồ sơ phụ đã gộp vào HS");
   w.sqlite.prepare(`INSERT INTO pty_party_relationship (id, from_party_id, to_party_id, relationship_type_code, valid_from_date, valid_to_date, created_at, updated_at)
      VALUES (?, ?, ?, 'MEMBER_OF', '2026-02-01', '2026-06-30', ?, ?)`).run(crypto.randomUUID(), HS.id, toChuc, at, at);
   // ĐƠN CŨ của TK: ngày đi hôm nay («Khách đã trả đủ» chỉ từ ngày đi); TK lập, phụ trách, nhận Bán hàng phụ trách, tự thu đủ tiền mặt rồi nộp về công ty; đã giao.
@@ -534,7 +577,7 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   // CHUYẾN ĐÃ CHẠY: TK lái chuyến gián đoạn có từ trước S0.
   taiXeChuyenDaChay(w, nen.chuyenGianDoan, ghe[GHE_TOAN_QUYEN].id, at);
   // Trạng thái lệnh Xoá cho phép (kế hoạch «Quyết định», ruling 6): không số dư, không quan hệ mở với hồ sơ còn sống, đơn của TK đã giao.
-  for (const p of [TK.party, HS.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
+  for (const p of [TK.party, HS.id, HP.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE (from_party_id IN (?1, ?2) OR to_party_id IN (?1, ?2)) AND valid_to_date IS NULL", HS.id, TK.party)[0].n, 0, "gieo: còn quan hệ mở");
   assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
   return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc };
@@ -550,7 +593,8 @@ export function xoaHoSo(w, tq) {
   hs.run(crypto.randomUUID(), HS.id, "HO_SO", at, tq, at, tq, at, tq);
   w.sqlite.prepare("UPDATE staff SET active = 0 WHERE id = ?").run(TK.id);
   w.sqlite.prepare("UPDATE aut_session SET ended_at = ?2, end_reason = 'ngung', ended_by = ?3, updated_at = ?2, updated_by = ?3 WHERE staff_id = ?1 AND ended_at IS NULL").run(TK.id, at, tq);
-  assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?) ORDER BY id", TK.party, HS.id).map((x) => x.active), [0, 0], "xoá: nhãn hồ sơ phải ngưng");
+  assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?, ?) ORDER BY id", TK.party, HS.id, HP.id).map((x) => x.active), [0, 0, 0], "xoá: nhãn hồ sơ (kể cả hồ sơ phụ) phải ngưng");
+  assert.equal(w.q("SELECT count(*) AS n FROM v_pty_party_trash WHERE party_id = ?", HP.id)[0].n, 1, "xoá: hồ sơ phụ thuộc tập hồ sơ đã xoá");
 }
 
 // ---- Lượt gọi -------------------------------------------------------------------------------------------------------------------------------------------
@@ -600,17 +644,20 @@ export async function kiemPhanHoSo(phan) {
     const ten = `${g}${bien ? ` (${bien})` : ""}`;
     const vet1 = vetMoi(r1.text, goc);
     if (vet1.length || (r1.ganHoSo && la2xx(r1.status))) nhay.set(k, new Set([...(nhay.get(k) ?? []), ...(vet1.length ? vet1 : ["mở thẳng"])]));
-    if (g === GHE_TOAN_QUYEN && (r2.ganHoSo || TQ_DUOC_THAY_HO_SO[k])) continue;
+    const laTq = g === GHE_TOAN_QUYEN;
+    if (laTq && (TQ_DUOC_THAY_HO_SO[k] || (r2.ganHoSo && CHI_TIET_MO_THANG_HO_SO[k]))) continue;
+    // Toàn quyền mở thẳng route khác (sổ, hạn mức, mức của một hồ sơ): được tên, mã, khỏi phép (b) — SĐT, email, giấy tờ vẫn kiểm.
+    const tqMoThang = laTq && r2.ganHoSo;
     const ngoaiLe = NGOAI_LE_CO_CHU_Y_HO_SO[k];
     // (a) dấu vết
-    const duoc = new Set(ngoaiLe ? ["ten", ...(laNgoai(g) ? [] : ngoaiLe.dauVetDuocPhep)] : []);
+    const duoc = new Set(tqMoThang ? ["ten", "id"] : ngoaiLe ? ["ten", ...(laNgoai(g) ? [] : ngoaiLe.dauVetDuocPhep)] : []);
     const vet2 = vetMoi(r2.text, goc);
     const lo = vet2.filter((l) => !duoc.has(l));
     if (lo.length) ghiLoi(k, `${ten}: thân có dấu ${lo.join(", ")}`);
     // (c) giữ tên trên dòng lịch sử (P2-1)
     if (ngoaiLe && ngoaiLe.giuTen !== false && vet1.includes("ten") && la2xx(r2.status) && !vet2.includes("ten")) ghiLoi(k, `${ten}: ngoại lệ giữ tên mà thân mất tên (P2-1)`);
     // (b) đường dẫn mở thẳng: ghế thấy bản ghi khi còn sống ⇒ 410; ghế không thấy ⇒ giữ mã cũ (không dò được bản ghi nào đã xoá).
-    if (r2.ganHoSo && !ngoaiLe) {
+    if (r2.ganHoSo && !ngoaiLe && !tqMoThang) {
       if (la2xx(r1.status) && r2.status !== 410) ghiLoi(k, `${ten}: đường dẫn của bản ghi đã xoá trả ${r2.status} (ghế này thấy khi còn sống — cần 410)`);
       if (!la2xx(r1.status) && r2.status !== r1.status) ghiLoi(k, `${ten}: mã đổi ${r1.status} → ${r2.status} sau khi xoá (ghế không được xem — dò được bản ghi đã xoá)`);
       if (r2.status === 410 && !isDeepStrictEqual(r2.json, { error: { code: "da_xoa", message: CAU_DA_XOA } })) ghiLoi(k, `${ten}: thân 410 khác câu chung «${CAU_DA_XOA}»: ${r2.text.slice(0, 120)}`);
@@ -664,6 +711,9 @@ export async function kiemPhanHoSo(phan) {
     assert.deepEqual(chuaXep, [], "route chưa được xếp: đọc hồ sơ mà gieo chưa tới ⇒ gieo cho route thấy dấu ở S1 (rồi PHAI_NHAY_HO_SO) hoặc ghi CHUA_NHAY_HO_SO kèm cần gieo gì; chắc chắn không đọc hồ sơ ⇒ KHONG_DOC_HO_SO kèm lý do");
     const thua = Object.keys(KHONG_DOC_HO_SO).filter((k) => routes.includes(k) && tuXep.includes(k));
     assert.deepEqual(thua, [], "KHONG_DOC_HO_SO thừa: máy đã tự xếp route này — bỏ dòng ghi tay");
+    // Vòng sửa 1 (soát Minor 3): hai danh sách ghi tay kia cũng không được giữ route máy đã tự xếp «không đọc hồ sơ».
+    const thuaKhac = [...Object.keys(KHONG_VOI_TOI_HO_SO), ...Object.keys(CHUA_NHAY_HO_SO)].filter((k) => routes.includes(k) && tuXep.includes(k));
+    assert.deepEqual(thuaKhac, [], "KHONG_VOI_TOI_HO_SO / CHUA_NHAY_HO_SO thừa: máy đã tự xếp route này «không đọc hồ sơ» — bỏ dòng ghi tay");
   });
 
   if (phan === 0) kiemTinh();
@@ -681,17 +731,21 @@ function kiemTinh() {
     assert.deepEqual(ROUTE_QUET.filter((k) => !QUYEN_ROUTE.has(k)), [], "route quét không đọc được ô quyền (khai route theo khuôn lạ?)");
     assert.ok(CONG_KHAI.size >= 5 && CONG_KHAI.has("GET /ve/:token") && !CONG_KHAI.has("GET /api/parties"), "tập route công khai");
   });
-  test("[tĩnh hồ sơ] dấu riêng: tên không có chữ a–f, số không chứa dãy từng làm bài khác đỏ giả, không trùng nhau; mẫu SĐT nhận cả dạng có dấu cách và +84", () => {
-    for (const b of [TK, HS]) {
+  test("[tĩnh hồ sơ] dấu riêng: tên không có chữ a–f, số không chứa dãy từng làm bài khác đỏ giả, không trùng nhau; mẫu SĐT nhận dấu cách / chấm / gạch / ngoặc / +84; so số lần với S0", () => {
+    for (const b of [TK, HS, HP]) {
       assert.match(b.dau, /^[g-zG-Z]{5,}$/);
       assert.ok(b.ten.includes(b.dau), "dấu tên có trong tên");
       for (const so of [b.sdt, b.giayTo]) for (const cam of DAY_SO_CAM) assert.ok(!so.includes(cam), `${so} chứa ${cam}`);
     }
-    const so = [TK, HS].flatMap((b) => [b.sdt, b.giayTo]);
+    const so = [TK, HS, HP].flatMap((b) => [b.sdt, b.giayTo]);
     assert.equal(new Set(so).size, so.length);
+    assert.equal(new Set([TK, HS, HP].map((b) => b.dau.toLowerCase())).size, 3);
     const sdt = mauSdt(TK.sdt);
-    for (const s of ["0648352961", "0648 352 961", "+84648352961", "+84 648.352.961"]) assert.match(`"${s}"`, sdt, s);
-    for (const s of ["10648352961", "06483529612"]) assert.doesNotMatch(s, sdt, s);
+    for (const s of ["0648352961", "0648 352 961", "+84648352961", "+84 648.352.961", "(+84) 648352961", "84-648-352-961", "0648-352-961", "(0648) 352 961"]) assert.equal(demKhop(sdt, `"${s}"`), 1, s);
+    for (const s of ["10648352961", "06483529612"]) assert.equal(demKhop(sdt, s), 0, s);
+    // Chữ tìm vọng lại ở S0 không che bản ghi thật ở S2 (soát Minor 1).
+    assert.deepEqual(vetMoi(`{"q":"${HS.sdt}","r":[{"ten":"${HS.ten}","p":"${HS.sdt}"}]}`, `{"q":"${HS.sdt}","r":[]}`).sort(), ["pii", "ten"]);
+    assert.deepEqual(vetMoi(`{"q":"${HS.sdt}","r":[]}`, `{"q":"${HS.sdt}","r":[]}`), []);
   });
   const bangNguon = [...NGUON_HO_SO].filter((x) => !x.startsWith("v_")).sort();
   test(`[tĩnh hồ sơ] nguồn dữ liệu hồ sơ tính từ lược đồ: ${bangNguon.length} bảng (${bangNguon.join(", ")}) + ${NGUON_HO_SO.size - bangNguon.length} view; câu nền mỗi yêu cầu bỏ đúng một lần`, () => {
@@ -713,7 +767,7 @@ function kiemTinh() {
   test("[tĩnh hồ sơ] danh sách: tên là route quét có thật, có lý do; một route ở tối đa một nhóm xếp; CHUA_LOC_HO_SO không trùng; tham số riêng chỉ cho route có tham số", () => {
     for (const [ten, ds] of [["CHUA_LOC_HO_SO", CHUA_LOC_HO_SO], ["NGOAI_LE_CO_CHU_Y_HO_SO", Object.keys(NGOAI_LE_CO_CHU_Y_HO_SO)], ["TQ_DUOC_THAY_HO_SO", Object.keys(TQ_DUOC_THAY_HO_SO)],
       ["PHAI_NHAY_HO_SO", PHAI_NHAY_HO_SO], ["CHUA_NHAY_HO_SO", Object.keys(CHUA_NHAY_HO_SO)], ["KHONG_DOC_HO_SO", Object.keys(KHONG_DOC_HO_SO)], ["KHONG_VOI_TOI_HO_SO", Object.keys(KHONG_VOI_TOI_HO_SO)],
-      ["THAM_SO_HO_SO", Object.keys(THAM_SO_HO_SO)], ["TRUY_VAN_HO_SO", Object.keys(TRUY_VAN_HO_SO)]]) {
+      ["THAM_SO_HO_SO", Object.keys(THAM_SO_HO_SO)], ["TRUY_VAN_HO_SO", Object.keys(TRUY_VAN_HO_SO)], ["CHI_TIET_MO_THANG_HO_SO", Object.keys(CHI_TIET_MO_THANG_HO_SO)]]) {
       assert.deepEqual(ds.filter((k) => !ROUTE_QUET.includes(k)), [], `${ten}: tên không phải route quét`);
     }
     assert.equal(new Set(CHUA_LOC_HO_SO).size, CHUA_LOC_HO_SO.length, "CHUA_LOC_HO_SO có tên trùng");
@@ -727,5 +781,13 @@ function kiemTinh() {
     const nhom = [PHAI_NHAY_HO_SO, Object.keys(CHUA_NHAY_HO_SO), Object.keys(KHONG_DOC_HO_SO), Object.keys(KHONG_VOI_TOI_HO_SO)].flat();
     assert.equal(new Set(nhom).size, nhom.length, "một route ở hai nhóm PHAI_NHAY_HO_SO / CHUA_NHAY_HO_SO / KHONG_DOC_HO_SO / KHONG_VOI_TOI_HO_SO");
     assert.ok(ROUTE_QUET.length >= 230, `chống bài rỗng: chỉ ${ROUTE_QUET.length} route quét`);
+    // Chi tiết mở thẳng (Toàn quyền miễn SĐT / email / giấy tờ): mỗi route có dòng `ganHoSo` ở THAM_SO_HO_SO.
+    const fThu = { tk: true, giayToHs: GIA };
+    for (const k of Object.keys(CHI_TIET_MO_THANG_HO_SO)) {
+      assert.ok(THAM_SO_HO_SO[k] && THAM_SO_HO_SO[k](fThu).length > 0 && THAM_SO_HO_SO[k](fThu).every((t) => t.ganHoSo), `${k}: chi tiết mở thẳng phải là đường dẫn ganHoSo`);
+    }
+    // Trần số mục (vòng sửa 1, soát Minor 3; khuôn TRAN_CON_LO của Phần 1): hai danh sách tạm chỉ được ngắn đi — số trong bài chỉ được hạ.
+    assert.ok(CHUA_LOC_HO_SO.length <= TRAN_CHUA_LOC_HO_SO && TRAN_CHUA_LOC_HO_SO <= 18, `CHUA_LOC_HO_SO ${CHUA_LOC_HO_SO.length} mục, trần ${TRAN_CHUA_LOC_HO_SO}`);
+    assert.ok(Object.keys(CHUA_NHAY_HO_SO).length <= TRAN_CHUA_NHAY_HO_SO && TRAN_CHUA_NHAY_HO_SO <= 72, `CHUA_NHAY_HO_SO ${Object.keys(CHUA_NHAY_HO_SO).length} mục, trần ${TRAN_CHUA_NHAY_HO_SO}`);
   });
 }
