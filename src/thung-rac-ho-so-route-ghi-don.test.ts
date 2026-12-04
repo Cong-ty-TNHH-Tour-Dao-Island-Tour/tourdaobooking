@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { seedStaff } from "../tests/audit/harness.mjs";
 import { A, ACC, ADM, SUP, inDays, lap, setup as setupDon, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { DRIVER, SALES as BH_VC, batDongHo, don as donVc, nhaXeKhung, setup as setupVc, taoChuyen, thanhTaiXe, uuid, xe as xeCongTy } from "../tests/audit/dieu-phoi-khung.mjs";
 import { CAU_DA_XOA } from "./shared/thung-rac.ts";
 
 const DAU = "Qxw";
@@ -91,4 +92,72 @@ test("dispatch (Task 6) — giao người phụ trách / đặt Bán hàng phụ
   await soDoi(w, "đặt Bán hàng phụ trách · Bán hàng (không có ô)", banHang(A), false, ids, loi);
   await soDoi(w, "giao người phụ trách · Kế toán (không có ô)", giao(ACC), false, ids, loi);
   assert.deepEqual(loi, []);
+});
+
+test("van-chuyen (Task 6; ruling 1) — xe, dòng giá thuê, chuyến, người đi kèm trỏ HỒ SƠ ở Thùng rác (bảng vc_* không có trigger): ghế làm được ⇒ 410, ghế khác ⇒ đúng mã của hồ sơ còn sống; không dòng nào đổi", async () => {
+  const tat = batDongHo();
+  try {
+    const w = setupVc();
+    const AT_VC = "2026-09-01T00:00:00.000Z";
+    const nguoi = (id: string, ten: string) => {
+      w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', ?, 1, ?, ?)").run(id, ten, AT_VC, AT_VC);
+      w.sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(id, ten, AT_VC, AT_VC);
+      return id;
+    };
+    // X sẽ xoá (route Xoá thật — không cái nào dưới đây chặn), Y sinh đôi còn sống: nhà xe (vai CARRIER), tài xế công ty (hồ sơ không tài khoản), hướng dẫn viên (tài khoản FIELD).
+    const nx = { x: nhaXeKhung(w, `${DAU} Nhà Xe Xoá`), y: nhaXeKhung(w, "Nhà Xe Sống") };
+    const tx = { x: thanhTaiXe(w, nguoi("pty-0e238600-0000-4000-8000-0000000000e1", `${DAU} Tài Xế Xoá`)), y: thanhTaiXe(w, nguoi("pty-0e238600-0000-4000-8000-0000000000e2", "Tài Xế Sống")) };
+    const HDV_X = "0e238600-0000-4000-8000-0000000000f1";
+    const HDV_Y = "0e238600-0000-4000-8000-0000000000f2";
+    seedStaff(w.sqlite, { id: HDV_X, phone: "0911000631", name: `${DAU} Hướng Dẫn Xoá`, perms: ["FIELD"], vai: "GUIDE_INTERNAL" });
+    seedStaff(w.sqlite, { id: HDV_Y, phone: "0911000632", name: "Hướng Dẫn Sống", perms: ["FIELD"], vai: "GUIDE_INTERNAL" });
+    const hdv = { x: `pty-${HDV_X}`, y: `pty-${HDV_Y}` };
+    // Dòng giá thuê MỞ của cả hai nhà xe (giá thuê không chặn lệnh Xoá); một xe ĐÃ NGỪNG của nhà xe X (xe đã ngừng không chặn lệnh Xoá).
+    const tuyen = (await w.call("POST", "/api/van-chuyen/tuyen", { as: ACC, body: { ten: "Tuyến thử cổng" } })).json.tuyen.find((t: any) => t.ten === "Tuyến thử cổng").ma as string;
+    const coXe = (await w.call("POST", "/api/van-chuyen/co-xe", { as: ACC, body: { tuSoKhach: 10, denSoKhach: 16 } })).json.coXe.find((c: any) => c.tuSoKhach === 10 && c.dangDung).ma as string;
+    const thanGia = (nhaXe: string) => ({ requestId: uuid(), nhaXePartyId: nhaXe, tuyen, coXe, soTien: 1_200_000, tuNgay: "2027-03-01", denNgay: null, ghiChu: null, thayDongId: null });
+    const gia: Record<string, string> = {};
+    for (const b of ["x", "y"] as const) {
+      const r = await w.call("POST", "/api/van-chuyen/bang-gia", { as: ACC, body: thanGia(nx[b]) });
+      assert.equal(r.status, 201, r.text);
+      gia[b] = r.json.dong.id as string;
+    }
+    const xeNgung: Record<string, string> = {};
+    for (const b of ["x", "y"] as const) {
+      xeNgung[b] = uuid();
+      w.sqlite.prepare(`INSERT INTO vc_vehicle (id, plate_number, plate_key, chassis_number, chassis_key, name, model_year, passenger_capacity, owner_party_id, status, valid_from_date, valid_to_date,
+         created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'Xe đã ngừng', 2018, 16, ?, 'retired', '2026-09-01', '2026-12-01', ?, ?)`).run(xeNgung[b], `79D0000${b === "x" ? 1 : 2}`, `79D0000${b === "x" ? 1 : 2}`,
+        `KHUNGNG${b.toUpperCase()}`, `KHUNGNG${b.toUpperCase()}`, nx[b], AT_VC, AT_VC);
+    }
+    // Một chuyến còn sống (xe công ty, tài xế công ty có tài khoản) và một đơn có chặng để xếp.
+    const c = await taoChuyen(w, { xe: xeCongTy(w), taiXe: `pty-${DRIVER}` });
+    const d = await donVc(w, {});
+    const xeCty = xeCongTy(w);
+    for (const id of [nx.x, tx.x]) assert.equal((await w.call("POST", `/api/parties/${id}/xoa`, { as: SUP, body: {} })).status, 200, "xoá hồ sơ bằng route Xoá");
+    assert.equal((await w.call("POST", `/api/staff/${HDV_X}/xoa`, { as: SUP, body: {} })).status, 200, "xoá tài khoản hướng dẫn viên bằng route Xoá");
+    const ids = [nx.x, tx.x, hdv.x, HDV_X, gia.x!, xeNgung.x!];
+    const loi: string[] = [];
+    const XE = { plateNumber: "79B-012.34", chassisNumber: "RL4GA3FV0M1027734", name: "Ford Transit", modelYear: 2019, passengerCapacity: 15 };
+    const phienBan = async () => (await w.call("GET", `/api/van-chuyen/chuyen/${c.chuyen.id}`, { as: BH_VC })).json.chuyen.version as number;
+    const ca: [string, (as: string) => (ben: "x" | "y") => Promise<Res>, string[], string[]][] = [
+      ["thêm xe của nhà xe", (as) => (ben) => w.call("POST", "/api/van-chuyen/xe", { as, body: { ...XE, ownerPartyId: nx[ben] } }), [ADM, SUP], [BH_VC]],
+      ["đổi chủ xe sang nhà xe", (as) => async (ben) => w.call("PUT", `/api/van-chuyen/xe/${xeCty}`, {
+        as, body: { ...XE, status: "active", ownerPartyId: nx[ben], expectedUpdatedAt: String(w.q("SELECT updated_at FROM vc_vehicle WHERE id = ?", xeCty)[0].updated_at) } }), [ADM, SUP], [BH_VC]],
+      ["sửa xe đã ngừng của nhà xe", (as) => (ben) => w.call("PUT", `/api/van-chuyen/xe/${xeNgung[ben]}`, { as, body: {} }), [ADM, SUP], [BH_VC]],
+      ["thêm giá thuê của nhà xe", (as) => (ben) => w.call("POST", "/api/van-chuyen/bang-gia", { as, body: thanGia(nx[ben]) }), [ACC, ADM, SUP], [BH_VC]],
+      ["kết thúc giá thuê của nhà xe", (as) => (ben) => w.call("POST", `/api/van-chuyen/bang-gia/${gia[ben]}/ket-thuc`, { as, body: { denNgay: "2027-03-05" } }), [ACC, ADM, SUP], [BH_VC]],
+      ["tạo chuyến với tài xế", (as) => (ben) => w.call("POST", "/api/van-chuyen/chuyen", {
+        as, body: { requestId: uuid(), xeId: xeCongTy(w), taiXePartyId: tx[ben], batDau: { ngay: "2027-03-11", gio: "16:00" }, ketThuc: { ngay: "2027-03-11", gio: "18:00" } } }), [BH_VC, ADM, SUP], [ACC]],
+      ["đổi tài xế của chuyến", (as) => async (ben) => w.call("PUT", `/api/van-chuyen/chuyen/${c.chuyen.id}`, { as, body: { version: await phienBan(), requestId: uuid(), taiXePartyId: tx[ben] } }), [BH_VC, ADM, SUP], [ACC]],
+      ["xếp khách kèm người đi kèm", (as) => async (ben) => w.call("POST", `/api/van-chuyen/chuyen/${c.chuyen.id}/phan-bo`, {
+        as, body: { version: await phienBan(), requestId: uuid(), chang: [{ legId: d.legId, soSuat: 2 }], nguoiDiKem: [hdv[ben]] } }), [BH_VC, ADM, SUP], [ACC]],
+    ];
+    for (const [ten, goi, thay, khongThay] of ca) {
+      for (const ghe of thay) await soDoi(w, `${ten} · ${ghe}`, goi(ghe), true, ids, loi);
+      for (const ghe of khongThay) await soDoi(w, `${ten} · ${ghe}`, goi(ghe), false, ids, loi);
+    }
+    assert.deepEqual(loi, []);
+  } finally {
+    tat();
+  }
 });

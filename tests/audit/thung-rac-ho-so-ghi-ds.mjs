@@ -74,7 +74,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 45; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 16; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback
+export const TRAN_CHUA_GAN_CONG_HO_SO = 9; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -164,6 +164,14 @@ export const DA_GAN_CONG_HO_SO = {
   "DELETE /api/feedback/admin/teams/:id/members/:staffId": "tài khoản",
   "PATCH /api/feedback/:id": "tài khoản", // sổ việc hoãn Task 1 việc b: CSDL không chặn đổi người xử lý (chỉ chặn chèn phiếu) — cổng là lớp duy nhất
   "PATCH /api/feedback/:id/xu-ly": "tài khoản", // như trên; sau ô «giao việc cho người khác» của Trưởng nhóm
+  // Task 6 Bước 1 — van-chuyen (ruling 1: bảng vc_* không có trigger hồ sơ đã xoá ⇒ cổng máy chủ là lớp DUY NHẤT; sổ việc hoãn «cổng máy chủ cho bảng vc_*»).
+  "POST /api/van-chuyen/xe": "hồ sơ",
+  "PUT /api/van-chuyen/xe/:id": "hồ sơ", // chủ hiện tại (xe đã ngừng của nhà xe đã xoá) và chủ mới
+  "POST /api/van-chuyen/bang-gia": "hồ sơ",
+  "POST /api/van-chuyen/bang-gia/:id/ket-thuc": "hồ sơ", // «[mơ hồ]» lúc lập — quyết CỔNG: dòng giá của nhà xe đã xoá để nguyên (khôi phục y nguyên), như tư cách nhóm hỗ trợ
+  "POST /api/van-chuyen/chuyen": "hồ sơ",
+  "PUT /api/van-chuyen/chuyen/:id": "hồ sơ",
+  "POST /api/van-chuyen/chuyen/:id/phan-bo": "hồ sơ",
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -224,17 +232,10 @@ export const CHUA_GAN_CONG_HO_SO = {
   "POST /api/orders/:id/thuong-mai/:serviceId": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân `nguoiBan.partyId` — ghi tay bên bán (trigger chặn ord_service_terms)" },
   "PUT /api/orders/:id": { task: "Task 6 Bước 1", cong: "cả hai", ghiChu: "sửa nháp: bookerPartyId, handlerStaffId, Bán hàng mời (ruling 4: BOOKER_VALUE)" },
   "PUT /api/orders/:id/booker": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "đổi bên đặt (xoa_hs_sua_orders chặn ở CSDL)" },
-  "POST /api/van-chuyen/bang-gia": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân nhaXePartyId — giá thuê theo nhà xe (vc_* không trigger, ruling 1)" },
-  "POST /api/van-chuyen/bang-gia/:id/ket-thuc": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] kết thúc giá thuê của nhà xe — nhà xe không bị chặn Xoá vì giá thuê (vc_* không trigger, ruling 1)" },
-  "POST /api/van-chuyen/chuyen": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân taiXePartyId; chủ xe từ xe (vc_* không trigger, ruling 1)" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/chup-lai": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, như chi-phi/dieu-chinh" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dao": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, như chi-phi/dieu-chinh" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, bên nhận là nhà xe / tài xế có thể đã xoá (vc_* không trigger) — hay miễn sổ tiền?" },
   "POST /api/van-chuyen/chuyen/:id/chi-phi/gia-thoa-thuan": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] chi phí chuyến đã chạy, như chi-phi/dieu-chinh" },
-  "POST /api/van-chuyen/chuyen/:id/phan-bo": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân nguoiDiKem — người đi kèm (vc_* không trigger, ruling 1)" },
-  "POST /api/van-chuyen/xe": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân ownerPartyId — chủ xe (vc_* không trigger, ruling 1)" },
-  "PUT /api/van-chuyen/chuyen/:id": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân taiXePartyId — đổi tài xế (vc_* không trigger, ruling 1)" },
-  "PUT /api/van-chuyen/xe/:id": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân ownerPartyId — đổi chủ xe (vc_* không trigger, ruling 1)" },
 };
 
 export const KHONG_CHAM_HO_SO = {

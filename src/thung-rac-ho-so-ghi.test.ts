@@ -157,7 +157,7 @@ test("CONG_HO_SO_DA_XOA: bộ gom thấy route đã biết ở đúng nhóm (ch�
   const biet: [string, string][] = [
     ["POST /api/account/change-pin", "không chạm"], ["PUT /api/catalog/:code/chi-tiet", "không chạm"], ["POST /api/van-chuyen/chuyen/:id/xuat-ben", "không chạm"],
     ["POST /api/parties/phieu-xoa/:pid/thuc-hien", "miễn"], ["POST /api/auth/login", "miễn"], ["POST /api/ledger/settlements", "miễn"],
-    ["PATCH /api/staff/:id", "qua cổng"], ["PUT /api/parties/:id", "qua cổng"], ["POST /api/van-chuyen/chuyen", "chưa gắn cổng"], ["POST /api/orders", "chưa gắn cổng"],
+    ["PATCH /api/staff/:id", "qua cổng"], ["PUT /api/parties/:id", "qua cổng"], ["POST /api/van-chuyen/chuyen", "qua cổng"], ["POST /api/orders", "chưa gắn cổng"],
   ];
   for (const [k, n] of biet) {
     assert.ok(ghiTheoKhoa.has(k), `không bóc được ${k} — bộ gom route hỏng?`);
