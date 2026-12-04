@@ -41,7 +41,8 @@ import { maskSource } from "../scripts/source-mask-lib.mjs";
 import { isISODate, vnToday } from "./shared/vn-date.ts";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { KHONG_CHAM_DON, MIEN_CONG_DON_DA_XOA, TRAN_MIEN } from "../tests/audit/thung-rac-route-ghi-ds.mjs";
-// GUARDS, GUARD_CALL_RE, isGuardedBody, bộ gom route (collectRoutes, TEP_ROUTE_PHU) và bộ bắt cổng (viTriCongDaDung, caTuKiemCong) nằm ở tests/audit/gom-route.mjs — tách
+// GUARDS, GUARD_CALL_RE, isGuardedBody, bộ gom route (collectRoutes, TEP_ROUTE_PHU), bộ bắt cổng (viTriCongDaDung, caTuKiemCong) và luật thứ tự cổng (loiThuTuCong — đợt sửa cuối Task 7b
+// ADR-0238 Phần 2, mục 13) nằm ở tests/audit/gom-route.mjs — tách
 // nguyên văn ngày 2026-12-04 (ruling 5 của sổ điều phối ADR-0238 Phần 2) để bài quét ghi của hồ sơ / tài khoản dùng chung mà không nạp lại tệp bài này. Thêm tên vào GUARDS
 // hay tệp vào TEP_ROUTE_PHU ở đó = sửa hàng rào này (người rà phải thấy).
 import { GUARDS, TEP_ROUTE_PHU, WRITE_METHODS, caTuKiemCong, collectRoutes, isGuardedBody, key, loiThuTuCong, viTriCongDaDung, type RouteInfo } from "../tests/audit/gom-route.mjs";
