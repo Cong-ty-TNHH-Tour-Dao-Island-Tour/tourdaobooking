@@ -35,9 +35,12 @@ function dungTruoc(): DatabaseSync {
   for (const f of files.filter((x) => x !== FILE && !x.endsWith("_chiet_khau_theo_loai_khach.sql") && !x.endsWith("_sua_muc_huy_thay.sql") && !x.endsWith("_thung_rac_ho_so_tai_khoan.sql"))) db.exec(readFileSync(new URL(f, DIR), "utf8"));
   // Kiểm định kỳ (scripts/audit-checks.mjs) nay đọc ba số theo loại của bản chụp (ADR-0133): bảng rỗng, không khoá/trigger — để câu SQL chạy được ở trạng thái trước 0097 (0116 không áp ở đây).
   db.exec("CREATE TABLE ord_service_terms_pax (terms_id TEXT, adult_amount INTEGER, child_amount INTEGER, senior_amount INTEGER)");
-  // Kiểm R-STF-XOA-2 đọc view `v_stf_staff_trash` của 0198 (không áp ở đây): view rỗng cùng tên cột — trước 0097 chưa có tài khoản nào ở Thùng rác, tập rỗng là đúng trạng thái
-  // thật; mọi kiểm vẫn chạy cả trước lẫn sau. Chỉ đứng thay đúng đối tượng 0198 mà một kiểm đọc (pty_party_trash, v_pty_party_trash, stf_staff_trash: không kiểm nào đọc).
+  // Kiểm R-STF-XOA-2, R-STF-DAXOA-* đọc view `v_stf_staff_trash` của 0198 (không áp ở đây): view rỗng cùng tên cột — trước 0097 chưa có tài khoản nào ở Thùng rác, tập rỗng là đúng trạng thái
+  // thật; mọi kiểm vẫn chạy cả trước lẫn sau. Chỉ đứng thay đúng đối tượng 0198 mà một kiểm đọc: thêm `pty_party_trash` (R-PTY-XOA-1, R-STF-DAXOA-3 đọc cột nguon) và `v_pty_party_trash`
+  // (R-PTY-XOA-2, R-PTY-XOA-3) — cũng rỗng, đứng bằng VIEW nên không vào phép đếm «mọi bảng». `stf_staff_trash`: không kiểm nào đọc.
   db.exec("CREATE VIEW v_stf_staff_trash AS SELECT NULL AS staff_id, NULL AS deleted_at WHERE 0");
+  db.exec("CREATE VIEW pty_party_trash AS SELECT NULL AS party_id, NULL AS nguon, NULL AS restored_at WHERE 0");
+  db.exec("CREATE VIEW v_pty_party_trash AS SELECT NULL AS party_id, NULL AS deleted_at WHERE 0");
   db.exec("PRAGMA foreign_keys = ON");
   gieo(db);
   return db;
@@ -198,7 +201,9 @@ test("N-15: dữ liệu còn nguyên từng dòng, số dòng MỌI bảng trư�
   assert.deepEqual(fkCheck(db), [], "dữ liệu gieo phải sạch khoá ngoại TRƯỚC khi dựng");
   // TRƯỚC 0097 bỏ qua ĐÚNG các kiểm cần cột mới: nhắc target_tier_code (R-PRC-1/2), và kiểm R-PRC-* nhắc voided_at của 0126 (R-PRC-1/2/5/7) — chưa có cột thì câu lỗi.
   // Kiểm của bảng khác cũng có cột voided_at riêng (R-PTY-*, R-VC-*) vẫn chạy. Mọi kiểm mức fail còn lại phải sạch.
-  const canCotMoi = (c: Check) => /target_tier_code/.test(c.sql) || (c.code.startsWith("R-PRC-") && /voided_at/.test(c.sql));
+  // R-PTY-XOA-3 (ADR-0238 Phần 2) chép nguyên câu đếm «mức riêng / cấp riêng chưa huỷ» của pricing nên cũng nhắc voided_at của prc_commission_rule / prc_party_tier (0126): cùng lý do
+  // «chưa có cột thì câu lỗi», cùng chỉ bỏ ở lượt TRƯỚC; lượt sau (đã áp 0126) chạy ĐỦ mọi kiểm, kể cả kiểm này.
+  const canCotMoi = (c: Check) => /target_tier_code/.test(c.sql) || ((c.code.startsWith("R-PRC-") || c.code === "R-PTY-XOA-3") && /voided_at/.test(c.sql));
   assert.deepEqual(auditDo(db, canCotMoi), [], "audit-invariants (mức fail) sạch trên dữ liệu gieo TRƯỚC khi dựng");
   apDungLai(db);
   // Production luôn áp 0126 (ADR-0148, dấu huỷ) SAU 0097 ⇒ áp tiếp rồi mới chạy ĐỦ mọi kiểm (câu kiểm nay đọc voided_at). 0126 chỉ thêm cột NULL + thay trigger: dữ liệu không đổi.

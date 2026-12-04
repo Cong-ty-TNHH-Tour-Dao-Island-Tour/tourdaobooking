@@ -2289,6 +2289,71 @@ export const CHECKS = [
     sql: `SELECT count(*) FROM (SELECT x.order_id FROM v_ord_order_trash x GROUP BY x.order_id HAVING count(*) > 1)`,
     level: "fail",
   },
+  // R-PTY-XOA-1..3, R-STF-DAXOA-1..3 (ADR-0238 Phần 2, Task 7 Bước 2; ADR-0164 Đ2, Đ4; kế hoạch 2026-12-03 «Quyết định»): hồ sơ, tài khoản ở Thùng rác. Lệnh Xoá chặn ở máy chủ (đọc trước + câu gác
+  // trong cùng lô); trigger 0198 (`xoa_hs_*`, `xoa_tk_*`) chặn chèn / sửa dòng trỏ bản ghi đã xoá; chỉ mục một phần chặn dòng mở thứ hai. Sáu kiểm này là LƯỚI cho dữ liệu sửa tay.
+  // «Hồ sơ ở Thùng rác» = view công bố v_pty_party_trash (dòng mở + hồ sơ phụ đã gộp thẳng vào hồ sơ đó — tập hồ sơ của lệnh Xoá). Điều kiện của XOA-2 / XOA-3 chép ĐÚNG câu đếm điều kiện Xoá
+  // (DEM_DON_GAN_HO_SO của orders — bộ cột COT_BEN_DON, ruling 12, KHÔNG sales_invitee_party_id; DEM_DIEU_KHOAN_CUA_TAP / DEM_MUC_RIENG_CUA_TAP / DEM_CAP_RIENG_CUA_TAP của pricing;
+  // DEM_HAN_MUC_MO_CUA_TAP của billing), tập `?1` thay bằng view, hôm nay `?2` thay bằng ngày Việt Nam; DAXOA-2 chép DEM_TOAN_QUYEN_CON_LAI của staff bỏ vế «khác ?1» —
+  // bài src/audit-invariants.test.ts nạp chính các hằng đó và so từng chữ.
+  {
+    code: "R-PTY-XOA-1",
+    what: "mỗi hồ sơ có tối đa một dòng Thùng rác đang mở",
+    sql: `SELECT count(*) FROM (SELECT t.party_id FROM pty_party_trash t WHERE t.restored_at IS NULL GROUP BY t.party_id HAVING count(*) > 1)`,
+    level: "fail",
+  },
+  {
+    code: "R-PTY-XOA-2",
+    what: "không đơn chưa xoá nào đứng tên hồ sơ đã xoá (người đặt, bên thay mặt, bên của phần đối tác)",
+    sql: `SELECT (SELECT count(*) FROM orders o WHERE o.id IN (
+     SELECT x.id FROM orders x WHERE x.booker_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) OR x.acting_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr)
+     UNION SELECT t.order_id FROM ord_service_terms t WHERE t.beneficiary_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) OR t.seller_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) OR t.supplier_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr))
+   AND NOT EXISTS (SELECT 1 FROM ord_order_trash t_xoa WHERE t_xoa.order_id = o.id AND t_xoa.restored_at IS NULL))`,
+    level: "fail",
+  },
+  {
+    code: "R-PTY-XOA-3",
+    what: "hồ sơ đã xoá không còn điều khoản nhà cung cấp, mức hoa hồng riêng, cấp riêng, hạn mức trả sau còn hiệu lực hoặc sắp áp",
+    sql: `SELECT (SELECT count(*) FROM prc_supply_term t WHERE (t.seller_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) OR t.supplier_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr))
+     AND (t.valid_to_date IS NULL OR t.valid_to_date >= ${HOM_NAY_VN}))
+      + (SELECT count(*) FROM prc_commission_rule r WHERE r.target_party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) AND r.voided_at IS NULL
+     AND (r.valid_to_date IS NULL OR r.valid_to_date >= ${HOM_NAY_VN}))
+      + (SELECT count(*) FROM prc_party_tier g WHERE g.party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) AND g.voided_at IS NULL
+     AND (g.valid_to_date IS NULL OR g.valid_to_date >= ${HOM_NAY_VN}))
+      + (SELECT count(*) FROM bil_credit_limit c WHERE c.party_id IN (SELECT tr.party_id FROM v_pty_party_trash tr) AND (c.valid_to_date IS NULL OR c.valid_to_date >= ${HOM_NAY_VN}))`,
+    level: "fail",
+  },
+  // DAXOA-1: phiên chưa kết thúc tính cả phiên đã quá hạn (lô Xoá kết thúc MỌI phiên — như R-AUT-SESSION-2). Đếm theo tài khoản.
+  {
+    code: "R-STF-DAXOA-1",
+    what: "tài khoản ở Thùng rác đã ngưng, không còn phiên đăng nhập chưa kết thúc, không còn Face ID",
+    sql: `SELECT count(*) FROM staff s WHERE s.id IN (SELECT x.staff_id FROM v_stf_staff_trash x)
+          AND (s.active <> 0
+               OR EXISTS (SELECT 1 FROM aut_session a WHERE a.staff_id = s.id AND a.ended_at IS NULL)
+               OR EXISTS (SELECT 1 FROM aut_passkey k WHERE k.staff_id = s.id AND k.valid_to_at IS NULL))`,
+    level: "fail",
+  },
+  // DAXOA-2: chỉ xét khi hệ thống có Toàn quyền (còn ít nhất một dòng SUPER_ADMIN mở, kể cả của tài khoản ngưng / ở Thùng rác) — dữ liệu thử chưa từng có Toàn quyền không đỏ oan.
+  // Giới hạn đã biết: lệnh «Ngưng» không chặn ngưng Toàn quyền cuối (chỉ chặn quản trị viên cuối — OTHER_ADMIN), nên kiểm này cũng đỏ khi Toàn quyền cuối bị NGƯNG, không chỉ khi bị xoá.
+  {
+    code: "R-STF-DAXOA-2",
+    what: "còn ít nhất một Toàn quyền đang hoạt động, không ở Thùng rác",
+    sql: `SELECT CASE WHEN EXISTS (SELECT 1 FROM stf_permission q WHERE q.permission_type_code = 'SUPER_ADMIN' AND q.valid_to_at IS NULL)
+            AND (SELECT count(*) FROM staff s WHERE s.active = 1 AND s.id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)
+     AND EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = s.id AND p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL)) = 0
+          THEN 1 ELSE 0 END`,
+    level: "fail",
+  },
+  // DAXOA-3: lệnh Xoá / Khôi phục tài khoản ghi HAI dòng Thùng rác trong một lô (stf_staff_trash + pty_party_trash nguồn TAI_KHOAN của hồ sơ gắn tài khoản). Hai chiều: tài khoản ở Thùng rác
+  // có hồ sơ mà hồ sơ không có dòng mở nguồn TAI_KHOAN; dòng mở nguồn TAI_KHOAN mà không tài khoản nào của hồ sơ đó ở Thùng rác. Tài khoản không hồ sơ không xét. Đếm theo dòng lệch.
+  {
+    code: "R-STF-DAXOA-3",
+    what: "tài khoản ở Thùng rác khi và chỉ khi hồ sơ của nó có dòng Thùng rác mở do lệnh xoá tài khoản đặt",
+    sql: `SELECT (SELECT count(*) FROM staff s WHERE s.party_id IS NOT NULL AND s.id IN (SELECT x.staff_id FROM v_stf_staff_trash x)
+            AND NOT EXISTS (SELECT 1 FROM pty_party_trash p WHERE p.party_id = s.party_id AND p.restored_at IS NULL AND p.nguon = 'TAI_KHOAN'))
+          + (SELECT count(*) FROM pty_party_trash p WHERE p.restored_at IS NULL AND p.nguon = 'TAI_KHOAN'
+            AND NOT EXISTS (SELECT 1 FROM staff s WHERE s.party_id = p.party_id AND s.id IN (SELECT x.staff_id FROM v_stf_staff_trash x)))`,
+    level: "fail",
+  },
   // R-CTL-1 (ADR-0058, NT-A11): dịch vụ ĐANG HIỆN (in_sheet = 1, không bị catalog_override.hidden = 1) mà CHƯA PHÂN LOẠI — không có dòng gán hiện hành
   // (seq lớn nhất của service_code), hoặc dòng hiện hành có group_code NULL, hoặc trỏ tới nhóm đang TẮT (form đơn hiện nó là "Chưa phân loại"). Mã mới trên
   // Sheet ở lại "Chưa phân loại" cho tới khi Quản trị gán — tình trạng nghiệp vụ hợp lệ, cần người rà soát ⇒ mức warn (in số, không bao giờ đỏ). Chỉ đếm số.
