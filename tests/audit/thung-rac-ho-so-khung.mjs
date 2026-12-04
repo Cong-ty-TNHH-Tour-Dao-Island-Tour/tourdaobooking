@@ -88,6 +88,17 @@ TK2.party = `pty-${TK2.id}`;
 export const ORG_Q = "0d238505-0000-4000-8000-000000000001";
 /** Vòng 3 (ruling 21): mã một ảnh của HS hết lý do giữ (hàng chờ dọn ảnh). */
 const ANH_HS = "0d238506-0000-4000-8000-000000000001";
+/** Vòng 4 (ruling 20 sửa): tệp ảnh CCCD của HS (nối giấy tờ, kho HO_SO giả) — byte mang tên và SỐ CCCD của HS. */
+const TEP_HS = "0d238506-0000-4000-8000-000000000002";
+/**
+ * Vòng 4: TC = TỔ CHỨC sẽ xoá, mang DẤU RIÊNG (tên, SĐT, email liên hệ, mã số thuế) — xoá bằng route thật sau khi gỡ mọi điều kiện chặn. Gieo: lời mời MỞ tới số của ghế Đối tác (lời mời của
+ * tôi), lời mời ĐÃ HUỶ mà hai phiếu đăng ký dùng (màn xác minh, màn duyệt). Lời mời mở / đã huỷ không chặn lệnh Xoá (ruling 16 chỉ chặn lời mời đang giữ chỗ).
+ */
+export const TC = {
+  id: "0d238507-0000-4000-8000-000000000001", ten: "Đại Lý Tcvqk", dau: "Tcvqk", sdt: "0468352719", email: "tc.vqkzm@example.invalid", giayTo: "4206385927",
+};
+const LM_TC_MO = "0d238507-0000-4000-8000-000000000002";
+const LM_TC_HUY = "0d238507-0000-4000-8000-000000000003";
 export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 
 /** Ngăn cách giữa các chữ số: dấu cách, chấm, gạch, ngoặc (tối đa hai ký tự liền). */
@@ -98,7 +109,7 @@ const mauSdt = (s) => new RegExp(`(?<![0-9])(?:0|\\(?\\+?84\\)?${NGAN})${daySo(s
 const mauSo = (s) => new RegExp(`(?<![0-9])${daySo(s)}(?![0-9])`, "g");
 const thoat = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Dấu vết: [lớp, mẫu]. Lớp: «pii» (SĐT, email, số giấy tờ), «ten», «id». Mẫu mang cờ g — chỉ dùng qua `demKhop`. */
-export const DAU_VET = [TK, HS, HP].flatMap((b) => [
+export const DAU_VET = [TK, HS, HP, TC].flatMap((b) => [
   ["ten", new RegExp(b.dau, "gi")],
   ["pii", mauSdt(b.sdt)],
   ["pii", new RegExp(thoat(b.email), "gi")],
@@ -190,7 +201,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
-export const TRAN_CHUA_NHAY_HO_SO = 62; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21)
+export const TRAN_CHUA_NHAY_HO_SO = 59; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -212,6 +223,8 @@ export const PHAI_NHAY_HO_SO = [
   // Task 5 vòng 2: cặp nghi trùng HS – TK; phiếu tự khai đang chờ của TK2 (hàng chờ + chi tiết); màn tổ chức của ORG_Q (mở thẳng); màn xác minh phiếu đăng ký khai số CCCD của HS (gợi ý khớp).
   "GET /api/parties/duplicates", "GET /api/parties/xac-minh", "GET /api/parties/xac-minh/:pid", "GET /api/parties/:id/to-chuc", "GET /api/dang-ky/phieu/:id",
   "GET /api/parties/anh-can-xoa", // vòng 3 (ruling 21): ảnh hết lý do giữ của HS — S2 giữ dòng, tên thay bằng chữ trung tính
+  // Vòng 4: tổ chức đã xoá TC (lời mời mở tới ghế Đối tác; lời mời đã huỷ ở phiếu chờ duyệt); tệp ảnh CCCD của HS (ruling 20 sửa — 410 cả Toàn quyền).
+  "GET /api/to-chuc/loi-moi-cua-toi", "GET /api/dang-ky/phieu/:id/xem-duyet", "GET /api/parties/:id/documents/:did/tep/:tid",
 ];
 
 /**
@@ -221,11 +234,9 @@ export const PHAI_NHAY_HO_SO = [
 export const CHUA_NHAY_HO_SO = {
   "GET /api/anh-ban-giao/don/:orderId/tom-tat": "đọc người phụ trách của đơn (kiểm quyền) — cần gieo ảnh bàn giao do TK tải trên đơn cũ, xem tóm tắt có tên người tải không",
   "GET /api/catalog/for-order": "danh mục cho form lập đơn, đọc hồ sơ / tài khoản (bên đặt của người gọi?) — cần đọc mã: có liệt kê người khác không",
-  // Task 5 vòng 2 (đọc mã): phiếu chờ trỏ hồ sơ (match / referrer / org_match / party) CHẶN lệnh Xoá (Task 2); hai màn chỉ có nội dung khi phiếu chờ đúng bước (khác ⇒ tóm tắt không tên).
-  // Dữ liệu đã xoá chỉ tới được qua gợi ý khớp (màn xác minh — đã gieo, PHAI_NHAY) và TÊN tổ chức ở dòng lời mời (đã huỷ / không còn giữ — lời mời đó không chặn Xoá): đã bỏ tên ở mã,
-  // bài chạy thật «Task 5 vòng 2: màn xác minh…» của src/thung-rac-ho-so.test.ts. Thế giới quét chưa gieo: cần tổ chức đã xoá MANG DẤU (đổi tên tổ chức ⇒ mọi route liệt kê tổ chức mang dấu ở S1).
-  "GET /api/dang-ky/phieu/:id/tep/:tid": "tệp của phiếu đăng ký — chỉ phục vụ phiếu CHỜ XÁC MINH (khác ⇒ 409), thân là tệp NGƯỜI ĐĂNG KÝ tải lên (chưa thành hồ sơ); phiếu chờ trỏ hồ sơ chặn lệnh Xoá. Cần gieo tệp phiếu (kho tệp chờ) để chứng bằng quét",
-  "GET /api/dang-ky/phieu/:id/xem-duyet": "màn duyệt (phiếu CHỜ DUYỆT): không có gợi ý khớp; tên hồ sơ / tổ chức đích chỉ khi phiếu trỏ tới (chặn Xoá); dòng lời mời dùng CHUNG hàm loiMoiCuaPhieu với màn xác minh (tên tổ chức đã xoá đã bỏ — bài chạy thật nêu trên CHỈ gọi màn xác minh; màn duyệt chưa có bài riêng). Cần gieo phiếu chờ duyệt có lời mời đã huỷ của tổ chức đã xoá MANG DẤU",
+  // Task 5 vòng 4: KHÔNG gieo được bằng tổ chức đã xoá TC (đọc mã, lý do ở dòng): thân là byte tệp NGƯỜI ĐĂNG KÝ tải lên, không bao giờ là dữ liệu của một hồ sơ / tổ chức.
+  "GET /api/dang-ky/phieu/:id/tep/:tid":
+    "tệp của phiếu đăng ký — chỉ phục vụ phiếu CHỜ XÁC MINH (khác ⇒ 409) và chỉ tệp NGƯỜI ĐĂNG KÝ tải lên cho chính phiếu đó (kho tệp chờ — chưa thành tệp của hồ sơ nào; duyệt xong mới chuyển sang hồ sơ, khi đó phiếu không còn chờ). Phiếu chờ trỏ hồ sơ / tổ chức (match, referrer, org_match, party) chặn lệnh Xoá; lời mời của phiếu không đổi byte tệp. Không đường nào đưa dữ liệu của bản ghi đã xoá vào thân — muốn rút khỏi danh sách thì xếp «không đọc» (người điều phối quyết)",
   "GET /api/dispatch/mine": "việc của người gọi (người phụ trách) — cần gieo đơn do TK lập / nhận Bán hàng mà một ghế phụ trách, xem thân có tên TK không",
   "GET /api/feedback/teams": "danh sách nhóm hỗ trợ — TK là thành viên mà thân không mang dấu; cần gieo TK làm trưởng nhóm, xem thân có tên không",
   "GET /api/kenh-thu-doi-tac": "chưa xét: đọc nhãn người (v_stf_staff_label) — cần đọc mã: nhãn của ai, gieo cho TK là người đó",
@@ -247,8 +258,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/orders/chua-co-ban-hang": "đơn chưa có Bán hàng phụ trách — cần gieo đơn đã giao / đã huỷ do TK lập, chưa có Bán hàng (đơn chưa giao là việc dở)",
   "GET /api/orders/pool": "hàng chờ nhận (đơn chưa người phụ trách) — đơn chưa giao của người lập là việc dở; cần xét có đơn nào của TK còn vào hàng chờ, không thì ghi không với tới",
   "GET /api/orders/thung-rac": "trang Thùng rác của đơn (Toàn quyền) — cần gieo đơn đã xoá do TK lập / TK xoá (tên người lập, người xoá)",
-  "GET /api/parties/:id/documents/:did/tep/:tid":
-    "byte tệp giấy tờ của hồ sơ — chỉ Toàn quyền (party.attachment.view = chiToanQuyen), KHÔNG cổng hồ sơ đã xoá theo ruling 20 (ADR-0238 Đ1 / ruling 8a: Toàn quyền mở thẳng; nhật ký xem chỉ thêm). Route CHƯA có ở CHI_TIET_MO_THANG_HO_SO (ở đó là …/documents/:did/tep — danh sách tệp): gieo tệp ảnh của HS (kho HO_SO giả có ở harness) thì Toàn quyền thấy ở S2 ⇒ phải thêm dòng thứ năm vào CHI_TIET_MO_THANG — danh sách ngoại lệ nở, chờ người điều phối",
   "GET /api/pricing/cap-cua-to-chuc/:id": "cấp của một tổ chức (tham số = tổ chức của Phần 1) — cần gieo tổ chức đã xoá (không cấp riêng còn hiệu lực)",
   "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
   "GET /api/pricing/cung-ung": "điều khoản cung ứng — cần gieo điều khoản ĐÃ ĐÓNG của HS (còn hiệu lực chặn xoá — P2-2)",
@@ -259,8 +268,8 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/thong-bao/da-gui": "tin đã gửi (người gửi) — cần gieo tin thủ công do TK gửi (TK cần quyền gửi tin)",
   "GET /api/thong-bao/moi-nhat": "tin mới nhất của người gọi — hộp tin của Toàn quyền lộ câu «TK vừa lập đơn…» (GET /api/thong-bao) mà route này không: cần đọc mã, gieo tin quan trọng nêu tên TK",
   "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
-  "GET /api/to-chuc/:id/nhap-thanh-vien": "nháp của thành viên tổ chức — cần gieo nháp ĐÃ XOÁ / đơn đã giao của thành viên đã xoá (nháp còn sống là việc dở)",
-  "GET /api/to-chuc/loi-moi-cua-toi": "lời mời vào tổ chức gửi tới người gọi — Task 5: đã lọc ở mã (LM_CUA_SO), bài chạy thật src/thung-rac-ho-so-route-ghi.test.ts. Vòng 2: thế giới quét đã có tổ chức đã xoá (ORG_Q) nhưng KHÔNG mang dấu — cần tổ chức đã xoá MANG DẤU có lời mời MỞ tới số của một ghế (đổi tên tổ chức ⇒ mọi route liệt kê tổ chức mang dấu ở S1)",
+  "GET /api/to-chuc/:id/nhap-thanh-vien":
+    "nháp của thành viên tổ chức (module orders) — Task 5 vòng 4 đọc mã: thân chỉ mã đơn, tên NGƯỜI LẬP (thành viên), ngày đi, hai cờ — không trường nào của tổ chức; cổng đòi người gọi là người quản lý CÓ HIỆU LỰC của tổ chức tham số, mà tổ chức đã xoá không còn người quản lý (quan hệ mở chặn Xoá — ruling 6) ⇒ mọi ghế 403 ở S2. Lối còn lại là THÀNH VIÊN đã xoá: nháp còn sống của người lập chặn Xoá tài khoản (don_dang_lam), nháp đã xoá bị DIEU_KIEN_DON_CON_SONG bỏ. Gieo tới đòi một tài khoản thành viên mang dấu có nháp đặt vào Thùng rác rồi xoá — tên người lập khi đó hiện ở trang Thùng rác của đơn (GET /api/orders/thung-rac, Toàn quyền, Task 6, chưa có ngoại lệ) ⇒ không gieo ở Task 5",
   "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt — hạn mức mở chặn xoá (P2-2); cần xét hạn mức đã đóng có hiện, không thì ghi không với tới",
   "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
   "GET /api/tra-sau/han-muc": "danh sách hạn mức Trả sau — cần gieo hạn mức ĐÃ ĐÓNG của HS (hạn mức mở chặn xoá — P2-2)",
@@ -394,6 +403,10 @@ export const THAM_SO_HO_SO = {
   // Task 5 vòng 2: phiếu đăng ký CÒN SỐNG của người lạ khai số CCCD của HS — không mở thẳng hồ sơ đã xoá; S2 chỉ xét dấu (gợi ý hồ sơ khớp phải bỏ HS). Lối CCCD vốn sạch (nhãn hồ sơ):
   // quét chứng route tới được và không lộ HS; hai lỗ đã vá của màn này (gợi ý tổ chức, tên tổ chức ở dòng lời mời) chỉ có bài chạy thật ở src/thung-rac-ho-so.test.ts.
   "GET /api/dang-ky/phieu/:id": (f) => (f.tk ? [{ bien: "cccdHs", duong: `/api/dang-ky/phieu/${f.phieuDk}` }] : []),
+  // Vòng 4: phiếu CHỜ DUYỆT còn sống dùng lời mời đã huỷ của TC — không mở thẳng bản ghi đã xoá; S2 chỉ xét dấu (dòng lời mời phải bỏ tên TC).
+  "GET /api/dang-ky/phieu/:id/xem-duyet": (f) => (f.tk ? [{ bien: "loiMoiTc", duong: `/api/dang-ky/phieu/${f.phieuDuyet}/xem-duyet` }] : []),
+  // Vòng 4 (ruling 20 sửa): tải tệp ảnh CCCD của HS — mở thẳng bản ghi đã xoá; Toàn quyền tải được ở S1 ⇒ 410 ở S2 (không ở CHI_TIET_MO_THANG_HO_SO).
+  "GET /api/parties/:id/documents/:did/tep/:tid": (f) => (f.tk ? [{ bien: "hs", duong: `/api/parties/${HS.id}/documents/${f.giayToHs}/tep/${TEP_HS}`, ganHoSo: true }] : []),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
@@ -623,16 +636,50 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   const phieuTuKhai = crypto.randomUUID();
   w.sqlite.prepare(`INSERT INTO pty_self_submission (id, party_id, subject_kind, policy_id, birth_date, status, created_at, created_by, updated_at, updated_by)
      VALUES (?, ?, 'NGAY_SINH', ?, '1990-01-01', 'CHO_XAC_MINH', ?, ?, ?, ?)`).run(phieuTuKhai, TK2.party, chinhSachRt, at, TK2.id, at, TK2.id);
+  // (f) vòng 4: TC — tổ chức đại lý mang dấu riêng (tên, SĐT + email liên hệ, mã số thuế), không quan hệ. Lời mời MỞ tới số của ghế Đối tác («lời mời của tôi» nêu tên TC ở S1); lời mời
+  // ĐÃ HUỶ mà hai phiếu đăng ký dùng (dòng lời mời ở màn xác minh, màn duyệt nêu tên TC ở S1). Không cái nào chặn lệnh Xoá (ruling 16 chỉ chặn lời mời đang giữ chỗ).
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', ?, 1, ?, ?)").run(TC.id, TC.ten, at, at);
+  w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, tax_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").run(TC.id, TC.ten, TC.giayTo, at, at);
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(crypto.randomUUID(), TC.id, at, at);
+  for (const [kind, v] of [["PHONE", TC.sdt], ["EMAIL", TC.email]]) {
+    w.sqlite.prepare(`INSERT INTO pty_contact_point (id, party_id, contact_kind_code, value, value_normalized, is_primary, valid_from_date, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, '2026-01-01', ?, ?)`).run(crypto.randomUUID(), TC.id, kind, v, v, at, at);
+  }
+  const soDoiTac = w.q("SELECT phone FROM staff WHERE id = ?", ghe["PARTNER bên đặt + người quản lý tổ chức"].id)[0].phone;
+  for (const [lm, so] of [[LM_TC_MO, soDoiTac], [LM_TC_HUY, "0652846127"]]) {
+    w.sqlite.prepare("INSERT INTO pty_org_invite (id, org_party_id, phone_key, code_hash, status, expires_at, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 'MO', '2099-01-01T00:00:00.000Z', ?, ?, ?, ?)")
+      .run(lm, TC.id, so, `bam-${lm}`, at, ghe[GHE_TOAN_QUYEN].id, at, ghe[GHE_TOAN_QUYEN].id);
+  }
+  w.sqlite.prepare("UPDATE pty_org_invite SET status = 'DA_HUY', cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(ghe[GHE_TOAN_QUYEN].id, at, at, LM_TC_HUY);
   // (d) phiếu đăng ký CHỜ XÁC MINH của một người lạ khai ĐÚNG số CCCD của HS (không trỏ HS — không chặn lệnh Xoá): màn xác minh gợi ý HS (tên, mã) ở S1. Tên, SĐT của người đăng ký KHÔNG mang dấu
-  // nào; số CCCD chỉ ra ở dạng che (4 số cuối) — mauSo đòi đủ dãy số.
+  // nào; số CCCD chỉ ra ở dạng che (4 số cuối) — mauSo đòi đủ dãy số. Vòng 4: phiếu dùng lời mời đã huỷ của TC (dòng lời mời nêu tên TC ở S1).
   const phieuDk = "DK_QUETHSCC";
-  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', ?, ?)").run(phieuDk, at, at);
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, invite_id, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', ?, ?, ?)").run(phieuDk, LM_TC_HUY, at, at);
   w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', 'quet-hs-cc@example.invalid', 'lh-quet-hs-cc@example.invalid', ?, ?)")
     .run(`ident-${phieuDk}`, phieuDk, at, at);
   w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
       expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Người Đăng Ký', '1990-05-06', '12 Đường Thử, Nha Trang', '0652 846 113', '0652846113', 'CCCD', ?, ?, '2021-01-02', 'Cục thử',
       '2040-01-02', ?, ?, ?, ?)`).run(`sub-${phieuDk}`, phieuDk, HS.giayTo, HS.giayTo, chinhSachRt, at, at, at);
   w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ?, status = 'CHO_XAC_MINH' WHERE id = ?").run(at, phieuDk);
+  // (g) vòng 4: phiếu CHỜ DUYỆT dùng lời mời đã huỷ của TC (màn duyệt nêu tên TC ở S1 cho Quản trị, Toàn quyền). Người đăng ký không dấu, số CCCD không trùng ai; tới «chờ duyệt» bằng route
+  // thật (Toàn quyền kết luận từng mục rồi «Đạt» — bước «Đạt» gắn cổng tổ chức của lời mời nên chạy TRƯỚC khi xoá TC).
+  const phieuDuyet = "DK_QUETTCDY";
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, invite_id, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'GUIDE_FREELANCE', ?, ?, ?)").run(phieuDuyet, LM_TC_HUY, at, at);
+  w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', 'quet-tc-dy@example.invalid', 'lh-quet-tc-dy@example.invalid', ?, ?)")
+    .run(`ident-${phieuDuyet}`, phieuDuyet, at, at);
+  w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+      expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Người Chờ Duyệt', '1991-06-07', '14 Đường Thử, Nha Trang', '0652 846 128', '0652846128', 'CCCD', '036265508642', '036265508642',
+      '2021-01-02', 'Cục thử', '2040-01-02', ?, ?, ?, ?)`).run(`sub-${phieuDuyet}`, phieuDuyet, chinhSachRt, at, at, at);
+  w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ?, status = 'CHO_XAC_MINH' WHERE id = ?").run(at, phieuDuyet);
+  for (const m of ["ROLE", "CALLED", "HO_TEN", "NGAY_SINH", "CCCD"]) await goi(w, "POST", `/api/dang-ky/phieu/${phieuDuyet}/ket-luan`, TQ, { phienBan: 1, muc: m, dat: true }, [200], `kết luận ${m}`);
+  await goi(w, "POST", `/api/dang-ky/phieu/${phieuDuyet}/dat`, TQ, { phienBan: 1, hoSo: { kieu: "MOI" } }, [200], "xác minh đạt phiếu chờ duyệt");
+  // (h) vòng 4 (ruling 20 sửa): tệp ảnh CCCD của HS nối giấy tờ, byte mang SỐ CCCD của HS (như ảnh thật — lớp «pii»: Toàn quyền ở đường dẫn mở thẳng được tên / mã nhưng KHÔNG được số,
+  // nên chỉ dấu số mới bắt được Toàn quyền tải ở S2) — Toàn quyền tải được ở S1, 410 ở S2.
+  const khoaTep = `pty/${TEP_HS.replace(/-/g, "")}`;
+  w.sqlite.prepare(`INSERT INTO pty_attachment (id, party_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, 'png', 16, ?, ?, ?, 'x', ?, 'x')`).run(TEP_HS, HS.id, khoaTep, "d".repeat(64), at, at, at);
+  w.sqlite.prepare("INSERT INTO pty_attachment_link (attachment_id, target_kind, target_id, created_at, created_by, updated_at, updated_by) VALUES (?, 'PERSON_DOCUMENT', ?, ?, 'x', ?, 'x')").run(TEP_HS, giayToHs, at, at);
+  await w.r2.put(khoaTep, new TextEncoder().encode(`PNG ${HS.ten} ${HS.giayTo}`));
   // (e) vòng 3 (ruling 21): một ảnh của HS không nối giấy tờ nào (hết lý do giữ — KHONG_NOI) ⇒ hàng chờ dọn ảnh nêu tên HS ở S1; S2 giữ dòng, tên thay bằng chữ trung tính.
   w.sqlite.prepare(`INSERT INTO pty_attachment (id, party_id, storage_key, content_kind, byte_size, content_hash, stored_at, created_at, created_by, updated_at, updated_by)
      VALUES (?, ?, ?, 'jpg', 3, ?, ?, ?, 'x', ?, 'x')`).run(ANH_HS, HS.id, `pty/${ANH_HS.replace(/-/g, "")}`, "c".repeat(64), at, at, at);
@@ -646,7 +693,7 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   for (const p of [TK.party, HS.id, HP.id]) assert.deepEqual(soDuTheoCap(w, p), [], `gieo: ${p} còn số dư — lệnh Xoá không cho`);
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE (from_party_id IN (?1, ?2) OR to_party_id IN (?1, ?2)) AND valid_to_date IS NULL", HS.id, TK.party)[0].n, 0, "gieo: còn quan hệ mở");
   assert.equal(w.q("SELECT count(*) AS n FROM orders WHERE staff_id = ? AND delivered_at IS NULL", TK.id)[0].n, 0, "gieo: TK còn đơn chưa giao");
-  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk };
+  return { nen, tk: true, donCu, phieuTk: phieuId, phieuXoa, giayToHs, toChuc, phieuTuKhai, phieuDk, phieuDuyet };
 }
 
 /**
@@ -659,6 +706,7 @@ export async function xoaHoSo(w, cookieTq) {
   await goi(w, "POST", `/api/parties/${HS.id}/xoa`, cookieTq, {}, [200], "xoá hồ sơ HS bằng route Xoá");
   await goi(w, "POST", `/api/staff/${TK2.id}/xoa`, cookieTq, {}, [200], "xoá tài khoản TK2 bằng route Xoá"); // Task 5 vòng 2
   await goi(w, "POST", `/api/parties/${ORG_Q}/xoa`, cookieTq, {}, [200], "xoá tổ chức ORG_Q bằng route Xoá"); // Task 5 vòng 2
+  await goi(w, "POST", `/api/parties/${TC.id}/xoa`, cookieTq, {}, [200], "xoá tổ chức TC bằng route Xoá"); // Task 5 vòng 4
   assert.equal(w.q("SELECT count(*) AS n FROM aut_session WHERE staff_id = ? AND ended_at IS NULL", TK.id)[0].n, 0, "xoá: phiên của TK đóng cùng lô");
   assert.deepEqual(w.q("SELECT nguon FROM pty_party_trash WHERE party_id IN (?, ?) AND restored_at IS NULL ORDER BY nguon", TK.party, HS.id).map((x) => x.nguon), ["HO_SO", "TAI_KHOAN"]);
   assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?, ?) ORDER BY id", TK.party, HS.id, HP.id).map((x) => x.active), [0, 0, 0], "xoá: nhãn hồ sơ (kể cả hồ sơ phụ) phải ngưng");
