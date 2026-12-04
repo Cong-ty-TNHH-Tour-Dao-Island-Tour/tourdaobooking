@@ -1,5 +1,5 @@
 // ROUTE THÙNG RÁC CỦA ĐƠN (ADR-0238 Đ1, Đ3, Đ4, Đ6; ADR-0164 Đ2; ADR-0165): «Xoá», «Khôi phục», trang «Thùng rác». Tệp riêng (khuôn xac-nhan-route.ts) — có tên ở `TEP_ROUTE_PHU.orders`
-// của src/route-write-guard.test.ts; mảng route trải ĐẦU mảng của `ordersModule` (TRƯỚC `GET /api/orders/:id` — router lấy route ĐẦU TIÊN khớp, «thung-rac» không bị bắt làm `:id`).
+// của tests/audit/gom-route.mjs (bài canh vẫn ở src/route-write-guard.test.ts); mảng route trải ĐẦU mảng của `ordersModule` (TRƯỚC `GET /api/orders/:id` — router lấy route ĐẦU TIÊN khớp, «thung-rac» không bị bắt làm `:id`).
 // SQL ở `thung-rac-repo.ts` (nửa nghiêm). Ba câu hỏi của module khác (đơn có tiền, khách trên chuyến chưa kết thúc, vé đã cấp chưa đóng) tới qua `ctx` do gốc lắp ráp tiêm —
 // orders không import billing / van-chuyen / ve-dien-tu. Cổng `office` (văn phòng; Quản lý bán hàng luôn kèm Bán hàng); mỗi route tự hỏi bảng quyền trong thân (mặc định từ chối).
 // Nhật ký `order_trashed` / `order_restored`: chỉ mã đơn + lý do (lý do đã chặn số điện thoại, mã vé) — không tên, SĐT, email khách (HC 5.12, 5.20).

@@ -2674,7 +2674,7 @@ export const partiesModule: AppModule = {
     // ---- Màn tổ chức (ADR-0213 Đ2.4–Đ2.8, Đ6; mốc B1 Task 10) — thân ở to-chuc-route.ts. Cổng office + ô partner.org.manager.write (Quản lý bán hàng, Quản trị, Toàn quyền); người giữ quyền
     // Đối tác bị từ chối như route cấp mặc định. Lời kiểm nằm ở ĐÂY (một chỗ) để hàng rào route-write-guard đọc được; thân handler coi như đã qua.
     // Ba route của người quản lý có hiệu lực / thành viên (POST /api/to-chuc/:id/{yeu-cau-chuyen, go-thanh-vien, roi}): cổng staff, vai trên ĐỐI TƯỢNG (Đ6, không qua hàng quyền) —
-    // lời kiểm là hàm `quyenToChuc` (quyen-to-chuc.ts; trong GUARDS của route-write-guard, chủ duyệt 16/11 «Duyệt cả hai»), gọi NGAY ở đây và dùng kết quả.
+    // lời kiểm là hàm `quyenToChuc` (quyen-to-chuc.ts; trong GUARDS của tests/audit/gom-route.mjs — hàng rào 2, chủ duyệt 16/11 «Duyệt cả hai»), gọi NGAY ở đây và dùng kết quả.
     // ADR-0238 Phần 2 (Task 5 Bước 4): mọi route ghi của tổ chức gọi cổng hồ sơ đã xoá trên tổ chức SAU lời kiểm vai / ô (ghế không thấy tổ chức giữ 403 / 404 cũ), TRƯỚC thân. Tổ chức đã xoá
     // không còn quan hệ mở với hồ sơ còn sống (ruling 6) nên người quản lý / thành viên không còn vai với nó — 410 tới văn phòng, Toàn quyền. Người ở thân gửi lên (người được đề xuất,
     // người quản lý mới, thành viên cần gỡ) đã xoá ⇒ trigger 0198 chặn chèn / sửa quan hệ ⇒ 410 của router.

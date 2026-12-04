@@ -1,4 +1,4 @@
-// QUYỀN XOÁ (ADR-0238 Đ3, Đ4): MỘT hàm thuần cho mọi route xoá của một loại bản ghi — có tên trong `GUARDS` của src/route-write-guard.test.ts (luật ROUTE_XOA: mọi route
+// QUYỀN XOÁ (ADR-0238 Đ3, Đ4): MỘT hàm thuần cho mọi route xoá của một loại bản ghi — có tên trong `GUARDS` của tests/audit/gom-route.mjs (luật ROUTE_XOA của src/route-write-guard.test.ts: mọi route
 // đường kết thúc `/xoa` phải hỏi hàm `quyenXoa…` và dùng kết quả). Giao diện ẩn / hiện nút bằng CHÍNH hàm này; máy chủ luôn hỏi lại.
 // Đợt 1 Phần 1: chỉ đơn hàng. Hồ sơ, tài khoản, cấu hình (Phần 2) thêm hàm `quyenXoa<Loại>` cạnh hàm này.
 // Bốn điều kiện của Đ3: (i) ô `data.trash`; (ii) ô quản lý loại bản ghi, ĐÚNG phạm vi — hai lần hỏi cùng một bảng quyền; (iii), (iv) điều kiện dữ liệu của ADR-0164 Đ2 (khách trên

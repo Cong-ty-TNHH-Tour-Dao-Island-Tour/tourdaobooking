@@ -146,7 +146,7 @@ const quyetXoaKhiTaiHong = (db: D1Database, ticketId: string, staffId: string) =
 
 /**
  * Quyền đọc kiểu cũ (chủ phiếu ô `own`, Toàn quyền ô `any`). Từ Việc 5a các route theo id dùng quyenPhieu; giữ lại cho tới khi gỡ tuyến cũ
- * (tên còn trong GUARDS của src/route-write-guard.test.ts). Đừng dùng cho route mới.
+ * (tên còn trong GUARDS của tests/audit/gom-route.mjs). Đừng dùng cho route mới.
  */
 const canRead = (who: PermissionHolder, submitterId: string): boolean => can(who, "feedback.view", { ownerId: submitterId });
 
