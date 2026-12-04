@@ -143,7 +143,7 @@ export const CHUA_LOC_HO_SO = [
  * Ngoại lệ CÓ CHỦ Ý (lời chủ P2-1, 2026-12-03: tên người đã xoá vẫn hiện trên DÒNG LỊCH SỬ — đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy): từng route, không dùng mẫu.
  * Dấu tên được phép với mọi ghế; `dauVetDuocPhep: ["id"]` cho ghế NỘI BỘ thấy mã (ghế bên ngoài không bao giờ); SĐT, email, giấy tờ KHÔNG BAO GIỜ được phép ở đây.
  * Route ở đây không chịu phép (b) (đường dẫn mở thẳng). `giuTen` (mặc định true): phép (c) — tên thấy ở S1 phải còn ở S2; `giuTenBien` (tuỳ chọn): phép (c) chỉ áp các biến thể kê
- * tên (route gộp ô chọn — phải lọc — với dòng lịch sử ở một biến thể khác).
+ * tên (route gộp ô chọn — phải lọc — với dòng lịch sử ở một biến thể khác). `chiToanQuyen` (tuỳ chọn, ruling 28): ghế khác Toàn quyền nhận 2xx ⇒ đỏ.
  */
 const P21 = "lời chủ P2-1 (2026-12-03): tên người đã xoá vẫn hiện trên dòng lịch sử";
 export const NGOAI_LE_CO_CHU_Y_HO_SO = {
@@ -173,6 +173,13 @@ export const NGOAI_LE_CO_CHU_Y_HO_SO = {
   // Không phải P2-1: ngoại lệ có tên của kế hoạch.
   "GET /api/parties/phieu-xoa": { lyDo: "phiếu xoá dữ liệu cá nhân (HC 5.24) KHÔNG lọc — kế hoạch Task 5 Bước 3, Trọng tâm soát 4: phiếu của hồ sơ đang ở Thùng rác vẫn xem, quyết, thực hiện được", dauVetDuocPhep: ["id"] },
   "GET /api/parties/phieu-xoa/:pid": { lyDo: "phiếu xoá dữ liệu cá nhân (HC 5.24) KHÔNG lọc — kế hoạch Task 5 Bước 3, Trọng tâm soát 4", dauVetDuocPhep: ["id"] },
+  // Ruling 28 (Task 6 phần 2): lịch sử trợ lý xếp NHƯ NHẬT KÝ — chỉ Toàn quyền đọc (ô settings.ops), thấy TÊN (và mã) người đã hỏi / đã sửa (dấu vết ai làm gì); SĐT, email, giấy tờ
+  // vẫn bị kiểm. Không dùng TQ_DUOC_THAY_HO_SO dù ruling nêu tên nhóm đó: nhóm đó bỏ qua MỌI lớp dấu với Toàn quyền (kể cả SĐT / email / giấy tờ) nên vế «số liên lạc, giấy tờ
+  // vẫn cấm» của ruling không còn ai canh; ở đây lớp «pii» vẫn kiểm và tên phải còn ở S2 (phép c). `chiToanQuyen`: ghế khác Toàn quyền nhận 2xx ở S1 hay S2 ⇒ đỏ (ruling 28: route
+  // không chỉ Toàn quyền thì phải lọc, không được ở đây).
+  "GET /api/tro-ly/lich-su": { lyDo: "ruling 28: lịch sử hỏi trợ lý (ADR-0069 đ5) — như nhật ký, chỉ Toàn quyền; tên người đã hỏi trên dòng hỏi đáp và ô lọc người", dauVetDuocPhep: ["id"], chiToanQuyen: true },
+  "GET /api/tro-ly/bo-nao/lich-su": { lyDo: "ruling 28: lịch sử sửa bộ não trợ lý (ADR-0073) — như nhật ký, chỉ Toàn quyền; tên người đã sửa trên từng bản", dauVetDuocPhep: ["id"], chiToanQuyen: true },
+  "GET /api/tro-ly/loi-dan": { lyDo: "ruling 28: lời dặn trợ lý và các bản cũ (ADR-0069) — như nhật ký, chỉ Toàn quyền; tên người đã sửa trên từng bản", dauVetDuocPhep: ["id"], chiToanQuyen: true },
 };
 
 /**
@@ -202,7 +209,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 0; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing), −2 (Trả sau), −1 (nhóm hỗ trợ), −1 (ô chọn người lập), −4 (ruling 7d), −1 (hộp tin) ⇒ RỖNG
-export const TRAN_CHUA_NHAY_HO_SO = 53; // Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
+export const TRAN_CHUA_NHAY_HO_SO = 50; // Task 6 phần 2: −3 (ruling 28: lịch sử trợ lý gieo tới). Task 6: −3 (N8: nhà xe, bảng giá thuê, giấy tờ sắp hết hạn gieo tới), −2 (cấp của tổ chức, nháp thành viên «không với tới»). 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -228,6 +235,8 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/to-chuc/loi-moi-cua-toi", "GET /api/dang-ky/phieu/:id/xem-duyet", "GET /api/parties/:id/documents/:did/tep/:tid",
   // Task 6 (N8): TC mở vai Nhà xe (danh sách nhà xe, bảng giá thuê — ô chọn nhà xe), TK có GPLX sắp hết hạn (giấy tờ sắp hết hạn).
   "GET /api/van-chuyen/nha-xe", "GET /api/van-chuyen/bang-gia", "GET /api/van-chuyen/sap-het-han",
+  // Task 6 phần 2 (ruling 28): TK đã hỏi trợ lý, đã sửa bộ não và lời dặn — ba màn lịch sử của Toàn quyền.
+  "GET /api/tro-ly/lich-su", "GET /api/tro-ly/bo-nao/lich-su", "GET /api/tro-ly/loi-dan",
 ];
 
 /**
@@ -270,9 +279,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt — hạn mức mở chặn xoá (P2-2); cần xét hạn mức đã đóng có hiện, không thì ghi không với tới",
   "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
   "GET /api/tra-sau/han-muc": "danh sách hạn mức Trả sau — cần gieo hạn mức ĐÃ ĐÓNG của HS (hạn mức mở chặn xoá — P2-2)",
-  "GET /api/tro-ly/bo-nao/lich-su": "lịch sử sửa bộ não trợ lý (người sửa) — cần gieo một lần sửa do TK làm (TK cần quyền)",
-  "GET /api/tro-ly/lich-su": "lịch sử hỏi trợ lý (người hỏi) — cần gieo lượt hỏi của TK",
-  "GET /api/tro-ly/loi-dan": "chưa xét: đọc nhãn người (người viết lời dặn?) — cần đọc mã, gieo lời dặn do TK viết",
   "GET /api/van-chuyen/ban-tai-xe": "bàn tài xế — TK là tài xế công ty CÓ GPLX còn hạn (gieo từ bc5a5ed60) mà thân vẫn không mang dấu ở S1: điều kiện hiện chưa rõ (chưa đọc mã — ngày, chuyến, khung bận?)",
   "GET /api/van-chuyen/ban-xe": "bàn xe (xe, chủ xe, tài xế) — chuyến TK lái là chuyến của NGÀY MAI mà thân không mang dấu; cần đọc mã: điều kiện ngày, gieo theo đó",
   "GET /api/van-chuyen/chi-phi": "bảng kê chi phí xe — cần gieo chi phí của chuyến TK lái (người nhận / người ghi)",
@@ -711,6 +717,16 @@ export async function gieoHoSoSeXoa(w, cookie, nen, ghe) {
   w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'CARRIER', '2026-01-01', ?, ?)").run(crypto.randomUUID(), TC.id, at, at);
   w.sqlite.prepare(`INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_place, license_class_code, issued_date, expiry_date, created_at, updated_at)
      VALUES (?, ?, 'GPLX', '640000005551', '640000005551', 'Nơi cấp thử', 'D', '2021-05-01', ?, ?, ?)`).run(crypto.randomUUID(), TK.party, ngayVn(5), at, at);
+  // (k) Task 6 phần 2 (ruling 28): TK đã hỏi trợ lý một câu (lượt + dòng hỏi đáp), đã sửa bộ não và lời dặn một lần (bản CŨ — mốc hiệu lực 2026-01-01, không thành bản đang dùng
+  // khi còn bản mới hơn). Không cái nào chặn lệnh Xoá. Ba màn lịch sử của Toàn quyền nêu tên TK ở S1; S2 giữ tên (như nhật ký), không số.
+  const luotTl = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO tl_luot_hoi (id, staff_id, ngay_vn, ket_qua, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 'ok', ?, ?, ?, ?)").run(luotTl, TK.id, ngayVn(), at, TK.id, at, TK.id);
+  w.sqlite.prepare(`INSERT INTO tl_hoi_dap (id, luot_id, staff_id, vai, ngay_vn, cau_hoi, tra_loi, ket_qua, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, ?, '["SALES"]', ?, 'Tour đảo mấy giờ đón khách?', 'Tám giờ sáng.', 'ok', ?, ?, ?, ?)`).run(crypto.randomUUID(), luotTl, TK.id, ngayVn(), at, TK.id, at, TK.id);
+  w.sqlite.prepare(`INSERT INTO tl_bo_nao (id, mau, muc_suy_nghi, do_dai, token_ra_toi_da, loi_nhac, valid_from_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, 'gpt-5-mini', 'low', 'medium', 1500, 'Trả lời ngắn gọn.', '2026-01-01T00:00:00.000Z', ?, ?, ?, ?)`).run(crypto.randomUUID(), at, TK.id, at, TK.id);
+  w.sqlite.prepare(`INSERT INTO tl_loi_dan (id, cau_chao, valid_from_at, created_at, created_by, updated_at, updated_by)
+     VALUES (?, 'Xin chào', '2026-01-01T00:00:00.000Z', ?, ?, ?, ?)`).run(crypto.randomUUID(), at, TK.id, at, TK.id);
   // (c) ORG_Q: tổ chức đại lý không dấu, không quan hệ, không lời mời — xoá được bằng route thật.
   w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', 'Tổ Chức Thử Xoá', 1, ?, ?)").run(ORG_Q, at, at);
   w.sqlite.prepare("INSERT INTO pty_organization (party_id, legal_name, created_at, updated_at) VALUES (?, 'Tổ Chức Thử Xoá', ?, ?)").run(ORG_Q, at, at);
@@ -793,6 +809,8 @@ export async function kiemPhanHoSo(phan) {
     // Toàn quyền mở thẳng route khác (sổ, hạn mức, mức của một hồ sơ): được tên, mã, khỏi phép (b) — SĐT, email, giấy tờ vẫn kiểm.
     const tqMoThang = laTq && r2.ganHoSo;
     const ngoaiLe = NGOAI_LE_CO_CHU_Y_HO_SO[k];
+    // Ruling 28: ngoại lệ «chỉ Toàn quyền» mà ghế khác đọc được (S1 hay S2) ⇒ đỏ — route phải lọc, không giữ tên cho ghế đó.
+    if (ngoaiLe?.chiToanQuyen && !laTq && (la2xx(r1.status) || la2xx(r2.status))) ghiLoi(k, `${ten}: ngoại lệ chỉ Toàn quyền (ruling 28) mà ghế này nhận ${r1.status} / ${r2.status}`);
     // (a) dấu vết
     const duoc = new Set(tqMoThang ? ["ten", "id"] : ngoaiLe ? ["ten", ...(laNgoai(g) ? [] : ngoaiLe.dauVetDuocPhep)] : []);
     const vet2 = vetMoi(r2.text, goc);
@@ -937,6 +955,7 @@ function kiemTinh() {
     for (const [k, v] of Object.entries(NGOAI_LE_CO_CHU_Y_HO_SO)) {
       assert.ok(typeof v.lyDo === "string" && v.lyDo.length > 10, `${k}: thiếu lý do`);
       assert.ok(v.giuTen === undefined || typeof v.giuTen === "boolean", `${k}: giuTen sai dạng`);
+      assert.ok(v.chiToanQuyen === undefined || v.chiToanQuyen === true, `${k}: chiToanQuyen chỉ nhận true (ruling 28)`);
       // `giuTenBien` (Task 6): phép (c) chỉ áp các biến thể kê tên — mảng KHÔNG rỗng, mỗi biến thể là biến thể có thật của route (truy vấn Phần 1 / Phần 2), không thì phép (c) mất lặng lẽ.
       if (v.giuTenBien !== undefined) {
         const coThat = Object.keys({ ...TRUY_VAN[k], ...TRUY_VAN_HO_SO[k] });
