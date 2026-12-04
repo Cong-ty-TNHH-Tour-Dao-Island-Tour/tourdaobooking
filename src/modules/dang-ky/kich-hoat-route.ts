@@ -30,7 +30,9 @@ const XIN_MA_MOI = " Mã xác nhận vừa nhập đã dùng rồi; nếu cần 
 function loiLoKichHoat(e: unknown): Response | null {
   const m = e instanceof Error ? e.message : "";
   if (/dk_activation_late/.test(m)) return error(409, "activation_expired", `Đã quá hạn đặt mã PIN. Hãy liên hệ Tour Đảo để được gửi lại lời mời.${XIN_MA_MOI}`);
-  if (/dk_activation_state|dk_activation_done|dk_activation_account|UNIQUE constraint failed: dk_decision/.test(m)) {
+  // ADR-0238 Phần 2 (Task 5 Bước 4; kế hoạch «Quyết định», Trọng tâm soát 1): tài khoản đã ở Thùng rác ⇒ trigger xoa_tk_khong_mo_lai chặn câu đặt PIN + bật (`da_xoa:`). Trả ĐÚNG câu chung
+  // của phiếu không còn chờ kích hoạt — không 410 (router), không ai dò được tài khoản nào đã xoá.
+  if (/dk_activation_state|dk_activation_done|dk_activation_account|UNIQUE constraint failed: dk_decision|\bda_xoa:/.test(m)) {
     return error(409, "activation_not_pending", `Phiếu này không còn chờ đặt mã PIN. Nếu bạn đã đặt mã PIN, hãy vào màn Đăng nhập.${XIN_MA_MOI}`);
   }
   return null;

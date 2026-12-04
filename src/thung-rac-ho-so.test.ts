@@ -444,11 +444,19 @@ test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, chưa 
   const emailKey = await khoaBam(SECRET, "email", email);
   w.sqlite.prepare("INSERT INTO dk_email_code (id, email_key, code_hash, expires_at, attempts, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)")
     .run(maId, emailKey, await khoaBam(SECRET, "ma", `${maId}:${emailKey}:482915`), new Date(Date.now() + 600_000).toISOString(), new Date().toISOString(), new Date().toISOString());
+  // Task 5 Bước 4 (sổ việc hoãn): «Gửi lại lời mời» cho tài khoản đã xoá ⇒ 410, không mở lại hạn đặt PIN, không xếp thư.
+  const hanTruoc = w.q("SELECT activation_deadline_at AS h FROM dk_registration WHERE id = ?", id)[0];
+  const guiLai = await w.call("POST", `/api/dang-ky/phieu/${id}/gui-lai-loi-moi`, { as: HR, body: {} });
+  assert.equal(guiLai.status, 410, guiLai.text);
+  assert.deepEqual(guiLai.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  assert.deepEqual(w.q("SELECT activation_deadline_at AS h FROM dk_registration WHERE id = ?", id)[0], hanTruoc, "không mở lại hạn đặt PIN");
   const ck = `${DK_COOKIE}=${await taoPhienDangKy(SECRET, id, ident, Date.now())}`;
   const r = await w.call("POST", "/api/dang-ky/phieu/dat-pin", { body: { ma: "482915", pin: "246813" }, headers: { cookie: ck } });
-  assert.notEqual(r.status, 200, r.text);
+  // Kế hoạch «Quyết định»: tài khoản đã xoá nhận ĐÚNG câu chung của phiếu không còn chờ kích hoạt (KHONG_CHO_KICH_HOAT — loiLoKichHoat dịch «da_xoa:»), không 410, không 500.
+  // Mã email đã tiêu trước lô (như mọi lần lô kích hoạt hỏng) ⇒ câu kèm lời dặn xin mã mới — giống hệt nhánh «không còn chờ» của chính lô.
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json, { error: { code: "activation_not_pending", message: "Phiếu này không còn chờ đặt mã PIN. Nếu bạn đã đặt mã PIN, hãy vào màn Đăng nhập. Mã xác nhận vừa nhập đã dùng rồi; nếu cần thử lại, hãy xin mã mới." } });
   assert.equal(active(w, tk.id), 0, "không bật lại");
-  // Câu trả lời đúng theo kế hoạch (câu chung KHONG_CHO_KICH_HOAT, không 410) thuộc Task 5 Bước 4 (sổ việc hoãn).
 });
 
 test("bảy route công khai của auth: tài khoản ĐÃ XOÁ trả GIỐNG HỆT tài khoản NGƯNG (đăng nhập PIN, bước hai, gửi mã email, bật lại lớp hai — bắt đầu / xác nhận, Face ID — xin thách thức / đăng nhập)", async () => {
