@@ -25,6 +25,7 @@ export const DAU_VUONG_XOA = {
   ban_hang_duoc_moi: "vuong_xoa_duoc_moi_ban_hang",
   chuyen_chua_xong: "vuong_xoa_chuyen_chua_xong",
   xe_dang_dung: "vuong_xoa_xe_dang_dung",
+  chi_phi_chua_chot: "vuong_xoa_chi_phi_xe_chua_chot", // ruling 37(a)
   so_du: "vuong_xoa_so_du_cong_no",
   tra_sau_con_no: "vuong_xoa_tra_sau_con_no",
   han_muc_tra_sau: "vuong_xoa_han_muc_tra_sau",
@@ -80,6 +81,8 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   ban_hang_duoc_moi: (n) => `Người này đang được mời làm Bán hàng phụ trách của ${n} đơn chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»). Hãy đổi người được mời hoặc xử lý các đơn đó ở màn «Đơn hàng» trước.`,
   chuyen_chua_xong: (n) => `Còn ${n} chuyến xe chưa kết thúc có người này lái, đi kèm hoặc là chủ xe. Hãy đổi người ở màn «Điều phối xe» trước.`,
   xe_dang_dung: (n) => `Còn ${n} xe đang dùng đứng tên hồ sơ này. Hãy đổi chủ xe hoặc cho xe ngừng dùng ở màn «Xe & giấy tờ» trước.`,
+  // Ruling 37(a) — CHỜ CHỦ CHỌN (AI viết 2026-12-05).
+  chi_phi_chua_chot: (n) => `Còn ${n} chuyến xe chưa kết thúc có chi phí xe thuê ghi cho hồ sơ này (ví dụ phí huỷ muộn sau khi chuyến đổi sang xe công ty). Hãy xoá sau khi chuyến kết thúc hoặc bị huỷ; khoản ghi nhầm thì bấm «Huỷ dòng» ở khối «Chi phí chuyến» trong chi tiết chuyến (màn «Điều phối xe»).`,
   so_du: (n) => `Hồ sơ này còn số dư công nợ với ${n} bên. Hãy quyết toán cho hết số dư ở màn «Sổ công nợ» trước.`,
   tra_sau_con_no: (n) => `Còn ${n} đơn trả sau chưa trả hết nợ (kể cả đơn đã xoá). Hãy thu cho hết nợ ở màn «Sổ công nợ» trước.`,
   han_muc_tra_sau: () => `Hồ sơ này còn hạn mức trả sau đang mở. Quản trị hoặc Toàn quyền bấm «Đóng hạn mức» ở màn «Cấp độ đại lý» trước.`,

@@ -308,6 +308,7 @@ async function demVuongHoSo(db: D1Database, tap: readonly string[]): Promise<Par
     kyDieuKhoanCuaTap(db, tap).then((ky) => demDonChoChupBuTrongKy(db, ky)), demQuanHeCuaTap(db, tap), demPhieuDangKyCuaTap(db, tap),
     demToChucCuaTap(db, tap), // ruling 16 (Task 5 vòng 2): lời mời đang giữ chỗ cho phiếu chưa xong, yêu cầu đổi người quản lý đang mở
   ]);
+  // `xeChuyen` (van-chuyen): chuyến chưa kết thúc, xe đang dùng, và chi phí xe thuê chưa chốt của chuyến chưa kết thúc (ruling 37(a)) — câu gác cùng biểu thức ở cauGacXeChuyenCuaTap.
   return { ...don, ...phuTrach, ...xeChuyen, so_du: tien.so_du, han_muc_tra_sau: tien.han_muc_tra_sau, tra_sau_con_no: tien.tra_sau_con_no, ...thoaThuan, ...chupBu, ...quanHe, ...phieu, ...toChuc };
 }
 /** Câu gác theo tập đã đọc. Tiền (billing): số dư, hạn mức, nợ Trả sau — nợ Trả sau đếm và phiên bản công nợ đọc NGAY LÚC DỰNG (khuôn cauGacPhienBan của ADR-0168). */

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { seedStaff } from "../tests/audit/harness.mjs";
 import { A, ACC, ADM, PARTNER, SUP, inDays, lap, setup as setupDon, svc } from "../tests/audit/xac-nhan-khung.mjs";
 import {
-  DRIVER, DRIVER2, NGAY, SALES as BH_VC, batDongHo, don as donVc, nhaXeKhung, setup as setupVc, taiXeNhaXe, taoChuyen, thanhTaiXe, tienDo, uuid, xe as xeCongTy, xeNhaXe,
+  DRIVER, DRIVER2, NGAY, NGAY_SAU, SALES as BH_VC, batDongHo, don as donVc, nhaXeKhung, setup as setupVc, taiXeNhaXe, taoChuyen, thanhTaiXe, tienDo, uuid, xe as xeCongTy, xeNhaXe,
 } from "../tests/audit/dieu-phoi-khung.mjs";
 import { CAU_DA_XOA } from "./shared/thung-rac.ts";
 
@@ -461,6 +461,61 @@ test("van-chuyen (Task 6; ruling 32; vòng sửa 1 m1) — LƯỚI của «lấy
     const y3 = await goi(ACC, chuyen.y!, "dieu-chinh", { soTien: 50_000, lyDo: "CPX_CAU_DUONG", ghiChu: null });
     if (y3.status !== 201) loi.push(`dieu-chinh · còn sống: ${y3.status} ${y3.text.slice(0, 140)}`);
     assert.deepEqual(loi, []);
+  } finally {
+    tat();
+  }
+});
+
+test("van-chuyen (ruling 37(a); kiểm bổ sung I-2) — phí huỷ muộn ghi cho nhà xe CŨ khi nhà xe CÒN SỐNG (chuyến đã đổi sang xe công ty, khuôn 4.7) ⇒ lệnh Xoá nhà xe 409 «còn vướng» chi phí chưa chốt, không vào Thùng rác; «Huỷ dòng» phí đó ⇒ Xoá 200; sau đó sửa chuyến đổi NGÀY và huỷ chuyến KHÔNG ghi dòng chi phí nào trỏ nhà xe đã xoá", async () => {
+  const tat = batDongHo();
+  try {
+    const w = setupVc();
+    const tuyen = (await w.call("POST", "/api/van-chuyen/tuyen", { as: ACC, body: { ten: "Tuyến thử I-2" } })).json.tuyen.find((t: any) => t.ten === "Tuyến thử I-2").ma as string;
+    const coXe = (await w.call("POST", "/api/van-chuyen/co-xe", { as: ACC, body: { tuSoKhach: 10, denSoKhach: 16 } })).json.coXe.find((c: any) => c.tuSoKhach === 10 && c.dangDung).ma as string;
+    const nx = nhaXeKhung(w, `${DAU} Nhà Xe Phí Huỷ`);
+    const tx = taiXeNhaXe(w, nx);
+    const xeX = xeNhaXe(w, nx, 16);
+    const g = await w.call("POST", "/api/van-chuyen/bang-gia", { as: ACC, body: { requestId: uuid(), nhaXePartyId: nx, tuyen, coXe, soTien: 1_200_000, tuNgay: "2027-03-01", denNgay: null, ghiChu: null, thayDongId: null } });
+    assert.equal(g.status, 201, g.text);
+    const c = await w.call("POST", "/api/van-chuyen/chuyen", { as: BH_VC, body: { requestId: uuid(), xeId: xeX, taiXePartyId: tx, tuyen, batDau: { ngay: NGAY, gio: "16:00" }, ketThuc: { ngay: NGAY, gio: "17:00" } } });
+    assert.equal(c.status, 201, c.text);
+    const chuyen = c.json.chuyen.id as string;
+    const version = async () => (await w.call("GET", `/api/van-chuyen/chuyen/${chuyen}`, { as: BH_VC })).json.chuyen.version as number;
+    const s = await w.call("PUT", `/api/van-chuyen/chuyen/${chuyen}`, { as: BH_VC, body: { version: await version(), requestId: uuid(), xeId: xeCongTy(w, 16), taiXePartyId: `pty-${DRIVER}` } });
+    assert.equal(s.status, 200, s.text);
+    const ghiCp = async (duoi: string, than: Record<string, unknown>) => {
+      const pb = (await w.call("GET", `/api/van-chuyen/chuyen/${chuyen}/chi-phi`, { as: ACC })).json.chiPhi.phienBanChiPhi as number;
+      return w.call("POST", `/api/van-chuyen/chuyen/${chuyen}/chi-phi/${duoi}`, { as: ACC, body: { requestId: uuid(), phienBanChiPhi: pb, ...than } }) as Promise<Res>;
+    };
+    const p = await ghiCp("dieu-chinh", { soTien: 300_000, lyDo: "CPX_HUY_MUON", ghiChu: "nhà xe đã điều xe tới bến" });
+    assert.equal(p.status, 201, `phí huỷ muộn khi nhà xe còn sống: ${p.text}`);
+    // Đủ các điều kiện Xoá khác (không nới điều kiện nào — khuôn bài «chi phí chuyến» ở trên): xe của nhà xe ngừng dùng, quan hệ «Tài xế của» đóng.
+    w.sqlite.prepare("UPDATE vc_vehicle SET status = 'retired', valid_to_date = '2027-03-11', updated_at = ? WHERE id = ?").run(new Date().toISOString(), xeX);
+    w.sqlite.prepare("UPDATE pty_party_relationship SET valid_to_date = '2027-03-10', updated_at = ? WHERE from_party_id = ? AND to_party_id = ? AND valid_to_date IS NULL").run(new Date().toISOString(), tx, nx);
+    const trongThungRac = () => w.q("SELECT count(*) n FROM v_pty_party_trash WHERE party_id = ?", nx)[0].n as number;
+    const x1 = await w.call("POST", `/api/parties/${nx}/xoa`, { as: SUP, body: {} });
+    assert.equal(x1.status, 409, `phí huỷ muộn còn hiệu lực trên chuyến chưa kết thúc ⇒ không xoá được: ${x1.text}`);
+    assert.equal(x1.json.error.code, "con_vuong");
+    assert.deepEqual(x1.json.vuong.map((v: { ma: string }) => v.ma), ["chi_phi_chua_chot"]);
+    assert.match(x1.json.error.message, /«Điều phối xe»/);
+    khongLo(x1, "409 còn vướng");
+    assert.equal(trongThungRac(), 0, "không vào Thùng rác");
+    // «Huỷ dòng» phí (lệnh thật) ⇒ hết vướng ⇒ Xoá 200.
+    const dongPhi = w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", chuyen)[0].id as string;
+    const d = await ghiCp("dao", { dongId: dongPhi, lyDo: "CPX_NHAP_SAI", ghiChu: null });
+    assert.equal(d.status, 201, `«Huỷ dòng» phí huỷ muộn: ${d.text}`);
+    const x2 = await w.call("POST", `/api/parties/${nx}/xoa`, { as: SUP, body: {} });
+    assert.equal(x2.status, 200, `hết chi phí chưa chốt ⇒ xoá được: ${x2.text}`);
+    assert.equal(trongThungRac(), 1);
+    // Sau khi xoá: sửa chuyến đổi NGÀY chạy và huỷ chuyến (hai lô đảo MỌI dòng còn hiệu lực) không ghi dòng nào trỏ nhà xe đã xoá (I-2 biến thể B, B2).
+    const dongCuaNx = () => w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE carrier_party_id = ?", nx)[0].n as number;
+    const truoc = dongCuaNx();
+    const su = await w.call("PUT", `/api/van-chuyen/chuyen/${chuyen}`, { as: BH_VC, body: { version: await version(), requestId: uuid(), batDau: { ngay: NGAY_SAU, gio: "16:00" }, ketThuc: { ngay: NGAY_SAU, gio: "17:00" } } });
+    assert.equal(su.status, 200, `đổi ngày chạy: ${su.text}`);
+    assert.equal(dongCuaNx(), truoc, "đổi ngày chạy: không dòng chi phí mới trỏ nhà xe đã xoá");
+    const h = await w.call("POST", `/api/van-chuyen/chuyen/${chuyen}/huy`, { as: BH_VC, body: { version: await version(), requestId: uuid(), lyDo: "HUY_KHAC" } });
+    assert.equal(h.status, 200, `huỷ chuyến: ${h.text}`);
+    assert.equal(dongCuaNx(), truoc, "huỷ chuyến: không dòng chi phí mới trỏ nhà xe đã xoá");
   } finally {
     tat();
   }

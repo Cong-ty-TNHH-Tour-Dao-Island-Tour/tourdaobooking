@@ -8,7 +8,7 @@ import { registeredSql } from "./shared/sql-registry.ts";
 import { DAU_VUONG_XOA, cauDemVuongMau, cauGacVuongMau, gacTuDem, type MaVuongXoa } from "./shared/thung-rac-ho-so.ts";
 import { DEM_DON_DANG_LAM, DEM_DON_DUOC_MOI_BAN_HANG, DEM_DON_GAN_HO_SO } from "./modules/orders/thung-rac-repo.ts";
 import { DEM_BAN_HANG_PHU_TRACH_CUA_TAP, DEM_DON_DANG_PHU_TRACH_CUA_TAP } from "./modules/dispatch/repository.ts";
-import { DEM_CHUYEN_CHUA_XONG_CUA_TAP, DEM_XE_DANG_DUNG_CUA_TAP } from "./modules/van-chuyen/chuyen-repo.ts";
+import { DEM_CHI_PHI_CHUA_CHOT_CUA_TAP, DEM_CHUYEN_CHUA_XONG_CUA_TAP, DEM_XE_DANG_DUNG_CUA_TAP } from "./modules/van-chuyen/chuyen-repo.ts";
 import { DEM_LOI_MOI_DANG_GIU_CUA_TAP, DEM_QUAN_HE_MO_CUA_TAP, DEM_QUAN_LY_TO_CHUC_CUA_TAP, DEM_YEU_CAU_CHUYEN_MO_CUA_TAP, DK_TAP_HO_SO_DOI } from "./modules/parties/repository.ts";
 import { DEM_PHIEU_DANG_KY_CUA_TAP, TRANG_THAI_PHIEU_CHAN_XOA } from "./modules/dang-ky/repository.ts";
 import { TRANG_THAI_KET_THUC } from "./modules/dang-ky/rules.ts";
@@ -39,7 +39,10 @@ const CAP: readonly Cap[] = [
   },
   {
     doc: "van-chuyen.xoa_ho_so_vuong",
-    cot: [["chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_chuyen"], ["xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_xe"]],
+    cot: [
+      ["chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_chuyen"], ["xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_xe"],
+      ["chi_phi_chua_chot", DEM_CHI_PHI_CHUA_CHOT_CUA_TAP, "van-chuyen.xoa_ho_so_gac_chi_phi"], // ruling 37(a)
+    ],
   },
   { doc: "orders.thung_rac_ho_so_don_cho_chup_bu", cot: [["don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_TRONG_KY, "orders.thung_rac_ho_so_gac_don_cho_chup_bu"]] },
   { doc: "billing.xoa_ho_so_vuong", cot: [["so_du", DEM_SO_DU_CUA_TAP, "billing.xoa_ho_so_gac_so_du"], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP, "billing.xoa_ho_so_gac_han_muc"]] },

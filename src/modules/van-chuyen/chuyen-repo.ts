@@ -1217,16 +1217,28 @@ export const DEM_CHUYEN_CHUA_XONG_CUA_TAP = `(SELECT count(*) FROM vc_trip t WHE
      OR EXISTS (SELECT 1 FROM vc_trip_allocation a WHERE a.trip_id = t.id AND a.kind = 'CREW' AND a.valid_to_at IS NULL AND ${trongTap("a.crew_party_id")})))`;
 /** «Còn đứng tên xe đang dùng»: xe chưa ngừng dùng có chủ xe thuộc tập. */
 export const DEM_XE_DANG_DUNG_CUA_TAP = `(SELECT count(*) FROM vc_vehicle v WHERE ${trongTap("v.owner_party_id")} AND v.status <> 'retired')`;
+/**
+ * Chi phí xe thuê CHƯA CHỐT của tập (ruling 37(a) của sổ điều phối; kiểm bổ sung I-2): chuyến «chưa chốt» (PLANNED / RUNNING — cùng nghĩa với VIEC_XE_CUA_NGUOI ở trên) có dòng chi phí
+ * CÒN HIỆU LỰC (không phải dòng đảo, chưa bị đảo — đúng luật `dongConHieuLuc` của tien-xe.ts) ghi cho nhà xe thuộc tập. Lô huỷ chuyến và lô sửa chuyến (đổi xe, nhà xe, tuyến, ngày chạy)
+ * đảo MỌI dòng còn hiệu lực, dòng đảo mang nhà xe của dòng gốc (`keHoachChiPhiKhiHuy` / `keHoachChiPhiKhiDoi`, tien-xe-lo.ts) — xoá nhà xe khi còn dòng như thế thì hai lệnh đó ghi dòng
+ * tiền MỚI trỏ bản ghi đã xoá. Ca điển hình: phí huỷ muộn ghi cho nhà xe CŨ của chuyến đã đổi sang xe công ty (khuôn 4.7 — nhaXeChiuChiPhi). Đếm CHUYẾN. Bỏ chuyến mà tập đang là chủ xe:
+ * chuyến đó đã tính ở DEM_CHUYEN_CHUA_XONG_CUA_TAP (đổi xe / huỷ chuyến tự đảo dòng của chủ xe) — một chuyến không vướng hai câu. Chuyến đã kết thúc / đã huỷ không tính: không lô tự
+ * động nào đảo dòng của chúng nữa (lệnh tay của Kế toán trên các chuyến đó: ruling 25, câu chờ chủ T2).
+ */
+export const DEM_CHI_PHI_CHUA_CHOT_CUA_TAP = `(SELECT count(*) FROM vc_trip t WHERE t.status IN ('PLANNED', 'RUNNING') AND NOT (${trongTap("t.carrier_party_id")})
+     AND EXISTS (SELECT 1 FROM vc_trip_cost_line l WHERE l.trip_id = t.id AND l.kind <> 'REVERSAL' AND ${trongTap("l.carrier_party_id")}
+       AND NOT EXISTS (SELECT 1 FROM vc_trip_cost_line r WHERE r.reverses_id = l.id)))`;
 const VUONG_XOA = defineSql("van-chuyen", "xoa_ho_so_vuong",
-  cauDemVuongMau([["chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP], ["xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP]]));
+  cauDemVuongMau([["chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP], ["xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP], ["chi_phi_chua_chot", DEM_CHI_PHI_CHUA_CHOT_CUA_TAP]]));
 const GAC_CHUYEN = defineSql("van-chuyen", "xoa_ho_so_gac_chuyen", gacTuDem("chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP));
 const GAC_XE = defineSql("van-chuyen", "xoa_ho_so_gac_xe", gacTuDem("xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP));
-export async function demXeChuyenCuaTap(db: D1Database, tap: readonly string[]): Promise<{ chuyen_chua_xong: number; xe_dang_dung: number }> {
-  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap)).first<{ chuyen_chua_xong: number; xe_dang_dung: number }>();
-  return { chuyen_chua_xong: r?.chuyen_chua_xong ?? 0, xe_dang_dung: r?.xe_dang_dung ?? 0 };
+const GAC_CHI_PHI = defineSql("van-chuyen", "xoa_ho_so_gac_chi_phi", gacTuDem("chi_phi_chua_chot", DEM_CHI_PHI_CHUA_CHOT_CUA_TAP));
+export async function demXeChuyenCuaTap(db: D1Database, tap: readonly string[]): Promise<{ chuyen_chua_xong: number; xe_dang_dung: number; chi_phi_chua_chot: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap)).first<{ chuyen_chua_xong: number; xe_dang_dung: number; chi_phi_chua_chot: number }>();
+  return { chuyen_chua_xong: r?.chuyen_chua_xong ?? 0, xe_dang_dung: r?.xe_dang_dung ?? 0, chi_phi_chua_chot: r?.chi_phi_chua_chot ?? 0 };
 }
 export const cauGacXeChuyenCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
-  [db.prepare(GAC_CHUYEN).bind(JSON.stringify(tap)), db.prepare(GAC_XE).bind(JSON.stringify(tap))];
+  [db.prepare(GAC_CHUYEN).bind(JSON.stringify(tap)), db.prepare(GAC_XE).bind(JSON.stringify(tap)), db.prepare(GAC_CHI_PHI).bind(JSON.stringify(tap))];
 
 // ---- ĐỌC đề nghị chuyển khách (ADR-0111) — chữ nơi gặp (đã che) chỉ đi vào DTO đề nghị; khoá nơi không bao giờ đọc ra. -------------------------------------
 export interface DeNghiRow {

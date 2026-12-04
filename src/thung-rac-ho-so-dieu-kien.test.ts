@@ -745,3 +745,80 @@ test("chuyến chưa kết thúc: người ĐI KÈM (suất CREW mở) và CHỦ
     tat();
   }
 });
+
+test("ruling 37(a): chi phí xe thuê CHƯA CHỐT — phí huỷ muộn ghi cho nhà xe CŨ của chuyến đã đổi sang xe công ty (khuôn 4.7) chặn Xoá nhà xe khi chuyến chưa kết thúc (lên kế hoạch, đang chạy); «Huỷ dòng» / huỷ chuyến (lô huỷ đảo phí) / chuyến kết thúc ⇒ hết chặn; phí ghi lại trên chuyến ĐÃ HUỶ không chặn; chủ xe hiện tại không tính hai lần", async () => {
+  const { setup: setupVc, batDongHo, nhaXeKhung, taiXeNhaXe, xeNhaXe, xe: xeCongTy, tienDo, DRIVER, DRIVER2, SALES: BH_VC, ACC: KT_VC, NGAY } = await import("../tests/audit/dieu-phoi-khung.mjs");
+  const tat = batDongHo();
+  try {
+    const w = setupVc();
+    const nhaXe = nhaXeKhung(w, "Nhà Xe Phí Huỷ Thử");
+    const taiXe = taiXeNhaXe(w, nhaXe);
+    const xeNx = xeNhaXe(w, nhaXe, 16);
+    const tuyen = (await w.call("POST", "/api/van-chuyen/tuyen", { as: KT_VC, body: { ten: "Tuyến thử phí huỷ" } })).json.tuyen.find((t: any) => t.ten === "Tuyến thử phí huỷ").ma as string;
+    const coXe = (await w.call("POST", "/api/van-chuyen/co-xe", { as: KT_VC, body: { tuSoKhach: 10, denSoKhach: 16 } })).json.coXe.find((c: any) => c.tuSoKhach === 10 && c.dangDung).ma as string;
+    const g = await w.call("POST", "/api/van-chuyen/bang-gia", { as: KT_VC, body: { requestId: crypto.randomUUID(), nhaXePartyId: nhaXe, tuyen, coXe, soTien: 1_200_000, tuNgay: "2027-03-01", denNgay: null, ghiChu: null, thayDongId: null } });
+    assert.equal(g.status, 201, g.text);
+    const version = async (id: string) => (await w.call("GET", `/api/van-chuyen/chuyen/${id}`, { as: BH_VC })).json.chuyen.version as number;
+    /** Chuyến xe thuê của nhà xe (giá bảng chụp lúc xếp) rồi đổi sang XE CÔNG TY bằng lệnh thật (lô sửa đảo giá bảng). */
+    const chuyenDoiXe = async (gio: [string, string], taiXeCty: string): Promise<string> => {
+      const r = await w.call("POST", "/api/van-chuyen/chuyen", { as: BH_VC, body: { requestId: crypto.randomUUID(), xeId: xeNx, taiXePartyId: taiXe, tuyen, batDau: { ngay: NGAY, gio: gio[0] }, ketThuc: { ngay: NGAY, gio: gio[1] } } });
+      assert.equal(r.status, 201, r.text);
+      const id = r.json.chuyen.id as string;
+      const s = await w.call("PUT", `/api/van-chuyen/chuyen/${id}`, { as: BH_VC, body: { version: await version(id), requestId: crypto.randomUUID(), xeId: xeCongTy(w, 16), taiXePartyId: `pty-${taiXeCty}` } });
+      assert.equal(s.status, 200, s.text);
+      return id;
+    };
+    const ghiCp = async (id: string, duoi: string, than: Record<string, unknown>) => {
+      const pb = (await w.call("GET", `/api/van-chuyen/chuyen/${id}/chi-phi`, { as: KT_VC })).json.chiPhi.phienBanChiPhi as number;
+      const r = await w.call("POST", `/api/van-chuyen/chuyen/${id}/chi-phi/${duoi}`, { as: KT_VC, body: { requestId: crypto.randomUUID(), phienBanChiPhi: pb, ...than } });
+      assert.equal(r.status, 201, `${duoi}: ${r.text}`);
+    };
+    const PHI_HUY = { soTien: 300_000, lyDo: "CPX_HUY_MUON", ghiChu: "nhà xe đã điều xe tới bến" };
+    const dongPhi = (id: string) => (w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", id)[0] as { id: string }).id;
+    // Nền của nhà xe: xe đang dùng và quan hệ «Tài xế của» mở (không tính chi phí).
+    const NEN = ["xe_dang_dung", "quan_he_mo"] as MaVuongXoa[];
+    const VUONG_PHI = ["xe_dang_dung", "chi_phi_chua_chot", "quan_he_mo"] as MaVuongXoa[];
+
+    // (1) Chủ xe HIỆN TẠI của chuyến chưa chạy (giá bảng còn hiệu lực) — chỉ «chuyến chưa kết thúc», không tính hai lần.
+    const r0 = await w.call("POST", "/api/van-chuyen/chuyen", { as: BH_VC, body: { requestId: crypto.randomUUID(), xeId: xeNx, taiXePartyId: taiXe, tuyen, batDau: { ngay: NGAY, gio: "08:00" }, ketThuc: { ngay: NGAY, gio: "09:00" } } });
+    assert.equal(r0.status, 201, r0.text);
+    await kiem(w, "hs", nhaXe, ["chuyen_chua_xong", ...NEN], "chủ xe hiện tại của chuyến chưa chạy");
+    const vh0 = await w.call("POST", `/api/van-chuyen/chuyen/${r0.json.chuyen.id}/huy`, { as: BH_VC, body: { version: await version(r0.json.chuyen.id), requestId: crypto.randomUUID(), lyDo: "HUY_KHAC" } });
+    assert.equal(vh0.status, 200, vh0.text);
+    await kiem(w, "hs", nhaXe, NEN, "chuyến của chủ xe đã huỷ");
+
+    // (2) Khuôn 4.7: đổi sang xe công ty (giá bảng bị đảo) ⇒ không vướng; ghi phí huỷ muộn cho nhà xe CŨ ⇒ vướng; «Huỷ dòng» ⇒ hết vướng.
+    const c1 = await chuyenDoiXe(["16:00", "17:00"], DRIVER);
+    await kiem(w, "hs", nhaXe, NEN, "đổi sang xe công ty: giá bảng đã đảo");
+    await ghiCp(c1, "dieu-chinh", PHI_HUY);
+    await kiem(w, "hs", nhaXe, VUONG_PHI, "phí huỷ muộn cho nhà xe cũ, chuyến lên kế hoạch");
+    assert.equal(soCua(await vuongHs(w, nhaXe), "chi_phi_chua_chot"), 1, "câu nêu số chuyến");
+    await ghiCp(c1, "dao", { dongId: dongPhi(c1), lyDo: "CPX_NHAP_SAI", ghiChu: null });
+    await kiem(w, "hs", nhaXe, NEN, "«Huỷ dòng» phí huỷ muộn");
+
+    // (3) Ghi lại phí rồi HUỶ chuyến: lô huỷ đảo mọi dòng còn hiệu lực (ADR-0095 Q5b) ⇒ hết vướng; Kế toán ghi lại phí trên chuyến ĐÃ HUỶ ⇒ không vướng (chuyến huỷ đã chốt —
+    // không lô tự động nào đảo dòng của nó nữa; lệnh tay của Kế toán thuộc ruling 25 / T2).
+    await ghiCp(c1, "dieu-chinh", PHI_HUY);
+    await kiem(w, "hs", nhaXe, VUONG_PHI, "phí ghi lại, chuyến lên kế hoạch");
+    const h = await w.call("POST", `/api/van-chuyen/chuyen/${c1}/huy`, { as: BH_VC, body: { version: await version(c1), requestId: crypto.randomUUID(), lyDo: "HUY_KHAC" } });
+    assert.equal(h.status, 200, h.text);
+    await kiem(w, "hs", nhaXe, NEN, "chuyến đã huỷ: lô huỷ đảo phí");
+    await ghiCp(c1, "dieu-chinh", PHI_HUY);
+    await kiem(w, "hs", nhaXe, NEN, "phí ghi lại trên chuyến ĐÃ HUỶ");
+
+    // (4) Chuyến đổi sang xe công ty, có phí của nhà xe cũ, XUẤT BẾN (đang chạy) ⇒ vẫn vướng; kết thúc ⇒ hết vướng.
+    const c2 = await chuyenDoiXe(["12:30", "15:00"], DRIVER2);
+    await ghiCp(c2, "dieu-chinh", PHI_HUY);
+    await kiem(w, "hs", nhaXe, VUONG_PHI, "phí của nhà xe cũ, chuyến lên kế hoạch");
+    const xb = await tienDo(w, "van-phong", c2, "xuat-ben");
+    assert.equal(xb.status, 200, xb.text);
+    await kiem(w, "hs", nhaXe, VUONG_PHI, "phí của nhà xe cũ, chuyến ĐANG CHẠY");
+    const kt = await tienDo(w, "van-phong", c2, "ket-thuc-gian-doan", { lyDo: "GIAN_DOAN_XE_HONG" });
+    assert.equal(kt.status, 200, kt.text);
+    await kiem(w, "hs", nhaXe, NEN, "chuyến đã kết thúc");
+    // Tài xế của nhà xe không có dòng chi phí nào ⇒ không vướng chi phí (chỉ quan hệ «Tài xế của»).
+    await kiem(w, "hs", taiXe, ["quan_he_mo"], "tài xế của nhà xe");
+  } finally {
+    tat();
+  }
+});
