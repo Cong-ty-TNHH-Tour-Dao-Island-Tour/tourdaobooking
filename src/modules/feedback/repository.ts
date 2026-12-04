@@ -186,8 +186,9 @@ const LIST_TEAMS_ALL = defineSql("feedback", "list_teams_all", `SELECT id, code,
 const LIST_MEMBERS_ALL = defineSql(
   "feedback",
   "list_members_all",
+  // ADR-0238 Phần 2 (Task 6): tư cách thành viên của tài khoản ở Thùng rác để NGUYÊN (khôi phục y nguyên — P2-2) nên màn quản lý nhóm bỏ nó (view công bố v_stf_staff_trash).
   `SELECT m.team_id, m.staff_id, s.label AS name, m.role FROM fbk_team_member m LEFT JOIN v_stf_staff_label s ON s.id = m.staff_id
-   WHERE m.valid_to_at IS NULL ORDER BY m.team_id, m.role, s.label`,
+   WHERE m.valid_to_at IS NULL AND m.staff_id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t) ORDER BY m.team_id, m.role, s.label`,
 );
 // Ứng viên giao việc của MỘT nhóm (ADR-0127 quyết định 4; route GET /api/feedback/teams/:id/members, sau quyenPhieu giaoViecChoNguoiKhac): thành viên ĐANG hiệu lực,
 // tài khoản CÒN HOẠT ĐỘNG (cùng điều kiện người nhận của PATCH_TICKET), trừ người gửi phiếu ?2 — CHỈ khi phiếu ?2 thuộc ĐÚNG nhóm ?1 (phiếu nhóm khác / id lạ không
