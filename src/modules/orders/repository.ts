@@ -26,7 +26,7 @@ import { orderCodePrefix, type OrderStatus, type ValidOrder } from "./rules";
 import { cauHuyCoLyDo } from "./huy-don-repo";
 import { nhanLyDoHuy, nhanNhomHuy, type LyDoHuy } from "../../shared/ly-do-huy";
 import { donDangChoXacNhan } from "./xac-nhan-repo";
-import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo";
+import { DIEU_KIEN_DON_CON_SONG, cauGacBenDatDaXoa } from "./thung-rac-repo";
 import { confirmWindow, summarizeDeviations, type StoredService, type ValidService, type ValidTrip } from "./service-rules";
 import type { QuaCongDoiBen, QuaCongHuy, QuaCongSuaTang } from "./tra-sau-cong";
 
@@ -931,6 +931,8 @@ export const NO_BOOKER: BookerWrite = { partyId: null, before: [], note: null };
  * rơi vào NHÁP, chưa có bản chụp — lúc xác nhận bên đặt được đọc lại từ CSDL). `changeBooker` thì ĐẶT CHÍNH BIỂU THỨC NÀY vào WHERE có chủ đích (vế "yêu cầu gắn hồ sơ mà
  * biểu thức ra NULL"): đơn đã xác nhận có bản chụp mà mất bên đặt trong khi bản chụp lại mang người hưởng là sai tiền — UPDATE khớp 0 dòng ⇒ cả chuỗi `changes() > 0`
  * không ghi gì ⇒ route trả 409 vừa được sửa. MỘT tham số: id hồ sơ (NULL ⇒ NULL).
+ * Ngoại lệ có tên (ADR-0238 Phần 2, Task 6 — ruling 4): bên đặt vừa vào THÙNG RÁC thì KHÔNG để NULL lặng lẽ — `createOrder` / `updateDraftOrder` mang câu gác `cauGacBenDatDaXoa`
+ * (thung-rac-repo.ts) trước câu ghi đơn: cả lô lui, router trả 410. Các lý do NULL khác (ngưng, đóng vai) giữ hành vi trên.
  */
 const BOOKER_VALUE = `(SELECT l.id FROM v_pty_party_label l WHERE l.id = ? AND l.active = 1 AND (l.party_kind = 'PERSON'
   OR EXISTS (SELECT 1 FROM v_pty_open_role r JOIN v_prc_beneficiary_role b ON b.role_type_code = r.role_type_code WHERE r.party_id = l.id)))`;
@@ -1100,6 +1102,7 @@ export async function createOrder(
     try {
       await db.batch([
         ...booker.before,
+        ...cauGacBenDatDaXoa(db, booker.partyId), // ADR-0238 Phần 2 (Task 6, ruling 4): bên đặt vừa vào Thùng rác ⇒ cả lô lui, 410 (không lặng lẽ ghi NULL)
         db
           .prepare(
             `INSERT INTO orders (id, order_code, staff_id, status, customer_name, customer_phone, customer_email, customer_note,
@@ -1200,7 +1203,8 @@ export async function updateDraftOrder(
   const paxNote = order.passengers === null ? null : moTaDanhSachNhap(order.passengers.length);
   // ADR-0230 Đ2: «Trả lúc check-in» — CHỈ THÊM (không thuộc XOA_CUNG_NHAP): khoá vắng (`null`, thân cũ) ⇒ giữ; có ⇒ chèn dòng mới khi khác dòng hiệu lực. Câu đứng NGAY TRƯỚC câu
   // UPDATE đơn, cùng điều kiện khoá lạc quan (`checkinInsertIfDraft`) — chỉ số câu UPDATE trong kết quả lô dời theo.
-  const truocUpdate = [...booker.before, ...(order.traLucCheckin === null ? [] : [checkinInsertIfDraft(db, id, order.traLucCheckin, at, staffId, order.expectedUpdatedAt)])];
+  // ADR-0238 Phần 2 (Task 6, ruling 4): câu gác «bên đặt đã vào Thùng rác» đứng trước câu UPDATE (BOOKER_VALUE sẽ ra NULL) ⇒ cả lô lui, 410 — không lặng lẽ mất bên đặt.
+  const truocUpdate = [...booker.before, ...cauGacBenDatDaXoa(db, booker.partyId), ...(order.traLucCheckin === null ? [] : [checkinInsertIfDraft(db, id, order.traLucCheckin, at, staffId, order.expectedUpdatedAt)])];
   const results = await db.batch([
     ...truocUpdate,
     db

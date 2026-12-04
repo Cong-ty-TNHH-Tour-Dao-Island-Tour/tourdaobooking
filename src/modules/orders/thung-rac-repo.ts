@@ -1,5 +1,6 @@
 // TỆP SQL "NỬA NGHIÊM" của module orders cho THÙNG RÁC CỦA ĐƠN (ADR-0238 Đ1, Đ6; migration 0196 — bảng `ord_order_trash`; hằng `NUA_NGHIEM` ở src/architecture.test.ts).
-// Mọi câu đăng ký bằng `defineSql` (câu TĨNH, tham số ?N) và chịu bài EXPLAIN: chỉ chạm bảng của orders và view công bố `v_stf_staff_label` (tên người xoá). KHÔNG bao giờ nhắc
+// Mọi câu đăng ký bằng `defineSql` (câu TĨNH, tham số ?N) và chịu bài EXPLAIN: chỉ chạm bảng của orders và view công bố `v_stf_staff_label` (tên người xoá), `v_pty_party_trash` (câu
+// gác bên đặt đã xoá — Phần 2 Task 6). KHÔNG bao giờ nhắc
 // bảng tiền của billing — «đơn đã có tiền» tới qua `ctx.donDaCoTien` do gốc lắp ráp tiêm; tệp này chỉ xét lời khai đặt cọc của chính đơn (`orders.declared_deposit`).
 // Import kèm đuôi .ts, KHÔNG import module khác lúc chạy (bài kiểm kiến trúc nạp tệp này thẳng bằng Node): câu nhật ký (`auditStatement`) do route ghép vào lô.
 //
@@ -140,6 +141,14 @@ export const DEM_DON_GAN_HO_SO = `(SELECT count(*) FROM orders o WHERE o.id IN (
      SELECT x.id FROM orders x WHERE ${trongTap("x.booker_party_id")} OR ${trongTap("x.acting_party_id")}
      UNION SELECT t.order_id FROM ord_service_terms t WHERE ${trongTap("t.beneficiary_party_id")} OR ${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")})
    AND ${DIEU_KIEN_DON_CON_SONG("o")})`;
+/**
+ * Câu gác của lô LẬP / LƯU NHÁP (ADR-0238 Phần 2, Task 6 — ruling 4; khuôn `SELECT json_extract('{}', '<dấu>') WHERE …` của DAU_CHAN_XOA): bên đặt gửi lên đã vào Thùng rác giữa lúc route
+ * kiểm và lúc lô chạy ⇒ `BOOKER_VALUE` của repository.ts ra NULL, đơn sẽ lặng lẽ mất bên đặt. Câu này đứng TRƯỚC câu ghi đơn: dấu mở đầu bằng `da_xoa:` ⇒ đường hỏng làm cả lô lui và router
+ * trả 410 «Dữ liệu này đã bị xoá» như lỗi `da_xoa:` của trigger 0198. Tập hồ sơ (cả hồ sơ phụ đã gộp) đọc qua view công bố `v_pty_party_trash` của parties.
+ */
+const GAC_BEN_DAT_DA_XOA = defineSql("orders", "thung_rac_ho_so_gac_ben_dat",
+  "SELECT json_extract('{}', 'da_xoa: ben_dat') WHERE ?1 IN (SELECT t.party_id FROM v_pty_party_trash t)");
+export const cauGacBenDatDaXoa = (db: D1Database, partyId: string | null): D1PreparedStatement[] => (partyId === null ? [] : [db.prepare(GAC_BEN_DAT_DA_XOA).bind(partyId)]);
 /**
  * Việc dở của người được mời Bán hàng (ruling 12): đơn CHƯA XOÁ có hồ sơ của tập ở `sales_invitee_party_id`, còn nháp (kể cả chờ xác nhận) hoặc đã xác nhận chưa giao. Đơn đã giao,
  * đã huỷ không chặn. Áp cho mọi hồ sơ (kể cả tài khoản lai ngoài công ty).
