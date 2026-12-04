@@ -6,21 +6,21 @@
 // Hồ sơ GẮN tài khoản chỉ xoá / khôi phục qua lệnh của tài khoản (một lô, hai dòng Thùng rác — kế hoạch «Quyết định»): ở đây 409 dẫn sang màn tài khoản.
 // Nhật ký `party_trashed` / `party_restored`: mã hồ sơ (đích) + lý do (đã chặn SĐT, email, mã vé) — không tên, SĐT, email, số giấy tờ (HC 5.12, 5.20). Không tin nào gửi cho ai (ADR-0238 Đ6).
 import { auditStatement } from "../audit";
-import type { LenhThungRacInput, ThungRacHoSoResponse } from "../../shared/contracts";
+import type { ThungRacHoSoResponse } from "../../shared/contracts";
 import { OWNER_COMPANY_ROLE } from "../../shared/cong-ty-chu";
 import { error, json, readJson } from "../../shared/http";
 import { can } from "../../shared/permissions";
 import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaHoSo } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
-import { CAU_CHUA_KIEM_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laHoSoVuaGanTaiKhoan, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac } from "../../shared/thung-rac-ho-so";
+import { kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
+import {
+  CAU_CHUA_KIEM_XOA, CHI_TOAN_QUYEN, DA_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laHoSoVuaGanTaiKhoan, laLoiDaXoa, loaiVuongXoa, lyDoCotThungRac, lyDoCua, thanVuongXoa, vuongSauGac, xetMoThangDaXoa,
+} from "../../shared/thung-rac-ho-so";
 import { PARTY_ID_RE } from "./rules";
 import { findParty, isOwnerCompanyParty } from "./repository";
 import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, danhSachThungRacHoSo, hoSoTrongThungRac, laVaDongMoThungRacHoSo, nguonDongMoHoSo } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy hồ sơ.");
-const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
-const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
 const CHUA_KIEM_DUOC = () => error(503, "unavailable", CAU_CHUA_KIEM_XOA);
 // CHỜ CHỦ CHỌN (Task 7 khai bảng tham chiếu): trang «Dữ liệu đã xoá» không đọc được tên người xoá (hàm nhãn nhân viên thiếu tiêm / lỗi).
 const CHUA_DOC_DUOC_NGUOI_XOA = () => error(503, "unavailable", "Chưa đọc được danh sách dữ liệu đã xoá. Thử lại sau ít phút.");
@@ -28,19 +28,12 @@ const CHUA_DOC_DUOC_NGUOI_XOA = () => error(503, "unavailable", "Chưa đọc đ
 const KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", "Hồ sơ này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
 const KHOI_PHUC_QUA_TAI_KHOAN = () =>
   error(409, "khoi_phuc_qua_tai_khoan", "Hồ sơ này bị xoá cùng tài khoản của nó. Hãy khôi phục tài khoản ở khối «Tài khoản»; hồ sơ trở lại cùng tài khoản.");
-/** Lỗi lô Xoá chứa lời báo «da_xoa:» của trigger 0198 (hồ sơ vừa vào Thùng rác qua đường khác giữa lúc đọc và lúc ghi): lệnh Xoá trả 409 «đã xoá», không 410 của router. */
-const laLoiDaXoa = (e: unknown): boolean => /\bda_xoa:/.test(e instanceof Error ? e.message : String(e));
-
-const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
-
 /**
  * ĐƯỜNG ĐỌC mở thẳng một hồ sơ (ADR-0238 Phần 2, Task 5 Bước 1, 3; khuôn `xetDonDaXoa` của Phần 1; kế hoạch «410 hay 404», ruling 8a): gọi SAU mọi cổng xem của route. Hồ sơ (cả tập — hồ sơ phụ
  * của hồ sơ đã xoá) ở Thùng rác ⇒ người không giữ ô `data.restore` nhận 410 câu chung, không nội dung; Toàn quyền mở thẳng được (`daXoa: true`).
  */
-export async function xetHoSoDaXoa(db: D1Database, staff: Parameters<typeof can>[0], partyId: string): Promise<{ chan: Response } | { daXoa: boolean }> {
-  if (!(await hoSoTrongThungRac(db, partyId))) return { daXoa: false };
-  return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
-}
+export const xetHoSoDaXoa = (db: D1Database, staff: Parameters<typeof can>[0], partyId: string): Promise<{ chan: Response } | { daXoa: boolean }> =>
+  xetMoThangDaXoa(staff, () => hoSoTrongThungRac(db, partyId));
 
 export const thungRacHoSoRoutes = () => [
   // Trang «Thùng rác» — khối Hồ sơ (Đ6): chỉ Toàn quyền (ô `data.restore`). Đứng TRƯỚC `GET /api/parties/:id`. Hồ sơ của tài khoản đã xoá nằm ở `GET /api/staff/thung-rac`.

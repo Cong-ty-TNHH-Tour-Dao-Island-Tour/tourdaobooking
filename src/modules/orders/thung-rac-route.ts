@@ -4,17 +4,16 @@
 // orders không import billing / van-chuyen / ve-dien-tu. Cổng `office` (văn phòng; Quản lý bán hàng luôn kèm Bán hàng); mỗi route tự hỏi bảng quyền trong thân (mặc định từ chối).
 // Nhật ký `order_trashed` / `order_restored`: chỉ mã đơn + lý do (lý do đã chặn số điện thoại, mã vé) — không tên, SĐT, email khách (HC 5.12, 5.20).
 import { auditStatement } from "../audit";
-import type { LenhThungRacInput, ThungRacDonResponse } from "../../shared/contracts";
+import type { ThungRacDonResponse } from "../../shared/contracts";
 import { UUID_RE, error, json, readJson } from "../../shared/http";
 import { can, type PermissionHolder } from "../../shared/permissions";
 import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, loaiChanXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
+import { HTTP_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, loaiChanXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
+import { CHI_TOAN_QUYEN, DA_XOA, lyDoCua, xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import { cauChanLoiKhaiCoc, cauChenThungRac, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, hoSoBenCuaDon, laVaDongMoThungRac, nhapNguoiLapDaXoa } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
-const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
-const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
 /** ADR-0238 Phần 2 (Task 6, ruling 10c): một BÊN của đơn (COT_BEN_DON) đang ở Thùng rác ⇒ đơn khôi phục sẽ trỏ hồ sơ đã xoá. Câu chờ chủ chọn (Task 7 Bước 3 khai bảng tham chiếu). */
 const KHOI_PHUC_HO_SO_TRUOC = () => error(409, "ho_so_cua_don_da_xoa", "Một hồ sơ của đơn này (bên đặt, bên thay mặt hoặc bên trong phần đối tác) đang ở mục dữ liệu đã xoá. Hãy khôi phục hồ sơ đó trước, rồi khôi phục đơn.");
 /** 503: chỉ nhắc «tiền» khi luật «đơn có tiền chỉ Toàn quyền xoá» áp cho người gọi (`luatDonCoTienApCho`) — Toàn quyền không cần kiểm tiền để xoá (Task 8, điểm hoãn từ soát Task 3). */
@@ -28,10 +27,8 @@ const CON_VE = (n: number | null) => error(409, "don_con_ve_mo", n !== null && n
  * cũ, nháp của người khác vẫn 404 — ADR-0135 Đ2 — nên không ai dò được đơn nào đã xoá). Không ở Thùng rác ⇒ `{ daXoa: false }`. Ở Thùng rác: Toàn quyền (ô `data.restore`, không viết cứng mã
  * quyền) ⇒ `{ daXoa: true }` — mở thẳng được, DTO kèm `daXoa: true`; người khác ⇒ `{ chan }` = 410 «Dữ liệu này đã bị xoá», không nội dung.
  */
-export async function xetDonDaXoa(db: D1Database, staff: PermissionHolder, orderId: string): Promise<{ chan: Response } | { daXoa: boolean }> {
-  if (!(await donTrongThungRac(db, orderId))) return { daXoa: false };
-  return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
-}
+export const xetDonDaXoa = (db: D1Database, staff: PermissionHolder, orderId: string): Promise<{ chan: Response } | { daXoa: boolean }> =>
+  xetMoThangDaXoa(staff, () => donTrongThungRac(db, orderId));
 
 /**
  * Cờ `nhapThungRacToanQuyen` của `ketQuaXemDon` cho `GET /api/orders/:id` (chủ dự án 2026-12-01, C6 — ngoại lệ có tên của ADR-0135): nháp của người khác, người xem là Toàn quyền (ô
@@ -41,8 +38,6 @@ export async function nhapThungRacChoToanQuyen(db: D1Database, staff: Permission
   if (o.status !== "draft" || o.staffId === staff.id || !can(staff, "data.restore")) return false;
   return nhapNguoiLapDaXoa(db, o.id);
 }
-
-const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
 
 export const thungRacRoutes = () => [
   // Trang «Thùng rác» (Đ6): chỉ Toàn quyền (ô `data.restore`). Đứng TRƯỚC `GET /api/orders/:id`.

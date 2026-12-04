@@ -569,8 +569,8 @@ function match(pattern: string, pathname: string): Record<string, string> | null
 }
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-/** Cổng ghi đơn đã xoá không đọc được Thùng rác (không tiêm / lỗi) ⇒ từ chối kín. */
-const CHUA_KIEM_THUNG_RAC = () => error(503, "unavailable", "Chưa kiểm được đơn này. Thử lại sau ít phút.");
+/** Câu 503 của cổng ghi đơn đã xoá khi không đọc được Thùng rác (không tiêm / lỗi) ⇒ từ chối kín. */
+const CAU_CHUA_KIEM_DON = "Chưa kiểm được đơn này. Thử lại sau ít phút.";
 
 /**
  * Chặn yêu cầu ghi không đến từ chính trang này (CSRF). Cookie SameSite=Lax đã chặn site khác; lớp này chặn thêm trang
@@ -792,7 +792,8 @@ async function hoiKin<T>(viec: string, hoi: (() => Promise<T>) | null): Promise<
   }
 }
 /**
- * Thân chung của hai cổng ghi hồ sơ / tài khoản đã xoá (khuôn `chanGhiDonDaXoa`): mã rỗng / null bỏ qua; không tiêm / ném lỗi ⇒ 503 câu `cau503`; một mã ở Thùng rác ⇒ 410 câu chung.
+ * Thân chung của BA cổng ghi Thùng rác (`chanGhiDonDaXoa`, `chanGhiHoSoDaXoa`, `chanGhiTaiKhoanDaXoa`): mã rỗng / null bỏ qua; không tiêm / ném lỗi ⇒ 503 câu `cau503`; một mã ở Thùng rác ⇒
+ * 410 câu chung.
  * Log chỉ tên việc và tên lỗi, không mã bản ghi.
  */
 async function chanGhiTheoThungRac(
@@ -1062,19 +1063,8 @@ export function createApp(opts: AppOptions) {
         if (typeof opts.injected.donConVeMo !== "function") return null;
         try { return await opts.injected.donConVeMo(envH, id); } catch (e) { console.error("don_con_ve_mo_loi", e instanceof Error ? e.name : "loi"); return null; }
       },
-      chanGhiDonDaXoa: async (...ids) => {
-        const ds = [...new Set(ids.filter((id) => typeof id === "string" && id !== ""))];
-        if (ds.length === 0) return null;
-        const hoi = opts.injected.donTrongThungRac;
-        if (typeof hoi !== "function") return CHUA_KIEM_THUNG_RAC();
-        try {
-          return (await Promise.all(ds.map((id) => hoi(envH, id)))).some(Boolean) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
-        } catch (e) {
-          console.error("chan_ghi_don_da_xoa_loi", e instanceof Error ? e.name : "loi");
-          return CHUA_KIEM_THUNG_RAC();
-        }
-      },
-      // ADR-0238 Phần 2 (Task 5 Bước 4): hai cổng ghi hồ sơ / tài khoản đã xoá — cùng khuôn chanGhiDonDaXoa, câu 503 riêng.
+      // Ba cổng ghi Thùng rác (đơn — Phần 1; hồ sơ, tài khoản — Phần 2) dùng MỘT thân `chanGhiTheoThungRac` (soát Task 5, nhỏ 6), mỗi cổng câu 503 riêng.
+      chanGhiDonDaXoa: (...ids) => chanGhiTheoThungRac(envH, ids, opts.injected.donTrongThungRac, "chan_ghi_don_da_xoa_loi", CAU_CHUA_KIEM_DON),
       chanGhiHoSoDaXoa: (...ids) => chanGhiTheoThungRac(envH, ids, opts.injected.hoSoTrongThungRac, "chan_ghi_ho_so_da_xoa_loi", CAU_CHUA_KIEM_HO_SO),
       chanGhiTaiKhoanDaXoa: (...ids) => chanGhiTheoThungRac(envH, ids, opts.injected.taiKhoanTrongThungRac, "chan_ghi_tai_khoan_da_xoa_loi", CAU_CHUA_KIEM_TAI_KHOAN),
       // Vòng sửa 1 (I-1): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn `cauChanDuoiSoDaDung`). Thiếu tiêm / ném lỗi ⇒ null.

@@ -23,7 +23,7 @@ import {
   MFA_ENROLL_WINDOW_MS, mfaEnrollWindowStatement, mfaGraceIfNullStatement, mfaSauDoiQuyen, mfaGraceOnReactivate, mfaGraceTheoId, datThanhDuoiStatement,
   taiKhoanDaXoaTatCa, taiKhoanTrongThungRac,
 } from "../staff";
-import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
+import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import type {
   AccountMfaResponse, MfaEmailStartResponse, MfaRecoveryCodesResponse, MfaTotpConfirmResponse, MfaTotpStartResponse, PartyMatchResponse, PasskeyCreationOptionsResponse, PasskeyListResponse, PasskeyResponse, PasskeyRequestOptionsResponse, SessionListResponse, SessionPolicyPreviewResponse,
   PhienCuAnDanhKetQua, PhienCuAnDanhResponse,
@@ -855,7 +855,7 @@ export const accountsModule: AppModule = {
       if (!t) return NOT_FOUND();
       if (!mayManage(ctx.staff, t)) return NOT_MANAGER(); // ADR-0042: vai + chỉnh riêng của tài khoản Toàn quyền/Quản trị khác không lộ cho Quản trị
       // ADR-0238 Phần 2 (Task 5 Bước 2): tài khoản ở Thùng rác ⇒ 410 sau mọi cổng xem; Toàn quyền (ô data.restore) mở thẳng được (ruling 8a).
-      if (!can(ctx.staff, "data.restore") && (await taiKhoanTrongThungRac(ctx.env.DB, t.id))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+      { const x = await xetMoThangDaXoa(ctx.staff, () => taiKhoanTrongThungRac(ctx.env.DB, t.id)); if ("chan" in x) return x.chan; }
       const state = await getAccountRoleState(ctx.env.DB, t, vnToday(new Date()));
       if (!state) return NO_PARTY();
       return json({ roles: state.roles, adds: state.adds, removes: state.removes, reason: state.reason } satisfies StaffRolesResponse);
@@ -1311,7 +1311,7 @@ export const accountsModule: AppModule = {
       // ADR-0238 Phần 2 (Task 5 Bước 2 — N4; vòng sửa 1 sau soát, m5): phiên của tài khoản ở Thùng rác (đã đóng cùng lô Xoá) không hiện ở sổ phiên — lọc TRONG câu listSessions, trước LIMIT 200.
       // Mở thẳng một tài khoản (`staffId`) theo luật đường dẫn mở thẳng như GET /api/staff/:id/roles: tài khoản ở Thùng rác ⇒ 410 cho ghế xem được sổ phiên mà không giữ ô data.restore;
       // Toàn quyền mở thẳng được (ruling 8a). Hôm nay auth.session.viewAll và data.restore cùng chỉ Toàn quyền ⇒ nhánh 410 là lưới cho ngày ô xem sổ phiên mở rộng.
-      if (staffId !== null && !can(staff, "data.restore") && (await taiKhoanTrongThungRac(env.DB, staffId))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
+      if (staffId !== null) { const x = await xetMoThangDaXoa(staff, () => taiKhoanTrongThungRac(env.DB, staffId)); if ("chan" in x) return x.chan; }
       const rows = await listSessions(env.DB, staffId, liveOnly, nowIso);
       const owners = await chuPhienTheoId(env.DB, [...new Set(rows.map((r) => r.staff_id))]);
       // Nút "Gỡ phiên + đặt lại PIN" chỉ hiện khi route reset-pin sẽ nhận: MỘT hàm datLaiPinDuoc (src/shared/roles.ts) — hai ô, không phải chính mình,

@@ -14,23 +14,20 @@ import {
   cauChenThungRacTaiKhoan, cauGacDangOThungRacTaiKhoan, cauKhoiPhucThungRacTaiKhoan, danhSachThungRacTaiKhoan, docChinhSachQuyenXoa, getStaffAccount, laKhongOThungRacTaiKhoan,
   laVaDongMoThungRacTaiKhoan, quyenXoaSauKhoiPhuc, taiKhoanTrongThungRac, touchCredentialsStatement, updateStaffStatement, type StaffAccount,
 } from "../staff";
-import type { LenhThungRacInput, ThungRacTaiKhoanResponse } from "../../shared/contracts";
+import type { ThungRacTaiKhoanResponse } from "../../shared/contracts";
 import { UUID_RE, error, json, readJson } from "../../shared/http";
 import { can, type PermissionCode } from "../../shared/permissions";
 import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaTaiKhoan } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
-import { CAU_CHUA_KIEM_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac } from "../../shared/thung-rac-ho-so";
+import { kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
+import {
+  CAU_CHUA_KIEM_XOA, CHI_TOAN_QUYEN, DA_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laLoiDaXoa, loaiVuongXoa, lyDoCotThungRac, lyDoCua, thanVuongXoa, vuongSauGac,
+} from "../../shared/thung-rac-ho-so";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy nhân viên.");
-const DA_XOA = () => error(409, MA_DA_XOA, CAU_DA_XOA);
-const CHI_TOAN_QUYEN = () => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
 const CHUA_KIEM_DUOC = () => error(503, "unavailable", CAU_CHUA_KIEM_XOA);
 // CHỜ CHỦ CHỌN (Task 7 khai bảng tham chiếu).
 const KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", "Tài khoản này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.");
-/** Lỗi lô chứa lời báo «da_xoa:» của trigger 0198 (bản ghi vừa vào Thùng rác qua đường khác): lệnh Xoá trả 409 «đã xoá», không 410 của router. */
-const laLoiDaXoa = (e: unknown): boolean => /\bda_xoa:/.test(e instanceof Error ? e.message : String(e));
-const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
 
 /** Hai hàm riêng của accounts/index.ts mà lô Khôi phục dùng lại (truyền vào để tệp này không nạp index.ts). */
 export interface PhuThuocThungRacTaiKhoan {

@@ -1,12 +1,17 @@
 // ĐIỀU KIỆN CHẶN «XOÁ» HỒ SƠ VÀ TÀI KHOẢN (ADR-0238 Phần 2; ADR-0164 Đ2, Đ4; kế hoạch docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-2-ho-so-tai-khoan.md mục «Quyết định»;
-// ruling 6 của sổ điều phối): dấu của CÂU GÁC trong lô Xoá, hàm dịch lỗi, câu 409 «còn vướng». Thuần, không I/O. Import kèm đuôi .ts. Test cạnh tệp: thung-rac-ho-so.test.ts.
+// ruling 6 của sổ điều phối): dấu của CÂU GÁC trong lô Xoá, hàm dịch lỗi, câu 409 «còn vướng», phần chung của ba tệp route Thùng rác. Thuần, không I/O (câu hỏi CSDL chỉ tới qua hàm
+// truyền vào). Import kèm đuôi .ts. Test cạnh tệp: thung-rac-ho-so.test.ts.
 //
 // Khuôn câu gác của Phần 1 (`DAU_CHAN_XOA` ở thung-rac.ts): module chủ dữ liệu công bố một câu CHƯA CHẠY `SELECT json_extract('{}', '<dấu>') WHERE <cùng biểu thức với câu đọc>`
 // — điều kiện đúng thì `json_extract` với đường dẫn hỏng NÉM LỖI ⇒ cả lô Xoá lui. Câu gác đứng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô: lệnh khác chen vào giữa lúc đọc và lúc ghi
 // vẫn bị chặn. MỖI LÝ DO MỘT DẤU; dấu là MỘT nguồn cho bên dựng câu (repository của từng module) và bên dịch lỗi (route Xoá — Task 3). Câu đếm và câu gác dựng từ CÙNG một hằng
 // biểu thức (`cauDemVuongMau` / `gacTuDem`): bài src/thung-rac-ho-so-cau-gac.test.ts so từng chữ.
 // Tách khỏi thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte); tệp này giao diện chưa nạp (Task 7 quyết).
+import type { LenhThungRacInput } from "./contracts.ts";
+import { error } from "./http.ts";
+import { can, type PermissionHolder } from "./permissions.ts";
 import type { MaTuChoiXoa } from "./quyen-xoa.ts";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "./thung-rac.ts";
 
 /**
  * Thứ tự khoá = thứ tự câu hiện cho người dùng. Mã cuối (`tap_ho_so_doi`, `ho_so_tai_khoan_doi`, `tra_sau_doi`, `dieu_khoan_doi`) chỉ có ở câu gác: dữ kiện vừa đổi giữa lúc đọc và lúc ghi
@@ -137,6 +142,25 @@ export const lyDoCotThungRac = (lyDo: unknown): string | null => (typeof lyDo ==
  */
 export const HTTP_TU_CHOI_XOA_BAN_GHI = (ma: MaTuChoiXoa): 403 | 409 =>
   ma === "la_cong_ty_chu" || ma === "ho_so_gan_tai_khoan" || ma === "ho_so_da_gop" || ma === "chinh_minh" ? 409 : 403;
+
+// ---- Phần chung của BA tệp route Thùng rác (orders, parties, accounts — soát Task 3 nhỏ 6, Task 5 nhỏ 6; đợt sửa cuối Task 7b mục 9). Một bản, không chép tay. ----------------
+/** Lệnh Xoá trên bản ghi ĐÃ ở Thùng rác: 409 câu chung (không 410 — người gọi vừa thấy bản ghi). */
+export const DA_XOA = (): Response => error(409, MA_DA_XOA, CAU_DA_XOA);
+/** Trang «Dữ liệu đã xoá» và lệnh Khôi phục: chỉ người giữ ô `data.restore` (Toàn quyền). */
+export const CHI_TOAN_QUYEN = (): Response => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
+/** Trường `lyDo` của thân lệnh Xoá / Khôi phục (thân không phải đối tượng ⇒ undefined; hàm kiểm lý do quyết tiếp). */
+export const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
+/** Lỗi lô chứa lời báo «da_xoa:» của trigger 0198 (bản ghi vừa vào Thùng rác qua đường khác giữa lúc đọc và lúc ghi): lệnh Xoá trả 409 «đã xoá», không 410 của router. */
+export const laLoiDaXoa = (e: unknown): boolean => /\bda_xoa:/.test(e instanceof Error ? e.message : String(e));
+/**
+ * ĐƯỜNG DẪN MỞ THẲNG một bản ghi có thể đang ở Thùng rác (ADR-0238 Đ1; kế hoạch «410 hay 404», ruling 8a): gọi SAU mọi cổng xem của route. Không ở Thùng rác ⇒ `{ daXoa: false }`; ở Thùng rác:
+ * người giữ ô `data.restore` (Toàn quyền — không viết cứng mã quyền) ⇒ `{ daXoa: true }` (mở thẳng được), người khác ⇒ `{ chan }` = 410 câu chung, không nội dung. `trongThungRac` là câu hỏi CSDL
+ * của module chủ (đơn, hồ sơ — cả tập, tài khoản) truyền vào.
+ */
+export async function xetMoThangDaXoa(staff: PermissionHolder, trongThungRac: () => Promise<boolean>): Promise<{ chan: Response } | { daXoa: boolean }> {
+  if (!(await trongThungRac())) return { daXoa: false };
+  return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
+}
 
 /** Thân 409 «còn vướng»: mọi câu (mỗi câu một dòng) và danh sách mã cho giao diện (Task 7). */
 export const thanVuongXoa = (vuong: readonly VuongXoa[]): { error: { code: string; message: string }; vuong: VuongXoa[] } => ({
