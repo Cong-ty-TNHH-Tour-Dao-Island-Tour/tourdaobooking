@@ -1164,6 +1164,9 @@ test("Trọng tâm soát 4 (vòng sửa 1, I3): phiếu xoá dữ liệu cá nh�
   const [pD1, pD2, pL] = [D1, D2, L].map(phieuXoaTay);
   // Tài khoản Bán hàng B (thực hiện — Quản trị) và A (từ chối — Toàn quyền) tự gửi phiếu bằng route thật; B có CCCD và một phiên cũ mang IP / User-Agent.
   cccd(`pty-${B}`, "079655010211");
+  // Soát Task 5 (Trọng tâm soát 4): hồ sơ của B (dựng bằng seedStaff) vốn không có liên hệ ⇒ khẳng định «liên hệ đã ẩn danh» đúng rỗng. Gieo một liên hệ như hồ sơ dựng bằng hoSo().
+  w.sqlite.prepare("INSERT INTO pty_contact_point (id, party_id, contact_kind_code, value, value_normalized, is_primary, valid_from_date, created_at, updated_at) VALUES (?, ?, 'PHONE', '0652 846 001', '0652846001', 1, '2026-01-01', ?, ?)")
+    .run(`c-pty-${B}`, `pty-${B}`, AT, AT);
   w.sqlite.prepare(`INSERT INTO aut_session (id, staff_id, method, single, device_label, user_agent, ip, created_at, last_seen_at, expires_at, ended_at, end_reason, created_by, updated_at)
      VALUES ('phien-cu-b', ?, 'PIN', 0, 'Máy cũ', 'Trình duyệt thử', '203.0.113.9', ?, ?, ?, ?, 'dang_xuat', ?, ?)`).run(B, AT, AT, AT, AT, B, AT);
   for (const tk of [B, A]) {
@@ -1198,7 +1201,8 @@ test("Trọng tâm soát 4 (vòng sửa 1, I3): phiếu xoá dữ liệu cá nh�
     const r = await w.call("POST", `/api/parties/phieu-xoa/${p}/tu-choi`, { as: SUP, body: { lyDo: "CAN_GIU_THEO_LUAT" } });
     assert.equal(r.status, 200, `từ chối ${p}: ${r.text}`);
   }
-  // THỰC HIỆN trọn lô: hồ sơ D1 (Toàn quyền), tài khoản B (Quản trị).
+  // THỰC HIỆN trọn lô: hồ sơ D1 (Toàn quyền), tài khoản B (Quản trị). Trước khi thực hiện, cả hai hồ sơ CÓ liên hệ mang số đó — khẳng định «đã ẩn danh» bên dưới có nghĩa.
+  for (const p of [D1, `pty-${B}`]) assert.equal(dem(w, "SELECT count(*) AS n FROM pty_contact_point WHERE party_id = ? AND value IN ('0652 846 001', '0652846001')", p), 1, `${p}: có liên hệ trước khi thực hiện`);
   for (const [as, p] of [[SUP, pD1], [ADM, pB]] as const) {
     const r = await w.call("POST", `/api/parties/phieu-xoa/${p}/thuc-hien`, { as, body: { xacNhan: true } });
     assert.equal(r.status, 200, `thực hiện ${p}: ${r.text}`);
