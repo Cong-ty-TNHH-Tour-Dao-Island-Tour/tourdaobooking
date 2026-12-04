@@ -110,8 +110,8 @@ export const dangKyModule: AppModule = {
       return moTep(ctx);
     }),
     // ADR-0238 Phần 2 (Task 5 Bước 4): «Đạt», «Duyệt», «Gửi lại lời mời» truyền cổng hồ sơ / tài khoản đã xoá vào hàm xử lý — hồ sơ / tài khoản chỉ biết sau khi đọc phiếu (và thân), cổng
-    // chạy ngay sau khi đọc được phiếu (phiếu không có ⇒ 404 như cũ). «Từ chối» ở hai bước KHÔNG gắn cổng: lô từ chối bỏ giữ lời mời đang giữ cho phiếu, và tổ chức của lời mời KHÔNG bị chặn
-    // xoá — gắn cổng thì phiếu kẹt (báo người điều phối, mục còn ở CHUA_GAN_CONG_HO_SO).
+    // chạy ngay sau khi đọc được phiếu (phiếu không có ⇒ 404 như cũ). «Từ chối» ở hai bước cũng gắn cổng (ruling 16) nhưng chỉ là LƯỚI: lời mời đang giữ chỗ cho phiếu chưa xong và phiếu chờ
+    // trỏ hồ sơ đều chặn lệnh Xoá, nên phiếu luôn đóng được.
     route("POST", "/api/dang-ky/phieu/:id/dat", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
       return xacMinhDat(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
@@ -122,7 +122,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
-      return tuChoiPhieu(ctx);
+      return tuChoiPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids)); // ruling 16: lưới (điều kiện Xoá đã chặn)
     }),
     // Bước DUYỆT MỞ TÀI KHOẢN (ADR-0207 Đ1, Đ4–Đ7, Đ9; ADR-0219 Đ1, Đ2). Cổng `accounts`; mỗi route hỏi `registration.approve` (Quản trị, Nhân sự, Toàn quyền). Người duyệt có thể không xem Danh bạ:
     // màn duyệt riêng (không ảnh, không số giấy tờ, không ngày sinh, không địa chỉ). Lệnh duyệt: một lô do gốc lắp ráp ghép (`ctx.loDuyetDangKy`), câu chốt làm hỏng cả lô.
@@ -136,7 +136,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi-duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return tuChoiDuyet(ctx);
+      return tuChoiDuyet(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids)); // ruling 16: lưới (điều kiện Xoá đã chặn)
     }),
     route("POST", "/api/dang-ky/phieu/:id/gui-lai-loi-moi", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();

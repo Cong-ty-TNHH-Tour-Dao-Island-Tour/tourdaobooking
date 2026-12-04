@@ -367,9 +367,15 @@ export async function yeuCauBoSung({ request, env, staff, params, exec }: Ctx<"o
 }
 
 // ---- POST /api/dang-ky/phieu/:id/tu-choi ----
-export async function tuChoiPhieu({ request, env, staff, params, exec }: Ctx<"office">): Promise<Response> {
+export async function tuChoiPhieu(
+  { request, env, staff, params, exec }: Ctx<"office">,
+  /** ADR-0238 Phần 2 (Task 5 vòng 2, ruling 16): cổng hồ sơ đã xoá do THÂN route truyền vào — LƯỚI: phiếu chờ trỏ hồ sơ và lời mời đang giữ chỗ chặn lệnh Xoá, nên bình thường không bao giờ 410. */
+  chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
+): Promise<Response> {
   const r = await phieuChoXacMinh(env, params);
   if (r instanceof Response) return r;
+  const xoa = await chanXoa(r.p.match_party_id, r.p.org_match_party_id, r.p.referrer_party_id, r.p.invite_id ? (await loiMoiTheoId(env.DB, r.p.invite_id))?.org_party_id : null);
+  if (xoa) return xoa;
   const k = kiemLyDo(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
   const { p } = r;

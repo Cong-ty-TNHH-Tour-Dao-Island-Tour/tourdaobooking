@@ -69,7 +69,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 43; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 38; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky
+export const TRAN_CHUA_GAN_CONG_HO_SO = 36; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16)
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -129,6 +129,8 @@ export const DA_GAN_CONG_HO_SO = {
   "POST /api/dang-ky/phieu/:id/dat": "hồ sơ", // hồ sơ có sẵn, người giới thiệu, tổ chức có sẵn (thân) + kết luận đã ghi
   "POST /api/dang-ky/phieu/:id/duyet": "hồ sơ", // hồ sơ khớp, người giới thiệu, tổ chức có sẵn + tổ chức của lời mời đang giữ
   "POST /api/dang-ky/phieu/:id/gui-lai-loi-moi": "tài khoản", // [mơ hồ] lúc lập — Task 5 quyết CỔNG: không mở lại hạn đặt PIN cho tài khoản đã xoá (không kẹt việc gì)
+  "POST /api/dang-ky/phieu/:id/tu-choi": "hồ sơ", // [mơ hồ] lúc lập — ruling 16: cổng là LƯỚI (lời mời đang giữ chỗ, phiếu chờ trỏ hồ sơ chặn lệnh Xoá)
+  "POST /api/dang-ky/phieu/:id/tu-choi-duyet": "hồ sơ", // như trên
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -180,13 +182,10 @@ export const MIEN_GHI_HO_SO = {
 /** @type {Record<string, { task: string; cong: string; ghiChu: string }>} */
 export const CHUA_GAN_CONG_HO_SO = {
   // ---- Task 5 Bước 4: parties, staff, accounts, dang-ky, auth ----
-  // Task 5 (2026-12-04) KHÔNG gắn cổng bốn mục dưới — chờ người điều phối (báo cáo Task 5): (1) ba lệnh đóng phiếu (từ chối ở hai bước, người đăng ký rút) bỏ giữ lời mời đang giữ cho phiếu,
-  // mà tổ chức của lời mời KHÔNG bị điều kiện Xoá chặn (DEM_PHIEU_DANG_KY_CUA_TAP chỉ xét bốn cột hồ sơ của phiếu, không xét invite_id) ⇒ gắn cổng thì phiếu kẹt, đúng ra là «miễn» (nới
-  // ⇒ dừng); (2) «Gửi» là route CÔNG KHAI, không lời hỏi quyền nào trong thân ⇒ luật thứ tự (2) không bao giờ đạt. Đã làm ở nguồn: lời mời của tổ chức đã xoá vắng mặt khi tra theo mã.
-  "POST /api/dang-ky/phieu/:id/tu-choi": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b) — Task 5: gắn cổng làm phiếu giữ lời mời của tổ chức đã xoá không đóng được; chờ người điều phối" },
-  "POST /api/dang-ky/phieu/:id/tu-choi-duyet": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b) — Task 5: gắn cổng làm phiếu giữ lời mời của tổ chức đã xoá không đóng được; chờ người điều phối" },
+  // Task 5 vòng 2: «Từ chối» ở hai bước gắn cổng làm LƯỚI (ruling 16 — lời mời đang giữ chỗ chặn lệnh Xoá tổ chức). Còn hai mục công khai, không lời hỏi quyền nào trong thân ⇒ luật thứ
+  // tự (2) không bao giờ đạt: «Gửi» — ruling 17 chuyển sang miễn ở lần lưu kế; «Rút» — chờ người điều phối (báo cáo Task 5 vòng 2).
   "POST /api/dang-ky/phieu/gui": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "giữ chỗ lời mời của tổ chức (lm_giu_cho — sổ việc hoãn, Task 1 việc b) — Task 5: route công khai, luật thứ tự (2) không đạt được; lời mời của tổ chức đã xoá đã vắng mặt ở câu tra theo mã" },
-  "POST /api/dang-ky/phieu/rut": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b; 0198: lm_bo_giu đi qua CSDL) — Task 5: route công khai và lệnh đóng phiếu; chờ người điều phối" },
+  "POST /api/dang-ky/phieu/rut": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b; 0198: lm_bo_giu đi qua CSDL) — Task 5 vòng 2: route CÔNG KHAI (luật (2) không đạt); ruling 16 đã chặn Xoá tổ chức có lời mời đang giữ ⇒ rút luôn bỏ giữ được; chờ người điều phối quyết miễn kiểu ruling 17" },
   // ---- Task 6 Bước 1: module khác ----
   "POST /api/orders/:id/payments": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] ghi lần thu có người thu là hồ sơ (sổ việc hoãn Task 1 việc c; nay 400 nhờ nhãn active)" },
   "POST /api/tra-sau/han-muc": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "thân `partyId` — hạn mức Trả sau (trigger chặn bil_credit_limit)" },

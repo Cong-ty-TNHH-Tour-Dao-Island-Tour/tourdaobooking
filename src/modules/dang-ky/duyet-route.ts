@@ -277,10 +277,16 @@ export async function duyetPhieu(
 }
 
 // ---- POST /api/dang-ky/phieu/:id/tu-choi-duyet ----
-export async function tuChoiDuyet({ request, env, staff, params, exec }: Ctx<"accounts">): Promise<Response> {
+export async function tuChoiDuyet(
+  { request, env, staff, params, exec }: Ctx<"accounts">,
+  /** ADR-0238 Phần 2 (Task 5 vòng 2, ruling 16): cổng hồ sơ đã xoá do THÂN route truyền vào — LƯỚI: phiếu chờ trỏ hồ sơ và lời mời đang giữ chỗ chặn lệnh Xoá, nên bình thường không bao giờ 410. */
+  chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
+): Promise<Response> {
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p) return KHONG_THAY();
+  const xoa = await chanXoa(p.match_party_id, p.referrer_party_id, p.org_match_party_id, p.invite_id ? (await loiMoiTheoId(env.DB, p.invite_id))?.org_party_id : null);
+  if (xoa) return xoa;
   const k = kiemLyDoDuyet(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
   if (p.status !== "CHO_DUYET") return KHONG_CON_CHO();
