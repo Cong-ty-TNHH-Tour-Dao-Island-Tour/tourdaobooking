@@ -53,6 +53,9 @@ const CHI_DOC_CO_MA = "route POST chỉ ĐỌC (xem trước gộp — ROUTE_CHI
 // ADR-0238 Phần 2 Task 3 (ruling 10a; khuôn XOA / KHOI_PHUC của tests/audit/thung-rac-route-ghi-ds.mjs): chính hai lệnh của Thùng rác.
 const XOA = "chính lệnh Xoá hồ sơ / tài khoản (ADR-0164 Đ4, ADR-0238 Đ3) — cổng riêng: bản ghi đã ở Thùng rác ⇒ 409 da_xoa (không 410), còn vướng ⇒ 409 nêu từng điều";
 const KHOI_PHUC = "chính lệnh Khôi phục hồ sơ / tài khoản (ADR-0164 Đ4, Đ5; ADR-0238 Đ6) — chỉ chạy được trên bản ghi đang ở Thùng rác, chỉ Toàn quyền";
+// Ruling 17 (Task 5 vòng 2): route CÔNG KHAI của người đăng ký — không có lời hỏi quyền nào trong thân (cổng là cookie đăng ký) nên luật thứ tự (2) không bao giờ đạt, và 410 ở đây cho bất kỳ ai
+// dò được mã nào thuộc tổ chức đã xoá.
+const MA_VAO_CONG_KHAI = "gửi phiếu đăng ký kèm «mã vào tổ chức» — route CÔNG KHAI, không lời hỏi quyền (cổng là cookie đăng ký); mã của tổ chức đã xoá trả GIỐNG HỆT mã không có («mã sai», 400 — không ai dò được mã nào thuộc tổ chức đã xoá) vì câu tra lời mời theo mã (LM_THEO_BAM) lọc tổ chức ở Thùng rác ngay ở nguồn; không 410 (ruling 17; bài src/modules/dang-ky/phieu-route.test.ts «ruling 17»)";
 const SO_TIEN = "lệnh sổ tiền (cọc, hoàn, nộp, quyết toán, điều chỉnh, phân định, Thay lần thu, soát, gỡ biên lai, nhập phần mềm kế toán) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; sổ bil_* miễn ở trigger 0198; hồ sơ còn số dư thì không xoá được, phân định MỚI lên hồ sơ đã xoá bị bil_attribution_ruling_check từ chối (cột active)";
 
 /** Đường dẫn mang mã hồ sơ / tài khoản (khuôn MANG_MA_DON của Phần 1): không được ở «không chạm». `:pid` KHÔNG tính — mỗi chỗ một nghĩa (phiếu tự khai, phiếu xoá, phiếu của tôi). */
@@ -67,14 +70,15 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 43; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc
+export const TRAN_MIEN_HO_SO = 44; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 36; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16)
+export const TRAN_CHUA_GAN_CONG_HO_SO = 35; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17)
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
  */
-export const SAN_CAN_CONG_HO_SO = 77;
+// 77 lúc lập; ruling 17 (Task 5 vòng 2): POST /api/dang-ky/phieu/gui xếp «chưa gắn cổng» lúc lập là sai — route công khai, 410 ở đó cho dò mã; đúng là miễn (lọc ở nguồn) ⇒ −1.
+export const SAN_CAN_CONG_HO_SO = 76;
 
 /** Tên hàm cổng của từng loại cổng (loại trong LOAI_CONG). Một nguồn cho bài «route → cổng bắt buộc». */
 export const HAM_CUA_LOAI_CONG = { "hồ sơ": ["chanGhiHoSoDaXoa"], "tài khoản": ["chanGhiTaiKhoanDaXoa"], "cả hai": ["chanGhiHoSoDaXoa", "chanGhiTaiKhoanDaXoa"] };
@@ -177,14 +181,14 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/parties/:id/khoi-phuc": KHOI_PHUC,
   "POST /api/staff/:id/xoa": XOA,
   "POST /api/staff/:id/khoi-phuc": KHOI_PHUC,
+  "POST /api/dang-ky/phieu/gui": MA_VAO_CONG_KHAI, // ruling 17 (Task 5 vòng 2): +1 trần miễn
 };
 
 /** @type {Record<string, { task: string; cong: string; ghiChu: string }>} */
 export const CHUA_GAN_CONG_HO_SO = {
   // ---- Task 5 Bước 4: parties, staff, accounts, dang-ky, auth ----
-  // Task 5 vòng 2: «Từ chối» ở hai bước gắn cổng làm LƯỚI (ruling 16 — lời mời đang giữ chỗ chặn lệnh Xoá tổ chức). Còn hai mục công khai, không lời hỏi quyền nào trong thân ⇒ luật thứ
-  // tự (2) không bao giờ đạt: «Gửi» — ruling 17 chuyển sang miễn ở lần lưu kế; «Rút» — chờ người điều phối (báo cáo Task 5 vòng 2).
-  "POST /api/dang-ky/phieu/gui": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "giữ chỗ lời mời của tổ chức (lm_giu_cho — sổ việc hoãn, Task 1 việc b) — Task 5: route công khai, luật thứ tự (2) không đạt được; lời mời của tổ chức đã xoá đã vắng mặt ở câu tra theo mã" },
+  // Task 5 vòng 2: «Từ chối» ở hai bước gắn cổng làm LƯỚI (ruling 16); «Gửi» sang miễn (ruling 17). Còn «Rút» — route CÔNG KHAI, không lời hỏi quyền nào trong thân ⇒ luật thứ tự (2) không
+  // bao giờ đạt; chờ người điều phối (báo cáo Task 5 vòng 2).
   "POST /api/dang-ky/phieu/rut": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "[mơ hồ] bỏ giữ lời mời của tổ chức (sổ việc hoãn, Task 1 việc b; 0198: lm_bo_giu đi qua CSDL) — Task 5 vòng 2: route CÔNG KHAI (luật (2) không đạt); ruling 16 đã chặn Xoá tổ chức có lời mời đang giữ ⇒ rút luôn bỏ giữ được; chờ người điều phối quyết miễn kiểu ruling 17" },
   // ---- Task 6 Bước 1: module khác ----
   "POST /api/orders/:id/payments": { task: "Task 6 Bước 1", cong: "hồ sơ", ghiChu: "[mơ hồ] ghi lần thu có người thu là hồ sơ (sổ việc hoãn Task 1 việc c; nay 400 nhờ nhãn active)" },
