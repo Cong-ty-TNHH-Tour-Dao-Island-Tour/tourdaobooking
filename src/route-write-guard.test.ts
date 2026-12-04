@@ -44,7 +44,7 @@ import { KHONG_CHAM_DON, MIEN_CONG_DON_DA_XOA, TRAN_MIEN } from "../tests/audit/
 // GUARDS, GUARD_CALL_RE, isGuardedBody, bộ gom route (collectRoutes, TEP_ROUTE_PHU) và bộ bắt cổng (viTriCongDaDung, caTuKiemCong) nằm ở tests/audit/gom-route.mjs — tách
 // nguyên văn ngày 2026-12-04 (ruling 5 của sổ điều phối ADR-0238 Phần 2) để bài quét ghi của hồ sơ / tài khoản dùng chung mà không nạp lại tệp bài này. Thêm tên vào GUARDS
 // hay tệp vào TEP_ROUTE_PHU ở đó = sửa hàng rào này (người rà phải thấy).
-import { GUARDS, GUARD_CALL_RE, TEP_ROUTE_PHU, WRITE_METHODS, caTuKiemCong, collectRoutes, isGuardedBody, key, viTriCongDaDung } from "../tests/audit/gom-route.mjs";
+import { GUARDS, TEP_ROUTE_PHU, WRITE_METHODS, caTuKiemCong, collectRoutes, isGuardedBody, key, loiThuTuCong, viTriCongDaDung, type RouteInfo } from "../tests/audit/gom-route.mjs";
 
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = join(SRC, "..");
@@ -52,15 +52,7 @@ const DEFERRALS_FILE = "docs/quyen-hoan.json";
 /** "Ngoại lệ" (không hạn) chỉ cho thao tác tự phục vụ trên chính tài khoản đang đăng nhập. */
 const SELF_SERVICE = { access: "staff", prefix: "/api/account/" };
 
-interface RouteInfo {
-  module: string;
-  method: string;
-  path: string;
-  access: string;
-  guarded: boolean;
-  /** Thân handler `{…}` NGUYÊN VĂN (chưa che) — cho luật (4), cần đọc tên ô trong chuỗi. */
-  body: string;
-}
+// `RouteInfo` (route đã bóc: module, method, path, access, guarded, thân NGUYÊN VĂN) khai MỘT lần ở tests/audit/gom-route.mjs (typedef JSDoc) — soát Task 4 Bước 2, nhỏ 4.
 interface RouteDeferral {
   method: string;
   path: string;
@@ -484,7 +476,6 @@ export function viTriCongDonDaXoa(maskedBody: string): number {
   return viTriCongDaDung(maskedBody, "chanGhiDonDaXoa");
 }
 const MANG_MA_DON = /\/api\/orders\/:id\b|:orderId\b|:legId\b|\/api\/tra-sau\/don\/:id\b/;
-const viTriDau = (masked: string, re: RegExp): number => masked.search(re);
 
 test("CONG_DON_DA_XOA: mọi route ghi đã đăng ký thuộc ĐÚNG MỘT nhóm — qua cổng chanGhiDonDaXoa (sau lời hỏi quyền đầu tiên, trước lô ghi và thân trả về), không chạm đơn, hoặc miễn", () => {
   const ghi = routes.filter((r) => WRITE_METHODS.has(r.method));
@@ -502,12 +493,8 @@ test("CONG_DON_DA_XOA: mọi route ghi đã đăng ký thuộc ĐÚNG MỘT nhó
     }
     if (cong === -1) continue;
     quaCong++;
-    const hoi = viTriDau(masked, GUARD_CALL_RE);
-    if (hoi === -1 || hoi > cong) loi.push(`${k}: cổng đơn đã xoá đứng TRƯỚC lời hỏi quyền đầu tiên (ghế không thấy đơn sẽ dò được đơn nào đã xoá)`);
-    for (const [ten, re] of [["lô ghi", /\.batch\s*\(/], ["thân trả về", /\bjson\s*\(/]] as const) {
-      const v = viTriDau(masked, re);
-      if (v !== -1 && v < cong) loi.push(`${k}: cổng đơn đã xoá đứng SAU ${ten} đầu tiên của thân`);
-    }
+    // Luật thứ tự: MỘT bản chung với CONG_HO_SO_DA_XOA (`loiThuTuCong` của tests/audit/gom-route.mjs — soát Task 4 Bước 2 của ADR-0238 Phần 2, nhỏ 3).
+    for (const l of loiThuTuCong(masked, ["chanGhiDonDaXoa"])) loi.push(`${k}: ${l}`);
   }
   assert.deepEqual(loi, []);
   assert.ok(quaCong >= 50, `chống bài rỗng: chỉ ${quaCong} route qua cổng`);

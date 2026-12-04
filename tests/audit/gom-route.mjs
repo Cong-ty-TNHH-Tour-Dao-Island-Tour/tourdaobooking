@@ -147,6 +147,30 @@ export function viTriCongDaDung(maskedBody, tenHam) {
 }
 
 /**
+ * LUẬT THỨ TỰ CỔNG — MỘT bản cho CONG_DON_DA_XOA (Phần 1, src/route-write-guard.test.ts) và CONG_HO_SO_DA_XOA (Phần 2, src/thung-rac-ho-so-ghi.test.ts) — soát Task 4 Bước 2, nhỏ 3:
+ * MỖI cổng trong `tenCong` có lời gọi DÙNG kết quả (viTriCongDaDung) phải đứng SAU lời hỏi quyền đầu tiên (GUARD_CALL_RE — không trả 410 trước bước kiểm quyền: ghế không thấy bản ghi sẽ dò
+ * được bản ghi nào đã xoá), TRƯỚC `.batch(` và `json(` đầu tiên của thân. Thân đã che chuỗi + chú thích. Trả lỗi (rỗng = đạt); cổng không có lời gọi dùng kết quả thì bỏ qua.
+ * @param {string} masked
+ * @param {readonly string[]} tenCong
+ * @returns {string[]}
+ */
+export function loiThuTuCong(masked, tenCong) {
+  /** @type {string[]} */
+  const loi = [];
+  const hoi = masked.search(GUARD_CALL_RE);
+  const lo = masked.search(/\.batch\s*\(/);
+  const traVe = masked.search(/\bjson\s*\(/);
+  for (const ten of tenCong) {
+    const v = viTriCongDaDung(masked, ten);
+    if (v === -1) continue;
+    if (hoi === -1 || hoi > v) loi.push(`${ten} đứng TRƯỚC lời hỏi quyền đầu tiên (ghế không thấy bản ghi sẽ dò được bản ghi nào đã xoá)`);
+    if (lo !== -1 && lo < v) loi.push(`${ten} đứng SAU lô ghi (.batch) đầu tiên của thân`);
+    if (traVe !== -1 && traVe < v) loi.push(`${ten} đứng SAU thân trả về (json) đầu tiên`);
+  }
+  return loi;
+}
+
+/**
  * Ca tự kiểm của bộ bắt cổng, CHUNG cho mọi tên cổng (không chép tay sang từng bài): [thân CHƯA che, có tính là «qua cổng» không, lời báo khi sai]. Mười một ca đầu là ca
  * của luật CONG_DON_DA_XOA (Phần 1) giữ nguyên; các ca sau là chuỗi thành viên (siết 2026-12-04). Bài gọi: route-write-guard.test.ts cho `chanGhiDonDaXoa`,
  * thung-rac-ho-so-ghi.test.ts cho `chanGhiHoSoDaXoa`, `chanGhiTaiKhoanDaXoa`.

@@ -24,7 +24,7 @@
 //     Xoá / Khôi phục là «miễn» (khuôn XOA / KHOI_PHUC của Phần 1); TRAN_MIEN_HO_SO nâng đúng bốn theo ruling 10a của người điều phối.
 
 // ---- Lý do «không chạm» --------------------------------------------------------------------------------------------------------------------------------------
-const TU_PHUC_VU = "việc trên CHÍNH tài khoản / hồ sơ của người đang đăng nhập (PIN, Face ID, lớp hai, thông báo, phiếu tự khai, ngày bận, hỏi trợ lý) — tài khoản đã xoá không đăng nhập được (`staff.active = 0`, phiên đóng cùng lô Xoá)";
+const TU_PHUC_VU = "việc trên CHÍNH tài khoản / hồ sơ của người đang đăng nhập (PIN, Face ID, lớp hai, thông báo, phiếu tự khai, ngày bận, hỏi trợ lý) — tài khoản đã xoá không đăng nhập được (`staff.active = 0`, phiên đóng cùng lô Xoá); hồ sơ của người gọi (`staff.partyId`) là hồ sơ GẮN tài khoản, mà theo luật «hồ sơ gắn tài khoản chỉ xoá qua lệnh xoá tài khoản» (kế hoạch «Quyết định»: một lệnh, một lô, hai dòng Thùng rác; quyenXoaHoSo trả 409 ho_so_gan_tai_khoan) nó không vào Thùng rác riêng khi tài khoản còn đăng nhập được";
 const CONG_TAC_VAI = "công tắc «Quyền xoá» theo vai (ADR-0240) — không nhận tài khoản nào làm đích; câu chọn tài khoản chung của lô tính quyền bỏ qua tài khoản ở Thùng rác (lần lưu 52739852b, Task 3 Bước 0)";
 const PHIEN = "thu hồi MỘT phiên theo mã phiên, không nhận mã tài khoản — phiên của tài khoản đã xoá đóng cùng lô Xoá nên route trả 409 «Máy này đã đăng xuất» trước câu ghi";
 const THU_THACH_FACE_ID = "xin thử thách Face ID khi CHƯA đăng nhập (allowCredentials rỗng, không định danh) — không nhận tài khoản nào";

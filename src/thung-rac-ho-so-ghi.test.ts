@@ -23,13 +23,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { maskSource } from "../scripts/source-mask-lib.mjs";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
-import { GUARD_CALL_RE, WRITE_METHODS, caTuKiemCong, collectRoutes, key, viTriCongDaDung } from "../tests/audit/gom-route.mjs";
+import { WRITE_METHODS, caTuKiemCong, collectRoutes, key, loiThuTuCong as loiThuTuCongChung, viTriCongDaDung, type RouteInfo } from "../tests/audit/gom-route.mjs";
 import {
   CHUA_GAN_CONG_HO_SO, DA_GAN_CONG_HO_SO, HAM_CUA_LOAI_CONG, KHONG_CHAM_HO_SO, LOAI_CONG, MANG_MA_HO_SO, MIEN_GHI_HO_SO, MODULE_TASK_5, SAN_CAN_CONG_HO_SO, TASK_CONG, TRAN_CHUA_GAN_CONG_HO_SO,
   TRAN_MIEN_HO_SO,
 } from "../tests/audit/thung-rac-ho-so-ghi-ds.mjs";
 
-interface RouteInfo { module: string; method: string; path: string; access: string; guarded: boolean; body: string }
 interface MucChuaGanCong { task: string; cong: string; ghiChu: string }
 
 /** Hai cổng ghi của Phần 2 (ruling 3). Thêm tên = đổi bài này (người rà thấy). */
@@ -42,19 +41,8 @@ const CHUA = CHUA_GAN_CONG_HO_SO as Record<string, MucChuaGanCong>;
 const congDaDung = (masked: string): [string, number][] =>
   CONG_HO_SO.map((ten) => [ten, viTriCongDaDung(masked, ten)] as [string, number]).filter(([, v]) => v !== -1);
 
-/** Luật (2) trên một thân đã che: lỗi thứ tự của từng lời gọi cổng có dùng kết quả (rỗng = đạt). Cùng phép đo vị trí của CONG_DON_DA_XOA. */
-export function loiThuTuCong(masked: string): string[] {
-  const loi: string[] = [];
-  const hoi = masked.search(GUARD_CALL_RE);
-  const lo = masked.search(/\.batch\s*\(/);
-  const traVe = masked.search(/\bjson\s*\(/);
-  for (const [ten, v] of congDaDung(masked)) {
-    if (hoi === -1 || hoi > v) loi.push(`${ten} đứng TRƯỚC lời hỏi quyền đầu tiên (ghế không thấy bản ghi sẽ dò được bản ghi nào đã xoá)`);
-    if (lo !== -1 && lo < v) loi.push(`${ten} đứng SAU lô ghi (.batch) đầu tiên của thân`);
-    if (traVe !== -1 && traVe < v) loi.push(`${ten} đứng SAU thân trả về (json) đầu tiên`);
-  }
-  return loi;
-}
+/** Luật (2) trên một thân đã che: lỗi thứ tự của từng lời gọi cổng có dùng kết quả (rỗng = đạt). MỘT bản chung với CONG_DON_DA_XOA (`loiThuTuCong` của tests/audit/gom-route.mjs). */
+const loiThuTuCong = (masked: string): string[] => loiThuTuCongChung(masked, CONG_HO_SO);
 
 const BANG_CONG = DA_GAN_CONG_HO_SO as Record<string, string>;
 const HAM_LOAI = HAM_CUA_LOAI_CONG as Record<string, readonly string[]>;
