@@ -4,7 +4,7 @@ import { auditStatement } from "../audit";
 import { cauBaoVeNguoiPhuTrach } from "../dispatch";
 import { cauTriggerKhoa, kyCua, kyDaKhoaTu, ngayCuoiThang, thangDaKhoa, thangKhoaDuocKeTiep } from "../ky-so";
 import { datGiaoStatement, hoanThanhStatement, phaiThuNhieuDon, thongTinGiaoDon, type PhanThuongMai, type ThongTinGiaoDon } from "../orders";
-import { hoSoTrongThungRac } from "../parties";
+import { hoSoDaXoaTrongDs } from "../parties";
 import type { CocDonDto, KySoResponse, LanThuDto, LanThuInput, LyDoGiuDonDto, OrderPaymentsResponse, SoCongNoBenResponse, SoCongNoResponse, SoCuaToiResponse } from "../../shared/contracts";
 import { nhanDonTrongSo } from "../../shared/so-cong-no-hien-thi";
 import { CHU_DON_DA_XOA } from "../../shared/thung-rac";
@@ -1240,17 +1240,17 @@ export async function soDuTheoBenTaiNgay(db: D1Database, ngay: string): Promise<
 export async function soCongNo(db: D1Database): Promise<SoCongNoResponse> {
   const [soDuSo, khoan, cho, chuaRo] = await Promise.all([balancesWithOwner(db), phanDinhTheoBen(db, "9999-12-31"), pendingCompany(db), unknownReceipts(db)]);
   // ADR-0238 Phần 2 (Task 6 phần 2; kế hoạch Task 6 Bước 1 «bỏ hàng hồ sơ đã xoá có số dư 0»): hàng «chỉ có khoản phân định» (tổng số dư 0 — khoản bù bằng dòng loại khác) của hồ sơ ở
-  // Thùng rác bị bỏ; dòng sổ không lọc. Chỉ màn này — bảng khoá tháng (soDuTheoBenTaiNgay) giữ đúng số dư tại ngày.
+  // Thùng rác bị bỏ KHỎI DANH SÁCH; dòng sổ không lọc. Ruling 33(c): ba ô tổng tính trên TOÀN BỘ sổ (`tatCa` — cùng nguồn bảng khoá tháng), không trên danh sách đã lọc — xoá chỉ ẩn
+  // hàng, không đổi số tổng. Bảng khoá tháng (soDuTheoBenTaiNgay) giữ cả hàng đó (ruling 33(b)). Một câu đọc Thùng rác cho cả danh sách (soát m5).
   const tatCa = tachSoDu(soDuSo, khoan);
-  const chiKhoan = tatCa.filter((r) => r.dangGiu + r.khoan === 0).map((r) => r.partyId);
-  const benDaXoa = new Set((await Promise.all(chiKhoan.map(async (p) => ((await hoSoTrongThungRac(db, p)) ? p : null)))).filter((p): p is string => p !== null));
+  const benDaXoa = await hoSoDaXoaTrongDs(db, tatCa.filter((r) => r.dangGiu + r.khoan === 0).map((r) => r.partyId));
   const soDu = tatCa.filter((r) => !benDaXoa.has(r.partyId));
   const daXoa = await donDaXoaTrong(db, [...cho, ...chuaRo].map((r) => r.order_id)); // ADR-0165 Đ3: dòng giữ nguyên, kèm «Đơn đã xoá»
   return {
     soDu: soDu.map((r) => ({ partyId: r.partyId, ten: r.ten, dangGiu: r.dangGiu, ...(r.khoan > 0 ? { khoanPhanDinh: r.khoan } : {}) })),
-    tongDangGiu: soDu.reduce((t, r) => t + (r.dangGiu > 0 ? r.dangGiu : 0), 0),
-    tongCongTyNo: soDu.reduce((t, r) => t + (r.dangGiu < 0 ? -r.dangGiu : 0), 0),
-    tongPhanDinh: soDu.reduce((t, r) => t + r.khoan, 0),
+    tongDangGiu: tatCa.reduce((t, r) => t + (r.dangGiu > 0 ? r.dangGiu : 0), 0),
+    tongCongTyNo: tatCa.reduce((t, r) => t + (r.dangGiu < 0 ? -r.dangGiu : 0), 0),
+    tongPhanDinh: tatCa.reduce((t, r) => t + r.khoan, 0),
     choXacNhan: cho.map((r) => ({
       receiptId: r.receipt_id, orderId: r.order_id, maDon: r.order_code, soTien: r.amount, ngay: r.occurred_date, nguoiKhai: r.nguoi_khai ?? "—", loai: loaiCho(r.collector_role_code), benKia: r.ben_kia,
       ...nhanDonDaXoa(daXoa, r.order_id),
