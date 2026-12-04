@@ -96,6 +96,36 @@ test("dispatch (Task 6) — giao người phụ trách / đặt Bán hàng phụ
   assert.deepEqual(loi, []);
 });
 
+test("dispatch (ruling 7d; đợt sửa cuối Task 7b mục 8 — một câu theo danh sách mã thay cho mỗi người một câu) — GET /api/dispatch/handlers: ghế giữ quyền Đối tác nhận mã RỖNG của người phụ trách có hồ sơ ở Thùng rác, tên giữ; người còn sống và ghế nội bộ giữ nguyên mã", async () => {
+  const w = setup();
+  const LAI = "0e238600-0000-4000-8000-0000000000a9"; // tài khoản lai Bán hàng + Đối tác (ghế bên ngoài xem được mọi đơn)
+  seedStaff(w.sqlite, { id: LAI, phone: "0911000619", name: "Lai Bán Hàng", perms: ["SALES", "PARTNER"] });
+  const don: string[] = [];
+  for (const [ai, gio] of [[TKX, 3], [TKY, 4], [TKX, 5]] as const) {
+    const d = await lap(w, A, [svc("ZB1", inDays(gio))]);
+    assert.equal((await w.call("POST", `/api/orders/${d.id}/status`, { as: A, body: { status: "confirmed" } })).status, 200);
+    const g = await w.call("PUT", `/api/orders/${d.id}/handler`, { as: ADM, body: { staffId: ai } });
+    assert.equal(g.status, 200, g.text);
+    don.push(d.id);
+  }
+  // Hồ sơ của TKX vào Thùng rác như lô Xoá tài khoản (dòng `TAI_KHOAN`) — đơn đang phụ trách chặn lệnh Xoá thật nên chèn tay (dữ liệu cũ / đua).
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'TAI_KHOAN', ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), `pty-${TKX}`, AT, SUP, AT, SUP, AT, SUP);
+  const doc = async (as: string) => {
+    const r = await w.call("GET", `/api/dispatch/handlers?orderIds=${don.join(",")}`, { as });
+    assert.equal(r.status, 200, r.text);
+    return r.json.handlers as Record<string, { partyId: string; staffId: string | null; name: string } | null>;
+  };
+  const ngoai = await doc(LAI);
+  const noiBo = await doc(ADM);
+  for (const id of [don[0]!, don[2]!]) {
+    assert.deepEqual({ ...ngoai[id] }, { partyId: "", staffId: null, name: noiBo[id]!.name }, "ghế ngoài: mã rỗng, tên giữ (P2-1)");
+    assert.deepEqual([noiBo[id]!.partyId, noiBo[id]!.staffId], [`pty-${TKX}`, TKX], "ghế nội bộ giữ mã");
+  }
+  assert.deepEqual({ ...ngoai[don[1]!] }, { ...noiBo[don[1]!] }, "người phụ trách còn sống: hai ghế như nhau");
+  assert.deepEqual([noiBo[don[1]!]!.partyId, noiBo[don[1]!]!.staffId], [`pty-${TKY}`, TKY]);
+});
+
 test("orders (Task 6) — lập / lưu nháp / đổi bên đặt / ghi tay bên bán với HỒ SƠ hay TÀI KHOẢN ở Thùng rác: ghế văn phòng ⇒ 410 (trước: «không còn dùng được» / «đã ngưng»), Đối tác ⇒ đúng mã của bản ghi còn sống", async () => {
   const w = setup();
   const nhap = await lap(w, A, [svc("ZB1", inDays(3))]);
