@@ -86,9 +86,12 @@ export function choChayThieuDangAp(t: TripRow, xe: XeDieuPhoiRow | undefined, ch
 }
 
 /** Tóm tắt một chuyến (lịch chung + đầu chi tiết). */
-/** P2-1 (ADR-0238 Phần 2, Task 6): mã các chuyến ĐÃ RỜI trạng thái lên kế hoạch mà người lái không còn ở bảng tài xế điều phối — chỉ chúng cần đọc tên người đã lái (`tenTaiXeChuyenDaChay`). */
+/**
+ * P2-1 (ADR-0238 Phần 2, Task 6): mã các chuyến ĐÃ KẾT THÚC mà người lái không còn ở bảng tài xế điều phối — chỉ chúng cần đọc tên người đã lái (`tenTaiXeChuyenDaChay`, CÙNG tập
+ * trạng thái). Ruling 30: chuyến huỷ không phải chuyến đã chạy ⇒ câu trung tính như chuyến lên kế hoạch.
+ */
 export const canTenTaiXeLichSu = (trips: readonly TripRow[], taiXe: readonly { partyId: string }[]): string[] =>
-  trips.filter((t) => t.status !== "PLANNED" && t.driver_party_id !== null && !taiXe.some((x) => x.partyId === t.driver_party_id)).map((t) => t.id);
+  trips.filter((t) => (t.status === "ENDED" || t.status === "ENDED_INTERRUPTED") && t.driver_party_id !== null && !taiXe.some((x) => x.partyId === t.driver_party_id)).map((t) => t.id);
 
 export function chuyenTomTat(
   t: TripRow, v: { xe: XeDieuPhoiRow | undefined; chung: DuLieuChung; stops: readonly StopRow[]; allocs: readonly AllocRow[]; events: readonly EventRow[]; lyDoGiu: readonly LyDoGiu[];
@@ -114,8 +117,8 @@ export function chuyenTomTat(
     batDauMs: t.planned_start_ms,
     ketThucMs: t.planned_end_ms,
     xe: { id: t.vehicle_id, bienSo: v.xe?.plate_number ?? "", soCho: v.xe?.passenger_capacity ?? 0, chuXe: v.xe?.owner_name ?? "", chuLaCongTy: v.xe?.owner_is_company === 1 },
-    // Lời chủ P2-1 (ADR-0238 Phần 2, Task 6 — việc hoãn Task 4 việc b): chuyến ĐÃ RỜI trạng thái lên kế hoạch giữ TÊN người đã lái (kể cả người đã xoá / thôi lái) từ nhãn hồ sơ
-    // (`tenTaiXeDaChay`, câu `tenTaiXeChuyenDaChay`); chuyến còn lên kế hoạch mà người lái không còn ở bảng tài xế vẫn báo «không còn là tài xế» (việc phải xử lý).
+    // Lời chủ P2-1 (ADR-0238 Phần 2, Task 6 — việc hoãn Task 4 việc b): chuyến ĐÃ KẾT THÚC giữ TÊN người đã lái (kể cả người đã xoá / thôi lái) từ nhãn hồ sơ
+    // (`tenTaiXeDaChay`, câu `tenTaiXeChuyenDaChay`); chuyến khác (lên kế hoạch, đang chạy, đã huỷ — ruling 30) mà người lái không còn ở bảng tài xế báo «không còn là tài xế».
     taiXe: t.driver_party_id ? { partyId: t.driver_party_id, ten: tx?.displayName ?? v.tenTaiXeDaChay.get(t.id) ?? "(không còn là tài xế)", loai: tx?.loai ?? "NHA_XE" } : null,
     tai,
     lyDoGiu: lyDoGiuCuaChuyen(t, v.lyDoGiu, v.bayGioMs, v.chung.chinhSach?.min_lead_minutes ?? null).map(lyDoGiuDto),

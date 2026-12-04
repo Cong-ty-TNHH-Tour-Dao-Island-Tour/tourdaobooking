@@ -1129,13 +1129,14 @@ export interface XeCuaDonRow {
   so_khach: number;
 }
 /**
- * Lời chủ P2-1 (ADR-0238 Phần 2, Task 6 — việc hoãn Task 4 việc b): TÊN người đã lái của các chuyến ĐÃ RỜI trạng thái lên kế hoạch (?1 = mảng JSON mã chuyến) — nhãn hồ sơ của dòng tài xế
+ * Lời chủ P2-1 (ADR-0238 Phần 2, Task 6 — việc hoãn Task 4 việc b): TÊN người đã lái của các chuyến ĐÃ KẾT THÚC (?1 = mảng JSON mã chuyến) — nhãn hồ sơ của dòng tài xế
  * đang mở (view công bố `v_pty_party_label`, KHÔNG lọc hoạt động / Thùng rác): bảng tài xế điều phối chỉ nêu người còn là tài xế, nên người đã xoá / thôi lái mất tên trên chuyến đã chạy.
- * Câu riêng (chỉ hai màn dựng tóm tắt chuyến gọi) để câu chuyến chung không đọc bảng hồ sơ.
+ * Câu riêng (chỉ hai màn dựng tóm tắt chuyến gọi) để câu chuyến chung không đọc bảng hồ sơ. Ruling 30 (Minor 2 của soát Task 6 phần 1): chỉ ENDED, ENDED_INTERRUPTED — chuyến huỷ
+ * chưa từng chạy (không phải dòng lịch sử), chuyến đang chạy thì người lái chưa xoá được (việc dở). CÙNG tập với `canTenTaiXeLichSu` (dieu-phoi-dto.ts).
  */
 const TEN_TAI_XE_DA_CHAY = defineSql("van-chuyen", "ten_tai_xe_chuyen_da_chay",
   `SELECT t.id AS trip_id, l.display_name AS ten FROM vc_trip t JOIN vc_trip_driver d ON d.trip_id = t.id AND d.valid_to_at IS NULL JOIN v_pty_party_label l ON l.id = d.driver_party_id
-   WHERE t.id IN (SELECT value FROM json_each(?1)) AND t.status <> 'PLANNED'`);
+   WHERE t.id IN (SELECT value FROM json_each(?1)) AND t.status IN ('ENDED', 'ENDED_INTERRUPTED')`);
 export async function tenTaiXeChuyenDaChay(db: D1Database, tripIds: readonly string[]): Promise<Map<string, string>> {
   if (tripIds.length === 0) return new Map();
   return new Map((await db.prepare(TEN_TAI_XE_DA_CHAY).bind(JSON.stringify([...new Set(tripIds)])).all<{ trip_id: string; ten: string }>()).results.map((r) => [r.trip_id, r.ten]));
