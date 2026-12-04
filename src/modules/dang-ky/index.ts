@@ -109,9 +109,12 @@ export const dangKyModule: AppModule = {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view") || !can(ctx.staff, "registration.verify.attachment")) return CAM();
       return moTep(ctx);
     }),
+    // ADR-0238 Phần 2 (Task 5 Bước 4): «Đạt», «Duyệt», «Gửi lại lời mời» truyền cổng hồ sơ / tài khoản đã xoá vào hàm xử lý — hồ sơ / tài khoản chỉ biết sau khi đọc phiếu (và thân), cổng
+    // chạy ngay sau khi đọc được phiếu (phiếu không có ⇒ 404 như cũ). «Từ chối» ở hai bước KHÔNG gắn cổng: lô từ chối bỏ giữ lời mời đang giữ cho phiếu, và tổ chức của lời mời KHÔNG bị chặn
+    // xoá — gắn cổng thì phiếu kẹt (báo người điều phối, mục còn ở CHUA_GAN_CONG_HO_SO).
     route("POST", "/api/dang-ky/phieu/:id/dat", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
-      return xacMinhDat(ctx);
+      return xacMinhDat(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
     }),
     route("POST", "/api/dang-ky/phieu/:id/bo-sung", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
@@ -129,7 +132,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return duyetPhieu(ctx);
+      return duyetPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi-duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
@@ -137,7 +140,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/gui-lai-loi-moi", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return guiLaiLoiMoi(ctx);
+      return guiLaiLoiMoi(ctx, (staffId) => ctx.chanGhiTaiKhoanDaXoa(staffId));
     }),
     // «Trả về xác minh» (ADR-0207 Đ5; rà soát cuối I-3): cùng ô registration.approve với bước duyệt.
     route("POST", "/api/dang-ky/phieu/:id/tra-ve-xac-minh", "accounts", async (ctx) => {

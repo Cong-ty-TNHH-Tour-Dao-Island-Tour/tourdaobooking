@@ -209,3 +209,24 @@ test("parties — đầu KIA của quan hệ mới là hồ sơ đã xoá ⇒ 41
   // Bảng xem trước vẫn kê dòng quan hệ (kèm tên đầu kia) để Quản trị thấy vướng ở đâu — dữ liệu này chỉ có khi chèn tay (ruling 6 chặn Xoá khi còn quan hệ mở), không kiểm lộ ở đây.
   assert.equal(w.q("SELECT merged_into_id AS m FROM pty_party WHERE id = ?", HSY)[0].m, null, "không gộp");
 });
+
+test("lời mời vào tổ chức đã xoá: «lời mời của tôi» không còn nêu tổ chức; nhận bằng MÃ ⇒ «mã sai» như mã không có (vắng mặt — câu tra theo mã lọc tổ chức đã xoá); nhận bằng mã dòng ⇒ 410 (cổng truyền vào nhanLoiMoi); không quan hệ nào sinh ra", async () => {
+  const w = setup();
+  const moi = await w.call("POST", `/api/to-chuc/${ORGX}/loi-moi`, { as: ADM, body: { soDienThoai: "0900000505" } });
+  assert.equal(moi.status, 201, moi.text);
+  const { id, ma } = moi.json.loiMoi as { id: string; ma: string };
+  assert.equal((await w.call("POST", `/api/parties/${ORGX}/xoa`, { as: SUP, body: {} })).status, 200, "tổ chức còn lời mời mở vẫn xoá được (điều kiện Xoá không xét lời mời)");
+  const cua = await w.call("GET", "/api/to-chuc/loi-moi-cua-toi", { as: PARTNER });
+  assert.equal(cua.status, 200, cua.text);
+  assert.deepEqual(cua.json, { loiMoi: [] });
+  const saiMa = await w.call("POST", "/api/to-chuc/loi-moi/nhan", { as: PARTNER, body: { ma: "ZZZZ-ZZZZ" } });
+  const theoMa = await w.call("POST", "/api/to-chuc/loi-moi/nhan", { as: PARTNER, body: { ma } });
+  assert.equal(theoMa.status, saiMa.status, theoMa.text);
+  assert.deepEqual(theoMa.json, saiMa.json, "mã của tổ chức đã xoá trả đúng câu của mã sai");
+  const theoId = await w.call("POST", "/api/to-chuc/loi-moi/nhan", { as: PARTNER, body: { loiMoiId: id } });
+  assert.equal(theoId.status, 410, theoId.text);
+  assert.deepEqual(theoId.json, DA_XOA);
+  for (const r of [cua, theoMa, theoId]) khongLo(r, "lời mời");
+  assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE to_party_id = ?", ORGX)[0].n, 0, "không quan hệ «Thành viên của» nào");
+  assert.equal(w.q("SELECT status FROM pty_org_invite WHERE id = ?", id)[0].status, "MO", "lời mời không đổi");
+});

@@ -262,12 +262,20 @@ export async function kiemNguoiGioiThieu(db: D1Database, partyId: string, hoSoDi
   return null;
 }
 
-export async function xacMinhDat({ request, env, staff, params }: Ctx<"office">): Promise<Response> {
+export async function xacMinhDat(
+  { request, env, staff, params }: Ctx<"office">,
+  /** ADR-0238 Phần 2 (Task 5 Bước 4): cổng hồ sơ đã xoá do THÂN route truyền vào (`ctx.chanGhiHoSoDaXoa` — bài quét ghi đọc lời gọi ở thân route). */
+  chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
+): Promise<Response> {
   const r = await phieuChoXacMinh(env, params);
   if (r instanceof Response) return r;
   const { p } = r;
   const k = kiemDat(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
+  // Hồ sơ có sẵn, người giới thiệu, tổ chức có sẵn (thân) và kết luận đã ghi (phiếu) ở Thùng rác ⇒ 410 trước mọi kiểm trạng thái (trigger xoa_hs_sua_dk_registration chặn ghi cột hồ sơ).
+  const xoa = await chanXoa(k.value.hoSo?.kieu === "CO_SAN" ? k.value.hoSo.partyId : null, k.value.nguoiGioiThieuPartyId,
+    k.value.hoSoToChuc?.kieu === "CO_SAN" ? k.value.hoSoToChuc.partyId : null, p.match_party_id, p.org_match_party_id, p.referrer_party_id);
+  if (xoa) return xoa;
   if (k.value.phienBan !== p.current_version) return DOI_PHIEN_BAN();
   // Người giới thiệu (ADR-0207 Đ2 mục 5): tuỳ chọn; lưu ở phiếu, lô duyệt ghi quan hệ «Người giới thiệu của». Lô duyệt kiểm lại lúc duyệt (hồ sơ có thể ngưng / gộp giữa chừng).
   if (k.value.nguoiGioiThieuPartyId !== null) {
