@@ -490,7 +490,9 @@ function dongChiTiet(): void {
  */
 function nutXoaHoSo(p: Api.PartyDto, cach: "xoa" | "sang-tai-khoan" | null): HTMLElement | null {
   if (cach === null) return null;
-  if (cach === "sang-tai-khoan") return h("a", { class: "nut", "data-cap": "phu", href: "/staff", "data-action": "xoa-qua-tai-khoan" }, "Xoá ở Quản lý tài khoản");
+  // Mở thẳng đúng tài khoản gắn hồ sơ này (`/staff?hoSo=` — đợt sửa cuối Task 7b mục 21); tài khoản người xem không quản được ⇒ trang mở danh sách như trước.
+  const sangTaiKhoan = `/staff?hoSo=${encodeURIComponent(p.id)}`; // đặt ngoài h(…) để sơ đồ trang máy sinh vẫn đọc được nhãn nút (scripts/sinh-so-do-trang.mjs)
+  if (cach === "sang-tai-khoan") return h("a", { class: "nut", "data-cap": "phu", href: sangTaiKhoan, "data-action": "xoa-qua-tai-khoan" }, "Xoá ở Quản lý tài khoản");
   const nut = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-ho-so" }, "Xoá");
   nut.addEventListener("click", () =>
     hopCoLyDo({
