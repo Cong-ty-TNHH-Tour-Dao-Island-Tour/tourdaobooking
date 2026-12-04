@@ -402,7 +402,8 @@ test("Trọng tâm soát 3 + không tin nào: người đang mở màn hình b�
   const truoc = tin();
   assert.equal((await xoaTk(w, QT, B)).status, 200);
   assert.equal(dem(w, "SELECT count(*) AS n FROM aut_session WHERE staff_id = ? AND ended_at IS NULL", B), 0, "phiên đóng cùng lô");
-  assert.deepEqual(w.q("SELECT revoke_reason FROM ntf_push_sub WHERE id = 'ps-b'").map((x: object) => ({ ...x })), [{ revoke_reason: "tai-khoan-doi" }], "máy nhận tin đẩy tắt cùng lô");
+  // Soát Task 3 (nhỏ 2): tắt CÙNG lô Xoá ⇒ người sửa là người xoá (QT). Lưới sau lô (dongBangTin) cũng tắt với cùng lý do nhưng để updated_by NULL — so updated_by phân biệt hai đường.
+  assert.deepEqual(w.q("SELECT revoke_reason, updated_by FROM ntf_push_sub WHERE id = 'ps-b'").map((x: object) => ({ ...x })), [{ revoke_reason: "tai-khoan-doi", updated_by: QT }], "máy nhận tin đẩy tắt cùng lô, người tắt là người xoá");
   const sau = await w.call("GET", "/api/auth/me", { headers: { cookie: `td_session=${tok}` } });
   assert.equal(sau.status, 401, sau.text);
   // Lý do «không chạm» PHIEN của bài quét ghi (ruling 10b): phiên của tài khoản đã xoá đóng cùng lô ⇒ lệnh thu hồi phiên đó trả 409 «Máy này đã đăng xuất» trước câu ghi.
@@ -412,6 +413,39 @@ test("Trọng tâm soát 3 + không tin nào: người đang mở màn hình b�
   // Tài khoản Kế toán (giữ tiền) — đường «ngưng» cũ sinh tin cho Toàn quyền; lệnh Xoá thì không.
   assert.equal((await xoaTk(w, SUP, ACC)).status, 200);
   assert.deepEqual(tin(), truoc, "không tin thủ công, không đích nhận, không sự kiện «ngưng tài khoản» nào");
+});
+
+// Soát Task 3 (nhỏ 1, 4 — đóng ở Task 5 Bước 4): lô Xoá tài khoản gỡ MỌI Face ID và thu hồi MỌI máy được tin (mỗi câu một khẳng định — bỏ một câu khỏi lô ⇒ đỏ); tài khoản KHÔNG có hồ sơ
+// (`party_id` NULL — dữ liệu cũ trước B5) xoá và khôi phục được: một dòng Thùng rác tài khoản, không dòng Thùng rác hồ sơ, không câu nào của parties.
+test("lô Xoá tài khoản gỡ MỌI Face ID, thu hồi MỌI máy được tin; tài khoản không có hồ sơ (partyId null) xoá và khôi phục được", async () => {
+  const w = setup();
+  const at = new Date().toISOString();
+  const xa = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  for (const n of [1, 2]) {
+    w.sqlite.prepare(`INSERT INTO aut_passkey (id, staff_id, credential_id, public_key, algorithm, user_handle, sign_count, label, last_used_at, valid_from_at, valid_to_at, created_at, updated_at)
+      VALUES (?, ?, ?, 'pubkey-spki-der-base64url', -7, ?, 0, 'Máy thử', NULL, ?, NULL, ?, ?)`).run(`pk-b-${n}`, B, `pk-b-${n}-credential-0000000000`, `pk-b-${n}-userhandle-00000000`, at, at, at);
+    w.sqlite.prepare(`INSERT INTO aut_trusted_device (id, staff_id, token_hash, label, created_at, created_by, updated_at, updated_by, last_used_at, expires_at, revoked_at, revoke_reason)
+      VALUES (?, ?, ?, 'iPhone', ?, NULL, ?, NULL, ?, ?, NULL, NULL)`).run(`td-b-${n}`, B, `bam-td-b-${n}`, at, at, at, xa);
+  }
+  assert.equal((await xoaTk(w, QT, B)).status, 200);
+  assert.equal(dem(w, "SELECT count(*) AS n FROM aut_passkey WHERE staff_id = ? AND valid_to_at IS NULL", B), 0, "mọi Face ID của tài khoản đã xoá bị gỡ cùng lô");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM aut_passkey WHERE staff_id = ?", B), 2, "gỡ = đóng dòng, không xoá cứng");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM aut_trusted_device WHERE staff_id = ? AND revoked_at IS NULL", B), 0, "mọi máy được tin bị thu hồi cùng lô");
+  // Tài khoản KHÔNG có hồ sơ (dữ liệu cũ, trước B5 staff_party_required).
+  const S0 = sid(21);
+  w.sqlite.prepare("INSERT INTO staff (id, full_name, phone, pin_hash, role, active, created_at, party_id) VALUES (?, '', '0907238399', 'x', 'sales', 1, ?, NULL)").run(S0, AT);
+  w.sqlite.prepare("INSERT INTO stf_permission (id, staff_id, permission_type_code, valid_from_at, created_at, updated_at) VALUES (?, ?, 'SALES', ?, ?, ?)").run(`${S0}-SALES`, S0, AT, AT, AT);
+  const hoSoTruoc = dem(w, "SELECT count(*) AS n FROM pty_party_trash");
+  const xoa = await xoaTk(w, SUP, S0);
+  assert.equal(xoa.status, 200, xoa.text);
+  assert.equal(dongMoTk(w, S0).length, 1, "một dòng Thùng rác tài khoản");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM pty_party_trash"), hoSoTruoc, "không dòng Thùng rác hồ sơ nào");
+  assert.equal(active(w, S0), 0, "tự ngưng");
+  const kp = await kpTk(w, SUP, S0, LY_DO_KP);
+  assert.equal(kp.status, 200, kp.text);
+  assert.equal(dongMoTk(w, S0).length, 0, "khôi phục: dòng Thùng rác đóng");
+  assert.equal(dem(w, "SELECT count(*) AS n FROM pty_party_trash"), hoSoTruoc, "khôi phục: không dòng Thùng rác hồ sơ nào");
+  assert.equal(active(w, S0), 0, "khôi phục không bật lại (ADR-0164 Đ5)");
 });
 
 test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, chưa kích hoạt — xoá bằng route thật được; rồi đặt PIN kích hoạt ⇒ bị từ chối, không bật lại", async () => {
