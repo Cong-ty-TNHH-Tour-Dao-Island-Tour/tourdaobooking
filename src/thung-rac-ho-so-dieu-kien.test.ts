@@ -536,8 +536,8 @@ test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, CHƯA 
   const r = await w.call("POST", "/api/dang-ky/phieu/dat-pin", { body: { ma: "482915", pin: "246813" }, headers: { cookie: ck } });
   assert.notEqual(r.status, 200, r.text);
   assert.equal((w.q("SELECT active FROM staff WHERE id = ?", tk.id)[0] as { active: number }).active, 0, "không bật lại (trigger xoa_tk_khong_mo_lai, 0198)");
-  // Câu trả lời đúng theo kế hoạch «Quyết định» là câu chung KHONG_CHO_KICH_HOAT (409 activation_not_pending, không 410) — loiLoKichHoat CHƯA dịch «da_xoa:», hôm nay route trả 410.
-  // Việc đó thuộc Task 5 Bước 4 («đường kích hoạt theo mục Quyết định»); bài này chỉ ghim phần của Task 2 (không chặn nhầm, không bật lại).
+  // Câu trả lời (câu chung KHONG_CHO_KICH_HOAT, 409 activation_not_pending, mã email không bị tiêu) ghim ở bài «Trọng tâm soát 1» của src/thung-rac-ho-so.test.ts; bài này chỉ ghim phần
+  // của Task 2 (không chặn nhầm, không bật lại).
 });
 
 test("ruling 12: người được mời Bán hàng (sales_invitee_party_id) KHÔNG thuộc «đơn gắn với hồ sơ» — chỉ chặn qua việc dở: đơn đã giao ⇒ xoá được; đơn đã huỷ ⇒ xoá được; đơn đang làm ⇒ chặn với câu việc dở", async () => {

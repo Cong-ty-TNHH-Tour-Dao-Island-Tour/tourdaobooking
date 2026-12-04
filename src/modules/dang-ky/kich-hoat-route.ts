@@ -12,7 +12,7 @@ import type { Ctx } from "../../shared/router.ts";
 import { auditStatement } from "../audit";
 import { clearAttempts } from "../auth";
 import { getMaintenanceState, maintenanceResponse } from "../maintenance";
-import { datPinKichHoatStatements, hashPin, validateFreshPin } from "../staff";
+import { datPinKichHoatStatements, hashPin, taiKhoanTrongThungRac, validateFreshPin } from "../staff";
 import { cookieKetThucPhienDangKy, docPhienDangKy } from "./phien.ts";
 import {
   cauAnDanhDanhTinh, cauCanhKichHoat, cauChotKichHoat, cauKichHoatPhieu, chinhSachHienHanh, emailCuaDanhTinh, phieuDeXem, phieuKichHoat, suKienNguoiDangKyStatement, tieuMa,
@@ -63,6 +63,9 @@ export async function datPinKichHoat({ request, env }: Ctx<"public">): Promise<R
   if (!email) return KHONG_CHO_KICH_HOAT();
   const kiem = await kiemMaEmail(env, request, email, body?.ma, chinhSach, nowMs);
   if (!kiem.ok) return kiem.res;
+  // ADR-0238 Phần 2 (đợt sửa cuối Task 7b mục 11; soát Task 5, nhỏ 2): tài khoản của phiếu đã ở Thùng rác ⇒ trả câu TRƠN của phiếu không còn chờ TRƯỚC khi tiêu mã — giống hệt nhánh kiểm
+  // trạng thái ở trên, người đăng ký không mất mã (khôi phục rồi dùng lại được trong hạn). Lô vẫn giữ lưới «da_xoa:» của trigger (loiLoKichHoat) cho lệnh Xoá chen giữa.
+  if (await taiKhoanTrongThungRac(env.DB, p.staff_id)) return KHONG_CHO_KICH_HOAT();
   if (!(await tieuMa(env.DB, kiem.dong.id, at, chinhSach.code_max_attempts))) return error(401, "invalid_code", CAU_SAI_MA);
   await clearAttempts(env.DB, null, kiem.dat.ids);
 

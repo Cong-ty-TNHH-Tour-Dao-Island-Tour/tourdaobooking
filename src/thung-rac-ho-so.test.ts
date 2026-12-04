@@ -504,10 +504,11 @@ test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, chưa 
   assert.deepEqual(w.q("SELECT activation_deadline_at AS h FROM dk_registration WHERE id = ?", id)[0], hanTruoc, "không mở lại hạn đặt PIN");
   const ck = `${DK_COOKIE}=${await taoPhienDangKy(SECRET, id, ident, Date.now())}`;
   const r = await w.call("POST", "/api/dang-ky/phieu/dat-pin", { body: { ma: "482915", pin: "246813" }, headers: { cookie: ck } });
-  // Kế hoạch «Quyết định»: tài khoản đã xoá nhận ĐÚNG câu chung của phiếu không còn chờ kích hoạt (KHONG_CHO_KICH_HOAT — loiLoKichHoat dịch «da_xoa:»), không 410, không 500.
-  // Mã email đã tiêu trước lô (như mọi lần lô kích hoạt hỏng) ⇒ câu kèm lời dặn xin mã mới — giống hệt nhánh «không còn chờ» của chính lô.
+  // Kế hoạch «Quyết định»: tài khoản đã xoá nhận ĐÚNG câu chung của phiếu không còn chờ kích hoạt (KHONG_CHO_KICH_HOAT), không 410, không 500. Đợt sửa cuối Task 7b mục 11 (soát Task 5,
+  // nhỏ 2): route kiểm Thùng rác TRƯỚC khi tiêu mã email ⇒ câu TRƠN, GIỐNG HỆT phiếu không còn chờ ở bước kiểm trạng thái (không kèm «xin mã mới»), mã email còn nguyên.
   assert.equal(r.status, 409, r.text);
-  assert.deepEqual(r.json, { error: { code: "activation_not_pending", message: "Phiếu này không còn chờ đặt mã PIN. Nếu bạn đã đặt mã PIN, hãy vào màn Đăng nhập. Mã xác nhận vừa nhập đã dùng rồi; nếu cần thử lại, hãy xin mã mới." } });
+  assert.deepEqual(r.json, { error: { code: "activation_not_pending", message: "Phiếu này không còn chờ đặt mã PIN. Nếu bạn đã đặt mã PIN, hãy vào màn Đăng nhập." } });
+  assert.equal((w.q("SELECT attempts FROM dk_email_code WHERE id = ?", maId)[0] as { attempts: number }).attempts, 0, "mã email không bị tiêu");
   assert.equal(active(w, tk.id), 0, "không bật lại");
 });
 
