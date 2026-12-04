@@ -69,7 +69,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  */
 export const TRAN_MIEN_HO_SO = 43; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
-export const TRAN_CHUA_GAN_CONG_HO_SO = 77;
+export const TRAN_CHUA_GAN_CONG_HO_SO = 69; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts)
 /**
  * Sàn «cần cổng»: số route «qua cổng» CỘNG số mục «chưa gắn cổng» không được dưới số này. Gỡ một mục «chưa gắn cổng» mà không gắn cổng (chuyển sang «không chạm») làm tổng tụt ⇒
  * đỏ; muốn hạ sàn thì phải nói vì sao xếp lúc lập là sai (người rà thấy). Bài học Phần 1: danh sách tạm co lại bằng cách đổi tên nhóm, không bằng việc thật.
@@ -87,6 +87,15 @@ export const HAM_CUA_LOAI_CONG = { "hồ sơ": ["chanGhiHoSoDaXoa"], "tài kho�
  * @type {Record<string, "hồ sơ" | "tài khoản" | "cả hai">}
  */
 export const DA_GAN_CONG_HO_SO = {
+  // Task 5 Bước 4 — accounts (route /api/staff*): cổng sau mayManage / chamTaiKhoanTienDuoc / chanTatHaiLop, trước trạng thái.
+  "PATCH /api/staff/:id": "tài khoản",
+  "POST /api/staff": "hồ sơ", // chỉ với người xem Danh bạ (party.view) — người không xem giữ «Không tìm thấy hồ sơ đã chọn.»
+  "POST /api/staff/:id/mfa-reset": "tài khoản",
+  "POST /api/staff/:id/passkeys/remove-all": "tài khoản",
+  "POST /api/staff/:id/reset-pin": "tài khoản",
+  "POST /api/staff/:id/unlock": "tài khoản",
+  "PUT /api/staff/:id/permissions": "tài khoản",
+  "PUT /api/staff/:id/roles": "tài khoản", // hồ sơ gắn tài khoản chỉ vào Thùng rác cùng tài khoản (kế hoạch «Một lệnh cho tài khoản và hồ sơ của nó»)
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -138,14 +147,6 @@ export const MIEN_GHI_HO_SO = {
 /** @type {Record<string, { task: string; cong: string; ghiChu: string }>} */
 export const CHUA_GAN_CONG_HO_SO = {
   // ---- Task 5 Bước 4: parties, staff, accounts, dang-ky, auth ----
-  "PATCH /api/staff/:id": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "sửa tài khoản; kế hoạch Task 5 Bước 4: 410 thay vì 500 (xoa_tk_sua, xoa_tk_khong_mo_lai)" },
-  "POST /api/staff": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "thân `partyId` — tạo tài khoản trên hồ sơ có sẵn (trigger chặn staff.party_id)" },
-  "POST /api/staff/:id/mfa-reset": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "mở cửa sổ bật lại lớp hai — CSDL không chặn (sổ việc hoãn, Task 1 việc b)" },
-  "POST /api/staff/:id/passkeys/remove-all": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "gỡ Face ID của tài khoản — sửa bản ghi đã xoá (ADR-0164 Đ4)" },
-  "POST /api/staff/:id/reset-pin": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "đặt lại PIN — CSDL không chặn (sổ việc hoãn, Task 1 việc b)" },
-  "POST /api/staff/:id/unlock": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "mở khoá đăng nhập của tài khoản — sửa bản ghi đã xoá (ADR-0164 Đ4)" },
-  "PUT /api/staff/:id/permissions": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "đổi quyền của tài khoản (trigger chặn chèn stf_permission)" },
-  "PUT /api/staff/:id/roles": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "đổi vai của tài khoản và hồ sơ của nó (trigger chặn chèn stf_permission, pty_party_role)" },
   "POST /api/dang-ky/phieu/:id/dat": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "thân mang hồ sơ có sẵn, người giới thiệu, tổ chức có sẵn (xoa_hs_sua_dk_registration)" },
   "POST /api/dang-ky/phieu/:id/duyet": { task: "Task 5 Bước 4", cong: "hồ sơ", ghiChu: "hồ sơ khớp, người giới thiệu, tổ chức của phiếu; dùng lời mời (staff.party_id, quan hệ mới)" },
   "POST /api/dang-ky/phieu/:id/gui-lai-loi-moi": { task: "Task 5 Bước 4", cong: "tài khoản", ghiChu: "[mơ hồ] mở lại hạn đặt PIN và gửi lại thư cho tài khoản đã duyệt từ phiếu (Trọng tâm soát 1)" },
