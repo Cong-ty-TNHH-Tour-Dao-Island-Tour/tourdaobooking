@@ -8,7 +8,7 @@
 // Tách khỏi thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte); tệp này giao diện chưa nạp (Task 7 quyết).
 
 /**
- * Thứ tự khoá = thứ tự câu hiện cho người dùng. Mã cuối (`tap_ho_so_doi`, `ho_so_tai_khoan_doi`, `tra_sau_doi`) chỉ có ở câu gác: dữ kiện vừa đổi giữa lúc đọc và lúc ghi
+ * Thứ tự khoá = thứ tự câu hiện cho người dùng. Mã cuối (`tap_ho_so_doi`, `ho_so_tai_khoan_doi`, `tra_sau_doi`, `dieu_khoan_doi`) chỉ có ở câu gác: dữ kiện vừa đổi giữa lúc đọc và lúc ghi
  * (không phải một điều kiện có số đếm) — route đọc lại rồi trả câu mới.
  */
 export const DAU_VUONG_XOA = {
@@ -23,6 +23,7 @@ export const DAU_VUONG_XOA = {
   tra_sau_con_no: "vuong_xoa_tra_sau_con_no",
   han_muc_tra_sau: "vuong_xoa_han_muc_tra_sau",
   dieu_khoan_cung_ung: "vuong_xoa_dieu_khoan_cung_ung",
+  don_cho_chup_bu: "vuong_xoa_don_cho_chup_bu",
   muc_hoa_hong_rieng: "vuong_xoa_muc_hoa_hong_rieng",
   cap_rieng: "vuong_xoa_cap_rieng",
   quan_ly_to_chuc: "vuong_xoa_quan_ly_to_chuc",
@@ -34,6 +35,7 @@ export const DAU_VUONG_XOA = {
   tap_ho_so_doi: "vuong_xoa_tap_ho_so_vua_doi",
   ho_so_tai_khoan_doi: "vuong_xoa_tai_khoan_vua_doi_ho_so",
   tra_sau_doi: "vuong_xoa_tra_sau_vua_doi",
+  dieu_khoan_doi: "vuong_xoa_dieu_khoan_vua_doi",
 } as const;
 export type MaVuongXoa = keyof typeof DAU_VUONG_XOA;
 /** Một điều còn vướng: mã máy (không hiện cho người dùng) + câu nói rõ vướng gì, bao nhiêu, xử lý ở màn nào. Danh sách rỗng = được xoá. */
@@ -74,6 +76,7 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   tra_sau_con_no: (n) => `Còn ${n} đơn trả sau chưa trả hết nợ (kể cả đơn đã xoá). Hãy thu cho hết nợ ở màn «Sổ công nợ» trước.`,
   han_muc_tra_sau: () => `Hồ sơ này còn hạn mức trả sau đang mở. Quản trị hoặc Toàn quyền bấm «Đóng hạn mức» ở màn «Cấp độ đại lý» trước.`,
   dieu_khoan_cung_ung: (n) => `Hồ sơ này còn ${n} điều khoản nhà cung cấp đang hiệu lực hoặc sắp áp. Hãy ngừng các điều khoản đó ở màn «Nhà cung cấp»; ${QUA_NGAY}.`,
+  don_cho_chup_bu: (n) => `Còn ${n} đơn đã xác nhận chưa có bản chụp phần đối tác, có ngày xác nhận nằm trong thời hạn điều khoản nhà cung cấp của hồ sơ này — «Chụp bù» theo ngày đó sẽ chép hồ sơ này vào đơn. Hãy chụp bù các đơn đó ở màn «Chụp bù mức» trước (đơn nào chụp bù ghi hồ sơ này làm nhà cung cấp thì thành đơn gắn với hồ sơ).`,
   muc_hoa_hong_rieng: (n) => `Hồ sơ này còn ${n} mức hoa hồng riêng đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
   cap_rieng: () => `Hồ sơ này còn cấp riêng đang hiệu lực hoặc sắp áp. Hãy ngừng cấp riêng ở màn «Cấp độ đại lý»; ${QUA_NGAY}.`,
   quan_ly_to_chuc: (n) => `Người này đang là người quản lý của ${n} tổ chức. Hãy giao người quản lý mới hoặc gỡ ở phần tổ chức của màn «Danh bạ» trước. ${NHO_QUAN_TRI}`,
@@ -85,6 +88,7 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   tap_ho_so_doi: () => "Hồ sơ vừa có thay đổi về gộp hồ sơ. Hãy tải lại rồi thử xoá lần nữa.",
   ho_so_tai_khoan_doi: () => "Tài khoản vừa đổi hồ sơ gắn kèm. Hãy tải lại rồi thử xoá lần nữa.",
   tra_sau_doi: () => "Công nợ trả sau của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",
+  dieu_khoan_doi: () => "Điều khoản nhà cung cấp của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",
 };
 
 /** Số đếm theo mã (thiếu = 0) ⇒ danh sách còn vướng theo thứ tự cố định; rỗng = được xoá. */

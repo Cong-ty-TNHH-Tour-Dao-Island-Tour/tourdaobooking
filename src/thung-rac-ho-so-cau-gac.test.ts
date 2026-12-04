@@ -16,7 +16,9 @@ import { DEM_PHIEU_HO_TRO_DANG_GIU } from "./modules/feedback/repository.ts";
 import { DEM_QUAN_TRI_CUOI, DEM_TOAN_QUYEN_CON_LAI, DEM_TOAN_QUYEN_CUOI, DK_HO_SO_TAI_KHOAN_DOI } from "./modules/staff/repository.ts";
 import { DEM_HAN_MUC_MO_CUA_TAP, DEM_SO_DU_CUA_TAP } from "./modules/billing/repository.ts";
 import { DK_TRA_SAU_DOI } from "./modules/billing/tra-sau-repo.ts";
-import { DEM_CAP_RIENG_CUA_TAP, DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP } from "./modules/pricing/repository.ts";
+import { DEM_CAP_RIENG_CUA_TAP, DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DK_KY_DIEU_KHOAN_CUA_TAP } from "./modules/pricing/repository.ts";
+import { DEM_DON_CHO_CHUP_BU_TRONG_KY, DK_CHO_CHUP_BU, NGAY_CHUP_BU } from "./modules/orders/thuong-mai-repo.ts";
+import { vnToday } from "./shared/vn-date.ts";
 
 const sqlCua = (khoa: string): string => {
   const e = registeredSql().find((x) => `${x.module}.${x.name}` === khoa);
@@ -39,6 +41,7 @@ const CAP: readonly Cap[] = [
     doc: "van-chuyen.xoa_ho_so_vuong",
     cot: [["chuyen_chua_xong", DEM_CHUYEN_CHUA_XONG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_chuyen"], ["xe_dang_dung", DEM_XE_DANG_DUNG_CUA_TAP, "van-chuyen.xoa_ho_so_gac_xe"]],
   },
+  { doc: "orders.thung_rac_ho_so_don_cho_chup_bu", cot: [["don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_TRONG_KY, "orders.thung_rac_ho_so_gac_don_cho_chup_bu"]] },
   { doc: "billing.xoa_ho_so_vuong", cot: [["so_du", DEM_SO_DU_CUA_TAP, "billing.xoa_ho_so_gac_so_du"], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP, "billing.xoa_ho_so_gac_han_muc"]] },
   {
     doc: "pricing.xoa_ho_so_vuong",
@@ -130,4 +133,18 @@ test("phiếu đăng ký: trạng thái chặn Xoá là trạng thái văn phòn
   assert.match(sqlCua("dang-ky.registration_reject"), /status = 'CHO_XAC_MINH'/);
   assert.match(sqlCua("dang-ky.registration_reject_at_approval"), /status = 'CHO_DUYET'/);
   assert.match(sqlCua("dang-ky.registration_return_to_verification"), /status = 'CHO_DUYET'/);
+});
+
+test("chụp bù (ruling 14): danh sách «chờ chụp bù» và điều kiện chặn Xoá dùng CÙNG tiêu chí nhận đơn; ngày chụp bù ở SQL = vnToday(confirmed_at ?? created_at) của route; dấu vân điều khoản: câu đọc và câu gác cùng biểu thức", () => {
+  assert.ok(sqlCua("orders.terms_backfill_pending").includes(`WHERE ${DK_CHO_CHUP_BU("o")}`), "danh sách chờ chụp bù dùng DK_CHO_CHUP_BU");
+  assert.ok(DEM_DON_CHO_CHUP_BU_TRONG_KY.includes(DK_CHO_CHUP_BU("o")), "điều kiện chặn dùng DK_CHO_CHUP_BU");
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE o (confirmed_at TEXT, created_at TEXT)");
+  for (const [xn, tao] of [["2026-10-09T16:59:59.999Z", "2026-01-01T00:00:00.000Z"], ["2026-10-09T17:00:00.000Z", "2026-01-01T00:00:00.000Z"], [null, "2026-12-31T23:30:00.000Z"]] as const) {
+    db.exec("DELETE FROM o");
+    db.prepare("INSERT INTO o VALUES (?, ?)").run(xn, tao);
+    assert.equal((db.prepare(`SELECT ${NGAY_CHUP_BU("o")} AS d FROM o`).get() as { d: string }).d, vnToday(new Date(xn ?? tao)), `${xn} / ${tao}`);
+  }
+  assert.equal(sqlCua("pricing.xoa_ho_so_ky_dieu_khoan"), `SELECT ${DK_KY_DIEU_KHOAN_CUA_TAP} AS ky`);
+  assert.equal(sqlCua("pricing.xoa_ho_so_gac_ky_dieu_khoan"), cauGacVuongMau("dieu_khoan_doi", `${DK_KY_DIEU_KHOAN_CUA_TAP} IS NOT ?2`));
 });

@@ -556,3 +556,82 @@ test("ruling 12: người được mời Bán hàng (sales_invitee_party_id) KH�
   xoaDon(w, dang.id);
   await kiem(w, "tk", B, [], "đơn đang làm đã xoá");
 });
+
+// ---- Chụp bù (ruling 14 = hướng (a) của soát I1): route «Chụp bù» chép điều khoản theo NGÀY XÁC NHẬN đã qua (termsOn) ------------------------------------------------
+/** Đơn đã xác nhận CHƯA có bản chụp (như đơn cũ trước bảng mức — khuôn src/chup-bu.test.ts): lập nháp bằng SQL rồi đổi sang xác nhận bằng SQL, không qua route. Khách lẻ. */
+let soDonCu = 0;
+function donChuaChup(w: W, ma: "ZA1" | "ZB1", xacNhanLuc: string): string {
+  const id = `0e238333-0000-4000-8000-${String(++soDonCu).padStart(12, "0")}`;
+  const gia = ma === "ZA1" ? 500_000 : 300_000;
+  w.sqlite.prepare(`INSERT INTO orders (id, order_code, staff_id, status, customer_name, customer_phone, subtotal, total, remaining_amount, booker_party_id, created_at, updated_at)
+    VALUES (?, ?, ?, 'draft', 'Khách Cũ', '0900000099', ?, ?, ?, NULL, ?, ?)`).run(id, `TD-CU-${soDonCu}`, A, gia, gia, gia, AT, AT);
+  w.sqlite.prepare("INSERT INTO order_service (id, order_id, sort_order, catalog_code, name, unit, pax_adult, depart_date) VALUES (?, ?, 0, ?, 'Tour', 'perPax', 1, ?)").run(`${id}-s`, id, ma, inDays(5));
+  w.sqlite.prepare(`INSERT INTO order_item (id, order_id, service_id, catalog_code, pax_code, description, quantity, unit_price, catalog_price, line_total)
+    VALUES (?, ?, ?, ?, 'adult', 'Người lớn', 1, ?, ?, ?)`).run(`${id}-i`, id, `${id}-s`, ma, gia, gia, gia);
+  w.sqlite.prepare("UPDATE orders SET status = 'confirmed', confirmed_at = ?, updated_at = ? WHERE id = ?").run(xacNhanLuc, AT, id);
+  return id;
+}
+async function nhaCungCapDaNgung(w: W, n: number, tuNgay = "2026-01-01", ma: "ZA1" | "ZB1" = "ZB1"): Promise<string> {
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const ncc = hoSoVai(w, pid(n), "SUPPLIER", `Nhà Cung Cấp ${n}`);
+  const t = await w.call("POST", "/api/pricing/cung-ung", { as: SUP, body: { phamVi: "SERVICE", catalogCode: ma, nguoiBanPartyId: ncc, tyLeMuaBp: 8000, tuNgay } });
+  assert.equal(t.status, 201, t.text);
+  const dong = await w.call("POST", `/api/pricing/cung-ung/${t.json.dong.id}/dong`, { as: SUP, body: { denNgay: homQuaVn() } });
+  assert.equal(dong.status, 200, dong.text);
+  return ncc;
+}
+
+test("chụp bù: điều khoản nhà cung cấp đã kết thúc hôm qua + đơn đã xác nhận chưa chụp có ngày xác nhận trong thời hạn ⇒ chặn; (đối chứng) xoá bỏ qua điều kiện thì chụp bù hỏng; chụp bù rồi ⇒ hết chặn; chụp bù đơn của bên khác vẫn chạy", async () => {
+  const w = setup();
+  const { ACC } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const ncc = await nhaCungCapDaNgung(w, 81);
+  await kiem(w, "hs", ncc, [], "điều khoản đã kết thúc, chưa có đơn chờ chụp bù");
+  const trong = donChuaChup(w, "ZB1", "2026-10-10T03:00:00.000Z"); // trong thời hạn, đúng dịch vụ của điều khoản
+  const khacDv = donChuaChup(w, "ZA1", "2026-10-11T03:00:00.000Z"); // trong thời hạn, dịch vụ khác (vẫn tính: điều kiện theo ngày, không chép lại cách chọn điều khoản của chupDon)
+  const ngoai = donChuaChup(w, "ZB1", new Date().toISOString()); // xác nhận hôm nay — sau thời hạn
+  await kiem(w, "hs", ncc, ["don_cho_chup_bu"], "có đơn chờ chụp bù trong thời hạn điều khoản");
+  assert.equal(soCua(await vuongHs(w, ncc), "don_cho_chup_bu"), 2, "chỉ hai đơn có ngày xác nhận trong thời hạn");
+  assert.match((await vuongHs(w, ncc))[0]!.cau, /«Chụp bù mức»/);
+  const chupBu = (id: string) => w.call("POST", `/api/orders/${id}/chup-bu`, { as: ACC });
+  // Đối chứng (vì sao chặn): đặt nhà cung cấp vào Thùng rác khi còn đơn chờ ⇒ chụp bù đơn đó (việc của Kế toán) hỏng.
+  vaoThungRac(w, ncc);
+  const hong = await chupBu(trong);
+  assert.equal(hong.status, 410, `đối chứng: ${hong.status} ${hong.text.slice(0, 160)}`);
+  khoiPhucHoSo(w, ncc);
+  // Chụp bù đơn khác dịch vụ ⇒ bên bán là công ty chủ ⇒ đơn đó hết vướng.
+  const r1 = await chupBu(khacDv);
+  assert.equal(r1.status, 200, r1.text);
+  assert.equal(soCua(await vuongHs(w, ncc), "don_cho_chup_bu"), 1);
+  // Chụp bù đơn đúng dịch vụ ⇒ bản chụp ghi nhà cung cấp ⇒ đơn thành «đơn gắn với hồ sơ» (câu đó nói xoá đơn), không còn «chờ chụp bù».
+  const r2 = await chupBu(trong);
+  assert.equal(r2.status, 200, r2.text);
+  assert.deepEqual(w.q("SELECT DISTINCT seller_party_id AS s FROM ord_service_terms WHERE order_id = ?", trong).map((x: any) => x.s), [ncc]);
+  await kiem(w, "hs", ncc, ["don_chua_xoa"], "đơn đã chụp bù ghi nhà cung cấp");
+  xoaDon(w, trong);
+  await kiem(w, "hs", ncc, [], "hết vướng");
+  // Xoá nhà cung cấp; chụp bù đơn của bên khác (ngày xác nhận ngoài thời hạn) vẫn chạy.
+  vaoThungRac(w, ncc);
+  const r3 = await chupBu(ngoai);
+  assert.equal(r3.status, 200, r3.text);
+  const congTy = (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;
+  assert.deepEqual(w.q("SELECT DISTINCT seller_party_id AS s FROM ord_service_terms WHERE order_id = ?", ngoai).map((x: any) => x.s), [congTy]);
+});
+
+test("chụp bù: câu gác bắt việc chen giữa — đơn chờ chụp bù mới trong thời hạn, và điều khoản mới của tập (kể cả đã kết thúc) thêm sau lúc dựng câu gác", async () => {
+  const w = setup();
+  const { SUP } = await import("../tests/audit/xac-nhan-khung.mjs");
+  const ncc = await nhaCungCapDaNgung(w, 82);
+  const gac = await app.cauGacXoaHoSo(w.env.DB, ncc);
+  donChuaChup(w, "ZB1", "2026-10-10T03:00:00.000Z");
+  const nem1 = new Set<string>();
+  for (const c of gac) { const m = await chayGac([c], w); if (m) nem1.add(m); }
+  assert.deepEqual([...nem1], ["don_cho_chup_bu"]);
+  // Điều khoản mới (cả khoảng ngày đã qua) cho nhà cung cấp, thêm sau lúc dựng câu gác: «điều khoản còn hiệu lực» không thấy, câu gác thời hạn phải thấy.
+  const ncc2 = await nhaCungCapDaNgung(w, 83, "2026-11-01", "ZA1"); // dịch vụ khác (hai điều khoản cùng dịch vụ không chồng ngày được); thời hạn không phủ đơn ở trên
+  const gac2 = await app.cauGacXoaHoSo(w.env.DB, ncc2);
+  const t = await w.call("POST", "/api/pricing/cung-ung", { as: SUP, body: { phamVi: "SERVICE", catalogCode: "ZA1", nguoiBanPartyId: ncc2, tyLeMuaBp: 7000, tuNgay: "2026-02-01", denNgay: "2026-02-10" } });
+  assert.equal(t.status, 201, t.text);
+  const nem2 = new Set<string>();
+  for (const c of gac2) { const m = await chayGac([c], w); if (m) nem2.add(m); }
+  assert.deepEqual([...nem2], ["dieu_khoan_doi"]);
+});

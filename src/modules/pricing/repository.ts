@@ -1,7 +1,7 @@
 // SQL của module pricing (ADR-0077, ADR-0078 B1; ADR-0117 lần 2): các bảng prc_* + đọc view công bố của parties (v_pty_open_role, v_pty_party_label) và catalog
 // (v_ctl_service_group). Không JOIN bảng của module khác (Hiến chương 5.3). Câu TĨNH.
 import { defineSql } from "../../shared/sql-registry.ts";
-import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 
 export interface RuleRow {
   id: string; target_party_id: string | null; target_role_code: string | null; scope: "SERVICE" | "GROUP" | "ALL"; catalog_code: string | null; group_code: string | null;
@@ -379,6 +379,19 @@ export const DEM_MUC_RIENG_CUA_TAP = `(SELECT count(*) FROM prc_commission_rule 
      AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))`;
 export const DEM_CAP_RIENG_CUA_TAP = `(SELECT count(*) FROM prc_party_tier g WHERE ${trongTap("g.party_id")} AND g.voided_at IS NULL
      AND (g.valid_to_date IS NULL OR g.valid_to_date >= ?2))`;
+/**
+ * Vòng sửa 1 (ruling 14): THỜI HẠN mọi điều khoản nhà cung cấp của tập (cả đã kết thúc) — mảng JSON [mã, ngày bắt đầu, ngày cuối|null] theo mã — để orders đếm đơn chờ «Chụp bù» (chép theo
+ * ngày xác nhận đã qua). Chỉ điều khoản nhà cung cấp: `termsOn` / `DK_NGAY` chỉ chép loại này sang bên khác bên đặt (người hưởng của bản chụp là chính bên đặt). Câu gác dùng ĐÚNG biểu
+ * thức này làm dấu vân: điều khoản của tập thêm / sửa sau lúc đọc ⇒ ném `dieu_khoan_doi` (khuôn phiên bản của nợ Trả sau — phần đơn ở orders mới cùng biểu thức).
+ */
+export const DK_KY_DIEU_KHOAN_CUA_TAP = `(SELECT json_group_array(json_array(k.id, k.valid_from_date, k.valid_to_date)) FROM (SELECT t.id, t.valid_from_date, t.valid_to_date
+     FROM prc_supply_term t WHERE ${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")} ORDER BY t.id) k)`;
+const KY_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_ky_dieu_khoan", `SELECT ${DK_KY_DIEU_KHOAN_CUA_TAP} AS ky`);
+const GAC_KY_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_gac_ky_dieu_khoan", cauGacVuongMau("dieu_khoan_doi", `${DK_KY_DIEU_KHOAN_CUA_TAP} IS NOT ?2`));
+export async function kyDieuKhoanCuaTap(db: D1Database, tap: readonly string[]): Promise<string> {
+  return (await db.prepare(KY_DIEU_KHOAN).bind(JSON.stringify(tap)).first<{ ky: string }>())?.ky ?? "[]";
+}
+export const cauGacKyDieuKhoanCuaTap = (db: D1Database, tap: readonly string[], ky: string): D1PreparedStatement => db.prepare(GAC_KY_DIEU_KHOAN).bind(JSON.stringify(tap), ky);
 const VUONG_XOA = defineSql("pricing", "xoa_ho_so_vuong",
   cauDemVuongMau([["dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP], ["muc_hoa_hong_rieng", DEM_MUC_RIENG_CUA_TAP], ["cap_rieng", DEM_CAP_RIENG_CUA_TAP]]));
 const GAC_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_gac_dieu_khoan", gacTuDem("dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP));
