@@ -931,3 +931,34 @@ test("ctx.chanGhiDonDaXoa: mã ở Thùng rác ⇒ 410 da_xoa; còn sống ⇒ n
   assert.equal(r503.status, 503, "hàm tiêm ném lỗi ⇒ từ chối kín");
   assert.equal(((await r503.json()) as { error: { code: string } }).error.code, "unavailable");
 });
+
+// XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2): bốn hàm ctx do gốc lắp ráp tiêm (vuongXoaHoSo, cauGacXoaHoSo, vuongXoaTaiKhoan, cauGacXoaTaiKhoan). Có tiêm ⇒ chuyển nguyên kết quả,
+// dùng env BỌC của lệnh; KHÔNG tiêm / hàm tiêm ném lỗi ⇒ null (route sẽ chặn 503, không đoán «không vướng», không chạy lô thiếu câu gác); log chỉ tên việc + tên lỗi.
+test("ctx vuongXoa… / cauGacXoa…: có tiêm ⇒ kết quả; không tiêm / lỗi ⇒ null, log không mang dữ liệu", async () => {
+  const env = { ten: "env-thu" } as unknown as Env;
+  const mod: AppModule = {
+    name: "xoa-ho-so-gia",
+    routes: [route("GET", "/api/thu-xoa", "staff", async (ctx) => json({
+      hs: await ctx.vuongXoaHoSo("p-1"), gacHs: await ctx.cauGacXoaHoSo("p-1"), tk: await ctx.vuongXoaTaiKhoan("s-1"), gacTk: await ctx.cauGacXoaTaiKhoan("s-1"),
+    }))],
+  };
+  const base = { modules: [mod], currentStaff: async () => phien(staffOf(["SUPER_ADMIN"])) };
+  const injected = { isAssigned: async () => false, banHang: () => ({}) as never, maintenanceBlock: async () => null, partyAccount: async () => ({ linked: false }), baoThayDoi: async () => {}, dongBangTin: async () => {}, giaoLoDay: async () => [], lanGui: lanGuiGia().noi };
+  const goi = async (app: ReturnType<typeof createApp>) => (await (await app.fetch(new Request("http://x/api/thu-xoa"), env, {} as ExecutionContext)).json()) as Record<string, unknown>;
+  const thay: string[] = [];
+  const co = createApp({ ...base, injected: {
+    ...injected,
+    vuongXoaHoSo: async (_e: Env, id: string) => (thay.push(`hs:${id}`), [{ ma: "so_du", cau: "c" }]),
+    cauGacXoaHoSo: async (_e: Env, id: string) => (thay.push(`gac-hs:${id}`), ["cau-1"]),
+    vuongXoaTaiKhoan: async (_e: Env, id: string) => (thay.push(`tk:${id}`), []),
+    cauGacXoaTaiKhoan: async (_e: Env, id: string) => (thay.push(`gac-tk:${id}`), ["cau-2"]),
+  } } as any);
+  assert.deepEqual(await goi(co), { hs: [{ ma: "so_du", cau: "c" }], gacHs: ["cau-1"], tk: [], gacTk: ["cau-2"] });
+  assert.deepEqual(thay, ["hs:p-1", "gac-hs:p-1", "tk:s-1", "gac-tk:s-1"]);
+  assert.deepEqual(await goi(createApp({ ...base, injected } as any)), { hs: null, gacHs: null, tk: null, gacTk: null }, "không tiêm ⇒ null");
+  const hong = async () => { throw new Error("bi mat 0912345678"); };
+  const { kq, log } = await imLog(async () => goi(createApp({ ...base, injected: { ...injected, vuongXoaHoSo: hong, cauGacXoaHoSo: hong, vuongXoaTaiKhoan: hong, cauGacXoaTaiKhoan: hong } } as any)));
+  assert.deepEqual(kq, { hs: null, gacHs: null, tk: null, gacTk: null }, "ném lỗi ⇒ null");
+  assert.equal(log.length, 4);
+  assert.equal(log.some((l) => /0912345678|bi mat/.test(l)), false, "log không mang nội dung lỗi");
+});

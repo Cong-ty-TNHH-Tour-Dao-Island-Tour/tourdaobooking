@@ -485,3 +485,15 @@ test("Trọng tâm soát 1: tài khoản duyệt từ phiếu đăng ký, CHƯA 
   // Câu trả lời đúng theo kế hoạch «Quyết định» là câu chung KHONG_CHO_KICH_HOAT (409 activation_not_pending, không 410) — loiLoKichHoat CHƯA dịch «da_xoa:», hôm nay route trả 410.
   // Việc đó thuộc Task 5 Bước 4 («đường kích hoạt theo mục Quyết định»); bài này chỉ ghim phần của Task 2 (không chặn nhầm, không bật lại).
 });
+
+test("định nghĩa NGUYÊN VĂN «đơn gắn với hồ sơ» có cột người được mời Bán hàng (sales_invitee_party_id — ghi lúc nháp, không xoá khi xác nhận): Bán hàng từng được mời trên một đơn chưa xoá (kể cả đã huỷ) bị chặn dù không còn việc dở — chờ điều phối đối chiếu lời chủ P2-1", async () => {
+  const w = setup();
+  const d = await lap(w, A, [svc("ZB1", inDays(3))]);
+  w.sqlite.prepare("UPDATE orders SET sales_invitee_party_id = ? WHERE id = ?").run(`pty-${B}`, d.id);
+  await xacNhan(w, d.id);
+  await huyDon(w, d.id);
+  assert.equal((w.q("SELECT sales_invitee_party_id AS s FROM orders WHERE id = ?", d.id)[0] as { s: string }).s, `pty-${B}`, "cột còn giữ sau xác nhận và huỷ");
+  await kiem(w, "tk", B, ["don_chua_xoa"], "Bán hàng B không có việc dở nhưng vẫn vướng «đơn gắn với hồ sơ»");
+  xoaDon(w, d.id);
+  await kiem(w, "tk", B, [], "xoá đơn đó thì hết vướng");
+});
