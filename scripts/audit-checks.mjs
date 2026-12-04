@@ -2248,12 +2248,13 @@ export const CHECKS = [
   // (có dòng «Cộng thêm» «Quyền xoá») HOẶC (không giữ Toàn quyền, không có dòng «Bớt đi» «Quyền xoá», và giữ một quyền gốc mà công tắc đang BẬT — dòng chính sách hiệu lực = valid_from_at lớn nhất,
   // không dòng = tắt). Lệch hai chiều đều tính: có mã mà không đáng có (công tắc tắt hay bị bớt), hay đáng có mà thiếu. Máy chủ giữ đúng ở lô đổi vai, tạo tài khoản và đổi công tắc (câu chốt
   // cả lô thất bại); kiểm này bắt dữ liệu sửa tay và chỗ sót. Hai danh sách chép vào SQL: vai nội bộ = ROLE_CODES có group INTERNAL, quyền gốc = GOC_CUA_QUYEN_XOA — bài src/audit-invariants.test.ts đối chiếu.
-  // Đếm theo tài khoản. Tài khoản kiểu cũ (chưa vai) và vai bên ngoài không nằm ở đây.
+  // Đếm theo tài khoản. Tài khoản kiểu cũ (chưa vai) và vai bên ngoài không nằm ở đây. Tài khoản ở Thùng rác không xét (Phần 2 Task 3 Bước 0; khôi phục tính lại theo L1).
   {
     code: "R-STF-XOA-2",
     what: "«Quyền xoá» đang mở của tài khoản có vai nội bộ khớp kết quả cách tính theo công tắc vai trò (cộng thêm, bớt đi, Toàn quyền, quyền gốc đang bật)",
     sql: `SELECT count(*) FROM staff s
           WHERE s.party_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM v_stf_staff_trash tr WHERE tr.staff_id = s.id)
             AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN ('DIRECTOR', 'OPERATIONS_MANAGER', 'GUIDE_INTERNAL', 'SALES_STAFF', 'INTERN', 'ACCOUNTANT', 'IT', 'DRIVER_INTERNAL', 'HR_STAFF', 'SALES_MANAGER'))
             AND EXISTS (SELECT 1 FROM v_stf_quyen_mo x WHERE x.staff_id = s.id AND x.permission_code = 'DATA_TRASH')
               <> (EXISTS (SELECT 1 FROM stf_permission_adjustment a WHERE a.staff_id = s.id AND a.permission_type_code = 'DATA_TRASH' AND a.direction = 'ADD' AND a.valid_to_at IS NULL)

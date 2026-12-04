@@ -266,8 +266,10 @@ export const SQL_DAU_VAN_CHINH_SACH = GOC_QUYEN_XOA_THU_TU.map((g) => `(${bieuTh
 /**
  * CÂU CHỌN TÀI KHOẢN DÙNG CHUNG (đặc tả §8 «Thứ tự với Phần 2»): tài khoản có hồ sơ và đang mở ít nhất một vai tài khoản NỘI BỘ, KỂ CẢ ĐANG NGƯNG. Vai bên ngoài không có ở đây vì «Quyền xoá» không bao giờ
  * tới vai bên ngoài (effectivePermissions loại) — thu hẹp CÓ CHỦ Ý để dấu vân vài KB thay vì cả ~1000 tài khoản đối tác. «Đang mở» theo view v_pty_account_open_role: cùng định nghĩa với nguồn sinh quyền.
+ * BỎ QUA tài khoản ở Thùng rác (ADR-0238 Phần 2, Task 3 Bước 0; view v_stf_staff_trash): trigger xoa_tk_stf_permission chặn chèn quyền cho nó nên một tài khoản đã xoá sẽ làm đổ cả lô đổi công tắc.
+ * Khôi phục tài khoản phải tính lại «Quyền xoá» theo L1 trong cùng lô (đóng dòng Thùng rác TRƯỚC mọi câu chèn stf_permission). Tài khoản vào Thùng rác giữa lúc xem trước và lúc lưu làm dấu vân đổi ⇒ 409.
  */
-export const CHON_TAI_KHOAN_TU = `FROM staff s WHERE s.party_id IS NOT NULL AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_NOI_BO}))`;
+export const CHON_TAI_KHOAN_TU = `FROM staff s WHERE s.party_id IS NOT NULL AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_NOI_BO})) AND NOT EXISTS (SELECT 1 FROM v_stf_staff_trash tr WHERE tr.staff_id = s.id)`;
 const lietKe = (nguon: string): string => `COALESCE((SELECT group_concat(c, ',') FROM (${nguon} ORDER BY 1)), '')`;
 const SQL_VAI = lietKe(`SELECT r2.role_type_code AS c FROM v_pty_account_open_role r2 WHERE r2.party_id = s.party_id AND r2.role_type_code IN (${SQL_MA_VAI_NOI_BO})`);
 const SQL_QUYEN = lietKe(`SELECT p3.permission_type_code AS c FROM stf_permission p3 WHERE p3.staff_id = s.id AND p3.valid_to_at IS NULL`);
