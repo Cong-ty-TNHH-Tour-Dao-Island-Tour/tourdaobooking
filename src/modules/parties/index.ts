@@ -2742,10 +2742,7 @@ export const partiesModule: AppModule = {
     }),
     route("GET", "/api/parties/:id/to-chuc", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
-      // ADR-0238 Phần 2 (Task 5 Bước 3): màn tổ chức của tổ chức đã xoá ⇒ 410 sau cổng xem; Toàn quyền mở thẳng được (ruling 8a).
-      const xoa = await xetHoSoDaXoa(ctx.env.DB, ctx.staff, ctx.params.id ?? "");
-      if ("chan" in xoa) return xoa.chan;
-      return xemToChuc(ctx);
+      return xemToChuc(ctx); // ADR-0238 Phần 2 (Task 5 Bước 3): tổ chức đã xoá ⇒ 410 trong xemToChuc, SAU khi nhận ra là tổ chức (mã của hồ sơ cá nhân vẫn 404 như cũ)
     }),
     // ADR-0238 Phần 2 (Task 5 Bước 4): bốn lệnh văn phòng trên tổ chức — cổng hồ sơ đã xoá trên tổ chức (đường dẫn) sau lời kiểm ô; giao / chuyển người quản lý còn đóng yêu cầu đổi
     // người quản lý đang chờ (pty_org_transfer_request — soát Task 1, nhỏ 5: CSDL không chặn câu đóng).

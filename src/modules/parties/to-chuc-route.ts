@@ -21,6 +21,7 @@ import {
 } from "./repository";
 import type { VaiToChuc } from "./quyen-to-chuc";
 import { PARTY_ID_RE } from "./rules";
+import { xetHoSoDaXoa } from "./thung-rac-route";
 
 // ---- Câu báo (chữ mới — chờ chủ chọn ở bảng tham chiếu; tên đã duyệt: «Người quản lý tổ chức», «Thành viên», «Chuyển quyền quản lý») -------------------------
 /** Câu từ chối của cổng văn phòng — lời kiểm ô partner.org.manager.write nằm ở chỗ khai route (parties/index.ts), không lặp ở thân handler. */
@@ -105,6 +106,10 @@ function loiLo(e: unknown): Response {
 export async function xemToChuc(ctx: Ctx<"office">): Promise<Response> {
   const org = await docToChuc(ctx.env.DB, ctx.params.id);
   if (!org) return KHONG_THAY_TO_CHUC();
+  // ADR-0238 Phần 2 (Task 5 Bước 3): tổ chức ở Thùng rác ⇒ 410 SAU cổng xem và sau khi nhận ra là tổ chức (mã không phải tổ chức vẫn 404 — không dò được hồ sơ nào đã xoá);
+  // Toàn quyền mở thẳng được (ruling 8a).
+  const xoa = await xetHoSoDaXoa(ctx.env.DB, ctx.staff, org.id);
+  if ("chan" in xoa) return xoa.chan;
   return json({ toChuc: await dtoToChuc(ctx, org) } satisfies ToChucResponse);
 }
 
