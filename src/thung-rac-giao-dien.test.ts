@@ -110,7 +110,7 @@ test("vòng sửa 1: biểu mẫu sửa đơn — 410 ⇒ cả trang «Dữ li�
   const form = doc("web/order-form.ts");
   assert.match(form, /if \(err instanceof ApiError && err\.status === 410\) return khoaToanTrang\(\{ trangCha: \{ nhan: "Đơn hàng", href: TRANG\.donHang\.duong \} \}, "da-xoa"\);/);
   assert.match(form, /const khongSua = lyDoKhongSuaBieuMau\(\{ canModify, status: order\.status, daXoa \}\);\s*if \(khongSua\) return khongSuaDuoc\(order\.id, khongSua\);/);
-  assert.match(doc("web/staff.ts"), /url\.searchParams\.delete\("id"\);\s*history\.replaceState\(/, "tải lại trang Quản lý tài khoản không tự mở lại màn sửa");
+  assert.match(doc("web/staff.ts"), /url\.searchParams\.delete\("id"\);\s*url\.searchParams\.delete\("hoSo"\);\s*history\.replaceState\(/, "tải lại trang Quản lý tài khoản không tự mở lại màn sửa: bỏ CẢ `id` lẫn `hoSo` khỏi địa chỉ");
 });
 
 // ---- ADR-0238 Phần 2 (Task 7 Bước 1): «Xoá» tài khoản, hồ sơ; khối «Hồ sơ», «Tài khoản» và lọc theo loại ở trang «Dữ liệu đã xoá» -------------------------------------------
@@ -137,7 +137,8 @@ test("web/parties.ts: nút «Xoá» hồ sơ cạnh «Gộp vào hồ sơ khác�
   assert.match(src, /cachXoaHoSo\(me, \{ ganTaiKhoan: p\.accountLinked, congTyChu: laChu, daGop \}\)/);
   assert.match(src, /api\(`\/api\/parties\/\$\{encodeURIComponent\(p\.id\)\}\/xoa`, \{ method: "POST", body: \{ lyDo \} \}\)/);
   assert.match(src.slice(src.indexOf("function nutXoaHoSo(")), HOP_XOA_GON);
-  assert.match(src, /cach === "sang-tai-khoan"[\s\S]{0,200}href: "\/staff"/, "lối sang màn tài khoản");
+  assert.match(src, /const sangTaiKhoan = `\/staff\?hoSo=\$\{encodeURIComponent\(p\.id\)\}`;/, "lối sang màn tài khoản mở đúng tài khoản gắn hồ sơ");
+  assert.match(src, /cach === "sang-tai-khoan"\) return h\("a", \{[^}]*href: sangTaiKhoan/, "đường dẫn chỉ dùng khi cách xoá là «sang-tai-khoan»");
   assert.match(src, /thanhNut\(null, nutGop, nutXoa, button\("Đóng"/, "đứng cạnh «Gộp vào hồ sơ khác…»");
 });
 
