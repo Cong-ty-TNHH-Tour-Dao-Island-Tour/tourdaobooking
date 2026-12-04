@@ -113,11 +113,19 @@ export async function xemToChuc(ctx: Ctx<"office">): Promise<Response> {
   return json({ toChuc: await dtoToChuc(ctx, org) } satisfies ToChucResponse);
 }
 
+/**
+ * Cổng tổ chức đã xoá của bốn lệnh văn phòng dưới đây (ADR-0238 Phần 2, Task 5 Bước 4): THÂN route truyền `ctx.chanGhiHoSoDaXoa` vào; hàm xử lý gọi NGAY SAU khi `docToChuc` nhận ra mã là
+ * tổ chức (vòng sửa 1 sau soát Task 5, m1 — như màn đọc xemToChuc): mã hồ sơ cá nhân đã xoá giữ 404 «không thấy tổ chức» như hồ sơ cá nhân còn sống, không dò được hồ sơ nào đã xoá.
+ */
+type CongToChuc = (orgId: string) => Promise<Response | null>;
+
 // ---- POST /api/parties/:id/to-chuc/nguoi-quan-ly — giao (chưa có) hoặc chuyển (đã có) ----
-export async function giaoNguoiQuanLy(ctx: Ctx<"office">): Promise<Response> {
+export async function giaoNguoiQuanLy(ctx: Ctx<"office">, chanXoa: CongToChuc): Promise<Response> {
   const { env, staff, exec } = ctx;
   const org = await docToChuc(env.DB, ctx.params.id);
   if (!org) return KHONG_THAY_TO_CHUC();
+  const xoa = await chanXoa(org.id);
+  if (xoa) return xoa;
   const body = await readJson(ctx.request);
   if (!docThan(body, ["personPartyId", "nguoiCuThanhThanhVien", "lyDo", "nguoiQuanLyHienTai"]) || !laMaHoSo(body.personPartyId)) return LOI_THAN("Hãy chọn người sẽ làm người quản lý.");
   // Vòng sửa 1 (M-1, Review Focus 4 «đúng một lệnh thắng»): BẮT BUỘC gửi người quản lý màn hình đang thấy (mã hồ sơ, null = chưa có). Task 14: giao diện gửi trường này.
@@ -180,10 +188,12 @@ export async function giaoNguoiQuanLy(ctx: Ctx<"office">): Promise<Response> {
 }
 
 // ---- POST /api/parties/:id/to-chuc/go-nguoi-quan-ly — chỉ khi tổ chức không còn thành viên (Đ2.5) ----
-export async function goNguoiQuanLy(ctx: Ctx<"office">): Promise<Response> {
+export async function goNguoiQuanLy(ctx: Ctx<"office">, chanXoa: CongToChuc): Promise<Response> {
   const { env, staff } = ctx;
   const org = await docToChuc(env.DB, ctx.params.id);
   if (!org) return KHONG_THAY_TO_CHUC();
+  const xoa = await chanXoa(org.id);
+  if (xoa) return xoa;
   const body = await readJson(ctx.request);
   if (!docThan(body, ["lyDo"]) || !laMaLyDoToChuc(body.lyDo)) return LOI_THAN("Hãy chọn một lý do trong danh sách.");
   const lk = await tcLienKetMo(env.DB, org.id);
@@ -221,9 +231,11 @@ async function dongThanhVien(ctx: Ctx, org: { id: string; ten: string }, person:
 }
 
 // ---- POST /api/parties/:id/to-chuc/go-thanh-vien (văn phòng) ----
-export async function goThanhVienVanPhong(ctx: Ctx<"office">): Promise<Response> {
+export async function goThanhVienVanPhong(ctx: Ctx<"office">, chanXoa: CongToChuc): Promise<Response> {
   const org = await docToChuc(ctx.env.DB, ctx.params.id);
   if (!org) return KHONG_THAY_TO_CHUC();
+  const xoa = await chanXoa(org.id);
+  if (xoa) return xoa;
   const body = await readJson(ctx.request);
   if (!docThan(body, ["personPartyId", "lyDo"]) || !laMaHoSo(body.personPartyId)) return LOI_THAN("Hãy chọn thành viên cần gỡ.");
   if (!laMaLyDoToChuc(body.lyDo)) return LOI_THAN("Hãy chọn một lý do trong danh sách.");
@@ -231,10 +243,12 @@ export async function goThanhVienVanPhong(ctx: Ctx<"office">): Promise<Response>
 }
 
 // ---- POST /api/parties/:id/to-chuc/gui-lai-thu — gửi lại thư báo người quản lý cũ còn CHO ----
-export async function guiLaiThuToChuc(ctx: Ctx<"office">): Promise<Response> {
+export async function guiLaiThuToChuc(ctx: Ctx<"office">, chanXoa: CongToChuc): Promise<Response> {
   const { env, staff, exec } = ctx;
   const org = await docToChuc(env.DB, ctx.params.id);
   if (!org) return KHONG_THAY_TO_CHUC();
+  const xoa = await chanXoa(org.id);
+  if (xoa) return xoa;
   const thu = await tcThuMoiNhat(env.DB, org.id);
   if (!thu || thu.trangThai !== "CHO") return error(409, "notice_not_pending", "Không có thư nào đang chờ gửi lại.");
   const den = await tcEmailCua(env.DB, thu.personPartyId);

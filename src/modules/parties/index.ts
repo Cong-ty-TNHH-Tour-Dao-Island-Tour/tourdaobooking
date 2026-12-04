@@ -2757,30 +2757,23 @@ export const partiesModule: AppModule = {
       return xemToChuc(ctx); // ADR-0238 Phần 2 (Task 5 Bước 3): tổ chức đã xoá ⇒ 410 trong xemToChuc, SAU khi nhận ra là tổ chức (mã của hồ sơ cá nhân vẫn 404 như cũ)
     }),
     // ADR-0238 Phần 2 (Task 5 Bước 4): bốn lệnh văn phòng trên tổ chức — cổng hồ sơ đã xoá trên tổ chức (đường dẫn) sau lời kiểm ô; giao / chuyển người quản lý còn đóng yêu cầu đổi
-    // người quản lý đang chờ (pty_org_transfer_request — soát Task 1, nhỏ 5: CSDL không chặn câu đóng).
+    // người quản lý đang chờ (pty_org_transfer_request — soát Task 1, nhỏ 5: CSDL không chặn câu đóng). Thân route TRUYỀN cổng vào hàm xử lý; hàm gọi nó ngay sau khi nhận ra mã là tổ chức
+    // (vòng sửa 1 sau soát Task 5, m1 — như màn đọc): mã hồ sơ cá nhân đã xoá giữ 404 «không thấy tổ chức».
     route("POST", "/api/parties/:id/to-chuc/nguoi-quan-ly", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
-      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
-      if (xoa) return xoa;
-      return giaoNguoiQuanLy(ctx);
+      return giaoNguoiQuanLy(ctx, (org) => ctx.chanGhiHoSoDaXoa(org));
     }),
     route("POST", "/api/parties/:id/to-chuc/go-nguoi-quan-ly", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
-      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
-      if (xoa) return xoa;
-      return goNguoiQuanLy(ctx);
+      return goNguoiQuanLy(ctx, (org) => ctx.chanGhiHoSoDaXoa(org));
     }),
     route("POST", "/api/parties/:id/to-chuc/go-thanh-vien", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
-      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
-      if (xoa) return xoa;
-      return goThanhVienVanPhong(ctx);
+      return goThanhVienVanPhong(ctx, (org) => ctx.chanGhiHoSoDaXoa(org));
     }),
     route("POST", "/api/parties/:id/to-chuc/gui-lai-thu", "office", async (ctx) => {
       if (!can(ctx.staff, "partner.org.manager.write") || holdsPartner(ctx.staff)) return CAM_TO_CHUC();
-      const xoa = await ctx.chanGhiHoSoDaXoa(ctx.params.id);
-      if (xoa) return xoa;
-      return guiLaiThuToChuc(ctx);
+      return guiLaiThuToChuc(ctx, (org) => ctx.chanGhiHoSoDaXoa(org));
     }),
     route("POST", "/api/parties/:id/relationships", "admin", async (ctx) => {
       const { request, env, params, staff } = ctx;

@@ -196,6 +196,26 @@ test("parties — route ghi trên HỒ SƠ / TỔ CHỨC ở Thùng rác (hồ s
   }
 });
 
+// Vòng sửa 1 sau soát Task 5 (m1): bốn lệnh văn phòng trên tổ chức xét cổng SAU khi nhận ra mã là TỔ CHỨC (như màn đọc GET /api/parties/:id/to-chuc — f7cd1b788): mã hồ sơ CÁ NHÂN đã xoá
+// trên đường này giữ đúng 404 «không thấy tổ chức» của hồ sơ cá nhân còn sống (không dò được hồ sơ nào đã xoá); tổ chức đã xoá vẫn 410 (ca «giao người quản lý»… ở CA_HO_SO).
+test("parties — bốn lệnh văn phòng /api/parties/:id/to-chuc/* trên hồ sơ CÁ NHÂN đã xoá ⇒ 404 giống hệt hồ sơ cá nhân còn sống (cổng xét sau khi nhận ra tổ chức)", async () => {
+  const w = setup();
+  assert.equal((await w.call("POST", `/api/parties/${HSX}/xoa`, { as: SUP, body: {} })).status, 200);
+  const truoc = chup(w, [HSX]);
+  const loi: string[] = [];
+  for (const duoi of ["nguoi-quan-ly", "go-nguoi-quan-ly", "go-thanh-vien", "gui-lai-thu"]) {
+    for (const ghe of [ADM, SUP]) {
+      const rx = await w.call("POST", `/api/parties/${HSX}/to-chuc/${duoi}`, { as: ghe, body: {} });
+      const ry = await w.call("POST", `/api/parties/${HSY}/to-chuc/${duoi}`, { as: ghe, body: {} });
+      assert.equal(ry.status, 404, `${duoi} · ${ghe} (đối chứng hồ sơ cá nhân còn sống): ${ry.text}`);
+      if (rx.status !== ry.status || JSON.stringify(rx.json) !== JSON.stringify(ry.json)) loi.push(`${duoi} · ${ghe}: đã xoá ${rx.status} ${rx.text.slice(0, 120)} ≠ còn sống ${ry.status}`);
+      khongLo(rx, `${duoi} · ${ghe}`);
+    }
+  }
+  assert.deepEqual(loi, []);
+  assert.deepEqual(chup(w, [HSX]), truoc, "không dòng nào của hồ sơ đã xoá đổi");
+});
+
 test("parties — đầu KIA của quan hệ mới là hồ sơ đã xoá ⇒ 410 (sau cổng cấp bậc của đầu kia), không dòng quan hệ nào; hồ sơ phụ còn quan hệ mở với hồ sơ đã xoá ⇒ gộp và xem trước gộp báo câu rõ merge_party_trashed (không 410, không «thử lại»)", async () => {
   const w = setup();
   // Quan hệ «Người liên hệ của» MỞ giữa HSY (còn sống) và HSX — dữ liệu dựng thẳng (lệnh Xoá chặn khi còn quan hệ mở với hồ sơ còn sống — ruling 6 — nên chỉ có trên dữ liệu cũ / chèn tay).
