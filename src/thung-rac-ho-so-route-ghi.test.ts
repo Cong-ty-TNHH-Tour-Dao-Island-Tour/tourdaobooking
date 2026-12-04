@@ -185,6 +185,15 @@ test("parties — route ghi trên HỒ SƠ / TỔ CHỨC ở Thùng rác (hồ s
     assert.equal(r.status, 200, r.text);
   }
   assert.deepEqual(await chayCa(w, CA_HO_SO, [HSX, ORGX, dong(HSX, "c"), dong(HSX, "d"), dong(HSX, "e")]), []);
+  // Đường ĐỌC mở thẳng tổ chức / hồ sơ / giấy tờ đã xoá (Task 5 Bước 1, 3): 410 với văn phòng, Toàn quyền mở thẳng được (ruling 8a); ghế không thấy giữ 403.
+  for (const [p, ghe, mong] of [
+    [`/api/parties/${ORGX}/to-chuc`, ADM, 410], [`/api/parties/${ORGX}/to-chuc`, SUP, 200], [`/api/parties/${ORGX}/to-chuc`, A, 403],
+    [`/api/parties/${HSX}`, A, 410], [`/api/parties/${HSX}`, SUP, 200], [`/api/parties/${HSX}/documents`, ADM, 410], [`/api/parties/${HSX}/documents`, SUP, 200],
+  ] as const) {
+    const r = await w.call("GET", p, { as: ghe });
+    assert.equal(r.status, mong, `${p} · ${ghe}: ${r.text.slice(0, 160)}`);
+    if (mong === 410) assert.deepEqual(r.json, DA_XOA);
+  }
 });
 
 test("parties — đầu KIA của quan hệ mới là hồ sơ đã xoá ⇒ 410 (sau cổng cấp bậc của đầu kia), không dòng quan hệ nào; hồ sơ phụ còn quan hệ mở với hồ sơ đã xoá ⇒ gộp và xem trước gộp báo câu rõ merge_party_trashed (không 410, không «thử lại»)", async () => {
