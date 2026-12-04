@@ -21,7 +21,7 @@ import { UUID_RE, error, intParam, mauLikeChua, json, kemLocation, readJson } fr
 import { can, holdsPartner, type PermissionCode } from "../../shared/permissions";
 import { normalizePhone } from "../../shared/phone";
 import { route, type AppModule, type Ctx } from "../../shared/router";
-import { veKhoiPhucTruoc } from "../../shared/thung-rac";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, veKhoiPhucTruoc } from "../../shared/thung-rac";
 import { cauConNoTraSau, laLoiPhienBanTraSau, type MaKhongTraSau } from "../../shared/tra-sau";
 import type { DonCuaNguoiDatTom, GopHoSoNoi, PartyAccountVerdict, TaiKhoanXacMinh, ViecDoKhiThoiVai } from "../../shared/router";
 import { vnToday } from "../../shared/vn-date";
@@ -1469,6 +1469,9 @@ export const partiesModule: AppModule = {
       const phieu: PhieuXet = { id: p.id, partyId: p.party_id, createdBy: p.created_by ?? "", createdAt: p.created_at };
       const kl = xetNguoiXacMinh({ nguoi: nguoiXetCuaPhien(staff, dsTk), phieu, chuPhieu, cham: p.created_by ? await chamCuaTaiKhoan(env.DB, [p.created_by]) : [] });
       if (anPhieu(kl.lyDo)) return XM_NOT_FOUND(); // ngoài cấp bậc / mất gắn tài khoản (người không phải Toàn quyền): như không có phiếu (không lộ)
+      // ADR-0238 Phần 2 (Task 5 Bước 5): phiếu của hồ sơ đã xoá (cả tập) ⇒ 410 sau cổng xem; Toàn quyền mở thẳng được (ruling 8a).
+      const xoa = await xetHoSoDaXoa(env.DB, staff, p.party_id);
+      if ("chan" in xoa) return xoa.chan;
       if (p.status !== "CHO_XAC_MINH") return XM_PROCESSED();
       // I-3: người KHÔNG xác minh được (bị tách nhiệm vụ, phiếu của chính mình) chỉ nhận loại phiếu, tên chủ phiếu và lý do bị chặn — không giá trị khai, không cờ trùng hồ sơ.
       if (!kl.duoc) {
@@ -2220,6 +2223,9 @@ export const partiesModule: AppModule = {
       if (!into) return error(400, "invalid_input", "Chọn hồ sơ chính để gộp vào.");
       const t = await tinhGop(ctx, id, into, vnToday(new Date()));
       if (t instanceof Response) return t;
+      // ADR-0238 Phần 2 (Task 5 Bước 5): xem trước gộp với hồ sơ phụ / hồ sơ chính ở Thùng rác (cả tập) ⇒ 410 SAU mọi cổng xem của tinhGop — như lệnh gộp (cổng ghi), mọi người kể cả
+      // Toàn quyền: bảng xem trước kê liên hệ, giấy tờ của hồ sơ, không phải trang chi tiết mở thẳng.
+      if ((await hoSoTrongThungRac(ctx.env.DB, id)) || (await hoSoTrongThungRac(ctx.env.DB, into))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
       const xemDiaChiA = xemDuocRiengTu(nguoiXemRiengTu(staff, id, t.A.acc));
       const dto = xemTruocDto(t, xemDiaChiA);
       // ADR-0122 đ5: báo TRƯỚC lý do mà route gộp sẽ trả 403 (chuyển địa chỉ sang hồ sơ chính người gọi không ghi được) — nút gộp khoá theo `chan`.

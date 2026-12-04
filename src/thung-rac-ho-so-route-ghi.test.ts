@@ -230,3 +230,30 @@ test("lời mời vào tổ chức đã xoá: «lời mời của tôi» không 
   assert.equal(w.q("SELECT count(*) AS n FROM pty_party_relationship WHERE to_party_id = ?", ORGX)[0].n, 0, "không quan hệ «Thành viên của» nào");
   assert.equal(w.q("SELECT status FROM pty_org_invite WHERE id = ?", id)[0].status, "MO", "lời mời không đổi");
 });
+
+test("phiếu tự khai ĐANG CHỜ của tài khoản đã xoá: hàng chờ xác minh bỏ phiếu; chi tiết phiếu 410 (Toàn quyền mở thẳng được); chấp nhận / từ chối / xem số ⇒ 410 với người xác minh, không dòng nào đổi", async () => {
+  const w = setup();
+  const at = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('pol-rg', 1, 'thử', 'thử', ?, ?, 's', ?, 's')").run(AT, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_consent (id, party_id, policy_id, decision, created_at, created_by, updated_at, updated_by) VALUES ('cs-rg', ?, 'pol-rg', 'DONG_Y', ?, ?, ?, ?)").run(`pty-${TKX}`, at, TKX, at, TKX);
+  const pid = "0e238500-0000-4000-8000-0000000000d1";
+  w.sqlite.prepare(`INSERT INTO pty_self_submission (id, party_id, subject_kind, policy_id, birth_date, status, created_at, created_by, updated_at, updated_by)
+     VALUES (?, ?, 'NGAY_SINH', 'pol-rg', '1990-01-01', 'CHO_XAC_MINH', ?, ?, ?, ?)`).run(pid, `pty-${TKX}`, at, TKX, at, TKX);
+  const coTrongHangCho = async () => ((await w.call("GET", "/api/parties/xac-minh", { as: ADM })).json.phieu as { id: string }[]).some((x) => x.id === pid);
+  assert.equal(await coTrongHangCho(), true, "đối chứng: trước khi xoá phiếu ở hàng chờ");
+  assert.equal((await w.call("GET", `/api/parties/xac-minh/${pid}`, { as: ADM })).status, 200, "đối chứng: Quản trị xem được chi tiết");
+  assert.equal((await w.call("POST", `/api/staff/${TKX}/xoa`, { as: SUP, body: {} })).status, 200);
+  assert.equal(await coTrongHangCho(), false, "hàng chờ bỏ phiếu của hồ sơ đã xoá");
+  const truoc = chup(w, [pid, `pty-${TKX}`]);
+  const ct = await w.call("GET", `/api/parties/xac-minh/${pid}`, { as: ADM });
+  assert.equal(ct.status, 410, ct.text);
+  assert.deepEqual(ct.json, DA_XOA);
+  assert.equal((await w.call("GET", `/api/parties/xac-minh/${pid}`, { as: SUP })).status, 200, "Toàn quyền mở thẳng được (ruling 8a)");
+  for (const [p, body] of [[`/api/parties/xac-minh/${pid}/chap-nhan`, {}], [`/api/parties/xac-minh/${pid}/tu-choi`, { lyDo: "KHONG_KHOP_GIAY_TO" }], [`/api/parties/xac-minh/${pid}/xem-so`, {}]] as const) {
+    const r = await w.call("POST", p, { as: ADM, body });
+    assert.equal(r.status, 410, `${p}: ${r.text}`);
+    assert.deepEqual(r.json, DA_XOA);
+    khongLo(r, p);
+  }
+  assert.deepEqual(chup(w, [pid, `pty-${TKX}`]), truoc, "không dòng nào của phiếu / hồ sơ đã xoá đổi");
+});

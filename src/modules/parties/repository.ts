@@ -1241,7 +1241,7 @@ const LIST_PHIEU_CHO = defineSql("parties", "list_pending_self_submissions",
   `SELECT s.id, s.party_id, s.subject_kind, s.document_type_code, s.created_at, s.created_by, p.display_name,
           CASE WHEN p.merged_into_id IS NULL THEN 0 ELSE 1 END AS merged
    FROM pty_self_submission s JOIN pty_party p ON p.id = s.party_id
-   WHERE s.status = 'CHO_XAC_MINH' ORDER BY s.created_at, s.id LIMIT ?1`);
+   WHERE s.status = 'CHO_XAC_MINH' AND s.party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) ORDER BY s.created_at, s.id LIMIT ?1`); // ADR-0238 Phần 2 (Task 5 Bước 5): bỏ phiếu của hồ sơ đã xoá
 const LIST_PHIEU_XONG = defineSql("parties", "list_decided_self_submissions",
   `SELECT s.id, s.party_id, s.created_by, s.created_at, s.subject_kind, s.status, s.reason_code, s.decided_by, s.decided_at, v.verifier_touched_account
    FROM pty_self_submission s LEFT JOIN pty_verification v ON v.id = s.id

@@ -179,7 +179,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * và trần không vượt số lúc lưu.
  */
 export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
-export const TRAN_CHUA_NHAY_HO_SO = 72;
+export const TRAN_CHUA_NHAY_HO_SO = 70; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */
 export const PHAI_NHAY_HO_SO = [
@@ -197,6 +197,7 @@ export const PHAI_NHAY_HO_SO = [
   "GET /api/staff/:id/roles", "GET /api/staff/ho-so-khop", "GET /api/thong-bao",
   "GET /api/thong-bao/:id/nguoi-da-hieu", "GET /api/tra-sau/han-muc/:partyId", "GET /api/tra-sau/han-muc/:partyId/don",
   "GET /api/van-chuyen/chuyen/:id", "GET /api/van-chuyen/huong-dan-vien", "GET /api/van-chuyen/lich",
+  "POST /api/parties/:id/merge/preview", // Task 5 Bước 5: gieo bằng đường dẫn mở thẳng hồ sơ phụ đã xoá (THAM_SO_HO_SO)
 ];
 
 /**
@@ -235,8 +236,10 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/parties/:id/to-chuc": "liên kết tổ chức của hồ sơ — HS (quan hệ đã đóng) và TK trả 404; cần xét route có liệt kê quan hệ đã đóng không, không thì ghi không với tới (quan hệ mở chặn xoá — ruling 6)",
   "GET /api/parties/anh-can-xoa": "ảnh giấy tờ cần xoá (quá hạn giữ) — cần gieo ảnh giấy tờ của HS quá hạn giữ",
   "GET /api/parties/duplicates": "cặp nghi trùng — cần gieo hồ sơ còn sống TRÙNG TÊN với HS (không trùng SĐT: dấu SĐT phải chỉ nằm ở hồ sơ đã xoá)",
-  "GET /api/parties/xac-minh": "hàng chờ xác minh (phiếu tự khai) — cần gieo phiếu tự khai đã quyết của TK",
-  "GET /api/parties/xac-minh/:pid": "chi tiết phiếu tự khai — cần gieo như GET /api/parties/xac-minh (đang dùng mã giả)",
+  // Task 5 Bước 5 (2026-12-04): không gieo được trong thế giới quét — TK có phiếu xoá dữ liệu đang chờ (Trọng tâm soát 4), mà CSDL (self_submission_erasure_open) cấm phiếu tự khai chờ cùng lúc.
+  // Đã lọc ở mã (hàng chờ bỏ hồ sơ ở Thùng rác; chi tiết 410, Toàn quyền mở thẳng) — bài chạy thật ở src/thung-rac-ho-so-route-ghi.test.ts. Task 6 / 7 cần thế giới quét thứ hai để gieo.
+  "GET /api/parties/xac-minh": "hàng chờ xác minh (phiếu tự khai) — cần phiếu tự khai ĐANG CHỜ của tài khoản sẽ xoá (không gieo được cùng phiếu xoá dữ liệu đang chờ của TK — xem chú thích trên)",
+  "GET /api/parties/xac-minh/:pid": "chi tiết phiếu tự khai — như GET /api/parties/xac-minh (đang dùng mã giả); đã có 410 + bài chạy thật ở src/thung-rac-ho-so-route-ghi.test.ts",
   "GET /api/pricing/cap-cua-to-chuc/:id": "cấp của một tổ chức (tham số = tổ chức của Phần 1) — cần gieo tổ chức đã xoá (không cấp riêng còn hiệu lực)",
   "GET /api/pricing/chuong-trinh-phi-don": "chương trình phí đưa đón theo hồ sơ — cần gieo phạm vi chương trình đã hết hạn trỏ HS",
   "GET /api/pricing/cung-ung": "điều khoản cung ứng — cần gieo điều khoản ĐÃ ĐÓNG của HS (còn hiệu lực chặn xoá — P2-2)",
@@ -249,7 +252,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/thong-bao/tom-tat": "tóm tắt hộp tin — như GET /api/thong-bao/moi-nhat",
   "GET /api/to-chuc/:id": "tổ chức (tham số = tổ chức HS từng là thành viên, quan hệ đã đóng) — cần xét thành viên đã rời có hiện không; quan hệ mở chặn xoá (ruling 6)",
   "GET /api/to-chuc/:id/nhap-thanh-vien": "nháp của thành viên tổ chức — cần gieo nháp ĐÃ XOÁ / đơn đã giao của thành viên đã xoá (nháp còn sống là việc dở)",
-  "GET /api/to-chuc/cua-toi": "tổ chức của người gọi (thành viên, người quản lý) — như GET /api/to-chuc/:id",
   "GET /api/to-chuc/loi-moi-cua-toi": "lời mời vào tổ chức gửi tới người gọi — cần gieo lời mời của một tổ chức đã xoá",
   "GET /api/tra-sau/con-duoc-dung": "hạn mức Trả sau còn dùng của bên đặt — hạn mức mở chặn xoá (P2-2); cần xét hạn mức đã đóng có hiện, không thì ghi không với tới",
   "GET /api/tra-sau/cua-toi": "Trả sau của người gọi — cần gieo đơn Trả sau đã giao của TK (người lập) trong tổ chức của ghế Đối tác",
@@ -275,7 +277,6 @@ export const CHUA_NHAY_HO_SO = {
   "GET /api/ve/tim": "tìm vé theo số sê-ri (số sê-ri của Phần 1 không có ⇒ 404) — cần gieo vé do TK giao, xem thân có tên người giao",
   "GET /ve/:token": "trang vé công khai (có thể hiện người liên hệ của đơn) — cần gieo vé của đơn do TK phụ trách",
   "POST /api/ledger/balances": "số dư theo đơn — đơn cũ đã thu đủ, số dư 0: cần đọc mã: thân có tên người giữ tiền không, gieo đơn TK còn giữ một phần đã nộp",
-  "POST /api/parties/:id/merge/preview": "xem trước gộp (tham số = tổ chức của Phần 1) — cần gieo cặp gộp có một đầu là hồ sơ còn sống từng có quan hệ với HS (gộp chặn ở trigger — Task 5 Bước 4 báo câu rõ)",
 };
 
 /** Route ĐÃ ĐỌC mã và KHÔNG đọc tên / số liên lạc / giấy tờ của hồ sơ — ghi tay, CHỈ cho route máy không tự xếp được. Route có tên mà máy tự xếp được ⇒ đỏ «thừa». */
@@ -314,6 +315,8 @@ export const KHONG_VOI_TOI_HO_SO = {
   "GET /api/parties/:id/tai-khoan-nhan-tien": `tài khoản nhận tiền chỉ của hồ sơ công ty chủ (trigger bank_account_not_owner, migration 0087) — công ty chủ không xoá được; hai bên đã xoá trả 403 / 409`,
   "GET /api/parties/cua-toi": TU_THAN,
   "GET /api/parties/documents/mine": TU_THAN,
+  "GET /api/to-chuc/cua-toi":
+    "tư cách của CHÍNH người gọi (Task 5 Bước 5 đọc mã: tuCachCuaToi — hồ sơ của người gọi + tổ chức người gọi đang có liên kết MỞ «Người quản lý / Thành viên của»): tài khoản đã xoá không đăng nhập được; tổ chức còn liên kết mở với hồ sơ còn sống không xoá được (ruling 6)",
   "GET /api/tro-ly/khung": TU_THAN,
   "GET /api/van-chuyen/chuyen/:id/xe-nhan": `chuyến :id phải ĐANG CHẠY (khác ⇒ 409); xe nhận là chuyến đang chạy — tài xế, người đi kèm đã xoá không có chuyến PLANNED / RUNNING (việc dở chặn xoá — kế hoạch «Quyết định»)`,
   "GET /api/van-chuyen/cuoc-cua-toi/:id": `chỉ phục vụ chuyến NGƯỜI GỌI đang lái (src/CLAUDE.md) — chuyến TK lái trả 404 mọi ghế; tài khoản đã xoá không đăng nhập được`,
@@ -371,6 +374,8 @@ export const THAM_SO_HO_SO = {
   "GET /api/tra-sau/han-muc/:partyId": (f) => haiBen(f, (p) => `/api/tra-sau/han-muc/${p}`),
   "GET /api/tra-sau/han-muc/:partyId/don": (f) => haiBen(f, (p) => `/api/tra-sau/han-muc/${p}/don`),
   "GET /api/parties/phieu-xoa/:pid": (f) => (f.tk ? [{ bien: "", duong: `/api/parties/phieu-xoa/${f.phieuXoa}` }] : []),
+  // Task 5 Bước 5: xem trước gộp với hồ sơ phụ là hồ sơ đã xoá (thân của Phần 1: hồ sơ chính = một tổ chức ⇒ luôn có lý do chặn, bảng vẫn kê tên / liên hệ của hồ sơ phụ) ⇒ 410.
+  "POST /api/parties/:id/merge/preview": (f) => haiBen(f, (p) => `/api/parties/${p}/merge/preview`),
 };
 /** Truy vấn thêm theo dấu của hồ sơ / tài khoản (route tìm kiếm). Mỗi dòng: { nhãn: () => chuỗi truy vấn }. */
 export const TRUY_VAN_HO_SO = {
