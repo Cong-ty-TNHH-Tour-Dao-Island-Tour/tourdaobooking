@@ -110,8 +110,11 @@ export const DAY_SO_CAM = ["0111", "1911", "079", "4817"];
 /** Ngăn cách giữa các chữ số: dấu cách, chấm, gạch, ngoặc (tối đa hai ký tự liền). */
 const NGAN = "[\\s.\\-()]{0,2}";
 const daySo = (s) => [...s].join(NGAN);
-/** SĐT: bỏ số 0 đầu, nhận «0…», «+84…», «84…», «(+84) …», «84-…». */
-const mauSdt = (s) => new RegExp(`(?<![0-9])(?:0|\\(?\\+?84\\)?${NGAN})${daySo(s.slice(1))}(?![0-9])`, "g");
+/**
+ * SĐT: bỏ số 0 đầu, nhận «0…», «+84…», «84…», «(+84) …», «84-…»; số 0 đầu theo sau là dấu ngăn («0 648…», «(0) 648…») và «(0)» chen sau mã nước («+84 (0) 648…») —
+ * soát lại Task 4, nhỏ B.
+ */
+const mauSdt = (s) => new RegExp(`(?<![0-9])(?:0${NGAN}|\\(?\\+?84\\)?${NGAN}(?:\\(?0\\)?${NGAN})?)${daySo(s.slice(1))}(?![0-9])`, "g");
 const mauSo = (s) => new RegExp(`(?<![0-9])${daySo(s)}(?![0-9])`, "g");
 const thoat = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Dấu vết: [lớp, mẫu]. Lớp: «pii» (SĐT, email, số giấy tờ), «ten», «id». Mẫu mang cờ g — chỉ dùng qua `demKhop`. */
@@ -1105,7 +1108,9 @@ function kiemTinh() {
     assert.equal(new Set(so).size, so.length);
     assert.equal(new Set([TK, HS, HP].map((b) => b.dau.toLowerCase())).size, 3);
     const sdt = mauSdt(TK.sdt);
-    for (const s of ["0648352961", "0648 352 961", "+84648352961", "+84 648.352.961", "(+84) 648352961", "84-648-352-961", "0648-352-961", "(0648) 352 961"]) assert.equal(demKhop(sdt, `"${s}"`), 1, s);
+    for (const s of ["0648352961", "0648 352 961", "+84648352961", "+84 648.352.961", "(+84) 648352961", "84-648-352-961", "0648-352-961", "(0648) 352 961",
+      // Soát lại Task 4 (nhỏ B): số 0 đầu theo sau là dấu ngăn, và «(0)» chen sau mã nước.
+      "0 648 352 961", "0-648-352-961", "(0) 648 352 961", "+84 (0) 648 352 961", "+84(0)648352961", "84 (0) 648-352-961", "(+84) 0648 352 961"]) assert.equal(demKhop(sdt, `"${s}"`), 1, s);
     for (const s of ["10648352961", "06483529612"]) assert.equal(demKhop(sdt, s), 0, s);
     // Chữ tìm vọng lại ở S0 không che bản ghi thật ở S2 (soát Minor 1).
     assert.deepEqual(vetMoi(`{"q":"${HS.sdt}","r":[{"ten":"${HS.ten}","p":"${HS.sdt}"}]}`, `{"q":"${HS.sdt}","r":[]}`).sort(), ["pii", "ten"]);
