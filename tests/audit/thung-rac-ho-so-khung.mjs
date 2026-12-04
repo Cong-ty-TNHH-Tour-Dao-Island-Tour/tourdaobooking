@@ -134,8 +134,7 @@ export const CHUA_LOC_HO_SO = [
   "GET /api/orders/nguoi-lap", // Task 6 (orders): ô chọn «Người lập» còn người đã xoá
   // Task 5 (2026-12-04) đã lọc và rút: GET /api/parties/:id, …/documents (410, Toàn quyền mở thẳng), GET /api/parties/lookup (N1), GET /api/sessions, GET /api/staff (N4),
   // GET /api/staff/:id/roles (410, Toàn quyền mở thẳng).
-  "GET /api/pricing/cap-hien-hanh", // Task 6 (pricing): bảng cấp còn mã hồ sơ đã xoá
-  "GET /api/pricing/ho-so/:id/hoa-hong", // Task 6 (pricing): mở thẳng hồ sơ đã xoá ⇒ 410
+  // Task 6 (pricing) đã lọc và rút: GET /api/pricing/cap-hien-hanh (câu vai được hưởng bỏ hồ sơ ở Thùng rác), GET /api/pricing/ho-so/:id/hoa-hong (410, Toàn quyền mở thẳng).
   "GET /api/thong-bao", // Task 6 (thongbao): hộp tin còn câu nêu tên người đã xoá
   "GET /api/tra-sau/han-muc/:partyId", // Task 6 (billing): mở thẳng hồ sơ đã xoá ⇒ 410
   "GET /api/tra-sau/han-muc/:partyId/don", // Task 6 (billing): mở thẳng hồ sơ đã xoá ⇒ 410
@@ -202,7 +201,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo TRONG CÙNG lần lưu — bài tĩnh đòi số mục BẰNG trần
  * và trần không vượt số lúc lưu.
  */
-export const TRAN_CHUA_LOC_HO_SO = 11; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b)
+export const TRAN_CHUA_LOC_HO_SO = 9; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts); Task 6: −1 (sổ của một bên → ngoại lệ sổ tiền, ruling 7b), −2 (pricing)
 export const TRAN_CHUA_NHAY_HO_SO = 58; // 72 lúc lưu vòng sửa 1 của Task 4; Task 5: −2 (xem trước gộp gieo tới; tư cách của tôi xếp «không với tới»); vòng 2: −7 (5 gieo tới, màn tổ chức của người quản lý «không với tới», hàng chờ phiếu đăng ký «không đọc»); vòng 3: −1 (hàng chờ dọn ảnh gieo tới — ruling 21); vòng 4: −3 (tổ chức đã xoá mang dấu TC: lời mời của tôi, màn duyệt; tệp ảnh giấy tờ — ruling 20 sửa); vòng sửa 2 sau soát: −1 (tệp phiếu đăng ký «không với tới» — ruling 24)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */

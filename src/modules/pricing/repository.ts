@@ -89,8 +89,11 @@ const VAI_HUONG_DAT = defineSql("pricing", "beneficiary_role_set_active",
   `UPDATE prc_beneficiary_role SET active = ?2, updated_at = ?3, updated_by = ?4 WHERE role_type_code = ?1 AND changes() > 0`);
 // ADR-0155 Đ2.5: MỌI cặp (hồ sơ, vai trò được hưởng đang bật) — một câu cho cột «Cấp độ đại lý» (không lặp theo hồ sơ). Cùng điều kiện nối với `LA_HUONG` và `VAI_MO`
 // (view công bố v_pty_open_role, vai được hưởng đang bật); chỉ mã hồ sơ + mã vai, không tên, không liên hệ.
+// ADR-0238 Phần 2 (Task 6): vai của hồ sơ ở Thùng rác để NGUYÊN (khôi phục y nguyên — P2-2) nên câu bỏ hồ sơ đó (cả tập, view công bố v_pty_party_trash): cột «Cấp độ đại lý» và cấp của
+// tổ chức không còn nêu mã hồ sơ đã xoá.
 const VAI_MO_CUA_NGUOI_HUONG = defineSql("pricing", "open_beneficiary_roles_all",
-  `SELECT r.party_id, r.role_type_code FROM v_pty_open_role r JOIN prc_beneficiary_role b ON b.role_type_code = r.role_type_code AND b.active = 1 ORDER BY r.party_id, r.role_type_code`);
+  `SELECT r.party_id, r.role_type_code FROM v_pty_open_role r JOIN prc_beneficiary_role b ON b.role_type_code = r.role_type_code AND b.active = 1
+   WHERE r.party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t) ORDER BY r.party_id, r.role_type_code`);
 // Màn «Cấp độ đại lý» (đặc tả 2026-11-04-man-cap-dai-ly): hồ sơ đang mở mang vai trò được hưởng, kèm nhãn và có tài khoản hay chưa. Chỉ view công bố của parties, staff (mã, tên, loại hồ sơ); không liên hệ.
 const HO_SO_CAP_DAI_LY = defineSql("pricing", "cap_dai_ly_parties",
   `SELECT l.id, l.display_name, l.party_kind, EXISTS (SELECT 1 FROM v_stf_staff_label s WHERE s.party_id = l.id) AS co_tai_khoan FROM v_pty_party_label l
