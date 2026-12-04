@@ -4710,4 +4710,5 @@ body[data-khung-goc] .tl-chan .nut.tl-cuoc-moi { padding-left: 0; }
 .abg-lon { display: block; max-width: 100%; max-height: var(--h-quet-video); object-fit: contain; }
 .abg-tai-xe > summary { min-height: var(--tap-min); display: flex; align-items: center; font-weight: var(--fw-bold); color: var(--c-primary); cursor: pointer; }
 /* ADR-0240 Đ4: khối «Quyền xoá theo vai trò» ở Quản lý tài khoản — thu gọn mặc định (dòng tiêu đề kèm tóm tắt, bấm mở); đầu khối và tiêu đề nhỏ dùng lớp .khoi-dau của khung (lề, khoảng cách do khung đặt). */
+body[data-khung-goc] .qx-khoi > summary.khoi-dau { grid-column: 1 / -1; } /* <details>: dòng tiêu đề chiếm cả hàng để thân khối nằm bên dưới, không sang cột bên */
 body[data-khung-goc] .qx-khoi .qx-tieu { font-size: var(--fs-h2); line-height: var(--lh-24); font-weight: var(--fw-bold); }
