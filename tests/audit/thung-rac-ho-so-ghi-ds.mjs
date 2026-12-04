@@ -48,7 +48,7 @@ const KHOA_KY = "khoá kỳ sổ theo tháng (ADR-0165 Đ2) — không nhận h�
 const DANG_NHAP = "đăng nhập / lớp hai / Face ID CÔNG KHAI: tài khoản tìm theo SĐT, phiếu tạm hay khoá rồi qua getActiveStaff (`staff.active = 1`) — tài khoản đã xoá bị từ chối như tài khoản NGƯNG, câu trả lời giống hệt; kế hoạch «Quyết định»: không 410, không ai dò được (bài ở Task 3 Bước 1)";
 const KICH_HOAT = "đặt PIN kích hoạt từ phiếu đăng ký (route công khai, cổng là cookie đăng ký + mã email) — kế hoạch «Quyết định»: tài khoản đã xoá nhận câu chung KHONG_CHO_KICH_HOAT, không 410 (Trọng tâm soát 1). Route kiểm Thùng rác TRƯỚC khi tiêu mã email ⇒ câu trơn KHONG_CHO_KICH_HOAT, mã còn nguyên (đợt sửa cuối Task 7b mục 11); trigger xoa_tk_khong_mo_lai chặn SET_PIN_ACTIVATE (tài khoản không bật lại được) và loiLoKichHoat (dang-ky/kich-hoat-route.ts) dịch «da_xoa:» của lệnh Xoá chen giữa sang cùng câu kèm lời dặn xin mã mới — bài src/thung-rac-ho-so.test.ts «Trọng tâm soát 1»";
 const PHIEU_XOA_DLCN = "phiếu xoá dữ liệu cá nhân (Hiến chương 5.24): phiếu của hồ sơ đang ở Thùng rác vẫn quyết, thực hiện trọn lô — kế hoạch Trọng tâm soát 4, Task 5 Bước 3 «phiếu xoá không lọc»; miễn (a) của trigger 0198";
-const XOA_ANH_HET_GIU = "xoá HẲN ảnh giấy tờ hết lý do giữ (ADR-0126 đ6) theo danh sách mã tệp — dọn theo hạn giữ, không theo việc của hồ sơ: ảnh của hồ sơ đã xoá vẫn phải dọn đúng hạn; CSDL cho qua theo miễn (c) của trigger 0198";
+const XOA_ANH_HET_GIU = "xoá HẲN ảnh giấy tờ hết lý do giữ (ADR-0126 đ6) theo danh sách MÃ TỆP (thân `ids`) — không nhận mã hồ sơ / tài khoản; dọn theo hạn giữ, không theo việc của hồ sơ: ảnh của hồ sơ đã xoá vẫn phải dọn đúng hạn; CSDL cho qua theo miễn (c) của trigger 0198";
 const CHI_DOC_CO_MA = "route POST chỉ ĐỌC (xem trước gộp — ROUTE_CHI_DOC của Phần 1), không ghi dòng nào; đường dẫn mang mã hồ sơ nên bài quét ĐƯỜNG ĐỌC (tests/audit/thung-rac-ho-so-khung.mjs) canh 410 và dấu lộ";
 // ADR-0238 Phần 2 Task 3 (ruling 10a; khuôn XOA / KHOI_PHUC của tests/audit/thung-rac-route-ghi-ds.mjs): chính hai lệnh của Thùng rác.
 const XOA = "chính lệnh Xoá hồ sơ / tài khoản (ADR-0164 Đ4, ADR-0238 Đ3) — cổng riêng: bản ghi đã ở Thùng rác ⇒ 409 da_xoa (không 410), còn vướng ⇒ 409 nêu từng điều";
@@ -58,12 +58,19 @@ const KHOI_PHUC = "chính lệnh Khôi phục hồ sơ / tài khoản (ADR-0164 
 const MA_VAO_CONG_KHAI = "gửi phiếu đăng ký kèm «mã vào tổ chức» — route CÔNG KHAI, không lời hỏi quyền (cổng là cookie đăng ký); mã của tổ chức đã xoá trả GIỐNG HỆT mã không có («mã sai», 400 — không ai dò được mã nào thuộc tổ chức đã xoá) vì câu tra lời mời theo mã (LM_THEO_BAM) lọc tổ chức ở Thùng rác ngay ở nguồn; không 410 (ruling 17; bài src/modules/dang-ky/phieu-route.test.ts «ruling 17»)";
 // Ruling 19 (Task 5 vòng 3): cùng nguyên tắc ruling 17 — route công khai không bao giờ trả 410 (dò).
 const RUT_CONG_KHAI = "người đăng ký RÚT phiếu của chính mình — route CÔNG KHAI (cổng là cookie đăng ký, không lời hỏi quyền): không trả 410 (dò). Ruling 16 chặn lệnh Xoá tổ chức khi lời mời của nó đang GIỮ CHỖ cho phiếu chưa xong, nên route này không bao giờ gặp tổ chức đã xoá; bỏ giữ chỗ chỉ gỡ một tham chiếu (ruling 19)";
-const SO_TIEN = "lệnh sổ tiền (cọc, hoàn, nộp, quyết toán, điều chỉnh, phân định, Thay lần thu, soát, gỡ biên lai, nhập phần mềm kế toán) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; sổ bil_* miễn ở trigger 0198; hồ sơ còn số dư thì không xoá được, phân định MỚI lên hồ sơ đã xoá bị bil_attribution_ruling_check từ chối (cột active)";
+const SO_TIEN = "lệnh sổ tiền NHẬN mã hồ sơ từ thân (người trả / người giữ tiền của cọc, bên của quyết toán, điều chỉnh, hoàn, bên chịu phân định, người thu của Thay lần thu / lô Thay trong phân định) — ADR-0165 Đ3 «mọi lệnh sổ tiền vẫn chạy»; sổ bil_* miễn ở trigger 0198; hồ sơ còn số dư thì không xoá được, phân định MỚI lên hồ sơ đã xoá bị bil_attribution_ruling_check từ chối (cột active)";
+// Đợt sửa cuối Task 7b mục 13 (soát Task 4 Bước 2, nhỏ 5): lệnh sổ tiền KHÔNG nhận mã hồ sơ / tài khoản (đọc thân từng hàm xử lý: chỉ số tiền, ngày, lý do, mã giao dịch, mã đơn nhận) rời
+// nhóm miễn sang «không chạm»; TRAN_MIEN_HO_SO hạ đúng số mục rời.
+const SO_TIEN_THEO_DONG = "lệnh sổ tiền trên MỘT dòng / phiếu / đơn có sẵn (xác nhận khoản thu, đề nghị phân định, duyệt / từ chối / rút yêu cầu điều chỉnh, duyệt / huỷ duyệt cọc, ghi / xác nhận hoàn cọc ngoài, khoản nộp của chính đại lý gọi, xác nhận / từ chối / gỡ biên lai khoản nộp, gỡ biên lai khoản thu, dấu nhập phần mềm kế toán, soát dòng tiền tự ghi, phản hồi phân định của chính mình) — thân chỉ có số tiền, ngày, lý do, mã giao dịch, mã đơn nhận; mã hồ sơ / tài khoản lô ghi dùng lấy từ chính dòng sổ, đơn hoặc người gọi, không từ thân / đường dẫn. ADR-0165 Đ3: lệnh sổ tiền vẫn chạy trên dòng của bản ghi đã xoá; hồ sơ còn số dư thì không xoá được";
 // Ruling 25 (Task 6 phần 2) từng có lý do miễn riêng CHI_PHI_CHUYEN cho lệnh sổ chi phí chuyến xe thuê. Ruling 32 chuyển hai lệnh đặt giá, vòng sửa 1 (soát m1) chuyển nốt điều chỉnh và
 // đảo dòng sang «qua cổng» (cổng chỉ trên chuyến chưa chạy xong) — lý do đó không còn route nào dùng nên đã bỏ.
 
-/** Đường dẫn mang mã hồ sơ / tài khoản (khuôn MANG_MA_DON của Phần 1): không được ở «không chạm». `:pid` KHÔNG tính — mỗi chỗ một nghĩa (phiếu tự khai, phiếu xoá, phiếu của tôi). */
-export const MANG_MA_HO_SO = /^\/api\/(?:parties|staff|to-chuc|pricing\/ho-so)\/:id\b|:partyId\b|:staffId\b/;
+/**
+ * Đường dẫn mang mã hồ sơ / tài khoản (khuôn MANG_MA_DON của Phần 1): không được ở «không chạm». `:pid` mỗi chỗ một nghĩa nên chỉ tính ở hai nhóm mà phiếu GẮN một hồ sơ: phiếu tự khai đang
+ * xác minh (`/api/parties/xac-minh/:pid`) và phiếu xoá dữ liệu cá nhân (`/api/parties/phieu-xoa/:pid`) — đợt sửa cuối Task 7b mục 13 (soát Task 4 Bước 2, nhỏ 7). Phiếu «của tôi»
+ * (`/api/parties/cua-toi/…/:pid`) là của chính người gọi, không tính (không đỏ giả).
+ */
+export const MANG_MA_HO_SO = /^\/api\/(?:parties|staff|to-chuc|pricing\/ho-so)\/:id\b|^\/api\/parties\/(?:xac-minh|phieu-xoa)\/:pid\b|:partyId\b|:staffId\b/;
 
 /** Module mà mục «chưa gắn cổng» nhận ở «Task 5 Bước 4» (ruling 3); module khác nhận ở «Task 6 Bước 1». Route `/api/staff/*` khai ở module `accounts`. */
 export const MODULE_TASK_5 = ["parties", "staff", "accounts", "dang-ky", "auth"];
@@ -74,7 +81,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 45; // 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
+export const TRAN_MIEN_HO_SO = 26; // đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 0; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −5 orders; Task 6 phần 2: −4 (ruling 25: bốn lệnh chi phí chuyến sang miễn) ⇒ RỖNG
 /**
@@ -205,16 +212,8 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/dang-ky/phieu/dat-pin": KICH_HOAT,
   "POST /api/parties/phieu-xoa/:pid/thuc-hien": PHIEU_XOA_DLCN,
   "POST /api/parties/phieu-xoa/:pid/tu-choi": PHIEU_XOA_DLCN,
-  "POST /api/parties/anh-can-xoa/xoa": XOA_ANH_HET_GIU,
   "POST /api/parties/:id/merge/preview": CHI_DOC_CO_MA,
-  "POST /api/ledger/adjustment-requests/:requestId/approve": SO_TIEN,
-  "POST /api/ledger/adjustment-requests/:requestId/reject": SO_TIEN,
-  "POST /api/ledger/adjustment-requests/:requestId/withdraw": SO_TIEN,
   "POST /api/ledger/adjustments": SO_TIEN,
-  "POST /api/ledger/company-receipts/:receiptId/confirm": SO_TIEN,
-  "POST /api/ledger/counterparty-receipts/:receiptId/confirm": SO_TIEN,
-  "POST /api/ledger/phan-dinh": SO_TIEN,
-  "POST /api/ledger/phan-dinh-cua-toi/:id/phan-hoi": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/doi-ben-chiu": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/ghi": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/huy": SO_TIEN,
@@ -222,19 +221,8 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/ledger/receipt-replacements": SO_TIEN,
   "POST /api/ledger/refunds": SO_TIEN,
   "POST /api/ledger/settlements": SO_TIEN,
-  "POST /api/ledger/tu-ghi/:auditId/da-soat": SO_TIEN,
   "POST /api/orders/:id/coc/chi": SO_TIEN,
   "POST /api/orders/:id/coc/chuyen": SO_TIEN,
-  "POST /api/orders/:id/coc/duyet": SO_TIEN,
-  "POST /api/orders/:id/coc/duyet/:duyetId/huy": SO_TIEN,
-  "POST /api/orders/:id/coc/hoan-ngoai": SO_TIEN,
-  "POST /api/orders/:id/coc/hoan-ngoai/:ghiId/xac-nhan": SO_TIEN,
-  "POST /api/orders/:id/khoan-nop": SO_TIEN,
-  "POST /api/orders/:id/khoan-nop/:nopId/bien-lai/go": SO_TIEN,
-  "POST /api/orders/:id/khoan-nop/:nopId/tu-choi": SO_TIEN,
-  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN,
-  "POST /api/orders/:id/nhap-ke-toan": SO_TIEN,
-  "POST /api/orders/:id/payments/:receiptId/bien-lai/go": SO_TIEN,
   "POST /api/parties/:id/xoa": XOA,
   "POST /api/parties/:id/khoi-phuc": KHOI_PHUC,
   "POST /api/staff/:id/xoa": XOA,
@@ -517,4 +505,24 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/ve/quet": VE,
   "POST /api/ve/quet/:id/bo": VE,
   "POST /api/ledger/ky/:period/khoa": KHOA_KY,
+  // Đợt sửa cuối Task 7b mục 13 (soát Task 4 Bước 2, nhỏ 5): rời nhóm miễn — không nhận mã hồ sơ / tài khoản (TRAN_MIEN_HO_SO 45 → 26).
+  "POST /api/parties/anh-can-xoa/xoa": XOA_ANH_HET_GIU,
+  "POST /api/ledger/adjustment-requests/:requestId/approve": SO_TIEN_THEO_DONG,
+  "POST /api/ledger/adjustment-requests/:requestId/reject": SO_TIEN_THEO_DONG,
+  "POST /api/ledger/adjustment-requests/:requestId/withdraw": SO_TIEN_THEO_DONG,
+  "POST /api/ledger/company-receipts/:receiptId/confirm": SO_TIEN_THEO_DONG,
+  "POST /api/ledger/counterparty-receipts/:receiptId/confirm": SO_TIEN_THEO_DONG,
+  "POST /api/ledger/phan-dinh": SO_TIEN_THEO_DONG, // đề nghị phân định: thân chỉ mã đơn, số tiền, lý do — bên chịu chọn ở bước «quyết» (miễn)
+  "POST /api/ledger/phan-dinh-cua-toi/:id/phan-hoi": SO_TIEN_THEO_DONG,
+  "POST /api/ledger/tu-ghi/:auditId/da-soat": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/coc/duyet": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/coc/duyet/:duyetId/huy": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/coc/hoan-ngoai": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/coc/hoan-ngoai/:ghiId/xac-nhan": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/khoan-nop": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/khoan-nop/:nopId/bien-lai/go": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/khoan-nop/:nopId/tu-choi": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/nhap-ke-toan": SO_TIEN_THEO_DONG,
+  "POST /api/orders/:id/payments/:receiptId/bien-lai/go": SO_TIEN_THEO_DONG,
 };
