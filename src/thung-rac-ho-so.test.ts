@@ -637,3 +637,25 @@ async function datCongTac(w: W, vaiTro: string, bat: boolean) {
   const x = xt.json;
   return w.call("PUT", "/api/staff/quyen-xoa-theo-vai", { as: SUP, body: { vaiTro, bat, xemTruoc: { coThem: x.coThem, matDi: x.matDi, dangXuat: x.dangXuat, kieuCu: x.kieuCu, ngung: x.ngung } } });
 }
+
+// Task 5 Bước 2 (ruling 9; ADR-0240 Đ6): màn Quản lý tài khoản — danh sách, khối «Người giữ Quyền xoá» (nguồn «cấp riêng» NGUOI_CAP_RIENG) và sổ phiên bỏ tài khoản đã xoá; dòng «Cộng thêm» của
+// nó để nguyên (khôi phục y nguyên). Đối chứng: trước khi xoá, tài khoản có mặt ở cả ba chỗ.
+test("Quản lý tài khoản: tài khoản đã xoá không còn ở danh sách, khối «Người giữ Quyền xoá» (cấp riêng), sổ phiên; dòng «Cộng thêm» để nguyên", async () => {
+  const w = setup();
+  await w.token(QL); // một phiên của QL cho sổ phiên
+  const xem = async () => {
+    const ds = await w.call("GET", "/api/staff", { as: SUP });
+    assert.equal(ds.status, 200, ds.text);
+    const phien = await w.call("GET", "/api/sessions", { as: SUP });
+    assert.equal(phien.status, 200, phien.text);
+    const dong = (ds.json.staff as { id: string; quyenXoaNguon: string | null }[]).find((s) => s.id === QL);
+    return { coTrongDs: !!dong, nguon: dong?.quyenXoaNguon ?? null, coPhien: (phien.json.sessions as { staffId: string }[]).some((s) => s.staffId === QL) };
+  };
+  assert.deepEqual(await xem(), { coTrongDs: true, nguon: "cap_rieng", coPhien: true }, "đối chứng: trước khi xoá");
+  assert.equal((await xoaTk(w, SUP, QL)).status, 200);
+  assert.deepEqual(await xem(), { coTrongDs: false, nguon: null, coPhien: false });
+  assert.equal(dem(w, "SELECT count(*) AS n FROM stf_permission_adjustment WHERE staff_id = ? AND valid_to_at IS NULL", QL), 1, "dòng «Cộng thêm» để nguyên");
+  const vai = await w.call("GET", `/api/staff/${QL}/roles`, { as: ADM });
+  assert.equal(vai.status, 410, vai.text);
+  assert.equal((await w.call("GET", `/api/staff/${QL}/roles`, { as: SUP })).status, 200, "Toàn quyền mở thẳng được (ruling 8a)");
+});

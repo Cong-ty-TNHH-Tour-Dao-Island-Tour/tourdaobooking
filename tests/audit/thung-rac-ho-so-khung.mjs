@@ -111,14 +111,10 @@ export const CHUA_LOC_HO_SO = [
   "GET /api/ledger/ben/:partyId", // chờ người điều phối: sổ của một bên (sổ tiền, P2-1 — chuyển sang ngoại lệ) hay mở thẳng hồ sơ (Task 6 billing: 410)
   "GET /api/orders/:id", // Task 6 (orders): ghế bên ngoài (tài khoản lai) nhận mã người lập đã xoá
   "GET /api/orders/nguoi-lap", // Task 6 (orders): ô chọn «Người lập» còn người đã xoá
-  "GET /api/parties/:id", // Task 5 (N2): mở thẳng hồ sơ đã xoá ⇒ 410
-  "GET /api/parties/:id/documents", // Task 5 Bước 3: giấy tờ của hồ sơ đã xoá ⇒ 410
-  "GET /api/parties/lookup", // Task 5 (N1 LOOKUP): tra SĐT ra hồ sơ đã xoá
+  // Task 5 (2026-12-04) đã lọc và rút: GET /api/parties/:id, …/documents (410, Toàn quyền mở thẳng), GET /api/parties/lookup (N1), GET /api/sessions, GET /api/staff (N4),
+  // GET /api/staff/:id/roles (410, Toàn quyền mở thẳng).
   "GET /api/pricing/cap-hien-hanh", // Task 6 (pricing): bảng cấp còn mã hồ sơ đã xoá
   "GET /api/pricing/ho-so/:id/hoa-hong", // Task 6 (pricing): mở thẳng hồ sơ đã xoá ⇒ 410
-  "GET /api/sessions", // Task 5 Bước 2 (N4): phiên của tài khoản đã xoá
-  "GET /api/staff", // Task 5 Bước 2 (N4): danh sách tài khoản còn tài khoản đã xoá (tên, SĐT)
-  "GET /api/staff/:id/roles", // Task 5 Bước 2: mở thẳng tài khoản đã xoá ⇒ 410
   "GET /api/thong-bao", // Task 6 (thongbao): hộp tin còn câu nêu tên người đã xoá
   "GET /api/tra-sau/han-muc/:partyId", // Task 6 (billing): mở thẳng hồ sơ đã xoá ⇒ 410
   "GET /api/tra-sau/han-muc/:partyId/don", // Task 6 (billing): mở thẳng hồ sơ đã xoá ⇒ 410
@@ -182,7 +178,7 @@ export const TRANG_THUNG_RAC_HO_SO = {
  * Trần số mục của hai danh sách tạm (lúc lưu vòng sửa 1 của Task 4). Chỉ được HẠ: lọc xong / gieo tới thì hạ trần theo TRONG CÙNG lần lưu — bài tĩnh đòi số mục BẰNG trần
  * và trần không vượt số lúc lưu.
  */
-export const TRAN_CHUA_LOC_HO_SO = 18;
+export const TRAN_CHUA_LOC_HO_SO = 12; // 18 lúc lưu vòng sửa 1 của Task 4; Task 5: −6 (parties, staff, accounts)
 export const TRAN_CHUA_NHAY_HO_SO = 72;
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế — không thì bài quét route đó rỗng nghĩa («gieo không đủ»). */

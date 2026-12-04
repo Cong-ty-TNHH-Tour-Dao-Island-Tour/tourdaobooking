@@ -17,6 +17,14 @@ const TRONG_THUNG_RAC = defineSql("staff", "thung_rac_tai_khoan_co_dong_mo", "SE
 export async function taiKhoanTrongThungRac(db: D1Database, staffId: string): Promise<boolean> {
   return ((await db.prepare(TRONG_THUNG_RAC).bind(staffId).first<{ co: number }>())?.co ?? 0) !== 0;
 }
+/**
+ * MỌI tài khoản đang ở Thùng rác (ADR-0238 Phần 2, Task 5 Bước 2 — N4): đường đọc của màn Quản lý tài khoản (danh sách, sổ phiên, khối «Người giữ Quyền xoá») lọc bằng tập này — MỘT truy vấn
+ * cho cả màn. Câu chung `LIST` / `listAll` KHÔNG đổi (module khác — dispatch, thongbao, feedback — đọc nó theo luật riêng; lọc ở đó là Task 6).
+ */
+const DA_XOA_TAT_CA = defineSql("staff", "thung_rac_tai_khoan_tat_ca", "SELECT x.staff_id FROM v_stf_staff_trash x");
+export async function taiKhoanDaXoaTatCa(db: D1Database): Promise<Set<string>> {
+  return new Set((await db.prepare(DA_XOA_TAT_CA).all<{ staff_id: string }>()).results.map((r) => r.staff_id));
+}
 
 /** Xoá: dòng mở. `?5` = lý do (NULL khi người xoá để trống — cột nhận NULL, 0198). Lần hai vấp chỉ mục duy nhất một phần ⇒ cả lô lui. */
 const CHEN = defineSql(

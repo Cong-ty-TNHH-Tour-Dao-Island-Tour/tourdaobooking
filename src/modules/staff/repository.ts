@@ -331,11 +331,15 @@ export async function demTaiKhoanKieuCuGiuQuyen(db: D1Database, goc: GocQuyenXoa
   return (await db.prepare(DEM_KIEU_CU).bind(goc).first<{ n: number }>())?.n ?? 0;
 }
 
-/** Người đang giữ dòng «Cộng thêm» «Quyền xoá» — «cấp riêng» ở danh sách tài khoản. */
+/**
+ * Người đang giữ dòng «Cộng thêm» «Quyền xoá» — «cấp riêng» ở danh sách tài khoản. ADR-0238 Phần 2 (Task 5 Bước 2; ruling 9): bỏ tài khoản ở Thùng rác (dòng «Cộng thêm» của nó để nguyên
+ * để khôi phục y nguyên, nhưng không hiện ở khối «Người giữ Quyền xoá»). Chỉ accounts gọi (màn Quản lý tài khoản).
+ */
 const NGUOI_CAP_RIENG = defineSql(
   "staff",
   "quyen_xoa_nguoi_cap_rieng",
-  `SELECT staff_id FROM stf_permission_adjustment WHERE permission_type_code = 'DATA_TRASH' AND direction = 'ADD' AND valid_to_at IS NULL`,
+  `SELECT staff_id FROM stf_permission_adjustment WHERE permission_type_code = 'DATA_TRASH' AND direction = 'ADD' AND valid_to_at IS NULL
+     AND staff_id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)`,
 );
 export async function docNguoiCapRiengQuyenXoa(db: D1Database): Promise<Set<string>> {
   return new Set((await db.prepare(NGUOI_CAP_RIENG).all<{ staff_id: string }>()).results.map((r) => r.staff_id));

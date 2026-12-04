@@ -69,6 +69,7 @@ const LIST_SELECT = `SELECT p.id, p.party_kind, p.display_name, p.active,
   FROM v_pty_party_label p`;
 
 // ?2 loại, ?3 LIKE tên, ?4 LIKE số (chuẩn hoá — CHỈ liên hệ SĐT / email: chữ số của liên hệ ĐỊA CHỈ không được dò ra người, ADR-0122 đ5), ?5 mã vai trò, ?6 địa điểm, ?7 gồm cả đã ngưng, ?8 giới hạn, ?9 vị trí bắt đầu
+// ADR-0238 Phần 2 (Task 5 Bước 1 — N1): hồ sơ ở Thùng rác (cả tập) không bao giờ vào danh sách, kể cả «gồm cả đã ngưng» — Toàn quyền xem ở trang «Dữ liệu đã xoá».
 const LIST = defineSql(
   "parties",
   "list",
@@ -82,16 +83,19 @@ const LIST = defineSql(
                        AND r.valid_from_date <= ?1 AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?1)))
      AND NOT EXISTS (SELECT 1 FROM pty_party m WHERE m.id = p.id AND m.merged_into_id IS NOT NULL)
      AND (?7 = 1 OR p.active = 1)
+     AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY p.sort_key COLLATE NOCASE, p.id LIMIT ?8 OFFSET ?9`,
 );
 
 // ?2 = số điện thoại đã chuẩn hoá. Chỉ liên hệ đang mở. Không chặn tạo trùng — chỉ để giao diện hỏi "dùng có sẵn hay tạo mới" (ADR-0001 mục 8).
+// ADR-0238 Phần 2 (Task 5 Bước 1 — N1): bỏ hồ sơ ở Thùng rác (cả tập). Số của hồ sơ đã xoá không giữ chỗ (kế hoạch «Quyết định»): tra trùng không thấy hồ sơ đã xoá.
 const LOOKUP = defineSql(
   "parties",
   "lookup_phone",
   `${LIST_SELECT}
    WHERE p.id IN (SELECT c.party_id FROM pty_contact_point c WHERE c.contact_kind_code = 'PHONE' AND c.value_normalized = ?2 AND c.valid_to_date IS NULL)
      AND NOT EXISTS (SELECT 1 FROM pty_party m WHERE m.id = p.id AND m.merged_into_id IS NOT NULL)
+     AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY p.sort_key COLLATE NOCASE, p.id LIMIT 20`,
 );
 

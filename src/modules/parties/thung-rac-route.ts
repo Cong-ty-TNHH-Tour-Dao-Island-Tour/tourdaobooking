@@ -12,7 +12,7 @@ import { error, json, readJson } from "../../shared/http";
 import { can } from "../../shared/permissions";
 import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaHoSo } from "../../shared/quyen-xoa";
 import { route } from "../../shared/router";
-import { CAU_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
 import { CAU_CHUA_KIEM_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laHoSoVuaGanTaiKhoan, loaiVuongXoa, lyDoCotThungRac, thanVuongXoa, vuongSauGac } from "../../shared/thung-rac-ho-so";
 import { PARTY_ID_RE } from "./rules";
 import { findParty, isOwnerCompanyParty } from "./repository";
@@ -32,6 +32,15 @@ const KHOI_PHUC_QUA_TAI_KHOAN = () =>
 const laLoiDaXoa = (e: unknown): boolean => /\bda_xoa:/.test(e instanceof Error ? e.message : String(e));
 
 const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
+
+/**
+ * ĐƯỜNG ĐỌC mở thẳng một hồ sơ (ADR-0238 Phần 2, Task 5 Bước 1, 3; khuôn `xetDonDaXoa` của Phần 1; kế hoạch «410 hay 404», ruling 8a): gọi SAU mọi cổng xem của route. Hồ sơ (cả tập — hồ sơ phụ
+ * của hồ sơ đã xoá) ở Thùng rác ⇒ người không giữ ô `data.restore` nhận 410 câu chung, không nội dung; Toàn quyền mở thẳng được (`daXoa: true`).
+ */
+export async function xetHoSoDaXoa(db: D1Database, staff: Parameters<typeof can>[0], partyId: string): Promise<{ chan: Response } | { daXoa: boolean }> {
+  if (!(await hoSoTrongThungRac(db, partyId))) return { daXoa: false };
+  return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
+}
 
 export const thungRacHoSoRoutes = () => [
   // Trang «Thùng rác» — khối Hồ sơ (Đ6): chỉ Toàn quyền (ô `data.restore`). Đứng TRƯỚC `GET /api/parties/:id`. Hồ sơ của tài khoản đã xoá nằm ở `GET /api/staff/thung-rac`.

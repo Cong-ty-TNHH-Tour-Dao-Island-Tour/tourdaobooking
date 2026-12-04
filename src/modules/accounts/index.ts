@@ -21,7 +21,9 @@ import {
   dauXacMinhTaiKhoan, generatePin, getAccountRoleState, getStaffAccount, isValidPin, listStaffAccounts, mfaDeadlinesOf, normalizePhone, renameAccountStatements, roleChangeStatements,
   setPermissionStatements, setPinStatement, tenVaiTaiKhoan, demTaiKhoanKieuCuGiuQuyen, docChinhSachQuyenXoa, docDauVaoDoiCongTac, docNguoiCapRiengQuyenXoa, doiCongTacStatements, touchCredentialsStatement, updateStaffStatement, validateFreshPin, validateNewPin, type StaffAccount,
   MFA_ENROLL_WINDOW_MS, mfaEnrollWindowStatement, mfaGraceIfNullStatement, mfaSauDoiQuyen, mfaGraceOnReactivate, mfaGraceTheoId, datThanhDuoiStatement,
+  taiKhoanDaXoaTatCa, taiKhoanTrongThungRac,
 } from "../staff";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import type {
   AccountMfaResponse, MfaEmailStartResponse, MfaRecoveryCodesResponse, MfaTotpConfirmResponse, MfaTotpStartResponse, PartyMatchResponse, PasskeyCreationOptionsResponse, PasskeyListResponse, PasskeyResponse, PasskeyRequestOptionsResponse, SessionListResponse, SessionPolicyPreviewResponse,
   PhienCuAnDanhKetQua, PhienCuAnDanhResponse,
@@ -181,6 +183,15 @@ async function target(ctx: Ctx): Promise<StaffAccount | null> {
   return UUID_RE.test(id) ? getStaffAccount(ctx.env.DB, id) : null;
 }
 
+/**
+ * ĐƯỜNG ĐỌC của màn Quản lý tài khoản (ADR-0238 Phần 2, Task 5 Bước 2 — N4): danh sách tài khoản BỎ tài khoản ở Thùng rác (Toàn quyền xem ở trang «Dữ liệu đã xoá»). Câu chung
+ * `listStaffAccounts` không đổi — module khác đọc nó theo luật riêng (Task 6). Hai truy vấn, một lần cho cả màn.
+ */
+async function listStaffAccountsConSong(db: D1Database): Promise<StaffAccount[]> {
+  const [ds, daXoa] = await Promise.all([listStaffAccounts(db), taiKhoanDaXoaTatCa(db)]);
+  return ds.filter((s) => !daXoa.has(s.id));
+}
+
 export interface StaffPatch {
   fullName?: string;
   phone?: string;
@@ -306,7 +317,7 @@ function nguonQuyenXoaTheoId(staff: readonly StaffAccount[], roles: ReadonlyMap<
 }
 /** Ba dòng sau khi lưu (đọc lại từ CSDL). Route chỉ Toàn quyền gọi nên `nguoiDoi` luôn trả. */
 async function dongSauKhiLuu(db: D1Database): Promise<QuyenXoaTheoVaiDong[]> {
-  const [cs, capRieng, staff] = await Promise.all([docChinhSachQuyenXoa(db), docNguoiCapRiengQuyenXoa(db), listStaffAccounts(db)]);
+  const [cs, capRieng, staff] = await Promise.all([docChinhSachQuyenXoa(db), docNguoiCapRiengQuyenXoa(db), listStaffAccountsConSong(db)]);
   return dongQuyenXoaTheoVai(cs.hang, staff, nguonQuyenXoaTheoId(staff, await accountRoleCodes(db, staff), cs.chinhSach, capRieng), true);
 }
 /** Ba dòng công tắc cho màn Quản lý tài khoản. `nguoiDoi` chỉ cho Toàn quyền (người đổi là Toàn quyền — vai ẩn, ADR-0042). */
@@ -582,7 +593,7 @@ export const accountsModule: AppModule = {
     route("GET", "/api/staff", "accounts", async ({ env, staff: admin, taiKhoanChuaKichHoat }) => {
       if (!can(admin, "account.view")) return NOT_ACCOUNT_VIEW();
       const [staff, locked, mfaLocked, passkeys, loaiYeuTo, anHan, tenVai] = await Promise.all([
-        listStaffAccounts(env.DB), lockedPhones(env.DB), lockedMfaStaffIds(env.DB), countActivePasskeys(env.DB), factorKindsByStaff(env.DB), mfaGraceTheoId(env.DB),
+        listStaffAccountsConSong(env.DB), lockedPhones(env.DB), lockedMfaStaffIds(env.DB), countActivePasskeys(env.DB), factorKindsByStaff(env.DB), mfaGraceTheoId(env.DB),
         tenVaiTaiKhoan(env.DB),
       ]);
       const roles = await accountRoleCodes(env.DB, staff);
@@ -843,6 +854,8 @@ export const accountsModule: AppModule = {
       const t = await target(ctx);
       if (!t) return NOT_FOUND();
       if (!mayManage(ctx.staff, t)) return NOT_MANAGER(); // ADR-0042: vai + chỉnh riêng của tài khoản Toàn quyền/Quản trị khác không lộ cho Quản trị
+      // ADR-0238 Phần 2 (Task 5 Bước 2): tài khoản ở Thùng rác ⇒ 410 sau mọi cổng xem; Toàn quyền (ô data.restore) mở thẳng được (ruling 8a).
+      if (!can(ctx.staff, "data.restore") && (await taiKhoanTrongThungRac(ctx.env.DB, t.id))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
       const state = await getAccountRoleState(ctx.env.DB, t, vnToday(new Date()));
       if (!state) return NO_PARTY();
       return json({ roles: state.roles, adds: state.adds, removes: state.removes, reason: state.reason } satisfies StaffRolesResponse);
@@ -1295,7 +1308,9 @@ export const accountsModule: AppModule = {
       if (staffId !== null && !UUID_RE.test(staffId)) return error(400, "invalid_input", "Mã tài khoản không hợp lệ.");
       const liveOnly = url.searchParams.get("live") === "1";
       const nowIso = new Date().toISOString();
-      const rows = await listSessions(env.DB, staffId, liveOnly, nowIso);
+      // ADR-0238 Phần 2 (Task 5 Bước 2 — N4): phiên của tài khoản ở Thùng rác (đã đóng cùng lô Xoá) không hiện ở sổ phiên.
+      const [tatCa, daXoa] = await Promise.all([listSessions(env.DB, staffId, liveOnly, nowIso), taiKhoanDaXoaTatCa(env.DB)]);
+      const rows = tatCa.filter((r) => !daXoa.has(r.staff_id));
       const owners = await chuPhienTheoId(env.DB, [...new Set(rows.map((r) => r.staff_id))]);
       // Nút "Gỡ phiên + đặt lại PIN" chỉ hiện khi route reset-pin sẽ nhận: MỘT hàm datLaiPinDuoc (src/shared/roles.ts) — hai ô, không phải chính mình,
       // cấp dưới, luật quyền tiền (ADR-0090 đ2). Máy chủ tính để giao diện không chép luật cấp bậc.

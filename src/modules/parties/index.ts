@@ -64,7 +64,7 @@ const CAM_MOI = () => error(403, "forbidden", "Chỉ người quản lý của t
 import { DO_DANG_SAU_MS, LOAI_NOI_DUNG, LY_DO_XOA_TEP, TOI_DA_THAN, bamSha256, dauPhanHoiTep, khoaNgauNhien, kiemTepTaiLen } from "./tep";
 import { chepBanNgoai, ghiRoiXoaKho, xoaKhoiKho } from "./kho-tep";
 import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoTrongThungRac } from "./thung-rac-repo";
-import { thungRacHoSoRoutes } from "./thung-rac-route";
+import { thungRacHoSoRoutes, xetHoSoDaXoa } from "./thung-rac-route";
 import { CAU_KHONG_GUI, kiemChinhSach, kiemPhieuTuKhai, lyDoKhongGhi, lyDoKhongGui, type LoaiPhieu, type TinhTrangTuKhai } from "./tu-khai";
 import { nhanLoaiPhieu } from "../../shared/tu-khai-hien-thi";
 import { CAU_KHONG_GUI_XOA, LY_DO_TU_CHOI_XOA } from "../../shared/xoa-an-danh-hien-thi";
@@ -1928,6 +1928,9 @@ export const partiesModule: AppModule = {
       const id = idParam(params, "id", PARTY_ID_RE);
       const party = id ? await findParty(env.DB, id) : null;
       if (!id || !party) return NOT_FOUND();
+      // ADR-0238 Phần 2 (Task 5 Bước 3): giấy tờ của hồ sơ đã xoá ⇒ 410 sau cổng xem; Toàn quyền mở thẳng được (ruling 8a).
+      const xoa = await xetHoSoDaXoa(env.DB, staff, id);
+      if ("chan" in xoa) return xoa.chan;
       const warnDays = await nguongHetHan();
       if (party.party_kind !== "PERSON") return json({ documents: [], warnDays } satisfies PersonDocumentListResponse);
       const today = vnToday(new Date());
@@ -2334,7 +2337,11 @@ export const partiesModule: AppModule = {
       const { params, staff } = ctx;
       if (!can(staff, "party.view")) return FORBIDDEN_VIEW();
       const id = idParam(params, "id", PARTY_ID_RE);
-      return id ? respondParty(ctx, id) : NOT_FOUND();
+      if (!id) return NOT_FOUND();
+      // ADR-0238 Phần 2 (Task 5 Bước 1 — N2): hồ sơ ở Thùng rác (cả tập) ⇒ 410 sau cổng xem; Toàn quyền mở thẳng được (ruling 8a).
+      const xoa = await xetHoSoDaXoa(ctx.env.DB, staff, id);
+      if ("chan" in xoa) return xoa.chan;
+      return respondParty(ctx, id);
     }),
 
     route("PUT", "/api/parties/:id", "office", async (ctx) => {
