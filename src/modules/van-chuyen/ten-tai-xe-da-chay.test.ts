@@ -44,3 +44,28 @@ test("ruling 30 — tài xế (hồ sơ không tài khoản) ở Thùng rác: ch
     tat();
   }
 });
+
+test("ruling 30 (vòng sửa 1 Task 6 phần 2, soát m8) — chuyến ĐANG CHẠY của người THÔI lái (không xoá): người đó rời bảng tài xế điều phối ⇒ chi tiết chuyến và lịch ngày hiện câu trung tính «(không còn là tài xế)» như trước Phần 1 — tên người đã lái chỉ giữ trên chuyến đã kết thúc", async () => {
+  const tat = batDongHo();
+  try {
+    const w = setup();
+    const tx = `pty-${uuid()}`;
+    w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', ?, 1, ?, ?)").run(tx, "Tài Xế Thôi Lái Qzvw", AT, AT);
+    w.sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(tx, "Tài Xế Thôi Lái Qzvw", AT, AT);
+    thanhTaiXe(w, tx);
+    const d = (await taoChuyen(w, { xe: xe(w), taiXe: tx, bd: "12:30", kt: "14:00" })).chuyen.id as string;
+    assert.equal((await tienDo(w, "van-phong", d, "xuat-ben")).status, 200, "xuất bến");
+    // Thôi lái: kết thúc vai tài xế công ty (hồ sơ không xoá — không ở Thùng rác). Chèn thẳng ngày kết thúc: dòng vai do khung thử gieo (thanhTaiXe) mang mã «r-k-…» không đúng khuôn mã
+    // dòng của route kết thúc vai (ROW_ID_RE ⇒ 404), và bài chỉ cần trạng thái «không còn ở bảng tài xế điều phối» (câu DRIVERS_FOR_DISPATCH: vai mở = valid_to_date NULL).
+    w.sqlite.prepare("UPDATE pty_party_role SET valid_to_date = '2027-03-10', updated_at = ? WHERE party_id = ? AND role_type_code = 'DRIVER_INTERNAL' AND valid_to_date IS NULL").run(AT, tx);
+    assert.equal(w.q("SELECT count(*) n FROM v_pty_party_trash WHERE party_id = ?", tx)[0].n, 0, "hồ sơ không ở Thùng rác");
+    const ct = (await w.call("GET", `/api/van-chuyen/chuyen/${d}`, { as: SALES })).json.chuyen;
+    assert.equal(ct.trangThai, "RUNNING", "chuyến đang chạy");
+    assert.equal(ct.taiXe?.ten, KHONG_CON, "chi tiết chuyến: người thôi lái ⇒ câu trung tính, không tên");
+    const lich = await w.call("GET", `/api/van-chuyen/lich?ngay=${NGAY}`, { as: SALES });
+    assert.equal(lich.status, 200, lich.text);
+    assert.equal((lich.json.chuyen as { id: string; taiXe: { ten: string } | null }[]).find((x) => x.id === d)?.taiXe?.ten, KHONG_CON, "lịch ngày: câu trung tính, không tên");
+  } finally {
+    tat();
+  }
+});
