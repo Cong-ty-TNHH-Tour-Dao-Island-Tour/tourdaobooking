@@ -767,7 +767,7 @@ else {
   } // lối từ trang «Dữ liệu đã xoá»: khối hiện sau lần nạp nên trình duyệt chưa nhảy tới được
   // ADR-0238 Đ6 (đặc tả ADR-0240 Đ4): lối «Sửa» ở khối «Người giữ Quyền xoá» (trên trang này) — `/staff?id=<mã tài khoản>` mở thẳng màn sửa có sẵn của đúng tài khoản đó (khi người xem quản lý
   // được tài khoản — cùng điều kiện nút «Sửa» của dòng). Không lệnh ghi mới: cấp / gỡ «Quyền xoá» vẫn qua đường đổi quyền có sẵn.
-  // `?hoSo=<mã hồ sơ>` (ADR-0238 Phần 2, đợt sửa cuối Task 7b mục 21): lối «Xoá ở Quản lý tài khoản» của Danh bạ chỉ biết HỒ SƠ — mở đúng tài khoản gắn hồ sơ đó, cùng điều kiện.
+  // `?hoSo=<mã hồ sơ>` (ADR-0238 Phần 2, đợt sửa cuối Task 7b mục 21): lối «Mở tài khoản để xoá» của Danh bạ chỉ biết HỒ SƠ — mở đúng tài khoản gắn hồ sơ đó, cùng điều kiện.
   const thamSo = new URLSearchParams(location.search);
   const idMo = thamSo.get("id");
   const hoSoMo = thamSo.get("hoSo");
