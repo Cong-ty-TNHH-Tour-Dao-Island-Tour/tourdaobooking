@@ -664,6 +664,30 @@ test("Quản lý tài khoản: tài khoản đã xoá không còn ở danh sách
   assert.equal((await w.call("GET", `/api/staff/${QL}/roles`, { as: SUP })).status, 200, "Toàn quyền mở thẳng được (ruling 8a)");
 });
 
+// Vòng sửa 1 sau soát Task 5 (m9): khối «Quyền xoá theo vai trò» (ADR-0240 Đ6) — số người nhờ vai giữ «Quyền xoá» ở màn Quản lý tài khoản (GET /api/staff, `quyenXoaTheoVai`) và ở các dòng
+// trả về sau khi lưu công tắc (PUT /api/staff/quyen-xoa-theo-vai, `rows` — dongSauKhiLuu) — KHÔNG đếm tài khoản đã xoá (ruling 9). Đối chứng: trước khi xoá, cả hai đếm đủ.
+test("vòng sửa 1 (m9): khối «Quyền xoá theo vai trò» ở màn Quản lý tài khoản và các dòng trả về sau khi lưu công tắc không đếm tài khoản đã xoá", async () => {
+  const w = setup();
+  const K1 = sid(91);
+  const K2 = sid(92);
+  seedStaff(w.sqlite, { id: K1, phone: "0907238391", name: "Kế Toán Vai Một", perms: ["ACCOUNTING"], vai: "ACCOUNTANT" });
+  seedStaff(w.sqlite, { id: K2, phone: "0907238392", name: "Kế Toán Vai Hai", perms: ["ACCOUNTING"], vai: "ACCOUNTANT" });
+  const bat = await datCongTac(w, "ACCOUNTING", true);
+  assert.equal(bat.status, 200, bat.text);
+  const soNho = async () => {
+    const ds = await w.call("GET", "/api/staff", { as: SUP });
+    assert.equal(ds.status, 200, ds.text);
+    const luu = await datCongTac(w, "ACCOUNTING", true); // đã bật: không ghi, vẫn trả các dòng đọc lại sau khi lưu (dongSauKhiLuu)
+    assert.equal(luu.status, 200, luu.text);
+    assert.equal(luu.json.daDoi, false);
+    const dong = (rows: { goc: string; soNguoiNhoVaiTro: number }[]) => rows.find((r) => r.goc === "ACCOUNTING")!.soNguoiNhoVaiTro;
+    return { manHinh: dong(ds.json.quyenXoaTheoVai), sauKhiLuu: dong(luu.json.rows) };
+  };
+  assert.deepEqual(await soNho(), { manHinh: 2, sauKhiLuu: 2 }, "đối chứng: hai Kế toán nhờ vai giữ «Quyền xoá»");
+  assert.equal((await xoaTk(w, SUP, K1)).status, 200);
+  assert.deepEqual(await soNho(), { manHinh: 1, sauKhiLuu: 1 }, "tài khoản đã xoá không còn được đếm");
+});
+
 // ---- Vòng sửa 1 sau soát Task 5 (m5): sổ phiên (GET /api/sessions, chỉ Toàn quyền — auth.session.viewAll) bỏ tài khoản đã xoá NGAY TRONG CÂU, trước LIMIT 200 (trước đây lọc sau: phiên
 // của tài khoản đã xoá chiếm trang, phiên người còn sống rơi khỏi trang). `?staffId=<tài khoản đã xoá>` theo luật đường dẫn mở thẳng như GET /api/staff/:id/roles: ghế xem được mà không giữ
 // ô data.restore ⇒ 410 (hôm nay không ghế nào như vậy — hai ô cùng chỉ Toàn quyền); Toàn quyền mở thẳng được (ruling 8a); ghế không xem được giữ 403 như với tài khoản còn sống.
