@@ -382,6 +382,22 @@ test("T8, T9: công ty còn nợ giá vốn / hoa hồng của bên chịu ⇒ k
   assert.deepEqual([ben.congTyNo.tong, ben.khoanPhanDinh.tong, ben.lech], [500_000, 200_000, 0]);
 });
 
+test("ADR-0238 Phần 2 (Task 6 phần 2, Minor 8 — «bỏ hàng hồ sơ đã xoá có số dư 0»): bên chỉ còn khoản phân định mà TỔNG số dư 0 (bù bằng hoa hồng) — còn sống ⇒ Sổ công nợ vẫn hiện hàng; bị xoá ⇒ bỏ hàng", async () => {
+  const w = setup();
+  const id = await daGiao(w);
+  const { r } = await deNghiVaQuyet(w, id, 200_000, { truongHop: "T9", benChiuPartyId: `pty-${KT2}`, coTienRa: true });
+  assert.equal((await ghi(w, r, { hinhThuc: "CASH" })).status, 201);
+  const giao0 = String(w.q("SELECT id FROM bil_posting WHERE order_id = ? AND kind_code = 'DELIVERED'", id)[0].id);
+  const ct = String(w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id);
+  // Hoa hồng công ty còn nợ KT2 đúng bằng khoản phân định ⇒ tổng số dư 0 (hồ sơ xoá được), khoản vẫn > 0 (hàng «chỉ có khoản» của tachSoDu).
+  w.sqlite.prepare("INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, order_service_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 200000, 'HOA_HONG', ?, ?, ?, ?, ?, ?)").run(uuid(), giao0, ct, `pty-${KT2}`, id, `${id}-s`, AT, KT, AT, KT);
+  const hang = async () => (await w.call("GET", "/api/ledger", { as: KT })).json.soDu.find((x: { partyId: string }) => x.partyId === `pty-${KT2}`);
+  assert.deepEqual([(await hang())?.dangGiu, (await hang())?.khoanPhanDinh], [-200_000, 200_000], "còn sống: hàng «chỉ có khoản» vẫn hiện");
+  const x = await w.call("POST", `/api/staff/${KT2}/xoa`, { as: SA, body: { lyDo: "Nhân viên nghỉ việc" } });
+  assert.equal(x.status, 200, `xoá tài khoản bằng route Xoá (tổng số dư 0): ${x.text}`);
+  assert.equal(await hang(), undefined, "đã xoá: Sổ công nợ bỏ hàng của bên có tổng số dư 0");
+});
+
 test("tachKhoanPhanDinh: chỉ tiền NỘP vượt tiền giữ mới trừ vào khoản; số tổng không đổi", async () => {
   const { tachKhoanPhanDinh: t } = await import("./rules.ts");
   assert.deepEqual(t({ giuHo: -40, nop: -40, khac: 0, khoan: 100 }), { dangGiu: 0, phaiNop: 60 });
