@@ -38,6 +38,7 @@ import { DEM_CAP_TU_DANG_KY_THEO_CAP, DEM_GAN_DOI_TAC_DA_XOA_THEO_CAP, DEM_GAN_D
 import { DEM_GIAM_PHI_THEO_CAP } from "./modules/pricing/giam-phi-don-repo.ts";
 import { DEM_PHI_DON_THEO_CAP } from "./modules/pricing/phi-don-repo.ts";
 import { DEM_GOI_Y_THEO_CAP } from "./modules/billing/tra-sau-repo.ts";
+import { DEM_DON_CHO_CHUP_BU_THEO_MUC, DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC, DK_CHO_CHUP_BU_GOC } from "./modules/orders/thuong-mai-repo.ts";
 
 const sqlCua = (khoa: string): string => {
   const e = registeredSql().find((x) => `${x.module}.${x.name}` === khoa);
@@ -135,6 +136,11 @@ const CAP: readonly Cap[] = [
   { doc: "pricing.transfer_discount_xoa_cap_vuong", cot: [["ct_giam_phi", DEM_GIAM_PHI_THEO_CAP, "pricing.transfer_discount_xoa_cap_gac"]] },
   { doc: "pricing.transfer_fee_xoa_cap_vuong", cot: [["ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP, "pricing.transfer_fee_xoa_cap_gac"]] },
   { doc: "billing.credit_tier_default_xoa_cap_vuong", cot: [["ct_goi_y_tra_sau", DEM_GOI_Y_THEO_CAP, "billing.credit_tier_default_xoa_cap_gac"]] },
+  // ---- ADR-0238 Phần 3, Task 3 — Xoá MỨC HOA HỒNG (ruling 6: `DK_CHO_CHUP_BU`) ----
+  {
+    doc: "orders.thung_rac_muc_don_cho_chup_bu",
+    cot: [["mh_don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_THEO_MUC, "orders.thung_rac_muc_gac_don_cho_chup_bu"], ["mh_don_da_xoa_cho_chup_bu", DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC, "orders.thung_rac_muc_gac_don_da_xoa_chua_chup"]],
+  },
   {
     doc: "staff.xoa_tai_khoan_vuong",
     cot: [["toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI, "staff.xoa_tai_khoan_gac_toan_quyen"], ["quan_tri_cuoi", DEM_QUAN_TRI_CUOI, "staff.xoa_tai_khoan_gac_quan_tri"]],
@@ -229,4 +235,10 @@ test("chụp bù (ruling 14): danh sách «chờ chụp bù» và điều kiện
   }
   assert.equal(sqlCua("pricing.xoa_ho_so_ky_dieu_khoan"), `SELECT ${DK_KY_DIEU_KHOAN_CUA_TAP} AS ky`);
   assert.equal(sqlCua("pricing.xoa_ho_so_gac_ky_dieu_khoan"), cauGacVuongMau("dieu_khoan_doi", `${DK_KY_DIEU_KHOAN_CUA_TAP} IS NOT ?2`));
+});
+
+test("ruling 6 (Task 3): điều kiện Xoá mức dùng ĐÚNG `DK_CHO_CHUP_BU` (một định nghĩa với route «Chụp bù» và điều kiện Xoá hồ sơ); vế đơn đã xoá dựng từ CÙNG ba vế gốc", () => {
+  assert.equal(DK_CHO_CHUP_BU("o"), `${DK_CHO_CHUP_BU_GOC("o")} AND NOT EXISTS (SELECT 1 FROM ord_order_trash t_xoa WHERE t_xoa.order_id = o.id AND t_xoa.restored_at IS NULL)`);
+  assert.ok(DEM_DON_CHO_CHUP_BU_THEO_MUC.includes(DK_CHO_CHUP_BU("o")), "đơn còn sống: nguyên văn DK_CHO_CHUP_BU");
+  assert.ok(DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC.includes(`${DK_CHO_CHUP_BU_GOC("o")} AND NOT NOT EXISTS`), "đơn đã xoá: ba vế gốc + phủ định của «đơn còn sống»");
 });

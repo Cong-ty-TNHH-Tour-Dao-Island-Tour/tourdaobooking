@@ -40,8 +40,8 @@ import {
   cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac, hoSoTrongThungRac, cauGacToChucCuaTap, demToChucCuaTap,
   cauGacLoaiDoiTacParties, demVuongLoaiDoiTacParties, loaiDoiTacTrongThungRac,
 } from "./modules/parties";
-import { capMacDinhChoDuyet, capSeApChoDuyet, capTrongThungRac, cauGacCapPricing, cauGacDichVuPricing, cauGacLoaiDoiTacPricing, demVuongCapPricing, demVuongDichVuPricing, demVuongLoaiDoiTacPricing, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
-import { cauGacDichVuOrders, demVuongDichVuOrders, cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
+import { capMacDinhChoDuyet, capSeApChoDuyet, capTrongThungRac, mucTrongThungRac, thoiHanMuc, cauGacCapPricing, cauGacDichVuPricing, cauGacLoaiDoiTacPricing, demVuongCapPricing, demVuongDichVuPricing, demVuongLoaiDoiTacPricing, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
+import { cauGacDichVuOrders, cauGacDonChoChupBuTheoMuc, demDonChoChupBuTheoMuc, demVuongDichVuOrders, cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
 import type { LoaiCauHinhXoa } from "./shared/thung-rac-cau-hinh";
@@ -405,6 +405,24 @@ function cauGacCap(db: D1Database, ma: string): D1PreparedStatement[] {
   const homNay = vnToday(new Date());
   return [...cauGacCapPricing(db, ma, homNay, new Date().toISOString()), cauGacGoiYTraSauTheoCap(db, ma)];
 }
+/**
+ * MỨC HOA HỒNG (ADR-0238 Phần 3, Task 3; ruling 6): còn đơn chờ «Chụp bù» (CÙNG `DK_CHO_CHUP_BU` của orders) có ngày xác nhận trong thời hạn của mức — chụp bù chọn mức theo ngày đó (`rulesOn`
+ * không lọc mức đã xoá); thêm đơn ĐÃ XOÁ có cùng ba vế (khôi phục xong thì chụp bù được — phía an toàn của câu hỏi tiền). Thời hạn đọc từ pricing (pricing, orders không import nhau). Mức
+ * không có ⇒ ném ⇒ router trả 503 (route đã kiểm tồn tại trước).
+ */
+async function thoiHanMucCanCo(db: D1Database, ma: string): Promise<{ tu: string; den: string | null }> {
+  const k = await thoiHanMuc(db, ma);
+  if (!k) throw new Error("xoa_muc_khong_co");
+  return k;
+}
+async function demVuongMuc(db: D1Database, ma: string): Promise<Partial<Record<MaVuongXoa, number>>> {
+  const k = await thoiHanMucCanCo(db, ma);
+  return demDonChoChupBuTheoMuc(db, k.tu, k.den);
+}
+async function cauGacMuc(db: D1Database, ma: string): Promise<D1PreparedStatement[]> {
+  const k = await thoiHanMucCanCo(db, ma);
+  return cauGacDonChoChupBuTheoMuc(db, k.tu, k.den);
+}
 const loaiChuaDung = (loai: never): never => {
   throw new Error(`xoa_cau_hinh_loai_chua_dung:${String(loai)}`);
 };
@@ -412,18 +430,21 @@ export async function cauHinhTrongThungRac(db: D1Database, loai: LoaiCauHinhXoa,
   if (loai === "dich_vu") return dichVuTrongThungRac(db, ma);
   if (loai === "loai_doi_tac") return loaiDoiTacTrongThungRac(db, ma);
   if (loai === "cap") return capTrongThungRac(db, ma);
+  if (loai === "muc") return mucTrongThungRac(db, ma);
   return loaiChuaDung(loai);
 }
 export async function vuongXoaCauHinh(db: D1Database, loai: LoaiCauHinhXoa, ma: string): Promise<VuongXoa[]> {
   if (loai === "dich_vu") return vuongTuDem(await demVuongDichVu(db, ma));
   if (loai === "loai_doi_tac") return vuongTuDem(await demVuongLoaiDoiTac(db, ma));
   if (loai === "cap") return vuongTuDem(await demVuongCap(db, ma));
+  if (loai === "muc") return vuongTuDem(await demVuongMuc(db, ma));
   return loaiChuaDung(loai);
 }
 export async function cauGacXoaCauHinh(db: D1Database, loai: LoaiCauHinhXoa, ma: string): Promise<D1PreparedStatement[]> {
   if (loai === "dich_vu") return cauGacDichVu(db, ma);
   if (loai === "loai_doi_tac") return cauGacLoaiDoiTac(db, ma);
   if (loai === "cap") return cauGacCap(db, ma);
+  if (loai === "muc") return cauGacMuc(db, ma);
   return loaiChuaDung(loai);
 }
 

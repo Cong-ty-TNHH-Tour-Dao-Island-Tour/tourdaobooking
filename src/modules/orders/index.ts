@@ -507,6 +507,7 @@ export { cauGacDonDangLam, cauGacDonGanHoSo, demDonDangLam, demDonGanHoSo } from
 // ADR-0238 Phần 3 (Task 2): điều kiện chặn Xoá dịch vụ — đơn chưa xong có mã (kể cả đơn ở Thùng rác, ruling 3) và dấu «Trả lúc check-in». CHỈ gốc lắp ráp gọi.
 export { cauGacDichVuOrders, demVuongDichVuOrders } from "./thung-rac-repo";
 export { cauGacDonChoChupBuTrongKy, demDonChoChupBuTrongKy } from "./thuong-mai-repo"; // vòng sửa 1 (ruling 14): đơn chờ «Chụp bù» trong thời hạn điều khoản của tập
+export { cauGacDonChoChupBuTheoMuc, demDonChoChupBuTheoMuc } from "./thuong-mai-repo"; // ADR-0238 Phần 3 Task 3 (ruling 6): đơn chờ «Chụp bù» trong thời hạn một mức — chặn Xoá mức
 
 export async function findOrderOwner(db: D1Database, id: string): Promise<{ staffId: string; status: OrderStatus; updatedAt: string } | null> {
   const meta = await getMeta(db, id);

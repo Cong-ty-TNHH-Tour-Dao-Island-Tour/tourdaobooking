@@ -915,10 +915,22 @@ export interface LoaiDoiTacTrongThungRacDto {
 }
 /** ADR-0238 Phần 3 (Task 3): một cấp độ đại lý đang ở Thùng rác — cùng dạng với vai trò. */
 export type CapTrongThungRacDto = LoaiDoiTacTrongThungRacDto;
+/** ADR-0238 Phần 3 (Task 3): một mức hoa hồng đang ở Thùng rác — câu mô tả «đối tượng · phạm vi · mức» (khuôn nhật ký `moTaMuc`), thời hạn, đã huỷ hay chưa. */
+export interface MucTrongThungRacDto {
+  id: string;
+  moTa: string;
+  tuNgay: string;
+  denNgay: string | null;
+  daHuy: boolean;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
 /** `GET /api/pricing/thung-rac` — khối của bảng hoa hồng ở trang «Thùng rác». */
 export interface ThungRacHoaHongResponse {
   loaiDoiTac: LoaiDoiTacTrongThungRacDto[];
   cap: CapTrongThungRacDto[];
+  muc: MucTrongThungRacDto[];
 }
 export interface TaiKhoanTrongThungRacDto {
   id: string;

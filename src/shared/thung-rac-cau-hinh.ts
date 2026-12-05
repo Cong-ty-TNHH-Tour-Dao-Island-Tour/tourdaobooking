@@ -4,8 +4,8 @@
 // Mã chặn «còn vướng» (`DAU_VUONG_XOA`, `CAU_VUONG_XOA`) ở src/shared/thung-rac-ho-so.ts (tiền tố dv_ cho dịch vụ) — dùng lại `loaiVuongXoa`, `vuongTuDem`, `thanVuongXoa`, `vuongSauGac`.
 // KHÔNG thêm gì vào src/shared/thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte). Import kèm đuôi .ts. Test cạnh tệp: thung-rac-cau-hinh.test.ts.
 
-/** Loại cấu hình xoá được: dịch vụ (Task 2); vai trò — loại đối tác của bảng hoa hồng, cấp độ đại lý (Task 3). */
-export type LoaiCauHinhXoa = "dich_vu" | "loai_doi_tac" | "cap";
+/** Loại cấu hình xoá được: dịch vụ (Task 2); vai trò — loại đối tác của bảng hoa hồng, cấp độ đại lý, mức hoa hồng (Task 3). */
+export type LoaiCauHinhXoa = "dich_vu" | "loai_doi_tac" | "cap" | "muc";
 
 /**
  * Câu 503 của cổng ghi `ctx.chanGhiCauHinhDaXoa` khi không đọc được Thùng rác (hàm tiêm thiếu / đọc lỗi / loại chưa dựng) — từ chối kín, không đoán «còn sống» (khuôn `CAU_CHUA_KIEM_HO_SO`).
@@ -16,6 +16,7 @@ export const CAU_CHUA_KIEM_CAU_HINH: Readonly<Record<LoaiCauHinhXoa, string>> = 
   // ADR-0238 Phần 3, Task 3 — CHỜ CHỦ CHỌN, khai bảng tham chiếu «Câu báo của lệnh Xoá và Khôi phục vai trò, cấp độ đại lý, mức hoa hồng».
   loai_doi_tac: "Chưa kiểm được vai trò này. Thử lại sau ít phút.",
   cap: "Chưa kiểm được cấp độ đại lý này. Thử lại sau ít phút.",
+  muc: "Chưa kiểm được mức hoa hồng này. Thử lại sau ít phút.",
 };
 
 /**
@@ -58,3 +59,7 @@ export const laLoiLoaiConHuong = (e: unknown): boolean => (e instanceof Error ? 
 export const capDaKhoa = (c: { active: number }): boolean => c.active === 0;
 export const CAU_CAP_CHUA_KHOA = "Cấp độ đại lý này đang mở. Hãy «Khoá cấp» trước rồi mới xoá.";
 export const CAU_CAP_KHONG_O_THUNG_RAC = "Cấp độ đại lý này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.";
+
+// ---- Mức hoa hồng — ADR-0238 Phần 3, Task 3. CHỜ CHỦ CHỌN (AI viết 2026-12-05). «Đã ngừng hoặc đã huỷ» là hàm `mucDaNgungHoacHuy` của pricing (cùng `hieuLuc` / `conApHoacSap`). ----
+export const CAU_MUC_CON_AP = "Mức này còn hiệu lực hoặc sắp áp. Hãy «Ngừng» mức (ngày cuối là hôm qua hoặc trước đó) rồi mới xoá.";
+export const CAU_MUC_KHONG_O_THUNG_RAC = "Mức hoa hồng này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.";

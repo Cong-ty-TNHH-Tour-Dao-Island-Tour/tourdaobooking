@@ -132,7 +132,9 @@ export const KHONG_CHAM_DON = {
   "POST /api/pricing/hoa-hong": CAI_DAT,
   "POST /api/pricing/hoa-hong/:id/doi": CAI_DAT,
   "POST /api/pricing/hoa-hong/:id/dong": CAI_DAT,
+  "POST /api/pricing/hoa-hong/:id/khoi-phuc": CAI_DAT,
   "POST /api/pricing/hoa-hong/:id/sua": CAI_DAT,
+  "POST /api/pricing/hoa-hong/:id/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: lô Xoá / Khôi phục mức chỉ ghi prc_commission_rule_trash + nhật ký — không chạm đơn (đơn chờ chụp bù chặn lệnh Xoá)
   "POST /api/pricing/loai-doi-tac": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/bat": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/khoi-phuc": CAI_DAT,

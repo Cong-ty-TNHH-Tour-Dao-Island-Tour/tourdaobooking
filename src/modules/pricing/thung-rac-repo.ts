@@ -97,3 +97,32 @@ const DANH_SACH_CAP = defineSql("pricing", "thung_rac_cap_danh_sach",
 export async function danhSachThungRacCap(db: D1Database): Promise<CapTrongThungRacRow[]> {
   return (await db.prepare(DANH_SACH_CAP).all<CapTrongThungRacRow>()).results;
 }
+
+// ---- Thùng rác của MỨC (prc_commission_rule_trash, view v_prc_commission_rule_trash). Câu chèn không lính gác «chưa có dòng mở» (chỉ mục duy nhất một phần ⇒ cả lô lui); mức còn hiệu lực /
+// sắp áp ⇒ trigger `xoa_muc_trash_chua_tat` ném `chua_tat:`. Dòng mức KHÔNG bị sửa (tiêu chí 7): «Xoá» khác «huỷ» (kế hoạch «Quyết định»).
+const MUC_TRONG_THUNG_RAC = defineSql("pricing", "thung_rac_muc_da_xoa", "SELECT EXISTS (SELECT 1 FROM v_prc_commission_rule_trash t WHERE t.rule_id = ?1) AS co");
+export async function mucTrongThungRac(db: D1Database, id: string): Promise<boolean> {
+  return ((await db.prepare(MUC_TRONG_THUNG_RAC).bind(id).first<{ co: number }>())?.co ?? 0) !== 0;
+}
+const CHEN_MUC = defineSql("pricing", "thung_rac_muc_chen",
+  `INSERT INTO prc_commission_rule_trash (id, rule_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5, ?3, ?4, ?3, ?4)`);
+export const cauChenThungRacMuc = (db: D1Database, v: { id: string; at: string; by: string; lyDo: string | null }): D1PreparedStatement =>
+  db.prepare(CHEN_MUC).bind(crypto.randomUUID(), v.id, v.at, v.by, v.lyDo);
+export const laVaDongMoThungRacMuc = (e: unknown): boolean => /UNIQUE constraint failed: prc_commission_rule_trash\.rule_id/.test(e instanceof Error ? e.message : String(e));
+const KHOI_PHUC_MUC = defineSql("pricing", "thung_rac_muc_khoi_phuc",
+  `UPDATE prc_commission_rule_trash SET restored_at = ?2, restored_by = ?3, restore_reason = ?4, updated_at = ?2, updated_by = ?3 WHERE rule_id = ?1 AND restored_at IS NULL`);
+export const cauKhoiPhucThungRacMuc = (db: D1Database, v: { id: string; at: string; by: string; lyDo: string }): D1PreparedStatement => db.prepare(KHOI_PHUC_MUC).bind(v.id, v.at, v.by, v.lyDo);
+export interface MucTrongThungRacRow {
+  id: string; target_role_code: string | null; target_tier_code: string | null; tier_name: string | null; target_party_id: string | null; target_name: string | null;
+  scope: "SERVICE" | "GROUP" | "ALL"; catalog_code: string | null; group_code: string | null; kind: "RATE" | "PER_PAX"; rate_bp: number | null; per_pax_amount: number | null;
+  valid_from_date: string; valid_to_date: string | null; voided_at: string | null; deleted_by: string; deleted_at: string; reason: string | null;
+}
+/** Trang «Thùng rác»: mức đang có dòng mở, mới xoá trước; tên cấp (cùng module) và tên hồ sơ đích (view công bố v_pty_party_label) để route dựng câu mô tả. */
+const DANH_SACH_MUC = defineSql("pricing", "thung_rac_muc_danh_sach",
+  `SELECT t.rule_id AS id, r.target_role_code, r.target_tier_code, mt.name AS tier_name, r.target_party_id, l.display_name AS target_name, r.scope, r.catalog_code, r.group_code, r.kind,
+     r.rate_bp, r.per_pax_amount, r.valid_from_date, r.valid_to_date, r.voided_at, t.deleted_by, t.deleted_at, t.reason
+   FROM prc_commission_rule_trash t JOIN prc_commission_rule r ON r.id = t.rule_id LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code LEFT JOIN v_pty_party_label l ON l.id = r.target_party_id
+   WHERE t.restored_at IS NULL ORDER BY t.deleted_at DESC, t.rule_id`);
+export async function danhSachThungRacMuc(db: D1Database): Promise<MucTrongThungRacRow[]> {
+  return (await db.prepare(DANH_SACH_MUC).all<MucTrongThungRacRow>()).results;
+}

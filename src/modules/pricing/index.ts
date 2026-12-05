@@ -63,8 +63,14 @@ export async function demVuongCapPricing(db: D1Database, ma: string, homNay: str
 export const cauGacCapPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [
   ...cauGacCapGia(db, ma, homNay, bayGio), cauGacGiamPhiTheoCap(db, ma, homNay), cauGacPhiDonTheoCap(db, ma, homNay),
 ];
-/** Cổng ghi cấu hình đã xoá (ruling 1): cấp đang ở Thùng rác. CHỈ gốc lắp ráp gọi (tiêm `cauHinhTrongThungRac`). */
+/** Cổng ghi cấu hình đã xoá (ruling 1): cấp / mức đang ở Thùng rác. CHỈ gốc lắp ráp gọi (tiêm `cauHinhTrongThungRac`). */
 export { capTrongThungRac };
+export { mucTrongThungRac } from "./thung-rac-repo.ts";
+/** ADR-0238 Phần 3 (Task 3; ruling 6): thời hạn của một mức (cả mức đã huỷ / đã xoá — dòng giữ nguyên) để orders đếm đơn chờ «Chụp bù» trong thời hạn đó. CHỈ gốc lắp ráp gọi. */
+export async function thoiHanMuc(db: D1Database, id: string): Promise<{ tu: string; den: string | null } | null> {
+  const r = await ruleById(db, id);
+  return r ? { tu: r.valid_from_date, den: r.valid_to_date } : null;
+}
 /**
  * ADR-0238 Phần 3 (Task 2): phần của pricing trong điều kiện chặn Xoá DỊCH VỤ — mức hoa hồng theo dịch vụ, điều khoản nhà cung cấp, luật bán, chương trình miễn phí đưa đón, mức phí đưa đón
  * theo dịch vụ, còn hiệu lực hoặc sắp áp. Câu gác cùng hằng với câu đếm (mỗi tệp repo giữ câu của bảng mình). CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.

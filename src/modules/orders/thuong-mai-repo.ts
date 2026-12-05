@@ -35,8 +35,13 @@ const KHOA_CHUP_BU = defineSql("orders", "terms_backfill_gate",
  * Tiêu chí nhận đơn của «Chụp bù» — MỘT định nghĩa cho danh sách `terms_backfill_pending` và cho điều kiện chặn Xoá hồ sơ (ADR-0238 Phần 2): đã xác nhận, chưa «Khách đã trả đủ», chưa có
  * bản chụp nào, chưa xoá. Route `POST /api/orders/:id/chup-bu` xét cùng bốn điều đó bằng mã (cổng đơn đã xoá, `status`, `deliveredAt`, `demBanChup`).
  */
-export const DK_CHO_CHUP_BU = (o: string): string =>
-  `${o}.status = 'confirmed' AND ${o}.delivered_at IS NULL AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = ${o}.id) AND ${DIEU_KIEN_DON_CON_SONG(o)}`;
+export const DK_CHO_CHUP_BU = (o: string): string => `${DK_CHO_CHUP_BU_GOC(o)} AND ${DIEU_KIEN_DON_CON_SONG(o)}`;
+/**
+ * Ba vế đầu của «chờ chụp bù» — đã xác nhận, chưa «Khách đã trả đủ», chưa có bản chụp nào — KHÔNG xét đơn còn sống. MỘT nguồn: `DK_CHO_CHUP_BU` = vế này + đơn còn sống; điều kiện chặn Xoá
+ * MỨC (ADR-0238 Phần 3, Task 3) đếm thêm đơn ĐÃ XOÁ có cùng ba vế (khôi phục xong thì «Chụp bù» lại nhận đơn đó).
+ */
+export const DK_CHO_CHUP_BU_GOC = (o: string): string =>
+  `${o}.status = 'confirmed' AND ${o}.delivered_at IS NULL AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = ${o}.id)`;
 /** Ngày route chụp bù dùng để đọc bảng mức / điều khoản: ngày giờ Việt Nam của `confirmed_at` (trống ⇒ `created_at`) — cùng `vnToday(new Date(order.confirmedAt ?? order.createdAt))`. */
 export const NGAY_CHUP_BU = (o: string): string => `date(COALESCE(${o}.confirmed_at, ${o}.created_at), '+7 hours')`;
 const CHO_CHUP_BU = defineSql("orders", "terms_backfill_pending",
@@ -178,3 +183,21 @@ export async function demDonChoChupBuTrongKy(db: D1Database, ky: string): Promis
   return { don_cho_chup_bu: (await db.prepare(DON_CHO_CHUP_BU).bind(ky).first<{ don_cho_chup_bu: number }>())?.don_cho_chup_bu ?? 0 };
 }
 export const cauGacDonChoChupBuTrongKy = (db: D1Database, ky: string): D1PreparedStatement => db.prepare(GAC_DON_CHO_CHUP_BU).bind(ky);
+
+// ---- Điều kiện chặn XOÁ MỨC HOA HỒNG (ADR-0238 Phần 3, Task 3; ruling 6: CÙNG `DK_CHO_CHUP_BU` với route «Chụp bù» và điều kiện Xoá hồ sơ). «Chụp bù» chọn mức theo NGÀY XÁC NHẬN đã
+// qua (`rulesOn(ngay)` không lọc mức đã xoá — đường tính tiền, ruling 4) ⇒ còn đơn chờ chụp bù có ngày đó nằm trong thời hạn của mức thì chưa xoá mức. Chỉ xét ngày (chặn rộng hơn cách
+// `chupDon` chọn mức, không hẹp hơn). Thêm (phía an toàn — câu hỏi tiền ở báo cáo Task 3): đơn ĐÃ XOÁ có cùng ba vế của `DK_CHO_CHUP_BU_GOC` — khôi phục xong thì chụp bù được và sẽ chọn mức
+// đã xoá. ?1 = ngày bắt đầu của mức, ?2 = ngày cuối (NULL = không hạn). CHỈ gốc lắp ráp gọi.
+const TRONG_THOI_HAN_MUC = (o: string): string => `${NGAY_CHUP_BU(o)} >= ?1 AND (?2 IS NULL OR ${NGAY_CHUP_BU(o)} <= ?2)`;
+export const DEM_DON_CHO_CHUP_BU_THEO_MUC = `(SELECT count(*) FROM orders o WHERE ${DK_CHO_CHUP_BU("o")} AND ${TRONG_THOI_HAN_MUC("o")})`;
+export const DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC = `(SELECT count(*) FROM orders o WHERE ${DK_CHO_CHUP_BU_GOC("o")} AND NOT ${DIEU_KIEN_DON_CON_SONG("o")} AND ${TRONG_THOI_HAN_MUC("o")})`;
+const DON_CHO_CHUP_BU_THEO_MUC = defineSql("orders", "thung_rac_muc_don_cho_chup_bu",
+  cauDemVuongMau([["mh_don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_THEO_MUC], ["mh_don_da_xoa_cho_chup_bu", DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC]]));
+const GAC_DON_CHO_CHUP_BU_THEO_MUC = defineSql("orders", "thung_rac_muc_gac_don_cho_chup_bu", gacTuDem("mh_don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_THEO_MUC));
+const GAC_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC = defineSql("orders", "thung_rac_muc_gac_don_da_xoa_chua_chup", gacTuDem("mh_don_da_xoa_cho_chup_bu", DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC));
+export async function demDonChoChupBuTheoMuc(db: D1Database, tu: string, den: string | null): Promise<{ mh_don_cho_chup_bu: number; mh_don_da_xoa_cho_chup_bu: number }> {
+  const r = await db.prepare(DON_CHO_CHUP_BU_THEO_MUC).bind(tu, den).first<{ mh_don_cho_chup_bu: number; mh_don_da_xoa_cho_chup_bu: number }>();
+  return { mh_don_cho_chup_bu: r?.mh_don_cho_chup_bu ?? 0, mh_don_da_xoa_cho_chup_bu: r?.mh_don_da_xoa_cho_chup_bu ?? 0 };
+}
+export const cauGacDonChoChupBuTheoMuc = (db: D1Database, tu: string, den: string | null): D1PreparedStatement[] =>
+  [db.prepare(GAC_DON_CHO_CHUP_BU_THEO_MUC).bind(tu, den), db.prepare(GAC_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC).bind(tu, den)];

@@ -10,7 +10,8 @@ import { A, ADM, PARTNER, SUP } from "../tests/audit/xac-nhan-khung.mjs";
 import { CAU_DA_XOA, CHU_KHONG_NEU_LY_DO } from "./shared/thung-rac.ts";
 import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA } from "./shared/quyen-xoa.ts";
 import { CAU_CHUA_KIEM_XOA, CAU_VUONG_XOA, MA_CON_VUONG, type MaVuongXoa } from "./shared/thung-rac-ho-so.ts";
-import { CAU_CAP_CHUA_KHOA, CAU_CAP_KHONG_O_THUNG_RAC, CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC } from "./shared/thung-rac-cau-hinh.ts";
+import { CAU_CAP_CHUA_KHOA, CAU_CAP_KHONG_O_THUNG_RAC, CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC, CAU_MUC_CON_AP, CAU_MUC_KHONG_O_THUNG_RAC } from "./shared/thung-rac-cau-hinh.ts";
+import { mucDaNgungHoacHuy } from "./modules/pricing/rules.ts";
 
 interface Check { code: string; sql: string; level: string; mode?: "rows"; dem?: (rows: unknown[]) => number }
 const { CHECKS, demViPham } = (await import(new URL("../scripts/audit-checks.mjs", import.meta.url).href)) as { CHECKS: Check[]; demViPham: (c: Check, rows: unknown[]) => number };
@@ -545,4 +546,158 @@ test("cấp — Trọng tâm 5: thêm hoặc đổi tên trùng tên cấp đã 
   const doiTen = await w.call("PATCH", `/api/pricing/muc-ta/${song}`, { as: KT, body: { ten: "Cấp Trùng Đã Xoá", updatedAt: ban.updatedAt } });
   assert.equal(doiTen.status, 409, doiTen.text);
   assert.deepEqual(doiTen.json.error, { code: "muc_trung", message: "Đã có cấp độ đại lý với tên này." });
+});
+
+// ---- Mức hoa hồng -----------------------------------------------------------------------------------------------------------------------------------------------------
+const DAI_LY = "pty-dai-ly-mh"; // hồ sơ tổ chức mang vai Đại lý lữ hành (được hưởng) — khuôn bài chụp bù
+const xoaMuc = (w: W, as: string, id: string, lyDo?: unknown) => w.call("POST", `/api/pricing/hoa-hong/${id}/xoa`, { as, body: than(lyDo) });
+const kpMuc = (w: W, as: string, id: string, lyDo: unknown) => w.call("POST", `/api/pricing/hoa-hong/${id}/khoi-phuc`, { as, body: than(lyDo) });
+const dongMoMuc = (w: W, id: string) => (w.q("SELECT reason, deleted_by FROM prc_commission_rule_trash WHERE rule_id = ? AND restored_at IS NULL", id) as { reason: string | null; deleted_by: string }[]).map((x) => ({ ...x }));
+/** Mức vai Đại lý lữ hành, mọi dịch vụ — QUA ROUTE THẬT của Kế toán (khuôn src/chup-bu.test.ts). Trả mã dòng. */
+async function mucDaiLy(w: W, tyLeBp: number, tuNgay: string, denNgay?: string): Promise<string> {
+  const r = await w.call("POST", "/api/pricing/hoa-hong", { as: KT, body: { tuNgay, ...(denNgay ? { denNgay } : {}), doiTuong: { loai: "VAI", code: "TRAVEL_AGENCY" }, phamVi: "ALL", kieu: "RATE", tyLeBp } });
+  assert.equal(r.status, 201, r.text);
+  return r.json.dong.id as string;
+}
+function daiLy(w: W) {
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'ORGANIZATION', 'Đại lý MH', 1, ?, ?)").run(DAI_LY, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES ('r-dl-mh', ?, 'TRAVEL_AGENCY', '2026-01-01', ?, ?)").run(DAI_LY, AT, AT);
+}
+/** Đơn CŨ đã xác nhận mà chưa có bản chụp (xác nhận trước khi có bảng mức) — ĐÚNG bộ cột của `donCu` ở src/chup-bu.test.ts: lập bằng SQL rồi đổi sang `confirmed`. */
+function donCu(w: W, xacNhanLuc: string): string {
+  const id = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO orders (id, order_code, staff_id, status, customer_name, customer_phone, subtotal, total, remaining_amount, booker_party_id, created_at, updated_at)
+    VALUES (?, ?, ?, 'draft', 'Khách Giả', '0900000099', 2000000, 2000000, 2000000, ?, ?, ?)`).run(id, `TD-MH${++soMa}`, A, DAI_LY, AT, AT);
+  const sv = `${id}-s0`;
+  w.sqlite.prepare("INSERT INTO order_service (id, order_id, sort_order, catalog_code, name, unit, pax_adult, depart_date) VALUES (?, ?, 0, 'ZMH', 'Tour đảo', 'perPax', 1, ?)").run(sv, id, ngayVn(0));
+  w.sqlite.prepare(`INSERT INTO order_item (id, order_id, service_id, catalog_code, pax_code, description, quantity, unit_price, catalog_price, line_total)
+    VALUES (?, ?, ?, 'ZMH', 'adult', 'Người lớn', 1, 2000000, 2000000, 2000000)`).run(`${sv}-i`, id, sv);
+  w.sqlite.prepare("UPDATE orders SET status = 'confirmed', confirmed_at = ?, updated_at = ? WHERE id = ?").run(xacNhanLuc, AT, id);
+  return id;
+}
+function setupMuc(tuyChon: Record<string, unknown> = {}) {
+  const w = setup(tuyChon);
+  daiLy(w);
+  w.sqlite.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZMH', 'Tour đảo', 'perPax', 2000000, 1, '2026-01-01', '2026-01-01')").run();
+  return w;
+}
+
+test("mức — tiêu chí 1, 5, 12: thiếu mã ⇒ 403; Quản lý bán hàng ⇒ 403 ngoài phạm vi; mức còn hiệu lực / sắp áp / kết thúc hôm nay ⇒ 409; mức đã ngừng hoặc đã huỷ xoá được, dòng mức không đổi byte nào; khôi phục chỉ Toàn quyền; trang Thùng rác có khối Mức", async () => {
+  const w = setupMuc();
+  const conAp = await mucDaiLy(w, 400, ngayVn(-10), ngayVn(100));
+  const daNgung = await mucDaiLy(w, 500, "2026-10-01", "2026-10-31");
+  for (const as of [ADM, A]) assert.equal(ma(await xoaMuc(w, as, daNgung)), "khong_co_quyen_xoa", as);
+  assert.deepEqual((await xoaMuc(w, QL, daNgung)).json.error, { code: "ngoai_pham_vi", message: CAU_NGOAI_PHAM_VI_THEO_LOAI.hoa_hong });
+  assert.equal((await xoaMuc(w, KT, "khong-co-dong-nay")).status, 404);
+  const r0 = await xoaMuc(w, KT, conAp);
+  assert.equal(r0.status, 409, r0.text);
+  assert.deepEqual(r0.json.error, { code: "chua_tat", message: CAU_MUC_CON_AP });
+  const chup = () => w.q("SELECT * FROM prc_commission_rule WHERE id = ?", daNgung);
+  const truoc = chup();
+  const r = await xoaMuc(w, KT, daNgung, "Nhập nhầm thời hạn");
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(dongMoMuc(w, daNgung), [{ reason: "Nhập nhầm thời hạn", deleted_by: KT }]);
+  assert.deepEqual(chup(), truoc, "«Xoá» khác «huỷ»: dòng mức không đổi byte nào (tiêu chí 7)");
+  assert.deepEqual(nhatKy(w, "prc_commission_rule_trashed", daNgung), [{ staff_id: KT, target_type: "ledger", target_id: daNgung, detail: "Nhập nhầm thời hạn" }]);
+  assert.deepEqual((await xoaMuc(w, QT, daNgung)).json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  const tr = await w.call("GET", "/api/pricing/thung-rac", { as: SUP });
+  assert.equal(tr.status, 200, tr.text);
+  assert.deepEqual(tr.json.muc.map((m: { id: string; tuNgay: string; denNgay: string; daHuy: boolean; nguoiXoa: string }) => [m.id, m.tuNgay, m.denNgay, m.daHuy, m.nguoiXoa]), [[daNgung, "2026-10-01", "2026-10-31", false, "Kế Toán Xoá"]]);
+  assert.match(tr.json.muc[0].moTa, /Đại lý|lữ hành/i, "câu mô tả nêu đối tượng của mức");
+  for (const as of [KT, QT]) assert.equal((await kpMuc(w, as, daNgung, LY_DO_KP)).status, 403, as);
+  assert.equal((await kpMuc(w, SUP, daNgung, "")).status, 400);
+  assert.equal((await kpMuc(w, SUP, daNgung, LY_DO_KP)).status, 200);
+  assert.deepEqual(chup(), truoc, "khôi phục: dòng mức y nguyên (vẫn đã ngừng)");
+  assert.deepEqual((await kpMuc(w, SUP, daNgung, LY_DO_KP)).json.error, { code: "khong_o_thung_rac", message: CAU_MUC_KHONG_O_THUNG_RAC });
+  // Mức đã HUỶ (thay dòng nhập sai) xoá được dù ngày còn ở tương lai.
+  const huy = await mucDaiLy(w, 300, ngayVn(200), ngayVn(230));
+  w.sqlite.prepare("UPDATE prc_commission_rule SET voided_at = ?, voided_by = 's', updated_at = ? WHERE id = ?").run(AT, AT, huy);
+  assert.equal((await xoaMuc(w, KT, huy)).status, 200, "mức đã huỷ");
+});
+
+test("mức — «đã ngừng hoặc đã huỷ» của máy chủ (mucDaNgungHoacHuy = phủ định conApHoacSap) và của trigger xoa_muc_trash_chua_tat trùng nhau trên từng dòng (hai chiều)", async () => {
+  const w = setupMuc();
+  const ca: [string, string | null, boolean][] = [
+    [ngayVn(-30), null, false], [ngayVn(-30), ngayVn(0), false], [ngayVn(-30), ngayVn(-1), false], [ngayVn(5), ngayVn(9), false], [ngayVn(5), null, false],
+    [ngayVn(50), ngayVn(60), true], [ngayVn(-90), ngayVn(-80), true], [ngayVn(-1), ngayVn(-1), false],
+  ];
+  for (const [tu, den, huy] of ca) {
+    const id = crypto.randomUUID();
+    const dv = `ZHC${++soMa}`; // mỗi dòng một dịch vụ riêng (trigger chồng ngày xét cùng đích + cùng phạm vi)
+    w.sqlite.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES (?, 'Tour hai chiều', 'perPax', 300000, 1, '2026-01-01', '2026-01-01')").run(dv);
+    w.sqlite.prepare(`INSERT INTO prc_commission_rule (id, target_party_id, target_role_code, scope, catalog_code, group_code, kind, rate_bp, per_pax_amount, valid_from_date, valid_to_date, note,
+      created_at, created_by, updated_at, updated_by, target_tier_code) VALUES (?, NULL, 'TRAVEL_AGENCY', 'SERVICE', ?, NULL, 'RATE', 300, NULL, ?, ?, NULL, ?, 's', ?, 's', NULL)`).run(id, dv, tu, den, T0, T0);
+    if (huy) w.sqlite.prepare("UPDATE prc_commission_rule SET voided_at = ?, voided_by = 's', updated_at = ? WHERE id = ?").run(AT, AT, id);
+    const mayChu = mucDaNgungHoacHuy({ validFrom: tu, validTo: den, daHuy: huy }, ngayVn(0));
+    let csdl = true;
+    try {
+      w.sqlite.prepare("INSERT INTO prc_commission_rule_trash (id, rule_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)")
+        .run(crypto.randomUUID(), id, AT, KT, AT, KT, AT, KT);
+    } catch (e) { assert.match((e as Error).message, /chua_tat:/); csdl = false; }
+    assert.equal(csdl, mayChu, `${tu} → ${den ?? "không hạn"}${huy ? ", đã huỷ" : ""}: máy chủ ${mayChu}, trigger ${csdl}`);
+  }
+});
+
+test("mức — ruling 6: còn đơn chờ «Chụp bù» (CÙNG DK_CHO_CHUP_BU) có ngày xác nhận trong thời hạn của mức ⇒ 409; ngoài thời hạn không chặn; đơn đã xoá cùng điều kiện cũng chặn (phía an toàn); chụp bù xong ⇒ xoá được", async () => {
+  const w = setupMuc();
+  const muc = await mucDaiLy(w, 500, "2026-10-01", "2026-10-31");
+  const trong = donCu(w, "2026-10-10T03:00:00.000Z");
+  donCu(w, "2026-09-10T03:00:00.000Z"); // ngoài thời hạn (giờ Việt Nam 10/09)
+  const r = await xoaMuc(w, KT, muc);
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json.vuong, [{ ma: "mh_don_cho_chup_bu", cau: CAU_VUONG_XOA.mh_don_cho_chup_bu(1) }]);
+  // Đơn chờ chụp bù vào Thùng rác (Toàn quyền) — vẫn chặn: khôi phục xong thì «Chụp bù» nhận lại đơn và sẽ chọn mức đã xoá.
+  assert.equal((await w.call("POST", `/api/orders/${trong}/xoa`, { as: SUP, body: {} })).status, 200);
+  const r2 = await xoaMuc(w, KT, muc);
+  assert.deepEqual(r2.json.vuong, [{ ma: "mh_don_da_xoa_cho_chup_bu", cau: CAU_VUONG_XOA.mh_don_da_xoa_cho_chup_bu(1) }]);
+  assert.equal((await w.call("POST", `/api/orders/${trong}/khoi-phuc`, { as: SUP, body: { lyDo: LY_DO_KP } })).status, 200);
+  const cb = await w.call("POST", `/api/orders/${trong}/chup-bu`, { as: KT });
+  assert.equal(cb.status, 200, cb.text);
+  assert.equal((w.q("SELECT commission_rule_id FROM ord_service_terms WHERE order_id = ?", trong)[0] as { commission_rule_id: string }).commission_rule_id, muc, "tiền đề: chụp bù chọn đúng mức này");
+  const ok = await xoaMuc(w, KT, muc);
+  assert.equal(ok.status, 200, ok.text);
+});
+
+test("mức — Trọng tâm 2 (tiền): số tiền của đơn đã xác nhận tính lại bằng «Chụp bù» TRƯỚC và SAU khi mức vào Thùng rác bằng nhau từng đồng (đường tính tiền không lọc — ruling 4); đơn đã chụp mở lại y nguyên", async () => {
+  const lam = async (xoaTruoc: boolean) => {
+    const w = setupMuc();
+    const muc = await mucDaiLy(w, 500, "2026-10-01", "2026-10-31");
+    const don = donCu(w, "2026-10-10T03:00:00.000Z");
+    // Thế giới B: mức đã ở Thùng rác (trạng thái đua — khuôn bài ruling 14 của Task 2: điều kiện Xoá đã chặn đường thật), ĐÚNG bộ cột của câu `thung_rac_muc_chen`.
+    if (xoaTruoc) {
+      w.sqlite.prepare("INSERT INTO prc_commission_rule_trash (id, rule_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)")
+        .run(crypto.randomUUID(), muc, AT, KT, AT, KT, AT, KT);
+    }
+    const cb = await w.call("POST", `/api/orders/${don}/chup-bu`, { as: KT });
+    assert.equal(cb.status, 200, cb.text);
+    const tm = await w.call("GET", `/api/orders/${don}/thuong-mai`, { as: KT });
+    assert.equal(tm.status, 200, tm.text);
+    const banChup = (w.q("SELECT commission_status, commission_kind, commission_rate_bp, commission_per_pax, commission_rule_id FROM ord_service_terms WHERE order_id = ?", don) as Record<string, unknown>[]).map((x) => ({ ...x, commission_rule_id: x.commission_rule_id === muc ? "MUC" : x.commission_rule_id }));
+    const vp = tm.json.vanPhong;
+    return { banChup, tong: vp.tong, dong: (vp.dong as { hoaHong: number | null; giaDaiLy: number | null; thanhTien: number; muc: string | null }[]).map((d) => ({ hoaHong: d.hoaHong, giaDaiLy: d.giaDaiLy, thanhTien: d.thanhTien, muc: d.muc })) };
+  };
+  const truoc = await lam(false);
+  const sau = await lam(true);
+  assert.equal(truoc.tong.hoaHong, 100_000, "tiền đề: 5% của 2.000.000");
+  assert.deepEqual(sau, truoc, "bản chụp và số tiền như nhau dù mức đã ở Thùng rác");
+});
+
+test("mức — ruling 12: mọi câu gác đứng TRƯỚC câu chèn dòng Thùng rác, không câu sửa prc_commission_rule nào trong lô; đơn chờ chụp bù chen giữa ⇒ cả lô lui, 409", async () => {
+  const w = setupMuc();
+  const muc = await mucDaiLy(w, 500, "2026-10-01", "2026-10-31");
+  let cau: string[] = [];
+  w.chenTruocLo((stmts: { sql?: string; query?: string }[]) => {
+    const ds = stmts.map(sqlCua);
+    if (!ds.some((x) => x.includes("INSERT INTO prc_commission_rule_trash"))) return false;
+    cau = ds;
+    return true;
+  }, () => { donCu(w, "2026-10-15T03:00:00.000Z"); });
+  const r = await xoaMuc(w, KT, muc);
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json.vuong, [{ ma: "mh_don_cho_chup_bu", cau: CAU_VUONG_XOA.mh_don_cho_chup_bu(1) }]);
+  assert.deepEqual(dongMoMuc(w, muc), []);
+  const viTri = cau.findIndex((x) => x.includes("INSERT INTO prc_commission_rule_trash"));
+  const gac = cau.map((x, i) => (laCauGac(x) ? i : -1)).filter((i) => i >= 0);
+  assert.ok(gac.length >= 2 && gac.every((i) => i < viTri), `mọi câu gác đứng trước câu chèn: ${gac.length}`);
+  assert.equal(cau.some((x) => /UPDATE\s+prc_commission_rule\b/i.test(x)), false, "lô Xoá không sửa dòng mức («Xoá» khác «huỷ»)");
 });

@@ -78,6 +78,10 @@ export const DAU_VUONG_XOA = {
   ct_giam_phi: "vuong_xoa_cdl_giam_phi_dua_don",
   ct_dieu_kien_phi: "vuong_xoa_cdl_dieu_kien_phi_dua_don",
   ct_goi_y_tra_sau: "vuong_xoa_cdl_goi_y_tra_sau",
+  // ADR-0238 Phần 3, Task 3 — XOÁ MỨC HOA HỒNG (ruling 6: `DK_CHO_CHUP_BU`). Tiền tố mh_, dấu vuong_xoa_mhh_… `mh_don_da_xoa_cho_chup_bu` KHÔNG phải tập con của mã trên (đơn đã xoá nằm ngoài
+  // `DK_CHO_CHUP_BU`) — có câu gác riêng (phía an toàn của câu hỏi tiền ở báo cáo Task 3).
+  mh_don_cho_chup_bu: "vuong_xoa_mhh_don_cho_chup_bu",
+  mh_don_da_xoa_cho_chup_bu: "vuong_xoa_mhh_don_da_xoa_chua_chup",
   tap_ho_so_doi: "vuong_xoa_tap_ho_so_vua_doi",
   ho_so_tai_khoan_doi: "vuong_xoa_tai_khoan_vua_doi_ho_so",
   tra_sau_doi: "vuong_xoa_tra_sau_vua_doi",
@@ -173,6 +177,9 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   ct_giam_phi: (n) => `Cấp này còn ${n} mức giảm phí đưa đón đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Phí đưa đón» trước.`,
   ct_dieu_kien_phi: (n) => `Còn ${n} mức phí đưa đón riêng cho cấp này đang hiệu lực hoặc sắp áp. Hãy kết thúc các mức đó ở màn «Phí đưa đón» trước.`,
   ct_goi_y_tra_sau: () => "Cấp này còn số gợi ý Trả sau theo cấp (bảng bật Trả sau ở màn «Cấp độ đại lý»). Hôm nay số gợi ý chưa gỡ được nên cấp này chưa xoá được — hãy báo người phụ trách Nền tảng.",
+  // ADR-0238 Phần 3, Task 3 — XOÁ MỨC. CHỜ CHỦ CHỌN (AI viết 2026-12-05).
+  mh_don_cho_chup_bu: (n) => `Còn ${n} đơn đã xác nhận chưa có bản chụp phần đối tác, có ngày xác nhận nằm trong thời hạn của mức này — «Chụp bù» theo ngày đó có thể cần tới mức. Hãy chụp bù các đơn đó ở màn «Chụp bù mức» trước.`,
+  mh_don_da_xoa_cho_chup_bu: (n) => `Còn ${n} đơn đã xoá chưa có bản chụp phần đối tác, có ngày xác nhận nằm trong thời hạn của mức này. Hãy nhờ Toàn quyền khôi phục rồi chụp bù các đơn đó trước.`,
   tap_ho_so_doi: () => "Hồ sơ vừa có thay đổi về gộp hồ sơ. Hãy tải lại rồi thử xoá lần nữa.",
   ho_so_tai_khoan_doi: () => "Tài khoản vừa đổi hồ sơ gắn kèm. Hãy tải lại rồi thử xoá lần nữa.",
   tra_sau_doi: () => "Công nợ trả sau của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",

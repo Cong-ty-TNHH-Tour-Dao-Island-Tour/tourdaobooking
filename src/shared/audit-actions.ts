@@ -146,6 +146,9 @@ export const AUDIT_ACTIONS = {
   // ("<đối tượng> · <phạm vi> · <mức>"), KHÔNG SĐT, không tiền khách.
   prc_commission_rule_added: { label: "Thêm mức hoa hồng", group: "ledger" },
   prc_commission_rule_closed: { label: "Ngừng mức hoa hồng", group: "ledger" },
+  // ADR-0238 Phần 3 (Task 3): Xoá / Khôi phục mức hoa hồng — targetType "ledger", targetId = mã dòng mức, detail = lý do. Khác «huỷ» (`prc_commission_rule_voided` — thay dòng nhập sai).
+  prc_commission_rule_trashed: { label: "Xoá mức hoa hồng", group: "ledger" },
+  prc_commission_rule_restored: { label: "Khôi phục mức hoa hồng", group: "ledger" },
   prc_supply_term_added: { label: "Thêm điều khoản nhà cung cấp", group: "ledger" },
   prc_supply_term_closed: { label: "Ngừng điều khoản nhà cung cấp", group: "ledger" },
   // ADR-0117 lần 1: Kế toán / Quản trị / Toàn quyền thêm, tắt, bật LOẠI ĐỐI TÁC — `detail` = tên loại (đã cấm số điện thoại / email trong tên), không mã thô.
