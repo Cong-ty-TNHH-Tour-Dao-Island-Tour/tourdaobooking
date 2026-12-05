@@ -922,6 +922,21 @@ test("Ruling 23 — «Thử tra» mức hoa hồng chạm cấu hình đã xoá:
   assert.equal((await tra(KT, `loai=${ld}&dichVu=ZTT1&ngay=${NGAY}`)).status, 400);
 });
 
+test("Đợt sửa cuối (lo ngại 3 của Task 5a): câu mô tả mức của CẤP ở trang «Dữ liệu đã xoá» không lặp «cấp Cấp …» khi tên cấp đã bắt đầu bằng chữ «Cấp»; tên cấp khác vẫn có chữ «cấp» đứng trước", async () => {
+  const w = setup();
+  const coChu = await themCap(w, "Cấp Vàng Mô Tả");
+  const khongChu = await themCap(w, "Kim Cương Mô Tả");
+  const m1 = mucCap(w, coChu, "2025-03-01", "2025-03-31");
+  const m2 = mucCap(w, khongChu, "2025-03-01", "2025-03-31");
+  for (const m of [m1, m2]) assert.equal((await xoaMuc(w, KT, m)).status, 200);
+  const tr = await w.call("GET", "/api/pricing/thung-rac", { as: SUP });
+  assert.equal(tr.status, 200, tr.text);
+  const moTa = (id: string): string => tr.json.muc.find((x: { id: string }) => x.id === id).moTa;
+  assert.ok(moTa(m1).startsWith("Cấp Vàng Mô Tả · "), `tên cấp đã có chữ «Cấp»: ${moTa(m1)}`);
+  assert.ok(!moTa(m1).includes("cấp Cấp"), moTa(m1));
+  assert.ok(moTa(m2).startsWith("cấp Kim Cương Mô Tả · "), `tên cấp chưa có chữ «Cấp»: ${moTa(m2)}`);
+});
+
 test("Đợt sửa cuối (n1 của soát Task 4 — ruling 23 (3)(c) «dùng để chọn»): «Thử tra» ở ngày cũ mà dòng thắng là mức theo vai (bậc 4–6) hay mức riêng của đối tác (bậc 1–3) ⇒ ghế văn phòng nhận kết quả, KHÔNG 410, dù cấp của gắn vai trò↔cấp / cấp riêng ở ngày đó đã xoá — chonMuc không dùng các cấp đó để chọn; thân giống hệt trước khi xoá", async () => {
   const w = setup();
   const NGAY = "2025-03-15";
