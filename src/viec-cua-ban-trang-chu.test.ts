@@ -190,6 +190,34 @@ test("TC-11: thẻ Doanh thu: nhãn «Doanh thu của tôi · tuần này» (ph�
   assert.doesNotMatch(css, /dash-chart-empty|dash-smt-nhan-chu/, "luật của câu rỗng và chữ nhãn cũ đã gỡ");
 });
 
+test("TC-4: dải «Đơn chờ xác nhận» điện thoại đứng ngay dưới ô tìm (trước lưới ô), thẻ trắng: số đậm, mũi tên ›; tín hiệu quá hạn (hạn 15 phút của máy chủ) giữ ở chữ và biểu tượng", () => {
+  const vt = (s: string): number => {
+    const i = html.indexOf(s);
+    assert.ok(i >= 0, `index.html phải có ${s}`);
+    return i;
+  };
+  assert.ok(vt('id="dash-tim"') < vt('id="dash-cho-dt"') && vt('id="dash-cho-dt"') < vt('id="dash-o"'), "ô tìm → dải đơn chờ → lưới ô");
+  const dt = home.slice(home.indexOf("function datDaiDonChoDienThoai"), home.indexOf("/** Các dòng của «Đang chờ bạn»"));
+  assert.match(dt, /el\.classList\.toggle\("dash-cho-dt-qua-han", donCho\.quaHan > 0\)/);
+  assert.match(dt, /h\("b", null, `\$\{donCho\.count\} đơn chờ xác nhận`\)/);
+  assert.match(dt, /donCho\.quaHan > 0 \? h\("span", \{ class: "dash-cho-dt-qua" \}, ` · \$\{donCho\.quaHan\} quá hạn`\) : false/);
+  assert.match(dt, /icon\("clock", \d+\)[\s\S]*icon\("next", \d+\)/, "đồng hồ đầu dải, mũi tên cuối dải");
+  assert.match(css, /\n\.dash-cho-dt \{[^}]*background: var\(--c-card\);/, "thẻ trắng, không còn nền cát");
+  assert.match(css, /\n\.dash-cho-dt-qua-han > svg:first-child, \.dash-cho-dt-qua \{ color: var\(--c-danger-text\); \}/, "quá hạn: biểu tượng và chữ đỏ");
+});
+
+test("TC-14: đầu trang điện thoại cùng nền trang (không dải nền), chữ theo màu chữ trang (không theo núm thanh trên); ô tìm thôi đè lên đầu trang; giữ dòng ngày · vai, nút Hướng dẫn, nút Trợ lý", () => {
+  assert.match(css, /\n  --hero-bg: transparent;/);
+  assert.match(css, /\n  --c-on-hero: var\(--c-text\);/);
+  assert.doesNotMatch(css, /--search-overlap|--hero-btn-tint/, "ô tìm không còn lề âm đè lên đầu trang; nền tròn nút không còn pha màu chữ");
+  assert.doesNotMatch(css, /~ main \.dash-tim/, "luật né dải nhắc của ô tìm đè đã gỡ");
+  assert.match(css, /\n  body\.trang-chu #topbar \{[^}]*box-shadow: none;/, "không kẻ đường đáy như thanh trên");
+  assert.match(css, /\n  body\.trang-chu #topbar \.bar-tro-ly \{ color: var\(--c-on-hero\); \}/, "nút Trợ lý theo màu chữ đầu trang");
+  const dt = home.slice(home.indexOf("function dungDauTrang"), home.indexOf("function ganOTim"));
+  assert.match(dt, /`\$\{ngayChao\(new Date\(\)\)\} · \$\{vaiCua\(staff\)\}`/, "giữ dòng ngày · vai");
+  assert.match(dt, /href: "\/huong-dan\?the=1", "aria-label": "Hướng dẫn"/, "giữ nút Hướng dẫn");
+});
+
 test("TC-15: «Cần xem lại» theo dáng «Đang chờ bạn»: tiêu đề h2 như hai khối chi tiết, bỏ biểu tượng trang trí ở tiêu đề", () => {
   assert.match(html, /<section id="dash-review" class="tc-the dash-review" aria-labelledby="dash-review-h" hidden>\s*<div class="dash-review-head"><h2 id="dash-review-h" class="dash-review-heading">Cần xem lại<\/h2><\/div>/);
   assert.doesNotMatch(home, /prepend\("\.dash-review-heading"/);

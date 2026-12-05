@@ -435,20 +435,17 @@
   /* — Riêng: Trang chủ điện thoại (≤640px) — bản vẽ "Trang chu dien thoai.dc.html" (Claude Design 2026-09-30, thư mục "Phone home screen redesign"; tiền lệ
      duyệt như nhóm Đăng nhập: chủ dự án giao làm đúng bản vẽ — coi là duyệt các giá trị dưới đây). Tên token màu mượn tên của bộ ba tông đang chờ ADR (tones.css
      cùng thư mục, giá trị tông "Biển đêm" = màu hiện tại của app) để khi làm tông chỉ đổi giá trị, không đổi tên. — */
-  /* Dải đầu trang LẤY ĐÚNG MÀU THANH TRÊN (chủ dự án chọn 2026-10-02, câu 2-B: "đổi sang trắng cho đồng bộ" với bản 1.65 thanh sáng): nền/chữ trỏ token vai
-     --c-bar-bg / --c-on-bar (khai ở nhóm MÀU THEO VAI bên trên; ADR-0087: Toàn quyền chỉnh được qua núm thanh trên). Gộp main 2026-10-02: hai token đã có nên bỏ
-     giá trị dự phòng xanh (trỏ thẳng --c-primary) — dải luôn cùng màu thanh trên. Chữ phụ và nền tròn của nút suy từ CHÍNH màu chữ (độ mờ) nên hợp mọi màu thanh. */
-  --hero-bg: var(--c-bar-bg);
-  --c-on-hero: var(--c-on-bar);         /* tên, chuông, nút hướng dẫn, chữ phụ trên dải đầu trang */
-  --c-hero-ring: var(--c-bar-bg);       /* viền quanh số đỏ trên chuông (tách số khỏi nền dải) */
-  --c-hero-edge: var(--c-status-bar);   /* dải cố định sau thanh trạng thái iPhone khi dải đầu trang đã cuộn đi */
-  --hero-muted: .8;            /* độ đậm chữ phụ ("Xin chào,", ngày) so với màu chữ của dải — trên xanh ≈ chữ trắng nhạt của bản vẽ, trên trắng ≈ xanh nhạt (≥ 4,5:1) */
-  --hero-btn-tint: .12;        /* nền tròn nút chuông / trợ giúp = màu chữ của dải ở độ đậm này (bản vẽ: trắng 12% trên xanh) */
-  --hero-avatar: 44px;         /* ảnh đại diện chữ cái đầu trên dải đầu trang */
-  --hero-row: 62px;            /* chiều cao cụm lời chào ba dòng (20 + 24 + 18) — giữ chỗ cho dải lúc chưa biết tên (khung tạm) */
-  --hero-pad-bottom: 44px;     /* đệm dưới dải đầu trang: chỗ cho nửa trên ô tìm đè lên */
-  --search-h: var(--h-control-lon);           /* ô tìm đơn nổi */
-  --search-overlap: 26px;      /* phần ô tìm đè lên dải đầu trang (một nửa chiều cao) */
+  /* Đầu trang điện thoại CÙNG NỀN TRANG (bản vẽ 05/12, cả hai hướng; thay câu 2-B ngày 2026-10-02 «dải đầu trang lấy đúng màu thanh trên» — ADR thay thế ghi «thay câu nào»):
+     không còn dải nền, nên chữ theo màu chữ của trang (KHÔNG theo núm «Chữ thanh trên»: núm đó chỉnh cho nền thanh, đặt lên nền trang có thể khó đọc). Chuông và nút
+     Hướng dẫn là nút tròn nền thẻ (trắng). Thanh trạng thái iPhone (--c-status-bar) giữ #ffffff theo ADR-0241. */
+  --hero-bg: transparent;
+  --c-on-hero: var(--c-text);           /* tên, chuông, nút hướng dẫn, nút Trợ lý, chữ phụ trên đầu trang */
+  --c-hero-ring: var(--c-surface);      /* viền quanh số đỏ trên chuông = nền tròn của nút (tách số khỏi nút) */
+  --c-hero-edge: var(--c-status-bar);   /* dải cố định sau thanh trạng thái iPhone khi đầu trang đã cuộn đi */
+  --hero-muted: .8;            /* độ đậm chữ phụ ("Chào buổi …,", ngày · vai) so với màu chữ của đầu trang (≥ 4,5:1 trên nền trang) */
+  --hero-avatar: 44px;         /* ảnh đại diện chữ cái đầu trên đầu trang */
+  --hero-row: 62px;            /* chiều cao cụm lời chào ba dòng (20 + 24 + 18) — giữ chỗ cho đầu trang lúc chưa biết tên (khung tạm) */
+  --search-h: var(--h-control-lon);           /* ô tìm đơn */
   --shadow-search: 0 0 0 1px var(--c-border);
   --tile-box: 52px;            /* ô vuông biểu tượng của lưới chức năng */
   --radius-tile: 12px;         /* bo góc ô vuông biểu tượng */
@@ -1929,32 +1926,33 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
 /* Tiêu đề nhóm: chữ thường như tiêu đề nhóm của dải chào máy tính (lệnh thiết kế máy tính 2/10 mục 3: "bản điện thoại 1.66 còn viết HOA tiêu đề nhóm, sẽ sửa theo bản máy tính"). */
 .dash-tc-ten { margin: 0; padding: var(--s4) var(--s1) var(--s3); font-family: inherit; font-size: var(--fs-step-3); font-weight: var(--fw-medium); line-height: var(--lh-20); color: var(--c-text-muted); }
 @media (max-width: 640px) {
-  /* Dải đầu trang cuộn đi theo trang (bản vẽ) → thanh trạng thái iOS (chữ trắng, "black-translucent") cần một dải navy cố định bằng đúng vùng an toàn trên. */
+  /* Đầu trang cuộn đi theo trang (bản vẽ) → vùng an toàn trên giữ một dải cố định màu thanh trạng thái (--c-status-bar, ADR-0241). */
   body.trang-chu::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 21; height: env(safe-area-inset-top); background: var(--c-hero-edge); pointer-events: none; }
-  body.trang-chu #topbar { position: static; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: var(--s3); min-height: calc(env(safe-area-inset-top) + var(--s3) + var(--hero-row) + var(--hero-pad-bottom)); padding-top: calc(env(safe-area-inset-top) + var(--s3)); padding-bottom: var(--hero-pad-bottom); color: var(--c-on-hero); background: var(--hero-bg); }
+  /* Đầu trang cùng nền trang (bản vẽ 05/12): nền trong suốt, không kẻ đường đáy như thanh trên của các trang khác; đệm dưới 0 (luật thanh trên ≤899px) —
+     khoảng cách tới ô tìm là đệm trên của main, nên có dải nhắc (#strips) chen giữa hay không thì ô tìm vẫn cách đều. */
+  body.trang-chu #topbar { position: static; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: var(--s3); min-height: calc(env(safe-area-inset-top) + var(--s3) + var(--hero-row)); padding-top: calc(env(safe-area-inset-top) + var(--s3)); color: var(--c-on-hero); background: var(--hero-bg); box-shadow: none; }
   body.trang-chu #topbar .brand { display: none; }
   /* Thứ tự nhìn = thứ tự DOM (ảnh đại diện, lời chào, chuông, trợ giúp, bảo trì) — gỡ `order` của thanh đầu trang chung (chuông trước ảnh đại diện). */
   body.trang-chu #topbar .bar-avatar, body.trang-chu #topbar:has(> .bell) .bar-avatar { order: 0; width: var(--hero-avatar); height: var(--hero-avatar); margin: calc((var(--hero-row) - var(--hero-avatar)) / 2) 0; font-size: var(--fs-step-5); color: var(--c-sand-text); background: var(--c-sand-soft); }
   body.trang-chu #topbar .dash-hero-chao { order: 0; display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .dash-hero-xin { font-size: var(--fs-step-3); font-weight: var(--fw-medium, 500); line-height: var(--lh-20); color: var(--c-on-hero); opacity: var(--hero-muted); }
-  .dash-hero-ten { overflow: hidden; font-size: var(--fs-step-6); font-weight: var(--fw-bold, 700); line-height: var(--lh-24); color: var(--c-on-hero); white-space: nowrap; text-overflow: ellipsis; }
+  .dash-hero-ten { overflow: hidden; font-size: var(--fs-step-7); font-weight: var(--fw-bold, 700); line-height: var(--lh-24); color: var(--c-on-hero); white-space: nowrap; text-overflow: ellipsis; } /* bản vẽ 05/12: «Chào buổi …» nhỏ, tên lớn */
   .dash-hero-ngay { font-size: var(--fs-step-2); font-weight: var(--fw-medium, 500); line-height: var(--lh-18); color: var(--c-on-hero); opacity: var(--hero-muted); }
   body.trang-chu #topbar:has(> .bell) .bell { order: 0; margin-left: 0; isolation: isolate; color: var(--c-on-hero); border-radius: var(--radius-pill); background: none; }
   body.trang-chu #topbar .bell:hover, body.trang-chu #topbar .bell[aria-expanded="true"] { background: none; }
-  /* Nền tròn của chuông / Hướng dẫn: lớp dưới cùng màu chữ, độ đậm --hero-btn-tint (isolation giữ lớp này nằm TRONG nút, dưới biểu tượng và số đỏ). */
-  body.trang-chu #topbar .bell::before, body.trang-chu #topbar .dash-hero-nut::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: var(--hero-btn-tint); }
+  /* Nền tròn của chuông / Hướng dẫn: lớp dưới cùng nền thẻ (trắng trên nền trang — bản vẽ 05/12); isolation giữ lớp này nằm TRONG nút, dưới biểu tượng và số đỏ. */
+  body.trang-chu #topbar .bell::before, body.trang-chu #topbar .dash-hero-nut::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--c-surface); }
   body.trang-chu #topbar .bell-count { top: calc(var(--s1) / 2); right: 0; min-width: calc(var(--tile-badge) - 2 * var(--ntf-badge-ring)); height: calc(var(--tile-badge) - 2 * var(--ntf-badge-ring)); font-weight: var(--fw-bold, 700); box-shadow: 0 0 0 var(--ntf-badge-ring) var(--c-hero-ring); }
   body.trang-chu #topbar .dash-hero-nut { order: 0; position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; flex: none; width: var(--tap-min); height: var(--tap-min); color: var(--c-on-hero); border-radius: var(--radius-pill); }
+  body.trang-chu #topbar .bar-tro-ly { color: var(--c-on-hero); } /* nút Trợ lý theo màu chữ đầu trang, không theo núm «Chữ thanh trên» (đầu trang không còn nền thanh) */
 
-  body.trang-chu main { display: flex; flex-direction: column; gap: var(--s3); padding-top: 0; padding-left: max(var(--s3), env(safe-area-inset-left)); padding-right: max(var(--s3), env(safe-area-inset-right)); }
-  .dash-tim { position: relative; display: flex; align-items: center; gap: var(--s2); height: var(--search-h); margin: calc(-1 * var(--search-overlap)) var(--s1) var(--s1); padding: 0 var(--s4); color: var(--c-text-muted); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-pill); box-shadow: var(--shadow-search); }
+  body.trang-chu main { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); padding-left: max(var(--s3), env(safe-area-inset-left)); padding-right: max(var(--s3), env(safe-area-inset-right)); }
+  .dash-tim { position: relative; display: flex; align-items: center; gap: var(--s2); height: var(--search-h); padding: 0 var(--s4); color: var(--c-text-muted); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-pill); box-shadow: var(--shadow-search); } /* ô thường ngay dưới đầu trang, không còn đè lên (bản vẽ 05/12) */
   .dash-tim:focus-within { border-color: var(--c-primary); }
   .dash-tim-ico { display: flex; flex: none; }
   .dash-tim input { flex: 1; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; font: inherit; font-size: var(--fs-step-5); font-weight: var(--fw-medium, 500); color: var(--c-text); background: none; border: 0; border-radius: 0; outline: none; box-shadow: none; -webkit-appearance: none; appearance: none; }
   .dash-tim input { text-overflow: ellipsis; }
   .dash-tim input::placeholder { color: var(--c-text-muted); opacity: 1; }
-  /* Có dải đang hiện trong #strips (web/dai.ts) chen giữa dải đầu trang và ô tìm: ô tìm thôi đè lên, nếu không sẽ che chữ của dải. */
-  body.trang-chu #strips:has(> .dai:not([hidden])) ~ main .dash-tim { margin-top: var(--s3); }
   .dash-o { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: var(--s3); column-gap: calc(var(--s1) / 2); padding: var(--s4) var(--s1) var(--s3); background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
 
   /* Dải báo lỗi (bản vẽ 1f): dưới lưới, biểu tượng + câu + "Thử lại". */
@@ -3604,10 +3602,14 @@ body[data-title="Tạo đơn"] .topbar-new { display: none; }
 .cx-ghi-chu-dv { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .cx-the-dau { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .cx-the-ma { font-weight: var(--fw-bold); color: var(--c-text); }
-.dash-cho-dt { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap-min); margin: var(--s3) var(--s4); padding: var(--s2) var(--s4); font-size: var(--fs-label); font-weight: var(--fw-bold); color: var(--c-sand-text); text-decoration: none; background: var(--c-sand-soft); border: 1px solid var(--c-sand-border); border-radius: var(--radius-md); }
+.dash-cho-dt { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap-min); padding: var(--s2) var(--s4); font-size: var(--fs-label); color: var(--c-text); text-decoration: none; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); } /* Trang chủ điện thoại, bản vẽ 05/12: thẻ trắng ngay dưới ô tìm (khoảng cách do main đặt) — đồng hồ cát, số đậm, mũi tên › */
 .dash-cho-dt[hidden] { display: none; }
-.dash-cho-dt.dash-cho-dt-qua-han { color: var(--c-danger-text); background: var(--c-danger-soft); border-color: var(--c-danger-border); }
-@media (min-width: 641px) { .dash-cho-dt { display: none; } } /* khổ máy tính đã có thẻ «Đơn chờ xác nhận» trong "Việc của bạn" */
+.dash-cho-dt > svg { flex: none; color: var(--c-sand-text); }
+.dash-cho-dt > svg:last-child { color: var(--c-text-muted); }
+.dash-cho-dt-chu { flex: 1; min-width: 0; }
+.dash-cho-dt.dash-cho-dt-qua-han { border-color: var(--c-danger-border); }
+.dash-cho-dt-qua-han > svg:first-child, .dash-cho-dt-qua { color: var(--c-danger-text); } /* quá hạn 15 phút: màu nghĩa ở chữ và biểu tượng (bản vẽ không vẽ, phải giữ) */
+@media (min-width: 641px) { .dash-cho-dt { display: none; } } /* khổ máy tính đã có dòng «Đơn chờ xác nhận» trong «Đang chờ bạn» */
 /* Trang «Hoa hồng đối tác» thiết kế lại (PR 2): đầu trang (tiêu đề + nút Thêm mức) và hai thẻ. Chỉ token. */
 
 .hh-the { margin-top: var(--s3); margin-bottom: var(--s3); } /* 2/11: nút chính đầu mỗi thẻ (＋ Thêm cấp độ đại lý / ＋ Thêm vai trò) không dính vào vạch chân thanh thẻ — thấy ở ảnh thật khổ 390 */

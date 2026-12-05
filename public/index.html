@@ -17,12 +17,14 @@
     <h2 id="dash-loi-tat-h" class="visually-hidden">Lối tắt</h2>
     <nav id="dash-loi-tat-luoi" class="dash-loi-tat-luoi" aria-label="Lối tắt"></nav>
   </section>
-  <!-- Trang chủ điện thoại (≤640px — bản vẽ "Trang chu dien thoai.dc.html" 1a–1g, lưới 4 ô theo bản 1.73): ô tìm đơn nổi trên dải đầu trang, lưới ô chức năng, khối số liệu 2×2.
-       Máy tính ẩn ba khối này (CSS) — lời chào của máy tính ở #dash-dai, số liệu ở #dash-so-mt. Lời chào / chuông / trợ giúp của dải đầu trang nằm trong #topbar (web/home.ts chèn sau initShell). -->
+  <!-- Trang chủ điện thoại (≤640px — bản vẽ 05/12; lưới 4 ô theo bản 1.73): ô tìm đơn ngay dưới đầu trang (không còn đè lên đầu trang), dải đơn chờ xác nhận, lưới ô chức năng, khối số liệu 2×2.
+       Máy tính ẩn các khối này (CSS) — lời chào của máy tính ở #dash-dai, số liệu ở #dash-so-mt. Lời chào / chuông / trợ giúp của đầu trang nằm trong #topbar (web/home.ts chèn sau initShell). -->
   <form id="dash-tim" class="dash-tim" role="search">
     <span class="dash-tim-ico" aria-hidden="true"></span>
     <input id="dash-tim-o" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tìm mã đơn, tên khách, SĐT…" aria-label="Tìm đơn">
   </form>
+  <!-- Đơn chờ xác nhận trên ĐIỆN THOẠI (ADR-0136 Đ9: "cả điện thoại"; bản vẽ 05/12: ngay dưới ô tìm, trước lưới ô): thẻ «Đang chờ bạn» ẩn ở khổ này nên dải này có chỗ riêng, CSS ẩn từ 641px. web/home.ts điền khi có đơn chờ. -->
+  <a id="dash-cho-dt" class="dash-cho-dt" href="/cho-xac-nhan" hidden></a>
   <nav id="dash-o" class="dash-o" aria-label="Chức năng" hidden></nav>
   <div id="error" class="alert" role="alert" hidden></div>
   <div id="loading" class="skeleton-list" aria-hidden="true">
@@ -67,8 +69,6 @@
     </div>
   </div>
   <div id="dash-so" class="dash-so" hidden></div>
-  <!-- Đơn chờ xác nhận trên ĐIỆN THOẠI (ADR-0136 Đ9: "cả điện thoại"): thẻ «Đang chờ bạn» ẩn ở khổ này nên dải này có chỗ riêng, CSS ẩn từ 641px. web/home.ts điền khi có đơn chờ. -->
-  <a id="dash-cho-dt" class="dash-cho-dt" href="/cho-xac-nhan" hidden></a>
   <div id="dash-grid" class="dash-grid" hidden>
     <!-- Hai cột bọc ngoài (bản vẽ 05/12): cột RỘNG (2/3) = Đang chờ bạn → Chờ đối chiếu → Thu trước → Cần xem lại; cột HẸP (1/3) = Doanh thu → Đơn đi. Không đảo cột bằng CSS (không order, không column-reverse — bài học Đợt C).
          Điện thoại: hai vỏ là display: contents nên thứ tự đọc cũ giữ nguyên (chi tiết → Cần xem lại → Đơn đi; «Đang chờ bạn» và Doanh thu ẩn ở khổ này). #dash-cot-chinh ẩn hẳn khi mọi khối trong đó ẩn, cột hẹp chiếm cả hàng. -->

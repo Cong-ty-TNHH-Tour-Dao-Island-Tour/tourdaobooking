@@ -484,7 +484,11 @@ function cuonToi(id: string): void {
   dich.focus({ preventScroll: true });
 }
 
-/** Dải «Đơn chờ xác nhận» của ĐIỆN THOẠI (CSS ẩn từ 641px — máy tính dùng thẻ trong "Việc của bạn"). Không có đơn / người không giữ ô / nguồn lỗi → ẩn (thẻ máy tính tự hiện "—" + Thử lại). */
+/**
+ * Dải «Đơn chờ xác nhận» của ĐIỆN THOẠI (CSS ẩn từ 641px — máy tính dùng dòng trong «Đang chờ bạn»). Bản vẽ 05/12 (TC-4): thẻ trắng ngay dưới ô tìm, số đậm, mũi tên ›;
+ * đơn quá hạn (hạn 15 phút của MÁY CHỦ — khác ngưỡng 2 giờ của dải gấp máy tính) tô đỏ chữ «· N quá hạn» và biểu tượng (màu nghĩa, bản vẽ không vẽ nhưng phải giữ).
+ * Không có đơn / người không giữ ô / nguồn lỗi → ẩn (thẻ máy tính tự hiện "—" + Thử lại).
+ */
 function datDaiDonChoDienThoai(donCho: { count: number; quaHan: number } | null | undefined): void {
   const el = byId("dash-cho-dt");
   if (!donCho || donCho.count === 0) {
@@ -493,7 +497,12 @@ function datDaiDonChoDienThoai(donCho: { count: number; quaHan: number } | null 
   }
   el.hidden = false;
   el.classList.toggle("dash-cho-dt-qua-han", donCho.quaHan > 0);
-  replaceChildren(el, icon("clock", 18), `${donCho.count} đơn chờ xác nhận${donCho.quaHan > 0 ? ` · ${donCho.quaHan} quá hạn` : ""}`);
+  replaceChildren(
+    el,
+    icon("clock", 18),
+    h("span", { class: "dash-cho-dt-chu" }, h("b", null, `${donCho.count} đơn chờ xác nhận`), donCho.quaHan > 0 ? h("span", { class: "dash-cho-dt-qua" }, ` · ${donCho.quaHan} quá hạn`) : false),
+    icon("next", 18),
+  );
 }
 
 /** Các dòng của «Đang chờ bạn»: KHÔNG giới hạn bốn như bốn thẻ cũ (đây là danh sách, số 0 đã bị `viecCuaBan` bỏ). */
