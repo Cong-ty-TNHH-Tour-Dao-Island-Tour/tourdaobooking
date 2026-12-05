@@ -5,10 +5,11 @@
 <div id="strips"></div>
 <main>
   <!-- Màn Giao diện công ty (ADR-0087; chỉ Toàn quyền — ô settings.ops, máy chủ kiểm lại ở mọi route). Khuôn Thiết lập của khung gốc (ADR-0222):
-       cột chính = mỗi nhóm núm một khối (web/giao-dien.ts dựng trong #gd-form, lớp gop để các khối xếp như con của cột);
+       cột chính = khối «Chủ đề» (ADR-0241: web/giao-dien.ts dựng một lần, chỉ cho Toàn quyền, chèn ngay TRƯỚC #gd-form) rồi mỗi nhóm núm một khối
+       (web/giao-dien.ts dựng trong #gd-form, lớp gop để các khối xếp như con của cột);
        cột phụ = khối ba nút (đứng ĐẦU cột để luôn thấy khi cột dính, kể cả màn thấp) + hộp xác nhận + khối xem trước (nội dung riêng của màn, dựng bằng thành phần thật). Từ 800 cột phụ dính theo khi cuộn; điện thoại: cột phụ sau cột chính. -->
   <h1>Giao diện</h1>
-  <div class="dau-trang"><p class="doan-dan">Đổi màu, phông và cỡ chữ cho cả công ty. Thay đổi hiện ngay trên máy bạn; bấm "Áp dụng cho mọi người" thì mọi người thấy ở lần mở trang kế tiếp.</p></div>
+  <div class="dau-trang"><p class="doan-dan">Chọn chủ đề, đổi màu, phông và cỡ chữ cho cả công ty. Thay đổi hiện ngay trên máy bạn; bấm "Áp dụng cho mọi người" thì mọi người thấy ở lần mở trang kế tiếp.</p></div>
   <div id="error" class="alert" role="alert" hidden></div>
   <div class="hai-cot" data-phu="sau">
     <div class="cot-chinh">
