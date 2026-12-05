@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KEO_THEO, MAC_DINH, NUM, PHONG, bienCss, docTokensDaLuu, dungCss, giaTriHieuLuc, giaTriKhiBoGhiDe, kiemGiaoDien, tuongPhan } from "./giao-dien.ts";
+import { createHash } from "node:crypto";
+import { CHU_DE, TOKEN_THEM } from "./chu-de.ts";
+import { KEO_THEO, MAC_DINH, NUM, PHONG, bienCss, docTokensDaLuu, dungCss, etagCss, giaTriHieuLuc, giaTriKhiBoGhiDe, kiemGiaoDien, numCheChuDe, tuongPhan } from "./giao-dien.ts";
 
 test("tuongPhan: trắng/đen 21:1, cùng màu 1:1, đối xứng", () => {
   assert.equal(tuongPhan("#ffffff", "#000000").toFixed(2), "21.00");
@@ -154,4 +156,129 @@ test("giaTriKhiBoGhiDe: giá trị của núm khi KHÔNG có ghi đè riêng (ch
   assert.equal(giaTriKhiBoGhiDe({ "mau-chinh": "#112233", "chu-thanh-tren": "#445566" }, "chu-thanh-tren"), "#112233");
   assert.equal(giaTriKhiBoGhiDe({ "chu-thanh-tren": "#445566" }, "chu-thanh-tren"), MAC_DINH["mau-chinh"]);
   assert.equal(giaTriKhiBoGhiDe({ "co-noi-dung": "14" }, "co-noi-dung"), "16");
+});
+
+// ---- Kho chủ đề (ADR-0241): khoá `chu-de` đặt phẳng cạnh khoá núm; thứ tự hiệu lực núm đã đặt > chủ đề > núm cha > app.css ----
+
+/** Bộ núm đang chạy trên bản thật (đọc /giao-dien.css công khai 05/12/2026, ADR-0241 mục 1). */
+const DANG_CHAY = { "phong-noi-dung": "noto-sans", "dam-noi-dung": "500", "dam-nhan": "600" };
+
+test("giaTriHieuLuc có chủ đề: núm tự đặt > giá trị chủ đề > núm cha > mặc định (ADR-0241 Đ(d))", () => {
+  assert.equal(giaTriHieuLuc({ "chu-de": "tinh" }, "nen-trang"), "#fafafa");
+  assert.equal(giaTriHieuLuc({ "chu-de": "tinh" }, "chu-thanh-ben"), "#5f5f68", "chủ đề không khai chữ thanh bên: theo núm cha «chu-phu» của chủ đề");
+  assert.equal(giaTriHieuLuc({ "chu-de": "tinh", "nen-trang": "#ffffff" }, "nen-trang"), "#ffffff");
+  assert.equal(giaTriHieuLuc({ "chu-de": "tinh", "nen-trang": "#ffffff" }, "nen-thanh-ben"), "#ffffff", "chủ đề khai thẳng nền thanh bên");
+  // Chủ đề khai thẳng núm con thì núm con thôi theo cha: đổi nền trang không kéo nền thanh bên của Biển (#f7fafc) theo.
+  assert.equal(giaTriHieuLuc({ "chu-de": "bien", "nen-trang": "#000000" }, "nen-thanh-ben"), "#f7fafc");
+  assert.equal(giaTriHieuLuc({ "chu-de": "xyz" }, "nen-trang"), MAC_DINH["nen-trang"], "mã lạ = chưa chọn chủ đề");
+  assert.equal(giaTriHieuLuc({ "chu-de": "tinh" }, "co-noi-dung"), "16", "chủ đề không chạm cỡ chữ");
+});
+
+test("giaTriKhiBoGhiDe có chủ đề: về giá trị của chủ đề nếu chủ đề khai núm đó, nếu không thì như cũ", () => {
+  assert.equal(giaTriKhiBoGhiDe({ "chu-de": "tinh", "nen-trang": "#ffffff" }, "nen-trang"), "#fafafa");
+  assert.equal(giaTriKhiBoGhiDe({ "chu-de": "tinh", "chu-thanh-ben": "#000000" }, "chu-thanh-ben"), "#5f5f68", "chủ đề không khai: theo núm cha (giá trị chủ đề)");
+  assert.equal(giaTriKhiBoGhiDe({ "chu-de": "tinh", "co-noi-dung": "14" }, "co-noi-dung"), "16");
+});
+
+test("kiemGiaoDien nhận khoá chu-de: hai chủ đề hợp lệ, cả khi kèm bộ núm đang chạy (ADR-0241 mục 6 bài 1)", () => {
+  for (const ma of ["tinh", "bien"]) {
+    assert.deepEqual(kiemGiaoDien({ "chu-de": ma }), [], ma);
+    assert.deepEqual(kiemGiaoDien({ "chu-de": ma, ...DANG_CHAY }), [], ma);
+  }
+  // Phần núm của từng chủ đề kiểm như một bộ núm tự đặt: bắt khoá núm gõ sai (bienCss lặng lẽ bỏ khoá lạ), giá trị sai dạng, tương phản.
+  for (const c of CHU_DE) {
+    assert.deepEqual(kiemGiaoDien({ ...c.num }), [], c.ma);
+    assert.deepEqual(kiemGiaoDien({ ...c.num, ...DANG_CHAY }), [], c.ma);
+  }
+});
+
+test("kiemGiaoDien: mã chủ đề lạ hay sai dạng bị chặn, lỗi gắn khoá chu-de; chuỗi chèn CSS không lọt vào :root", () => {
+  const l = kiemGiaoDien({ "chu-de": "xyz" });
+  assert.equal(l[0]!.khoa, "chu-de");
+  assert.equal(l[0]!.message, "Chủ đề không có trong kho — tải lại trang.");
+  for (const xau of ["tinh;}body{display:none}", "", "TINH", "__proto__", 1, null, ["tinh"], { ma: "tinh" }]) {
+    assert.ok(kiemGiaoDien({ "chu-de": xau }).some((x) => x.khoa === "chu-de"), JSON.stringify(xau));
+  }
+  assert.equal(dungCss({ "chu-de": "tinh;}body{display:none}" }), ":root{}");
+});
+
+test("kiemGiaoDien xét tương phản trên nền chủ đề: bộ đọc được khi chưa chọn có thể khó đọc khi chọn — lỗi gắn đúng núm đã đặt (Review Focus 2)", () => {
+  // (a) Nền trang xám #cccccc: chữ phụ mặc định #475569 trên đó 4,72:1 (đạt); chữ phụ của Tĩnh #5f5f68 3,94:1, của Biển #526077 3,97:1 (trượt).
+  //     Chữ phụ không bị ghi đè nên lỗi gắn vào núm đã đặt «nen-trang». (Thanh bên: chủ đề khai thẳng nền thanh bên nên không theo nền trang.)
+  const nen = { "nen-trang": "#cccccc" };
+  assert.ok(tuongPhan("#475569", "#cccccc") >= 4.5 && tuongPhan("#5f5f68", "#cccccc") < 4.5 && tuongPhan("#526077", "#cccccc") < 4.5);
+  assert.deepEqual(kiemGiaoDien(nen), []);
+  for (const ma of ["tinh", "bien"]) {
+    const loi = kiemGiaoDien({ ...nen, "chu-de": ma });
+    assert.ok(loi.length > 0 && loi.every((x) => x.khoa === "nen-trang"), `${ma}: ${JSON.stringify(loi)}`);
+    assert.match(loi[0]!.message, /^Chữ phụ trên nền trang khó đọc/);
+  }
+  // (b) Chữ phụ #707070: trên nền trang mặc định #f4f6f8 4,57:1 và trên nền Tĩnh #fafafa 4,74:1 (đạt); trên nền Biển #eef3f7 4,43:1 (trượt) — lỗi gắn «chu-phu».
+  const chu = { "chu-phu": "#707070" };
+  assert.ok(tuongPhan("#707070", "#f4f6f8") >= 4.5 && tuongPhan("#707070", "#fafafa") >= 4.5 && tuongPhan("#707070", "#eef3f7") < 4.5);
+  assert.deepEqual(kiemGiaoDien(chu), []);
+  assert.deepEqual(kiemGiaoDien({ ...chu, "chu-de": "tinh" }), []);
+  const loiBien = kiemGiaoDien({ ...chu, "chu-de": "bien" });
+  assert.ok(loiBien.length > 0 && loiBien.every((x) => x.khoa === "chu-phu"), JSON.stringify(loiBien));
+});
+
+test("bienCss có chủ đề: cặp của chủ đề đi TRƯỚC, cặp của núm đã đặt đi SAU (khai sau thắng); khoá chu-de không tự sinh cặp", () => {
+  const ra = bienCss({ "chu-de": "tinh", "nen-trang": "#ffffff" });
+  assert.ok(ra.some(([k, v]) => k === "--radius-md" && v === "10px"), JSON.stringify(ra));
+  const nenTrang = ra.filter(([k]) => k === "--c-surface-alt").map(([, v]) => v);
+  assert.deepEqual(nenTrang, ["#fafafa", "#ffffff"], "giá trị chủ đề trước, núm đã đặt CUỐI CÙNG");
+  assert.ok(!ra.some(([k, v]) => k.includes("chu-de") || v === "tinh"), "khoá chu-de không sinh cặp CSS");
+  assert.deepEqual(bienCss({ "nen-trang": "#ffffff", "chu-de": "tinh" }), ra, "thứ tự khoá trong JSON không quyết định");
+  assert.deepEqual(bienCss({ "chu-de": "xyz" }), [], "mã lạ: không cặp nào");
+  // Chỉ chủ đề: đủ mọi token thêm, núm của chủ đề ra token của núm, không có --c-status-bar.
+  const bien = new Map(bienCss({ "chu-de": "bien" }));
+  for (const t of TOKEN_THEM) assert.ok(bien.has(t), `thiếu ${t}`);
+  assert.equal(bien.get("--c-accent"), "#c0392b");
+  assert.equal(bien.get("--radius-sm"), "12px");
+  assert.ok(!bien.has("--c-status-bar"));
+  const css = dungCss({ "chu-de": "tinh" });
+  assert.match(css, /--c-surface-alt:#fafafa;/);
+  assert.match(css, /--radius-md:10px;/);
+});
+
+test("docTokensDaLuu: giữ chu-de khi mã có trong kho, bỏ khi lạ hay sai dạng; núm giữ như cũ (Review Focus 1: dữ liệu cũ, lui bản)", () => {
+  assert.deepEqual(docTokensDaLuu('{"chu-de":"bien","nen-trang":"#ffffff"}'), { "chu-de": "bien", "nen-trang": "#ffffff" });
+  assert.deepEqual(docTokensDaLuu('{"chu-de":"xyz","nen-trang":"#ffffff"}'), { "nen-trang": "#ffffff" });
+  assert.deepEqual(docTokensDaLuu('{"chu-de":5,"nen-trang":"#ffffff"}'), { "nen-trang": "#ffffff" });
+  assert.deepEqual(docTokensDaLuu('{"nen-trang":"#ffffff"}'), { "nen-trang": "#ffffff" }, "thiếu khoá chu-de = chưa chọn");
+});
+
+test("numCheChuDe: chỉ khi đã chọn chủ đề — các núm MÀU đang ghi đè, theo thứ tự NUM", () => {
+  assert.deepEqual(numCheChuDe({ "nen-trang": "#ffffff" }), []);
+  assert.deepEqual(numCheChuDe({ "chu-de": "tinh", "nen-trang": "#ffffff", "phong-noi-dung": "nunito" }), ["nen-trang"]);
+  assert.deepEqual(numCheChuDe({ "chu-de": "xyz", "nen-trang": "#ffffff" }), [], "mã lạ = chưa chọn");
+  assert.deepEqual(numCheChuDe({ "chu-de": "bien", "nen-nut-chot": "#0c4a6e", "nen-trang": "#ffffff" }), ["nen-trang", "nen-nut-chot"]);
+});
+
+test("etagCss: ETag mạnh = 16 ký tự hex đầu của SHA-256 nội dung CSS; khác nội dung thì khác ETag (ADR-0241 Đ(e), Review Focus 4)", async () => {
+  const a = await etagCss(":root{}");
+  assert.match(a, /^"[0-9a-f]{16}"$/);
+  assert.equal(a, `"${createHash("sha256").update(":root{}").digest("hex").slice(0, 16)}"`);
+  assert.equal(await etagCss(":root{}"), a, "cùng chuỗi cùng ETag");
+  assert.notEqual(await etagCss(":root{--c-surface-alt:#fafafa;}"), a);
+  // Bẫy z9: cùng bộ đã lưu (cùng version) mà mã dựng ra CSS khác (vd đổi giá trị chủ đề khi phát hành) — ETag theo nội dung nên khác.
+  assert.notEqual(await etagCss(dungCss({ "chu-de": "tinh" })), await etagCss(dungCss({ "chu-de": "bien" })));
+});
+
+test("tương phản phần token thêm của mọi chủ đề ≥ 4,5:1 (ADR-0241 mục 6 bài 5)", () => {
+  for (const c of CHU_DE) {
+    const t = { "chu-de": c.ma };
+    const cap: [string, string, string][] = [
+      [c.them["--c-tile"]!, c.them["--c-tile-bg"]!, "chữ ô biểu tượng Trang chủ trên nền ô"],
+      ["#ffffff", giaTriHieuLuc(t, "nen-nut-chot"), "chữ trắng trên nút chốt"],
+      ["#ffffff", c.them["--c-accent-strong"]!, "chữ trắng trên nút chốt đậm"],
+      [giaTriHieuLuc(t, "mau-chinh"), c.them["--c-primary-soft-hover"]!, "màu chính trên nền rê chuột nút nhạt"],
+      // Cùng các cặp của app.css ở src/token-giao-dien.test.ts mà một vế là token của chủ đề:
+      ["#ffffff", c.them["--c-btn-primary-hover-bg"]!, "chữ trắng trên nút lưu khi rê chuột"],
+      [giaTriHieuLuc(t, "chu-chinh"), c.them["--c-sidebar-hover"]!, "chữ trên nền rê chuột mục thanh bên"],
+      [giaTriHieuLuc(t, "chu-phu"), c.them["--c-tile-all-bg"]!, "chữ ô «Tất cả chức năng»"],
+      [giaTriHieuLuc(t, "nen-nut-chot"), c.them["--c-accent-soft"]!, "màu chốt trên nền chốt nhạt (ô «Tạo đơn» Trang chủ)"],
+    ];
+    for (const [chu, nen, ten] of cap) assert.ok(tuongPhan(chu, nen) >= 4.5, `${c.ma}: ${ten} ${tuongPhan(chu, nen).toFixed(2)}:1`);
+  }
 });
