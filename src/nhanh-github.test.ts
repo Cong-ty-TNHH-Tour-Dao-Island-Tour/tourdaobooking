@@ -105,6 +105,8 @@ test("chia đợt: tối đa SO_NHANH_MOT_LAN nhánh một lệnh (lần đầu 
 // ─────────────────────────── day-len: dọn nhánh chờ kiểm sau khi GitHub nhận main ───────────────────────────
 
 const LS_CHO = "git ls-remote --heads origin refs/heads/cho-kiem/*";
+/** Đọc lại toàn bộ nhánh trên GitHub: sau đợt xoá lỗi (xem nhánh nào còn) và cuối lệnh dọn một lần. */
+const LS_SAU = "git ls-remote --heads origin";
 const mb = (dinh: string, goc = MAIN) => `git merge-base --is-ancestor ${dinh} ${goc}`;
 const XOA = (...ten: string[]) => `git push origin ${ten.map((t) => `:refs/heads/${t}`).join(" ")}`;
 
@@ -133,7 +135,7 @@ test("day-len dọn nhánh chờ kiểm: không có nhánh cũ → không gọi 
 test("day-len dọn nhánh chờ kiểm: lỗi (đọc danh sách / lệnh xoá / lệnh ném lỗi) → chỉ cảnh báo một lần, không ném, không thử lại", async () => {
   const ca: [KichBan, RegExp][] = [
     [{ [LS_CHO]: LOI }, /Chưa dọn được nhánh chờ kiểm cũ trên GitHub \(không đọc được danh sách nhánh trên GitHub\)/],
-    [{ [LS_CHO]: dongLs([CU1, `cho-kiem/${CU1}`]), [mb(CU1)]: OK, [XOA(`cho-kiem/${CU1}`)]: LOI }, /Chưa dọn được nhánh chờ kiểm cũ trên GitHub \(lệnh xoá trên GitHub lỗi: fatal: lỗi giả\)/],
+    [{ [LS_CHO]: dongLs([CU1, `cho-kiem/${CU1}`]), [mb(CU1)]: OK, [XOA(`cho-kiem/${CU1}`)]: LOI, [LS_SAU]: dongLs([CU1, `cho-kiem/${CU1}`]) }, /Chưa dọn được nhánh chờ kiểm cũ trên GitHub \(lệnh xoá trên GitHub lỗi: fatal: lỗi giả \(còn 1 nhánh chưa xoá được\)\)/],
     // Lệnh ngoài kịch bản ⇒ bộ chạy giả ném lỗi: day-len đã đẩy main rồi, việc dọn không được làm sập lệnh.
     [{ [LS_CHO]: dongLs([CU1, `cho-kiem/${CU1}`]) }, /Chưa dọn được nhánh chờ kiểm cũ trên GitHub \(lệnh ngoài kịch bản/],
   ];
@@ -160,7 +162,7 @@ test("day-len dọn nhánh chờ kiểm: 120 nhánh cũ → ba lệnh xoá (50, 
   assert.deepEqual(h.calls.filter(laLenhXoa).map((c) => c.split(" ").length - 3), [50, 50, 20]);
   assert.match(h.text(), /Đã xoá 120 nhánh chờ kiểm cũ/);
 
-  const h2 = harness({ ...script, [XOA(...ten.slice(50, 100))]: LOI });
+  const h2 = harness({ ...script, [XOA(...ten.slice(50, 100))]: LOI, [LS_SAU]: dongLs(...cu.slice(50).map((s, i) => [s, ten[50 + i]!] as [string, string])) });
   await lib.donNhanhChoKiem({ run: h2.deps.run, log: h2.deps.log, sha: MAIN });
   assert.equal(h2.calls.filter(laLenhXoa).length, 2, "đợt hai lỗi ⇒ không chạy đợt ba");
   assert.match(h2.text(), /Đã xoá 50 nhánh chờ kiểm cũ/);
@@ -184,7 +186,6 @@ const mbMay = (dinh: string) => `git merge-base --is-ancestor ${dinh} refs/heads
 const DEM = `git rev-list --count ${MAIN}..${CHUA_NHAP}`;
 const TREN_MAY = `git branch --points-at ${CHUA_NHAP} --format=%(refname:short)`;
 const XOA_HET = XOA(`cho-kiem/${CU1}`, "claude/da-nhap", "claude/viec-do");
-const LS_SAU = "git ls-remote --heads origin";
 
 function donMotLanScript(over: KichBan = {}): KichBan {
   return {
@@ -298,6 +299,47 @@ test("dọn một lần: nhánh chưa lên bản chính GitHub nhưng ĐÃ gộp
   assert.match(h2.text(), /claude\/viec-do — không so được với nhánh chính trên máy/);
 });
 
+test("đợt xoá lỗi vì vài nhánh ĐÃ bị xoá trước (git báo «remote ref does not exist»; vd hai lần nhập cùng dọn) → đọc lại GitHub: nhánh không còn tính là đã xoá, không báo lỗi", async () => {
+  // day-len: lệnh nhập khác vừa dọn CU1 trước; đợt [CU1, CU2] lỗi nhưng CU2 vẫn xoá được ⇒ đọc lại không còn cả hai ⇒ im lặng như xoá xong.
+  const h = harness({
+    [LS_CHO]: dongLs([CU1, `cho-kiem/${CU1}`], [CU2, `cho-kiem/${CU2}`]),
+    [mb(CU1)]: OK,
+    [mb(CU2)]: OK,
+    [XOA(`cho-kiem/${CU1}`, `cho-kiem/${CU2}`)]: { code: 1, stdout: "", stderr: `error: unable to delete 'cho-kiem/${CU1}': remote ref does not exist` },
+    [LS_SAU]: dongLs([MAIN, "main"], [MAIN, `cho-kiem/${MAIN}`]),
+  });
+  await lib.donNhanhChoKiem({ run: h.deps.run, log: h.deps.log, sha: MAIN });
+  assert.deepEqual(h.calls.slice(-2), [XOA(`cho-kiem/${CU1}`, `cho-kiem/${CU2}`), LS_SAU]);
+  assert.match(h.text(), /Đã xoá 2 nhánh chờ kiểm cũ/);
+  assert.doesNotMatch(h.text(), /Chưa dọn được/);
+  // Dọn một lần: cả đợt lỗi, đọc lại thấy đã sạch ⇒ thoát 0, báo đã xoá đủ.
+  const h2 = harness(donMotLanScript({ [XOA_HET]: { code: 1, stdout: "", stderr: "error: unable to delete 'claude/da-nhap': remote ref does not exist" } }), ["c"]);
+  assert.equal(await lib.donNhanhGitHub(h2.deps), 0);
+  assert.match(h2.text(), /Đã xoá 3 nhánh\. GitHub còn 2 nhánh/);
+  // Đọc lại cũng lỗi ⇒ không đoán: báo lỗi như cũ.
+  const h3 = harness(donMotLanScript({ [XOA_HET]: LOI, [LS_SAU]: LOI }), ["c"]);
+  assert.equal(await lib.donNhanhGitHub(h3.deps), 1);
+  assert.match(h3.text(), /xoá được 0\/3 nhánh rồi lỗi: fatal: lỗi giả/);
+});
+
+test("dọn một lần: nhánh tên lạ dưới cho-kiem/ (vd cho-kiem/thu-5-phut-…, có thật 5/12) đã nằm trong bản chính → xoá như nhánh khác; tên có chữ lạ (dấu, @) → GIỮ", async () => {
+  const LA = "cho-kiem/thu-5-phut-21eb97da4";
+  const h = harness(
+    donMotLanScript({
+      [FOR_EACH]: out(`${CU2} refs/remotes/origin/${LA}\n${CU1} refs/remotes/origin/nhánh-có-dấu\n${CU1} refs/remotes/origin/a@b\n${MAIN} refs/remotes/origin/main\n`),
+      [mb(CU2)]: OK,
+      [XOA(LA)]: OK,
+    }),
+    ["c"],
+  );
+  assert.equal(await lib.donNhanhGitHub(h.deps), 0);
+  assert.ok(h.calls.includes(XOA(LA)));
+  assert.ok(!h.calls.includes(mb(CU1)), "tên lạ: không so, không xoá");
+  assert.match(h.text(), /1 nhánh khác: cho-kiem\/thu-5-phut-21eb97da4/);
+  assert.match(h.text(), /nhánh-có-dấu — tên lạ — không tự xoá/);
+  assert.match(h.text(), /a@b — tên lạ — không tự xoá/);
+});
+
 test("dọn một lần: không còn gì để xoá → nói rõ, không hỏi, thoát 0", async () => {
   const h = harness(
     donMotLanScript({ [FOR_EACH]: out(`${MAIN} refs/remotes/origin/cho-kiem/${MAIN}\n${MAIN} refs/remotes/origin/main\n`) }),
@@ -310,8 +352,8 @@ test("dọn một lần: không còn gì để xoá → nói rõ, không hỏi, 
 });
 
 test("dọn một lần: lệnh xoá lỗi → thoát 1, báo số đã xoá, bảo chạy lại để xoá nốt", async () => {
-  const h = harness(donMotLanScript({ [XOA_HET]: LOI }), ["c"]);
+  const h = harness(donMotLanScript({ [XOA_HET]: LOI, [LS_SAU]: dongLs([MAIN, "main"], [CU1, `cho-kiem/${CU1}`], [DA_NHAP, "claude/da-nhap"], [CHUA_NHAP, "claude/viec-do"]) }), ["c"]);
   assert.equal(await lib.donNhanhGitHub(h.deps), 1);
-  assert.match(h.text(), /xoá được 0\/3 nhánh rồi lỗi: fatal: lỗi giả/);
+  assert.match(h.text(), /xoá được 0\/3 nhánh rồi lỗi: fatal: lỗi giả \(còn 3 nhánh chưa xoá được\)/);
   assert.match(h.text(), /Chạy lại lệnh này để xoá nốt/);
 });

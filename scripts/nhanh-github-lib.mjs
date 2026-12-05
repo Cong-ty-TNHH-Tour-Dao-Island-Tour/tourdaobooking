@@ -52,13 +52,26 @@ export function chiaDot(ds, n = SO_NHANH_MOT_LAN) {
   return kq;
 }
 
-/** Xoá theo từng đợt; đợt nào lỗi thì dừng (không thử lại). Trả { daXoa, loi }. */
+/**
+ * Xoá theo từng đợt. Đợt lỗi thì ĐỌC LẠI GitHub (không thử lại): nhánh đã bị xoá trước (lệnh nhập khác vừa dọn, hay xoá tay) làm git báo «remote ref does
+ * not exist» cho cả lệnh dù các nhánh khác trong đợt vẫn xoá được — nhánh nào không còn trên GitHub thì tính là đã xoá; còn nhánh nào thì mới là lỗi thật và
+ * dừng. Đọc lại cũng lỗi thì không đoán: báo lỗi, không tính đợt đó (kiểm độc lập 5/12/2026). Trả { daXoa, loi }.
+ */
 async function xoaTheoDot(run, dsTen) {
   let daXoa = 0;
   for (const dot of chiaDot(dsTen)) {
     const r = await run("git", lenhXoaNhanh(dot));
-    if (r.code !== 0) return { daXoa, loi: dongDau(r.stderr) || `mã thoát ${r.code}` };
-    daXoa += dot.length;
+    if (r.code === 0) {
+      daXoa += dot.length;
+      continue;
+    }
+    const loiGit = dongDau(r.stderr) || `mã thoát ${r.code}`;
+    const ls = await run("git", ["ls-remote", "--heads", "origin"]);
+    if (ls.code !== 0) return { daXoa, loi: loiGit };
+    const conTren = new Set(docLsRemote(ls.stdout).map((n) => n.ten));
+    const conLai = dot.filter((t) => conTren.has(t));
+    daXoa += dot.length - conLai.length;
+    if (conLai.length) return { daXoa, loi: `${loiGit} (còn ${conLai.length} nhánh chưa xoá được)` };
   }
   return { daXoa, loi: null };
 }
