@@ -749,6 +749,30 @@ try {
   p.close();
   ok("Trang chủ (máy tính, 1040×800, bản vẽ 1.73): lời chào + tóm tắt + nhãn vai, thẻ số liệu bốn ô + biểu đồ đúng số, Lối tắt đúng quyền, danh sách chuyến + dòng thời gian, thứ tự DOM đúng, không tái phát bug giờ/nơi đón, axe không vi phạm critical/serious");
 
+  {
+    // [lô 2] TC-6, TC-7 ở 1280 (≥1100px: lưới hai cột 2/3 – 1/3; 1040 ở trên vẫn một cột): cột rộng «Đang chờ bạn» → «Cần xem lại» bên trái, cột hẹp «Doanh thu» → «Đơn đi»
+    // bên phải. «Đơn đi» ở cột hẹp (~310px) đổi sang dáng gọn theo bề rộng KHỐI (container query): nút «Gọi» hiện, không tràn ngang. Dữ liệu R1 (hôm nay 06:15) có sẵn ở trên.
+    const p1280 = await env.as(ACCOUNTS.admin, "/", { width: 1280, height: 800, mobile: false });
+    await p1280.waitFor("!document.querySelector('#dash-grid').hidden && document.querySelectorAll('#dash-today-list .dash-today-row').length === 1", "Trang chủ tải xong (1280)");
+    const hai = await p1280.ev(`(() => {
+      const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) }; };
+      const call = document.querySelector('#dash-today-list .dash-today-row .dash-today-call');
+      return { dangCho: r('#dash-dang-cho'), review: r('#dash-review'), so: r('#dash-so-mt'), today: r('#dash-today'), goi: call ? call.offsetParent !== null : null, goiAria: call?.getAttribute('aria-label') ?? null,
+        tranTrang: document.documentElement.scrollWidth - document.documentElement.clientWidth, tranKhoi: (() => { const t = document.querySelector('#dash-today'); return t.scrollWidth - t.clientWidth; })() };
+    })()`);
+    assert.ok(hai.dangCho.right <= hai.so.left + 1 && hai.so.top < hai.dangCho.bottom, `Trang chủ 1280: [lô 2] TC-6 hai cột — «Đang chờ bạn» (cột rộng) bên trái «Doanh thu» (cột hẹp) — ${JSON.stringify(hai)}`);
+    assert.ok(hai.review.right <= hai.today.left + 1 && hai.dangCho.bottom <= hai.review.top + 1, `Trang chủ 1280: cột rộng «Đang chờ bạn» → «Cần xem lại», bên trái «Đơn đi» — ${JSON.stringify(hai)}`);
+    assert.ok(Math.abs(hai.so.left - hai.today.left) <= 1 && hai.so.bottom <= hai.today.top + 1, `Trang chủ 1280: cột hẹp «Doanh thu» → «Đơn đi» — ${JSON.stringify(hai)}`);
+    assert.equal(hai.goi, true, `Trang chủ 1280: [lô 2] TC-7 «Đơn đi» ở cột hẹp dùng dáng gọn — nút «Gọi» hiện — ${JSON.stringify(hai)}`);
+    assert.ok(hai.goiAria?.includes("0900000301"), `Trang chủ 1280: nút «Gọi» đọc đúng SĐT của đơn thử — ${JSON.stringify(hai)}`);
+    assert.ok(hai.tranTrang <= 1 && hai.tranKhoi <= 1, `Trang chủ 1280: không tràn ngang (trang, khối Đơn đi) — ${JSON.stringify(hai)}`);
+    assert.deepEqual(p1280.consoleErrors, [], `lỗi console (Trang chủ 1280): ${p1280.consoleErrors}`);
+    await shot(p1280, "trang-chu-may-tinh-1280.png");
+    await axe(p1280, "Trang chủ máy tính 1280");
+    p1280.close();
+    ok(`[lô 2] Trang chủ 1280: hai cột (Đang chờ bạn → Cần xem lại | Doanh thu → Đơn đi), «Đơn đi» dáng gọn có nút «Gọi», không tràn ngang, axe sạch — ${JSON.stringify(hai)}`);
+  }
+
   p = await env.as(ACCOUNTS.admin, "/", MOB);
   await p.waitFor("!document.querySelector('#dash-grid').hidden", "Trang chủ tải xong (điện thoại)");
   m = await measureHome(p);

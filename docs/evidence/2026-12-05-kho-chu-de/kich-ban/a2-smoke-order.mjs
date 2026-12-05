@@ -330,6 +330,27 @@ try {
   assert.deepEqual(p.consoleErrors, []);
   p.close();
   ok("đo: nút ≥ 44px, không tràn ngang ở 390px và 1040px, 0 lỗi console");
+
+  // ---- 9) [lô 2] 1280 (vùng nội dung ≥ 800: hai cột của khuôn Chi tiết): CT-5 «Dịch vụ» đầu cột chính, CT-6 «Thanh toán» đầu cột phụ bên phải, rồi «Người phụ trách»;
+  //      CT-4 dòng đầu trang đứng TRÊN thanh việc, nút chính mép trái, «⋯» mép phải thanh việc. Đơn 1 đã xác nhận, người xem là người lập (có «⋯»).
+  p = await env.as(ACCOUNTS.salesA, `/order?id=${order.id}`, { width: 1280, height: 800, mobile: false });
+  await p.waitFor("document.querySelectorAll('#order .svc-view').length === 2 && !!document.querySelector('#actions [data-action=\"viec-khac\"]')", "đo: 1280");
+  const b = await p.ev(`(() => {
+    const r = (el) => { if (!el) return null; const x = el.getBoundingClientRect(); return { top: Math.round(x.top), bottom: Math.round(x.bottom), left: Math.round(x.left), right: Math.round(x.right) }; };
+    const q = (s) => document.querySelector(s);
+    const nut = [...document.querySelectorAll('#actions > .nut, #actions > a.nut, #actions > button')].filter((e) => e.offsetParent !== null);
+    return { dv: r(q('#order .services')), tt: r(q('[data-khoi="thanh-toan"]')), banHang: r(q('[data-khoi="ban-hang-phu-trach"]')),
+      dau: r(q('[data-khoi="dau-don"]')), thanh: r(q('#actions')), dauNut: nut[0]?.textContent ?? null, ba: r(q('#actions [data-action="viec-khac"]')), tran: document.documentElement.scrollWidth - innerWidth };
+  })()`);
+  assert.ok(b.dv && b.tt && b.tt.left >= b.dv.right - 1, `[lô 2] CT-5/CT-6 1280: «Thanh toán» (cột phụ) bên phải «Dịch vụ» (cột chính) — ${JSON.stringify(b)}`);
+  assert.ok(b.banHang && b.banHang.top >= b.tt.bottom - 1 && b.banHang.left >= b.dv.right - 1, `[lô 2] CT-6 1280: «Người phụ trách» ở cột phụ, dưới «Thanh toán» — ${JSON.stringify(b)}`);
+  assert.ok(b.dau.bottom <= b.thanh.top + 1, `[lô 2] CT-4 1280: dòng đầu trang đứng trên thanh việc — ${JSON.stringify(b)}`);
+  assert.equal(b.dauNut, "Xem ảnh gửi khách", `[lô 2] CT-4 1280: nút chính đứng đầu (mép trái) thanh việc — ${JSON.stringify(b)}`);
+  assert.ok(Math.abs(b.ba.right - b.thanh.right) <= 2, `[lô 2] CT-4 1280: «⋯» ở mép phải thanh việc — ${JSON.stringify(b)}`);
+  assert.ok(b.tran <= 0, `tràn ngang ${b.tran}px ở 1280px`);
+  assert.deepEqual(p.consoleErrors, []);
+  p.close();
+  ok(`[lô 2] đo 1280: Dịch vụ | Thanh toán → Người phụ trách hai cột, dòng đầu trang trên thanh việc, nút chính mép trái, «⋯» mép phải, không tràn ngang — ${JSON.stringify(b)}`);
 } finally {
   await env.stop();
 }
