@@ -2,7 +2,25 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.65 ĐÃ LÊN PRODUCTION (ADR-0240: «Quyền xoá» cấp theo vai trò — ba công tắc Quản trị, Kế toán, Quản lý bán hàng, đều TẮT lúc phát hành; trang «Thùng rác» đổi tên «Dữ liệu đã xoá», chuyển sang nhóm «Tài khoản & an toàn») — migration 0197 — triển khai 2026-12-04 15:15 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.66 ĐÃ LÊN PRODUCTION (ADR-0238 Phần 2: nút «Xoá» hồ sơ khách, đại lý, đối tác và tài khoản; trang «Dữ liệu đã xoá» thêm khối Hồ sơ, Tài khoản; chặn xoá khi còn công nợ từng cột, khoản chờ; mọi lệnh ghi tiền mới cho bên đã xoá trả 410) — migration 0198 — triển khai 2026-12-05 09:54 giờ Việt Nam
+
+Chủ tự chạy `day-len` rồi `trien-khai` trong ô Terminal của ứng dụng; phiên thi công «go-lop-cu-g4» đọc ô Terminal của `trien-khai` và chép khối dưới.
+
+- Ngày giờ: 2026-12-05 09:54 (giờ Việt Nam)
+- Commit: 0b4fc412c E2e: anh-ban-giao chạy trước passkey; bài giữ passkey cuối danh sách
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-05T02:49:17Z (có đổi quy trình kiểm)
+- Lượt kiểm: https://github.com/luutuanvu1010/tourdaobooking/actions/runs/47468566926
+- Đổi quy trình kiểm và tệp luật đã đổi — lý do của chủ (cả hai lần hỏi): «Phần 2 xoá hồ sơ, tài khoản: thêm luật kiểm dữ liệu chặn tiền cho bên đã xoá và kịch bản thử mới» (`scripts/audit-checks.mjs`, `scripts/thoi-gian-test.json`, `tests/e2e/danh-sach.mjs`; `docs/adr/ADR-0238-…`)
+- Migration đã áp: 0198_thung_rac_ho_so_tai_khoan.sql
+- Điểm khôi phục Time Travel (trước migration): 00003b16-00000000-00005138-7f28bbd043813ba8742f373220f96fca
+- Worker Version ID: 8984e5bc-d261-4e66-bcf8-ab82e2317f50
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT, 2 cảnh báo (nội dung chưa ai đọc lại)
+- Phiên bản: 3.66; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: day-len 12 phút 58 giây; trien-khai 50 giây; tổng 13 phút 48 giây (vượt mục tiêu ~10 phút, ADR-0179 Đ1.1 — không chặn)
+- Lượt nhập đầu (`18456a17f`) ĐỎ ở GitHub (lượt kiểm 47465670412): đo khung gốc mảnh 2, 3 (bảng `/staff`, `/sessions` thò ra ngoài khối ở cửa sổ 860–1180 do luật bề rộng ô nút) và e2e `anh-ban-giao` 401 (đứng sau `passkey` trong cùng phần). Sửa ở `12be2ca1a`, `0b4fc412c` rồi nhập lại; `main` trên GitHub không đổi ở lượt đỏ. Lượt hai có một bài đỏ giả (`goi-bao.test.ts` TC-GB-9: mã ngẫu nhiên chứa «1990»), tự chạy lại xanh.
+- Phiên thi công tự kiểm (05/12 ~09:56): `origin/main` = 0b4fc412c; GET công khai `/api/auth/config` báo 3.66, bảo trì BẬT tới 2026-12-06 20:23 giờ Việt Nam. **Chưa kiểm:** chưa bấm thử Xoá / Khôi phục hồ sơ, tài khoản trên production (đang bảo trì). **Còn treo:** hồ sơ có hoa hồng công ty nợ và phân định bằng nhau trên cùng đơn chưa xoá được (ruling 40, chờ chủ); nút «Xoá» lẻ hàng ba ở `/staff` khổ 1280; lỗ ngưng Toàn quyền cuối (có thẻ việc riêng); sổ điều phối `d3282ba74` và mục này chưa vào `main`.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.65 ĐÃ LÊN PRODUCTION (ADR-0240: «Quyền xoá» cấp theo vai trò — ba công tắc Quản trị, Kế toán, Quản lý bán hàng, đều TẮT lúc phát hành; trang «Thùng rác» đổi tên «Dữ liệu đã xoá», chuyển sang nhóm «Tài khoản & an toàn») — migration 0197 — triển khai 2026-12-04 15:15 giờ Việt Nam
 
 Chủ tự chạy `day-len` rồi `trien-khai` ở ô Terminal của phiên điều phối «Thiết kế quản lý dữ liệu toàn hệ thống»; phiên đó đọc kết quả rồi chuyển lại cho phiên thi công. Điều phiên thi công tự kiểm ở dòng cuối.
 
