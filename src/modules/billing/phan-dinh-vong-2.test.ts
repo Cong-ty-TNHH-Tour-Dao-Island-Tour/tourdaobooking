@@ -394,8 +394,14 @@ test("ADR-0238 Phần 2 (Task 6 phần 2, Minor 8 — «bỏ hàng hồ sơ đã
   const hang = async () => (await w.call("GET", "/api/ledger", { as: KT })).json.soDu.find((x: { partyId: string }) => x.partyId === `pty-${KT2}`);
   assert.deepEqual([(await hang())?.dangGiu, (await hang())?.khoanPhanDinh], [-200_000, 200_000], "còn sống: hàng «chỉ có khoản» vẫn hiện");
   const truoc = await tongSoCongNo(w);
+  // Ruling 38 (T1-A): lệnh Xoá thật nay từ chối (khoản «phải nộp» 200.000 vẫn mở trên đơn dù tổng số dư 0). Hàng của bên ĐÃ ở Thùng rác chỉ còn ở dữ liệu xoá trước T1-A ⇒ đặt hai
+  // dòng Thùng rác bằng tay như lô Xoá tài khoản đã làm (khuôn «dữ liệu cũ / đua» của Phần 2) để giữ phép kiểm hiển thị.
   const x = await w.call("POST", `/api/staff/${KT2}/xoa`, { as: SA, body: { lyDo: "Nhân viên nghỉ việc" } });
-  assert.equal(x.status, 200, `xoá tài khoản bằng route Xoá (tổng số dư 0): ${x.text}`);
+  assert.equal(x.status, 409, `T1-A: tổng số dư 0 mà còn khoản phải nộp ⇒ lệnh Xoá từ chối: ${x.text}`);
+  assert.deepEqual(x.json.vuong.map((v: { ma: string }) => v.ma), ["so_du"]);
+  w.sqlite.prepare("INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(uuid(), KT2, AT, SA, AT, SA, AT, SA);
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'TAI_KHOAN', ?, ?, ?, ?, ?, ?)")
+    .run(uuid(), `pty-${KT2}`, AT, SA, AT, SA, AT, SA);
   assert.equal(await hang(), undefined, "đã xoá: Sổ công nợ bỏ hàng của bên có tổng số dư 0");
   // Ruling 33(c) (vòng sửa 1, soát Important 2): ba ô tổng tính trên TOÀN BỘ sổ — xoá chỉ ẩn hàng, không đổi số tổng.
   assert.deepEqual(await tongSoCongNo(w), truoc, "đã xoá: «tổng đang giữ», «tổng công ty nợ», «tổng phân định» không đổi");
@@ -416,8 +422,8 @@ async function congTyNoQuaDieuChinh(w: W, orderId: string, ben: string, so: numb
   assert.ok(d.status === 200 || d.status === 201, `duyệt yêu cầu điều chỉnh: ${d.status} ${d.text}`);
 }
 
-test("ADR-0238 Phần 2 (vòng sửa 1, việc 8 — cột tiền khi xoá): từng cột của Sổ công nợ khác 0 qua lệnh thật — «đang giữ», «công ty nợ», «phân định» MỘT MÌNH ⇒ lệnh Xoá 409 vì số dư; trường hợp xoá được DUY NHẤT là «công ty nợ» X bù đúng «phân định» X (số dư ròng 0) — ba ô tổng không đổi sau khi xoá (ruling 33(c)); bảng khoá tháng giữ hàng đó (ruling 33(b)). Trường hợp đó là câu chờ chủ (cột «công ty nợ» ≠ 0 lúc xoá)", async () => {
-  // Đồng hồ giả (chỉ Date): gieo trong tháng 03/2027, đọc bảng khoá tháng sang tháng 04/2027 — tháng 03 là tháng khoá được kế tiếp (tháng có dòng sổ sớm nhất).
+test("ADR-0238 Phần 2 (việc 8 — cột tiền khi xoá; ruling 38, chủ chọn T1-A): từng cột của Sổ công nợ khác 0 qua lệnh thật — «đang giữ», «công ty nợ», «phân định» MỘT MÌNH ⇒ lệnh Xoá 409 vì số dư; hai khoản bù nhau thành số dư RÒNG 0 (công ty nợ = phân định trên hai đơn; đang giữ = công ty nợ trên hai đơn; phân định + hoa hồng trên CÙNG đơn) cũng ⇒ 409 — xét TỪNG cột theo từng đơn, không theo số ròng; mỗi ca: 409 ⇔ chi tiết của bên (`GET /api/ledger/ben/:partyId`) còn một trong ba tổng khác 0. Quyết toán thật đóng cả hai khoản ⇒ Xoá 200, ba ô tổng không đổi sau khi xoá (ruling 33(c)), bảng khoá tháng của tháng trước vẫn giữ hàng (ruling 33(b))", async () => {
+  // Đồng hồ giả (chỉ Date): gieo trong tháng 03/2027, quyết toán và xoá trong tháng 04/2027 — tháng 03 là tháng khoá được kế tiếp (tháng có dòng sổ sớm nhất).
   mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-03-11T09:00:00+07:00") });
   try {
     await viec8();
@@ -428,42 +434,107 @@ test("ADR-0238 Phần 2 (vòng sửa 1, việc 8 — cột tiền khi xoá): t�
 async function viec8(): Promise<void> {
   const ben = `pty-${KT2}`;
   const hangCua = async (w: W) => (await w.call("GET", "/api/ledger", { as: KT })).json.soDu.find((x: { partyId: string }) => x.partyId === ben) ?? null;
+  /** Ba tổng của chi tiết một bên trên Sổ công nợ: [đang giữ, công ty nợ, phân định] (bên không có dòng sổ ⇒ 404 ⇒ ba số 0). */
+  const chiTiet = async (w: W): Promise<[number, number, number]> => {
+    const r = await w.call("GET", `/api/ledger/ben/${ben}`, { as: KT });
+    if (r.status === 404) return [0, 0, 0];
+    assert.equal(r.status, 200, r.text);
+    return [r.json.dangGiu.tong, r.json.congTyNo.tong, r.json.khoanPhanDinh.tong];
+  };
   const phanDinh = async (w: W, orderId: string) => {
     const { r } = await deNghiVaQuyet(w, orderId, 200_000, { truongHop: "T9", benChiuPartyId: ben, coTienRa: true });
     assert.equal((await ghi(w, r, { hinhThuc: "CASH" })).status, 201);
   };
+  const quyetToan = async (w: W, chieu: "nop" | "tra", orderId: string, so: number) =>
+    w.call("POST", "/api/ledger/settlements", { as: KT, body: { chieu, partyId: ben, phanBo: [{ orderId, soTien: so }] } });
   const xoa = (w: W) => w.call("POST", `/api/staff/${KT2}/xoa`, { as: SA, body: { lyDo: "Nhân viên nghỉ việc" } });
-  // Mỗi cột: cách dựng (lệnh thật), hàng mong đợi trên Sổ công nợ [đang giữ, khoản phân định], ĐƯỜNG mà lệnh Xoá đi.
-  const ca: { cot: string; dung: (w: W) => Promise<void>; hang: [number, number | undefined]; duong: "409 số dư" | "xoá được" }[] = [
+  /** Lệnh Xoá 409 chỉ vì số dư ⇔ chi tiết của bên còn tổng khác 0 (MỘT định nghĩa «cột khác 0» cho lệnh Xoá và màn chi tiết). */
+  const phaiChanSoDu = async (w: W, cot: string) => {
+    const ct = await chiTiet(w);
+    assert.ok(ct.some((s) => s !== 0), `${cot}: chi tiết của bên phải còn tổng khác 0 — ${JSON.stringify(ct)}`);
+    const x = await xoa(w);
+    assert.equal(x.status, 409, `${cot}: lệnh Xoá phải từ chối — ${x.text}`);
+    assert.deepEqual(x.json.vuong.map((v: { ma: string }) => v.ma), ["so_du"], `${cot}: lý do duy nhất là số dư công nợ`);
+  };
+  // Mỗi cột: cách dựng (lệnh thật), hàng mong đợi trên Sổ công nợ [đang giữ, khoản phân định] (null = bên không có hàng — số dư ròng 0, không khoản), ba tổng của chi tiết.
+  const ca: { cot: string; dung: (w: W) => Promise<void>; hang: [number, number | undefined] | null; chiTiet: [number, number, number] }[] = [
     // «đang giữ»: Kế toán KT2 tự thu tiền mặt của khách, chưa nộp về công ty — số dư ròng 200.000 ⇒ 409.
-    { cot: "đang giữ", dung: async (w) => assert.equal((await thu(w, KT2, don(w), 200_000, "toi")).status, 201), hang: [200_000, undefined], duong: "409 số dư" },
+    { cot: "đang giữ", dung: async (w) => assert.equal((await thu(w, KT2, don(w), 200_000, "toi")).status, 201), hang: [200_000, undefined], chiTiet: [200_000, 0, 0] },
     // «công ty nợ»: hoa hồng công ty còn nợ KT2 (yêu cầu điều chỉnh có duyệt) — số dư ròng −200.000 ⇒ 409.
-    { cot: "công ty nợ", dung: async (w) => congTyNoQuaDieuChinh(w, await daGiao(w), ben, 200_000), hang: [-200_000, undefined], duong: "409 số dư" },
+    { cot: "công ty nợ", dung: async (w) => congTyNoQuaDieuChinh(w, await daGiao(w), ben, 200_000), hang: [-200_000, undefined], chiTiet: [0, 200_000, 0] },
     // «phân định»: KT2 chịu khoản phân định 200.000 đã ghi sổ, chưa nộp — số dư ròng 200.000 (= khoản), «đang giữ» 0 ⇒ 409.
-    { cot: "phân định", dung: async (w) => phanDinh(w, await daGiao(w)), hang: [0, 200_000], duong: "409 số dư" },
-    // «công ty nợ» 200.000 bù đúng «phân định» 200.000 (hai đơn khác nhau) — số dư ròng 0 ⇒ lệnh Xoá CHO (điều kiện «không còn số dư» xét số dư ròng theo cặp).
-    { cot: "công ty nợ = phân định", dung: async (w) => { await phanDinh(w, await daGiao(w)); await congTyNoQuaDieuChinh(w, await daGiao(w), ben, 200_000); }, hang: [-200_000, 200_000], duong: "xoá được" },
+    { cot: "phân định", dung: async (w) => phanDinh(w, await daGiao(w)), hang: [0, 200_000], chiTiet: [0, 0, 200_000] },
+    // T1-A: phân định 200.000 + hoa hồng công ty nợ 200.000 trên CÙNG một đơn — số dư của đơn 0 nhưng khoản «phải nộp» vẫn 200.000 (T8, T9) ⇒ 409.
+    {
+      cot: "phân định + công ty nợ cùng đơn",
+      dung: async (w) => { const id = await daGiao(w); await phanDinh(w, id); await congTyNoQuaDieuChinh(w, id, ben, 200_000); },
+      hang: [-200_000, 200_000], chiTiet: [0, 200_000, 200_000],
+    },
   ];
   for (const c of ca) {
     const w = setup();
     await c.dung(w);
     const h = await hangCua(w);
-    assert.deepEqual([h?.dangGiu, h?.khoanPhanDinh], c.hang, `${c.cot}: hàng trên Sổ công nợ trước khi xoá`);
+    assert.deepEqual(h === null ? null : [h.dangGiu, h.khoanPhanDinh], c.hang, `${c.cot}: hàng trên Sổ công nợ trước khi xoá`);
+    assert.deepEqual(await chiTiet(w), c.chiTiet, `${c.cot}: ba tổng của chi tiết bên`);
+    await phaiChanSoDu(w, c.cot);
+  }
+  // Ca cùng đơn: lệnh quyết toán hai chiều đều bị từ chối (số dư của đơn là 0) — bên này chỉ xoá được khi Kế toán xử lý hai khoản bằng điều chỉnh có duyệt (chưa kiểm ở đây; ghi ở báo cáo).
+  {
+    const w = setup();
+    const id = await daGiao(w);
+    await phanDinh(w, id);
+    await congTyNoQuaDieuChinh(w, id, ben, 200_000);
+    for (const chieu of ["nop", "tra"] as const) assert.equal((await quyetToan(w, chieu, id, 200_000)).status, 409, `cùng đơn: quyết toán «${chieu}» bị từ chối`);
+  }
+  // Hai khoản bù nhau trên HAI đơn — số dư ròng 0. T1-A: 409; quyết toán thật đóng từng khoản (tháng 04) ⇒ Xoá 200.
+  const bu: { cot: string; dung: (w: W) => Promise<{ a: string; b: string }>; hang: [number, number] | null; chiTiet: [number, number, number] }[] = [
+    // «công ty nợ» 200.000 (đơn B) bù đúng «phân định» 200.000 (đơn A) — câu chờ chủ T1 (ruling 38: chọn A).
+    {
+      cot: "công ty nợ = phân định",
+      dung: async (w) => { const a = await daGiao(w); await phanDinh(w, a); const b = await daGiao(w); await congTyNoQuaDieuChinh(w, b, ben, 200_000); return { a, b }; },
+      hang: [-200_000, 200_000], chiTiet: [0, 200_000, 200_000],
+    },
+    // «đang giữ» 200.000 (đơn A, tiền mặt KT2 tự thu) bù đúng «công ty nợ» 200.000 (đơn B) — bên KHÔNG có hàng trên danh sách Sổ công nợ (số dư ròng 0, không khoản) mà vẫn còn hai cột.
+    {
+      cot: "đang giữ = công ty nợ",
+      dung: async (w) => {
+        const a = don(w);
+        assert.equal((await thu(w, KT2, a, 200_000, "toi")).status, 201);
+        const b = await daGiao(w);
+        await congTyNoQuaDieuChinh(w, b, ben, 200_000);
+        return { a, b };
+      },
+      hang: null, chiTiet: [200_000, 200_000, 0],
+    },
+  ];
+  for (const c of bu) {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-03-11T09:00:00+07:00") });
+    const w = setup();
+    const { a, b } = await c.dung(w);
+    const h = await hangCua(w);
+    assert.deepEqual(h === null ? null : [h.dangGiu, h.khoanPhanDinh], c.hang, `${c.cot}: hàng trên Sổ công nợ trước khi xoá`);
+    assert.deepEqual(await chiTiet(w), c.chiTiet, `${c.cot}: ba tổng của chi tiết bên`);
+    await phaiChanSoDu(w, c.cot);
+    // Tháng 04: quyết toán thật — KT2 nộp khoản của đơn A, công ty trả khoản của đơn B (người ghi là Kế toán khác).
+    mock.timers.tick(Date.parse("2027-04-02T09:00:00+07:00") - Date.now());
+    const nop = await quyetToan(w, "nop", a, 200_000);
+    assert.equal(nop.status, 201, `${c.cot}: quyết toán nộp: ${nop.text}`);
+    const tra = await quyetToan(w, "tra", b, 200_000);
+    assert.equal(tra.status, 201, `${c.cot}: quyết toán trả: ${tra.text}`);
+    assert.deepEqual(await chiTiet(w), [0, 0, 0], `${c.cot}: quyết toán xong — ba tổng của chi tiết về 0`);
     const truoc = await tongSoCongNo(w);
     const x = await xoa(w);
-    if (c.duong === "409 số dư") {
-      assert.equal(x.status, 409, `${c.cot}: lệnh Xoá phải từ chối — ${x.text}`);
-      assert.deepEqual(x.json.vuong.map((v: { ma: string }) => v.ma), ["so_du"], `${c.cot}: lý do duy nhất là số dư công nợ`);
-      continue;
-    }
-    assert.equal(x.status, 200, `${c.cot}: lệnh Xoá cho (số dư ròng 0) — ${x.text}`);
-    assert.equal(await hangCua(w), null, `${c.cot}: Sổ công nợ bỏ hàng của bên đã xoá`);
+    assert.equal(x.status, 200, `${c.cot}: quyết toán xong ⇒ lệnh Xoá cho — ${x.text}`);
+    assert.equal(await hangCua(w), null, `${c.cot}: Sổ công nợ không có hàng của bên đã xoá`);
     assert.deepEqual(await tongSoCongNo(w), truoc, `${c.cot}: ba ô tổng không đổi sau khi xoá (ruling 33(c))`);
-    mock.timers.tick(Date.parse("2027-04-02T09:00:00+07:00") - Date.now());
-    const ky = (await w.call("GET", "/api/ledger/ky", { as: KT })).json;
-    assert.equal(ky.bangKiem?.thang, "2027-03", `${c.cot}: tháng khoá được kế tiếp`);
-    assert.deepEqual(ky.bangKiem.soDuCuoiThang.filter((r: { ten: string }) => r.ten === "Mai Kế Toán"), [{ ten: "Mai Kế Toán", soDu: -200_000, khoanPhanDinh: 200_000 }],
-      `${c.cot}: bảng khoá tháng giữ hàng «chỉ có khoản» của bên đã xoá (ruling 33(b))`);
+    if (c.cot === "công ty nợ = phân định") {
+      const ky = (await w.call("GET", "/api/ledger/ky", { as: KT })).json;
+      assert.equal(ky.bangKiem?.thang, "2027-03", `${c.cot}: tháng khoá được kế tiếp`);
+      assert.deepEqual(ky.bangKiem.soDuCuoiThang.filter((r: { ten: string }) => r.ten === "Mai Kế Toán"), [{ ten: "Mai Kế Toán", soDu: -200_000, khoanPhanDinh: 200_000 }],
+        `${c.cot}: bảng khoá tháng 03 (trước lần quyết toán) giữ hàng «chỉ có khoản» của bên đã xoá (ruling 33(b))`);
+    }
   }
 }
 

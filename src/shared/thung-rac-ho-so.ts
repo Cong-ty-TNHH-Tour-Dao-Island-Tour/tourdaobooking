@@ -83,7 +83,8 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   xe_dang_dung: (n) => `Còn ${n} xe đang dùng đứng tên hồ sơ này. Hãy đổi chủ xe hoặc cho xe ngừng dùng ở màn «Xe & giấy tờ» trước.`,
   // Ruling 37(a) — CHỜ CHỦ CHỌN (AI viết 2026-12-05).
   chi_phi_chua_chot: (n) => `Còn ${n} chuyến xe chưa kết thúc có chi phí xe thuê ghi cho hồ sơ này (ví dụ phí huỷ muộn sau khi chuyến đổi sang xe công ty). Hãy xoá sau khi chuyến kết thúc hoặc bị huỷ; khoản ghi nhầm thì bấm «Huỷ dòng» ở khối «Chi phí chuyến» trong chi tiết chuyến (màn «Điều phối xe»).`,
-  so_du: (n) => `Hồ sơ này còn số dư công nợ với ${n} bên. Hãy quyết toán cho hết số dư ở màn «Sổ công nợ» trước.`,
+  // Ruling 38 (T1-A, chủ chọn 2026-12-05) — CHỜ CHỦ CHỌN câu (AI viết 2026-12-05): xét từng cột theo từng đơn, nên hai khoản bù nhau thành số dư 0 vẫn vướng.
+  so_du: (n) => `Hồ sơ này còn khoản công nợ chưa quyết toán với ${n} bên: trên ít nhất một đơn còn tiền «đang giữ», «công ty nợ» hoặc «phân định» khác 0 (kể cả khi các khoản bù nhau thành số dư 0). Hãy quyết toán từng khoản ở màn «Sổ công nợ» (chi tiết của bên này) trước.`,
   tra_sau_con_no: (n) => `Còn ${n} đơn trả sau chưa trả hết nợ (kể cả đơn đã xoá). Hãy thu cho hết nợ ở màn «Sổ công nợ» trước.`,
   han_muc_tra_sau: () => `Hồ sơ này còn hạn mức trả sau đang mở. Quản trị hoặc Toàn quyền bấm «Đóng hạn mức» ở màn «Cấp độ đại lý» trước.`,
   dieu_khoan_cung_ung: (n) => `Hồ sơ này còn ${n} điều khoản nhà cung cấp đang hiệu lực hoặc sắp áp. Hãy ngừng các điều khoản đó ở màn «Nhà cung cấp»; ${QUA_NGAY}.`,
