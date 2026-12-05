@@ -367,3 +367,59 @@ test("ruling 14 + ruling 1: giá mùa vụ CHỜ DUYỆT chặn Xoá; dịch v�
   assert.equal((w.q("SELECT approved_at FROM ctl_seasonal_price WHERE id = ?", choXoa)[0] as { approved_at: string | null }).approved_at, null);
   assert.equal((await w.call("POST", `/api/catalog/gia-mua-vu/${choSong}/duyet`, { as: SUP, body: {} })).status, 200, "dịch vụ sống duyệt được");
 });
+
+// ---- Đồng bộ Google Sheet với dịch vụ đã xoá (tiêu chí 9; Trọng tâm 1; Bước 2 của brief) ------------------------------------------------------------------------
+const HEADER = "Mã tour,Tên tour,Đơn vị,Giá người lớn,Giá trẻ em,Ghi chú trẻ em,Giá người cao tuổi,Ghi chú người cao tuổi,Giá em bé,Ghi chú em bé,Phí đưa đón";
+const dongSheet = (ma: string, ten: string, gia: number | string, phi: number | string = 100000) =>
+  `${ma},${ten},perPax,${gia},${typeof gia === "number" ? gia - 100000 : gia},,${typeof gia === "number" ? gia - 50000 : gia},,0,,${phi}`;
+async function dongBo(w: W, noiDung: string, baoTin?: (t: { tieuDe: string; noiDung: string }) => Promise<void>) {
+  const { app } = (await import("../tests/audit/harness.mjs")) as { app: { syncCatalog: (env: unknown, ai: unknown, o?: unknown) => Promise<any> } };
+  const { tacNhan } = await import("./shared/permissions.ts");
+  const goc = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(noiDung, { status: 200, headers: { "content-type": "text/csv; charset=utf-8" } })) as typeof fetch;
+  try {
+    return await app.syncCatalog(w.env, tacNhan("DONG_BO_DANH_MUC"), baoTin ? { baoTin } : {});
+  } finally {
+    globalThis.fetch = goc;
+  }
+}
+
+test("tiêu chí 9 + Trọng tâm 1: dịch vụ đã xoá còn trên Sheet (đổi giá, đổi tên, biến mất rồi quay lại) ⇒ vẫn đã xoá, không hiện cho người lập đơn, không «thêm mới», không nhật ký mỗi lượt; dòng Sheet sai của dịch vụ đã xoá không vào «vấn đề» và không gửi tin; dịch vụ khác vẫn đồng bộ", async () => {
+  const w = setup();
+  w.env.SERVICES_SHEET_ID = "1XPx1g0JVTdevdX35MeCpt6Cc6Dgxdmfer6okEWleD3s";
+  const r0 = await dongBo(w, [HEADER, dongSheet("ZD1", "Tour Xoá Đồng Bộ", 300000), dongSheet("ZS1", "Tour Sống", 300000)].join("\n"));
+  assert.equal(r0.ok, true, JSON.stringify(r0));
+  await ngungBan(w, "ZD1");
+  assert.equal((await xoaDv(w, QL, "ZD1")).status, 200);
+  const soNhatKy = () => (w.q("SELECT count(*) AS n FROM audit_log WHERE action = 'catalog_synced'")[0] as { n: number }).n;
+  const forOrder = async () => ((await w.call("GET", "/api/catalog/for-order", { as: A })).json.items as { code: string }[]).map((i) => i.code);
+  // Lượt 1: ZD1 đổi giá và tên trên Sheet; ZS1 đổi giá.
+  const r1 = await dongBo(w, [HEADER, dongSheet("ZD1", "Tên Mới Đồng Bộ", 350000), dongSheet("ZS1", "Tour Sống", 320000)].join("\n"));
+  assert.deepEqual([r1.ok, r1.added, r1.changed], [true, 0, 2], "dịch vụ đã xoá là «đổi», không phải «thêm mới»");
+  assert.equal((w.q("SELECT price_adult FROM catalog_item WHERE code = 'ZS1'")[0] as { price_adult: number }).price_adult, 320000, "dịch vụ khác vẫn đồng bộ");
+  assert.deepEqual(await forOrder(), ["ZS1"], "dịch vụ đã xoá không hiện cho người lập đơn");
+  const nk = soNhatKy();
+  const r2 = await dongBo(w, [HEADER, dongSheet("ZD1", "Tên Mới Đồng Bộ", 350000), dongSheet("ZS1", "Tour Sống", 320000)].join("\n"));
+  assert.deepEqual([r2.ok, r2.added, r2.changed], [true, 0, 0]);
+  assert.equal(soNhatKy(), nk, "lượt không đổi gì ⇒ không nhật ký (Cron 15 phút không lặp dòng)");
+  // Biến mất rồi quay lại.
+  const r3 = await dongBo(w, [HEADER, dongSheet("ZS1", "Tour Sống", 320000)].join("\n"));
+  assert.deepEqual([r3.ok, r3.hidden], [true, 1]);
+  const r4 = await dongBo(w, [HEADER, dongSheet("ZD1", "Tên Mới Đồng Bộ", 360000), dongSheet("ZS1", "Tour Sống", 320000)].join("\n"));
+  assert.deepEqual([r4.ok, r4.added, r4.changed], [true, 0, 1], "quay lại là «đổi»");
+  assert.equal((w.q("SELECT count(*) AS n FROM v_ctl_service_trash WHERE catalog_code = 'ZD1'")[0] as { n: number }).n, 1, "vẫn ở Thùng rác");
+  assert.deepEqual(await forOrder(), ["ZS1"]);
+  // Dòng Sheet SAI: của dịch vụ đã xoá ⇒ không vào «vấn đề», không gửi tin; của dịch vụ sống ⇒ vẫn báo.
+  const tin: string[] = [];
+  const r5 = await dongBo(w, [HEADER, dongSheet("ZD1", "Tên Mới Đồng Bộ", "abc", "xyz"), dongSheet("ZS1", "Tour Sống", "abc"), dongSheet("ZS2", "Tour Mới", 300000)].join("\n"), async (t) => { tin.push(t.noiDung); });
+  assert.equal(r5.ok, true, JSON.stringify(r5));
+  const maVanDe = (r5.problems as { code?: string }[]).map((p) => p.code);
+  assert.ok(maVanDe.includes("ZS1"), `dịch vụ sống vẫn báo: ${JSON.stringify(r5.problems)}`);
+  assert.equal(maVanDe.includes("ZD1"), false, `dịch vụ đã xoá không vào «vấn đề»: ${JSON.stringify(r5.problems)}`);
+  const daLuu = JSON.parse((w.q("SELECT problems_json FROM catalog_sync WHERE id = 'default'")[0] as { problems_json: string }).problems_json) as { code?: string }[];
+  assert.equal(daLuu.some((p) => p.code === "ZD1"), false, "trạng thái đồng bộ đã lưu không mang dịch vụ đã xoá");
+  assert.equal(tin.length, 1, "vẫn gửi tin cho dòng sai của dịch vụ sống");
+  assert.equal(/ZD1|Tên Mới Đồng Bộ/.test(tin[0]!), false, "tin không nhắc dịch vụ đã xoá");
+  const admin = await w.call("GET", "/api/catalog/admin", { as: ADM });
+  assert.equal(JSON.stringify(admin.json.sync.problems).includes("ZD1"), false, "màn Danh mục không hiện vấn đề của dịch vụ đã xoá");
+});
