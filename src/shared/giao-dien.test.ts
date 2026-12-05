@@ -282,3 +282,12 @@ test("tương phản phần token thêm của mọi chủ đề ≥ 4,5:1 (ADR-0
     for (const [chu, nen, ten] of cap) assert.ok(tuongPhan(chu, nen) >= 4.5, `${c.ma}: ${ten} ${tuongPhan(chu, nen).toFixed(2)}:1`);
   }
 });
+
+// Cùng ngưỡng với bài mặc định «thanh bên: nền rê chuột mục khác hẳn nền thanh bên (≥ 1,08:1)» ở src/token-giao-dien.test.ts (L1 vòng vá 1 Đợt 4), bài đó chỉ đọc
+// app.css: chủ đề đặt nền thanh bên riêng (Biển #f7fafc) mà nền rê chuột gần trùng thì rê chuột mục thanh bên không thấy. Nền thanh bên lấy giá trị HIỆU LỰC của núm.
+test("thanh bên: nền rê chuột mục khác hẳn nền thanh bên (≥ 1,08:1) ở MỌI chủ đề, cùng cách tính bài mặc định", () => {
+  for (const c of CHU_DE) {
+    const r = tuongPhan(c.them["--c-sidebar-hover"]!, giaTriHieuLuc({ "chu-de": c.ma }, "nen-thanh-ben"));
+    assert.ok(r >= 1.08, `${c.ma}: nền rê chuột gần trùng nền thanh bên: ${r.toFixed(3)}:1`);
+  }
+});

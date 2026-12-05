@@ -48,7 +48,9 @@ export const CHU_DE: readonly ChuDe[] = [
       "--c-card": "#ffffff", "--c-accent-strong": "#96271a", "--c-accent-soft": "#fef2f0",
       "--radius-md": "16px", "--radius-lg": "16px", "--radius-tile": "16px", "--radius-sm": "12px", "--radius-xs": "12px",
       "--c-tile-bg": "#e3eef6", "--c-tile": "#0c4a6e",
-      "--c-sidebar-hover": "#ffffff", "--c-primary-soft-hover": "#cfe0ee", "--c-soft-hover": "#e9f0f6", "--c-input-border": "#c9d4e0",
+      // Rê chuột thanh bên KHÔNG theo bảng kế hoạch (#ffffff, tức ADR-0241 Đ(b) «như nay»): trên nền thanh bên #f7fafc trắng chỉ 1,05:1, dưới ngưỡng 1,08:1 của bài
+      // mặc định (src/token-giao-dien.test.ts, L1 vòng vá 1 Đợt 4). Dùng màu sẵn có của chủ đề #e9f0f6 (1,10:1, không thêm màu). Bài canh: src/shared/giao-dien.test.ts.
+      "--c-sidebar-hover": "#e9f0f6", "--c-primary-soft-hover": "#cfe0ee", "--c-soft-hover": "#e9f0f6", "--c-input-border": "#c9d4e0",
       "--c-btn-primary-hover-bg": "#0b5c84", "--c-tile-all-bg": "#eef2f6", "--c-ntf-unread": "#f4f9fd",
     },
   },
