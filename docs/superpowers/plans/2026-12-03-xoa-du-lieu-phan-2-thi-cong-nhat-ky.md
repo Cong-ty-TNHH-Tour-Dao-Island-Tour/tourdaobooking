@@ -263,4 +263,15 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
 - Mảnh 5 «Chrome không lên» ở lần đầu là đỏ giả, lần chạy lại xanh.
 - 34 tệp bài có đọc CSS hay danh sách e2e: 289 qua, 0 đỏ.
 
+**3.66 lên production 2026-12-05 09:54** (main `0b4fc412c`; sổ và HANDOFF vào main `6c7cf8ee1`).
+
+41. **Vòng việc còn lại sau khi lên 3.66** (2026-12-05 ~11:30). Chủ nói nguyên văn: «không sao cả, lý do là phần mềm đang có tất cả dữ liệu là demo, khkoong có dữ liệu thật, nên ta có thể thi công mà không ngịa mất hoặc sai dữ liệu», rồi «vậy phiên còn gì thi công thì hãy tiếp tục».
+   - ⇒ Ca ruling 40 (hoa hồng và phân định bù nhau trên cùng đơn, hồ sơ không xoá được) **giữ như hiện nay**; «cấn trừ» để thành ADR riêng khi cần.
+   - Vòng này chỉ làm phần thuộc Phần 2 mà không cần chủ chọn, và CHỈ là bài kiểm (không cần triển khai):
+     - bài chạy thật 410 cho các lệnh T2-A mới chỉ có bài quét tĩnh (N3 của kiểm độc lập: bắt «cổng gắn sai bên»);
+     - sửa bài đỏ giả TC-GB-9 (`goi-bao.test.ts`), vì nó suýt chặn lượt nhập 3.66.
+   - **Không làm** «nút Xoá lẻ hàng ba» ở `/staff`. Ô nút có tới bảy nút (Sửa, Đặt lại PIN, Mở khoá, Tắt bảo mật hai lớp, Gỡ Face ID, Ngưng / Kích hoạt lại, Xoá), và việc bọc dòng là khuôn chung của bảng. Lần sửa bằng bề rộng tối thiểu đã làm tràn bảng (lượt kiểm 47465670412); sửa đúng cần quyết định khuôn bảng nhiều nút (ví dụ nút «Thêm…»), ngoài Phần 2.
+   - Cũng không làm câu 409 «xem chi tiết của bên này» khi bên không có hàng trên danh sách Sổ công nợ (số ròng 0). Đó là đổi bộ lọc màn tiền, cần việc riêng.
+   - Sai thì: hai điểm nhỏ còn đó, không chạm dữ liệu.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
