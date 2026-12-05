@@ -49,6 +49,8 @@ export const veHangNgoaiDaMoCuaDon = async (db: D1Database, orderId: string): Pr
 export const veDaCapChuaDongCuaDon = (db: D1Database, orderId: string): Promise<number> => demGiuCuaDon(db, orderId);
 /** ADR-0238 (vòng sửa 1, I-1): câu gác CHƯA CHẠY cùng định nghĩa, gốc lắp ráp tiêm `ctx.cauChanVeMo` — route Xoá của orders đặt nó TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô. */
 export { cauChanXoaVeDaCap } from "./repository.ts";
+// ADR-0238 Phần 3 (Task 2): lô vé còn vé chưa dùng chặn Xoá dịch vụ + câu gác cùng hằng — CHỈ gốc lắp ráp gọi.
+export { cauGacLoVeTheoDichVu, demLoVeTheoDichVu } from "./repository.ts";
 
 /** ADR-0175 Đ3 mục 3: số khách đã dùng vé theo dòng dịch vụ của đơn (lượt quét DA_TINH chưa bỏ) — chặn sửa số khách xuống dưới số này. Không đọc được ⇒ `null` (bên gọi chặn, không đoán «chưa dùng»). */
 export const soVeDaDungTheoDichVu = async (db: D1Database, orderId: string): Promise<Map<string, number> | null> => {

@@ -2,6 +2,7 @@
 // Mã vé, nội dung QR, khoá kho KHÔNG bao giờ vào nhật ký / phản hồi ghi / câu lỗi: hàm đọc ở đây không có bản trả mã vé thô ra ngoài module.
 import { defineSql } from "../../shared/sql-registry.ts";
 import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import type { NguonVe } from "../../shared/nguon-ve.ts";
 
 const DEM_VE_THEO_TRANG_THAI = defineSql("ve-dien-tu", "dem_ve_theo_trang_thai", "SELECT status, count(*) AS so FROM vdt_ticket GROUP BY status");
@@ -796,3 +797,14 @@ export interface VeTrongLoRow { ve_id: string; so_seri: string; valid_from: stri
 export const veTrongLo = async (db: D1Database, batchId: string, gioiHan: number, boQua: number): Promise<VeTrongLoRow[]> => (await db.prepare(VE_TRONG_LO).bind(batchId, gioiHan, boQua).all<VeTrongLoRow>()).results;
 export const tongVeTrongLo = async (db: D1Database, batchId: string): Promise<number> => (await db.prepare(TONG_VE_TRONG_LO).bind(batchId).first<{ n: number }>())?.n ?? 0;
 export const veTheoSoSeri = (db: D1Database, soSeri: string): Promise<VeTrongLoRow | null> => db.prepare(VE_THEO_SO_SERI).bind(soSeri).first<VeTrongLoRow>();
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2; kế hoạch «lô vé còn vé chưa dùng») — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam). CHỈ gốc lắp ráp gọi.
+/** Lô vé (chưa bỏ) của dịch vụ còn ít nhất một vé CHƯA DÙNG: chưa cấp cho đơn (`AVAILABLE`) và còn hạn. Vé đã cấp thuộc đơn — đơn chưa xong đã chặn ở orders. */
+export const DEM_LO_VE_CON_VE_THEO_DICH_VU = `(SELECT count(*) FROM vdt_batch b WHERE b.catalog_code = ?1 AND b.status <> 'VOID'
+     AND EXISTS (SELECT 1 FROM vdt_ticket t WHERE t.batch_id = b.id AND t.status = 'AVAILABLE' AND t.valid_to >= ?2))`;
+const VUONG_XOA_DICH_VU = defineSql("ve-dien-tu", "xoa_dich_vu_vuong", cauDemVuongMau([["dv_lo_ve", DEM_LO_VE_CON_VE_THEO_DICH_VU]]));
+const GAC_XOA_DICH_VU = defineSql("ve-dien-tu", "xoa_dich_vu_gac", gacTuDem("dv_lo_ve", DEM_LO_VE_CON_VE_THEO_DICH_VU));
+export async function demLoVeTheoDichVu(db: D1Database, ma: string, homNay: string): Promise<{ dv_lo_ve: number }> {
+  return { dv_lo_ve: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_lo_ve: number }>())?.dv_lo_ve ?? 0 };
+}
+export const cauGacLoVeTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, homNay);

@@ -2,6 +2,7 @@
 // Import kèm đuôi .ts và KHÔNG import module khác lúc chạy (bài kiểm kiến trúc nạp tệp này thẳng bằng Node). Câu nhật ký do nơi gọi ghép vào lô.
 // Bảng chỉ thêm: không `DELETE`; câu `UPDATE` duy nhất là đặt mốc kết thúc một lần (trigger `ctl_sales_pause_close_only` canh lớp CSDL).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import type { KhoangNgungBan, PhamViNgungBan } from "./ngung-ban-ngay-rules.ts";
 
 export interface KhoangRow {
@@ -43,3 +44,13 @@ export const cauThemKhoang = (
 // cùng bấm Kết thúc thì đúng một lần ghi và một dòng nhật ký; nơi gọi bắt lỗi `ctl_append_only` và trả 409.
 const PAUSE_END = defineSql("catalog", "sales_pause_end", `UPDATE ctl_sales_pause SET ended_at = ?2, updated_at = ?2, updated_by = ?3 WHERE id = ?1`);
 export const cauKetThucKhoang = (db: D1Database, v: { id: string; at: string; by: string }): D1PreparedStatement => db.prepare(PAUSE_END).bind(v.id, v.at, v.by);
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2) — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam). Câu đếm và câu gác từ CÙNG hằng. CHỈ gốc lắp ráp gọi (qua index.ts).
+/** Khoảng «Ngừng bán theo ngày» của dịch vụ chưa kết thúc, ngày cuối chưa qua (cùng vế với `PAUSE_OPEN_FROM` — màn danh sách). */
+export const DEM_NGUNG_BAN_NGAY_THEO_DICH_VU = `(SELECT count(*) FROM ctl_sales_pause p WHERE p.scope = 'SERVICE' AND p.catalog_code = ?1 AND p.ended_at IS NULL AND p.to_date >= ?2)`;
+const VUONG_XOA_DICH_VU = defineSql("catalog", "sales_pause_xoa_dich_vu_vuong", cauDemVuongMau([["dv_ngung_ban_ngay", DEM_NGUNG_BAN_NGAY_THEO_DICH_VU]]));
+const GAC_XOA_DICH_VU = defineSql("catalog", "sales_pause_xoa_dich_vu_gac", gacTuDem("dv_ngung_ban_ngay", DEM_NGUNG_BAN_NGAY_THEO_DICH_VU));
+export async function demNgungBanNgayTheoDichVu(db: D1Database, ma: string, homNay: string): Promise<{ dv_ngung_ban_ngay: number }> {
+  return { dv_ngung_ban_ngay: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_ngung_ban_ngay: number }>())?.dv_ngung_ban_ngay ?? 0 };
+}
+export const cauGacNgungBanNgayTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, homNay);

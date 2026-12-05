@@ -894,6 +894,17 @@ export interface HoSoTrongThungRacDto {
 export interface ThungRacHoSoResponse {
   hoSo: HoSoTrongThungRacDto[];
 }
+/** ADR-0238 Phần 3 (Task 2): một dịch vụ ở trang «Thùng rác» (`GET /api/catalog/thung-rac`, chỉ Toàn quyền). `ten` = tên hiển thị (tên Sheet nếu chưa đặt); `lyDo` null ⇒ «Không nêu lý do». */
+export interface DichVuTrongThungRacDto {
+  ma: string;
+  ten: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+export interface ThungRacDichVuResponse {
+  dichVu: DichVuTrongThungRacDto[];
+}
 export interface TaiKhoanTrongThungRacDto {
   id: string;
   tenHienThi: string;

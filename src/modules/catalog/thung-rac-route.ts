@@ -1,0 +1,99 @@
+// ROUTE THÙNG RÁC CỦA DỊCH VỤ (ADR-0238 Phần 3, Task 2; ADR-0238 Đ1, Đ3, Đ6, Đ7; ADR-0164 Đ2, Đ4, Đ5): «Xoá», «Khôi phục» một dịch vụ và khối Dịch vụ của trang «Thùng rác». Khuôn:
+// src/modules/parties/thung-rac-route.ts (Phần 2). Tệp riêng — có tên ở `TEP_ROUTE_PHU.catalog` của tests/audit/gom-route.mjs; `catalogModule` trải mảng này TRƯỚC các route `/api/catalog/:code…`.
+// SQL ở `thung-rac-repo.ts` (nửa nghiêm). Điều kiện «không còn gì đang áp theo» của module khác (đơn, mức, điều khoản, luật bán, Trả sau, Trả lúc check-in, chương trình phí, phí đưa đón, lô vé) và
+// của chính catalog (giá mùa vụ đang áp / chờ duyệt, ngừng bán theo ngày) tới qua `ctx.vuongXoaCauHinh` / `ctx.cauGacXoaCauHinh` do gốc lắp ráp ghép; tên người xoá qua `ctx.nhanNhanVien`.
+// «Đã ngừng bán» là điều kiện bắt buộc (kế hoạch «Đã tắt là điều kiện bắt buộc»): route kiểm bằng `daNgungBan`, trigger `xoa_dv_trash_chua_tat` (ruling 11) là lớp hai cùng định nghĩa.
+// Nhật ký `service_trashed` / `service_restored`: mã dịch vụ (đích) + lý do (đã chặn SĐT, email, mã vé) — không tên khách, không số điện thoại (HC 5.12, 5.20). Không tin nào gửi cho ai (Đ6).
+import { auditStatement } from "../audit";
+import type { ThungRacDichVuResponse } from "../../shared/contracts";
+import { tenHieuLuc } from "../../shared/chi-tiet-dich-vu";
+import { error, json, readJson } from "../../shared/http";
+import { CATALOG_CODE_RE } from "../../shared/order-lines";
+import { can } from "../../shared/permissions";
+import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaDichVu } from "../../shared/quyen-xoa";
+import { route, type Route } from "../../shared/router";
+import { kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
+import { CAU_DICH_VU_CHUA_NGUNG_BAN, CAU_DICH_VU_KHONG_O_THUNG_RAC, daNgungBan, laLoiChuaTat, MA_CHUA_NGUNG_BAN } from "../../shared/thung-rac-cau-hinh";
+import {
+  CAU_CHUA_KIEM_XOA, CHI_TOAN_QUYEN, DA_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laLoiDaXoa, loaiVuongXoa, lyDoCotThungRac, lyDoCua, thanVuongXoa, vuongSauGac,
+} from "../../shared/thung-rac-ho-so";
+import { chiTietHienHanh } from "./chi-tiet-repo";
+import { loadOne } from "./repository";
+import { cauChenThungRacDichVu, cauKhoiPhucThungRacDichVu, danhSachThungRacDichVu, dichVuTrongThungRac, laVaDongMoThungRacDichVu } from "./thung-rac-repo";
+
+const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy dịch vụ.");
+const CHUA_KIEM_DUOC = () => error(503, "unavailable", CAU_CHUA_KIEM_XOA);
+const CHUA_NGUNG_BAN = () => error(409, MA_CHUA_NGUNG_BAN, CAU_DICH_VU_CHUA_NGUNG_BAN);
+const KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", CAU_DICH_VU_KHONG_O_THUNG_RAC);
+// Cùng câu với khối Hồ sơ (parties/thung-rac-route.ts) — CHỜ CHỦ CHỌN ở Task 5 cùng các câu của trang.
+const CHUA_DOC_DUOC_NGUOI_XOA = () => error(503, "unavailable", "Chưa đọc được danh sách dữ liệu đã xoá. Thử lại sau ít phút.");
+const dichVuTheoMa = (db: D1Database, code: string | undefined) => (code && CATALOG_CODE_RE.test(code) ? loadOne(db, code) : Promise.resolve(null));
+
+export const thungRacDichVuRoutes = (): Route[] => [
+  // Trang «Thùng rác» — khối Dịch vụ (Đ6): chỉ Toàn quyền (ô `data.restore`). Tên hiển thị (tên Sheet nếu chưa đặt), ai xoá, lúc nào, lý do (NULL ⇒ giao diện hiện «Không nêu lý do»).
+  route("GET", "/api/catalog/thung-rac", "office", async ({ env, staff, nhanNhanVien }) => {
+    if (!can(staff, "data.restore")) return CHI_TOAN_QUYEN();
+    const [rows, chiTiet] = await Promise.all([danhSachThungRacDichVu(env.DB), chiTietHienHanh(env.DB)]);
+    const nhan = await nhanNhanVien([...new Set(rows.map((r) => r.deleted_by))]);
+    if (nhan === null) return CHUA_DOC_DUOC_NGUOI_XOA();
+    const dichVu = rows.map((r) => ({ ma: r.code, ten: tenHieuLuc(r.name, chiTiet.get(r.code)), nguoiXoa: nhan.get(r.deleted_by) ?? "", xoaLuc: r.deleted_at, lyDo: r.reason }));
+    return json({ dichVu } satisfies ThungRacDichVuResponse);
+  }),
+
+  // XOÁ một dịch vụ. Thứ tự mã CỐ ĐỊNH (khuôn POST /api/parties/:id/xoa): 403 thiếu mã (trước mọi câu đọc) → 404 → 403 ngoài phạm vi (quyenXoaDichVu: ô ngừng bán, tài khoản giữ quyền Đối tác)
+  // → 400 lý do (để trống thì qua) → 409 đã ở Thùng rác → 409 chưa ngừng bán → 503 không kiểm được → 409 còn vướng → lô ghi (câu gác → chèn dòng Thùng rác → nhật ký; ruling 12).
+  route("POST", "/api/catalog/:code/xoa", "office", async (ctx) => {
+    const { env, request, params, staff } = ctx;
+    if (!can(staff, "data.trash")) return error(403, "khong_co_quyen_xoa", CAU_TU_CHOI_XOA.khong_co_quyen_xoa);
+    const dv = await dichVuTheoMa(env.DB, params.code);
+    if (!dv) return KHONG_THAY();
+    const quyen = quyenXoaDichVu(staff);
+    if (!quyen.duoc) return error(HTTP_TU_CHOI_XOA_BAN_GHI(quyen.ma), quyen.ma, cauTuChoiXoa(quyen.ma, "dich_vu"));
+    const raw = await readJson(request);
+    const loiLyDo = kiemLyDoTuyChon(lyDoCua(raw)); // chủ 3/12: Xoá không bắt buộc lý do
+    if (loiLyDo) return error(400, "ly_do", loiLyDo);
+    if (await dichVuTrongThungRac(env.DB, dv.code)) return DA_XOA();
+    if (!daNgungBan(dv)) return CHUA_NGUNG_BAN();
+    const vuong = await ctx.vuongXoaCauHinh("dich_vu", dv.code);
+    if (vuong === null) return CHUA_KIEM_DUOC();
+    if (vuong.length > 0) return json(thanVuongXoa(vuong), 409);
+    // Câu gác CHƯA CHẠY cùng định nghĩa với câu đọc trên, ĐẦU lô — TRƯỚC câu chèn dòng Thùng rác (ruling 12): lệnh khác chen giữa lúc đọc và lúc ghi (đơn mới, mức mới, lô vé mới…) ⇒ cả lô lui.
+    const cauGac = await ctx.cauGacXoaCauHinh("dich_vu", dv.code);
+    if (cauGac === null) return CHUA_KIEM_DUOC();
+    const at = new Date().toISOString();
+    try {
+      await env.DB.batch([
+        ...cauGac,
+        cauChenThungRacDichVu(env.DB, { code: dv.code, at, by: staff.id, lyDo: lyDoCotThungRac(lyDoCua(raw)) }),
+        auditStatement(env.DB, { staffId: staff.id, action: "service_trashed", at, targetType: "catalog", targetId: dv.code, detail: lyDoXoaDeLuu(lyDoCua(raw)) }),
+      ]);
+    } catch (e) {
+      if (laVaDongMoThungRacDichVu(e) || laLoiDaXoa(e)) return DA_XOA(); // hai lệnh Xoá cùng lúc: chỉ mục «một dòng mở mỗi dịch vụ»
+      if (laLoiChuaTat(e)) return CHUA_NGUNG_BAN(); // «Mở bán lại» chen giữa lúc kiểm và lúc ghi (trigger ruling 11)
+      const ma = loaiVuongXoa(e);
+      if (ma !== null) return json(thanVuongXoa(vuongSauGac((await ctx.vuongXoaCauHinh("dich_vu", dv.code)) ?? [], ma)), 409); // đọc lại để nói đúng điều và số
+      throw e;
+    }
+    return json({ ok: true });
+  }),
+
+  // KHÔI PHỤC (Đ6): chỉ Toàn quyền (ô `data.restore`), bắt buộc lý do. Lô chỉ đóng dòng Thùng rác: dịch vụ trở lại VẪN NGỪNG BÁN (ADR-0164 Đ5) với giá đang có trên Sheet (P3-1).
+  route("POST", "/api/catalog/:code/khoi-phuc", "office", async ({ env, request, params, staff }) => {
+    if (!can(staff, "data.restore")) return CHI_TOAN_QUYEN();
+    const code = params.code;
+    if (!code || !CATALOG_CODE_RE.test(code)) return KHONG_THAY();
+    const raw = await readJson(request);
+    const loiLyDo = kiemLyDoXoa(lyDoCua(raw));
+    if (loiLyDo) return error(400, "ly_do", loiLyDo);
+    const lyDo = String(lyDoCua(raw)).trim();
+    if (!(await loadOne(env.DB, code))) return KHONG_THAY();
+    if (!(await dichVuTrongThungRac(env.DB, code))) return KHONG_O_THUNG_RAC();
+    const at = new Date().toISOString();
+    const kq = await env.DB.batch([
+      cauKhoiPhucThungRacDichVu(env.DB, { code, at, by: staff.id, lyDo }),
+      auditStatement(env.DB, { staffId: staff.id, action: "service_restored", at, targetType: "catalog", targetId: code, detail: lyDo }, "changes() > 0"),
+    ]);
+    if ((kq[0]?.meta?.changes ?? 0) === 0) return KHONG_O_THUNG_RAC(); // người khác vừa khôi phục
+    return json({ ok: true });
+  }),
+];

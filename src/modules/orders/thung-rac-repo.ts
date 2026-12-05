@@ -201,3 +201,28 @@ export async function demDonDangLam(db: D1Database, staffId: string): Promise<{ 
   return { don_dang_lam: (await db.prepare(DON_DANG_LAM).bind(staffId).first<{ don_dang_lam: number }>())?.don_dang_lam ?? 0 };
 }
 export const cauGacDonDangLam = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(GAC_DON_DANG_LAM).bind(staffId);
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2; kế hoạch «không còn gì đang áp theo»; ruling 3) --------------------------------------------------------------------
+// CHỈ gốc lắp ráp gọi (qua index.ts). ?1 = mã dịch vụ, ?2 = mốc ISO lúc gọi. Câu đếm và câu gác dựng từ CÙNG một hằng (bài so đôi src/thung-rac-ho-so-cau-gac.test.ts).
+/**
+ * Đơn có dịch vụ ?1 mà CHƯA XONG — nháp (kể cả chờ xác nhận) hoặc đã xác nhận chưa giao (cùng vế «chưa xong» với `DEM_DON_DANG_LAM`) — KỂ CẢ đơn ở Thùng rác (ruling 3: khôi phục đơn thì dịch vụ
+ * phải còn chọn được). Đơn đã giao, đã huỷ không chặn (bản chụp giữ tên, giá — Trọng tâm 2).
+ */
+export const DEM_DON_CHUA_XONG_THEO_DICH_VU = `(SELECT count(*) FROM orders o WHERE o.status IN ('draft', 'confirmed') AND o.delivered_at IS NULL
+     AND EXISTS (SELECT 1 FROM order_service s WHERE s.order_id = o.id AND s.catalog_code = ?1))`;
+/** Tập con đang ở Thùng rác của `DEM_DON_CHUA_XONG_THEO_DICH_VU` — chỉ để câu 409 nói «trong đó N đơn ở Thùng rác — nhờ Toàn quyền» (ruling 3); câu gác của tập lớn phủ. */
+export const DEM_DON_CHUA_XONG_THEO_DICH_VU_O_THUNG_RAC = `(SELECT count(*) FROM orders o WHERE o.status IN ('draft', 'confirmed') AND o.delivered_at IS NULL
+     AND EXISTS (SELECT 1 FROM order_service s WHERE s.order_id = o.id AND s.catalog_code = ?1) AND NOT ${DIEU_KIEN_DON_CON_SONG("o")})`;
+/** Dấu «Trả lúc check-in» theo DỊCH VỤ ?1 còn mở (gỡ dấu đặt `valid_to` — cùng vế «dòng hiện hành» `valid_to IS NULL` của danh sách dấu, cộng dòng đóng ở tương lai). */
+export const DEM_DAU_TRA_CHECKIN_THEO_DICH_VU = `(SELECT count(*) FROM ord_checkin_service_rule r WHERE r.target_kind = 'SERVICE' AND r.target_code = ?1
+     AND (r.valid_to IS NULL OR r.valid_to > ?2))`;
+const VUONG_XOA_DICH_VU = defineSql("orders", "thung_rac_dich_vu_vuong",
+  cauDemVuongMau([["dv_don_chua_xong", DEM_DON_CHUA_XONG_THEO_DICH_VU], ["dv_don_o_thung_rac", DEM_DON_CHUA_XONG_THEO_DICH_VU_O_THUNG_RAC], ["dv_tra_checkin", DEM_DAU_TRA_CHECKIN_THEO_DICH_VU]]));
+const GAC_DON_DICH_VU = defineSql("orders", "thung_rac_dich_vu_gac_don", gacTuDem("dv_don_chua_xong", DEM_DON_CHUA_XONG_THEO_DICH_VU));
+const GAC_TRA_CHECKIN_DICH_VU = defineSql("orders", "thung_rac_dich_vu_gac_tra_checkin", gacTuDem("dv_tra_checkin", DEM_DAU_TRA_CHECKIN_THEO_DICH_VU));
+export async function demVuongDichVuOrders(db: D1Database, ma: string, bayGio: string): Promise<{ dv_don_chua_xong: number; dv_don_o_thung_rac: number; dv_tra_checkin: number }> {
+  const r = await db.prepare(VUONG_XOA_DICH_VU).bind(ma, bayGio).first<{ dv_don_chua_xong: number; dv_don_o_thung_rac: number; dv_tra_checkin: number }>();
+  return { dv_don_chua_xong: r?.dv_don_chua_xong ?? 0, dv_don_o_thung_rac: r?.dv_don_o_thung_rac ?? 0, dv_tra_checkin: r?.dv_tra_checkin ?? 0 };
+}
+export const cauGacDichVuOrders = (db: D1Database, ma: string, bayGio: string): D1PreparedStatement[] =>
+  [db.prepare(GAC_DON_DICH_VU).bind(ma), db.prepare(GAC_TRA_CHECKIN_DICH_VU).bind(ma, bayGio)];

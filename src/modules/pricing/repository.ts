@@ -415,3 +415,19 @@ export async function demThoaThuanCuaTap(db: D1Database, tap: readonly string[],
 }
 export const cauGacThoaThuanCuaTap = (db: D1Database, tap: readonly string[], homNay: string): D1PreparedStatement[] =>
   [GAC_DIEU_KHOAN, GAC_MUC_RIENG, GAC_CAP_RIENG].map((sql) => db.prepare(sql).bind(JSON.stringify(tap), homNay));
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2; kế hoạch «không còn gì đang áp theo») — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam). «Còn hiệu lực hoặc sắp áp» = CÙNG vế của
+// điều kiện Xoá hồ sơ ở trên (`DEM_MUC_RIENG_CUA_TAP`, `DEM_DIEU_KHOAN_CUA_TAP`: chưa huỷ, ngày cuối chưa qua). Câu đếm và câu gác từ CÙNG hằng. CHỈ gốc lắp ráp gọi.
+export const DEM_MUC_THEO_DICH_VU = `(SELECT count(*) FROM prc_commission_rule r WHERE r.scope = 'SERVICE' AND r.catalog_code = ?1 AND r.voided_at IS NULL
+     AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))`;
+export const DEM_DIEU_KHOAN_THEO_DICH_VU = `(SELECT count(*) FROM prc_supply_term t WHERE t.scope = 'SERVICE' AND t.catalog_code = ?1
+     AND (t.valid_to_date IS NULL OR t.valid_to_date >= ?2))`;
+const VUONG_XOA_DICH_VU = defineSql("pricing", "xoa_dich_vu_vuong", cauDemVuongMau([["dv_muc_hoa_hong", DEM_MUC_THEO_DICH_VU], ["dv_dieu_khoan", DEM_DIEU_KHOAN_THEO_DICH_VU]]));
+const GAC_MUC_DICH_VU = defineSql("pricing", "xoa_dich_vu_gac_muc", gacTuDem("dv_muc_hoa_hong", DEM_MUC_THEO_DICH_VU));
+const GAC_DIEU_KHOAN_DICH_VU = defineSql("pricing", "xoa_dich_vu_gac_dieu_khoan", gacTuDem("dv_dieu_khoan", DEM_DIEU_KHOAN_THEO_DICH_VU));
+export async function demThoaThuanTheoDichVu(db: D1Database, ma: string, homNay: string): Promise<{ dv_muc_hoa_hong: number; dv_dieu_khoan: number }> {
+  const r = await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_muc_hoa_hong: number; dv_dieu_khoan: number }>();
+  return { dv_muc_hoa_hong: r?.dv_muc_hoa_hong ?? 0, dv_dieu_khoan: r?.dv_dieu_khoan ?? 0 };
+}
+export const cauGacThoaThuanTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement[] =>
+  [GAC_MUC_DICH_VU, GAC_DIEU_KHOAN_DICH_VU].map((sql) => db.prepare(sql).bind(ma, homNay));

@@ -2,6 +2,7 @@
 // nằm ở đây, qua `defineSql`. Import kèm đuôi .ts và KHÔNG import module khác lúc chạy (bài kiểm kiến trúc nạp tệp này thẳng bằng Node). Câu nhật ký do nơi gọi ghép vào lô.
 // Bảng chỉ thêm: không `DELETE`; `UPDATE` chỉ đặt mốc duyệt một lần hoặc mốc kết thúc một lần (trigger `ctl_seasonal_price_one_way` canh lớp CSDL).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import type { PhamViMuaVu, QuyTacMuaVu } from "../../shared/gia-mua-vu.ts";
 
 export interface QuyTacRow {
@@ -86,3 +87,24 @@ const CAP_INSERT = defineSql(
 );
 export const cauDatTran = (db: D1Database, v: { id: string; maxPct: number; at: string; by: string }): D1PreparedStatement =>
   db.prepare(CAP_INSERT).bind(v.id, v.maxPct, v.at, v.by);
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2; ruling 14) — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam). Câu đếm và câu gác từ CÙNG hằng. CHỈ gốc lắp ráp gọi (qua index.ts).
+/** Giá mùa vụ ĐANG ÁP HOẶC SẮP ÁP của dịch vụ: đã duyệt, chưa kết thúc, ngày cuối chưa qua (cùng vế «chưa qua» với `SEASONAL_OPEN_FROM` — màn danh sách). */
+export const DEM_GIA_MUA_VU_DANG_AP_THEO_DICH_VU = `(SELECT count(*) FROM ctl_seasonal_price p WHERE p.scope = 'SERVICE' AND p.catalog_code = ?1 AND p.ended_at IS NULL
+     AND p.approved_at IS NOT NULL AND p.to_date >= ?2)`;
+/**
+ * Giá mùa vụ CHỜ DUYỆT của dịch vụ (ruling 14 — lệnh duyệt `SEASONAL_APPROVE` chỉ đặt `approved_at` nên đi qua trigger 0199): ĐÚNG tập lệnh duyệt nhận — chưa duyệt, chưa kết thúc, ngày cuối
+ * chưa qua (route duyệt trả 409 `seasonal_expired` khi đã qua).
+ */
+export const DEM_GIA_MUA_VU_CHO_DUYET_THEO_DICH_VU = `(SELECT count(*) FROM ctl_seasonal_price p WHERE p.scope = 'SERVICE' AND p.catalog_code = ?1 AND p.ended_at IS NULL
+     AND p.approved_at IS NULL AND p.to_date >= ?2)`;
+const VUONG_XOA_DICH_VU = defineSql("catalog", "seasonal_xoa_dich_vu_vuong",
+  cauDemVuongMau([["dv_gia_mua_vu", DEM_GIA_MUA_VU_DANG_AP_THEO_DICH_VU], ["dv_gia_mua_vu_cho_duyet", DEM_GIA_MUA_VU_CHO_DUYET_THEO_DICH_VU]]));
+const GAC_DANG_AP = defineSql("catalog", "seasonal_xoa_dich_vu_gac_dang_ap", gacTuDem("dv_gia_mua_vu", DEM_GIA_MUA_VU_DANG_AP_THEO_DICH_VU));
+const GAC_CHO_DUYET = defineSql("catalog", "seasonal_xoa_dich_vu_gac_cho_duyet", gacTuDem("dv_gia_mua_vu_cho_duyet", DEM_GIA_MUA_VU_CHO_DUYET_THEO_DICH_VU));
+export async function demGiaMuaVuTheoDichVu(db: D1Database, ma: string, homNay: string): Promise<{ dv_gia_mua_vu: number; dv_gia_mua_vu_cho_duyet: number }> {
+  const r = await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_gia_mua_vu: number; dv_gia_mua_vu_cho_duyet: number }>();
+  return { dv_gia_mua_vu: r?.dv_gia_mua_vu ?? 0, dv_gia_mua_vu_cho_duyet: r?.dv_gia_mua_vu_cho_duyet ?? 0 };
+}
+export const cauGacGiaMuaVuTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement[] =>
+  [db.prepare(GAC_DANG_AP).bind(ma, homNay), db.prepare(GAC_CHO_DUYET).bind(ma, homNay)];

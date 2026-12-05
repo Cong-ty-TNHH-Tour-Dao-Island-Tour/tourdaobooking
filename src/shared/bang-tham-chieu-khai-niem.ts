@@ -310,6 +310,25 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
     trangThai: "cho-chon",
     chuChon: "AI viết 2026-12-04 (ADR-0238 Phần 2, Task 2; ruling 6, 14, 16, 37), chờ chủ chọn",
   }),
+  // ---- ADR-0238 Phần 3, Task 2: Xoá / Khôi phục DỊCH VỤ — câu máy chủ CHỜ CHỦ CHỌN (ruling 9) ----
+  KN({
+    ten: "Câu báo của lệnh Xoá và Khôi phục dịch vụ",
+    giaiNghia: "Câu máy chủ trả khi xoá hay khôi phục một dịch vụ: «Bạn không ngừng bán được dịch vụ nên cũng không xoá được dịch vụ.» (người có «Quyền xoá» mà không có ô ngừng bán — Kế toán, hoặc tài khoản giữ quyền Đối tác); «Dịch vụ này đang bán. Hãy «Ngừng bán» trước rồi mới xoá.» (dịch vụ chưa ngừng bán — kể cả dịch vụ chỉ rời Google Sheet); «Dịch vụ này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.» (khôi phục lần hai); «Chưa kiểm được dịch vụ này. Thử lại sau ít phút.» (không đọc được Thùng rác khi ghi vào dịch vụ). Mở thẳng hoặc ghi vào dịch vụ đã xoá dùng câu chung «Dữ liệu này đã bị xoá»; nhật ký «Xoá dịch vụ», «Khôi phục dịch vụ».",
+    khacVoi: "Khác «Câu báo của lệnh Xoá và Khôi phục hồ sơ, tài khoản» (hồ sơ, tài khoản) và «Câu «còn vướng» khi xoá dịch vụ» (điều kiện dữ liệu). «Ngừng bán» là tắt bán, mở lại được bằng «Mở bán lại»; «Xoá» là rời mọi màn, chỉ Toàn quyền «Khôi phục» — và khôi phục xong dịch vụ vẫn ngừng bán.",
+    chuDaLoai: [],
+    maNoiBo: ["CAU_NGOAI_PHAM_VI_THEO_LOAI", "CAU_DICH_VU_CHUA_NGUNG_BAN", "chua_ngung_ban", "CAU_DICH_VU_KHONG_O_THUNG_RAC", "CAU_CHUA_KIEM_CAU_HINH", "service_trashed", "service_restored", "src/shared/thung-rac-cau-hinh.ts"],
+    trangThai: "cho-chon",
+    chuChon: "AI viết 2026-12-05 (ADR-0238 Phần 3, Task 2), chờ chủ chọn",
+  }),
+  KN({
+    ten: "Câu «còn vướng» khi xoá dịch vụ",
+    giaiNghia: "Câu 409 khi dịch vụ đã ngừng bán mà chưa xoá được vì còn thứ đang áp theo, mỗi điều một dòng, nói vướng gì, bao nhiêu và xử lý ở đâu: đơn có dịch vụ này chưa xong (nháp, chờ xác nhận, đã xác nhận mà chưa tới bước «Khách đã trả đủ»), kể cả đơn ở Thùng rác, kèm dòng «Trong đó N đơn đang ở Thùng rác — hãy nhờ Toàn quyền xử lý các đơn đó.»; mức hoa hồng theo dịch vụ («Hoa hồng đối tác»); điều khoản nhà cung cấp («Nhà cung cấp»); luật bán («Luật bán»); dấu «Trả sau theo dịch vụ», dấu «Trả lúc check-in»; giá mùa vụ đang áp hoặc sắp áp, giá mùa vụ chờ duyệt; khoảng «Ngừng bán theo ngày» chưa qua; chương trình miễn phí đưa đón chưa kết thúc; mức phí đưa đón riêng («Phí đưa đón»); lô vé còn vé chưa dùng («Vé điện tử»). Nguyên văn từng câu ở `CAU_VUONG_XOA` (mã dv_…).",
+    khacVoi: "Khác «Câu «còn vướng» khi xoá hồ sơ, tài khoản» (điều kiện của hồ sơ) và «Câu báo của lệnh Xoá và Khôi phục dịch vụ» (quyền, trạng thái của chính dịch vụ).",
+    chuDaLoai: [],
+    maNoiBo: ["CAU_VUONG_XOA", "DAU_VUONG_XOA", "dv_don_chua_xong", "dv_don_o_thung_rac", "dv_gia_mua_vu_cho_duyet", "con_vuong"],
+    trangThai: "cho-chon",
+    chuChon: "AI viết 2026-12-05 (ADR-0238 Phần 3, Task 2; ruling 3, 14), chờ chủ chọn",
+  }),
   KN({
     ten: "Có vé",
     giaiNghia: "Ô trên nhóm hoặc từng dịch vụ, nói dịch vụ có phát vé điện tử hay không. Máy chỉ giữ vé và báo thiếu vé cho dịch vụ đang bật ô này.",

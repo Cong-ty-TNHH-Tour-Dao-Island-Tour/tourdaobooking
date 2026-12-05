@@ -44,6 +44,21 @@ export const DAU_VUONG_XOA = {
   phieu_ho_tro: "vuong_xoa_phieu_ho_tro",
   toan_quyen_cuoi: "vuong_xoa_toan_quyen_cuoi",
   quan_tri_cuoi: "vuong_xoa_quan_tri_cuoi",
+  // ADR-0238 Phần 3, Task 2 — XOÁ DỊCH VỤ: «không còn gì đang áp theo» (kế hoạch «Quyết định»; ruling 3, 14). Tiền tố dv_. `dv_don_o_thung_rac` CHỈ ĐẾM (tập con của
+  // `dv_don_chua_xong` — câu gác của mã đó phủ cả đơn ở Thùng rác), không có câu gác riêng.
+  dv_don_chua_xong: "vuong_xoa_dv_don_chua_xong",
+  dv_don_o_thung_rac: "vuong_xoa_dv_don_o_thung_rac",
+  dv_muc_hoa_hong: "vuong_xoa_dv_muc_hoa_hong",
+  dv_dieu_khoan: "vuong_xoa_dv_dieu_khoan_ncc",
+  dv_luat_ban: "vuong_xoa_dv_luat_ban",
+  dv_tra_sau: "vuong_xoa_dv_dau_tra_sau",
+  dv_tra_checkin: "vuong_xoa_dv_dau_tra_checkin",
+  dv_gia_mua_vu: "vuong_xoa_dv_gia_mua_vu_dang_ap",
+  dv_gia_mua_vu_cho_duyet: "vuong_xoa_dv_gia_mua_vu_cho_duyet",
+  dv_ngung_ban_ngay: "vuong_xoa_dv_ngung_ban_ngay",
+  dv_chuong_trinh_phi: "vuong_xoa_dv_chuong_trinh_mien_phi",
+  dv_phi_don: "vuong_xoa_dv_muc_phi_dua_don",
+  dv_lo_ve: "vuong_xoa_dv_lo_ve_con_ve",
   tap_ho_so_doi: "vuong_xoa_tap_ho_so_vua_doi",
   ho_so_tai_khoan_doi: "vuong_xoa_tai_khoan_vua_doi_ho_so",
   tra_sau_doi: "vuong_xoa_tra_sau_vua_doi",
@@ -107,6 +122,20 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   phieu_ho_tro: (n) => `Người này còn giữ ${n} yêu cầu hỗ trợ chưa xong. Hãy giao cho người khác ở màn «Hỗ trợ» trước.`,
   toan_quyen_cuoi: () => "Đây là Toàn quyền cuối cùng đang hoạt động nên không xoá được.",
   quan_tri_cuoi: () => "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.", // nguyên văn LAST_ADMIN của accounts
+  // ADR-0238 Phần 3, Task 2 — XOÁ DỊCH VỤ. CHỜ CHỦ CHỌN (AI viết 2026-12-05), khai bảng tham chiếu «Câu «còn vướng» khi xoá dịch vụ». Mỗi câu nêu đúng tên việc và chỗ xử lý.
+  dv_don_chua_xong: (n) => `Còn ${n} đơn có dịch vụ này chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»), kể cả đơn ở Thùng rác. Hãy xử lý các đơn đó ở màn «Đơn hàng» trước.`,
+  dv_don_o_thung_rac: (n) => `Trong đó ${n} đơn đang ở Thùng rác — hãy nhờ Toàn quyền xử lý các đơn đó.`, // ruling 3
+  dv_muc_hoa_hong: (n) => `Còn ${n} mức hoa hồng theo dịch vụ này đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
+  dv_dieu_khoan: (n) => `Còn ${n} điều khoản nhà cung cấp cho dịch vụ này đang hiệu lực hoặc sắp áp. Hãy ngừng các điều khoản đó ở màn «Nhà cung cấp»; ${QUA_NGAY}.`,
+  dv_luat_ban: (n) => `Còn ${n} luật bán chặn dịch vụ này chưa hết hạn (kể cả luật sắp áp). Hãy kết thúc các luật đó ở màn «Luật bán» trước.`,
+  dv_tra_sau: () => "Dịch vụ này còn dấu «Trả sau theo dịch vụ» đang bật. Hãy gỡ dấu ở mục «Trả sau theo dịch vụ» của màn «Dịch vụ & giá» trước.",
+  dv_tra_checkin: () => "Dịch vụ này còn dấu «Trả lúc check-in» đang bật. Hãy gỡ dấu ở mục «Trả lúc check-in» của màn «Dịch vụ & giá» trước.",
+  dv_gia_mua_vu: (n) => `Còn ${n} giá mùa vụ của dịch vụ này đang áp hoặc sắp áp. Hãy bấm «Kết thúc» ở mục «Giá mùa vụ» trước.`,
+  dv_gia_mua_vu_cho_duyet: (n) => `Còn ${n} giá mùa vụ của dịch vụ này đang chờ duyệt. Hãy duyệt rồi kết thúc, hoặc bấm «Kết thúc» luôn, ở mục «Giá mùa vụ» trước.`, // ruling 14
+  dv_ngung_ban_ngay: (n) => `Còn ${n} khoảng «Ngừng bán theo ngày» của dịch vụ này chưa qua. Hãy bấm «Kết thúc» ở mục «Ngừng bán theo ngày» trước.`,
+  dv_chuong_trinh_phi: (n) => `Dịch vụ này còn nằm trong ${n} chương trình miễn phí đưa đón chưa kết thúc. Hãy kết thúc các chương trình đó ở mục «Chương trình miễn phí đưa đón» trước.`,
+  dv_phi_don: (n) => `Còn ${n} mức phí đưa đón riêng cho dịch vụ này đang hiệu lực hoặc sắp áp. Hãy kết thúc các mức đó ở màn «Phí đưa đón» trước.`,
+  dv_lo_ve: (n) => `Còn ${n} lô vé của dịch vụ này còn vé chưa dùng. Hãy bỏ lô hoặc thu hồi vé ở màn «Vé điện tử» trước.`,
   tap_ho_so_doi: () => "Hồ sơ vừa có thay đổi về gộp hồ sơ. Hãy tải lại rồi thử xoá lần nữa.",
   ho_so_tai_khoan_doi: () => "Tài khoản vừa đổi hồ sơ gắn kèm. Hãy tải lại rồi thử xoá lần nữa.",
   tra_sau_doi: () => "Công nợ trả sau của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",

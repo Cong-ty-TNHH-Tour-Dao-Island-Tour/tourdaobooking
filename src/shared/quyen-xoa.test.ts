@@ -2,7 +2,7 @@
 // chỉ Toàn quyền» (ô `data.restore` — không viết cứng mã quyền). Thứ tự xét cố định: khong_co_quyen_xoa → ngoai_pham_vi → don_co_tien.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, cauTuChoiXoa, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan, type MaTuChoiXoa } from "./quyen-xoa.ts";
+import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, cauTuChoiXoa, quyenXoaDichVu, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan, type MaTuChoiXoa } from "./quyen-xoa.ts";
 import { TIEN_CHI_TOAN_QUYEN_MESSAGE } from "./roles.ts";
 import type { PermissionCode } from "./permissions.ts";
 
@@ -131,4 +131,25 @@ test("cauTuChoiXoa: «ngoai_pham_vi» lấy câu ĐÚNG loại (đơn / hồ sơ
     if (ma === "ngoai_pham_vi") continue;
     for (const loai of ["don", "ho_so", "tai_khoan"] as const) assert.equal(cauTuChoiXoa(ma, loai), CAU_TU_CHOI_XOA[ma], `${ma} / ${loai}`);
   }
+});
+
+// ADR-0238 Phần 3, Task 2 — dịch vụ: ô (ii) là ô của nút «Ngừng bán» (`catalog.hidden.write`: Quản lý bán hàng, Quản trị, Toàn quyền — Đ3 bảng); tài khoản giữ quyền Đối tác (kể cả lai)
+// bị từ chối như mọi route cấu hình hôm nay (`holdsPartner` — kiểm kê mục 4). Thứ tự cố định: data.trash → catalog.hidden.write → Đối tác.
+test("dịch vụ: ghim từng vai × có/không «Quyền xoá» — Quản trị, Quản lý bán hàng, Toàn quyền xoá được; Kế toán ngoài phạm vi (không ngừng bán được); thiếu mã ⇒ khong_co_quyen_xoa", () => {
+  assert.deepEqual(quyenXoaDichVu(ai("qt", "ADMIN", "DATA_TRASH")), { duoc: true });
+  assert.deepEqual(quyenXoaDichVu(ai("ql", "SALES", "SALES_MANAGER", "DATA_TRASH")), { duoc: true });
+  assert.deepEqual(quyenXoaDichVu(ai("tq", "SUPER_ADMIN")), { duoc: true });
+  assert.deepEqual(quyenXoaDichVu(ai("kt", "ACCOUNTING", "DATA_TRASH")), { duoc: false, ma: "ngoai_pham_vi" });
+  for (const v of [["ADMIN"], ["SALES", "SALES_MANAGER"], ["ACCOUNTING"], ["SALES"], ["PARTNER"], ["HR"]] as PermissionCode[][]) {
+    assert.deepEqual(quyenXoaDichVu(ai("x", ...v)), { duoc: false, ma: "khong_co_quyen_xoa" }, v.join("+"));
+  }
+});
+
+test("dịch vụ: tài khoản lai giữ quyền Đối tác bị từ chối dù có «Quyền xoá» và ô ngừng bán (holdsPartner); thứ tự xét thiếu mã thắng Đối tác", () => {
+  assert.deepEqual(quyenXoaDichVu(ai("lai", "SALES", "SALES_MANAGER", "PARTNER", "DATA_TRASH")), { duoc: false, ma: "ngoai_pham_vi" });
+  assert.deepEqual(quyenXoaDichVu(ai("lai", "ADMIN", "PARTNER", "DATA_TRASH")), { duoc: false, ma: "ngoai_pham_vi" });
+  assert.deepEqual(quyenXoaDichVu(ai("lai", "ADMIN", "PARTNER")), { duoc: false, ma: "khong_co_quyen_xoa" });
+  assert.match(CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu, /dịch vụ/);
+  assert.equal(cauTuChoiXoa("ngoai_pham_vi", "dich_vu"), CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu);
+  assert.notEqual(CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu, CAU_TU_CHOI_XOA.ngoai_pham_vi, "câu của dịch vụ không phải câu của đơn");
 });

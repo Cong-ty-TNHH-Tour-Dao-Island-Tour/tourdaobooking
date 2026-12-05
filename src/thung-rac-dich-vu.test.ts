@@ -1,0 +1,369 @@
+// ADR-0238 Phần 3, Task 2 — lệnh «Xoá» và «Khôi phục» DỊCH VỤ qua ROUTE THẬT (khung tests/audit/harness.mjs — router + mọi module trên SQLite dựng từ migrations; gốc lắp ráp thật nên điều kiện
+// chặn ghép ở src/index.ts được chạy). Kế hoạch docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-3-cau-hinh.md Task 2: tiêu chí 1, 5, 7, 12 của ADR-0238; «đã ngừng bán là điều kiện bắt buộc»
+// (ruling 11 — route và trigger cùng định nghĩa); từng thứ «đang áp» ⇒ 409 nêu đúng tên việc (ruling 3, 14); câu gác đứng trước câu chèn (ruling 12); khôi phục ⇒ vẫn ngừng bán; Trọng tâm 2
+// (đơn cũ giữ bản chụp). Khuôn: src/thung-rac-ho-so.test.ts (Phần 2). Tên, số ở đây là dữ liệu GIẢ. Dữ liệu cấu hình con gieo bằng ĐÚNG bộ cột của câu chèn thật của module chủ.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
+import { seedStaff, world } from "../tests/audit/harness.mjs";
+import { A, ADM, PARTNER, SUP, inDays, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { CAU_DA_XOA, CHU_KHONG_NEU_LY_DO } from "./shared/thung-rac.ts";
+import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA } from "./shared/quyen-xoa.ts";
+import { CAU_CHUA_KIEM_XOA, CAU_VUONG_XOA, MA_CON_VUONG, type MaVuongXoa } from "./shared/thung-rac-ho-so.ts";
+import { CAU_DICH_VU_CHUA_NGUNG_BAN, CAU_DICH_VU_KHONG_O_THUNG_RAC } from "./shared/thung-rac-cau-hinh.ts";
+
+interface Check { code: string; sql: string; level: string; mode?: "rows"; dem?: (rows: unknown[]) => number }
+const { CHECKS, demViPham } = (await import(new URL("../scripts/audit-checks.mjs", import.meta.url).href)) as { CHECKS: Check[]; demViPham: (c: Check, rows: unknown[]) => number };
+
+const QT = "0e238340-0000-4000-8000-000000000001"; // Quản trị + Quyền xoá
+const KT = "0e238340-0000-4000-8000-000000000002"; // Kế toán + Quyền xoá (không có ô ngừng bán)
+const QL = "0e238340-0000-4000-8000-000000000003"; // Quản lý bán hàng + Quyền xoá (cấp riêng)
+const AT = "2026-11-01T00:00:00.000Z";
+const LY_DO_KP = "Xoá nhầm, lấy lại";
+
+function setup(tuyChon: Record<string, unknown> = {}) {
+  const w = world(tuyChon);
+  seedStaff(w.sqlite, { id: A, phone: "0900000001", name: "An", perms: ["SALES"] });
+  seedStaff(w.sqlite, { id: ADM, phone: "0900000003", name: "Quản trị", perms: ["ADMIN"] });
+  seedStaff(w.sqlite, { id: SUP, phone: "0900000007", name: "Chủ", perms: ["SUPER_ADMIN"] });
+  seedStaff(w.sqlite, { id: PARTNER, phone: "0900000008", name: "Đối tác", perms: ["PARTNER"] });
+  seedStaff(w.sqlite, { id: QT, phone: "0907238341", name: "Quản Trị Xoá", perms: ["ADMIN", "DATA_TRASH"] });
+  seedStaff(w.sqlite, { id: KT, phone: "0907238342", name: "Kế Toán Xoá", perms: ["ACCOUNTING", "DATA_TRASH"] });
+  seedStaff(w.sqlite, { id: QL, phone: "0907238343", name: "Quản Lý Xoá", perms: ["SALES", "SALES_MANAGER", "DATA_TRASH"], vai: "SALES_MANAGER" });
+  // ADR-0240 (R-STF-XOA-2): tài khoản có vai giữ «Quyền xoá» khi công tắc tắt phải có dòng «Cộng thêm» — đúng hình dữ liệu thật.
+  w.sqlite.prepare("INSERT INTO stf_permission_adjustment (id, staff_id, permission_type_code, direction, reason, valid_from_at, created_at, updated_at) VALUES ('adj-ql-xoa-dv', ?, 'DATA_TRASH', 'ADD', 'cấp riêng', ?, ?, ?)").run(QL, AT, AT, AT);
+  return w;
+}
+type W = ReturnType<typeof setup>;
+
+const dichVu = (w: W, ma: string, ten = `Tour ${ma}`) =>
+  w.sqlite.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES (?, ?, 'perPax', 300000, 1, '2026-01-01', '2026-01-01')").run(ma, ten);
+/** Ngừng bán QUA ROUTE (Quản lý bán hàng — ô catalog.hidden.write). */
+async function ngungBan(w: W, ma: string, ngung = true) {
+  const r = await w.call("PUT", `/api/catalog/${ma}/ngung-ban`, { as: QL, body: { ngungBan: ngung } });
+  assert.equal(r.status, 200, r.text);
+}
+const than = (lyDo: unknown) => (lyDo === undefined ? {} : { lyDo });
+const xoaDv = (w: W, as: string, ma: string, lyDo?: unknown) => w.call("POST", `/api/catalog/${ma}/xoa`, { as, body: than(lyDo) });
+const kpDv = (w: W, as: string, ma: string, lyDo: unknown) => w.call("POST", `/api/catalog/${ma}/khoi-phuc`, { as, body: than(lyDo) });
+const ma = (r: { json: any }) => r.json?.error?.code;
+const dongMo = (w: W, code: string) => (w.q("SELECT reason, deleted_by FROM ctl_service_trash WHERE catalog_code = ? AND restored_at IS NULL", code) as { reason: string | null; deleted_by: string }[]).map((x) => ({ ...x }));
+const nhatKy = (w: W, action: string, id: string) =>
+  (w.q("SELECT staff_id, target_type, target_id, detail FROM audit_log WHERE action = ? AND target_id = ?", action, id) as { staff_id: string; target_type: string; target_id: string; detail: string }[]).map((x) => ({ ...x }));
+function kiemDuLieu(w: W): { fail: number; loi: string[] } {
+  let fail = 0;
+  const loi: string[] = [];
+  for (const c of CHECKS) {
+    if (c.level !== "fail") continue;
+    const n = demViPham(c, w.sqlite.prepare(c.sql.replace(/\s+/g, " ").trim()).all());
+    fail += n;
+    if (n > 0) loi.push(`${c.code}: ${n}`);
+  }
+  return { fail, loi };
+}
+
+// =================================================================================================================================================
+test("tiêu chí 1, 5, 12: thiếu mã ⇒ 403 khong_co_quyen_xoa; Kế toán có mã ⇒ 403 ngoài phạm vi; Quản lý bán hàng có mã xoá được; reason NULL, nhật ký mã dịch vụ không tên; người xoá không tự khôi phục; Thùng rác chỉ Toàn quyền", async () => {
+  const w = setup();
+  dichVu(w, "ZD1", "Tour Xoá Zq7");
+  for (const as of [ADM, A]) {
+    const r = await xoaDv(w, as, "ZD1");
+    assert.equal(r.status, 403, `${as}: ${r.text}`);
+    assert.deepEqual(r.json.error, { code: "khong_co_quyen_xoa", message: CAU_TU_CHOI_XOA.khong_co_quyen_xoa });
+  }
+  const kt = await xoaDv(w, KT, "ZD1");
+  assert.equal(kt.status, 403, kt.text);
+  assert.deepEqual(kt.json.error, { code: "ngoai_pham_vi", message: CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu }, "Kế toán không ngừng bán được dịch vụ nên không xoá được");
+  assert.equal((await xoaDv(w, PARTNER, "ZD1")).status, 403, "Đối tác không qua cổng văn phòng");
+  assert.equal((await xoaDv(w, QL, "ma bad")).status, 404);
+  assert.equal((await xoaDv(w, QL, "ZKHONGCO")).status, 404, "mã đúng dạng mà không có dịch vụ ⇒ 404");
+  // Đã ngừng bán là điều kiện bắt buộc (kế hoạch; ruling 11).
+  const dangBan = await xoaDv(w, QL, "ZD1");
+  assert.equal(dangBan.status, 409, dangBan.text);
+  assert.deepEqual(dangBan.json.error, { code: "chua_ngung_ban", message: CAU_DICH_VU_CHUA_NGUNG_BAN });
+  assert.deepEqual(dongMo(w, "ZD1"), [], "mọi lần bị từ chối không ghi dòng Thùng rác");
+
+  await ngungBan(w, "ZD1");
+  const r = await xoaDv(w, QL, "ZD1");
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json, { ok: true });
+  assert.deepEqual(dongMo(w, "ZD1"), [{ reason: null, deleted_by: QL }], "reason NULL khi không nêu lý do");
+  const nk = nhatKy(w, "service_trashed", "ZD1");
+  assert.deepEqual(nk, [{ staff_id: QL, target_type: "catalog", target_id: "ZD1", detail: CHU_KHONG_NEU_LY_DO }]);
+  assert.equal(JSON.stringify(nk).includes("Zq7"), false, "nhật ký không mang tên dịch vụ");
+
+  const lan2 = await xoaDv(w, QT, "ZD1");
+  assert.equal(lan2.status, 409, lan2.text);
+  assert.deepEqual(lan2.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  for (const as of [QL, QT]) assert.equal((await kpDv(w, as, "ZD1", LY_DO_KP)).status, 403, `tiêu chí 12: ${as}`);
+
+  const tr = await w.call("GET", "/api/catalog/thung-rac", { as: SUP });
+  assert.equal(tr.status, 200, tr.text);
+  assert.equal(tr.json.dichVu.length, 1);
+  assert.deepEqual({ ...tr.json.dichVu[0], xoaLuc: typeof tr.json.dichVu[0].xoaLuc }, { ma: "ZD1", ten: "Tour Xoá Zq7", nguoiXoa: "Quản Lý Xoá", xoaLuc: "string", lyDo: null });
+  for (const as of [QT, KT, QL, ADM, A]) assert.equal((await w.call("GET", "/api/catalog/thung-rac", { as })).status, 403, as);
+
+  // Lý do có số điện thoại ⇒ 400, không dòng nào; Quản trị có mã xoá được với lý do.
+  dichVu(w, "ZD2");
+  await ngungBan(w, "ZD2");
+  const coSo = await xoaDv(w, QT, "ZD2", "khách 0912345678 nhờ xoá");
+  assert.equal(coSo.status, 400, coSo.text);
+  assert.deepEqual(dongMo(w, "ZD2"), []);
+  assert.equal((await xoaDv(w, QT, "ZD2", "Dịch vụ cũ, không bán nữa")).status, 200);
+  assert.deepEqual(dongMo(w, "ZD2"), [{ reason: "Dịch vụ cũ, không bán nữa", deleted_by: QT }]);
+});
+
+test("tiêu chí 7 + khôi phục: chỉ Toàn quyền, bắt buộc lý do; mọi dòng của dịch vụ y nguyên; vẫn ngừng bán (hidden = 1); luật fail của audit-checks = 0 trước / sau xoá / sau khôi phục; khôi phục hai lần ⇒ 409; xoá lại được", async () => {
+  const w = setup();
+  dichVu(w, "ZD1");
+  w.sqlite.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('cv-zd1', 'SERVICE', 'ZD1', 1, ?, ?, ?)").run(AT, AT, AT);
+  await ngungBan(w, "ZD1");
+  const chup = () => ({
+    item: w.q("SELECT * FROM catalog_item WHERE code = 'ZD1'"),
+    ghiDe: w.q("SELECT * FROM catalog_override WHERE code = 'ZD1'"),
+    coVe: w.q("SELECT * FROM ctl_service_ticket_flag WHERE code = 'ZD1'"),
+  });
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "trước khi xoá");
+  const truoc = chup();
+  assert.equal((await xoaDv(w, QL, "ZD1", "Ngừng hẳn")).status, 200);
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi xoá");
+  assert.deepEqual(chup(), truoc, "xoá không sửa dòng nào của dịch vụ");
+  const thieu = await kpDv(w, SUP, "ZD1", "");
+  assert.equal(thieu.status, 400, "khôi phục bắt buộc lý do");
+  assert.equal((await kpDv(w, SUP, "ZD1", "khách 0912345678")).status, 400, "lý do khôi phục không mang số điện thoại");
+  const kp = await kpDv(w, SUP, "ZD1", LY_DO_KP);
+  assert.equal(kp.status, 200, kp.text);
+  assert.deepEqual(chup(), truoc, "khôi phục: mọi dòng y nguyên — vẫn ngừng bán (dòng ghi đè hidden = 1 không đổi)");
+  assert.equal((w.q("SELECT hidden FROM catalog_override WHERE code = 'ZD1'")[0] as { hidden: number }).hidden, 1);
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi khôi phục");
+  assert.deepEqual(nhatKy(w, "service_restored", "ZD1"), [{ staff_id: SUP, target_type: "catalog", target_id: "ZD1", detail: LY_DO_KP }]);
+  const lan2 = await kpDv(w, SUP, "ZD1", LY_DO_KP);
+  assert.equal(lan2.status, 409, lan2.text);
+  assert.deepEqual(lan2.json.error, { code: "khong_o_thung_rac", message: CAU_DICH_VU_KHONG_O_THUNG_RAC });
+  assert.equal((await kpDv(w, SUP, "ZKHONGCO", LY_DO_KP)).status, 404);
+  assert.equal((await xoaDv(w, QT, "ZD1")).status, 200, "khôi phục (vẫn ngừng bán) rồi xoá lại được");
+  assert.equal((w.q("SELECT count(*) AS n FROM ctl_service_trash WHERE catalog_code = 'ZD1'")[0] as { n: number }).n, 2, "lịch sử xoá / khôi phục giữ đủ");
+});
+
+// ---- Từng thứ «đang áp» ⇒ 409 nêu đúng tên việc -------------------------------------------------------------------------------------------------------------
+const T0 = "2026-01-01T00:00:00.000Z";
+const truocDay = new Date(Date.now() - 86_400_000).toISOString();
+const sauNay = new Date(Date.now() + 86_400_000).toISOString();
+let soMa = 0;
+const mid = (p: string) => `${p}-${++soMa}`;
+const congTyChu = (w: W) => (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;
+/** Mỗi việc: gieo bản «đang áp» (hoặc sắp áp) và bản «đã hết / đã kết thúc» (không chặn) — đúng bộ cột của câu chèn thật của module chủ. */
+const VIEC: { ma: MaVuongXoa; dangAp: (w: W, dv: string) => void; daHet: (w: W, dv: string) => void }[] = [
+  {
+    ma: "dv_muc_hoa_hong",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO prc_commission_rule (id, target_role_code, scope, catalog_code, kind, rate_bp, valid_from_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'TRAVEL_AGENCY', 'SERVICE', ?, 'RATE', 500, ?, ?, 's', ?, 's')").run(mid("mh"), dv, inDays(10), T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO prc_commission_rule (id, target_role_code, scope, catalog_code, kind, rate_bp, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'TRAVEL_AGENCY', 'SERVICE', ?, 'RATE', 500, ?, ?, ?, 's', ?, 's')").run(mid("mh"), dv, inDays(-30), inDays(-1), T0, T0),
+  },
+  {
+    ma: "dv_dieu_khoan",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO prc_supply_term (id, scope, catalog_code, seller_party_id, valid_from_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, ?, ?, ?, 's', ?, 's')").run(mid("cu"), dv, congTyChu(w), inDays(-5), T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO prc_supply_term (id, scope, catalog_code, seller_party_id, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, ?, ?, ?, ?, 's', ?, 's')").run(mid("cu"), dv, congTyChu(w), inDays(-30), inDays(-1), T0, T0),
+  },
+  {
+    ma: "dv_luat_ban",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO prc_sales_block (id, role_type_code, scope, catalog_code, valid_from_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'TRAVEL_AGENCY', 'SERVICE', ?, ?, ?, 's', ?, 's')").run(mid("lb"), dv, inDays(3), T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO prc_sales_block (id, role_type_code, scope, catalog_code, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'TRAVEL_AGENCY', 'SERVICE', ?, ?, ?, ?, 's', ?, 's')").run(mid("lb"), dv, inDays(-30), inDays(-1), T0, T0),
+  },
+  {
+    ma: "dv_tra_sau",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO bil_service_credit_rule (id, target_kind, target_code, due_hours, grace_hours, valid_from, valid_to, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, 24, 0, ?, NULL, ?, 's', ?, 's')").run(mid("ts"), dv, T0, T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO bil_service_credit_rule (id, target_kind, target_code, due_hours, grace_hours, valid_from, valid_to, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, 24, 0, ?, ?, ?, 's', ?, 's')").run(mid("ts"), dv, T0, truocDay, T0, T0),
+  },
+  {
+    ma: "dv_tra_checkin",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO ord_checkin_service_rule (id, target_kind, target_code, allowed, valid_from, valid_to, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, 1, ?, NULL, ?, 's', ?, 's')").run(mid("ck"), dv, T0, T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO ord_checkin_service_rule (id, target_kind, target_code, allowed, valid_from, valid_to, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, 1, ?, ?, ?, 's', ?, 's')").run(mid("ck"), dv, T0, truocDay, T0, T0),
+  },
+  {
+    ma: "dv_gia_mua_vu",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO ctl_seasonal_price (id, scope, catalog_code, group_code, from_date, to_date, pct, amount, created_at, created_by, updated_at, updated_by, approved_at, approved_by) VALUES (?, 'SERVICE', ?, NULL, ?, ?, 10, 0, ?, 'nguoi-dat', ?, 'nguoi-duyet', ?, 'nguoi-duyet')").run(mid("mv"), dv, inDays(5), inDays(9), T0, T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO ctl_seasonal_price (id, scope, catalog_code, group_code, from_date, to_date, pct, amount, created_at, created_by, updated_at, updated_by, approved_at, approved_by) VALUES (?, 'SERVICE', ?, NULL, ?, ?, 10, 0, ?, 'nguoi-dat', ?, 'nguoi-duyet', ?, 'nguoi-duyet')").run(mid("mv"), dv, inDays(-10), inDays(-2), T0, T0, T0),
+  },
+  {
+    ma: "dv_gia_mua_vu_cho_duyet",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO ctl_seasonal_price (id, scope, catalog_code, group_code, from_date, to_date, pct, amount, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, NULL, ?, ?, 10, 0, ?, 'nguoi-dat', ?, 'nguoi-dat')").run(mid("mv"), dv, inDays(20), inDays(25), T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO ctl_seasonal_price (id, scope, catalog_code, group_code, from_date, to_date, pct, amount, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, NULL, ?, ?, 10, 0, ?, 'nguoi-dat', ?, 'nguoi-dat')").run(mid("mv"), dv, inDays(-20), inDays(-15), T0, T0),
+  },
+  {
+    ma: "dv_ngung_ban_ngay",
+    dangAp: (w, dv) => w.sqlite.prepare("INSERT INTO ctl_sales_pause (id, scope, catalog_code, group_code, from_date, to_date, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, NULL, ?, ?, ?, 's', ?, 's')").run(mid("np"), dv, inDays(30), inDays(31), T0, T0),
+    daHet: (w, dv) => w.sqlite.prepare("INSERT INTO ctl_sales_pause (id, scope, catalog_code, group_code, from_date, to_date, created_at, created_by, updated_at, updated_by, ended_at) VALUES (?, 'SERVICE', ?, NULL, ?, ?, ?, 's', ?, 's', ?)").run(mid("np"), dv, inDays(30), inDays(31), T0, T0, T0),
+  },
+  {
+    ma: "dv_chuong_trinh_phi",
+    dangAp: (w, dv) => {
+      const id = mid("ct");
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_program (id, name, scope, trip_from, trip_to, include_private, created_at, updated_at) VALUES (?, 'Chương trình thử', 'SERVICES', ?, ?, 0, ?, ?)").run(id, inDays(1), inDays(60), T0, T0);
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_program_scope (program_id, catalog_code, party_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, NULL, ?, 's', ?, 's')").run(id, dv, T0, T0);
+    },
+    daHet: (w, dv) => {
+      const id = mid("ct");
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_program (id, name, scope, trip_from, trip_to, include_private, created_at, updated_at, ended_at, ended_by) VALUES (?, 'Chương trình đã kết thúc', 'SERVICES', ?, ?, 0, ?, ?, ?, 's')").run(id, inDays(1), inDays(60), T0, T0, truocDay);
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_program_scope (program_id, catalog_code, party_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, NULL, ?, 's', ?, 's')").run(id, dv, T0, T0);
+      const cu = mid("ct");
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_program (id, name, scope, trip_from, trip_to, include_private, created_at, updated_at) VALUES (?, 'Chương trình đã qua ngày', 'SERVICES', ?, ?, 0, ?, ?)").run(cu, inDays(-60), inDays(-1), T0, T0);
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_program_scope (program_id, catalog_code, party_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, NULL, ?, 's', ?, 's')").run(cu, dv, T0, T0);
+    },
+  },
+  {
+    ma: "dv_phi_don",
+    dangAp: (w, dv) => {
+      const id = mid("mp");
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_rule (id, kind, amount, valid_from_date, valid_to_date, condition_sig, note, created_at, created_by, updated_at, updated_by) VALUES (?, 'PER_PAX', 50000, ?, NULL, ?, NULL, ?, 's', ?, 's')").run(id, inDays(-3), `sig-${id}`, T0, T0);
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_condition (rule_id, key_code, value, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, ?, 's', ?, 's')").run(id, dv, T0, T0);
+    },
+    daHet: (w, dv) => {
+      const id = mid("mp");
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_rule (id, kind, amount, valid_from_date, valid_to_date, condition_sig, note, created_at, created_by, updated_at, updated_by) VALUES (?, 'PER_PAX', 50000, ?, ?, ?, NULL, ?, 's', ?, 's')").run(id, inDays(-30), inDays(-1), `sig-${id}`, T0, T0);
+      w.sqlite.prepare("INSERT INTO prc_transfer_fee_condition (rule_id, key_code, value, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, ?, 's', ?, 's')").run(id, dv, T0, T0);
+    },
+  },
+  {
+    ma: "dv_lo_ve",
+    dangAp: (w, dv) => {
+      const lo = mid("lo");
+      w.sqlite.prepare("INSERT INTO vdt_batch (id, catalog_code, pax_group, printed_name, status, source, support_phone, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'ADULT', 'Vé thử', 'ACTIVE', 'HANG_NGOAI', NULL, ?, 's', ?, 's')").run(lo, dv, T0, T0);
+      w.sqlite.prepare("INSERT INTO vdt_ticket (id, batch_id, ticket_code, valid_from, valid_to, slot_time, storage_key, content_kind, byte_size, content_hash, status, created_at, created_by, updated_at, updated_by, serial) VALUES (?, ?, ?, ?, ?, NULL, ?, 'image/png', 10, ?, 'AVAILABLE', ?, 's', ?, 's', NULL)").run(mid("ve"), lo, mid("MAVE"), inDays(-1), inDays(30), mid("kho"), mid("bam"), T0, T0);
+    },
+    daHet: (w, dv) => {
+      const lo = mid("lo");
+      w.sqlite.prepare("INSERT INTO vdt_batch (id, catalog_code, pax_group, printed_name, status, source, support_phone, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'ADULT', 'Vé hết hạn', 'ACTIVE', 'HANG_NGOAI', NULL, ?, 's', ?, 's')").run(lo, dv, T0, T0);
+      w.sqlite.prepare("INSERT INTO vdt_ticket (id, batch_id, ticket_code, valid_from, valid_to, slot_time, storage_key, content_kind, byte_size, content_hash, status, created_at, created_by, updated_at, updated_by, serial) VALUES (?, ?, ?, ?, ?, NULL, ?, 'image/png', 10, ?, 'AVAILABLE', ?, 's', ?, 's', NULL)").run(mid("ve"), lo, mid("MAVE"), inDays(-30), inDays(-1), mid("kho"), mid("bam"), T0, T0);
+    },
+  },
+];
+
+test("từng thứ «đang áp» (mức theo dịch vụ, điều khoản, luật bán, Trả sau, Trả lúc check-in, giá mùa vụ đang áp / chờ duyệt — ruling 14, ngừng bán theo ngày, chương trình phí, phí đưa đón, lô vé còn vé) ⇒ 409 nêu đúng tên việc; bản đã hết / đã kết thúc không chặn", async () => {
+  const w = setup();
+  for (const [i, v] of VIEC.entries()) {
+    const dv = `ZV${String(i + 1).padStart(2, "0")}`;
+    dichVu(w, dv);
+    await ngungBan(w, dv);
+    v.dangAp(w, dv);
+    const r = await xoaDv(w, QL, dv);
+    assert.equal(r.status, 409, `${v.ma}: ${r.text}`);
+    assert.equal(r.json.error.code, MA_CON_VUONG);
+    assert.deepEqual(r.json.vuong, [{ ma: v.ma, cau: CAU_VUONG_XOA[v.ma](1) }], v.ma);
+    assert.equal(r.json.error.message, CAU_VUONG_XOA[v.ma](1));
+    assert.deepEqual(dongMo(w, dv), [], `${v.ma}: không dòng Thùng rác`);
+  }
+  // Mọi bản đã hết / đã kết thúc gom trên MỘT dịch vụ ⇒ xoá được.
+  dichVu(w, "ZVOK");
+  await ngungBan(w, "ZVOK");
+  for (const v of VIEC) v.daHet(w, "ZVOK");
+  const ok = await xoaDv(w, QL, "ZVOK");
+  assert.equal(ok.status, 200, ok.text);
+  // Dấu theo NHÓM, mức theo nhóm không thuộc dịch vụ — không chặn.
+});
+
+test("đơn chưa xong có mã (nháp, chờ, đã xác nhận chưa giao) ⇒ 409; đơn ở Thùng rác vẫn chặn, câu nói «trong đó N đơn ở Thùng rác — nhờ Toàn quyền» (ruling 3); đơn đã giao không chặn", async () => {
+  const w = setup();
+  dichVu(w, "ZD1");
+  const lapDon = async (as: string) => {
+    const r = await w.call("POST", "/api/orders", { as, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZD1", inDays(3))] } });
+    assert.equal(r.status, 201, r.text);
+    return r.json.order.id as string;
+  };
+  const nhap = await lapDon(QL);
+  const xacNhan = await lapDon(A);
+  assert.equal((await w.xacNhanDon(xacNhan, A)).status, 200);
+  await ngungBan(w, "ZD1");
+  const r1 = await xoaDv(w, QL, "ZD1");
+  assert.equal(r1.status, 409, r1.text);
+  assert.deepEqual(r1.json.vuong, [{ ma: "dv_don_chua_xong", cau: CAU_VUONG_XOA.dv_don_chua_xong(2) }]);
+  // Nháp vào Thùng rác (người lập có «Quyền xoá») — vẫn chặn, kèm câu Thùng rác.
+  assert.equal((await w.call("POST", `/api/orders/${nhap}/xoa`, { as: QL, body: {} })).status, 200);
+  const r2 = await xoaDv(w, QL, "ZD1");
+  assert.equal(r2.status, 409, r2.text);
+  assert.deepEqual(r2.json.vuong, [{ ma: "dv_don_chua_xong", cau: CAU_VUONG_XOA.dv_don_chua_xong(2) }, { ma: "dv_don_o_thung_rac", cau: CAU_VUONG_XOA.dv_don_o_thung_rac(1) }]);
+  assert.match(r2.json.error.message, /Trong đó 1 đơn đang ở Thùng rác — hãy nhờ Toàn quyền/);
+  // Toàn quyền huỷ… ở đây: đơn đã xác nhận được giao (đúng bộ cột của câu `dat_giao`), nháp khôi phục rồi người lập huỷ bằng cách bỏ dịch vụ — gieo thẳng: đơn nháp đổi sang dịch vụ khác.
+  w.sqlite.prepare("UPDATE orders SET delivered_at = ?, delivered_by = ?, updated_at = ? WHERE id = ?").run(AT, A, AT, xacNhan);
+  const r3 = await xoaDv(w, QL, "ZD1");
+  assert.deepEqual(r3.json.vuong, [{ ma: "dv_don_chua_xong", cau: CAU_VUONG_XOA.dv_don_chua_xong(1) }, { ma: "dv_don_o_thung_rac", cau: CAU_VUONG_XOA.dv_don_o_thung_rac(1) }], "đơn đã giao không chặn");
+});
+
+test("ruling 12: câu gác đứng TRƯỚC câu chèn — việc «đang áp» chen giữa lúc đọc và lúc ghi ⇒ cả lô lui, 409 nêu đúng việc; «Mở bán lại» chen giữa ⇒ 409 chưa ngừng bán (trigger ruling 11), không giả «đã xoá»", async () => {
+  const w = setup();
+  dichVu(w, "ZD1");
+  await ngungBan(w, "ZD1");
+  const loXoa = (stmts: { sql?: string; query?: string }[]) => stmts.some((s) => /INSERT INTO ctl_service_trash/.test(String(s.sql ?? s.query ?? s)));
+  w.chenTruocLo(loXoa, () => VIEC.find((v) => v.ma === "dv_ngung_ban_ngay")!.dangAp(w, "ZD1"));
+  const r = await xoaDv(w, QL, "ZD1");
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json.vuong, [{ ma: "dv_ngung_ban_ngay", cau: CAU_VUONG_XOA.dv_ngung_ban_ngay(1) }]);
+  assert.deepEqual(dongMo(w, "ZD1"), []);
+  assert.deepEqual(nhatKy(w, "service_trashed", "ZD1"), [], "lô lui trọn — không nhật ký");
+
+  dichVu(w, "ZD2");
+  await ngungBan(w, "ZD2");
+  w.chenTruocLo(loXoa, () => w.sqlite.prepare("UPDATE catalog_override SET hidden = 0 WHERE code = 'ZD2'").run());
+  const r2 = await xoaDv(w, QL, "ZD2");
+  assert.equal(r2.status, 409, r2.text);
+  assert.deepEqual(r2.json.error, { code: "chua_ngung_ban", message: CAU_DICH_VU_CHUA_NGUNG_BAN });
+  assert.deepEqual(dongMo(w, "ZD2"), []);
+});
+
+test("từ chối kín: điều kiện / câu gác của module khác không có ⇒ 503, không dòng nào; trang Thùng rác thiếu nhãn người xoá ⇒ 503", async () => {
+  for (const ten of ["vuongXoaCauHinh", "cauGacXoaCauHinh"]) {
+    const w = setup({ tiemNemLoi: ten });
+    dichVu(w, "ZD1");
+    await ngungBan(w, "ZD1");
+    const r = await xoaDv(w, QL, "ZD1");
+    assert.equal(r.status, 503, `${ten}: ${r.text}`);
+    assert.equal(r.json.error.message, CAU_CHUA_KIEM_XOA);
+    assert.deepEqual(dongMo(w, "ZD1"), []);
+  }
+  const w = setup({ khongTiemNhan: true });
+  assert.equal((await w.call("GET", "/api/catalog/thung-rac", { as: SUP })).status, 503);
+});
+
+test("Trọng tâm 2: đơn cũ (đã giao) của dịch vụ đã xoá mở lại vẫn đúng bản chụp — tên, giá, tổng tiền y nguyên; lịch sử đơn không lộ dòng Xoá dịch vụ", async () => {
+  const w = setup();
+  dichVu(w, "ZD1", "Tour Cũ Zk4");
+  const lap = await w.call("POST", "/api/orders", { as: A, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZD1", inDays(3))] } });
+  assert.equal(lap.status, 201, lap.text);
+  const id = lap.json.order.id as string;
+  assert.equal((await w.xacNhanDon(id, A)).status, 200);
+  w.sqlite.prepare("UPDATE orders SET delivered_at = ?, delivered_by = ?, updated_at = ? WHERE id = ?").run(AT, A, AT, id);
+  const xem = async () => {
+    const r = await w.call("GET", `/api/orders/${id}`, { as: A });
+    assert.equal(r.status, 200, r.text);
+    const o = r.json.order;
+    return { total: o.total, services: o.services.map((s: any) => ({ name: s.name, catalogCode: s.catalogCode, items: s.items })) };
+  };
+  const truoc = await xem();
+  await ngungBan(w, "ZD1");
+  assert.equal((await xoaDv(w, QL, "ZD1")).status, 200);
+  w.sqlite.prepare("UPDATE catalog_item SET name = 'Tên Sheet mới', price_adult = 999000 WHERE code = 'ZD1'").run(); // đồng bộ Sheet vẫn sửa (P3-1)
+  assert.deepEqual(await xem(), truoc, "đơn đã chụp giữ tên, giá, tổng tiền");
+  assert.equal(truoc.services[0].name, "Tour Cũ Zk4");
+});
+
+test("ruling 14 + ruling 1: giá mùa vụ CHỜ DUYỆT chặn Xoá; dịch vụ đã ở Thùng rác (dựng thẳng — trạng thái đua) thì lệnh duyệt giá chờ duyệt ⇒ 410 cho mọi người, giá vẫn chưa duyệt; dịch vụ sống duyệt được", async () => {
+  const w = setup();
+  for (const dv of ["ZD1", "ZS1"]) dichVu(w, dv);
+  const cho = (dv: string) => {
+    const id = crypto.randomUUID();
+    w.sqlite.prepare("INSERT INTO ctl_seasonal_price (id, scope, catalog_code, group_code, from_date, to_date, pct, amount, created_at, created_by, updated_at, updated_by) VALUES (?, 'SERVICE', ?, NULL, ?, ?, 10, 0, ?, ?, ?, ?)").run(id, dv, inDays(20), inDays(25), T0, A, T0, A);
+    return id;
+  };
+  const choXoa = cho("ZD1");
+  const choSong = cho("ZS1");
+  await ngungBan(w, "ZD1");
+  const chan = await xoaDv(w, QL, "ZD1");
+  assert.deepEqual(chan.json.vuong, [{ ma: "dv_gia_mua_vu_cho_duyet", cau: CAU_VUONG_XOA.dv_gia_mua_vu_cho_duyet(1) }]);
+  w.sqlite.prepare("INSERT INTO ctl_service_trash (id, catalog_code, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES ('tr-dua', 'ZD1', ?, ?, NULL, ?, ?, ?, ?)").run(AT, QL, AT, QL, AT, QL);
+  for (const as of [SUP, ADM]) {
+    const r = await w.call("POST", `/api/catalog/gia-mua-vu/${choXoa}/duyet`, { as, body: {} });
+    assert.equal(r.status, 410, `${as}: ${r.text}`);
+    assert.deepEqual(r.json.error, { code: "da_xoa", message: CAU_DA_XOA });
+  }
+  assert.equal((w.q("SELECT approved_at FROM ctl_seasonal_price WHERE id = ?", choXoa)[0] as { approved_at: string | null }).approved_at, null);
+  assert.equal((await w.call("POST", `/api/catalog/gia-mua-vu/${choSong}/duyet`, { as: SUP, body: {} })).status, 200, "dịch vụ sống duyệt được");
+});

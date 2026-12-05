@@ -452,6 +452,9 @@ export const AUDIT_ACTIONS = {
   catalog_override_cleared: { label: "Bỏ ghi đè giá dịch vụ", group: "catalog" },
   catalog_hidden: { label: "Ngừng bán dịch vụ", group: "catalog" },
   catalog_unhidden: { label: "Mở bán lại dịch vụ", group: "catalog" },
+  // ADR-0238 Phần 3 (Task 2): Xoá / Khôi phục dịch vụ — targetType "catalog", targetId = mã dịch vụ, detail = lý do (đã chặn SĐT, email, mã vé; «Không nêu lý do» khi trống). Không tên khách.
+  service_trashed: { label: "Xoá dịch vụ", group: "catalog" },
+  service_restored: { label: "Khôi phục dịch vụ", group: "catalog" },
   // ADR-0058 Đ3: nhóm dịch vụ — targetType "catalog". Nhóm: targetId NULL (mã nhóm máy sinh không lên trang Nhật ký), detail = tên / trước → sau.
   // Gán: targetId = mã dịch vụ, detail "Tour đảo → Thể thao biển" (tên; "Chưa phân loại" khi không nhóm), mỗi dịch vụ một dòng cùng lô.
   catalog_group_created: { label: "Thêm nhóm dịch vụ", group: "catalog" },

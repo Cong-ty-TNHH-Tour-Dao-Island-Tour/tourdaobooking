@@ -34,6 +34,23 @@ export { chuongTrinhPhiDonHieuLuc } from "./chuong-trinh-phi-don-repo";
 export { mucGiamPhiDonTheoNgay } from "./giam-phi-don-repo";
 // ADR-0238 Phần 2 (Task 2): thoả thuận thương mại còn hiệu lực / sắp áp chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
 export { cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap } from "./repository";
+import { cauGacThoaThuanTheoDichVu, demThoaThuanTheoDichVu } from "./repository";
+import { cauGacLuatBanTheoDichVu, demLuatBanTheoDichVu } from "./luat-ban-repo";
+import { cauGacChuongTrinhTheoDichVu, demChuongTrinhTheoDichVu } from "./chuong-trinh-phi-don-repo";
+import { cauGacPhiDonTheoDichVu, demPhiDonTheoDichVu } from "./phi-don-repo.ts";
+/**
+ * ADR-0238 Phần 3 (Task 2): phần của pricing trong điều kiện chặn Xoá DỊCH VỤ — mức hoa hồng theo dịch vụ, điều khoản nhà cung cấp, luật bán, chương trình miễn phí đưa đón, mức phí đưa đón
+ * theo dịch vụ, còn hiệu lực hoặc sắp áp. Câu gác cùng hằng với câu đếm (mỗi tệp repo giữ câu của bảng mình). CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.
+ */
+export async function demVuongDichVuPricing(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<Record<"dv_muc_hoa_hong" | "dv_dieu_khoan" | "dv_luat_ban" | "dv_chuong_trinh_phi" | "dv_phi_don", number>> {
+  const [thoaThuan, luat, chuongTrinh, phi] = await Promise.all([
+    demThoaThuanTheoDichVu(db, ma, homNay), demLuatBanTheoDichVu(db, ma, homNay), demChuongTrinhTheoDichVu(db, ma, homNay, bayGio), demPhiDonTheoDichVu(db, ma, homNay),
+  ]);
+  return { ...thoaThuan, ...luat, ...chuongTrinh, ...phi };
+}
+export const cauGacDichVuPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [
+  ...cauGacThoaThuanTheoDichVu(db, ma, homNay), cauGacLuatBanTheoDichVu(db, ma, homNay), cauGacChuongTrinhTheoDichVu(db, ma, homNay, bayGio), cauGacPhiDonTheoDichVu(db, ma, homNay),
+];
 import { mucGiamPhiDonTheoNgay as mucGiamTheoNgay } from "./giam-phi-don-repo";
 import { chuongTrinhPhiDonHieuLuc as chuongTrinhHieuLuc } from "./chuong-trinh-phi-don-repo";
 import { capCuaBenDatNgay } from "./phi-don-repo.ts";

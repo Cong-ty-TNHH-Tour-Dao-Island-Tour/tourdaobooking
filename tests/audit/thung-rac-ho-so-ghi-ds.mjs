@@ -322,6 +322,8 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/cai-dat/phi-don-bien-nhan": CAI_DAT,
   "POST /api/cai-dat/xac-nhan-don": CAI_DAT,
   "POST /api/catalog/:code/ack": CAI_DAT,
+  "POST /api/catalog/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 2: Xoá / Khôi phục dịch vụ — không ghi dòng nào trỏ hồ sơ
+  "POST /api/catalog/:code/khoi-phuc": CAI_DAT,
   "POST /api/catalog/co-ve": CAI_DAT,
   "POST /api/catalog/dac-diem": CAI_DAT,
   "POST /api/catalog/dac-diem/:code/gia-tri": CAI_DAT,

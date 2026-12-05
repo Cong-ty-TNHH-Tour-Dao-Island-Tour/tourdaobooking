@@ -40,6 +40,22 @@ import { tenHieuLuc } from "../../shared/chi-tiet-dich-vu";
 import { duongAnhDichVu } from "../../shared/anh-dich-vu";
 import { anhRoutes } from "./anh-route";
 import { isQuyTacDuaDon, moTaDoiQuyTac, type QuyTacDuaDon } from "../../shared/dua-don-dich-vu";
+import { thungRacDichVuRoutes } from "./thung-rac-route";
+import { cauGacGiaMuaVuTheoDichVu, demGiaMuaVuTheoDichVu } from "./gia-mua-vu-repo";
+import { cauGacNgungBanNgayTheoDichVu, demNgungBanNgayTheoDichVu } from "./ngung-ban-ngay-repo";
+
+/** ADR-0238 Phần 3 (Task 2; ruling 1): dịch vụ đang ở Thùng rác — cổng ghi `ctx.chanGhiCauHinhDaXoa("dich_vu", …)` do gốc lắp ráp tiêm. KHÔNG tự kiểm quyền. */
+export { dichVuTrongThungRac } from "./thung-rac-repo";
+/**
+ * ADR-0238 Phần 3 (Task 2; ruling 14): phần của catalog trong điều kiện chặn Xoá dịch vụ — giá mùa vụ đang áp / sắp áp và CHỜ DUYỆT, ngừng bán theo ngày chưa qua. Câu gác cùng hằng với câu
+ * đếm. CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam.
+ */
+export async function demVuongDichVuCatalog(db: D1Database, ma: string, homNay: string): Promise<{ dv_gia_mua_vu: number; dv_gia_mua_vu_cho_duyet: number; dv_ngung_ban_ngay: number }> {
+  const [muaVu, ngung] = await Promise.all([demGiaMuaVuTheoDichVu(db, ma, homNay), demNgungBanNgayTheoDichVu(db, ma, homNay)]);
+  return { ...muaVu, ...ngung };
+}
+export const cauGacDichVuCatalog = (db: D1Database, ma: string, homNay: string): D1PreparedStatement[] =>
+  [...cauGacGiaMuaVuTheoDichVu(db, ma, homNay), cauGacNgungBanNgayTheoDichVu(db, ma, homNay)];
 
 /** Tác nhân tự động của việc đồng bộ danh mục (ADR-0186 Đ1): Cron 15 phút và đồng bộ lần đầu chạy dưới định danh này, qua cùng cổng `catalog.sync` với nút. */
 const DONG_BO_DANH_MUC = tacNhan("DONG_BO_DANH_MUC");
@@ -308,6 +324,7 @@ export const catalogModule: AppModule = {
     ...chiTietRoutes, // ADR-0201 Đ1: tên hiển thị + mô tả
     ...anhRoutes, // ADR-0201 Đ3: ảnh đại diện
     ...dacDiemRoutes,
+    ...thungRacDichVuRoutes(), // ADR-0238 Phần 3: Xoá / Khôi phục / Thùng rác của dịch vụ — trước mọi route `/api/catalog/:code…` bên dưới
 
     // ---- Admin -----------------------------------------------------------------------------
     // Huy hiệu "Dịch vụ & giá" ở thanh bên: CHỈ số dịch vụ lệch giá Sheet (trước: tải nguyên `/api/catalog/admin` ở mọi trang của Quản trị). Cùng cổng và cùng ô quyền

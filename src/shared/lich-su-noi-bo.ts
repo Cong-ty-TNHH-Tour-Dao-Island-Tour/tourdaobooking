@@ -131,6 +131,8 @@ export const LICH_SU_NOI_BO_AN = [
   "order_trashed", "order_restored",
   // ADR-0238 Phần 2 (Task 3): Xoá / Khôi phục tài khoản, hồ sơ — không gắn đơn; chỉ Toàn quyền đọc ở trang Nhật ký. Ẩn khỏi lịch sử đơn.
   "staff_trashed", "staff_restored", "party_trashed", "party_restored",
+  // ADR-0238 Phần 3 (Task 2): Xoá / Khôi phục dịch vụ — cấu hình, không gắn đơn; chỉ Toàn quyền đọc ở trang Nhật ký. Ẩn khỏi lịch sử đơn.
+  "service_trashed", "service_restored",
 ] as const satisfies readonly AuditAction[];
 
 /** Hành động mới trong `AUDIT_ACTIONS` chưa có ở danh sách nội bộ nào ⇒ kiểu này khác `never` và dòng ngay dưới không biên dịch (`npm run typecheck` đỏ). */
