@@ -105,6 +105,7 @@ async function call(sqlite: DatabaseSync, method: string, path: string, targetId
   const ctx = {
     request: new Request(url, init), env: { DB: db }, url, params: { id: targetId }, staff: profile(SUPER, ["ADMIN", "SUPER_ADMIN"]), dongBangTin: () => undefined,
     chuaKichHoat: chuaKichHoatThat(sqlite), gopHoSo: { conNoTraSau: async () => [] },
+    chanGhiTaiKhoanDaXoa: async () => null, // ADR-0238 Phần 2 (Task 5 Bước 4): cổng tài khoản đã xoá — bài này không có Thùng rác (bài riêng: src/thung-rac-ho-so-route-ghi.test.ts)
   } as unknown as Ctx;
   const res = await routeOf(method, path).handler(ctx);
   return { status: res.status, body: (await res.json()) as Record<string, unknown>, writes };

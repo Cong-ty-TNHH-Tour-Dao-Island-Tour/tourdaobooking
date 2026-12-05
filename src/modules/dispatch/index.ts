@@ -10,6 +10,7 @@
 import { cancelOrderByHandler, donThanhVienCungToChuc, donTrongThungRac, editMoneyAsHandler, findOrderDepartDates, findOrderOwner, getMyAssignments } from "../orders";
 import { auditStatement, donDuocTraLai } from "../audit";
 import { getStaffAccount, listStaffAccounts } from "../staff";
+import { hoSoDaXoaTrongDs } from "../parties";
 import type {
   AssigneeDto, AssigneesResponse, ConLaiTuChoiResponse, HandlerCancelResponse, HandlerDto, HandlerMoneyEditResponse, HandlerRefuseResponse, HandlersResponse,
   HanMucCaiDatResponse, HanMucDatLaiResponse, HanMucTuChoiNguoiDto, HanMucTuChoiResponse, MyAssignmentsResponse, SetHandlerResponse, StaffAccount, TuChoiTruocResponse,
@@ -188,6 +189,8 @@ export const banHangNoi = (db: D1Database): BanHangNoi => ({
 
 /** Câu thứ `viTri` của lô Bán hàng phụ trách có ghi dòng nào không (thắng thua đua). */
 export { banHangThang } from "./ban-hang";
+// ADR-0238 Phần 2 (Task 2): «đang phụ trách» / «Bán hàng phụ trách» chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacPhuTrachCuaTap, demPhuTrachCuaTap } from "./repository";
 
 export const dispatchModule: AppModule = {
   name: "dispatch",
@@ -212,6 +215,12 @@ export const dispatchModule: AppModule = {
       for (const id of ids) {
         const row = byOrder.get(id);
         handlers[id] = row ? toDto(row) : null;
+      }
+      // Ruling 7d (ADR-0238 Phần 2, Task 6): ghế bên ngoài (giữ quyền Đối tác, kể cả tài khoản lai) không nhận MÃ nội bộ của người phụ trách đã xoá — chỉ tên (dòng lịch sử, P2-1);
+      // khuôn Phần 1 «Đối tác không nhận mã đơn đã xoá» (mã rỗng). Ghế nội bộ giữ nguyên. MỘT câu theo danh sách mã hồ sơ (tới 100 đơn — không mỗi người một câu).
+      if (holdsPartner(staff)) {
+        const daXoaHs = await hoSoDaXoaTrongDs(env.DB, [...new Set(Object.values(handlers).flatMap((h) => (h ? [h.partyId] : [])))]);
+        for (const [id, h] of Object.entries(handlers)) if (h && daXoaHs.has(h.partyId)) handlers[id] = { ...h, partyId: "", staffId: null };
       }
       // ADR-0030 điều 3: cờ «được trả lại» chỉ cho đơn CHƯA có người — đọc qua hàm công bố của audit (dispatch không đọc audit_log trực tiếp).
       const choNhan = ids.filter((id) => handlers[id] === null);
@@ -254,7 +263,7 @@ export const dispatchModule: AppModule = {
     // hôm nay SALES/ADMIN/SUPER_ADMIN và — từ ADR-0030 S20-6/S20-12 — FIELD, cả bốn đều `dispatch.claim` = any ⇒ luôn qua sàng; FIELD không có
     // `dispatch.assign` nên chỉ tự Nhận được, giao cho người khác → 403); ai không có cả hai (kế toán, Đối tác, Thực tập) vốn chỉ nhận "forbidden" — nay
     // nhận sớm hơn, trước mọi đọc CSDL/thân yêu cầu.
-    route("PUT", "/api/orders/:id/handler", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, baoThayDoi, isSalesOwner }) => {
+    route("PUT", "/api/orders/:id/handler", "orders", async ({ chanGhiDonDaXoa, chanGhiTaiKhoanDaXoa, env, request, params, staff, baoThayDoi, isSalesOwner }) => {
       if (!can(staff, "dispatch.claim") && !can(staff, "dispatch.assign", { ownerId: staff.id })) return FORBIDDEN();
       const orderId = params.id!;
       if (!UUID_RE.test(orderId)) return NOT_FOUND();
@@ -275,6 +284,10 @@ export const dispatchModule: AppModule = {
       if (verdict === "stale") return STALE();
       if (verdict === "forbidden") return FORBIDDEN();
       { const xoa = await chanGhiDonDaXoa(orderId); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
+      // ADR-0238 Phần 2 (Task 6): người được giao là tài khoản ở Thùng rác ⇒ 410, trước trạng thái và kiểm người nhận (checkAssignee báo «đã ngưng hoạt động» với mọi tài khoản ngưng).
+      // Chỉ ghế văn phòng — ghế đó chọn từ danh sách người nhận (GET /api/dispatch/assignees); tài khoản giữ quyền Đối tác giữ câu cũ (không thấy danh sách nội bộ, không dò được).
+      const daXoaTk = holdsPartner(staff) ? null : await chanGhiTaiKhoanDaXoa(input.staffId);
+      if (daXoaTk) return daXoaTk;
       if (await orderDelivered(env.DB, orderId)) return DA_GIAO();
       // "Nhận" thật: đơn CHƯA có người (current === null) và người gọi tự đặt CHÍNH MÌNH. Chốt Nhận (ADR-0030 S20-5) và chặn tài khoản lai (có quyền Đối
       // tác) chỉ áp NHÁNH này — giao cho người khác không đổi (đúng chú thích ở trên).
@@ -494,13 +507,16 @@ export const dispatchModule: AppModule = {
     }),
 
     // Đặt lại (điều 7): đúng MỘT trong { partyId } / { tatCa: true }. Mỗi người một dòng RESET, một nhật ký, MỘT lô. Không xoá dòng nào.
-    route("POST", "/api/dispatch/han-muc-tu-choi/dat-lai", "admin", async ({ env, request, staff }) => {
+    route("POST", "/api/dispatch/han-muc-tu-choi/dat-lai", "admin", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "settings.ops")) return HAN_MUC_FORBIDDEN();
       const body = await readJson(request);
       const khoa = body && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : null;
       const motNguoi = khoa?.length === 1 && khoa[0] === "partyId" && typeof body!.partyId === "string";
       const tatCa = khoa?.length === 1 && khoa[0] === "tatCa" && body!.tatCa === true;
       if (!motNguoi && !tatCa) return error(400, "invalid_input", "Chọn một hướng dẫn viên hoặc «Đặt lại tất cả».");
+      // ADR-0238 Phần 2 (Task 6): hướng dẫn viên ở Thùng rác ⇒ 410 thay «không tìm thấy» (chỉ Toàn quyền tới đây). «Đặt lại tất cả» đi theo danh sách người đang bị đếm.
+      const daXoa = await chanGhiHoSoDaXoa(motNguoi ? (body!.partyId as string) : null);
+      if (daXoa) return daXoa;
       const ds = await nguoiHanMuc(env.DB);
       const dich = tatCa ? ds.map((a) => a.partyId) : ds.some((a) => a.partyId === body!.partyId) ? [body!.partyId as string] : [];
       if (motNguoi && dich.length === 0) return HDV_NOT_FOUND();

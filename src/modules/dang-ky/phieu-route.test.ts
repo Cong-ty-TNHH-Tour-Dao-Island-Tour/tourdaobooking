@@ -954,6 +954,24 @@ test("Đ7.5: mã sai / khác số / hết hạn / đã huỷ ⇒ 400 MỘT câu 
   assert.equal(phieu(w).status, "DANG_DIEN");
 });
 
+// ADR-0238 Phần 2 (Task 5 vòng 2, ruling 17): «Gửi» là route CÔNG KHAI — mã vào tổ chức của tổ chức ĐÃ XOÁ trả GIỐNG HỆT mã không có (mã trạng thái + thân, từng byte): không ai dò được mã nào
+// thuộc tổ chức đã xoá. Lọc ở nguồn (câu tra lời mời theo mã bỏ tổ chức ở Thùng rác); lời mời không bị giữ chỗ, phiếu không bản khai.
+test("ruling 17: mã vào tổ chức của tổ chức ĐÃ XOÁ và mã chưa từng có ⇒ phản hồi «Gửi» giống hệt từng byte (400 câu trung tính); lời mời không bị giữ, không bản khai", async () => {
+  const w = setup();
+  const mv = await loiMoiMo(w);
+  const at = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES ('tr-org-moi', 'org-moi', 'HO_SO', ?, 'tk-xoa', ?, 'tk-xoa', ?, 'tk-xoa')")
+    .run(at, at, at);
+  const daXoa = await gui(w, banKhai({ maVaoToChuc: MA_VAO }));
+  const chuaCo = await gui(w, banKhai({ maVaoToChuc: "QQ23QQ45" }));
+  assert.equal(daXoa.status, 400, daXoa.text);
+  assert.equal(daXoa.status, chuaCo.status);
+  assert.equal(daXoa.text, chuaCo.text, "thân trả về giống hệt từng byte");
+  assert.deepEqual(loiMoiDong(w, mv), { status: "MO", held_registration_id: null }, "lời mời của tổ chức đã xoá không bị giữ chỗ");
+  assert.equal(soDong(w, "dk_submission"), 0);
+  assert.equal(phieu(w).invite_id, null);
+});
+
 test("Đ7.5: lời mời bị huỷ NGAY TRƯỚC lô gửi ⇒ lính gác trong lô làm CẢ lô hỏng: 400 trung tính, không bản khai, phiếu vẫn ĐANG ĐIỀN, không gắn lời mời", async () => {
   const w = setup();
   const mv = await loiMoiMo(w);

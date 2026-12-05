@@ -389,6 +389,13 @@ const SNAPSHOT: RouteSnapshot[] = sortRoutes([
   { method: "GET", path: "/api/orders/thung-rac", access: "office" },
   { method: "POST", path: "/api/orders/:id/xoa", access: "office" },
   { method: "POST", path: "/api/orders/:id/khoi-phuc", access: "office" },
+  // ADR-0238 Phần 2 (Task 3): Thùng rác / Xoá / Khôi phục hồ sơ (parties) và tài khoản (accounts) — cổng văn phòng, thân hỏi data.trash + quyenXoaHoSo / quyenXoaTaiKhoan, data.restore.
+  { method: "GET", path: "/api/parties/thung-rac", access: "office" },
+  { method: "POST", path: "/api/parties/:id/xoa", access: "office" },
+  { method: "POST", path: "/api/parties/:id/khoi-phuc", access: "office" },
+  { method: "GET", path: "/api/staff/thung-rac", access: "office" },
+  { method: "POST", path: "/api/staff/:id/xoa", access: "office" },
+  { method: "POST", path: "/api/staff/:id/khoi-phuc", access: "office" },
   // ADR-0089 (cọc đơn huỷ, migration 0079): sáu lệnh ghi văn phòng (tự kiểm ô bên trong) + ba route đọc của Kế toán (ledger.view any).
   { method: "POST", path: "/api/orders/:id/coc/duyet", access: "office" },
   { method: "POST", path: "/api/orders/:id/coc/duyet/:duyetId/huy", access: "office" },
@@ -964,6 +971,7 @@ test("mức truy cập của 560 route hiện có khớp ảnh chụp đã duy�
   // ADR-0237 (30/11/2026): + GET (office), GET …/cho-form (orders), POST (office), POST …/go (office) /api/tra-luc-checkin/dich-vu = 612.
   // ADR-0238 (1/12/2026, Task 3): + GET /api/orders/thung-rac, POST /api/orders/:id/xoa, POST /api/orders/:id/khoi-phuc (office) = 615.
   // ADR-0240 (4/12/2026): + GET …/quyen-xoa-theo-vai/xem-truoc, PUT /api/staff/quyen-xoa-theo-vai (admin; accounts) = 617.
-  assert.equal(actual.length, 617, "số route thực tế lệch 617 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
-  assert.equal(SNAPSHOT.length, 617,"SNAPSHOT phải có đúng 617 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
+  // ADR-0238 Phần 2 (4/12/2026, Task 3): + GET /api/parties/thung-rac, POST /api/parties/:id/xoa, …/khoi-phuc, GET /api/staff/thung-rac, POST /api/staff/:id/xoa, …/khoi-phuc (office) = 623.
+  assert.equal(actual.length, 623, "số route thực tế lệch 623 — có route mới chưa vào SNAPSHOT hoặc route bị xoá còn sót trong SNAPSHOT");
+  assert.equal(SNAPSHOT.length, 623,"SNAPSHOT phải có đúng 623 dòng (khớp `grep -c 'route(' src/modules/*/index.ts` cộng lại)");
 });

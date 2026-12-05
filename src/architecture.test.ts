@@ -117,12 +117,14 @@ const STRICT: readonly { module: string; file: string }[] = [
   { module: "locations", file: "modules/locations/vung-repo.ts" },
   { module: "maintenance", file: "modules/maintenance/repository.ts" },
   { module: "parties", file: "modules/parties/repository.ts" },
+  { module: "parties", file: "modules/parties/thung-rac-repo.ts" }, // ADR-0238 Phần 2 Task 3 (Thùng rác của hồ sơ, migration 0198) — nghiêm từ ngày đầu
   { module: "pricing", file: "modules/pricing/repository.ts" }, // ADR-0077 — sổ đại lý đợt 1: bảng mức, điều khoản người bán
   { module: "pricing", file: "modules/pricing/phi-don-repo.ts" }, // ADR-0147 Đ2: bảng phí đưa đón — nghiêm từ ngày đầu (defineSql)
   { module: "pricing", file: "modules/pricing/giam-phi-don-repo.ts" }, // ADR-0218 Đ1.4: mức giảm phí đưa đón theo cấp — nghiêm từ ngày đầu (defineSql)
   { module: "pricing", file: "modules/pricing/chuong-trinh-phi-don-repo.ts" }, // ADR-0218 Đ2: chương trình miễn phí đưa đón — nghiêm từ ngày đầu (defineSql)
   { module: "pricing", file: "modules/pricing/luat-ban-repo.ts" }, // ADR-0146 Đ6 (a) — luật bán theo loại đối tác: tệp DUY NHẤT nhắc prc_sales_block
   { module: "staff", file: "modules/staff/repository.ts" },
+  { module: "staff", file: "modules/staff/thung-rac-repo.ts" }, // ADR-0238 Phần 2 Task 3 (Thùng rác của tài khoản, migration 0198) — nghiêm từ ngày đầu
   { module: "thongbao", file: "modules/thongbao/repository.ts" },
   { module: "van-chuyen", file: "modules/van-chuyen/repository.ts" }, // ADR-0040 D1 (siết: SQL đi qua defineSql, EXPLAIN)
   { module: "van-chuyen", file: "modules/van-chuyen/chuyen-repo.ts" }, // ADR-0049 D1 (siết, Task A13 — R-P4 (ii) "bài nhận hai tệp"): SQL chuyến xe

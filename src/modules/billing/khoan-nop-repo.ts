@@ -50,6 +50,8 @@ const TU_CHOI = defineSql(
   `UPDATE bil_agent_remittance SET status_code = 'REJECTED', reject_reason = ?2, decided_at = ?3, decided_by = ?4, updated_at = ?3, updated_by = ?4
    WHERE id = ?1 AND status_code = 'PENDING'`,
 );
+/** MỘT định nghĩa «khoản nộp CHỜ Kế toán xác nhận» (dòng `a`): danh sách chờ bên dưới và điều kiện chặn Xoá hồ sơ «còn khoản nộp chờ» (repository.ts — bổ sung ruling 38) dùng chung. */
+export const dkNopCho = (a: string): string => `${a}.status_code = 'PENDING'`;
 // Danh sách khoản CHỜ cho Kế toán (màn Sổ công nợ): kèm mã đơn, tên đại lý, và đơn còn khoản «Công ty thu» đang chờ đối chiếu không (Đ2 mục 4 — hiện cạnh nhau). Tối đa 200.
 const CHO_TAT_CA = defineSql(
   "billing",
@@ -59,7 +61,7 @@ const CHO_TAT_CA = defineSql(
              WHERE r.order_id = a.order_id AND r.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM bil_payment_receipt y WHERE y.reverses_id = r.id)
                AND NOT EXISTS (SELECT 1 FROM bil_receipt_recon c WHERE c.receipt_id = r.id AND c.kind_code = 'CONFIRMED')) AS co_cong_ty_cho
    FROM bil_agent_remittance a LEFT JOIN v_ord_order_label ol ON ol.id = a.order_id LEFT JOIN v_pty_party_label pl ON pl.id = a.agent_party_id
-   WHERE a.status_code = 'PENDING' ORDER BY a.created_at, a.rowid LIMIT 200`,
+   WHERE ${dkNopCho("a")} ORDER BY a.created_at, a.rowid LIMIT 200`,
 );
 
 // ---- Ảnh biên lai của khoản nộp (khuôn bien-lai-repo.ts) ----

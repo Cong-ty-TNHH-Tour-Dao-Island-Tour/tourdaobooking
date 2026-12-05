@@ -935,6 +935,253 @@ test("R-ORD-XOA-1, R-ORD-XOA-2 dùng ĐÚNG định nghĩa của câu đọc / c
   assert.ok(gon(one("R-ORD-XOA-2").sql).includes(`EXISTS (SELECT 1 ${dk("./modules/ve-dien-tu/repository.ts", "DK_GIU_CUA_DON")})`), "R-ORD-XOA-2 lệch định nghĩa «vé đã cấp chưa đóng»");
 });
 
+// ---------------------------------------------------------------------------------------------------------------------
+// R-PTY-XOA-1..3, R-STF-DAXOA-1..3 (ADR-0238 Phần 2, Task 7 Bước 2; ADR-0164 Đ2, Đ4; kế hoạch 2026-12-03 «Quyết định»): hồ sơ và tài khoản ở Thùng rác. Lệnh Xoá chặn ở máy chủ (đọc
+// trước + câu gác trong lô); trigger 0198 chặn chèn / sửa dòng trỏ bản ghi đã xoá; chỉ mục một phần chặn dòng mở thứ hai. Sáu kiểm là LƯỚI cho dữ liệu sửa tay — dựng thô: gỡ mọi trigger
+// `xoa_hs_*` / `xoa_tk_*` của 0198, trigger của các bảng được gieo thẳng (đơn, bản chụp, điều khoản, mức, cấp, hạn mức) và khoá ngoại, để gieo theo mọi thứ tự như SQL gõ tay.
+// ---------------------------------------------------------------------------------------------------------------------
+function thoXoa(): DatabaseSync {
+  const db = build();
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (const t of db.prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'xoa\\_hs\\_%' ESCAPE '\\' OR name LIKE 'xoa\\_tk\\_%' ESCAPE '\\'
+      OR tbl_name IN ('orders', 'ord_service_terms', 'prc_supply_term', 'prc_commission_rule', 'prc_party_tier', 'bil_credit_limit'))`).all() as { name: string }[]) {
+    db.exec(`DROP TRIGGER ${t.name}`);
+  }
+  return db;
+}
+let soXoaHsTk = 0;
+/** Một dòng Thùng rác của hồ sơ `party` (mở, hoặc đã khôi phục khi `khoiPhuc`) — chèn thẳng như SQL gõ tay. */
+function hoSoVaoThungRac(db: DatabaseSync, party: string, o: { nguon?: "HO_SO" | "TAI_KHOAN"; khoiPhuc?: boolean } = {}): string {
+  const id = `ptr-${++soXoaHsTk}`;
+  db.prepare(`INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, reason, restored_at, restored_by, restore_reason, created_at, created_by, updated_at, updated_by)
+      VALUES (?, ?, ?, ?, 's-admin', NULL, ?, ?, ?, ?, 's-admin', ?, 's-admin')`)
+    .run(id, party, o.nguon ?? "HO_SO", T2, o.khoiPhuc ? T3 : null, o.khoiPhuc ? "s-admin" : null, o.khoiPhuc ? "Lấy lại" : null, T2, T2);
+  return id;
+}
+/** Một dòng Thùng rác của tài khoản `staff` — chèn thẳng (KHÔNG kèm dòng hồ sơ, không ngưng: từng bài tự gieo phần đó). */
+function taiKhoanVaoThungRac(db: DatabaseSync, staff: string, o: { khoiPhuc?: boolean } = {}): string {
+  const id = `str-${++soXoaHsTk}`;
+  db.prepare(`INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, reason, restored_at, restored_by, restore_reason, created_at, created_by, updated_at, updated_by)
+      VALUES (?, ?, ?, 's-admin', 'Nghỉ việc', ?, ?, ?, ?, 's-admin', ?, 's-admin')`)
+    .run(id, staff, T2, o.khoiPhuc ? T3 : null, o.khoiPhuc ? "s-admin" : null, o.khoiPhuc ? "Lấy lại" : null, T2, T2);
+  return id;
+}
+/** Một hồ sơ cá nhân mới (không tài khoản); `gopVao` ⇒ hồ sơ phụ đã gộp vào hồ sơ đó. */
+function hoSoMoi(db: DatabaseSync, id: string, gopVao: string | null = null): void {
+  db.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', ?, 1, ?, ?)").run(id, `Hồ sơ ${id}`, T1, T1);
+  if (gopVao) db.prepare("UPDATE pty_party SET active = 0, merged_into_id = ?, merged_at = ? WHERE id = ?").run(gopVao, T1, id); // hồ sơ mới không mang sẵn dấu gộp (trigger party_merge_insert)
+}
+/** Một dòng bản chụp phần đối tác của đơn `order`, hồ sơ ở đúng một cột `cot` (beneficiary_party_id | seller_party_id | supplier_party_id). */
+function banChupHoSo(db: DatabaseSync, order: string, cot: "beneficiary_party_id" | "seller_party_id" | "supplier_party_id", party: string): void {
+  // CHECK của bản chụp ràng buộc trạng thái ↔ cột (vd người hưởng đi với trạng thái «đã có mức»): luật này chỉ đọc cột hồ sơ, nên gieo thô qua boCheck.
+  boCheck(db, () => db.prepare(`INSERT INTO ord_service_terms (id, order_id, order_service_id, ${cot}, commission_status, supply_status, source, captured_date, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'NONE', 'MISSING', 'AUTO', ?, ?, ?)`).run(`bc-xoa-${++soXoaHsTk}`, order, `sv-xoa-${soXoaHsTk}`, party, vnNgay(0), T1, T1));
+}
+/** Ba hằng điều kiện Xoá của máy chủ, đổi tham số sang dạng bất biến: tập hồ sơ `?1` ⇒ mọi hồ sơ ở Thùng rác (view công bố, gồm hồ sơ phụ đã gộp), hôm nay `?2` ⇒ ngày Việt Nam. */
+const sangBatBien = (cau: string): string =>
+  cau.replaceAll("IN (SELECT value FROM json_each(?1))", "IN (SELECT tr.party_id FROM v_pty_party_trash tr)").replaceAll("?2", "date('now', '+7 hours')").replace(/\s+/g, " ").trim();
+
+test("R-PTY-XOA-1: một hồ sơ có hơn một dòng Thùng rác mở là vi phạm (đếm theo hồ sơ, bất kể nguồn); nhiều dòng đã khôi phục + một dòng mở là lịch sử hợp lệ", () => {
+  const c = one("R-PTY-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  hoSoVaoThungRac(db, "pty-xa", { khoiPhuc: true });
+  hoSoVaoThungRac(db, "pty-xa", { khoiPhuc: true });
+  hoSoVaoThungRac(db, "pty-xa");
+  assert.equal(violations(db, c), 0, "xoá / khôi phục nhiều lần: lịch sử hợp lệ");
+  assert.throws(() => hoSoVaoThungRac(db, "pty-xa", { nguon: "TAI_KHOAN" }), /UNIQUE constraint failed: pty_party_trash\.party_id/, "chỉ mục một phần chặn dòng mở thứ hai (lớp CSDL)");
+  db.exec("DROP INDEX pty_party_trash_open_uq"); // SQL gõ tay gỡ chỉ mục
+  hoSoVaoThungRac(db, "pty-xa");
+  hoSoVaoThungRac(db, "pty-xa", { nguon: "TAI_KHOAN" });
+  assert.equal(violations(db, c), 1, "ba dòng mở của MỘT hồ sơ (hai nguồn) — một vi phạm");
+  hoSoVaoThungRac(db, "pty-s-an", { nguon: "TAI_KHOAN" });
+  hoSoVaoThungRac(db, "pty-s-an", { nguon: "TAI_KHOAN" });
+  assert.equal(violations(db, c), 2);
+});
+
+test("R-PTY-XOA-2: đơn CHƯA XOÁ đứng tên hồ sơ ở Thùng rác (người đặt, bên thay mặt, ba cột hồ sơ của phần đối tác; kể cả hồ sơ phụ đã gộp) là vi phạm, đếm theo đơn; đơn đã xoá, người được mời Bán hàng, hồ sơ đã khôi phục không tính", () => {
+  const c = one("R-PTY-XOA-2");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  hoSoMoi(db, "pty-phu", "pty-xa");
+  const don = (id: string, sua: string): void => {
+    addOrder(db, id);
+    db.exec(`UPDATE orders SET ${sua} WHERE id = '${id}'`);
+  };
+  don("o-dat", "booker_party_id = 'pty-xa'");
+  don("o-thay", "acting_party_id = 'pty-phu'");
+  don("o-moi", "sales_invitee_party_id = 'pty-xa'");
+  for (const [id, cot] of [["o-ban", "beneficiary_party_id"], ["o-cung", "supplier_party_id"]] as const) {
+    addOrder(db, id);
+    banChupHoSo(db, id, cot, "pty-xa");
+  }
+  addOrder(db, "o-ban-hai");
+  banChupHoSo(db, "o-ban-hai", "seller_party_id", "pty-xa");
+  banChupHoSo(db, "o-ban-hai", "beneficiary_party_id", "pty-xa");
+  don("o-da-xoa", "booker_party_id = 'pty-xa'");
+  thungRacTho(db, "o-da-xoa");
+  assert.equal(violations(db, c), 0, "hồ sơ còn sống: mọi đơn đứng tên là đúng luật");
+  const tr = hoSoVaoThungRac(db, "pty-xa");
+  assert.equal(violations(db, c), 5, "người đặt, bên thay mặt (hồ sơ phụ đã gộp), người hưởng, nhà cung cấp, bên bán (hai dòng một đơn) — đơn đã xoá và người được mời không tính");
+  thungRacTho(db, "o-dat");
+  assert.equal(violations(db, c), 4, "xoá đơn thì hết vi phạm của đơn đó");
+  db.prepare("UPDATE pty_party_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại', updated_at = ? WHERE id = ?").run(T3, T3, tr);
+  assert.equal(violations(db, c), 0, "hồ sơ đã khôi phục");
+});
+
+test("R-PTY-XOA-3: hồ sơ ở Thùng rác còn điều khoản nhà cung cấp, mức hoa hồng riêng, cấp riêng, hạn mức Trả sau còn hiệu lực hoặc sắp áp là vi phạm (đếm theo dòng); dòng đã hết hạn, đã huỷ, hồ sơ còn sống không tính", () => {
+  const c = one("R-PTY-XOA-3");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  hoSoMoi(db, "pty-phu", "pty-xa");
+  dieuKhoanSdl(db, { id: "dk-mo", seller: "pty-xa" });
+  dieuKhoanSdl(db, { id: "dk-sap", seller: "pty-phu", tu: vnNgay(10) });
+  dieuKhoanSdl(db, { id: "dk-het", seller: "pty-xa", den: vnNgay(-1) });
+  db.prepare("UPDATE prc_supply_term SET supplier_party_id = 'pty-xa', cost_rate_bp = 7000 WHERE id = 'dk-mo'").run();
+  mucSdl(db, { id: "muc-mo", party: "pty-xa", den: vnNgay(0) });
+  mucSdl(db, { id: "muc-huy", party: "pty-xa" });
+  db.prepare("UPDATE prc_commission_rule SET voided_at = ?, voided_by = 's-admin' WHERE id = 'muc-huy'").run(T2);
+  const cap = (id: string, party: string, den: string | null, huy = false) =>
+    db.prepare("INSERT INTO prc_party_tier (id, party_id, tier_code, valid_from_date, valid_to_date, created_at, updated_at, voided_at) VALUES (?, ?, 'VANG', '2026-01-01', ?, ?, ?, ?)").run(id, party, den, T1, T1, huy ? T2 : null);
+  cap("cap-mo", "pty-xa", null);
+  cap("cap-huy", "pty-xa", null, true);
+  const hanMuc = (id: string, party: string, den: string | null) =>
+    db.prepare("INSERT INTO bil_credit_limit (id, party_id, limit_amount, term_days, valid_from_date, valid_to_date, created_at, updated_at, grace_hours) VALUES (?, ?, 1000000, 7, '2026-01-01', ?, ?, ?, 0)").run(id, party, den, T1, T1);
+  hanMuc("hm-mo", "pty-xa", null);
+  hanMuc("hm-dong", "pty-xa", vnNgay(-1));
+  assert.equal(violations(db, c), 0, "hồ sơ còn sống: thoả thuận còn hiệu lực là đúng luật");
+  hoSoVaoThungRac(db, "pty-xa");
+  assert.equal(violations(db, c), 5, "điều khoản mở (cả hai cột), điều khoản sắp áp của hồ sơ phụ đã gộp, mức riêng hết hạn HÔM NAY vẫn còn hiệu lực, cấp riêng mở, hạn mức mở");
+  dongDongSdl(db, "prc_supply_term", "dk-mo");
+  dongDongSdl(db, "prc_commission_rule", "muc-mo");
+  assert.equal(violations(db, c), 3, "đóng điều khoản, mức riêng (ngày cuối là hôm qua) thì hết vi phạm");
+});
+
+test("R-PTY-XOA-4 (ruling 38, 39 — T2-A): dòng tiền (dòng nợ, khoản thu, yêu cầu điều chỉnh, dòng chi phí chuyến) tạo SAU lúc hồ sơ nó trỏ tới vào Thùng rác là vi phạm (đếm theo dòng, cả hồ sơ phụ đã gộp); dòng tạo TRƯỚC lúc xoá, hồ sơ đã khôi phục không tính", () => {
+  const c = one("R-PTY-XOA-4");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('bil_debt_line', 'bil_payment_receipt', 'bil_adjustment_request', 'vc_trip_cost_line', 'bil_posting')").all() as { name: string }[]) {
+    db.exec(`DROP TRIGGER ${t.name}`); // dòng gõ tay thô (khuôn thoXoa)
+  }
+  hoSoMoi(db, "pty-phu", "pty-xa"); // pty-xa có sẵn trong thế giới dựng (khuôn bài R-PTY-XOA-3)
+  hoSoMoi(db, "pty-song-x4");
+  let n = 0;
+  const dongNo = (ben: string, luc: string) => db.prepare(`INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at)
+      VALUES (?, 'ps-x4', ?, 'pty-cong-ty-x4', 1000, 'HOA_HONG', 'don-x4', ?, ?)`).run(`dn-x4-${++n}`, ben, luc, luc);
+  const khoanThu = (ben: string, luc: string) => boCheck(db, () => db.prepare(`INSERT INTO bil_payment_receipt (id, order_id, kind_code, amount, collector_party_id, collector_role_code, method_code, collected_for_party_id, stage_code, occurred_date, created_at, updated_at)
+      VALUES (?, 'don-x4', 'CUSTOMER_PAYMENT', 1000, ?, 'STAFF', 'CASH', 'pty-cong-ty-x4', 'PREPAID', '2026-11-01', ?, ?)`).run(`kt-x4-${++n}`, ben, luc, luc));
+  const yeuCau = (ben: string, luc: string) => boCheck(db, () => db.prepare(`INSERT INTO bil_adjustment_request (id, kind_code, order_id, debtor_party_id, creditor_party_id, amount, line_kind_code, occurred_date, created_at, created_by, updated_at)
+      VALUES (?, 'REQUEST', 'don-x4', ?, 'pty-cong-ty-x4', 1000, 'HOA_HONG', '2026-11-01', ?, 's-admin', ?)`).run(`yc-x4-${++n}`, ben, luc, luc));
+  const chiPhi = (ben: string, luc: string) => boCheck(db, () => db.prepare(`INSERT INTO vc_trip_cost_line (id, trip_id, carrier_party_id, kind, amount, reason_code, occurred_date, cmd_id, created_at, updated_at)
+      VALUES (?, 'chuyen-x4', ?, 'ADJUSTMENT', 1000, 'CPX_CAU_DUONG', '2026-11-01', ?, ?, ?)`).run(`cp-x4-${++n}`, ben, `cmd-x4-${n}`, luc, luc));
+  for (const f of [dongNo, khoanThu, yeuCau, chiPhi]) f("pty-xa", T1); // trước lúc xoá (T2)
+  hoSoVaoThungRac(db, "pty-xa");
+  assert.equal(violations(db, c), 0, "dòng tiền tạo TRƯỚC lúc xoá: lịch sử hợp lệ");
+  for (const f of [dongNo, khoanThu, yeuCau, chiPhi]) f("pty-song-x4", T3);
+  assert.equal(violations(db, c), 0, "dòng tiền của hồ sơ còn sống sau lúc xoá người khác: hợp lệ");
+  dongNo("pty-xa", T3);
+  assert.equal(violations(db, c), 1, "dòng nợ tạo SAU lúc xoá (gõ tay) ⇒ vi phạm");
+  khoanThu("pty-phu", T3);
+  yeuCau("pty-xa", T3);
+  chiPhi("pty-xa", T3);
+  assert.equal(violations(db, c), 4, "khoản thu (hồ sơ phụ đã gộp), yêu cầu điều chỉnh, dòng chi phí chuyến tạo sau lúc xoá ⇒ mỗi dòng một vi phạm");
+  db.prepare("UPDATE pty_party_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại' WHERE party_id = 'pty-xa'").run(T3);
+  assert.equal(violations(db, c), 0, "hồ sơ đã khôi phục: dòng Thùng rác đóng ⇒ không tính");
+});
+
+test("R-PTY-XOA-2, R-PTY-XOA-3 dùng ĐÚNG câu đếm điều kiện Xoá của máy chủ (DEM_DON_GAN_HO_SO của orders; DEM_DIEU_KHOAN / MUC_RIENG / CAP_RIENG của pricing; DEM_HAN_MUC_MO của billing), chỉ đổi tham số — sửa một bên quên bên kia ⇒ đỏ", async () => {
+  const { DEM_DON_GAN_HO_SO } = await import("./modules/orders/thung-rac-repo.ts");
+  const { DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DEM_CAP_RIENG_CUA_TAP } = await import("./modules/pricing/repository.ts");
+  const { DEM_HAN_MUC_MO_CUA_TAP } = await import("./modules/billing/repository.ts");
+  const gon = (s: string) => s.replace(/\s+/g, " ").trim();
+  assert.equal(gon(one("R-PTY-XOA-2").sql), `SELECT ${sangBatBien(DEM_DON_GAN_HO_SO)}`, "R-PTY-XOA-2 lệch «đơn gắn với hồ sơ» (bộ cột COT_BEN_DON, đơn còn sống)");
+  assert.doesNotMatch(one("R-PTY-XOA-2").sql, /sales_invitee_party_id/, "ruling 12: người được mời Bán hàng không phải bên của đơn");
+  assert.equal(gon(one("R-PTY-XOA-3").sql), `SELECT ${[DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DEM_CAP_RIENG_CUA_TAP, DEM_HAN_MUC_MO_CUA_TAP].map(sangBatBien).join(" + ")}`, "R-PTY-XOA-3 lệch điều kiện «thoả thuận còn hiệu lực»");
+});
+
+test("R-STF-DAXOA-1: tài khoản ở Thùng rác còn đang hoạt động, còn phiên chưa kết thúc (kể cả đã quá hạn) hoặc còn Face ID là vi phạm (đếm theo tài khoản); tài khoản đã khôi phục không tính", () => {
+  const c = one("R-STF-DAXOA-1");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  addSession(db, { id: "ss-an", staffId: "s-an" });
+  addPasskey(db, { id: "pk-cuu", staffId: "s-cuu" });
+  assert.equal(violations(db, c), 0, "tài khoản còn sống: phiên, Face ID, đang hoạt động là đúng luật");
+  taiKhoanVaoThungRac(db, "s-binh");
+  assert.equal(violations(db, c), 0, "tài khoản đã ngưng, không phiên, không Face ID: đúng luật");
+  const tr = taiKhoanVaoThungRac(db, "s-an");
+  assert.equal(violations(db, c), 1, "còn đang hoạt động và còn phiên — một tài khoản");
+  db.exec("UPDATE staff SET active = 0 WHERE id = 's-an'");
+  assert.equal(violations(db, c), 1, "đã ngưng nhưng phiên chưa kết thúc");
+  db.prepare("UPDATE aut_session SET ended_at = ?, end_reason = 'ngung', expires_at = ? WHERE id = 'ss-an'").run(T3, T1);
+  addSession(db, { id: "ss-an-2", staffId: "s-an", expires: T1 });
+  assert.equal(violations(db, c), 1, "phiên đã quá hạn mà chưa kết thúc vẫn tính");
+  db.prepare("UPDATE aut_session SET ended_at = ?, end_reason = 'ngung' WHERE id = 'ss-an-2'").run(T3);
+  assert.equal(violations(db, c), 0);
+  db.exec("UPDATE staff SET active = 0 WHERE id = 's-cuu'");
+  taiKhoanVaoThungRac(db, "s-cuu");
+  assert.equal(violations(db, c), 1, "còn Face ID");
+  db.prepare("UPDATE aut_passkey SET valid_to_at = ? WHERE id = 'pk-cuu'").run(T3);
+  assert.equal(violations(db, c), 0);
+  db.exec("UPDATE staff SET active = 1 WHERE id = 's-an'");
+  assert.equal(violations(db, c), 1, "bật lại tài khoản còn ở Thùng rác (SQL tay)");
+  db.prepare("UPDATE stf_staff_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại', updated_at = ? WHERE id = ?").run(T3, T3, tr);
+  assert.equal(violations(db, c), 0, "khôi phục rồi «Kích hoạt lại» là đường đúng");
+});
+
+test("R-STF-DAXOA-2: khi hệ thống có Toàn quyền, phải còn ít nhất một Toàn quyền đang hoạt động không ở Thùng rác; chưa ai từng giữ Toàn quyền (dữ liệu thử) không tính", () => {
+  const c = one("R-STF-DAXOA-2");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  assert.equal(violations(db, c), 0, "chưa ai giữ Toàn quyền: không xét");
+  quyenThem(db, "s-admin", "SUPER_ADMIN");
+  assert.equal(violations(db, c), 0, "một Toàn quyền đang hoạt động");
+  quyenThem(db, "s-binh", "SUPER_ADMIN");
+  taiKhoanVaoThungRac(db, "s-admin");
+  assert.equal(violations(db, c), 1, "Toàn quyền duy nhất đang hoạt động ở Thùng rác; người kia đã ngưng");
+  quyenThem(db, "s-cuu", "SUPER_ADMIN");
+  assert.equal(violations(db, c), 0, "còn Toàn quyền khác đang hoạt động");
+  db.exec("UPDATE staff SET active = 0 WHERE id = 's-cuu'");
+  assert.equal(violations(db, c), 1, "Toàn quyền còn lại đã ngưng");
+  db.exec("UPDATE staff SET active = 1 WHERE id = 's-cuu'");
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE id = 'p-s-cuu-SUPER_ADMIN'").run(T3);
+  assert.equal(violations(db, c), 1, "dòng Toàn quyền đã đóng không tính");
+  // Đợt sửa cuối Task 7b mục 19 (soát Task 7a, nhỏ 1): đóng TAY mọi dòng Toàn quyền — hệ thống không còn Toàn quyền nào ⇒ kiểm vẫn đỏ (điều kiện chạy: đã TỪNG có dòng SUPER_ADMIN, không
+  // phải còn dòng mở — dạng cũ im lặng đúng lúc lỗi nó hứa bắt xảy ra).
+  db.prepare("UPDATE stf_permission SET valid_to_at = ? WHERE permission_type_code = 'SUPER_ADMIN' AND valid_to_at IS NULL").run(T3);
+  assert.equal(Number((db.prepare("SELECT count(*) AS n FROM stf_permission WHERE permission_type_code = 'SUPER_ADMIN' AND valid_to_at IS NULL").get() as { n: number }).n), 0);
+  assert.equal(violations(db, c), 1, "mọi dòng Toàn quyền bị đóng tay: kiểm không im");
+});
+
+test("R-STF-DAXOA-2 dùng ĐÚNG câu «Toàn quyền còn lại» của lệnh Xoá tài khoản (DEM_TOAN_QUYEN_CON_LAI của staff, bỏ vế «khác tài khoản bị xoá») — sửa một bên quên bên kia ⇒ đỏ", async () => {
+  const { DEM_TOAN_QUYEN_CON_LAI } = await import("./modules/staff/repository.ts");
+  const gon = (s: string) => s.replace(/\s+/g, " ").trim();
+  assert.equal(DEM_TOAN_QUYEN_CON_LAI.split(" AND s.id <> ?1").length - 1, 1, "câu của staff đổi dạng — sửa bài này");
+  assert.ok(gon(one("R-STF-DAXOA-2").sql).includes(`${gon(DEM_TOAN_QUYEN_CON_LAI.replace(" AND s.id <> ?1", ""))} = 0`), "R-STF-DAXOA-2 lệch định nghĩa «Toàn quyền đang hoạt động, không ở Thùng rác»");
+});
+
+test("R-STF-DAXOA-3: tài khoản ở Thùng rác ⇔ hồ sơ của nó có dòng Thùng rác mở nguồn «tài khoản» — thiếu chiều nào cũng là vi phạm; tài khoản không hồ sơ, dòng đã khôi phục không tính", () => {
+  const c = one("R-STF-DAXOA-3");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  taiKhoanVaoThungRac(db, "s-an");
+  hoSoVaoThungRac(db, "pty-s-an", { nguon: "TAI_KHOAN" });
+  hoSoVaoThungRac(db, "pty-xa"); // hồ sơ không tài khoản, nguồn «hồ sơ»: ngoài luật này
+  assert.equal(violations(db, c), 0, "một lô xoá tài khoản: hai dòng khớp");
+  taiKhoanVaoThungRac(db, "s-cuu");
+  assert.equal(violations(db, c), 1, "tài khoản ở Thùng rác mà hồ sơ của nó không có dòng mở");
+  hoSoVaoThungRac(db, "pty-s-cuu", { nguon: "HO_SO" });
+  assert.equal(violations(db, c), 1, "dòng của hồ sơ phải mang nguồn «tài khoản»");
+  hoSoVaoThungRac(db, "pty-s-lai", { nguon: "TAI_KHOAN" });
+  assert.equal(violations(db, c), 2, "chiều ngược: hồ sơ có dòng mở nguồn «tài khoản» mà tài khoản của nó không ở Thùng rác");
+  db.prepare("UPDATE stf_staff_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại', updated_at = ? WHERE staff_id = 's-an'").run(T3, T3);
+  assert.equal(violations(db, c), 3, "khôi phục tài khoản mà quên dòng của hồ sơ");
+  db.exec("INSERT INTO staff (id, full_name, phone, pin_hash, role, active, created_at) VALUES ('s-khong-ho-so', '', '0901000099', 'x', 'sales', 0, '2026-09-01T00:00:00.000Z')");
+  db.exec("UPDATE staff SET party_id = NULL WHERE id = 's-khong-ho-so'");
+  taiKhoanVaoThungRac(db, "s-khong-ho-so");
+  assert.equal(violations(db, c), 3, "tài khoản không hồ sơ: không xét");
+});
+
 test("R-AUT-MFA-1: tài khoản NỘI BỘ đang hoạt động không yếu tố sống, không ân hạn, không cửa sổ bật lại là vi phạm; có một trong ba thì không", () => {
   const db = build(); // migration 0101 đặt ân hạn cho s-admin, s-an, s-cuu, s-lai (đang hoạt động, có quyền nội bộ)
   assert.equal(violations(db, one("R-AUT-MFA-1")), 0);

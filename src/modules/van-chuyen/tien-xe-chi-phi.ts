@@ -11,7 +11,7 @@ import { vnToday } from "../../shared/vn-date";
 import { tripById, type TripRow } from "./chuyen-repo";
 import { findVehicle } from "./repository";
 import { CAU_CHI_PHI_VUA_DOI, CAU_NHA_XE_THOI, CAU_TONG_AM, loiRangBuocChuyen } from "./rules";
-import { chonDongGiaThue, chuTien, coXeCua, daoDuoc, datGiaDuoc, dieuChinhDuoc, ngayDieuChinhMacDinh, ngayGhiDao, nguonGiaConHieuLuc, nhaXeChiuChiPhi, tongChiPhiChuyen, type DongChiPhi, type DongGiaThue } from "./tien-xe";
+import { chonDongGiaThue, chuTien, coXeCua, daoDuoc, datGiaDuoc, dieuChinhDuoc, dongBiDaoKhi, ngayDieuChinhMacDinh, ngayGhiDao, nguonGiaConHieuLuc, nhaXeChiuChiPhi, tongChiPhiChuyen, type DongChiPhi, type DongGiaThue } from "./tien-xe";
 import { bangKeDto, chiPhiChuyenDto } from "./tien-xe-dto";
 import { dongCua } from "./tien-xe-lo";
 import { docKyDaKhoa, loiKhoaThangXe, loiThangDaKhoa } from "./tien-xe-lenh";
@@ -30,6 +30,24 @@ const LY_DO_SAI = () => error(400, "invalid_input", "Lý do không có trong dan
 /** Nhà xe chịu chi phí — MỘT luật (`nhaXeChiuChiPhi`) cho màn chi phí, dòng điều chỉnh và bảng kê. */
 const nhaXeCuaChiPhi = (rows: readonly CostLineRow[], trip: TripRow): string =>
   nhaXeChiuChiPhi(rows.map((r) => ({ kind: r.kind, carrierPartyId: r.carrier_party_id })), trip.carrier_party_id);
+
+/**
+ * Nhà xe mà dòng chi phí MỚI sẽ trỏ tới (ADR-0238 Phần 2, ruling 38–39 — T2-A: lệnh ghi dòng tiền mới trỏ bên ở Thùng rác ⇒ 410): «điều chỉnh» ⇒ nhà xe chịu chi phí (`nhaXeCuaChiPhi` —
+ * có thể là nhà xe CŨ của chuyến đã đổi sang xe công ty); «đảo dòng» (`dongId`) ⇒ nhà xe của dòng gốc; lô sửa / huỷ chuyến (`daoTatCa`) ⇒ nhà xe của mọi dòng còn hiệu lực mà lô sẽ đảo
+ * (`dongBiDaoKhi`). Chuyến không có ⇒ rỗng (lệnh tự trả 404). Chỉ đọc.
+ */
+export async function nhaXeCuaDongMoi(db: D1Database, tripId: string, kieu: { dongId: string } | "dieu_chinh" | "dao_tat_ca"): Promise<string[]> {
+  const trip = await tripById(db, tripId);
+  if (!trip) return [];
+  const rows = await costLinesOfTrip(db, trip.id);
+  if (kieu === "dieu_chinh") return rows.length > 0 ? [nhaXeCuaChiPhi(rows, trip)] : [];
+  if (kieu === "dao_tat_ca") {
+    const theoId = new Map(rows.map((r) => [r.id, r.carrier_party_id]));
+    return [...new Set(dongBiDaoKhi(rows.map(dongCua), "DOI_CHUYEN").map((d) => theoId.get(d.id)!).filter(Boolean))];
+  }
+  const r = rows.find((x) => x.id === kieu.dongId);
+  return r ? [r.carrier_party_id] : [];
+}
 
 // ---- Xem -------------------------------------------------------------------------------------------------------------------------------------------------
 export async function docChiPhiChuyen(

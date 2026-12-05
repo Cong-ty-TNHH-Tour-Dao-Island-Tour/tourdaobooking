@@ -168,8 +168,11 @@ const SS_TOUCH = defineSql("auth", "session_touch",
   "UPDATE aut_session SET last_seen_at = ?2, updated_at = ?2 WHERE id = ?1 AND ended_at IS NULL AND last_seen_at < ?3");
 const SS_LIST_MINE = defineSql("auth", "session_list_mine",
   `SELECT ${SS_COLS} FROM aut_session WHERE staff_id = ?1 ORDER BY created_at DESC LIMIT 30`);
+// ADR-0238 Phần 2 (vòng sửa 1 sau soát Task 5, m5): sổ phiên của MỌI tài khoản (?1 NULL) bỏ tài khoản ở Thùng rác NGAY TRONG CÂU — trước LIMIT 200, không thì phiên của tài khoản đã xoá chiếm
+// trang và phiên người còn sống rơi khỏi trang. Mở thẳng MỘT tài khoản (?1 có) không lọc: route quyết 410 / mở thẳng theo luật đường dẫn mở thẳng (cạnh auth → staff: view công bố).
 const SS_LIST_ALL = defineSql("auth", "session_list_all",
-  `SELECT ${SS_COLS} FROM aut_session WHERE (?1 IS NULL OR staff_id = ?1) AND (?2 = 0 OR (ended_at IS NULL AND expires_at > ?3)) ORDER BY created_at DESC LIMIT 200`);
+  `SELECT ${SS_COLS} FROM aut_session WHERE (?1 IS NULL OR staff_id = ?1) AND (?2 = 0 OR (ended_at IS NULL AND expires_at > ?3))
+     AND (?1 IS NOT NULL OR staff_id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)) ORDER BY created_at DESC LIMIT 200`);
 const SS_GET = defineSql("auth", "session_get", `SELECT ${SS_COLS} FROM aut_session WHERE id = ?1`);
 
 // ADR-0126 đ8 — ẩn danh IP / User-Agent của sổ phiên: chỉ làm rỗng hai cột, KHÔNG xoá dòng (số phiên, mốc, phương thức, nhãn máy nguyên). Điều kiện `ip IS NOT NULL OR user_agent IS NOT NULL`

@@ -49,13 +49,15 @@ export const yeuCauTheoId = (db: D1Database, id: string) => db.prepare(YEU_CAU_T
 const YEU_CAU_GAN_DAY = defineSql("billing", "adjreq_recent", `SELECT ${COT_YEU_CAU} ${TU_YEU_CAU} WHERE q.kind_code = 'REQUEST' ORDER BY q.rowid DESC LIMIT ?1`);
 export const yeuCauGanDay = async (db: D1Database, gioiHan: number): Promise<YeuCauDbRow[]> => (await db.prepare(YEU_CAU_GAN_DAY).bind(gioiHan).all<YeuCauDbRow>()).results;
 
+/**
+ * MỘT định nghĩa «yêu cầu điều chỉnh CHỜ DUYỆT còn hạn» (dòng REQUEST `q`, chưa có quyết định nào trỏ nó, tạo từ mốc `moc` trở đi — quá hạn thì không ai duyệt được nữa, trigger
+ * `adjreq_expired`): danh sách chờ duyệt bên dưới và điều kiện chặn Xoá hồ sơ «còn yêu cầu điều chỉnh chờ duyệt» (repository.ts — bổ sung ruling 38, lớp chặn khoản chờ) dùng chung.
+ */
+export const dkYeuCauConCho = (q: string, moc: string): string =>
+  `${q}.kind_code = 'REQUEST' AND ${q}.created_at >= ${moc}
+     AND NOT EXISTS (SELECT 1 FROM bil_adjustment_request d WHERE d.target_id = ${q}.id)`;
 /** Yêu cầu CHỜ DUYỆT còn hạn (chưa có quyết định, tạo từ mốc ?1 trở đi), mới nhất trước, trần ?2 — lọc ở SQL để yêu cầu chờ cũ không rơi khỏi danh sách khi sau nó có nhiều yêu cầu đã quyết. */
-const YEU_CAU_CHO_DUYET = defineSql(
-  "billing",
-  "adjreq_pending",
-  `SELECT ${COT_YEU_CAU} ${TU_YEU_CAU} WHERE q.kind_code = 'REQUEST' AND q.created_at >= ?1
-     AND NOT EXISTS (SELECT 1 FROM bil_adjustment_request d WHERE d.target_id = q.id) ORDER BY q.rowid DESC LIMIT ?2`,
-);
+const YEU_CAU_CHO_DUYET = defineSql("billing", "adjreq_pending", `SELECT ${COT_YEU_CAU} ${TU_YEU_CAU} WHERE ${dkYeuCauConCho("q", "?1")} ORDER BY q.rowid DESC LIMIT ?2`);
 export const yeuCauChoDuyet = async (db: D1Database, taoTu: string, gioiHan: number): Promise<YeuCauDbRow[]> => (await db.prepare(YEU_CAU_CHO_DUYET).bind(taoTu, gioiHan).all<YeuCauDbRow>()).results;
 
 /**
@@ -85,8 +87,13 @@ const TANG_DANG_CHO = defineSql(
 export const tangDangCho = async (db: D1Database, orderId: string, boId: string, taoTu: string): Promise<number> =>
   (await db.prepare(TANG_DANG_CHO).bind(orderId, boId, taoTu).first<{ tong: number }>())?.tong ?? 0;
 
-/** Tài khoản của các hồ sơ (bên bị đổi số dư nếu là nhân viên có tài khoản) — qua view công bố của staff. */
-const TAI_KHOAN_CUA_HO_SO = defineSql("billing", "adjreq_staff_of_party", `SELECT id, party_id FROM v_stf_staff_label WHERE party_id IN (SELECT value FROM json_each(?1))`);
+/**
+ * Tài khoản của các hồ sơ (bên bị đổi số dư nếu là nhân viên có tài khoản) — qua view công bố của staff. Người nhận tin «số dư / khoản của bạn đổi» (điều chỉnh, phân định, Thay lần thu).
+ * Bỏ tài khoản ở Thùng rác (view công bố v_stf_staff_trash — kiểm bổ sung M-1, ruling 37): không ghi tin cho tài khoản đã xoá. Tài khoản NGƯNG vẫn nhận (khác `taiKhoanDangDungCuaHoSo`).
+ * `docBenChiu` (phan-dinh.ts) cũng gọi hàm này để nhận ra «hồ sơ có tài khoản»: không đổi nghĩa ở đó — hồ sơ của tài khoản đã xoá ở Thùng rác cùng lô, bị chặn trước bằng cột `active`.
+ */
+const TAI_KHOAN_CUA_HO_SO = defineSql("billing", "adjreq_staff_of_party",
+  `SELECT id, party_id FROM v_stf_staff_label WHERE party_id IN (SELECT value FROM json_each(?1)) AND id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)`);
 export const taiKhoanCuaHoSo = async (db: D1Database, partyIds: readonly string[]): Promise<Map<string, string>> => {
   if (partyIds.length === 0) return new Map();
   const rows = (await db.prepare(TAI_KHOAN_CUA_HO_SO).bind(JSON.stringify(partyIds)).all<{ id: string; party_id: string }>()).results;

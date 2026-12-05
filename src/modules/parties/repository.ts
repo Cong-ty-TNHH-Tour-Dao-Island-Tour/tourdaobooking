@@ -3,6 +3,7 @@
 // Đọc địa điểm CHỈ qua view công bố v_loc_location_label (ADR-0008); không đụng bảng loc_* trực tiếp.
 import { O_TEP_TO_CHUC } from "../../shared/dang-ky-o-tep.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 import type { ContactInput, OrgFields, PersonName, RelationshipInput, RoleInput } from "./rules.ts";
 import type { GioiTinh } from "../../shared/xung-ho.ts";
 import { dkienTuView, tinhDauXacMinh, type DauXacMinh, type DuKienXacMinh } from "../../shared/dau-xac-minh.ts";
@@ -68,6 +69,7 @@ const LIST_SELECT = `SELECT p.id, p.party_kind, p.display_name, p.active,
   FROM v_pty_party_label p`;
 
 // ?2 loại, ?3 LIKE tên, ?4 LIKE số (chuẩn hoá — CHỈ liên hệ SĐT / email: chữ số của liên hệ ĐỊA CHỈ không được dò ra người, ADR-0122 đ5), ?5 mã vai trò, ?6 địa điểm, ?7 gồm cả đã ngưng, ?8 giới hạn, ?9 vị trí bắt đầu
+// ADR-0238 Phần 2 (Task 5 Bước 1 — N1): hồ sơ ở Thùng rác (cả tập) không bao giờ vào danh sách, kể cả «gồm cả đã ngưng» — Toàn quyền xem ở trang «Dữ liệu đã xoá».
 const LIST = defineSql(
   "parties",
   "list",
@@ -81,16 +83,19 @@ const LIST = defineSql(
                        AND r.valid_from_date <= ?1 AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?1)))
      AND NOT EXISTS (SELECT 1 FROM pty_party m WHERE m.id = p.id AND m.merged_into_id IS NOT NULL)
      AND (?7 = 1 OR p.active = 1)
+     AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY p.sort_key COLLATE NOCASE, p.id LIMIT ?8 OFFSET ?9`,
 );
 
 // ?2 = số điện thoại đã chuẩn hoá. Chỉ liên hệ đang mở. Không chặn tạo trùng — chỉ để giao diện hỏi "dùng có sẵn hay tạo mới" (ADR-0001 mục 8).
+// ADR-0238 Phần 2 (Task 5 Bước 1 — N1): bỏ hồ sơ ở Thùng rác (cả tập). Số của hồ sơ đã xoá không giữ chỗ (kế hoạch «Quyết định»): tra trùng không thấy hồ sơ đã xoá.
 const LOOKUP = defineSql(
   "parties",
   "lookup_phone",
   `${LIST_SELECT}
    WHERE p.id IN (SELECT c.party_id FROM pty_contact_point c WHERE c.contact_kind_code = 'PHONE' AND c.value_normalized = ?2 AND c.valid_to_date IS NULL)
      AND NOT EXISTS (SELECT 1 FROM pty_party m WHERE m.id = p.id AND m.merged_into_id IS NOT NULL)
+     AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY p.sort_key COLLATE NOCASE, p.id LIMIT 20`,
 );
 
@@ -619,6 +624,8 @@ const VOID_PERSON_DOC = defineSql(
   "UPDATE pty_person_document SET voided_at = ?4, updated_at = ?4, updated_by = ?5 WHERE id = ?1 AND party_id = ?2 AND updated_at = ?3",
 );
 
+// ADR-0238 Phần 2 (Task 6 — điểm nghẽn N8): vai và giấy tờ của hồ sơ ở Thùng rác để NGUYÊN (khôi phục y nguyên — P2-2), `pty_party.active` không đổi (tiêu chí 7) ⇒ hai câu dưới bỏ
+// hồ sơ đó (cả tập, view v_pty_party_trash): danh sách giấy tờ sắp hết hạn và «nhà xe đang hợp tác» không còn nêu bản ghi đã xoá.
 // ---- Giấy tờ sắp hết / đã hết hạn của TÀI XẾ (ADR-0040 D1) — nguồn của hàm công bố expiringDriverDocuments (parties/index.ts) cho Vận chuyển ---------------
 // ?1 = mã vai tài khoản tài xế công ty, ?4 = mã vai tài khoản tài xế ĐỐI TÁC (ADR-0048 D1), ?2 = hôm nay (giờ VN), ?3 = hạn cuối (hôm nay + ngưỡng).
 // "Tài xế" = hồ sơ ĐANG DÙNG, đang mở vai ?1 hoặc ?4 — lọc BÁO CÁO (không phải điều kiện cho phép; câu tra vai nằm trong parties — R-N1-12). Chỉ dòng HIỆN HÀNH
@@ -632,7 +639,7 @@ const EXPIRING_DRIVER_DOCS = defineSql(
             WHERE cd.driver_party_id = p.id) AS carrier_names
    FROM pty_person_document d JOIN pty_party p ON p.id = d.party_id JOIN pty_person_document_type t ON t.code = d.document_type_code
      LEFT JOIN pty_license_class c ON c.code = d.license_class_code
-   WHERE p.active = 1 AND d.expiry_date IS NOT NULL AND d.expiry_date <= ?3 AND ${HIEN_HANH}
+   WHERE p.active = 1 AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) AND d.expiry_date IS NOT NULL AND d.expiry_date <= ?3 AND ${HIEN_HANH}
      AND EXISTS (SELECT 1 FROM pty_party_role r WHERE r.party_id = p.id AND r.role_type_code IN (?1, ?4) AND r.valid_from_date <= ?2
                    AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))
    ORDER BY d.expiry_date, p.display_name, t.sort_order, d.id`,
@@ -651,6 +658,7 @@ const CARRIERS = defineSql(
   `SELECT p.id AS party_id, p.display_name, p.party_kind,
           (SELECT count(*) FROM v_pty_carrier_driver cd WHERE cd.carrier_party_id = p.id) AS driver_count
    FROM v_pty_carrier c JOIN v_pty_party_label p ON p.id = c.party_id
+   WHERE p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY p.sort_key COLLATE NOCASE, p.id`,
 );
 export interface CarrierRow { party_id: string; display_name: string; party_kind: "PERSON" | "ORGANIZATION"; driver_count: number }
@@ -877,12 +885,15 @@ export async function sdtChinhCuaHoSo(db: D1Database, ids: readonly string[]): P
   return new Map((await db.prepare(SDT_CHINH_CUA_HO_SO).bind(JSON.stringify(ids)).all<{ party_id: string; value: string }>()).results.map((r) => [r.party_id, r.value]));
 }
 // Hồ sơ nghi trùng (Đ8) + hồ sơ khớp khi tạo tài khoản (Đ9): hồ sơ cá nhân đang dùng, chưa gộp; SĐT liên hệ đang mở của chúng.
-const PERSONS_FOR_MATCH = defineSql("parties", "persons_for_match", "SELECT id, display_name FROM pty_party WHERE party_kind = 'PERSON' AND active = 1 AND merged_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM pty_erasure_request r WHERE r.party_id = pty_party.id AND r.status = 'DA_THUC_HIEN')"); // hồ sơ đã xoá dữ liệu mang tên dấu giữ chỗ chung, không đưa vào so khớp trùng (vòng sửa 1, m-4)
+// ADR-0238 Phần 2 (Task 5 vòng 2 — N3): hai câu so khớp (gợi ý khi tạo tài khoản, cặp nghi trùng, gợi ý của phiếu đăng ký) bỏ hồ sơ ở Thùng rác (cả tập — v_pty_party_trash). `pty_party.active`
+// thô KHÔNG phản ánh Thùng rác (hồ sơ không bị sửa dòng nào — tiêu chí 7). Đây là GỢI Ý, không phải luật duy nhất (ruling 18: luật duy nhất vẫn đếm bản ghi đã xoá).
+const PERSONS_FOR_MATCH = defineSql("parties", "persons_for_match", "SELECT id, display_name FROM pty_party WHERE party_kind = 'PERSON' AND active = 1 AND merged_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM pty_erasure_request r WHERE r.party_id = pty_party.id AND r.status = 'DA_THUC_HIEN') AND id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)"); // hồ sơ đã xoá dữ liệu mang tên dấu giữ chỗ chung, không đưa vào so khớp trùng (vòng sửa 1, m-4)
 const OPEN_PERSON_PHONES = defineSql(
   "parties",
   "open_person_phones",
   `SELECT c.party_id, c.value_normalized FROM pty_contact_point c JOIN pty_party p ON p.id = c.party_id
-   WHERE c.contact_kind_code = 'PHONE' AND c.valid_to_date IS NULL AND p.party_kind = 'PERSON' AND p.active = 1 AND p.merged_into_id IS NULL`,
+   WHERE c.contact_kind_code = 'PHONE' AND c.valid_to_date IS NULL AND p.party_kind = 'PERSON' AND p.active = 1 AND p.merged_into_id IS NULL
+     AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`,
 );
 // ?1 hôm nay, ?2 mảng JSON id hồ sơ — dòng danh sách (tên, SĐT chính, công việc hôm nay) cho các id đã biết.
 const LIST_BY_IDS = defineSql("parties", "list_by_ids", `${LIST_SELECT} WHERE p.id IN (SELECT value FROM json_each(?2)) ORDER BY p.sort_key COLLATE NOCASE, p.id`);
@@ -1236,7 +1247,7 @@ const LIST_PHIEU_CHO = defineSql("parties", "list_pending_self_submissions",
   `SELECT s.id, s.party_id, s.subject_kind, s.document_type_code, s.created_at, s.created_by, p.display_name,
           CASE WHEN p.merged_into_id IS NULL THEN 0 ELSE 1 END AS merged
    FROM pty_self_submission s JOIN pty_party p ON p.id = s.party_id
-   WHERE s.status = 'CHO_XAC_MINH' ORDER BY s.created_at, s.id LIMIT ?1`);
+   WHERE s.status = 'CHO_XAC_MINH' AND s.party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) ORDER BY s.created_at, s.id LIMIT ?1`); // ADR-0238 Phần 2 (Task 5 Bước 5): bỏ phiếu của hồ sơ đã xoá
 const LIST_PHIEU_XONG = defineSql("parties", "list_decided_self_submissions",
   `SELECT s.id, s.party_id, s.created_by, s.created_at, s.subject_kind, s.status, s.reason_code, s.decided_by, s.decided_at, v.verifier_touched_account
    FROM pty_self_submission s LEFT JOIN pty_verification v ON v.id = s.id
@@ -1358,7 +1369,8 @@ export interface PhieuXoaRow {
   reason_code: string | null; name_kept: number | null; retained_codes: string | null; offsite_at: string | null; created_at: string; created_by: string;
 }
 /** `storage_key` chỉ để xoá kho SAU lô quyết xoá — route KHÔNG đưa ra DTO. `loai_giay_to` = tên loại giấy tờ đang nối (null = không nối đâu). */
-export interface AnhHetGiuRow { id: string; party_id: string; storage_key: string; created_at: string; ten_ho_so: string; loai_giay_to: string | null; ly_do: string }
+/** `ho_so_da_xoa` (ruling 21, Task 5 vòng 3): hồ sơ của ảnh đang ở Thùng rác (cả tập) — hàng chờ dọn ảnh GIỮ dòng (ảnh vẫn phải dọn) nhưng route thay tên bằng chữ trung tính. */
+export interface AnhHetGiuRow { id: string; party_id: string; storage_key: string; created_at: string; ten_ho_so: string; ho_so_da_xoa: number; loai_giay_to: string | null; ly_do: string }
 export interface XemTruocXoa { giayTo: number; phieuTuKhai: number; lienHe: number; coNgaySinh: boolean; tep: number }
 
 /** Tập hồ sơ của một phiếu: hồ sơ chính + hồ sơ đã gộp vào nó (một bước — ADR-0068 Đ3). `n` = số thứ tự tham số mang mã hồ sơ. */
@@ -1512,6 +1524,7 @@ const LY_DO_ANH = `CASE
   ELSE 'KHONG_NOI' END`;
 const LIST_ANH_HET_GIU = defineSql("parties", "list_attachments_without_keep_reason",
   `SELECT a.id, a.party_id, a.storage_key, a.created_at, p.display_name AS ten_ho_so,
+     EXISTS (SELECT 1 FROM v_pty_party_trash x WHERE x.party_id = a.party_id) AS ho_so_da_xoa,
      COALESCE(
        (SELECT t.name FROM pty_attachment_link l JOIN pty_person_document d ON l.target_kind = 'PERSON_DOCUMENT' AND d.id = l.target_id
           JOIN pty_person_document_type t ON t.code = d.document_type_code WHERE l.attachment_id = a.id ORDER BY l.created_at, l.target_id LIMIT 1),
@@ -1955,9 +1968,11 @@ const DK_TO_CHUC_THEO_MST = defineSql("parties", "registration_org_by_tax",
 const DK_TO_CHUC_THEO_GPKD = defineSql("parties", "registration_org_by_gpkd",
   `SELECT DISTINCT p.id FROM pty_organization_document d JOIN pty_party p ON p.id = d.party_id
    WHERE d.document_type_code = 'GPKD' AND d.number_key = ?1 AND d.voided_at IS NULL AND p.active = 1 AND p.merged_into_id IS NULL`);
+// ADR-0238 Phần 2 (Task 5 vòng 2): tập tổ chức để so tên — cũng là CỔNG của mọi gợi ý tổ chức khớp (hoSoToChucKhop chỉ nhận mã có trong tập này, kể cả khớp mã số thuế / GPKD) — bỏ hồ sơ ở
+// Thùng rác (cả tập). Gợi ý thôi: lưới của luật duy nhất (DK_GPKD_O_TO_CHUC_KHAC, DK_MST_O_TO_CHUC_KHAC) KHÔNG lọc — định danh của bản ghi đã xoá vẫn giữ chỗ (ruling 18).
 const DK_TO_CHUC_DE_SO_TEN = defineSql("parties", "registration_orgs_for_name_match",
   `SELECT p.id, p.display_name, o.legal_name FROM pty_party p LEFT JOIN pty_organization o ON o.party_id = p.id
-   WHERE p.party_kind = 'ORGANIZATION' AND p.active = 1 AND p.merged_into_id IS NULL`);
+   WHERE p.party_kind = 'ORGANIZATION' AND p.active = 1 AND p.merged_into_id IS NULL AND p.id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`);
 // Lưới của trigger pty_organization_document_gpkd_one_org_ins: dòng GPKD chưa huỷ mang khoá này ở hồ sơ KHÁC `?2` (null = mọi hồ sơ), BẤT KỂ hồ sơ đó đang dùng hay không (trigger cũng vậy).
 const DK_GPKD_O_TO_CHUC_KHAC = defineSql("parties", "registration_gpkd_elsewhere",
   `SELECT 1 AS x FROM pty_organization_document d WHERE d.document_type_code = 'GPKD' AND d.number_key = ?1 AND d.voided_at IS NULL AND (?2 IS NULL OR d.party_id <> ?2) LIMIT 1`);
@@ -2122,8 +2137,10 @@ const TC_YEU_CAU_MO = defineSql(
   "parties",
   "tc_yeu_cau_mo",
   `SELECT q.id, q.proposed_person_party_id, p.display_name, q.created_at FROM pty_org_transfer_request q JOIN pty_party p ON p.id = q.proposed_person_party_id
-   WHERE q.org_party_id = ?1 AND q.status = 'MO' ORDER BY q.created_at, q.id`,
+   WHERE q.org_party_id = ?1 AND q.status = 'MO' AND q.proposed_person_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) ORDER BY q.created_at, q.id`,
 );
+// ADR-0238 Phần 2 (Task 5 Bước 3): yêu cầu chuyển quyền quản lý đang mở mà người được đề xuất đã ở Thùng rác KHÔNG hiện — màn tổ chức không nêu tên người đã xoá. Từ ruling 16 lệnh Xoá chặn
+// người được đề xuất khi yêu cầu còn mở (DEM_YEU_CAU_CHUYEN_MO_CUA_TAP), nên lọc này chỉ phòng dữ liệu cũ / chèn tay; lô «giao người quản lý» vẫn đóng mọi yêu cầu đang mở của tổ chức.
 export async function tcYeuCauMo(db: D1Database, org: string): Promise<{ id: string; personPartyId: string; ten: string; luc: string }[]> {
   const { results } = await db.prepare(TC_YEU_CAU_MO).bind(org).all<{ id: string; proposed_person_party_id: string; display_name: string; created_at: string }>();
   return results.map((r) => ({ id: r.id, personPartyId: r.proposed_person_party_id, ten: r.display_name, luc: r.created_at }));
@@ -2272,12 +2289,17 @@ export async function lmDem(db: D1Database, v: { org: string; phoneKey: string; 
   return { toChucNgay: Number(r?.to_chuc_ngay ?? 0), toChucMo: Number(r?.to_chuc_mo ?? 0), soNgay: Number(r?.so_ngay ?? 0) };
 }
 
-const LM_COT = `i.id, i.org_party_id, i.phone_key, i.status, i.expires_at, i.held_registration_id, i.created_by, i.created_at, p.display_name AS org_name`;
+// `org_da_xoa` (ADR-0238 Phần 2, Task 5 vòng 2): tổ chức mời đang ở Thùng rác (cả tập) — dòng lời mời ở màn xác minh / duyệt phiếu bỏ TÊN tổ chức, giữ câu trạng thái.
+const LM_COT = `i.id, i.org_party_id, i.phone_key, i.status, i.expires_at, i.held_registration_id, i.created_by, i.created_at, p.display_name AS org_name,
+  EXISTS (SELECT 1 FROM v_pty_party_trash x WHERE x.party_id = i.org_party_id) AS org_da_xoa`;
 export interface LmDong {
   id: string; org_party_id: string; phone_key: string; status: "MO" | "GIU_CHO_PHIEU" | "DA_DUNG" | "DA_HUY" | "HET_HAN"; expires_at: string; held_registration_id: string | null;
-  created_by: string | null; created_at: string; org_name: string;
+  created_by: string | null; created_at: string; org_name: string; org_da_xoa?: number;
 }
-const LM_THEO_BAM = defineSql("parties", "lm_theo_bam", `SELECT ${LM_COT} FROM pty_org_invite i JOIN pty_party p ON p.id = i.org_party_id WHERE i.code_hash = ?1`);
+// ADR-0238 Phần 2 (Task 5 Bước 3): mã vào tổ chức của tổ chức ĐÃ XOÁ (cả tập — v_pty_party_trash) VẮNG MẶT khi tra theo mã — «Gửi» phiếu đăng ký (route công khai, không cổng ghi được)
+// và «Nhận lời mời» bằng mã trả «mã sai» như mã không có; không giữ chỗ lời mời của tổ chức đã xoá. Tra theo mã dòng (LM_THEO_ID) giữ nguyên: lô duyệt / từ chối / dọn phiếu đang giữ cần đọc được.
+const LM_THEO_BAM = defineSql("parties", "lm_theo_bam", `SELECT ${LM_COT} FROM pty_org_invite i JOIN pty_party p ON p.id = i.org_party_id WHERE i.code_hash = ?1
+   AND i.org_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`);
 export const lmTheoBam = (db: D1Database, hash: string): Promise<LmDong | null> => db.prepare(LM_THEO_BAM).bind(hash).first<LmDong>();
 const LM_THEO_ID = defineSql("parties", "lm_theo_id", `SELECT ${LM_COT} FROM pty_org_invite i JOIN pty_party p ON p.id = i.org_party_id WHERE i.id = ?1`);
 export const lmTheoId = (db: D1Database, id: string): Promise<LmDong | null> => db.prepare(LM_THEO_ID).bind(id).first<LmDong>();
@@ -2297,7 +2319,7 @@ const LM_CUA_SO = defineSql(
   "parties",
   "lm_cua_so",
   `SELECT i.id, i.org_party_id, i.expires_at, p.display_name AS org_name FROM pty_org_invite i JOIN pty_party p ON p.id = i.org_party_id
-   WHERE i.phone_key = ?1 AND i.status = 'MO' AND i.expires_at > ?2 ORDER BY i.created_at DESC, i.id`,
+   WHERE i.phone_key = ?1 AND i.status = 'MO' AND i.expires_at > ?2 AND i.org_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x) ORDER BY i.created_at DESC, i.id`,
 );
 export async function lmCuaSo(db: D1Database, phoneKey: string, at: string): Promise<{ id: string; orgPartyId: string; tenToChuc: string; hetHan: string }[]> {
   const { results } = await db.prepare(LM_CUA_SO).bind(phoneKey, at).all<{ id: string; org_party_id: string; expires_at: string; org_name: string }>();
@@ -2391,3 +2413,61 @@ const LM_AN_DANH = defineSql(
    WHERE status IN ('DA_DUNG', 'DA_HUY', 'HET_HAN') AND erased_at IS NULL AND updated_at <= ?1`,
 );
 export const lmAnDanhStatement = (db: D1Database, moc: string, at: string, by: string): D1PreparedStatement => db.prepare(LM_AN_DANH).bind(moc, at, by);
+
+// ---- ĐIỀU KIỆN CHẶN XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»; ruling 6 của sổ điều phối) -------------------------------------
+// Chỉ gốc lắp ráp gọi (src/index.ts: vuongXoaHoSo / cauGacXoaHoSo / vuongXoaTaiKhoan / cauGacXoaTaiKhoan). Câu đếm và câu gác dựng từ CÙNG một hằng biểu thức
+// (src/shared/thung-rac-ho-so.ts — bài so đôi src/thung-rac-ho-so-cau-gac.test.ts).
+/** TẬP HỒ SƠ: hồ sơ ?1 và mọi hồ sơ phụ đã gộp THẲNG vào nó (một bước — trigger 0056 cấm chuỗi gộp; khuôn TAP_HO_SO_TU). */
+const TAP_HO_SO_XOA = defineSql("parties", "xoa_tap_ho_so", "SELECT p.id FROM pty_party p WHERE p.id = ?1 OR p.merged_into_id = ?1 ORDER BY p.id");
+export async function tapHoSoXoa(db: D1Database, partyId: string): Promise<string[]> {
+  return (await db.prepare(TAP_HO_SO_XOA).bind(partyId).all<{ id: string }>()).results.map((r) => r.id);
+}
+/**
+ * Câu gác «tập hồ sơ không đổi» (?1 hồ sơ, ?2 mảng JSON tập đã đọc): có hồ sơ phụ MỚI gộp vào ?1 sau lúc đọc, hoặc chính ?1 vừa bị gộp vào hồ sơ khác ⇒ ném lỗi, cả lô Xoá lui
+ * (mọi câu gác khác của lô xét trên tập đã đọc). Gộp không tách lại được (pty_party_merge_set_once) nên chỉ cần bắt phần THÊM.
+ */
+export const DK_TAP_HO_SO_DOI = `(EXISTS (SELECT 1 FROM pty_party p WHERE p.merged_into_id = ?1 AND p.id NOT IN (SELECT value FROM json_each(?2)))
+     OR EXISTS (SELECT 1 FROM pty_party p WHERE p.id = ?1 AND p.merged_into_id IS NOT NULL))`;
+const GAC_TAP_HO_SO = defineSql("parties", "xoa_gac_tap_ho_so", cauGacVuongMau("tap_ho_so_doi", DK_TAP_HO_SO_DOI));
+export const cauGacTapHoSo = (db: D1Database, partyId: string, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_TAP_HO_SO).bind(partyId, JSON.stringify(tap));
+/**
+ * Ruling 6 của sổ điều phối (trigger 0198 khoá mọi câu sửa quan hệ có một đầu ở Thùng rác; cộng trigger 0175 «không đóng người quản lý khi tổ chức còn thành viên» ⇒ tổ chức còn sống
+ * kẹt nếu xoá người còn quan hệ mở): còn QUAN HỆ MỞ (chưa có ngày kết thúc, mọi loại) giữa một hồ sơ của tập và một hồ sơ NGOÀI tập KHÔNG ở Thùng rác ⇒ chặn. Hai phần không chồng nhau:
+ * «người quản lý của tổ chức» (MANAGER_OF đi từ tập — tổ chức có đúng một người quản lý, nên là người quản lý duy nhất; câu nói giao người mới) và mọi quan hệ còn lại (kể cả MANAGER_OF đi
+ * VÀO tập khi xoá chính tổ chức). Quan hệ giữa hai hồ sơ cùng tập không tính (cùng vào Thùng rác). ?1 = TẬP HỒ SƠ (mảng JSON).
+ */
+const NGOAI_TAP_CON_SONG = (cot: string): string => `${cot} NOT IN (SELECT value FROM json_each(?1)) AND ${cot} NOT IN (SELECT x.party_id FROM v_pty_party_trash x)`;
+export const DEM_QUAN_LY_TO_CHUC_CUA_TAP = `(SELECT count(*) FROM pty_party_relationship r WHERE r.valid_to_date IS NULL AND r.relationship_type_code = 'MANAGER_OF'
+     AND ${trongTap("r.from_party_id")} AND ${NGOAI_TAP_CON_SONG("r.to_party_id")})`;
+export const DEM_QUAN_HE_MO_CUA_TAP = `(SELECT count(*) FROM pty_party_relationship r WHERE r.valid_to_date IS NULL
+     AND NOT (r.relationship_type_code = 'MANAGER_OF' AND ${trongTap("r.from_party_id")})
+     AND ((${trongTap("r.from_party_id")} AND ${NGOAI_TAP_CON_SONG("r.to_party_id")}) OR (${trongTap("r.to_party_id")} AND ${NGOAI_TAP_CON_SONG("r.from_party_id")})))`;
+const VUONG_QUAN_HE = defineSql("parties", "xoa_ho_so_vuong_quan_he",
+  cauDemVuongMau([["quan_ly_to_chuc", DEM_QUAN_LY_TO_CHUC_CUA_TAP], ["quan_he_mo", DEM_QUAN_HE_MO_CUA_TAP]]));
+const GAC_QUAN_LY = defineSql("parties", "xoa_ho_so_gac_quan_ly_to_chuc", gacTuDem("quan_ly_to_chuc", DEM_QUAN_LY_TO_CHUC_CUA_TAP));
+const GAC_QUAN_HE = defineSql("parties", "xoa_ho_so_gac_quan_he_mo", gacTuDem("quan_he_mo", DEM_QUAN_HE_MO_CUA_TAP));
+export async function demQuanHeCuaTap(db: D1Database, tap: readonly string[]): Promise<{ quan_ly_to_chuc: number; quan_he_mo: number }> {
+  const r = await db.prepare(VUONG_QUAN_HE).bind(JSON.stringify(tap)).first<{ quan_ly_to_chuc: number; quan_he_mo: number }>();
+  return { quan_ly_to_chuc: r?.quan_ly_to_chuc ?? 0, quan_he_mo: r?.quan_he_mo ?? 0 };
+}
+export const cauGacQuanHeCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
+  [db.prepare(GAC_QUAN_LY).bind(JSON.stringify(tap)), db.prepare(GAC_QUAN_HE).bind(JSON.stringify(tap))];
+/**
+ * Ruling 16 của sổ điều phối (Task 5 vòng 2), ?1 = TẬP HỒ SƠ (mảng JSON):
+ * (a) lời mời vào tổ chức ĐANG GIỮ CHỖ cho một phiếu đăng ký chưa xong (`GIU_CHO_PHIEU` — mọi lô kết thúc phiếu: duyệt, từ chối ở hai bước, người đăng ký rút, tác nhân dọn hết hạn, đều
+ *     bỏ giữ / dùng lời mời) ⇒ chặn xoá tổ chức: ba lệnh đóng phiếu phải bỏ giữ được nên tổ chức không vào Thùng rác trước. Lời mời MỞ chưa giữ không chặn (người nhận gặp «mã sai» / 410).
+ * (b) yêu cầu đổi người quản lý ĐANG MỞ trỏ tập — ở tổ chức hay ở người được đề xuất ⇒ chặn, tới khi văn phòng giao người quản lý (lô giao đóng mọi yêu cầu đang mở của tổ chức).
+ */
+export const DEM_LOI_MOI_DANG_GIU_CUA_TAP = `(SELECT count(*) FROM pty_org_invite i WHERE i.status = 'GIU_CHO_PHIEU' AND ${trongTap("i.org_party_id")})`;
+export const DEM_YEU_CAU_CHUYEN_MO_CUA_TAP = `(SELECT count(*) FROM pty_org_transfer_request q WHERE q.status = 'MO'
+     AND (${trongTap("q.org_party_id")} OR ${trongTap("q.proposed_person_party_id")}))`;
+const VUONG_TO_CHUC = defineSql("parties", "xoa_ho_so_vuong_to_chuc",
+  cauDemVuongMau([["loi_moi_dang_giu", DEM_LOI_MOI_DANG_GIU_CUA_TAP], ["yeu_cau_chuyen_mo", DEM_YEU_CAU_CHUYEN_MO_CUA_TAP]]));
+const GAC_LOI_MOI_DANG_GIU = defineSql("parties", "xoa_ho_so_gac_loi_moi_dang_giu", gacTuDem("loi_moi_dang_giu", DEM_LOI_MOI_DANG_GIU_CUA_TAP));
+const GAC_YEU_CAU_CHUYEN_MO = defineSql("parties", "xoa_ho_so_gac_yeu_cau_chuyen_mo", gacTuDem("yeu_cau_chuyen_mo", DEM_YEU_CAU_CHUYEN_MO_CUA_TAP));
+export async function demToChucCuaTap(db: D1Database, tap: readonly string[]): Promise<{ loi_moi_dang_giu: number; yeu_cau_chuyen_mo: number }> {
+  const r = await db.prepare(VUONG_TO_CHUC).bind(JSON.stringify(tap)).first<{ loi_moi_dang_giu: number; yeu_cau_chuyen_mo: number }>();
+  return { loi_moi_dang_giu: r?.loi_moi_dang_giu ?? 0, yeu_cau_chuyen_mo: r?.yeu_cau_chuyen_mo ?? 0 };
+}
+export const cauGacToChucCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement[] =>
+  [db.prepare(GAC_LOI_MOI_DANG_GIU).bind(JSON.stringify(tap)), db.prepare(GAC_YEU_CAU_CHUYEN_MO).bind(JSON.stringify(tap))];

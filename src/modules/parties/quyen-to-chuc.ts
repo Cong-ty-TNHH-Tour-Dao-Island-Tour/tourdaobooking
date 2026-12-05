@@ -2,7 +2,7 @@
 // Việc của người quản lý (gửi yêu cầu chuyển quyền, gỡ thành viên) và của thành viên (tự rời) đi theo vai của NGƯỜI GỌI trên CHÍNH tổ chức, KHÔNG qua hàng quyền nào của MATRIX
 // (Đ6: «Việc của người quản lý đi theo vai trên đối tượng, không qua hàng này») — nên hàm KHÔNG hỏi bảng (khai `hoiBang: false` trong GUARDS, như luật cấp bậc `mayManage`).
 // Dữ kiện do route nạp rồi truyền vào: người quản lý có hiệu lực (ctx.nguoiQuanLyCoHieuLuc, Đ2.8) và liên kết đang mở của chính người gọi tới tổ chức.
-// Hàm này nằm trong GUARDS của src/route-write-guard.test.ts: route /api/to-chuc/:id/* phải gọi nó ở chỗ khai route và DÙNG kết quả.
+// Hàm này nằm trong GUARDS của tests/audit/gom-route.mjs (hàng rào 2, bài ở src/route-write-guard.test.ts): route /api/to-chuc/:id/* phải gọi nó ở chỗ khai route và DÙNG kết quả.
 import type { NguoiQuanLyHieuLuc } from "../../shared/router.ts";
 
 export interface VaiToChuc {

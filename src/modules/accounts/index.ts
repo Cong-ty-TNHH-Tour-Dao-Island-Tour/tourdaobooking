@@ -21,7 +21,9 @@ import {
   dauXacMinhTaiKhoan, generatePin, getAccountRoleState, getStaffAccount, isValidPin, listStaffAccounts, mfaDeadlinesOf, normalizePhone, renameAccountStatements, roleChangeStatements,
   setPermissionStatements, setPinStatement, tenVaiTaiKhoan, demTaiKhoanKieuCuGiuQuyen, docChinhSachQuyenXoa, docDauVaoDoiCongTac, docNguoiCapRiengQuyenXoa, doiCongTacStatements, touchCredentialsStatement, updateStaffStatement, validateFreshPin, validateNewPin, type StaffAccount,
   MFA_ENROLL_WINDOW_MS, mfaEnrollWindowStatement, mfaGraceIfNullStatement, mfaSauDoiQuyen, mfaGraceOnReactivate, mfaGraceTheoId, datThanhDuoiStatement,
+  taiKhoanDaXoaTatCa, taiKhoanTrongThungRac,
 } from "../staff";
+import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import type {
   AccountMfaResponse, MfaEmailStartResponse, MfaRecoveryCodesResponse, MfaTotpConfirmResponse, MfaTotpStartResponse, PartyMatchResponse, PasskeyCreationOptionsResponse, PasskeyListResponse, PasskeyResponse, PasskeyRequestOptionsResponse, SessionListResponse, SessionPolicyPreviewResponse,
   PhienCuAnDanhKetQua, PhienCuAnDanhResponse,
@@ -46,6 +48,7 @@ import { vnDateTimeText, vnToday } from "../../shared/vn-date";
 import { DAU_CHAN_QUYEN_XOA, loaiChanQuyenXoa, tinhDoiCongTac, type TaiKhoanCongTac } from "../../shared/quyen-xoa-theo-vai";
 import { GOC_QUYEN_XOA_THU_TU, effectivePermissions, type ChinhSachQuyenXoa, type GocQuyenXoa } from "../../shared/roles";
 import { cauConNoTraSau } from "../../shared/tra-sau";
+import { thungRacTaiKhoanRoutes } from "./thung-rac-route";
 
 const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed: staff\.phone/.test(e.message);
 // A-1: trùng khoá passkey là một ràng buộc UNIQUE KHÁC (aut_passkey.credential_id) — isUniqueViolation ở trên KHÔNG khớp, nên phải kiểm riêng.
@@ -180,6 +183,15 @@ async function target(ctx: Ctx): Promise<StaffAccount | null> {
   return UUID_RE.test(id) ? getStaffAccount(ctx.env.DB, id) : null;
 }
 
+/**
+ * ĐƯỜNG ĐỌC của màn Quản lý tài khoản (ADR-0238 Phần 2, Task 5 Bước 2 — N4): danh sách tài khoản BỎ tài khoản ở Thùng rác (Toàn quyền xem ở trang «Dữ liệu đã xoá»). Câu chung
+ * `listStaffAccounts` không đổi — module khác đọc nó theo luật riêng (Task 6). Hai truy vấn, một lần cho cả màn.
+ */
+async function listStaffAccountsConSong(db: D1Database): Promise<StaffAccount[]> {
+  const [ds, daXoa] = await Promise.all([listStaffAccounts(db), taiKhoanDaXoaTatCa(db)]);
+  return ds.filter((s) => !daXoa.has(s.id));
+}
+
 export interface StaffPatch {
   fullName?: string;
   phone?: string;
@@ -305,7 +317,7 @@ function nguonQuyenXoaTheoId(staff: readonly StaffAccount[], roles: ReadonlyMap<
 }
 /** Ba dòng sau khi lưu (đọc lại từ CSDL). Route chỉ Toàn quyền gọi nên `nguoiDoi` luôn trả. */
 async function dongSauKhiLuu(db: D1Database): Promise<QuyenXoaTheoVaiDong[]> {
-  const [cs, capRieng, staff] = await Promise.all([docChinhSachQuyenXoa(db), docNguoiCapRiengQuyenXoa(db), listStaffAccounts(db)]);
+  const [cs, capRieng, staff] = await Promise.all([docChinhSachQuyenXoa(db), docNguoiCapRiengQuyenXoa(db), listStaffAccountsConSong(db)]);
   return dongQuyenXoaTheoVai(cs.hang, staff, nguonQuyenXoaTheoId(staff, await accountRoleCodes(db, staff), cs.chinhSach, capRieng), true);
 }
 /** Ba dòng công tắc cho màn Quản lý tài khoản. `nguoiDoi` chỉ cho Toàn quyền (người đổi là Toàn quyền — vai ẩn, ADR-0042). */
@@ -348,6 +360,8 @@ const NO_SESSION = () => error(401, "unauthenticated", "Chưa đăng nhập ho�
 export const accountsModule: AppModule = {
   name: "accounts",
   routes: [
+    // ADR-0238 Phần 2 (Task 3): «Thùng rác», «Xoá», «Khôi phục» tài khoản (cùng hồ sơ gắn kèm) — ĐẦU mảng, trước mọi route `/api/staff/:id…` (thung-rac-route.ts).
+    ...thungRacTaiKhoanRoutes({ haiLopSauDoiQuyen, loiChotQuyenXoa }),
     // ---- Đổi PIN của chính mình -------------------------------------------------
     route("POST", "/api/account/change-pin", "staff", async ({ request, env, staff, sessionId, dongBangTin }) => {
       if (!sessionId) return NO_SESSION();
@@ -579,7 +593,7 @@ export const accountsModule: AppModule = {
     route("GET", "/api/staff", "accounts", async ({ env, staff: admin, taiKhoanChuaKichHoat }) => {
       if (!can(admin, "account.view")) return NOT_ACCOUNT_VIEW();
       const [staff, locked, mfaLocked, passkeys, loaiYeuTo, anHan, tenVai] = await Promise.all([
-        listStaffAccounts(env.DB), lockedPhones(env.DB), lockedMfaStaffIds(env.DB), countActivePasskeys(env.DB), factorKindsByStaff(env.DB), mfaGraceTheoId(env.DB),
+        listStaffAccountsConSong(env.DB), lockedPhones(env.DB), lockedMfaStaffIds(env.DB), countActivePasskeys(env.DB), factorKindsByStaff(env.DB), mfaGraceTheoId(env.DB),
         tenVaiTaiKhoan(env.DB),
       ]);
       const roles = await accountRoleCodes(env.DB, staff);
@@ -604,7 +618,8 @@ export const accountsModule: AppModule = {
       } satisfies StaffListResponse);
     }),
 
-    route("POST", "/api/staff", "accounts", async ({ request, env, staff: admin }) => {
+    route("POST", "/api/staff", "accounts", async (ctx) => {
+      const { request, env, staff: admin } = ctx;
       if (!can(admin, "account.create")) return NOT_ACCOUNT_CREATE(); // ADR-0071 điều 1b: Quản trị KHÔNG tạo tài khoản nữa
       const actorIsSuper = can(admin, "admin.manage.superadmin"); // LC-4 (ADR-0019): "là Toàn quyền" do bảng quyền trả lời, không kiểm tay
       const xemDanhBa = can(admin, "party.view"); // ADR-0071 điều 3b: hồ sơ trùng / hồ sơ có sẵn thu hẹp theo quyền xem Danh bạ
@@ -617,6 +632,11 @@ export const accountsModule: AppModule = {
         if (!parsed.ok) return error(400, "invalid_input", parsed.message);
         const existingPartyId = typeof body.partyId === "string" && body.partyId ? body.partyId : null;
         if (existingPartyId !== null && !PARTY_ID_RE.test(existingPartyId)) return error(400, "invalid_input", "Hồ sơ đã chọn không hợp lệ.");
+        // ADR-0238 Phần 2 (Task 5 Bước 4): tạo tài khoản trên hồ sơ có sẵn đang ở Thùng rác (cả tập) ⇒ 410 — CHỈ với người xem được Danh bạ (party.view). Người không xem Danh bạ
+        // (Nhân sự) giữ câu «Không tìm thấy hồ sơ đã chọn.» của createAccountWithRolesStatements cho hồ sơ họ không được thấy (không dò được hồ sơ nào đã xoá); hồ sơ họ thấy được
+        // mà đã xoá thì đổ ở trigger xoa_hs_staff ⇒ 410 của router.
+        const xoaHs = await ctx.chanGhiHoSoDaXoa(xemDanhBa ? existingPartyId : null);
+        if (xoaHs) return xoaHs;
         const name: { value?: string | null; error?: string } = existingPartyId ? { value: null } : cleanName(body.fullName);
         if (name.error) return error(400, "invalid_input", name.error);
         if (!phone) return error(400, "invalid_input", "Số điện thoại không hợp lệ (cần 10 số, bắt đầu bằng 0 hoặc +84).");
@@ -703,6 +723,10 @@ export const accountsModule: AppModule = {
       if (!t) return NOT_FOUND();
       // ADR-0014 điều 8 + ADR-0071 điều 1c: Quản trị / HCNS chỉ quản lý được tài khoản cấp dưới (không giữ ADMIN/SUPER_ADMIN/HR); Toàn quyền quản lý được mọi tài khoản.
       if (!mayManage(admin, t)) return NOT_MANAGER();
+      // ADR-0238 Phần 2 (Task 5 Bước 4): tài khoản ở Thùng rác ⇒ 410 SAU mọi cổng xem (ghế không quản lý được giữ 403 cũ), TRƯỚC thân / trạng thái — trước đây đổ ở trigger
+      // xoa_tk_khong_mo_lai / xoa_tk_sua / xoa_hs_sua_* (kế hoạch Task 5 Bước 4 «410 thay vì 500»). Kích hoạt lại tài khoản đã xoá: khôi phục trước (ADR-0164 Đ5).
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id);
+      if (xoa) return xoa;
       const body = await readJson(request);
       if (!body) return error(400, "invalid_input", "Dữ liệu không hợp lệ.");
       const patch: { fullName?: string; phone?: string; active?: boolean } = {};
@@ -768,6 +792,8 @@ export const accountsModule: AppModule = {
       if (!t) return NOT_FOUND();
       // ADR-0014 điều 8 + ADR-0071 điều 1c: Quản trị / HCNS chỉ quản lý được tài khoản cấp dưới; Toàn quyền quản lý được mọi tài khoản.
       if (!mayManage(admin, t)) return NOT_MANAGER();
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau mọi cổng xem, trước trạng thái (trigger xoa_tk_stf_permission)
+      if (xoa) return xoa;
       const state = await getAccountRoleState(db, t, vnToday(new Date()));
       if (state && state.roles.length > 0) return ROLE_MANAGED();
       const perms = cleanPermissions((await readJson(request))?.permissions);
@@ -828,6 +854,8 @@ export const accountsModule: AppModule = {
       const t = await target(ctx);
       if (!t) return NOT_FOUND();
       if (!mayManage(ctx.staff, t)) return NOT_MANAGER(); // ADR-0042: vai + chỉnh riêng của tài khoản Toàn quyền/Quản trị khác không lộ cho Quản trị
+      // ADR-0238 Phần 2 (Task 5 Bước 2): tài khoản ở Thùng rác ⇒ 410 sau mọi cổng xem; Toàn quyền (ô data.restore) mở thẳng được (ruling 8a).
+      { const x = await xetMoThangDaXoa(ctx.staff, () => taiKhoanTrongThungRac(ctx.env.DB, t.id)); if ("chan" in x) return x.chan; }
       const state = await getAccountRoleState(ctx.env.DB, t, vnToday(new Date()));
       if (!state) return NO_PARTY();
       return json({ roles: state.roles, adds: state.adds, removes: state.removes, reason: state.reason } satisfies StaffRolesResponse);
@@ -841,6 +869,8 @@ export const accountsModule: AppModule = {
       const t = await target(ctx);
       if (!t) return NOT_FOUND();
       if (!mayManage(admin, t)) return NOT_MANAGER();
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id); // ADR-0238 Phần 2 (Task 5 Bước 4): sau mọi cổng xem, trước thân (trigger 0198 chặn chèn quyền, vai của tài khoản đã xoá)
+      if (xoa) return xoa;
       const parsed = parseRoleAssignment(await readJson(request));
       if (!parsed.ok) return error(400, "invalid_input", parsed.message);
       const now = new Date();
@@ -921,6 +951,9 @@ export const accountsModule: AppModule = {
       if (t.id === ctx.staff.id) return SELF_RESET_PIN(); // DK-T3-02: chặn TRƯỚC mọi ghi; tự đổi PIN chỉ qua change-pin (PIN hiện tại) hoặc pin-by-passkey (ký Face ID mới)
       if (!mayManage(ctx.staff, t)) return NOT_MANAGER();
       if (!chamTaiKhoanTienDuoc(ctx.staff, t)) return error(403, "forbidden", TIEN_CHI_TOAN_QUYEN_MESSAGE); // ADR-0090 đ1(i): QT04 — TRƯỚC mọi ghi
+      // ADR-0238 Phần 2 (Task 5 Bước 4; sổ việc hoãn Task 1 việc b): đặt lại PIN của tài khoản đã xoá — CSDL không chặn câu này ⇒ cổng máy chủ, sau mọi cổng xem.
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id);
+      if (xoa) return xoa;
       if (await ctx.chuaKichHoat(t.id)) return CHUA_KICH_HOAT(); // ADR-0207 Đ7: TRƯỚC mọi ghi
       const pin = generatePin();
       const now = Date.now();
@@ -947,6 +980,8 @@ export const accountsModule: AppModule = {
       const t = await target(ctx);
       if (!t) return NOT_FOUND();
       if (!mayManage(ctx.staff, t)) return NOT_MANAGER();
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id); // ADR-0238 Phần 2 (Task 5 Bước 4): Face ID đã gỡ cùng lô Xoá; sửa bản ghi đã xoá ⇒ 410 (ADR-0164 Đ4)
+      if (xoa) return xoa;
       const coKhoa = (await listActivePasskeys(db, t.id)).length > 0; // ruling Task 5: không còn khoá nào → không kết thúc phiên
       const now = Date.now();
       const at = new Date(now).toISOString();
@@ -967,6 +1002,8 @@ export const accountsModule: AppModule = {
       const t = await target(ctx);
       if (!t) return NOT_FOUND();
       if (!mayManage(ctx.staff, t)) return NOT_MANAGER();
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id); // ADR-0238 Phần 2 (Task 5 Bước 4): mở khoá đăng nhập của tài khoản đã xoá ⇒ 410 (ADR-0164 Đ4)
+      if (xoa) return xoa;
       if (await ctx.chuaKichHoat(t.id)) return CHUA_KICH_HOAT(); // ADR-0207 Đ7: TRƯỚC mọi ghi
       // Kế hoạch Task 6, nhóm (c): gỡ CẢ khoá sai PIN lẫn khoá sai mã bước hai (`mfa:<id>`), cùng phạm vi quyền như cũ. MỘT lô, nhật ký TRƯỚC (vòng sửa 1 lát H-4, I-3):
       // nhật ký hỏng thì lô hỏng cả, không có chuyện đã mở khoá mà thiếu dòng `login_unlocked` (tầng CUA_SO_30 của lính gác ADR-0125 đ5).
@@ -993,6 +1030,9 @@ export const accountsModule: AppModule = {
       if (chan === "khong_cap_duoi") return NOT_MANAGER();
       if (chan === "chi_toan_quyen") return error(403, "forbidden", "Chỉ Toàn quyền tắt được bảo mật hai lớp của Quản trị/Toàn quyền."); // ADR-0074 đ5
       if (chan === "quyen_tien") return error(403, "forbidden", TIEN_CHI_TOAN_QUYEN_MESSAGE); // ADR-0090 đ1(iv)
+      // ADR-0238 Phần 2 (Task 5 Bước 4; sổ việc hoãn Task 1 việc b): mở cửa sổ bật lại lớp hai của tài khoản đã xoá — CSDL không chặn ⇒ cổng máy chủ, sau mọi cổng xem.
+      const xoa = await ctx.chanGhiTaiKhoanDaXoa(t.id);
+      if (xoa) return xoa;
       if (await ctx.chuaKichHoat(t.id)) return CHUA_KICH_HOAT(); // ADR-0207 Đ7: TRƯỚC mọi ghi
       const now = Date.now();
       const at = new Date(now).toISOString();
@@ -1268,6 +1308,10 @@ export const accountsModule: AppModule = {
       if (staffId !== null && !UUID_RE.test(staffId)) return error(400, "invalid_input", "Mã tài khoản không hợp lệ.");
       const liveOnly = url.searchParams.get("live") === "1";
       const nowIso = new Date().toISOString();
+      // ADR-0238 Phần 2 (Task 5 Bước 2 — N4; vòng sửa 1 sau soát, m5): phiên của tài khoản ở Thùng rác (đã đóng cùng lô Xoá) không hiện ở sổ phiên — lọc TRONG câu listSessions, trước LIMIT 200.
+      // Mở thẳng một tài khoản (`staffId`) theo luật đường dẫn mở thẳng như GET /api/staff/:id/roles: tài khoản ở Thùng rác ⇒ 410 cho ghế xem được sổ phiên mà không giữ ô data.restore;
+      // Toàn quyền mở thẳng được (ruling 8a). Hôm nay auth.session.viewAll và data.restore cùng chỉ Toàn quyền ⇒ nhánh 410 là lưới cho ngày ô xem sổ phiên mở rộng.
+      if (staffId !== null) { const x = await xetMoThangDaXoa(staff, () => taiKhoanTrongThungRac(env.DB, staffId)); if ("chan" in x) return x.chan; }
       const rows = await listSessions(env.DB, staffId, liveOnly, nowIso);
       const owners = await chuPhienTheoId(env.DB, [...new Set(rows.map((r) => r.staff_id))]);
       // Nút "Gỡ phiên + đặt lại PIN" chỉ hiện khi route reset-pin sẽ nhận: MỘT hàm datLaiPinDuoc (src/shared/roles.ts) — hai ô, không phải chính mình,

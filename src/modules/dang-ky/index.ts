@@ -15,6 +15,8 @@ import { CAM, ketLuanMuc, moTep, tuChoiPhieu, xacMinhDat, xemHangCho, xemPhieu, 
 
 export { cauLyDoChoNguoiDangKy } from "../../shared/dang-ky-hien-thi";
 export { chuaKichHoat, lyDoCuaPhieu, taiKhoanChuaKichHoat } from "./repository";
+// ADR-0238 Phần 2 (Task 2): phiếu chưa kết thúc trỏ hồ sơ chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacPhieuDangKyCuaTap, demPhieuDangKyCuaTap } from "./repository";
 // Câu CHƯA CHẠY của dang-ky cho LÔ DUYỆT (ADR-0207 Đ5; đợt 1 Task 8): gốc lắp ráp ghép với câu của parties, staff (và pricing) — câu 1 chốt, câu 10 phiếu + lịch sử + ẩn danh bản khai.
 export { cauAnDanhBanKhai, cauAnDanhBanKhaiToChuc, cauChotDuyet, cauDuyetPhieu, suKienNhanVienStatement as suKienDuyetStatement } from "./repository";
 export { TRANG_THAI, TRANG_THAI_KET_THUC, chuyenHopLe, daKetThuc, type TrangThai } from "./rules";
@@ -107,9 +109,13 @@ export const dangKyModule: AppModule = {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view") || !can(ctx.staff, "registration.verify.attachment")) return CAM();
       return moTep(ctx);
     }),
+    // ADR-0238 Phần 2 (Task 5 Bước 4): «Đạt», «Duyệt», «Gửi lại lời mời» truyền cổng hồ sơ / tài khoản đã xoá vào hàm xử lý — hồ sơ / tài khoản chỉ biết sau khi đọc phiếu (và thân).
+    // «Đạt», «Duyệt», «Từ chối» ở hai bước: cổng chạy SAU kiểm trạng thái chờ (phiếu không có ⇒ 404, đã xử lý ⇒ 409 như cũ — trạng thái chờ là cổng xem của màn xác minh / màn duyệt).
+    // «Từ chối» ở hai bước (ruling 16) chỉ là LƯỚI: tổ chức của lời mời CHỈ vào cổng khi lời mời đang giữ chỗ cho chính phiếu (loiMoiDangGiuCuaPhieu — vị từ của điều kiện chặn Xoá), phiếu
+    // chờ trỏ hồ sơ cũng chặn lệnh Xoá; lời mời đã huỷ của tổ chức đã xoá không chặn gì (vòng sửa 1 sau soát Task 5, I1) — văn phòng luôn đóng được phiếu.
     route("POST", "/api/dang-ky/phieu/:id/dat", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
-      return xacMinhDat(ctx);
+      return xacMinhDat(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
     }),
     route("POST", "/api/dang-ky/phieu/:id/bo-sung", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
@@ -117,7 +123,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi", "office", async (ctx) => {
       if (!can(ctx.staff, "registration.verify") || !can(ctx.staff, "party.view")) return CAM();
-      return tuChoiPhieu(ctx);
+      return tuChoiPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids)); // ruling 16: lưới (điều kiện Xoá đã chặn)
     }),
     // Bước DUYỆT MỞ TÀI KHOẢN (ADR-0207 Đ1, Đ4–Đ7, Đ9; ADR-0219 Đ1, Đ2). Cổng `accounts`; mỗi route hỏi `registration.approve` (Quản trị, Nhân sự, Toàn quyền). Người duyệt có thể không xem Danh bạ:
     // màn duyệt riêng (không ảnh, không số giấy tờ, không ngày sinh, không địa chỉ). Lệnh duyệt: một lô do gốc lắp ráp ghép (`ctx.loDuyetDangKy`), câu chốt làm hỏng cả lô.
@@ -127,15 +133,15 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return duyetPhieu(ctx);
+      return duyetPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi-duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return tuChoiDuyet(ctx);
+      return tuChoiDuyet(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids)); // ruling 16: lưới (điều kiện Xoá đã chặn)
     }),
     route("POST", "/api/dang-ky/phieu/:id/gui-lai-loi-moi", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return guiLaiLoiMoi(ctx);
+      return guiLaiLoiMoi(ctx, (staffId) => ctx.chanGhiTaiKhoanDaXoa(staffId));
     }),
     // «Trả về xác minh» (ADR-0207 Đ5; rà soát cuối I-3): cùng ô registration.approve với bước duyệt.
     route("POST", "/api/dang-ky/phieu/:id/tra-ve-xac-minh", "accounts", async (ctx) => {

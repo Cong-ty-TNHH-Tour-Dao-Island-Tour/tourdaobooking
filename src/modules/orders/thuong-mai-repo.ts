@@ -5,6 +5,7 @@ import type { HoiDaChup } from "../../shared/router.ts";
 import type { DongGhiChup, TermRowDb } from "./thuong-mai.ts";
 import { dongPhiTienNhieuDon, type FeeMoneyRow } from "./chang-hanh-khach-repo.ts";
 import { DIEU_KIEN_DON_CON_SONG } from "./thung-rac-repo.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 
 const COT = `id, order_id, order_service_id, beneficiary_party_id, commission_status, missing_reason, commission_kind, commission_rate_bp, commission_per_pax, commission_rule_id,
   supply_status, seller_party_id, supplier_party_id, cost_rate_bp, supply_term_id, source, reason, supersedes_id, captured_date, created_at, created_by, updated_at, updated_by`;
@@ -30,6 +31,14 @@ const KHOA_CHUP_BU = defineSql("orders", "terms_backfill_gate",
      AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = ?2)`);
 // Danh sách chờ chụp bù: đơn đã xác nhận, chưa «Đã giao», CHƯA có bản chụp nào. Hai cờ để route chọn lý do: có dòng nhập tay; bên đặt «đặc biệt» — ĐÚNG phần bù của điều kiện bên
 // đặt (b1) ở migration chụp bù tự động và câu đếm chỉ-đọc (vai đang mở được hưởng / nhóm bên ngoài / loại đối tác; không phải công ty chủ). Chỉ khoá + nhãn, không tên / SĐT khách.
+/**
+ * Tiêu chí nhận đơn của «Chụp bù» — MỘT định nghĩa cho danh sách `terms_backfill_pending` và cho điều kiện chặn Xoá hồ sơ (ADR-0238 Phần 2): đã xác nhận, chưa «Khách đã trả đủ», chưa có
+ * bản chụp nào, chưa xoá. Route `POST /api/orders/:id/chup-bu` xét cùng bốn điều đó bằng mã (cổng đơn đã xoá, `status`, `deliveredAt`, `demBanChup`).
+ */
+export const DK_CHO_CHUP_BU = (o: string): string =>
+  `${o}.status = 'confirmed' AND ${o}.delivered_at IS NULL AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = ${o}.id) AND ${DIEU_KIEN_DON_CON_SONG(o)}`;
+/** Ngày route chụp bù dùng để đọc bảng mức / điều khoản: ngày giờ Việt Nam của `confirmed_at` (trống ⇒ `created_at`) — cùng `vnToday(new Date(order.confirmedAt ?? order.createdAt))`. */
+export const NGAY_CHUP_BU = (o: string): string => `date(COALESCE(${o}.confirmed_at, ${o}.created_at), '+7 hours')`;
 const CHO_CHUP_BU = defineSql("orders", "terms_backfill_pending",
   `SELECT o.id, o.order_code, o.confirmed_at, o.created_at, b.display_name AS ben_dat,
      EXISTS (SELECT 1 FROM order_service m WHERE m.order_id = o.id AND m.catalog_code IS NULL) AS co_nhap_tay,
@@ -37,7 +46,7 @@ const CHO_CHUP_BU = defineSql("orders", "terms_backfill_pending",
        AND EXISTS (SELECT 1 FROM v_pty_open_role vr JOIN v_pty_role_type rt ON rt.code = vr.role_type_code WHERE vr.party_id = o.booker_party_id
          AND (vr.role_type_code IN (SELECT role_type_code FROM v_prc_beneficiary_role) OR vr.role_group = 'EXTERNAL' OR rt.is_partner_label = 1))) AS ben_dat_doi_tac
    FROM orders o LEFT JOIN v_pty_party_label b ON b.id = o.booker_party_id
-   WHERE o.status = 'confirmed' AND o.delivered_at IS NULL AND NOT EXISTS (SELECT 1 FROM ord_service_terms t WHERE t.order_id = o.id) AND ${DIEU_KIEN_DON_CON_SONG("o")}
+   WHERE ${DK_CHO_CHUP_BU("o")}
    ORDER BY COALESCE(o.confirmed_at, o.created_at), o.order_code`);
 const HIEN_HANH = defineSql("orders", "terms_current",
   `SELECT t.id, t.order_service_id, t.beneficiary_party_id, t.commission_status, t.missing_reason, t.commission_kind, t.commission_rate_bp, t.commission_per_pax, t.commission_rule_id,
@@ -154,3 +163,18 @@ export const laNhaCungCap = async(db: D1Database, partyId: string): Promise<bool
 export const ngayChupGanNhat = async (db: D1Database, q: HoiDaChup): Promise<string | null> =>
   (q.loai === "MUC" ? await db.prepare(CHUP_GAN_NHAT_MUC).bind(q.ruleId).first<{ d: string | null }>()
     : await db.prepare(CHUP_GAN_NHAT_GAN).bind(q.tierCode, q.tu, q.den, q.partyId).first<{ d: string | null }>())?.d ?? null;
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ (ADR-0238 Phần 2, Task 2 vòng sửa 1; ruling 14 = hướng (a) của soát I1) ---------------------------------------------------------------------
+// «Chụp bù» chép điều khoản nhà cung cấp theo NGÀY XÁC NHẬN đã qua (`termsOn(ngay)` của pricing), nên điều khoản đã kết thúc vẫn có thể bị chép sang bản chụp mới — trigger
+// xoa_hs_ord_service_terms (0198) sẽ làm hỏng việc chụp bù nếu bên của điều khoản đã ở Thùng rác. Chặn xoá khi còn đơn mà route chụp bù NHẬN (cùng `DK_CHO_CHUP_BU`) có ngày chụp bù
+// nằm trong THỜI HẠN một điều khoản của tập. ?1 = mảng JSON [mã điều khoản, ngày bắt đầu, ngày cuối|null] do pricing đọc (`kyDieuKhoanCuaTap`), gốc lắp ráp truyền (orders và pricing
+// không import nhau). Chỉ xét ngày — không chép lại cách `chupDon` chọn điều khoản theo dịch vụ / nhóm (chặn rộng hơn, không hẹp hơn). CHỈ gốc lắp ráp gọi.
+export const DEM_DON_CHO_CHUP_BU_TRONG_KY = `(SELECT count(*) FROM orders o WHERE ${DK_CHO_CHUP_BU("o")}
+     AND EXISTS (SELECT 1 FROM json_each(?1) k WHERE ${NGAY_CHUP_BU("o")} >= json_extract(k.value, '$[1]')
+       AND (json_extract(k.value, '$[2]') IS NULL OR ${NGAY_CHUP_BU("o")} <= json_extract(k.value, '$[2]'))))`;
+const DON_CHO_CHUP_BU = defineSql("orders", "thung_rac_ho_so_don_cho_chup_bu", cauDemVuongMau([["don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_TRONG_KY]]));
+const GAC_DON_CHO_CHUP_BU = defineSql("orders", "thung_rac_ho_so_gac_don_cho_chup_bu", gacTuDem("don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_TRONG_KY));
+export async function demDonChoChupBuTrongKy(db: D1Database, ky: string): Promise<{ don_cho_chup_bu: number }> {
+  return { don_cho_chup_bu: (await db.prepare(DON_CHO_CHUP_BU).bind(ky).first<{ don_cho_chup_bu: number }>())?.don_cho_chup_bu ?? 0 };
+}
+export const cauGacDonChoChupBuTrongKy = (db: D1Database, ky: string): D1PreparedStatement => db.prepare(GAC_DON_CHO_CHUP_BU).bind(ky);

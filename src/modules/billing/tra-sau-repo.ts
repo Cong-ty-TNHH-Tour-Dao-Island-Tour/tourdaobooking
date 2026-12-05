@@ -2,6 +2,7 @@
 // Module NGHIÊM: mọi câu qua `defineSql` (câu TĨNH, tham số ?N), chịu bài EXPLAIN. Hạn mức chỉ-thêm; chỉ câu đóng dòng mới UPDATE bảng này.
 // Import kèm đuôi .ts (bài kiểm kiến trúc nạp tệp này thẳng bằng Node).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauGacVuongMau } from "../../shared/thung-rac-ho-so.ts";
 import { soNgayTuongThich } from "../../shared/tra-sau.ts";
 
 export interface HanMucRow { id: string; party_id: string; limit_amount: number; term_days: number; term_hours: number | null; grace_hours: number; valid_from_date: string; valid_to_date: string | null }
@@ -94,6 +95,25 @@ export const guardChenStatement = (db: D1Database, partyId: string, at: string) 
 export const guardGacStatement = (db: D1Database, partyId: string, daDoc: number, at: string) => db.prepare(GUARD_GAC).bind(partyId, daDoc, at);
 export const guardTangStatement = (db: D1Database, partyId: string, at: string) => db.prepare(GUARD_TANG).bind(partyId, at);
 
+// ---- Xoá hồ sơ / tài khoản (ADR-0238 Phần 2, Task 2): nợ Trả sau tính bằng HÀM TypeScript (congNoNhieuDon) nên không có biểu thức SQL cùng định nghĩa — câu gác dựa vào DÒNG
+// PHIÊN BẢN của từng bên (khuôn ADR-0168 Đ2 mục 4: mọi đường làm nợ thay đổi đều tăng phiên bản — cauTangPhienBan). ?1 = mảng JSON [{p: hồ sơ, v: phiên bản đã đọc}].
+const PHIEN_BAN_CUA_TAP = defineSql(
+  "billing",
+  "xoa_ho_so_phien_ban_tra_sau",
+  `SELECT j.value AS p, COALESCE((SELECT g.version FROM bil_credit_guard g WHERE g.party_id = j.value), 0) AS v FROM json_each(?1) j`,
+);
+export async function phienBanCuaTap(db: D1Database, tap: readonly string[]): Promise<{ p: string; v: number }[]> {
+  return (await db.prepare(PHIEN_BAN_CUA_TAP).bind(JSON.stringify(tap)).all<{ p: string; v: number }>()).results.map((r) => ({ p: r.p, v: r.v }));
+}
+/** Phiên bản công nợ Trả sau của một bên trong tập đã khác lúc đọc ⇒ ném (route đọc lại rồi trả câu mới). */
+export const DK_TRA_SAU_DOI = `EXISTS (SELECT 1 FROM json_each(?1) j
+     WHERE COALESCE((SELECT g.version FROM bil_credit_guard g WHERE g.party_id = json_extract(j.value, '$.p')), 0) <> json_extract(j.value, '$.v'))`;
+const GAC_TRA_SAU_DOI = defineSql("billing", "xoa_ho_so_gac_tra_sau_doi", cauGacVuongMau("tra_sau_doi", DK_TRA_SAU_DOI));
+/** Số đơn còn nợ do hàm TypeScript duy nhất đếm LÚC DỰNG câu gác (sau khi đọc phiên bản) — ?1 > 0 ⇒ ném (cùng định nghĩa: chính con số đó). */
+const GAC_TRA_SAU_CON_NO = defineSql("billing", "xoa_ho_so_gac_tra_sau_con_no", cauGacVuongMau("tra_sau_con_no", "?1 > 0"));
+export const cauGacTraSauCuaTap = (db: D1Database, v: { soDon: number; phienBan: readonly { p: string; v: number }[] }): D1PreparedStatement[] =>
+  [db.prepare(GAC_TRA_SAU_CON_NO).bind(v.soDon), db.prepare(GAC_TRA_SAU_DOI).bind(JSON.stringify(v.phienBan))];
+
 // ---- Đơn Trả sau (view công bố của orders) ----
 export interface DonTraSauRow {
   id: string; order_code: string; booker_party_id: string | null; status: "draft" | "confirmed" | "cancelled"; delivered_at: string | null; credit_due_at: string | null; credit_grace_until: string | null;
@@ -112,7 +132,11 @@ export async function donTraSauCuaCacBen(db: D1Database, partyIds: readonly stri
 }
 const DON_THEO_ID = defineSql("billing", "credit_order_by_id", `SELECT id, order_code, booker_party_id, status, delivered_at, credit_due_at, credit_grace_until, credit_basis FROM v_ord_don_tra_sau WHERE id = ?1`);
 export const donTraSauTheoId = (db: D1Database, orderId: string): Promise<DonTraSauRow | null> => db.prepare(DON_THEO_ID).bind(orderId).first<DonTraSauRow>();
-const BEN_CO_DON = defineSql("billing", "credit_parties_with_orders", `SELECT DISTINCT booker_party_id AS party_id FROM v_ord_don_tra_sau WHERE status = 'confirmed' AND booker_party_id IS NOT NULL`);
+// ADR-0238 Phần 2 (Task 6 phần 2; kế hoạch Task 6 Bước 1 «billing bỏ hàng hồ sơ đã xoá có số dư 0»): bên đặt ở Thùng rác không vào danh sách hạn mức Trả sau — nó không còn đơn
+// sống, không hạn mức mở và không còn nợ Trả sau kể cả đơn đã xoá (ba điều chặn lệnh Xoá), nên dòng của nó luôn số 0 (view công bố v_pty_party_trash). Đơn đã xoá vẫn «đã xác nhận» trong view.
+const BEN_CO_DON = defineSql("billing", "credit_parties_with_orders",
+  `SELECT DISTINCT booker_party_id AS party_id FROM v_ord_don_tra_sau WHERE status = 'confirmed' AND booker_party_id IS NOT NULL
+     AND booker_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t)`);
 export const benCoDonTraSau = async (db: D1Database): Promise<string[]> => (await db.prepare(BEN_CO_DON).all<{ party_id: string }>()).results.map((r) => r.party_id);
 
 // ---- Dòng sổ và dấu đối chiếu của NHIỀU đơn (một câu, không lặp theo đơn) ----

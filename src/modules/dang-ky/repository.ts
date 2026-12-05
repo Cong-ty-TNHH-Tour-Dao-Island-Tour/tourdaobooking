@@ -1,6 +1,8 @@
 // dang-ky/repository.ts — SQL của module dang-ky (ADR-0206). Câu TĨNH, qua defineSql. Chỉ đọc/ghi bảng dk_*.
 import { CACH_HIEN, type CachHien, type DongOTep } from "../../shared/dang-ky-o-tep.ts";
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
+import type { TrangThai } from "./rules.ts";
 import type { PhanToChucMoi } from "../../shared/to-chuc.ts";
 
 export interface ChinhSachDangKyRow {
@@ -113,12 +115,14 @@ export interface PhieuXetRow {
   org_role_code: string | null; org_match_kind: "NEW" | "EXISTING" | null; org_match_party_id: string | null;
   /** Lời mời vào tổ chức mà phiếu đã gắn lúc gửi (ADR-0213 Đ7.5; migration 0176). Chỉ mã định danh — trạng thái giữ chỗ đọc ở parties. */
   invite_id: string | null;
+  /** Tài khoản và hồ sơ SINH RA khi duyệt (chỉ có sau khi duyệt) — ADR-0238 Phần 2, ruling 24 a: màn phiếu của tài khoản đã xoá trả 410. */
+  staff_id: string | null; party_id: string | null;
 }
 const PHIEU_XET = defineSql(
   "dang-ky",
   "registration_for_review",
   `SELECT id, kind, status, role_code, current_version, reason_code, match_kind, match_party_id, verified_by, verified_version, submitted_at, activated_at, created_at,
-          referrer_party_id, verified_at, org_role_code, org_match_kind, org_match_party_id, invite_id
+          referrer_party_id, verified_at, org_role_code, org_match_kind, org_match_party_id, invite_id, staff_id, party_id
    FROM dk_registration WHERE id = ?1`,
 );
 export const phieuXet = (db: D1Database, id: string): Promise<PhieuXetRow | null> => db.prepare(PHIEU_XET).bind(id).first<PhieuXetRow>();
@@ -132,6 +136,7 @@ export const TRAN_HANG_CHO = 200;
 // cho đúng bước đã từ chối (xác minh ⇒ người xác minh; duyệt ⇒ người duyệt), chỉ khi danh tính còn email. Cột `thu` = lệnh thư báo MỚI NHẤT của phiếu (một câu, không hỏi từng dòng).
 // Phiếu TỪ CHỐI chỉ được xét khi danh tính còn email (tác nhân ẩn danh sau số ngày của chính sách ⇒ số dòng TỪ CHỐI được xét có trần tự nhiên).
 // Xếp: việc làm được ngay (CHỜ XÁC MINH, CHỜ DUYỆT) trước, rồi gửi sớm nhất trước. Chỉ mã, loại, mốc — không tên, không liên hệ.
+// ADR-0238 Phần 2 (Task 5 Bước 5): phiếu ĐÃ DUYỆT chưa kích hoạt mà tài khoản sinh ra đã ở Thùng rác (v_stf_staff_trash) KHÔNG còn là việc — «Gửi lại lời mời» trả 410, kích hoạt bị từ chối.
 const HANG_CHO = defineSql(
   "dang-ky",
   "queue_by_capability",
@@ -142,6 +147,7 @@ const HANG_CHO = defineSql(
      FROM dk_registration r
      WHERE r.status IN ('CHO_XAC_MINH', 'CAN_BO_SUNG', 'CHO_DUYET', 'DA_DUYET', 'TU_CHOI')
        AND (r.status <> 'DA_DUYET' OR r.activated_at IS NULL)
+       AND (r.status <> 'DA_DUYET' OR r.staff_id IS NULL OR r.staff_id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x))
        AND (r.status <> 'TU_CHOI' OR EXISTS (SELECT 1 FROM dk_identity t WHERE t.registration_id = r.id AND t.contact_email IS NOT NULL))
    ) q
    WHERE (?1 = 1 AND status IN ('CHO_XAC_MINH', 'CAN_BO_SUNG', 'CHO_DUYET'))
@@ -917,3 +923,20 @@ const TEP_MANG_XOA = defineSql("dang-ky", "upload_attempt_purge", "DELETE FROM d
 export async function xoaLuotTaiCu(db: D1Database, mocMs: number): Promise<number> {
   return (await db.prepare(TEP_MANG_XOA).bind(mocMs).run()).meta.changes ?? 0;
 }
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»: «phiếu đăng ký chờ duyệt trỏ tới hồ sơ»): phiếu trỏ tới hồ sơ của tập (?1, mảng
+// JSON) ở một trong bốn cột hồ sơ, ở trạng thái mà VĂN PHÒNG có đường đóng thật (vòng sửa 1, phép thử như thoả thuận) — trigger 0198 chặn câu «Đạt» / «Duyệt» ghi hồ sơ đã xoá, phiếu
+// sẽ kẹt. CHỈ gốc lắp ráp gọi.
+//   CHO_XAC_MINH: «Từ chối» (POST /api/dang-ky/phieu/:id/tu-choi, câu registration_reject) và «Yêu cầu bổ sung» (…/bo-sung) — màn «Phiếu đăng ký đối tác» (web/dang-ky-hang-cho.ts).
+//   CHO_DUYET: «Duyệt» (…/duyet), «Từ chối» ở bước duyệt (…/tu-choi-duyet, registration_reject_at_approval), «Trả về xác minh» (…/tra-ve-xac-minh — xoá cả bốn cột) — cùng màn.
+//   KHÔNG chặn: DANG_DIEN, CAN_BO_SUNG — phiếu ở tay người đăng ký, văn phòng không có lệnh nào (chỉ người đăng ký rút / gửi, hoặc tác nhân dọn cho hết hạn); đường thật cũng không ghi
+//   cột hồ sơ ở hai trạng thái này (chỉ «Đạt» ghi khi sang CHỜ DUYỆT, «Trả về xác minh» xoá). Trạng thái kết thúc (`TRANG_THAI_KET_THUC`) không chặn.
+export const TRANG_THAI_PHIEU_CHAN_XOA: readonly TrangThai[] = ["CHO_XAC_MINH", "CHO_DUYET"];
+export const DEM_PHIEU_DANG_KY_CUA_TAP = `(SELECT count(*) FROM dk_registration r WHERE r.status IN (${TRANG_THAI_PHIEU_CHAN_XOA.map((t) => `'${t}'`).join(", ")})
+     AND (${trongTap("r.match_party_id")} OR ${trongTap("r.referrer_party_id")} OR ${trongTap("r.org_match_party_id")} OR ${trongTap("r.party_id")}))`;
+const VUONG_XOA = defineSql("dang-ky", "xoa_ho_so_vuong", cauDemVuongMau([["phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP]]));
+const GAC_XOA = defineSql("dang-ky", "xoa_ho_so_gac_phieu", gacTuDem("phieu_dang_ky", DEM_PHIEU_DANG_KY_CUA_TAP));
+export async function demPhieuDangKyCuaTap(db: D1Database, tap: readonly string[]): Promise<{ phieu_dang_ky: number }> {
+  return { phieu_dang_ky: (await db.prepare(VUONG_XOA).bind(JSON.stringify(tap)).first<{ phieu_dang_ky: number }>())?.phieu_dang_ky ?? 0 };
+}
+export const cauGacPhieuDangKyCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_XOA).bind(JSON.stringify(tap));

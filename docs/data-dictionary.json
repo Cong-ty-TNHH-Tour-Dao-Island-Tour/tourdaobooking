@@ -559,6 +559,12 @@
       "kind": "table"
     },
     {
+      "name": "pty_party_trash",
+      "module": "parties",
+      "kind": "table",
+      "note": "Thùng rác của hồ sơ (ADR-0238 Phần 2, ADR-0164 Đ2–Đ4; migration 0198): hồ sơ «đã xoá» ⇔ có MỘT dòng mở (restored_at NULL — chỉ mục duy nhất một phần pty_party_trash_open_uq); hồ sơ phụ đã gộp vào hồ sơ đó cũng tính là đã xoá (view v_pty_party_trash). nguon = HO_SO (lệnh xoá hồ sơ) hoặc TAI_KHOAN (cùng lô xoá tài khoản gắn hồ sơ — hồ sơ gắn tài khoản chỉ xoá qua lệnh xoá tài khoản). Không thêm cột vào pty_party, không sửa dòng nào (pty_party.active giữ nguyên; cột active của v_pty_party_label = 0 khi hồ sơ ở Thùng rác, view không lọc dòng). Lý do xoá (reason) nhận NULL — hộp «Xoá» không bắt lý do, màn Thùng rác hiện CHU_KHONG_NEU_LY_DO; lý do khôi phục bắt buộc; khôi phục đặt ba cột restored_* từ NULL đúng một lần (trigger xoa_hs_trash_restore_once), không xoá dòng (xoa_hs_trash_no_delete) — lịch sử giữ mãi. deleted_by, restored_by là id tài khoản (tham chiếu logic, không khoá ngoại). Trigger xoa_hs_<bảng> chặn chèn dòng trỏ hồ sơ đã xoá, xoa_hs_sua_<bảng> chặn sửa nội dung hồ sơ (miễn đúng ba hình: lô thực hiện phiếu xoá dữ liệu cá nhân, dòng xác minh lại của lô đó, dọn kho tệp); danh sách miễn và lý do: MIEN_HO_SO, KHONG_CHAN_SUA_HO_SO ở src/migrations-thung-rac-ho-so.test.ts"
+    },
+    {
       "name": "pty_person",
       "module": "parties",
       "kind": "table"
@@ -702,6 +708,12 @@
       "name": "stf_permission_type",
       "module": "staff",
       "kind": "lookup"
+    },
+    {
+      "name": "stf_staff_trash",
+      "module": "staff",
+      "kind": "table",
+      "note": "Thùng rác của tài khoản (ADR-0238 Phần 2, ADR-0164 Đ2–Đ4; migration 0198): tài khoản «đã xoá» ⇔ có MỘT dòng mở (restored_at NULL — chỉ mục duy nhất một phần stf_staff_trash_open_uq; view v_stf_staff_trash). Không thêm cột vào staff; lô xoá tự ngưng tài khoản (staff.active = 0) nên mọi cửa đăng nhập đóng; khôi phục KHÔNG bật lại. Trigger xoa_tk_khong_mo_lai chặn bật lại (kể cả kích hoạt tài khoản duyệt từ phiếu), xoa_tk_sua chặn đổi SĐT đăng nhập / hồ sơ (so giá trị), xoa_tk_<bảng> chặn chèn phiên, Face ID, máy tin, yếu tố hai lớp, quyền, chỉnh quyền, thanh dưới, tin đẩy, đơn mới. Lý do xoá nhận NULL; lý do khôi phục bắt buộc; khôi phục một lần (xoa_tk_trash_restore_once), không xoá dòng (xoa_tk_trash_no_delete). deleted_by, restored_by là id tài khoản (không khoá ngoại). Miễn và lý do: MIEN_TAI_KHOAN ở src/migrations-thung-rac-ho-so.test.ts"
     },
     {
       "name": "stf_thanh_duoi",
@@ -1610,6 +1622,14 @@
       ]
     },
     {
+      "name": "v_pty_party_trash",
+      "module": "parties",
+      "columns": [
+        "party_id",
+        "deleted_at"
+      ]
+    },
+    {
       "name": "v_pty_person_xung_ho",
       "module": "parties",
       "columns": [
@@ -1648,6 +1668,14 @@
       "module": "staff",
       "columns": [
         "staff_id"
+      ]
+    },
+    {
+      "name": "v_stf_staff_trash",
+      "module": "staff",
+      "columns": [
+        "staff_id",
+        "deleted_at"
       ]
     },
     {
@@ -2364,6 +2392,7 @@
     "pty_party": { "id": "N1", "party_kind": "N1", "display_name": "N2", "active": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1", "merged_into_id": "N1", "merged_at": "N1" },
     "pty_party_relationship": { "id": "N1", "from_party_id": "N1", "to_party_id": "N1", "relationship_type_code": "N1", "valid_from_date": "N1", "valid_to_date": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1", "replaced_by_id": "N1", "notice_state": "N1" },
     "pty_party_role": { "id": "N1", "party_id": "N1", "role_type_code": "N1", "location_id": "N1", "valid_from_date": "N1", "valid_to_date": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
+    "pty_party_trash": { "id": "N1", "party_id": "N1", "nguon": "N1", "deleted_at": "N1", "deleted_by": "N1", "reason": "N2", "restored_at": "N1", "restored_by": "N1", "restore_reason": "N2", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "pty_person": { "party_id": "N1", "family_name": "N2", "middle_name": "N2", "given_name": "N2", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1", "gender": "N2", "birth_date": "N2" },
     "pty_person_document": { "id": "N1", "party_id": "N1", "document_type_code": "N1", "document_number": "N3", "number_key": "N3", "license_class_code": "N1", "issued_date": "N1", "issued_place": "N3", "expiry_date": "N1", "previous_id": "N1", "voided_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1", "erased_at": "N1" },
     "pty_erasure_request": {
@@ -2406,6 +2435,7 @@
     "stf_permission_adjustment": { "id": "N1", "staff_id": "N1", "permission_type_code": "N1", "direction": "N1", "reason": "N2", "valid_from_at": "N1", "valid_to_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "stf_role_grant_policy": { "id": "N1", "root_permission_code": "N1", "granted_permission_code": "N1", "enabled": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "stf_permission_type": { "code": "N1", "name": "N1", "description": "N1", "sort_order": "N1", "active": "N1" },
+    "stf_staff_trash": { "id": "N1", "staff_id": "N1", "deleted_at": "N1", "deleted_by": "N1", "reason": "N2", "restored_at": "N1", "restored_by": "N1", "restore_reason": "N2", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "stf_thanh_duoi": { "staff_id": "N1", "trang": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "tl_bo_nao": { "id": "N1", "mau": "N1", "muc_suy_nghi": "N1", "do_dai": "N1", "token_ra_toi_da": "N1", "loi_nhac": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
     "tl_cai_dat": { "id": "N1", "bat": "N1", "tran_thang_micro_usd": "N1", "tran_ngay": "N1", "valid_from_at": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },
@@ -2483,11 +2513,13 @@
     "v_pty_owner_company": { "party_id": "N1" },
     "v_pty_party_label": { "id": "N1", "display_name": "N2", "party_kind": "N1", "active": "N1", "sort_key": "N2" },
     "v_pty_party_partner_label": { "party_id": "N1" },
+    "v_pty_party_trash": { "party_id": "N1", "deleted_at": "N1" },
     "v_pty_person_xung_ho": { "party_id": "N1", "given_name": "N2", "gender": "N2" },
     "v_pty_role_type": { "code": "N1", "role_group": "N1", "is_partner_label": "N1", "active": "N1" },
     "v_stf_nhieu_may_co_dinh": { "staff_id": "N1" },
     "v_stf_quyen_mo": { "staff_id": "N1", "permission_code": "N1" },
     "v_stf_staff_label": { "id": "N1", "label": "N2", "active": "N1", "party_id": "N1" },
+    "v_stf_staff_trash": { "staff_id": "N1", "deleted_at": "N1" },
     "v_stf_staff_xung_ho": { "id": "N1", "given_name": "N2", "gender": "N2" },
     "v_stf_toan_quyen": { "staff_id": "N1" },
     "vc_departure_rule": { "id": "N1", "min_capacity": "N1", "subject": "N1", "vehicle_document_type_code": "N1", "person_document_type_code": "N1", "valid_from_at": "N1", "valid_to_at": "N1", "closed_by": "N1", "created_at": "N1", "created_by": "N1", "updated_at": "N1", "updated_by": "N1" },

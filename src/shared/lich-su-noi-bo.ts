@@ -129,6 +129,8 @@ export const LICH_SU_NOI_BO_AN = [
   "org_member_mode_set", "order_member_submitted", "order_member_returned", "order_member_forwarded", "order_member_withdrawn",
   // ADR-0238 Đ1, Đ6: Xoá / Khôi phục đơn — đơn đã xoá rời mọi màn của mọi vai (kể cả người xoá); «audit trail để biết ai xoá gì» chỉ Toàn quyền đọc ở trang Nhật ký. Ẩn khỏi lịch sử đơn.
   "order_trashed", "order_restored",
+  // ADR-0238 Phần 2 (Task 3): Xoá / Khôi phục tài khoản, hồ sơ — không gắn đơn; chỉ Toàn quyền đọc ở trang Nhật ký. Ẩn khỏi lịch sử đơn.
+  "staff_trashed", "staff_restored", "party_trashed", "party_restored",
 ] as const satisfies readonly AuditAction[];
 
 /** Hành động mới trong `AUDIT_ACTIONS` chưa có ở danh sách nội bộ nào ⇒ kiểu này khác `never` và dòng ngay dưới không biên dịch (`npm run typecheck` đỏ). */

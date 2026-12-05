@@ -151,6 +151,8 @@ test("quy trình kiem.yml: việc đo khung có CHROME_BIN = scripts/chrome-ci.s
 });
 
 test("bảng chia e2e: mỗi phần là DÃY CON của ALL (giữ ràng buộc thứ tự: feedback trước maintenance, passkey cuối…); phanE2e(k) = phần k", () => {
+  // "passkey" đặt lại PIN của field và salesB nên phải CUỐI mọi phần có nó; giữ bằng cách để nó cuối ALL (lượt kiểm GitHub 47465670412: anh-ban-giao đứng sau ⇒ 401).
+  assert.equal(ALL.at(-1), "passkey", "passkey phải đứng cuối ALL");
   const bang = lib.bangChia();
   for (const p of bang.e2e) assert.deepEqual(p, [...p].sort((a, b) => ALL.indexOf(a) - ALL.indexOf(b)));
   for (let k = 1; k <= lib.SO_PHAN_E2E; k++) assert.deepEqual(lib.phanE2e(k), bang.e2e[k - 1]);

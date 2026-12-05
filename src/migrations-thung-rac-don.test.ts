@@ -881,7 +881,7 @@ const CHAN_SUA_DON_DA_XOA = [
 const LY_DO_SO_TIEN = "sổ tiền (ADR-0165 Đ3: mọi lệnh sổ tiền vẫn chạy trên đơn đã xoá, trừ ghi khoản thu mới của khách — đã chặn ở trigger INSERT); chặn UPDATE thì kẹt đảo, đối chiếu, huỷ duyệt cọc";
 const LY_DO_VE =
   "vé thuộc sổ vé (ADR-0164 Đ2: vé riêng lẻ không thuộc quyết định xoá đơn): lệnh trên VÉ vẫn chạy (huỷ vé theo số sê-ri, mở lại vé của lô đã huỷ, bỏ lượt quét); lệnh gắn đơn (cấp, giao, tạo / thu hồi đường dẫn cho khách) đi qua cổng máy chủ";
-const LY_DO_ANH = "ảnh bàn giao còn việc gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8) chạy trên ảnh của đơn đã xoá — chặn UPDATE thì ảnh hết hạn không gỡ được (lệnh ẩn đi qua cổng máy chủ: Khôi phục trước rồi mới ẩn)";
+const LY_DO_ANH = "ảnh bàn giao còn việc gỡ hẳn theo hạn giữ (ADR-0232 Đ7, Đ8) chạy trên ảnh của đơn đã xoá — chặn UPDATE thì ảnh hết hạn không gỡ được (lệnh ẩn đi qua cổng máy chủ: Khôi phục trước rồi mới ẩn; từ migration 0198 ẩn ảnh của đơn đã xoá còn bị chặn ở CSDL bằng trigger N5 `abg_photo_khong_an_anh_don_da_xoa`, chỉ theo cột hidden_at — gỡ hẳn vẫn chạy)";
 const LY_DO_GOP_Y = "phiếu hỗ trợ thuộc người gửi, không thuộc đơn: nhận, chuyển, đóng phiếu đã có vẫn chạy (phiếu MỚI gắn đơn đã xoá đã chặn ở trigger INSERT)";
 const LY_DO_VC =
   "một chuyến chở khách của nhiều đơn: trigger sửa ở suất, bản chốt, mốc làm đổ cả lô lệnh CẢ CHUYẾN (ADR-0164 Đ3 giữ chuyến đã kết thúc); đơn đã xoá không còn khách trên chuyến chưa kết thúc nên lệnh cả chuyến không với tới; lệnh gắn suất / chặng của đơn đi qua cổng máy chủ";

@@ -36,10 +36,14 @@ const KHUNG_TAI_XE_CUA_TOI = defineSql("van-chuyen", "khung_tai_xe_cua_toi",
 const KHUNG_TAI_XE_THEO_ID = defineSql("van-chuyen", "khung_tai_xe_theo_id",
   `SELECT u.id, u.driver_party_id, u.start_ms, u.end_ms, u.withdrawn_at, u.version FROM vc_unavailability u
    WHERE u.subject = 'DRIVER' AND u.id = ?1 AND u.driver_party_id = ?2`);
-/** Dải "Tài xế bận" của văn phòng (G-A4-19): khung còn hiệu lực của MỌI tài xế giao [tuMs, denMs) — KHÔNG lý do (lời chủ 6.2). */
+/**
+ * Dải "Tài xế bận" của văn phòng (G-A4-19): khung còn hiệu lực của MỌI tài xế giao [tuMs, denMs) — KHÔNG lý do (lời chủ 6.2). ADR-0238 Phần 2 (Task 6 phần 2): bỏ khung của tài xế
+ * ở Thùng rác (view công bố v_pty_party_trash — cạnh van-chuyen → parties): khung bận để nguyên tới khi khôi phục, không lộ mã / tên người đã xoá.
+ */
 const KHUNG_TAI_XE_VAN_PHONG = defineSql("van-chuyen", "khung_tai_xe_van_phong",
   `SELECT u.id, u.driver_party_id, u.start_ms, u.end_ms FROM vc_unavailability u
-   WHERE u.subject = 'DRIVER' AND u.withdrawn_at IS NULL AND u.start_ms < ?2 AND u.end_ms > ?1 ORDER BY u.start_ms, u.driver_party_id LIMIT 500`);
+   WHERE u.subject = 'DRIVER' AND u.withdrawn_at IS NULL AND u.start_ms < ?2 AND u.end_ms > ?1 AND u.driver_party_id NOT IN (SELECT party_id FROM v_pty_party_trash)
+   ORDER BY u.start_ms, u.driver_party_id LIMIT 500`);
 const KHUNG_TAI_XE_INSERT = defineSql("van-chuyen", "khung_tai_xe_insert",
   `INSERT INTO vc_unavailability (id, subject, vehicle_id, driver_party_id, start_ms, end_ms, start_at, end_at, reason_code, created_at, created_by, updated_at, updated_by)
    VALUES (?1, 'DRIVER', NULL, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?8, ?9)`);

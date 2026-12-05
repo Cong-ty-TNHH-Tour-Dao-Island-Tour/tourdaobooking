@@ -160,7 +160,7 @@ export const banHangRoutes = [
   }),
 
   // ĐỔI / BỎ TRỐNG Bán hàng phụ trách (Quản trị, Toàn quyền): chỉ đơn đã xác nhận; không chặn đơn cũ. Người được đặt phải qua `kiemBanHangMoi`, hoặc là chính người đang gọi.
-  route("PUT", "/api/orders/:id/ban-hang", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, baoThayDoi }) => {
+  route("PUT", "/api/orders/:id/ban-hang", "orders", async ({ chanGhiDonDaXoa, chanGhiTaiKhoanDaXoa, env, request, params, staff, baoThayDoi }) => {
     if (!can(staff, "dispatch.sales.assign")) return error(403, "forbidden", "Chỉ Quản trị hoặc Toàn quyền đổi được người phụ trách.");
     const orderId = params.id!;
     if (!UUID_RE.test(orderId)) return NOT_FOUND();
@@ -171,6 +171,9 @@ export const banHangRoutes = [
     const body = (await readJson(request)) as Record<string, unknown> | null;
     const dich = body?.staffId;
     if (dich !== null && (typeof dich !== "string" || !UUID_RE.test(dich))) return error(400, "invalid_input", "Chọn người phụ trách, hoặc bỏ trống.");
+    // ADR-0238 Phần 2 (Task 6): người được đặt là tài khoản ở Thùng rác ⇒ 410 (Quản trị, Toàn quyền — đều thấy danh sách tài khoản), trước trạng thái đơn và kiemBanHangMoi.
+    const daXoaTk = await chanGhiTaiKhoanDaXoa(dich);
+    if (daXoaTk) return daXoaTk;
     if (order.status === "draft") return error(409, "don_nhap", "Đơn chưa xác nhận, chưa đổi người phụ trách được.");
     if (order.status !== "confirmed") return error(409, "cancelled", "Đơn đã huỷ, không đổi người phụ trách được.");
     if (await orderDelivered(env.DB, orderId)) return DA_GIAO();

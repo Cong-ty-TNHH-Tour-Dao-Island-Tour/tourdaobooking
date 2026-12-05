@@ -742,3 +742,48 @@ test("(16b) m4: mã số thuế chi nhánh — hồ sơ lưu nguyên văn «0123
   }
   assert.equal(reg(w, id).status, "CHO_XAC_MINH");
 });
+
+// ADR-0238 Phần 2, ruling 23 (vòng sửa 1 sau soát Task 5 — I2): TỆP đính kèm phiếu (GET /api/dang-ky/phieu/:id/tep/:tid) theo ĐÚNG luật hiển thị của phiếu cha (GET /api/dang-ky/phieu/:id) — một
+// hàm chung (banKhaiMoNoiDung): tệp mở được KHI VÀ CHỈ KHI màn phiếu có nội dung và liệt kê tệp đó; màn chỉ tóm tắt («daXuLy») ⇒ tệp 403 «đã xử lý»; ghế không xem được phiếu ⇒ 403 ở cả hai.
+// Phiếu chờ xác minh khai số CCCD của một hồ sơ ĐÃ XOÁ: màn vẫn có nội dung (phiếu sống, chỉ gợi ý bỏ hồ sơ đã xoá) ⇒ tệp mở được như màn. Phiếu thiếu bản khai đang xét: màn chỉ tóm tắt ⇒ tệp 403.
+test("(ruling 23) tệp đính kèm phiếu theo đúng luật hiển thị của phiếu cha — mọi trạng thái, ghế xem / không xem, phiếu khai số của hồ sơ đã xoá, phiếu thiếu bản khai", async () => {
+  const w = setup();
+  const ca: { id: string; ten: string }[] = [];
+  for (const trangThai of ["CHO_XAC_MINH", "CAN_BO_SUNG", "CHO_DUYET", "TU_CHOI", "DA_DUYET"]) ca.push({ id: phieu(w, { trangThai }), ten: trangThai });
+  // Phiếu chờ xác minh khai đúng số CCCD của hồ sơ D, D vào Thùng rác bằng route Xoá thật (Toàn quyền).
+  const D = "pty-0e238700-0000-4000-8000-0000000000d1";
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', 'Hồ Sơ Giữ Số Đã Xoá', 1, ?, ?)").run(D, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES (?, 'Hồ Sơ Giữ Số Đã Xoá', ?, ?)").run(D, AT, AT);
+  w.sqlite.prepare("INSERT INTO pty_person_document (id, party_id, document_type_code, document_number, number_key, issued_date, created_at, updated_at) VALUES ('gt-d1', ?, 'CCCD', ?, ?, '2021-05-01', ?, ?)").run(D, KHOA_SO, KHOA_SO, AT, AT);
+  ca.push({ id: phieu(w), ten: "chờ xác minh, khai số của hồ sơ đã xoá" });
+  const xoa = await w.call("POST", `/api/parties/${D}/xoa`, { as: SUP, body: {} });
+  assert.equal(xoa.status, 200, xoa.text);
+  // Phiếu CHỜ XÁC MINH mà bản khai của phiên bản đang xét không có (dữ liệu hỏng): màn chỉ tóm tắt.
+  const thieu = "DK_THIEUBKA";
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'TRAVEL_AGENCY', ?, ?)").run(thieu, AT, AT);
+  w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ? WHERE id = ?").run(AT, thieu);
+  w.sqlite.prepare("UPDATE dk_registration SET status = 'CHO_XAC_MINH' WHERE id = ?").run(thieu);
+  ca.push({ id: thieu, ten: "chờ xác minh, thiếu bản khai đang xét" });
+  const tepCua = new Map<string, string>();
+  for (const c of ca) tepCua.set(c.id, (await tep(w, c.id)).id);
+  const loi: string[] = [];
+  for (const c of ca) {
+    const tid = tepCua.get(c.id)!;
+    for (const ghe of [XM, SUP]) {
+      const cha = await chiTiet(w, ghe, c.id);
+      const con = await mo(w, ghe, c.id, tid);
+      const chaMo = cha.status === 200 && cha.json.daXuLy !== true && (cha.json.tep as { id: string }[]).some((t) => t.id === tid);
+      if (chaMo !== (con.status === 200)) loi.push(`${c.ten} · ${ghe}: màn ${cha.status}${cha.json?.daXuLy ? " (tóm tắt)" : ""} ≠ tệp ${con.status}`);
+      if (!chaMo && (con.status !== 403 || con.json?.error?.code !== "registration_processed")) loi.push(`${c.ten} · ${ghe}: tệp phải 403 «đã xử lý» — ${con.status} ${con.text.slice(0, 80)}`);
+    }
+    for (const ghe of [ADM, HR, SALES]) {
+      const cha = await chiTiet(w, ghe, c.id);
+      const con = await mo(w, ghe, c.id, tid);
+      if (cha.status !== 403 || con.status !== 403) loi.push(`${c.ten} · ghế không xem ${ghe}: màn ${cha.status}, tệp ${con.status}`);
+    }
+  }
+  assert.deepEqual(loi, []);
+  // Chống bài rỗng: phiếu khai số của hồ sơ đã xoá vẫn mở được (màn và tệp) — xoá hồ sơ không giấu phiếu sống của người khác.
+  const songId = ca.find((c) => c.ten.startsWith("chờ xác minh, khai"))!.id;
+  assert.equal((await mo(w, XM, songId, tepCua.get(songId)!)).status, 200);
+});

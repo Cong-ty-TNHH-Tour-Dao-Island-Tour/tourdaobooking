@@ -15,6 +15,8 @@ export const CHAM_TAI_KHOAN = {
   CUA_SO_30_THEO_CHI_TIET: [{ action: "staff_updated", chua: CHI_TIET_DOI_SDT }],
   KHONG_CHAM: {
     staff_suspended: "Ngưng tài khoản lấy mất quyền đăng nhập, không trao quyền cho ai.",
+    staff_trashed: "Xoá tài khoản (ADR-0238 Phần 2) ngưng tài khoản, đăng xuất mọi máy, gỡ Face ID — chỉ lấy mất quyền đăng nhập, không trao quyền cho ai.",
+    staff_restored: "Khôi phục tài khoản không bật lại tài khoản (vẫn ngưng — ADR-0164 Đ5, ADR-0238 Đ6 giữ nguyên); mở lại phải qua «Kích hoạt lại» (staff_reactivated, tầng 30 ngày).",
     pin_changed: "Chính chủ tự đổi PIN của mình.",
     passkey_added: "Chính chủ tự bật Face ID.",
     pin_set_by_passkey: "Chính chủ đặt PIN mới bằng Face ID của mình.",

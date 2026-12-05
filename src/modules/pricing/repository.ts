@@ -1,6 +1,7 @@
 // SQL của module pricing (ADR-0077, ADR-0078 B1; ADR-0117 lần 2): các bảng prc_* + đọc view công bố của parties (v_pty_open_role, v_pty_party_label) và catalog
 // (v_ctl_service_group). Không JOIN bảng của module khác (Hiến chương 5.3). Câu TĨNH.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
 
 export interface RuleRow {
   id: string; target_party_id: string | null; target_role_code: string | null; scope: "SERVICE" | "GROUP" | "ALL"; catalog_code: string | null; group_code: string | null;
@@ -23,9 +24,12 @@ export interface TermRow {
 const COT_MUC = `r.id, r.target_party_id, r.target_role_code, r.scope, r.catalog_code, r.group_code, r.kind, r.rate_bp, r.per_pax_amount, r.valid_from_date, r.valid_to_date, r.note, r.target_tier_code, p.child_amount AS pax_child, p.senior_amount AS pax_senior,
   r.voided_at, r.replaces_id, r.change_reason`;
 const COT_DK = `t.id, t.scope, t.catalog_code, t.group_code, t.seller_party_id, t.supplier_party_id, t.cost_rate_bp, t.valid_from_date, t.valid_to_date, t.note`;
+// ADR-0238 Phần 2 (Task 6 phần 2): dòng mức / điều khoản trỏ hồ sơ ở Thùng rác (chỉ dòng đã hết hạn hay đã huỷ — dòng còn hiệu lực / sắp áp chặn lệnh Xoá, P2-2) để nguyên tới khi
+// khôi phục và RỜI hai màn danh sách nhờ lọc đọc (view công bố v_pty_party_trash, cả tập hồ sơ). Câu theo NGÀY (rules_on, terms_on — tính tiền) và theo mã không đổi.
 const MUC_TAT_CA = defineSql("pricing", "rules_all",
   `SELECT ${COT_MUC}, l.display_name AS target_name, mt.name AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id LEFT JOIN v_pty_party_label l ON l.id = r.target_party_id
      LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code
+   WHERE r.target_party_id IS NULL OR r.target_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t)
    ORDER BY (r.voided_at IS NOT NULL), (r.valid_to_date IS NOT NULL), r.valid_from_date DESC, r.id`);
 const MUC_NGAY = defineSql("pricing", "rules_on",
   `SELECT ${COT_MUC}, NULL AS target_name, NULL AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id
@@ -61,6 +65,7 @@ const MUC_DOI_PAX_THEM = defineSql("pricing", "rule_change_pax_insert",
    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?5, ?6 WHERE changes() > 0`);
 const DK_TAT_CA = defineSql("pricing", "terms_all",
   `SELECT ${COT_DK}, l.display_name AS seller_name FROM prc_supply_term t LEFT JOIN v_pty_party_label l ON l.id = t.seller_party_id
+   WHERE t.seller_party_id NOT IN (SELECT x.party_id FROM v_pty_party_trash x)
    ORDER BY (t.valid_to_date IS NOT NULL), t.valid_from_date DESC, t.id`);
 const DK_NGAY = defineSql("pricing", "terms_on",
   `SELECT ${COT_DK}, NULL AS seller_name FROM prc_supply_term t WHERE t.valid_from_date <= ?1 AND (t.valid_to_date IS NULL OR t.valid_to_date >= ?1)`);
@@ -78,8 +83,13 @@ const VAI_MO = defineSql("pricing", "open_roles_of",
 const VAI_HUONG_TAT_CA = defineSql("pricing", "beneficiary_roles_all", "SELECT role_type_code, active FROM prc_beneficiary_role ORDER BY role_type_code");
 // Mã định danh 5.26: tên người tạo / người sửa loại đối tác qua view công bố nhãn nhân viên của staff (cạnh pricing → staff, chỉ tầng SQL); số hồ sơ đang mang từng loại qua
 // v_pty_open_role (chỉ đếm). Một tham số JSON (`json_each`) — câu tĩnh dù số id đổi.
-const TEN_NHAN_VIEN = defineSql("pricing", "staff_labels", "SELECT id, label FROM v_stf_staff_label WHERE id IN (SELECT value FROM json_each(?1))");
-const SO_HO_SO_THEO_VAI = defineSql("pricing", "open_role_counts", "SELECT role_type_code, count(DISTINCT party_id) AS n FROM v_pty_open_role GROUP BY role_type_code");
+// Tên «người tạo / người sửa» của danh mục (Mã định danh 5.26). ADR-0238 Phần 2 (Task 6 phần 2): tài khoản ở Thùng rác không trả tên (không phải dòng lịch sử của P2-1) ⇒ màn hiện trống
+// như «không còn tên» (view công bố v_stf_staff_trash).
+const TEN_NHAN_VIEN = defineSql("pricing", "staff_labels",
+  "SELECT id, label FROM v_stf_staff_label WHERE id IN (SELECT value FROM json_each(?1)) AND id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)");
+// ADR-0238 Phần 2 (Task 6 Bước 2; ruling 7a): vai của hồ sơ ở Thùng rác để nguyên (P2-2) nên số «hồ sơ đang mang loại» bỏ hồ sơ đó (cả tập, view công bố v_pty_party_trash).
+const SO_HO_SO_THEO_VAI = defineSql("pricing", "open_role_counts",
+  "SELECT role_type_code, count(DISTINCT party_id) AS n FROM v_pty_open_role WHERE party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t) GROUP BY role_type_code");
 const VAI_HUONG_THEM = defineSql("pricing", "beneficiary_role_insert",
   `INSERT INTO prc_beneficiary_role (role_type_code, active, created_at, created_by, updated_at, updated_by) VALUES (?1, 1, ?2, ?3, ?2, ?3)`);
 // Không có `AND active <> ?2`: dòng lệch cờ (đặt tay) vẫn được kéo về đúng trạng thái. `changes() > 0` = câu đứng ngay trước (cập nhật loại ở parties) đã đổi dòng —
@@ -88,8 +98,11 @@ const VAI_HUONG_DAT = defineSql("pricing", "beneficiary_role_set_active",
   `UPDATE prc_beneficiary_role SET active = ?2, updated_at = ?3, updated_by = ?4 WHERE role_type_code = ?1 AND changes() > 0`);
 // ADR-0155 Đ2.5: MỌI cặp (hồ sơ, vai trò được hưởng đang bật) — một câu cho cột «Cấp độ đại lý» (không lặp theo hồ sơ). Cùng điều kiện nối với `LA_HUONG` và `VAI_MO`
 // (view công bố v_pty_open_role, vai được hưởng đang bật); chỉ mã hồ sơ + mã vai, không tên, không liên hệ.
+// ADR-0238 Phần 2 (Task 6): vai của hồ sơ ở Thùng rác để NGUYÊN (khôi phục y nguyên — P2-2) nên câu bỏ hồ sơ đó (cả tập, view công bố v_pty_party_trash): cột «Cấp độ đại lý» và cấp của
+// tổ chức không còn nêu mã hồ sơ đã xoá.
 const VAI_MO_CUA_NGUOI_HUONG = defineSql("pricing", "open_beneficiary_roles_all",
-  `SELECT r.party_id, r.role_type_code FROM v_pty_open_role r JOIN prc_beneficiary_role b ON b.role_type_code = r.role_type_code AND b.active = 1 ORDER BY r.party_id, r.role_type_code`);
+  `SELECT r.party_id, r.role_type_code FROM v_pty_open_role r JOIN prc_beneficiary_role b ON b.role_type_code = r.role_type_code AND b.active = 1
+   WHERE r.party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t) ORDER BY r.party_id, r.role_type_code`);
 // Màn «Cấp độ đại lý» (đặc tả 2026-11-04-man-cap-dai-ly): hồ sơ đang mở mang vai trò được hưởng, kèm nhãn và có tài khoản hay chưa. Chỉ view công bố của parties, staff (mã, tên, loại hồ sơ); không liên hệ.
 const HO_SO_CAP_DAI_LY = defineSql("pricing", "cap_dai_ly_parties",
   `SELECT l.id, l.display_name, l.party_kind, EXISTS (SELECT 1 FROM v_stf_staff_label s WHERE s.party_id = l.id) AS co_tai_khoan FROM v_pty_party_label l
@@ -366,3 +379,39 @@ export const cauApCsDangKy = (db: D1Database, v: { id: string; partyId: string; 
   db.prepare(CS_DK_AP).bind(v.id, v.partyId, v.roleCode, v.ngayDuyet, v.at, v.approverId, v.policyId);
 export const cauThemGioiHanNhap =(db: D1Database, v: { id: string; tranTyLeBp: number; buocTien: number; tuLuc: string; tuLucDaDoc: string; at: string; by: string }): D1PreparedStatement =>
   db.prepare(GIOI_HAN_THEM).bind(v.id, v.tranTyLeBp, v.buocTien, v.tuLuc, v.at, v.by, v.tuLucDaDoc);
+
+// ---- Điều kiện chặn XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; lời chủ P2-2 2026-12-03: thoả thuận thương mại còn hiệu lực hoặc sắp áp thì phải đóng trước) -------------------
+// ?1 = TẬP HỒ SƠ (mảng JSON), ?2 = hôm nay (ngày Việt Nam). «Còn hiệu lực hoặc sắp áp» = chưa huỷ và ngày cuối chưa qua (cùng nghĩa R-PRC-5 / VIEC_DO_KHI_THOI_VAI). CHỈ gốc lắp ráp gọi.
+// Đường đóng thật: điều khoản — màn «Nhà cung cấp» (POST /api/pricing/cung-ung/:id/dong); mức riêng — màn «Hoa hồng đối tác» (/hoa-hong/:id/dong); cấp riêng — màn «Cấp độ đại lý» và
+// Danh bạ (/muc-rieng/:id/ket-thuc). Điều khoản bị lô XÁC NHẬN ĐƠN chép vào ord_service_terms (DK_NGAY ở ngày xác nhận) — xoá nhà cung cấp còn điều khoản mở sẽ làm hỏng xác nhận đơn của
+// người khác (trigger xoa_hs_ord_service_terms), nên điều kiện này là bắt buộc, không phải lọc đọc.
+export const DEM_DIEU_KHOAN_CUA_TAP = `(SELECT count(*) FROM prc_supply_term t WHERE (${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")})
+     AND (t.valid_to_date IS NULL OR t.valid_to_date >= ?2))`;
+export const DEM_MUC_RIENG_CUA_TAP = `(SELECT count(*) FROM prc_commission_rule r WHERE ${trongTap("r.target_party_id")} AND r.voided_at IS NULL
+     AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))`;
+export const DEM_CAP_RIENG_CUA_TAP = `(SELECT count(*) FROM prc_party_tier g WHERE ${trongTap("g.party_id")} AND g.voided_at IS NULL
+     AND (g.valid_to_date IS NULL OR g.valid_to_date >= ?2))`;
+/**
+ * Vòng sửa 1 (ruling 14): THỜI HẠN mọi điều khoản nhà cung cấp của tập (cả đã kết thúc) — mảng JSON [mã, ngày bắt đầu, ngày cuối|null] theo mã — để orders đếm đơn chờ «Chụp bù» (chép theo
+ * ngày xác nhận đã qua). Chỉ điều khoản nhà cung cấp: `termsOn` / `DK_NGAY` chỉ chép loại này sang bên khác bên đặt (người hưởng của bản chụp là chính bên đặt). Câu gác dùng ĐÚNG biểu
+ * thức này làm dấu vân: điều khoản của tập thêm / sửa sau lúc đọc ⇒ ném `dieu_khoan_doi` (khuôn phiên bản của nợ Trả sau — phần đơn ở orders mới cùng biểu thức).
+ */
+export const DK_KY_DIEU_KHOAN_CUA_TAP = `(SELECT json_group_array(json_array(k.id, k.valid_from_date, k.valid_to_date)) FROM (SELECT t.id, t.valid_from_date, t.valid_to_date
+     FROM prc_supply_term t WHERE ${trongTap("t.seller_party_id")} OR ${trongTap("t.supplier_party_id")} ORDER BY t.id) k)`;
+const KY_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_ky_dieu_khoan", `SELECT ${DK_KY_DIEU_KHOAN_CUA_TAP} AS ky`);
+const GAC_KY_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_gac_ky_dieu_khoan", cauGacVuongMau("dieu_khoan_doi", `${DK_KY_DIEU_KHOAN_CUA_TAP} IS NOT ?2`));
+export async function kyDieuKhoanCuaTap(db: D1Database, tap: readonly string[]): Promise<string> {
+  return (await db.prepare(KY_DIEU_KHOAN).bind(JSON.stringify(tap)).first<{ ky: string }>())?.ky ?? "[]";
+}
+export const cauGacKyDieuKhoanCuaTap = (db: D1Database, tap: readonly string[], ky: string): D1PreparedStatement => db.prepare(GAC_KY_DIEU_KHOAN).bind(JSON.stringify(tap), ky);
+const VUONG_XOA = defineSql("pricing", "xoa_ho_so_vuong",
+  cauDemVuongMau([["dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP], ["muc_hoa_hong_rieng", DEM_MUC_RIENG_CUA_TAP], ["cap_rieng", DEM_CAP_RIENG_CUA_TAP]]));
+const GAC_DIEU_KHOAN = defineSql("pricing", "xoa_ho_so_gac_dieu_khoan", gacTuDem("dieu_khoan_cung_ung", DEM_DIEU_KHOAN_CUA_TAP));
+const GAC_MUC_RIENG = defineSql("pricing", "xoa_ho_so_gac_muc_rieng", gacTuDem("muc_hoa_hong_rieng", DEM_MUC_RIENG_CUA_TAP));
+const GAC_CAP_RIENG = defineSql("pricing", "xoa_ho_so_gac_cap_rieng", gacTuDem("cap_rieng", DEM_CAP_RIENG_CUA_TAP));
+export async function demThoaThuanCuaTap(db: D1Database, tap: readonly string[], homNay: string): Promise<{ dieu_khoan_cung_ung: number; muc_hoa_hong_rieng: number; cap_rieng: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap), homNay).first<{ dieu_khoan_cung_ung: number; muc_hoa_hong_rieng: number; cap_rieng: number }>();
+  return { dieu_khoan_cung_ung: r?.dieu_khoan_cung_ung ?? 0, muc_hoa_hong_rieng: r?.muc_hoa_hong_rieng ?? 0, cap_rieng: r?.cap_rieng ?? 0 };
+}
+export const cauGacThoaThuanCuaTap = (db: D1Database, tap: readonly string[], homNay: string): D1PreparedStatement[] =>
+  [GAC_DIEU_KHOAN, GAC_MUC_RIENG, GAC_CAP_RIENG].map((sql) => db.prepare(sql).bind(JSON.stringify(tap), homNay));

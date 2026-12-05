@@ -119,7 +119,11 @@ export const loiMoiNhanDuoc = (lm: Pick<LmDong, "status" | "expires_at" | "phone
 
 // ---- POST /api/to-chuc/loi-moi/nhan — thân `{ ma }` hoặc `{ loiMoiId }` (Đ7.4). ----
 // Cổng ở chỗ khai route: ô `order.create` (cùng lý do với GET /api/to-chuc/cua-toi). Lời kiểm vai «người được mời» nằm ở đây (số đăng nhập, Đ2.6, lời mời, người mời còn quyền).
-export async function nhanLoiMoi(ctx: Ctx<"staff">, luot: LuotThu): Promise<Response> {
+export async function nhanLoiMoi(
+  ctx: Ctx<"staff">, luot: LuotThu,
+  /** ADR-0238 Phần 2 (Task 5 Bước 4): cổng hồ sơ đã xoá do THÂN route truyền vào (`ctx.chanGhiHoSoDaXoa`); chạy ngay sau khi lời mời được nhận ra (mã / lời mời đúng của người gọi). */
+  chanXoa: (orgPartyId: string) => Promise<Response | null>,
+): Promise<Response> {
   const { env, staff } = ctx;
   const body = await readJson(ctx.request);
   const coMa = body !== null && Object.hasOwn(body, "ma");
@@ -144,6 +148,8 @@ export async function nhanLoiMoi(ctx: Ctx<"staff">, luot: LuotThu): Promise<Resp
   }
   if (!lm || !loiMoiNhanDuoc(lm, so, at)) return MA_SAI();
   if (ids) await luot.bo(ids);
+  const xoa = await chanXoa(lm.org_party_id); // tổ chức đã xoá (cả tập) ⇒ 410 trước mọi kiểm trạng thái (trigger xoa_hs_pty_party_relationship chặn chèn «Thành viên của»)
+  if (xoa) return xoa;
   // Tài khoản hợp lệ (Đ2.6): giữ quyền Đối tác, không giữ quyền nào khác, không ngưng.
   if (!staff.partyId || (await ctx.taiKhoanGanDuoc(staff.partyId)) !== "DUOC") {
     return error(409, "org_account_invalid", "Tài khoản của bạn không gắn vào tổ chức được: chỉ tài khoản Đối tác đang dùng mới nhận được lời mời.");

@@ -123,6 +123,7 @@ export const app = (await bundle(
   'export { default, taoAppChoKhungThu } from "./index"; export { createSessionToken } from "./modules/auth/session"; export { listAll } from "./modules/audit/repository"; export { xoaBoNhoVanNghia } from "./modules/tro-ly/van-nghia";' +
     ' export { isSingleDevice } from "./modules/auth/session-ledger"; export { accountRoleCodesOf, getActiveStaff } from "./modules/staff"; export { docTapNhieuMay } from "./modules/auth";' +
     ' export { chuyenChoTinTheoId, dongBoChuyenChoDon, suKienTheoYeuCau } from "./modules/van-chuyen"; export { cauDatCocKhiXacNhan, tienDonVe, nhacHanTraSau } from "./modules/billing"; export { dongChuyenTheoId } from "./modules/thongbao";' +
+    ' export { vuongXoaHoSo, cauGacXoaHoSo, vuongXoaTaiKhoan, cauGacXoaTaiKhoan } from "./index";' +
     ' export { syncCatalog } from "./modules/catalog/service"; export { auditStatement } from "./modules/audit"; export { giaDaiLyNhieuDon, phanThuongMaiCuaDon } from "./modules/orders"; export { donPhieuDangKy } from "./modules/dang-ky"; export { lamMoiBanDungThu, lamMoiNeuDenMoc } from "./ban-dung-thu";', // ADR-0186: bài src/tac-nhan-tu-dong.test.ts gọi thẳng hàm lệnh đồng bộ và hàm dựng câu nhật ký; ADR-0182: src/cong-no-dai-ly.test.ts so giá đại lý đọc nhiều đơn với từng đơn; ADR-0208 Đ8: src/modules/dang-ky/don-phieu.test.ts gọi thẳng hàm lệnh của tác nhân dọn phiếu
 ));
 
@@ -355,7 +356,11 @@ export function khoR2Gia() {
  *   người khác vừa đổi chuyến / đơn giữa lúc đọc và lúc ghi). Không thay luật nào.
  */
 const GHI_DE_DUOC_PHEP = ["dongBangTin", "baoThayDoiChuyen"]; // baoThayDoiChuyen: CHỈ để bài NHÌN lời gọi hàm tiêm (ADR-0052 D6.3) — không nới luật nghiệp vụ
-const TIEM_NEM_LOI_DUOC_PHEP = ["donDaCoTien", "donConKhachTrenChuyenMo", "donConVeMo", "cauChanKhachTrenChuyen", "cauChanVeMo", "cauChanDonCoTien"]; // ADR-0238 Task 3 vòng sửa 1 (m1)
+const TIEM_NEM_LOI_DUOC_PHEP = [
+  "donDaCoTien", "donConKhachTrenChuyenMo", "donConVeMo", "cauChanKhachTrenChuyen", "cauChanVeMo", "cauChanDonCoTien", // ADR-0238 Task 3 vòng sửa 1 (m1)
+  // ADR-0238 Phần 2 Task 3: lệnh Xoá / Khôi phục hồ sơ, tài khoản phải trả 503 (không chạy lô) khi điều kiện hay câu của module khác không có — chỉ để bài NHÌN đường từ chối kín.
+  "vuongXoaHoSo", "cauGacXoaHoSo", "vuongXoaTaiKhoan", "cauGacXoaTaiKhoan", "cauHoSoTaiKhoanVaoThungRac", "cauHoSoTaiKhoanRaThungRac", "cauTatThongBaoTaiKhoan", "cauGacHoSoChuaCoTaiKhoan",
+];
 export function world(tuyChon = {}) {
   if (tuyChon.ghiDe !== undefined) {
     const la = Object.keys(tuyChon.ghiDe).filter((k) => !GHI_DE_DUOC_PHEP.includes(k));

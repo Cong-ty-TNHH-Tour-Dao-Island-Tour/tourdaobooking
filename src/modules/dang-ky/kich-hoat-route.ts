@@ -12,7 +12,7 @@ import type { Ctx } from "../../shared/router.ts";
 import { auditStatement } from "../audit";
 import { clearAttempts } from "../auth";
 import { getMaintenanceState, maintenanceResponse } from "../maintenance";
-import { datPinKichHoatStatements, hashPin, validateFreshPin } from "../staff";
+import { datPinKichHoatStatements, hashPin, taiKhoanTrongThungRac, validateFreshPin } from "../staff";
 import { cookieKetThucPhienDangKy, docPhienDangKy } from "./phien.ts";
 import {
   cauAnDanhDanhTinh, cauCanhKichHoat, cauChotKichHoat, cauKichHoatPhieu, chinhSachHienHanh, emailCuaDanhTinh, phieuDeXem, phieuKichHoat, suKienNguoiDangKyStatement, tieuMa,
@@ -30,7 +30,9 @@ const XIN_MA_MOI = " Mã xác nhận vừa nhập đã dùng rồi; nếu cần 
 function loiLoKichHoat(e: unknown): Response | null {
   const m = e instanceof Error ? e.message : "";
   if (/dk_activation_late/.test(m)) return error(409, "activation_expired", `Đã quá hạn đặt mã PIN. Hãy liên hệ Tour Đảo để được gửi lại lời mời.${XIN_MA_MOI}`);
-  if (/dk_activation_state|dk_activation_done|dk_activation_account|UNIQUE constraint failed: dk_decision/.test(m)) {
+  // ADR-0238 Phần 2 (Task 5 Bước 4; kế hoạch «Quyết định», Trọng tâm soát 1): tài khoản đã ở Thùng rác ⇒ trigger xoa_tk_khong_mo_lai chặn câu đặt PIN + bật (`da_xoa:`). Trả ĐÚNG câu chung
+  // của phiếu không còn chờ kích hoạt — không 410 (router), không ai dò được tài khoản nào đã xoá.
+  if (/dk_activation_state|dk_activation_done|dk_activation_account|UNIQUE constraint failed: dk_decision|\bda_xoa:/.test(m)) {
     return error(409, "activation_not_pending", `Phiếu này không còn chờ đặt mã PIN. Nếu bạn đã đặt mã PIN, hãy vào màn Đăng nhập.${XIN_MA_MOI}`);
   }
   return null;
@@ -61,6 +63,9 @@ export async function datPinKichHoat({ request, env }: Ctx<"public">): Promise<R
   if (!email) return KHONG_CHO_KICH_HOAT();
   const kiem = await kiemMaEmail(env, request, email, body?.ma, chinhSach, nowMs);
   if (!kiem.ok) return kiem.res;
+  // ADR-0238 Phần 2 (đợt sửa cuối Task 7b mục 11; soát Task 5, nhỏ 2): tài khoản của phiếu đã ở Thùng rác ⇒ trả câu TRƠN của phiếu không còn chờ TRƯỚC khi tiêu mã — giống hệt nhánh kiểm
+  // trạng thái ở trên, người đăng ký không mất mã (khôi phục rồi dùng lại được trong hạn). Lô vẫn giữ lưới «da_xoa:» của trigger (loiLoKichHoat) cho lệnh Xoá chen giữa.
+  if (await taiKhoanTrongThungRac(env.DB, p.staff_id)) return KHONG_CHO_KICH_HOAT();
   if (!(await tieuMa(env.DB, kiem.dong.id, at, chinhSach.code_max_attempts))) return error(401, "invalid_code", CAU_SAI_MA);
   await clearAttempts(env.DB, null, kiem.dat.ids);
 

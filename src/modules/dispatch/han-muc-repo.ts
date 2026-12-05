@@ -77,10 +77,12 @@ const DEM_THEO_NGUOI = defineSql(
 );
 
 /** Bảng chọn người (ADR điều 10): các lần Từ chối CHÍNH đơn ?1, mới nhất trước. Nguồn là sổ sự kiện — KHÔNG nhật ký (ADR-0131 giữ nguyên). */
+// ADR-0238 Phần 2 (Task 6 phần 2): «lần Từ chối trước» chỉ để đánh dấu người trong ô chọn người phụ trách — ô chọn bỏ người đã xoá, nên lần Từ chối của hồ sơ ở Thùng rác cũng bỏ
+// (không lộ mã; dòng sự kiện để nguyên — view công bố v_pty_party_trash).
 const TU_CHOI_CUA_DON = defineSql(
   "dispatch",
   "tu_choi_cua_don",
-  `SELECT party_id, occurred_at, reason_code FROM dsp_release_event WHERE order_id = ?1 AND kind_code = 'REFUSE' ORDER BY seq DESC`,
+  `SELECT party_id, occurred_at, reason_code FROM dsp_release_event WHERE order_id = ?1 AND kind_code = 'REFUSE' AND party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t) ORDER BY seq DESC`,
 );
 
 const CAI_DAT_HIEN_HANH = defineSql(

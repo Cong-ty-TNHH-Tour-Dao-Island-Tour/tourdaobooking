@@ -4017,6 +4017,8 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
 .sheet-canh-bao { display: flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); margin: 0 auto var(--s3); color: var(--c-danger-text); background: var(--c-danger-soft); border: 1px solid var(--c-danger-border); border-radius: var(--radius-pill); }
 .sheet-foot.sheet-foot-xac-nhan { display: flex; flex-direction: column-reverse; gap: var(--s2); }
 .sheet-foot-xac-nhan .btn { min-height: var(--tap-min); }
+/* Hộp có ô lý do (web/hop-ly-do.ts): câu lỗi nhiều dòng (409 «còn vướng» của Xoá hồ sơ / tài khoản — ADR-0238 Phần 2) giữ xuống dòng, vẫn tự ngắt dòng dài. */
+.hop-ly-do-loi { white-space: pre-line; }
 @media (min-width: 641px) {
   .sheet-foot.sheet-foot-xac-nhan { flex-direction: row; justify-content: space-between; }
 }
@@ -4607,6 +4609,13 @@ body[data-khung-goc] :is(.chip, .vc-chip, .vc-alert) { font-weight: var(--fw-reg
 body[data-khung-goc] .rong > strong { font-weight: var(--fw-regular); color: var(--c-text); }
 /* Cùng luật cho câu chính của khuôn trạng thái chung khi rỗng (đợt C, 25/11/2026): trạng thái rỗng nói khẽ, không phải thứ đậm của khối. */
 body[data-khung-goc] .trang-thai[data-loai="rong"] .trang-thai-tieu-de { font-weight: var(--fw-regular); }
+/* Khối rỗng GỌN (web/thung-rac.ts, sửa sau đánh giá giao diện 5/12/2026): khối nào rỗng mà trang còn khối có dữ liệu thì chỉ một dòng chữ, không vòng hình; rỗng cả trang giữ khuôn đầy đủ. */
+body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] { padding: 0 var(--kg-dem) var(--s3); text-align: left; align-items: flex-start; max-width: none; margin: 0; }
+body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] > .vong { display: none; }
+body[data-khung-goc] .khoi[data-gon] .trang-thai[data-loai="rong"] .trang-thai-tieu-de { font-size: var(--fs-step-3); color: var(--c-text-muted); }
+/* Dòng của trang «Dữ liệu đã xoá» ở khối hẹp (điện thoại): phần chữ kín hàng, nút «Khôi phục» xuống dưới — không ép nhãn «Cá nhân» bẻ giữa chữ. */
+body[data-khung-goc] .ds-dong > .dong[data-nut-xuong] > .dong-chu { flex-basis: 100%; }
+@container khoi (min-width: 560px) { body[data-khung-goc] .ds-dong > .dong[data-nut-xuong] > .dong-chu { flex-basis: var(--kg-cot-dai); } }
 
 /* -- Khuôn Tổng quan (đợt B, 24/11/2026): đầu trang (đoạn dẫn hoặc bộ chọn ngày bên trái, tối đa MỘT nút chính bên phải) → dải số (tuỳ chọn, một khối)
    → lưới khối (.luoi; mỗi khối khai data-cot 3 · 4 · 6 · 8 hoặc kín hàng). Dòng thời gian của Điều phối xe là vùng tự do trong một khối (sổ ngoại lệ).

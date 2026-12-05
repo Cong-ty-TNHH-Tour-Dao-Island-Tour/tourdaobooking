@@ -1,6 +1,6 @@
 // Luật quyền của Vé hỗ trợ (ADR-0119): MỘT hàm thuần quyết định mọi quyền đọc/xử lý/chuyển nhóm của một phiếu. Không I/O.
 // Ô `feedback.triage` của MATRIX vẫn CHỈ Toàn quyền; tư cách thành viên nhóm là dữ liệu `fbk_team_member` do route nạp rồi truyền vào đây.
-// Hàm này nằm trong GUARDS của src/route-write-guard.test.ts: mọi route ghi mới phải gọi nó (hoặc `can`) và DÙNG kết quả.
+// Hàm này nằm trong GUARDS của tests/audit/gom-route.mjs (hàng rào 2, bài ở src/route-write-guard.test.ts): mọi route ghi mới phải gọi nó (hoặc `can`) và DÙNG kết quả.
 import { can, isExternalPermission, type PermissionHolder } from "../../shared/permissions.ts";
 import { NHOM_KY_THUAT_ID, type TeamRole } from "../../shared/ve-ho-tro.ts";
 

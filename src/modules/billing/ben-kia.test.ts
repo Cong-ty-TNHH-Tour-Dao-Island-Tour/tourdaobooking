@@ -650,7 +650,9 @@ test("hai nơi (P10): soDuGiuHo cộng ĐÚNG tập loại dòng của trigger b
   assert.deepEqual(trig, [["HELD", "REFUND", "SETTLEMENT"]], "trigger có đúng một tập loại dòng");
   assert.deepEqual([...(R.LOAI_DONG_GIU_HO ?? [])].sort(), trig[0], "hằng TS = tập của trigger");
   const repo = readFileSync(new URL("./repository.ts", import.meta.url), "utf8");
-  const pending = repo.slice(repo.indexOf('"pending_company"'), repo.indexOf("export const pendingCompany"));
+  // Bổ sung ruling 38: thân của PENDING_COMPANY nằm ở hằng KHOAN_CHO_XAC_NHAN (dùng chung với điều kiện chặn Xoá «còn khoản thu chờ xác nhận») — đọc từ hằng đó tới hết hàm đọc.
+  const pending = repo.slice(repo.indexOf("const KHOAN_CHO_XAC_NHAN"), repo.indexOf("export const pendingCompany"));
+  assert.ok(pending.includes('"pending_company"') && pending.includes("${KHOAN_CHO_XAC_NHAN}"), "PENDING_COMPANY dựng từ KHOAN_CHO_XAC_NHAN");
   assert.deepEqual(tapSau(pending, "b.kind_code"), [trig[0]], "PENDING_COMPANY cùng tập");
   // Mẫu hành vi: dòng thương mại không kéo số dư giữ hộ xuống; dòng quyết toán thì có.
   const dong = [

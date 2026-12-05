@@ -6,6 +6,7 @@ import { PERMISSION_CODES, isPermissionCode, type PermissionCode } from "../../s
 import { defineSql } from "../../shared/sql-registry.ts";
 import { GOC_QUYEN_XOA_THU_TU, ROLES, ROLE_CODES, type GocQuyenXoa } from "../../shared/roles.ts";
 import { cauChotMau } from "../../shared/quyen-xoa-theo-vai.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 
 export const NO_PARTY_LABEL = "(chưa có hồ sơ)";
 
@@ -266,8 +267,10 @@ export const SQL_DAU_VAN_CHINH_SACH = GOC_QUYEN_XOA_THU_TU.map((g) => `(${bieuTh
 /**
  * CÂU CHỌN TÀI KHOẢN DÙNG CHUNG (đặc tả §8 «Thứ tự với Phần 2»): tài khoản có hồ sơ và đang mở ít nhất một vai tài khoản NỘI BỘ, KỂ CẢ ĐANG NGƯNG. Vai bên ngoài không có ở đây vì «Quyền xoá» không bao giờ
  * tới vai bên ngoài (effectivePermissions loại) — thu hẹp CÓ CHỦ Ý để dấu vân vài KB thay vì cả ~1000 tài khoản đối tác. «Đang mở» theo view v_pty_account_open_role: cùng định nghĩa với nguồn sinh quyền.
+ * BỎ QUA tài khoản ở Thùng rác (ADR-0238 Phần 2, Task 3 Bước 0; view v_stf_staff_trash): trigger xoa_tk_stf_permission chặn chèn quyền cho nó nên một tài khoản đã xoá sẽ làm đổ cả lô đổi công tắc.
+ * Khôi phục tài khoản phải tính lại «Quyền xoá» theo L1 trong cùng lô (đóng dòng Thùng rác TRƯỚC mọi câu chèn stf_permission). Tài khoản vào Thùng rác giữa lúc xem trước và lúc lưu làm dấu vân đổi ⇒ 409.
  */
-export const CHON_TAI_KHOAN_TU = `FROM staff s WHERE s.party_id IS NOT NULL AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_NOI_BO}))`;
+export const CHON_TAI_KHOAN_TU = `FROM staff s WHERE s.party_id IS NOT NULL AND EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_NOI_BO})) AND NOT EXISTS (SELECT 1 FROM v_stf_staff_trash tr WHERE tr.staff_id = s.id)`;
 const lietKe = (nguon: string): string => `COALESCE((SELECT group_concat(c, ',') FROM (${nguon} ORDER BY 1)), '')`;
 const SQL_VAI = lietKe(`SELECT r2.role_type_code AS c FROM v_pty_account_open_role r2 WHERE r2.party_id = s.party_id AND r2.role_type_code IN (${SQL_MA_VAI_NOI_BO})`);
 const SQL_QUYEN = lietKe(`SELECT p3.permission_type_code AS c FROM stf_permission p3 WHERE p3.staff_id = s.id AND p3.valid_to_at IS NULL`);
@@ -321,18 +324,24 @@ export const chenChinhSachStatement = (db: D1Database, v: { goc: GocQuyenXoa; ba
 const DEM_KIEU_CU = defineSql(
   "staff",
   "quyen_xoa_dem_kieu_cu",
+  // ADR-0238 Phần 2 (Task 6 Bước 2; ruling 9): tài khoản ở Thùng rác không đếm (quyền của nó để nguyên tới khi khôi phục) — câu đọc này không đi qua câu chọn tài khoản chung.
   `SELECT count(DISTINCT s.id) AS n FROM staff s JOIN v_stf_quyen_mo q ON q.staff_id = s.id AND q.permission_code = ?1
-   WHERE NOT EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_TAT_CA}))`,
+   WHERE NOT EXISTS (SELECT 1 FROM v_pty_account_open_role r WHERE r.party_id = s.party_id AND r.role_type_code IN (${SQL_MA_VAI_TAT_CA}))
+     AND s.id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)`,
 );
 export async function demTaiKhoanKieuCuGiuQuyen(db: D1Database, goc: GocQuyenXoa): Promise<number> {
   return (await db.prepare(DEM_KIEU_CU).bind(goc).first<{ n: number }>())?.n ?? 0;
 }
 
-/** Người đang giữ dòng «Cộng thêm» «Quyền xoá» — «cấp riêng» ở danh sách tài khoản. */
+/**
+ * Người đang giữ dòng «Cộng thêm» «Quyền xoá» — «cấp riêng» ở danh sách tài khoản. ADR-0238 Phần 2 (Task 5 Bước 2; ruling 9): bỏ tài khoản ở Thùng rác (dòng «Cộng thêm» của nó để nguyên
+ * để khôi phục y nguyên, nhưng không hiện ở khối «Người giữ Quyền xoá»). Chỉ accounts gọi (màn Quản lý tài khoản).
+ */
 const NGUOI_CAP_RIENG = defineSql(
   "staff",
   "quyen_xoa_nguoi_cap_rieng",
-  `SELECT staff_id FROM stf_permission_adjustment WHERE permission_type_code = 'DATA_TRASH' AND direction = 'ADD' AND valid_to_at IS NULL`,
+  `SELECT staff_id FROM stf_permission_adjustment WHERE permission_type_code = 'DATA_TRASH' AND direction = 'ADD' AND valid_to_at IS NULL
+     AND staff_id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)`,
 );
 export async function docNguoiCapRiengQuyenXoa(db: D1Database): Promise<Set<string>> {
   return new Set((await db.prepare(NGUOI_CAP_RIENG).all<{ staff_id: string }>()).results.map((r) => r.staff_id));
@@ -354,3 +363,31 @@ export const cauChotDoiCongTac = (db: D1Database, dauVan: string): D1PreparedSta
 export const DIEU_KIEN_HONG_QUAN_TRI_KHAC = `NOT (${OTHER_ADMIN(1)})`;
 const CHOT_QUAN_TRI_KHAC = defineSql("staff", "quyen_xoa_chot_quan_tri_khac", cauChotMau("quanTriKhac", DIEU_KIEN_HONG_QUAN_TRI_KHAC));
 export const cauChotQuanTriKhac = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(CHOT_QUAN_TRI_KHAC).bind(staffId);
+
+// ---- Điều kiện chặn XOÁ TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định», Trọng tâm soát 2) ------------------------------------------------------------
+// ?1 = tài khoản bị xoá. CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng; câu gác đứng đầu lô Xoá (hai Toàn quyền xoá lẫn nhau cùng lúc ⇒ lô sau vấp câu gác).
+/** Toàn quyền CÒN LẠI: đang hoạt động (`staff.active = 1` — view v_stf_toan_quyen KHÔNG lọc active), không ở Thùng rác (v_stf_staff_trash), khác `?1`, giữ SUPER_ADMIN đang mở. */
+export const DEM_TOAN_QUYEN_CON_LAI = `(SELECT count(*) FROM staff s WHERE s.active = 1 AND s.id <> ?1 AND s.id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)
+     AND EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = s.id AND p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL))`;
+const DEM_TQ = defineSql("staff", "xoa_dem_toan_quyen_con_lai", `SELECT ${DEM_TOAN_QUYEN_CON_LAI} AS n`);
+export async function demToanQuyenConLai(db: D1Database, tru: string): Promise<number> {
+  return (await db.prepare(DEM_TQ).bind(tru).first<{ n: number }>())?.n ?? 0;
+}
+const GIU_QUYEN = (ma: "SUPER_ADMIN" | "ADMIN"): string =>
+  `EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = ?1 AND p.permission_type_code = '${ma}' AND p.valid_to_at IS NULL)`;
+/** «Toàn quyền cuối cùng»: tài khoản đang giữ SUPER_ADMIN và không còn Toàn quyền nào khác (xét trong câu — quyền cấp chen giữa cũng bị bắt). Tài khoản không giữ thì không bị chặn nhầm. */
+export const DEM_TOAN_QUYEN_CUOI = `(${GIU_QUYEN("SUPER_ADMIN")} AND ${DEM_TOAN_QUYEN_CON_LAI} = 0)`;
+/** «Quản trị viên cuối cùng» (bất biến R-N1-5 đếm quyền ADMIN): CHÍNH câu bảo vệ OTHER_ADMIN có sẵn, chỉ khi tài khoản bị xoá đang giữ ADMIN — xoá Kế toán không bị chặn nhầm. */
+export const DEM_QUAN_TRI_CUOI = `(${GIU_QUYEN("ADMIN")} AND NOT ${OTHER_ADMIN(1)})`;
+const VUONG_XOA = defineSql("staff", "xoa_tai_khoan_vuong", cauDemVuongMau([["toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI], ["quan_tri_cuoi", DEM_QUAN_TRI_CUOI]]));
+const GAC_TOAN_QUYEN = defineSql("staff", "xoa_tai_khoan_gac_toan_quyen", gacTuDem("toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI));
+const GAC_QUAN_TRI = defineSql("staff", "xoa_tai_khoan_gac_quan_tri", gacTuDem("quan_tri_cuoi", DEM_QUAN_TRI_CUOI));
+/** Hồ sơ gắn tài khoản (?2, NULL = chưa có) vẫn là hồ sơ đã đọc — đổi giữa lúc đọc và lúc ghi thì mọi câu gác theo tập hồ sơ đã xét sai hồ sơ. */
+export const DK_HO_SO_TAI_KHOAN_DOI = `(SELECT s.party_id FROM staff s WHERE s.id = ?1) IS NOT ?2`;
+const GAC_HO_SO = defineSql("staff", "xoa_tai_khoan_gac_ho_so", cauGacVuongMau("ho_so_tai_khoan_doi", DK_HO_SO_TAI_KHOAN_DOI));
+export async function demQuyenCuoi(db: D1Database, staffId: string): Promise<{ toan_quyen_cuoi: number; quan_tri_cuoi: number }> {
+  const r = await db.prepare(VUONG_XOA).bind(staffId).first<{ toan_quyen_cuoi: number; quan_tri_cuoi: number }>();
+  return { toan_quyen_cuoi: r?.toan_quyen_cuoi ?? 0, quan_tri_cuoi: r?.quan_tri_cuoi ?? 0 };
+}
+export const cauGacTaiKhoan = (db: D1Database, staffId: string, partyId: string | null): D1PreparedStatement[] =>
+  [db.prepare(GAC_HO_SO).bind(staffId, partyId), db.prepare(GAC_TOAN_QUYEN).bind(staffId), db.prepare(GAC_QUAN_TRI).bind(staffId)];

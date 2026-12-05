@@ -20,6 +20,7 @@ import type { KetQuaLoiMoi, KhungGioHanhChinh } from "./ban-hang-phu-trach.ts";
 import { canAccessOrders, isOffice, passesAccountsGate, passesAdminGate, type PermissionCode } from "./permissions.ts";
 import { quyenThat } from "./xem-nhu-vai.ts";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "./thung-rac.ts";
+import { CAU_CHUA_KIEM_HO_SO, CAU_CHUA_KIEM_TAI_KHOAN, type VuongXoa } from "./thung-rac-ho-so.ts";
 import type { TruongDaGiai } from "./ui-truong.ts";
 import { chonTuCach, type KetQuaChonTuCach, type TuCachDong } from "./booker.ts";
 
@@ -94,7 +95,8 @@ export interface BaoThayDoiDon { orderId: string; thayDoi: ThayDoiDon; handlerTr
 
 export interface BanHangNoi {
   laBanHangPhuTrach: (staffId: string, orderId: string) => Promise<boolean>;
-  kiemBanHangMoi: (staffId: string) => Promise<{ ok: true; partyId: string; name: string } | { ok: false; message: string }>;
+  /** `ngung: true` = tài khoản lẽ ra mời được nhưng không còn hoạt động (ngưng / đã xoá) — chỉ khi đó route hỏi cổng tài khoản đã xoá (ADR-0238 Phần 2, đợt sửa cuối Task 7b mục 12). */
+  kiemBanHangMoi: (staffId: string) => Promise<{ ok: true; partyId: string; name: string } | { ok: false; message: string; ngung?: true }>;
   /** Như `kiemBanHangMoi` nhưng đi từ HỒ SƠ (ý định mời ghi trên đơn là hồ sơ). */
   kiemBanHangMoiTheoHoSo: (partyId: string) => Promise<{ ok: true; partyId: string; name: string; staffId: string } | { ok: false; message: string }>;
   danhSachBanHangMoi: () => Promise<{ staffId: string; name: string }[]>;
@@ -442,6 +444,40 @@ export interface Ctx<A extends Access = Access> {
    * Lệnh được miễn (sổ tiền ADR-0165 Đ3, Xoá, Khôi phục, Sổ công nợ, gộp hồ sơ…) KHÔNG gọi hàm này — danh sách có tên ở luật CONG_DON_DA_XOA của src/route-write-guard.test.ts.
    */
   chanGhiDonDaXoa: (...orderIds: string[]) => Promise<Response | null>;
+  /**
+   * CỔNG GHI HỒ SƠ / TÀI KHOẢN ĐÃ XOÁ (ADR-0238 Phần 2, Task 5 Bước 4; ruling 3 của sổ điều phối; ADR-0164 Đ4 «từ chối … mọi lệnh sửa nó»; Hiến chương 5.1 — lớp máy chủ đi đôi trigger 0198).
+   * Khuôn `chanGhiDonDaXoa`: route gọi SAU mọi cổng «ai được chạm bản ghi này» của chính nó (ghế không thấy giữ 403 / 404 cũ — kế hoạch «410 hay 404») và TRƯỚC kiểm trạng thái, lô ghi,
+   * dựng thân trả về. Một mã đang ở Thùng rác ⇒ 410 «Dữ liệu này đã bị xoá» cho MỌI người, kể cả Toàn quyền (ghi vào bản ghi đã xoá phải khôi phục trước); không ⇒ `null`. Mã rỗng / null bỏ
+   * qua (route truyền thẳng cột có thể trống). Không tiêm / đọc lỗi ⇒ 503 (từ chối kín, không đoán «còn sống»).
+   * Hồ sơ: CẢ TẬP — hồ sơ phụ đã gộp vào hồ sơ đã xoá cũng là đã xoá (view v_pty_party_trash; kế hoạch «Tập hồ sơ»). Tài khoản: dòng mở của stf_staff_trash.
+   * Lệnh được miễn (đăng nhập, kích hoạt, phiếu xoá dữ liệu cá nhân, sổ tiền, Xoá / Khôi phục…) KHÔNG gọi hai hàm này — danh sách có tên ở tests/audit/thung-rac-ho-so-ghi-ds.mjs.
+   */
+  chanGhiHoSoDaXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>;
+  chanGhiTaiKhoanDaXoa: (...staffIds: (string | null | undefined)[]) => Promise<Response | null>;
+  /**
+   * XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»; ruling 6) — bốn hàm do gốc lắp ráp ghép từ module chủ dữ liệu (orders, dispatch, van-chuyen, billing,
+   * pricing, parties, dang-ky, feedback, staff). `vuong…`: danh sách còn vướng (rỗng = được xoá) để trả 409 nói rõ từng điều. `cauGac…`: câu gác CHƯA CHẠY cùng định nghĩa — lệnh Xoá đặt
+   * chúng ĐẦU lô, trước câu chèn dòng Thùng rác (lời báo mang dấu `DAU_VUONG_XOA`, `loaiVuongXoa` dịch). KHÔNG tự kiểm quyền (route hỏi `quyenXoaHoSo` / `quyenXoaTaiKhoan` trước).
+   * `null` = không tiêm / đọc lỗi ⇒ route chặn 503 (không đoán «không vướng», không chạy lô thiếu câu gác).
+   */
+  vuongXoaHoSo: (partyId: string) => Promise<VuongXoa[] | null>;
+  cauGacXoaHoSo: (partyId: string) => Promise<D1PreparedStatement[] | null>;
+  vuongXoaTaiKhoan: (staffId: string) => Promise<VuongXoa[] | null>;
+  /** `partyId` = mã hồ sơ route ĐÃ đọc và dùng cho dòng Thùng rác hồ sơ của cùng lô — câu gác so đúng mã này (đợt sửa cuối Task 7b mục 10). */
+  cauGacXoaTaiKhoan: (staffId: string, partyId: string | null) => Promise<D1PreparedStatement[] | null>;
+  /**
+   * LÔ XOÁ / KHÔI PHỤC TÀI KHOẢN (ADR-0238 Phần 2, Task 3; kế hoạch «Một lệnh cho tài khoản và hồ sơ của nó») — câu CHƯA CHẠY của module khác cho MỘT lô của `accounts` (accounts không
+   * import parties / thongbao, không có cạnh tới chúng — khuôn `cauChanDonCoTien`): dòng Thùng rác `nguon = 'TAI_KHOAN'` của hồ sơ gắn tài khoản (parties: chèn khi Xoá, đóng khi Khôi phục) và
+   * câu tắt mọi máy nhận tin đẩy của tài khoản (thongbao — tắt CÙNG lô Xoá, không chạy sau lô). `null` = không tiêm / dựng lỗi ⇒ route chặn 503, không chạy lô thiếu câu.
+   */
+  cauHoSoTaiKhoanVaoThungRac: (partyId: string, v: { at: string; by: string; lyDo: string | null }) => D1PreparedStatement | null;
+  cauHoSoTaiKhoanRaThungRac: (partyId: string, v: { at: string; by: string; lyDo: string }) => D1PreparedStatement | null;
+  cauTatThongBaoTaiKhoan: (staffId: string, at: string, by: string) => D1PreparedStatement | null;
+  /**
+   * Lô Xoá HỒ SƠ (ADR-0238 Phần 2, Task 3): câu gác CHƯA CHẠY của staff «hồ sơ vẫn chưa có tài khoản» (parties không đọc bảng staff) — tài khoản tạo chen giữa lúc đọc và lúc ghi ⇒
+   * cả lô lui (dấu `DAU_HO_SO_VUA_GAN_TAI_KHOAN`). `null` = không tiêm / dựng lỗi ⇒ route chặn 503.
+   */
+  cauGacHoSoChuaCoTaiKhoan: (partyId: string) => D1PreparedStatement | null;
   /** ADR-0175 Đ3 mục 3: số khách đã dùng vé (lượt quét DA_TINH chưa bỏ) theo id dòng dịch vụ của đơn — chặn sửa số khách xuống dưới số này. Không tiêm ⇒ bảng rỗng (khung thử không có kho vé); `null` = đã tiêm mà không đọc được ⇒ route chặn 503. */
   soVeDaDungTheoDichVu: (orderId: string) => Promise<Map<string, number> | null>;
   /** Câu gác CHƯA CHẠY nối vào lô sửa số khách: có lượt quét DA_TINH chen vào làm số đã dùng của dòng dịch vụ vượt số khách mới ⇒ cả lô lui (409 `duoi_so_ve_da_dung`). Không tiêm ⇒ `null` (không câu gác). */
@@ -535,8 +571,8 @@ function match(pattern: string, pathname: string): Record<string, string> | null
 }
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-/** Cổng ghi đơn đã xoá không đọc được Thùng rác (không tiêm / lỗi) ⇒ từ chối kín. */
-const CHUA_KIEM_THUNG_RAC = () => error(503, "unavailable", "Chưa kiểm được đơn này. Thử lại sau ít phút.");
+/** Câu 503 của cổng ghi đơn đã xoá khi không đọc được Thùng rác (không tiêm / lỗi) ⇒ từ chối kín. */
+const CAU_CHUA_KIEM_DON = "Chưa kiểm được đơn này. Thử lại sau ít phút.";
 
 /**
  * Chặn yêu cầu ghi không đến từ chính trang này (CSRF). Cookie SameSite=Lax đã chặn site khác; lớp này chặn thêm trang
@@ -693,10 +729,24 @@ export interface AppOptions {
     donConVeMo: (env: Env, orderId: string) => Promise<number>;
     /** Cổng ghi đơn đã xoá (`chanGhiDonDaXoa`). BẮT BUỘC trong mã chạy thật (`src/index.ts`: orders `donTrongThungRac`); thiếu hoặc ném lỗi → route trả 503. */
     donTrongThungRac: (env: Env, orderId: string) => Promise<boolean>;
+    /** Hai cổng ghi hồ sơ / tài khoản đã xoá (`chanGhiHoSoDaXoa`, `chanGhiTaiKhoanDaXoa` — Task 5 Bước 4). BẮT BUỘC trong mã chạy thật (`src/index.ts`: parties `hoSoTrongThungRac`, staff
+     *  `taiKhoanTrongThungRac`); thiếu hoặc ném lỗi → route trả 503. */
+    hoSoTrongThungRac: (env: Env, partyId: string) => Promise<boolean>;
+    taiKhoanTrongThungRac: (env: Env, staffId: string) => Promise<boolean>;
     /** Vòng sửa 1 (I-1): câu gác CHƯA CHẠY của lô Xoá. BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu / billing); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     cauChanKhachTrenChuyen: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanVeMo: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanDonCoTien: (env: Env, orderId: string) => D1PreparedStatement;
+    /** ADR-0238 Phần 2 (Task 2). BẮT BUỘC trong mã chạy thật (`src/index.ts`); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
+    vuongXoaHoSo: (env: Env, partyId: string) => Promise<VuongXoa[]>;
+    cauGacXoaHoSo: (env: Env, partyId: string) => Promise<D1PreparedStatement[]>;
+    vuongXoaTaiKhoan: (env: Env, staffId: string) => Promise<VuongXoa[]>;
+    cauGacXoaTaiKhoan: (env: Env, staffId: string, partyId: string | null) => Promise<D1PreparedStatement[]>;
+    /** ADR-0238 Phần 2 (Task 3). BẮT BUỘC trong mã chạy thật (`src/index.ts`: parties / thongbao); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
+    cauHoSoTaiKhoanVaoThungRac: (env: Env, partyId: string, v: { at: string; by: string; lyDo: string | null }) => D1PreparedStatement;
+    cauHoSoTaiKhoanRaThungRac: (env: Env, partyId: string, v: { at: string; by: string; lyDo: string }) => D1PreparedStatement;
+    cauTatThongBaoTaiKhoan: (env: Env, staffId: string, at: string, by: string) => D1PreparedStatement;
+    cauGacHoSoChuaCoTaiKhoan: (env: Env, partyId: string) => D1PreparedStatement;
     /** ADR-0175 Đ3 mục 3: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
     soVeDaDungTheoDichVu: (env: Env, orderId: string) => Promise<Map<string, number> | null>;
     /** Đi đôi với `soVeDaDungTheoDichVu`: BẮT BUỘC trong mã chạy thật (`src/index.ts`: `ve-dien-tu`). */
@@ -733,6 +783,34 @@ export interface AppOptions {
   };
 }
 
+/** Hỏi một hàm đọc do gốc lắp ráp tiêm (lệnh Xoá hồ sơ / tài khoản — ADR-0238 Phần 2): thiếu tiêm hoặc ném lỗi ⇒ `null` (route chặn 503). Log chỉ tên việc và tên lỗi, không dữ liệu. */
+async function hoiKin<T>(viec: string, hoi: (() => Promise<T>) | null): Promise<T | null> {
+  if (hoi === null) return null;
+  try {
+    return await hoi();
+  } catch (e) {
+    console.error(JSON.stringify({ level: "error", event: "xoa_ho_so_tai_khoan_loi", viec, name: e instanceof Error ? e.name : "loi" }));
+    return null;
+  }
+}
+/**
+ * Thân chung của BA cổng ghi Thùng rác (`chanGhiDonDaXoa`, `chanGhiHoSoDaXoa`, `chanGhiTaiKhoanDaXoa`): mã rỗng / null bỏ qua; không tiêm / ném lỗi ⇒ 503 câu `cau503`; một mã ở Thùng rác ⇒
+ * 410 câu chung.
+ * Log chỉ tên việc và tên lỗi, không mã bản ghi.
+ */
+async function chanGhiTheoThungRac(
+  env: Env, ids: readonly (string | null | undefined)[], hoi: ((env: Env, id: string) => Promise<boolean>) | undefined, viec: string, cau503: string,
+): Promise<Response | null> {
+  const ds = [...new Set(ids.filter((id): id is string => typeof id === "string" && id !== ""))];
+  if (ds.length === 0) return null;
+  if (typeof hoi !== "function") return error(503, "unavailable", cau503);
+  try {
+    return (await Promise.all(ds.map((id) => hoi(env, id)))).some(Boolean) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
+  } catch (e) {
+    console.error(viec, e instanceof Error ? e.name : "loi");
+    return error(503, "unavailable", cau503);
+  }
+}
 /** Dựng một câu gác CHƯA CHẠY do gốc lắp ráp tiêm (lô Xoá — ADR-0238): thiếu tiêm hoặc ném lỗi ⇒ `null` (route chặn). Log chỉ tên việc và tên lỗi, không dữ liệu. */
 function dungCauGac(viec: string, dung: () => D1PreparedStatement | undefined): D1PreparedStatement | null {
   try {
@@ -987,22 +1065,24 @@ export function createApp(opts: AppOptions) {
         if (typeof opts.injected.donConVeMo !== "function") return null;
         try { return await opts.injected.donConVeMo(envH, id); } catch (e) { console.error("don_con_ve_mo_loi", e instanceof Error ? e.name : "loi"); return null; }
       },
-      chanGhiDonDaXoa: async (...ids) => {
-        const ds = [...new Set(ids.filter((id) => typeof id === "string" && id !== ""))];
-        if (ds.length === 0) return null;
-        const hoi = opts.injected.donTrongThungRac;
-        if (typeof hoi !== "function") return CHUA_KIEM_THUNG_RAC();
-        try {
-          return (await Promise.all(ds.map((id) => hoi(envH, id)))).some(Boolean) ? error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) : null;
-        } catch (e) {
-          console.error("chan_ghi_don_da_xoa_loi", e instanceof Error ? e.name : "loi");
-          return CHUA_KIEM_THUNG_RAC();
-        }
-      },
+      // Ba cổng ghi Thùng rác (đơn — Phần 1; hồ sơ, tài khoản — Phần 2) dùng MỘT thân `chanGhiTheoThungRac` (soát Task 5, nhỏ 6), mỗi cổng câu 503 riêng.
+      chanGhiDonDaXoa: (...ids) => chanGhiTheoThungRac(envH, ids, opts.injected.donTrongThungRac, "chan_ghi_don_da_xoa_loi", CAU_CHUA_KIEM_DON),
+      chanGhiHoSoDaXoa: (...ids) => chanGhiTheoThungRac(envH, ids, opts.injected.hoSoTrongThungRac, "chan_ghi_ho_so_da_xoa_loi", CAU_CHUA_KIEM_HO_SO),
+      chanGhiTaiKhoanDaXoa: (...ids) => chanGhiTheoThungRac(envH, ids, opts.injected.taiKhoanTrongThungRac, "chan_ghi_tai_khoan_da_xoa_loi", CAU_CHUA_KIEM_TAI_KHOAN),
       // Vòng sửa 1 (I-1): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn `cauChanDuoiSoDaDung`). Thiếu tiêm / ném lỗi ⇒ null.
       cauChanKhachTrenChuyen: (id) => dungCauGac("chan_khach", () => opts.injected.cauChanKhachTrenChuyen?.(envH, id)),
       cauChanVeMo: (id) => dungCauGac("chan_ve", () => opts.injected.cauChanVeMo?.(envH, id)),
       cauChanDonCoTien: (id) => dungCauGac("chan_tien", () => opts.injected.cauChanDonCoTien?.(envH, id)),
+      // ADR-0238 Phần 2 (Task 2): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn cauChanDonCoTien).
+      vuongXoaHoSo: (id) => { const f = opts.injected.vuongXoaHoSo; return hoiKin("vuong_ho_so", typeof f === "function" ? () => f(envH, id) : null); },
+      cauGacXoaHoSo: (id) => { const f = opts.injected.cauGacXoaHoSo; return hoiKin("gac_ho_so", typeof f === "function" ? () => f(envH, id) : null); },
+      vuongXoaTaiKhoan: (id) => { const f = opts.injected.vuongXoaTaiKhoan; return hoiKin("vuong_tai_khoan", typeof f === "function" ? () => f(envH, id) : null); },
+      cauGacXoaTaiKhoan: (id, partyId) => { const f = opts.injected.cauGacXoaTaiKhoan; return hoiKin("gac_tai_khoan", typeof f === "function" ? () => f(envH, id, partyId) : null); },
+      // ADR-0238 Phần 2 (Task 3): câu của parties / thongbao đi vào CHÍNH lô Xoá / Khôi phục tài khoản ⇒ dựng trên `envH` (khuôn cauChanDonCoTien). Thiếu tiêm / ném lỗi ⇒ null.
+      cauHoSoTaiKhoanVaoThungRac: (id, v) => dungCauGac("ho_so_tk_vao", () => opts.injected.cauHoSoTaiKhoanVaoThungRac?.(envH, id, v)),
+      cauHoSoTaiKhoanRaThungRac: (id, v) => dungCauGac("ho_so_tk_ra", () => opts.injected.cauHoSoTaiKhoanRaThungRac?.(envH, id, v)),
+      cauTatThongBaoTaiKhoan: (id, at, by) => dungCauGac("tat_thong_bao_tk", () => opts.injected.cauTatThongBaoTaiKhoan?.(envH, id, at, by)),
+      cauGacHoSoChuaCoTaiKhoan: (id) => dungCauGac("ho_so_chua_tk", () => opts.injected.cauGacHoSoChuaCoTaiKhoan?.(envH, id)),
       donChoQuet: async (orderId, serviceId, staffId) => {
         if (!who || who.id !== staffId || typeof opts.injected.donChoQuet !== "function") return null;
         try { return await opts.injected.donChoQuet(envH, who, orderId, serviceId); } catch { return null; }

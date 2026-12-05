@@ -29,10 +29,13 @@ export const themKenhThuStatement = (db: D1Database, v: { id: string; congTyThu:
 
 export interface KenhThuLichSuRow { company_collects: number; valid_from: string; nguoi_doi: string | null }
 // Tên người đổi qua view nhãn nhân viên (không đọc bảng staff thô; không SĐT/email).
+// ADR-0238 Phần 2 (Task 6 phần 2): người đổi công tắc là tài khoản ở Thùng rác ⇒ không nối tên (màn hiện «(không rõ)») — lịch sử công tắc không phải dòng lịch sử của P2-1, mở cho
+// Kế toán / Quản trị (view công bố v_stf_staff_trash).
 const KENH_THU_LICH_SU = defineSql(
   "billing",
   "partner_channel_setting_history",
-  `SELECT c.company_collects, c.valid_from, s.label AS nguoi_doi FROM bil_partner_channel_setting c LEFT JOIN v_stf_staff_label s ON s.id = c.created_by ORDER BY c.valid_from DESC, c.rowid DESC LIMIT 50`,
+  `SELECT c.company_collects, c.valid_from, s.label AS nguoi_doi FROM bil_partner_channel_setting c
+   LEFT JOIN v_stf_staff_label s ON s.id = c.created_by AND s.id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t) ORDER BY c.valid_from DESC, c.rowid DESC LIMIT 50`,
 );
 export const kenhThuLichSu = async (db: D1Database): Promise<KenhThuLichSuRow[]> => (await db.prepare(KENH_THU_LICH_SU).all<KenhThuLichSuRow>()).results;
 

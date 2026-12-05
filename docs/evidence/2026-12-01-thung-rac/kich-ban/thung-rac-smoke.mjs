@@ -2,13 +2,15 @@
 // tên, SĐT GIẢ. Khuôn docs/evidence/2026-12-01-cai-dat-lap-don/kich-ban/gio-don-smoke.mjs.
 //   1) Quản trị được cấp «Quyền xoá» mở nháp của mình → nút «Xoá» → hộp một câu hỏi, ô lý do không bắt buộc (lý do có SĐT bị chặn ngay trong hộp), để trống → «Xoá» → về «Đơn hàng», đơn không còn trong danh sách.
 //   2) Cùng Quản trị mở thẳng đường dẫn đơn vừa xoá → cả trang «Dữ liệu này đã bị xoá», không nội dung đơn.
-//   3) Toàn quyền: thanh bên có «Thùng rác» (Thiết lập › Hệ thống); trang «Thùng rác» có dòng đơn (ai xoá, lý do) và khối «Người giữ Quyền xoá» có Quản trị (390 + 1280).
-//   4) Toàn quyền bấm mã đơn (nháp người lập đã tự xoá — ngoại lệ C6) → trang đơn có dải «Đơn này đang ở Thùng rác» + «Khôi phục», KHÔNG có «Sửa», «Xoá», «Huỷ đơn».
+//   3) Toàn quyền: thanh bên có «Dữ liệu đã xoá» (tên cũ «Thùng rác» — ADR-0240 Đ4); trang có dòng đơn (ai xoá, lý do) (390 + 1280); khối «Người giữ Quyền xoá» (ADR-0240 Đ4 chuyển
+//      sang Quản lý tài khoản — trang này còn lối «Quyền xoá theo vai trò») có Quản trị.
+//   4) Toàn quyền bấm mã đơn (nháp người lập đã tự xoá — ngoại lệ C6) → trang đơn có dải «Đơn này đã bị xoá.» + «Khôi phục», KHÔNG có «Sửa», «Xoá», «Huỷ đơn».
 //   5) Toàn quyền «Khôi phục» ở trang Thùng rác → dòng biến mất.
 //   6) Quản trị (người lập) mở lại đơn: không còn dải Thùng rác, có lại nút «Xoá», đơn hiện lại ở «Đơn hàng».
 //   7) Đơn ĐÃ CÓ TIỀN (Bán hàng lập, xác nhận, ghi một khoản thu) — Toàn quyền xoá rồi mở lại: danh sách khoản thu và nút sổ của Kế toán còn (C8-1 = (a)); không «Nhập khoản thu»,
 //      QR, «Xác nhận khách đã trả đủ», «Sửa», «Huỷ đơn», «Sửa thông tin chuyến», «Xoá».
-//   8) Chưa ai giữ «Quyền xoá» (gỡ bằng SQL trên D1 tạm): khối trống có nút «Quản lý tài khoản» sang trang Quản lý tài khoản (đợt sửa cuối 02/12, g4) — 390 + 1280.
+//   8) Chưa ai giữ «Quyền xoá» (gỡ bằng SQL trên D1 tạm): từ trang «Dữ liệu đã xoá», lối «Quyền xoá theo vai trò» sang Quản lý tài khoản, khối «Người giữ Quyền xoá» trống nói
+//      «Chưa ai có Quyền xoá.» (đợt sửa cuối 02/12, g4; ADR-0240 Đ4 chuyển khối sang Quản lý tài khoản — cập nhật 05/12, ADR-0238 Phần 2 Task 7c) — 390 + 1280.
 // Trình duyệt dùng chung kho cookie: mỗi bước mở trang bằng tài khoản của bước đó (env.as đặt cookie riêng trước khi mở) — trang của tài khoản nào thì mở SAU CÙNG cho tài khoản đó.
 // Chạy từ GỐC repo, sau `npm run build:web`:
 //   AXE_JS=$PWD/node_modules/axe-core/axe.min.js CHROME_BIN=$PWD/docs/evidence/2026-09-20-a2/kich-ban/chrome-wrap.sh OUT=<thư mục ảnh, ngoài kho> node docs/evidence/2026-12-01-thung-rac/kich-ban/thung-rac-smoke.mjs
@@ -16,6 +18,7 @@ import "./dat-out.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACCOUNTS, CHU, MOB, OUT, assert, axeNote, boDem, click, dungMoiTruong, fetchTrang, noCode, noOverflowX, sleep, vnDate } from "../../2026-09-29-adr-0049/kich-ban/dp-lib.mjs";
+import { CAU_SUA_DON_THUNG_RAC } from "../../../../src/shared/order-view.ts";
 
 // axe bỏ qua thanh trên `#topbar` (nút ảnh đại diện — đỏ ở MỌI trang có thanh trên, đã ghi ở đợt D1; khuôn bản chép đợt E).
 const _AXE = process.env.AXE_JS ? readFileSync(process.env.AXE_JS, "utf8") : null;
@@ -120,12 +123,13 @@ try {
 
   // ---- 3) Toàn quyền: trang Thùng rác ------------------------------------------------------------------------------------------------------------------------------
   p = await env.as(CHU, "/thung-rac", RONG);
-  await b.step("3", `1280 + 390 Toàn quyền: thanh bên có «Thùng rác»; dòng đơn (ai xoá, lý do); khối «Người giữ Quyền xoá» có Quản trị${axeNote()}`, async () => {
+  await b.step("3", `1280 + 390 Toàn quyền: thanh bên có «Dữ liệu đã xoá»; dòng đơn (ai xoá, lý do); khối «Người giữ Quyền xoá» (ở Quản lý tài khoản, qua lối «Quyền xoá theo vai trò») có Quản trị${axeNote()}`, async () => {
     await p.waitFor(`!!document.querySelector('[data-order-id="${don.id}"]')`, "dòng đơn ở Thùng rác", 12000);
     const dong = await p.ev(chu(`[data-order-id="${don.id}"]`));
     assert.ok(dong.includes(don.ma) && dong.includes("Khách Thử Thùng Rác") && dong.includes(QTX.name) && dong.includes(LY_DO), dong);
-    await p.waitFor(`document.querySelector('#tr-quyen-danh-sach')?.innerText.includes(${JSON.stringify(QTX.name)})`, "người giữ Quyền xoá", 12000);
-    assert.ok(await p.ev(`[...document.querySelectorAll('#sidebar a')].some((a) => a.innerText.trim() === 'Thùng rác' && a.getAttribute('href') === '/thung-rac')`), "mục thanh bên");
+    // ADR-0240 Đ4 (cập nhật 05/12): khối «Người giữ Quyền xoá» chuyển sang Quản lý tài khoản; trang này còn lối sang đó.
+    assert.equal(await p.ev(`document.querySelector('#lien-ket-quyen-xoa a')?.getAttribute('href')`), "/staff#quyen-xoa", "lối «Quyền xoá theo vai trò»");
+    assert.ok(await p.ev(`[...document.querySelectorAll('#sidebar a')].some((a) => a.innerText.trim() === 'Dữ liệu đã xoá' && a.getAttribute('href') === '/thung-rac')`), "mục thanh bên");
     assert.equal(await p.ev(noCode), "");
     await chup(p, "3a-thung-rac-1280", RONG);
     await axe(p, "Thùng rác 1280");
@@ -134,13 +138,18 @@ try {
     assert.equal(await p.ev(noOverflowX), true);
     await chup(p, "3b-thung-rac-390", MOB);
     await axe(p, "Thùng rác 390");
+    await p.ev(click("#lien-ket-quyen-xoa a"));
+    await p.waitFor(`location.pathname === '/staff' && !!document.querySelector('#quyen-xoa')?.open && document.querySelector('#quyen-xoa').innerText.includes(${JSON.stringify(QTX.name)})`, "người giữ Quyền xoá (Quản lý tài khoản)", 12000);
+    await chup(p, "3c-nguoi-giu-quyen-xoa-390", MOB);
+    await p.send("Page.navigate", { url: `${env.base}/thung-rac` }); // bước 4 bấm mã đơn trên trang «Dữ liệu đã xoá»
+    await p.waitFor(`!!document.querySelector('[data-order-id="${don.id}"] a')`, "về lại trang Dữ liệu đã xoá", 12000);
   });
 
   // ---- 4) Toàn quyền mở đơn đã xoá (nháp người lập tự xoá — C6) -------------------------------------------------------------------------------------------------------
-  await b.step("4", `390 Toàn quyền bấm mã đơn → dải «Đơn này đang ở Thùng rác» + «Khôi phục»; không «Sửa», «Xoá», «Huỷ đơn»${axeNote()}`, async () => {
+  await b.step("4", `390 Toàn quyền bấm mã đơn → dải «Đơn này đã bị xoá.» + «Khôi phục»; không «Sửa», «Xoá», «Huỷ đơn»${axeNote()}`, async () => {
     await p.ev(`document.querySelector('[data-order-id="${don.id}"] a').click()`);
     await p.waitFor(`!!document.querySelector('[data-khoi="thung-rac"]')`, "dải Thùng rác trên trang đơn", 12000);
-    assert.equal(await p.ev(chu('[data-khoi="thung-rac"] .dai-cau')), "Đơn này đang ở Thùng rác.");
+    assert.equal(await p.ev(chu('[data-khoi="thung-rac"] .dai-cau')), "Đơn này đã bị xoá."); // ADR-0240 Đ4 (cập nhật 05/12): chữ cũ «Đơn này đang ở Thùng rác.»
     assert.equal(await p.ev(coNut("Khôi phục")), true);
     for (const nhan of ["Sửa", "Xoá", "Huỷ đơn", "Xác nhận đơn"]) assert.equal(await p.ev(coNut(nhan)), false, `không mời «${nhan}»`);
     await chup(p, "4-don-da-xoa-toan-quyen-390", MOB);
@@ -148,7 +157,7 @@ try {
     await axe(p, "đơn ở Thùng rác 390");
     // Vòng sửa 1: Toàn quyền mở biểu mẫu sửa của đơn ở Thùng rác (máy chủ trả canModify thật) ⇒ khuôn «không sửa được», chỉ về trang đơn để «Khôi phục».
     await p.send("Page.navigate", { url: `${env.base}/order-form?id=${don.id}` });
-    await p.waitFor(`(document.querySelector('main')?.innerText ?? '').includes('Đơn này đang ở Thùng rác nên không sửa được')`, "biểu mẫu sửa: không sửa được", 12000);
+    await p.waitFor(`(document.querySelector('main')?.innerText ?? '').includes(${JSON.stringify(CAU_SUA_DON_THUNG_RAC)})`, "biểu mẫu sửa: không sửa được", 12000); // một nguồn chữ (cập nhật 05/12)
     assert.equal(await p.ev(`!!document.querySelector('form')?.getClientRects().length`), false, "biểu mẫu ẩn");
     await chup(p, "4b-bieu-mau-thung-rac-toan-quyen-390", MOB);
     await axe(p, "biểu mẫu đơn ở Thùng rác 390");
@@ -215,22 +224,25 @@ try {
   });
   p.close();
 
-  // ---- 8) Chưa ai giữ «Quyền xoá»: khối trống có lối sang «Quản lý tài khoản» (đợt sửa cuối 02/12, g4 — docs/BANG-THAM-CHIEU.md mục «Thùng rác»: «lối sang màn sửa tài khoản») ----
+  // ---- 8) Chưa ai giữ «Quyền xoá»: khối trống nói rõ, có lối giữa hai trang (đợt sửa cuối 02/12, g4; khối chuyển sang Quản lý tài khoản theo ADR-0240 Đ4 — cập nhật 05/12) ----------
   // Gỡ «Quyền xoá» của Quản trị thử bằng SQL trên D1 TẠM (khép dòng quyền như đường gỡ quyền) — chỉ để dựng trạng thái rỗng; trang Toàn quyền mở SAU CÙNG.
   env.sql(`UPDATE stf_permission SET valid_to_at = '${new Date().toISOString()}', updated_at = '${new Date().toISOString()}' WHERE permission_type_code = 'DATA_TRASH' AND valid_to_at IS NULL AND staff_id IN (SELECT id FROM staff WHERE phone = '${QTX.phone}')`);
+  // ADR-0240 Đ4 (cập nhật 05/12, ADR-0238 Phần 2 Task 7c): khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản — trạng thái rỗng nằm ở đó, trang «Dữ liệu đã xoá» giữ lối
+  // «Quyền xoá theo vai trò» sang khối. Ý của bước giữ nguyên: chưa ai giữ thì nói rõ, và đi được giữa hai trang.
   p = await env.as(CHU, "/thung-rac", MOB);
-  await b.step("8", `390 + 1280 Toàn quyền, chưa ai giữ «Quyền xoá»: khối trống «Chưa ai được cấp Quyền xoá.» có nút «Quản lý tài khoản» → sang trang Quản lý tài khoản${axeNote()}`, async () => {
-    await p.waitFor(`(document.querySelector('#tr-quyen-trang-thai')?.innerText ?? '').includes('Chưa ai được cấp Quyền xoá.')`, "khối Người giữ Quyền xoá trống", 12000);
-    assert.equal(await p.ev(coNut("Quản lý tài khoản", "#tr-quyen-trang-thai")), true, "lối sang màn sửa tài khoản trong trạng thái rỗng");
+  await b.step("8", `390 + 1280 Toàn quyền, chưa ai giữ «Quyền xoá»: lối «Quyền xoá theo vai trò» → Quản lý tài khoản, khối «Người giữ Quyền xoá» trống nói «Chưa ai có Quyền xoá.»${axeNote()}`, async () => {
+    await p.waitFor(`!!document.querySelector('#lien-ket-quyen-xoa:not([hidden]) a')`, "lối Quyền xoá theo vai trò", 12000);
+    assert.equal(await p.ev(coNut("Quyền xoá theo vai trò", "#lien-ket-quyen-xoa")), true, "lối sang khối Quyền xoá ở Quản lý tài khoản");
+    await p.ev(click("#lien-ket-quyen-xoa a"));
+    const rong = `location.pathname === '/staff' && !!document.querySelector('#quyen-xoa')?.open && !document.querySelector('#quyen-xoa [data-staff-id]') && [...document.querySelectorAll('#quyen-xoa p')].some((x) => x.getClientRects().length > 0 && x.innerText.trim() === 'Chưa ai có Quyền xoá.')`;
+    await p.waitFor(rong, "khối Người giữ Quyền xoá trống", 12000);
     assert.equal(await p.ev(noOverflowX), true);
-    await chup(p, "8a-thung-rac-chua-ai-giu-quyen-390", MOB);
-    await axe(p, "Thùng rác chưa ai giữ Quyền xoá 390");
-    await doiKhung(p, RONG);
-    await p.waitFor(`(document.querySelector('#tr-quyen-trang-thai')?.innerText ?? '').includes('Chưa ai được cấp Quyền xoá.')`, "1280 khối trống", 12000);
-    await chup(p, "8b-thung-rac-chua-ai-giu-quyen-1280", RONG);
-    await axe(p, "Thùng rác chưa ai giữ Quyền xoá 1280");
-    await p.ev(`[...document.querySelectorAll('#tr-quyen-trang-thai button, #tr-quyen-trang-thai a.nut')].find((x) => x.innerText.trim() === 'Quản lý tài khoản').click()`);
-    await p.waitFor(`location.pathname === '/staff'`, "sang trang Quản lý tài khoản", 12000);
+    await chup(p, "8a-chua-ai-giu-quyen-390", MOB);
+    await axe(p, "chưa ai giữ Quyền xoá 390");
+    await doiKhung(p, RONG); // tải lại /staff#quyen-xoa: khối mở sẵn theo dấu #
+    await p.waitFor(rong, "1280 khối trống", 12000);
+    await chup(p, "8b-chua-ai-giu-quyen-1280", RONG);
+    await axe(p, "chưa ai giữ Quyền xoá 1280");
     loiConsole(p, "Toàn quyền khối trống");
   });
   p.close();

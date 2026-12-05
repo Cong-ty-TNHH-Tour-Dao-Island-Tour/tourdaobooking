@@ -14,12 +14,13 @@ import { auditStatement } from "../audit";
 import {
   accountRolesOf, cauGoTepChoNeuTruocDoi, cheSo, hoSoCaNhanKhop, hoSoTheoSoGiayTo, hoSoToChucKhop, khoTepChoSanSang, moTepChoTuKho, mucXacMinhBatBuocCaNhan, mucXacMinhBatBuocToChuc, tenLoaiGiayToToChuc,
   partySummary, tepChoDeXemCuaPhieu, timTepChoDeXem, toChucDichHopLe, trungToChucKhac, xoaKhoTepChoDaGo,
-  tenLoaiVai, cauBoGiuChoLoiMoi, loiMoiTheoId, type LoiMoiDong,
+  tenLoaiVai, cauBoGiuChoLoiMoi, hoSoTrongThungRac, loiMoiTheoId, type LoiMoiDong,
 } from "../parties";
-import { getStaffAccountOfParty } from "../staff";
+import { getStaffAccountOfParty, taiKhoanTrongThungRac } from "../staff";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac.ts";
 import {
   banKhaiToChucDayDu, banKhaiXet, boSungStatement, cauXepThu, chinhSachHienHanh, datStatement, hangCho, ketLuanMoiNhat, ketLuanMucStatement, mucRiengCuaPhieu, phieuXet, soDayDuCuaBanKhai, suKienNhanVienStatement, tuChoiStatement,
-  type PhieuXetRow,
+  type BanKhaiRow, type PhieuXetRow,
 } from "./repository.ts";
 import { kiemDat, kiemKetLuan, kiemLyDo, laMaPhieu, laMaTep, loiLoXacMinh, mucBatBuoc, mucChuaDat, type KetQuaMuc } from "./xac-minh.ts";
 import { TRANG_THAI_CUA_THU, docLenhThu, maLenhThu } from "./rules.ts";
@@ -74,19 +75,40 @@ export async function xemHangCho({ env, staff }: Ctx<"staff">): Promise<Response
   return json({ phieu: ds.map((r) => ({ id: r.id, trangThai: r.status, loai: r.role_code, tenLoai: ten.get(r.role_code) ?? r.role_code, phienBan: r.current_version, guiLuc: r.submitted_at, thu: thuCuaDong(r) })), conNua });
 }
 
+/**
+ * LUẬT HIỂN THỊ NỘI DUNG của phiếu ở bước xác minh (ADR-0125 đ6 «xử lý xong không xem lại», ADR-0207 Đ9): chỉ phiếu CHỜ XÁC MINH có bản khai của phiên bản đang xét. MỘT hàm cho màn phiếu
+ * (`xemPhieu`) và tệp đính kèm (`moTep`) — tệp theo ĐÚNG luật của phiếu cha (ADR-0238 Phần 2, ruling 23; vòng sửa 1 sau soát Task 5, I2). Trả bản khai khi mở; null ⇒ màn chỉ tóm tắt, tệp 403.
+ * Phiếu sống không đổi luật này vì một hồ sơ khác (kể cả hồ sơ nó khai trùng số) vào Thùng rác — dữ liệu của bản ghi đã xoá chỉ tới màn qua GỢI Ý, và gợi ý đã lọc.
+ */
+async function banKhaiMoNoiDung(db: D1Database, p: PhieuXetRow): Promise<BanKhaiRow | null> {
+  if (p.status !== "CHO_XAC_MINH" || p.current_version < 1) return null;
+  return banKhaiXet(db, p.id, p.current_version);
+}
+
+/**
+ * Phiếu mà TÀI KHOẢN SINH RA khi duyệt (staff_id) hoặc hồ sơ của tài khoản đó (party_id) ở Thùng rác (ADR-0238 Phần 2, ruling 24 a — vòng sửa 2 sau soát Task 5). Hai cột chỉ có sau khi duyệt.
+ * Phiếu chỉ KHỚP / khai trùng số với một hồ sơ đã xoá thì KHÔNG tính: người đăng ký vẫn sống, bản khai và tệp là của chính họ, không phải dữ liệu của bản ghi đã xoá.
+ */
+async function ketQuaPhieuDaXoa(db: D1Database, p: Pick<PhieuXetRow, "staff_id" | "party_id">): Promise<boolean> {
+  if (p.staff_id !== null && (await taiKhoanTrongThungRac(db, p.staff_id))) return true;
+  return p.party_id !== null && (await hoSoTrongThungRac(db, p.party_id));
+}
+
 // ---- GET /api/dang-ky/phieu/:id ----
 export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<Response> {
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p) return KHONG_THAY();
+  // Ruling 24 a: tài khoản sinh ra từ phiếu (hoặc hồ sơ của nó) đã xoá ⇒ 410 cho ghế xem được phiếu (cổng ô ở thân route đã qua); Toàn quyền mở thẳng được (ruling 8a).
+  if (!can(staff, "data.restore") && (await ketQuaPhieuDaXoa(env.DB, p))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
   const tenLoai = (await tenLoaiVai(env.DB)).get(p.role_code) ?? p.role_code;
   // Chỉ phiếu CHỜ XÁC MINH có nội dung. Đã xử lý, đã chuyển bước, hay đang điền: chỉ tóm tắt (mã, loại, trạng thái) — không tên, không liên hệ, không số.
-  if (p.status !== "CHO_XAC_MINH" || p.current_version < 1) return json({ id: p.id, loai: p.role_code, tenLoai, trangThai: p.status, phienBan: p.current_version, daXuLy: true });
-  const at = new Date().toISOString();
-  const [bk, batBuoc, kl, tep, org] = await Promise.all([
-    banKhaiXet(env.DB, p.id, p.current_version), mucPhaiDat(env.DB, at, p), moiNhat(env.DB, p), tepChoDeXemCuaPhieu(env.DB, p.id), banKhaiToChucDayDu(env.DB, p.id, p.current_version),
-  ]);
+  const bk = await banKhaiMoNoiDung(env.DB, p);
   if (!bk) return json({ id: p.id, loai: p.role_code, tenLoai, trangThai: p.status, phienBan: p.current_version, daXuLy: true });
+  const at = new Date().toISOString();
+  const [batBuoc, kl, tep, org] = await Promise.all([
+    mucPhaiDat(env.DB, at, p), moiNhat(env.DB, p), tepChoDeXemCuaPhieu(env.DB, p.id), banKhaiToChucDayDu(env.DB, p.id, p.current_version),
+  ]);
   const hoTen = [bk.family_name, bk.middle_name, bk.given_name].filter((x): x is string => !!x).join(" ");
   const [theoTen, theoSo] = await Promise.all([
     hoSoCaNhanKhop(env.DB, { phone: bk.phone_key, ten: hoTen }),
@@ -134,7 +156,8 @@ export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<R
 export interface LoiMoiPhieuDto { trangThai: "DANG_GIU" | "DA_HUY" | "KHONG_CON_GIU"; khopSoDienThoai: boolean; tenToChuc?: string; dong: string }
 export function dongLoiMoiPhieu(lm: LoiMoiDong | null, registrationId: string, soBanKhai: string | null, xemTen: boolean): LoiMoiPhieuDto | null {
   if (!lm) return null;
-  const ten = xemTen ? { tenToChuc: lm.org_name } : {};
+  // ADR-0238 Phần 2 (Task 5 vòng 2): tổ chức mời ở Thùng rác ⇒ bỏ tên (như người xem không được xem Danh bạ), giữ câu trạng thái — lời mời không chặn lệnh Xoá tổ chức trừ khi đang giữ chỗ (ruling 16).
+  const ten = xemTen && !lm.org_da_xoa ? { tenToChuc: lm.org_name } : {};
   if (lm.status === "DA_HUY") return { trangThai: "DA_HUY", khopSoDienThoai: false, ...ten, dong: "Lời mời đã bị huỷ: phiếu đi tiếp như phiếu không có mã. Người đăng ký cần chọn một vai người dùng cá nhân, hoặc từ chối phiếu." };
   if (lm.status !== "GIU_CHO_PHIEU" || lm.held_registration_id !== registrationId) {
     return { trangThai: "KHONG_CON_GIU", khopSoDienThoai: false, ...ten, dong: "Lời mời không còn giữ cho phiếu này: phiếu đi tiếp như phiếu không có mã." };
@@ -147,6 +170,13 @@ export function dongLoiMoiPhieu(lm: LoiMoiDong | null, registrationId: string, s
 export async function loiMoiCuaPhieu(db: D1Database, p: Pick<PhieuXetRow, "id" | "invite_id">, soBanKhai: string | null, xemTen: boolean): Promise<LoiMoiPhieuDto | null> {
   return p.invite_id ? dongLoiMoiPhieu(await loiMoiTheoId(db, p.invite_id), p.id, soBanKhai, xemTen) : null;
 }
+/**
+ * Lời mời ĐANG GIỮ CHỖ cho đúng phiếu này (ADR-0213 Đ7.5) — MỘT vị từ cho lô duyệt (dùng lời mời / bỏ giữ chỗ) và cổng hồ sơ đã xoá của ba lệnh «Duyệt», «Từ chối» (ADR-0238 Phần 2, ruling 16;
+ * vòng sửa 1 sau soát Task 5, I1). Lời mời giữ chỗ cho phiếu chưa xong chặn lệnh Xoá tổ chức (`DEM_LOI_MOI_DANG_GIU_CUA_TAP` của parties), nên cổng trên tổ chức đó chỉ là lưới. Lời mời
+ * đã huỷ / hết hạn / không còn giữ / giữ cho phiếu khác ⇒ null: phiếu đi như phiếu không có mã — tổ chức của nó (kể cả đã xoá) không chặn lệnh nào của phiếu.
+ */
+export const loiMoiDangGiuCuaPhieu = (lm: LoiMoiDong | null, registrationId: string): LoiMoiDong | null =>
+  lm && lm.status === "GIU_CHO_PHIEU" && lm.held_registration_id === registrationId ? lm : null;
 
 /** Nạp phiếu cho các lệnh ghi: 404 nếu không có; 409 nếu không còn chờ xác minh. */
 async function phieuChoXacMinh(env: Ctx<"office">["env"], params: Record<string, string>): Promise<{ p: PhieuXetRow } | Response> {
@@ -206,7 +236,7 @@ export async function moTep({ request, env, staff, params }: Ctx<"office">): Pro
   const tid = laMaTep(params.tid) ? params.tid! : null;
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p || !tid) return KHONG_THAY();
-  if (p.status !== "CHO_XAC_MINH" || p.current_version < 1) return DA_XU_LY();
+  if (!(await banKhaiMoNoiDung(env.DB, p))) return DA_XU_LY(); // ruling 23: CÙNG luật hiển thị với màn phiếu cha
   const tep = await timTepChoDeXem(env.DB, p.id, tid);
   if (!tep) return error(404, "not_found", "Không tìm thấy tệp này.");
   // Nhật ký TRƯỚC khi đọc kho; chỉ mã phiếu và mã tệp (không khoá kho). Ghi lỗi thì ném lên (500), KHÔNG đọc kho.
@@ -262,12 +292,20 @@ export async function kiemNguoiGioiThieu(db: D1Database, partyId: string, hoSoDi
   return null;
 }
 
-export async function xacMinhDat({ request, env, staff, params }: Ctx<"office">): Promise<Response> {
+export async function xacMinhDat(
+  { request, env, staff, params }: Ctx<"office">,
+  /** ADR-0238 Phần 2 (Task 5 Bước 4): cổng hồ sơ đã xoá do THÂN route truyền vào (`ctx.chanGhiHoSoDaXoa` — bài quét ghi đọc lời gọi ở thân route). */
+  chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
+): Promise<Response> {
   const r = await phieuChoXacMinh(env, params);
   if (r instanceof Response) return r;
   const { p } = r;
   const k = kiemDat(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
+  // Hồ sơ có sẵn, người giới thiệu, tổ chức có sẵn (thân) và kết luận đã ghi (phiếu) ở Thùng rác ⇒ 410 trước mọi kiểm trạng thái (trigger xoa_hs_sua_dk_registration chặn ghi cột hồ sơ).
+  const xoa = await chanXoa(k.value.hoSo?.kieu === "CO_SAN" ? k.value.hoSo.partyId : null, k.value.nguoiGioiThieuPartyId,
+    k.value.hoSoToChuc?.kieu === "CO_SAN" ? k.value.hoSoToChuc.partyId : null, p.match_party_id, p.org_match_party_id, p.referrer_party_id);
+  if (xoa) return xoa;
   if (k.value.phienBan !== p.current_version) return DOI_PHIEN_BAN();
   // Người giới thiệu (ADR-0207 Đ2 mục 5): tuỳ chọn; lưu ở phiếu, lô duyệt ghi quan hệ «Người giới thiệu của». Lô duyệt kiểm lại lúc duyệt (hồ sơ có thể ngưng / gộp giữa chừng).
   if (k.value.nguoiGioiThieuPartyId !== null) {
@@ -359,9 +397,17 @@ export async function yeuCauBoSung({ request, env, staff, params, exec }: Ctx<"o
 }
 
 // ---- POST /api/dang-ky/phieu/:id/tu-choi ----
-export async function tuChoiPhieu({ request, env, staff, params, exec }: Ctx<"office">): Promise<Response> {
-  const r = await phieuChoXacMinh(env, params);
+export async function tuChoiPhieu(
+  { request, env, staff, params, exec }: Ctx<"office">,
+  /** ADR-0238 Phần 2 (Task 5 vòng 2, ruling 16): cổng hồ sơ đã xoá do THÂN route truyền vào — LƯỚI: phiếu chờ trỏ hồ sơ và lời mời đang giữ chỗ chặn lệnh Xoá, nên bình thường không bao giờ 410. */
+  chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
+): Promise<Response> {
+  const r = await phieuChoXacMinh(env, params); // 404 / 409 «không còn chờ» TRƯỚC cổng: trạng thái chờ là cổng xem của màn xác minh
   if (r instanceof Response) return r;
+  // Tổ chức của lời mời CHỈ khi lời mời đang giữ chỗ cho chính phiếu này (vòng sửa 1, I1): lời mời đã huỷ của tổ chức đã xoá không chặn «Từ chối».
+  const lmGiu = r.p.invite_id ? loiMoiDangGiuCuaPhieu(await loiMoiTheoId(env.DB, r.p.invite_id), r.p.id) : null;
+  const xoa = await chanXoa(r.p.match_party_id, r.p.org_match_party_id, r.p.referrer_party_id, lmGiu?.org_party_id);
+  if (xoa) return xoa;
   const k = kiemLyDo(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
   const { p } = r;

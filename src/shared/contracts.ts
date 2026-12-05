@@ -878,6 +878,34 @@ export interface DonTrongThungRacDto {
 export interface ThungRacDonResponse {
   don: DonTrongThungRacDto[];
 }
+/**
+ * ADR-0238 Phần 2 (Task 3), Đ6: trang «Thùng rác» — khối Hồ sơ (`GET /api/parties/thung-rac`) và khối Tài khoản (`GET /api/staff/thung-rac`), chỉ Toàn quyền. Tên hiển thị đủ, ai xoá, lúc nào,
+ * lý do — `lyDo` null khi người xoá để trống (giao diện hiện `CHU_KHONG_NEU_LY_DO`). Không số điện thoại, email, giấy tờ. Hồ sơ của tài khoản đã xoá chỉ ở khối Tài khoản.
+ */
+export interface HoSoTrongThungRacDto {
+  id: string;
+  tenHienThi: string;
+  /** `PERSON` | `ORGANIZATION`. */
+  loai: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+export interface ThungRacHoSoResponse {
+  hoSo: HoSoTrongThungRacDto[];
+}
+export interface TaiKhoanTrongThungRacDto {
+  id: string;
+  tenHienThi: string;
+  /** Hồ sơ của tài khoản (lối mở ở Danh bạ — Toàn quyền mở thẳng, dải «đã xoá»); null = tài khoản chưa có hồ sơ. Đợt sửa cuối Task 7b mục 17 (ADR-0238 Đ6 «mở được bản ghi đầy đủ»). */
+  hoSoId: string | null;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+export interface ThungRacTaiKhoanResponse {
+  taiKhoan: TaiKhoanTrongThungRacDto[];
+}
 /** ADR-0238 Đ3, Đ6: thân của `POST /api/orders/:id/xoa` và `POST /api/orders/:id/khoi-phuc` (không số điện thoại, email, mã vé). Khôi phục bắt buộc lý do 3–300 ký tự (`kiemLyDoXoa`); Xoá thì không bắt buộc (`kiemLyDoTuyChon`, chủ 2026-12-03). */
 export interface LenhThungRacInput {
   lyDo?: string;
@@ -1361,7 +1389,15 @@ export interface PartyDto extends PartyListItemDto {
 
 export interface PartyListResponse { parties: PartyListItemDto[]; hasMore: boolean }
 export interface PartyLookupResponse { matches: PartyListItemDto[] }
-export interface PartyResponse { party: PartyDto }
+export interface PartyResponse {
+  party: PartyDto;
+  /**
+   * ADR-0238 Đ1, Đ6 (Phần 2 — đợt sửa cuối Task 7b mục 16; khuôn `daXoa` của DTO đơn Phần 1): hồ sơ (cả tập — hồ sơ phụ của hồ sơ đã xoá) đang ở Thùng rác. CHỈ có (= true) ở
+   * `GET /api/parties/:id` khi Toàn quyền (ô `data.restore`) mở thẳng — người khác nhận 410 «Dữ liệu này đã bị xoá». Vắng khoá = hồ sơ còn sống (hoặc máy chủ cũ). Giao diện hiện dải
+   * «Hồ sơ này đã bị xoá.» + «Khôi phục» và ẩn việc sửa theo cờ này.
+   */
+  daXoa?: true;
+}
 export interface PartyMetaResponse {
   /** MỌI loại vai (cả vai đã ngưng — để hiện đúng tên); `group` OTHER là vai gán được ở trang Danh bạ (/parties), INTERNAL/EXTERNAL chỉ gán ở màn Quản lý tài khoản (/staff) (ADR-0018). */
   /** `partnerLabel` (ADR-0117): loại đối tác được hưởng hoa hồng (nhóm OTHER) — hồ sơ nội bộ không gắn được (máy chủ chặn 409 role_partner_label_conflict). */

@@ -5,16 +5,27 @@
 <div id="strips"></div>
 <main>
   <!-- Dữ liệu đã xoá (ADR-0238 Đ6; ADR-0240 Đ4 đổi tên, đường dẫn /thung-rac giữ nguyên): chỉ Toàn quyền (ô data.restore — chốt chặn moTrang của bảng mục; máy chủ kiểm lại). Khuôn Danh sách của khung gốc (ADR-0222):
-       đoạn dẫn, khối «Đơn hàng» (mỗi đơn đã xoá một dòng .ds-dong: mã, tên khách, ai xoá, lúc nào, lý do, nút «Khôi phục»). Khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản
-       (ADR-0240); ở đây chỉ còn một lối sang. Rỗng / đang tải / lỗi: khuôn trạng thái chung TRONG khối (web/thung-rac.ts). -->
+       đoạn dẫn, hàng nút lọc theo loại (Đ6 — ADR-0238 Phần 2), ba khối «Đơn hàng», «Hồ sơ», «Tài khoản» (mỗi bản ghi đã xoá một dòng .ds-dong: tên / mã, ai xoá, lúc nào, lý do, nút «Khôi phục»).
+       Khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản (ADR-0240); ở đây chỉ còn một lối sang. Rỗng / đang tải / lỗi: khuôn trạng thái chung TRONG từng khối (web/thung-rac.ts). -->
   <h1>Dữ liệu đã xoá</h1>
-  <p class="doan-dan">Đơn đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn để xem đủ nội dung, bấm «Khôi phục» để đưa đơn trở lại y nguyên.</p>
+  <p class="doan-dan">Đơn, hồ sơ và tài khoản đã bị xoá nằm ở đây, chỉ Toàn quyền thấy. Bấm mã đơn hoặc tên hồ sơ để xem đủ nội dung, bấm «Khôi phục» để đưa bản ghi trở lại.</p>
   <p id="lien-ket-quyen-xoa" class="doan-dan" hidden><a class="nut" data-cap="phu" href="/staff#quyen-xoa">Quyền xoá theo vai trò</a></p>
   <div id="error" class="alert" role="alert" hidden></div>
+  <div id="tr-loc" class="thanh-loc" role="group" aria-label="Lọc theo loại" hidden></div>
   <section id="tr-don" class="khoi" data-kieu="bang" aria-labelledby="tr-don-tieu-de">
     <header class="khoi-dau"><h2 id="tr-don-tieu-de">Đơn hàng</h2></header>
     <div id="tr-don-trang-thai"></div>
     <div id="tr-don-danh-sach" class="ds-dong" hidden></div>
+  </section>
+  <section id="tr-ho-so" class="khoi" data-kieu="bang" aria-labelledby="tr-ho-so-tieu-de">
+    <header class="khoi-dau"><h2 id="tr-ho-so-tieu-de">Hồ sơ</h2></header>
+    <div id="tr-ho-so-trang-thai"></div>
+    <div id="tr-ho-so-danh-sach" class="ds-dong" hidden></div>
+  </section>
+  <section id="tr-tai-khoan" class="khoi" data-kieu="bang" aria-labelledby="tr-tai-khoan-tieu-de">
+    <header class="khoi-dau"><h2 id="tr-tai-khoan-tieu-de">Tài khoản</h2></header>
+    <div id="tr-tai-khoan-trang-thai"></div>
+    <div id="tr-tai-khoan-danh-sach" class="ds-dong" hidden></div>
   </section>
 </main>
 <script type="module" src="/js/thung-rac.js"></script>

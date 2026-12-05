@@ -2,7 +2,8 @@
 // Hàm công bố cho orders: docBangChoChup (đọc mọi thứ để chụp lúc Xác nhận / đổi bên đặt), laNguoiHuong (bên đặt tổ chức có được gắn vào đơn không).
 import { auditStatement } from "../audit";
 import { getEffectiveServices, giaGocPhiDon, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
-import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
+import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { khoaTen } from "../../shared/khoa-ten.ts";
 import { kiemThanGioiHan, mucVuotGiaBan, viPhamGioiHanNhap } from "../../shared/gioi-han-nhap-muc.ts";
 import { nhanDong, nhanTyLeBp } from "../../shared/so-dai-ly-nhan.ts";
@@ -31,6 +32,8 @@ import { giamPhiDonRoutes } from "./giam-phi-don-route";
 import { chuongTrinhPhiDonRoutes } from "./chuong-trinh-phi-don-route";
 export { chuongTrinhPhiDonHieuLuc } from "./chuong-trinh-phi-don-repo";
 export { mucGiamPhiDonTheoNgay } from "./giam-phi-don-repo";
+// ADR-0238 Phần 2 (Task 2): thoả thuận thương mại còn hiệu lực / sắp áp chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap } from "./repository";
 import { mucGiamPhiDonTheoNgay as mucGiamTheoNgay } from "./giam-phi-don-repo";
 import { chuongTrinhPhiDonHieuLuc as chuongTrinhHieuLuc } from "./chuong-trinh-phi-don-repo";
 import { capCuaBenDatNgay } from "./phi-don-repo.ts";
@@ -545,11 +548,15 @@ export const pricingModule: AppModule = {
       const homNay = vnToday(new Date());
       return json({ homNay, dong: dong.map((r) => dtoMuc(r, tenVai, homNay)), vai: vaiHuong.map((code) => ({ code, ten: tenVai.get(code) ?? code })) } satisfies CommissionRuleListResponse);
     }),
-    route("POST", "/api/pricing/hoa-hong", "office", async ({ env, request, staff }) => {
+    // ADR-0238 Phần 2 (Task 6): mọi lệnh ghi mức / cấp riêng / điều khoản trỏ một HỒ SƠ gọi `chanGhiHoSoDaXoa` ngay sau ô quyền và lúc biết mã hồ sơ (thân hoặc dòng cũ), trước
+    // kiểm phần còn lại của thân và lô ghi: hồ sơ ở Thùng rác ⇒ 410. Ghế ghi mức đều xem được Danh bạ (party.view) nên 410 không cho ai dò; trigger 0198 là lớp hai.
+    route("POST", "/api/pricing/hoa-hong", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanMuc(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
+      const daXoa = await chanGhiHoSoDaXoa(v.targetPartyId);
+      if (daXoa) return daXoa;
       if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const chanSo = await kiemSoMucMoi(env.DB, v, { scope: v.scope, catalogCode: v.catalogCode });
       if (chanSo) return chanSo;
@@ -587,11 +594,13 @@ export const pricingModule: AppModule = {
       return json({ dong: dtoMuc((await ruleById(env.DB, id))!, tenVai, vnToday(new Date())) });
     }),
     // «Đổi» một dòng mức đang áp dụng (đặc tả A3): ngừng dòng cũ hết ngày liền trước `tuNgay` và mở dòng mới (cùng đích, cùng phạm vi) trong MỘT lô. Thân chỉ mang phần mức + ngày + ghi chú.
-    route("POST", "/api/pricing/hoa-hong/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
+      const daXoa = await chanGhiHoSoDaXoa(row.target_party_id);
+      if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanDoiMuc(body);
       if (!than.ok) return error(400, "invalid_input", than.message);
@@ -629,11 +638,13 @@ export const pricingModule: AppModule = {
       const chup = await ngayChupCua(hoiDaChup, qMuc(row));
       return chup instanceof Response ? chup : xemTruoc(row, chup.ngay);
     }),
-    route("POST", "/api/pricing/hoa-hong/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
+      const daXoa = await chanGhiHoSoDaXoa(row.target_party_id);
+      if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanDoiMuc(body);
       if (!than.ok) return error(400, "invalid_input", than.message);
@@ -1060,14 +1071,18 @@ export const pricingModule: AppModule = {
       if (!can(staff, "partner.commission.view") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       if (!PARTY_RE.test(id)) return error(400, "invalid_input", "Mã hồ sơ không hợp lệ.");
+      // ADR-0238 Phần 2 (Task 6): mở thẳng hồ sơ ở Thùng rác (cả tập) ⇒ 410 với ghế xem được khối này (sau ô xem); Toàn quyền mở thẳng được (ruling 8a).
+      if (!can(staff, "data.restore") && (await hoSoTrongThungRac(env.DB, id))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
       return json(await hoaHongHoSo(env.DB, id));
     }),
     // ADR-0138: gắn mức TA RIÊNG cho một hồ sơ đối tác (Kế toán, Quản trị, Toàn quyền — `partner.commission.write`; giữ quyền Đối tác thì không). CSDL chặn: hồ sơ không mang
     // loại được hưởng, mức tắt, chồng ngày. Một lô: câu ghi → nhật ký (chỉ tên mức + ngày). Trả lại khối «Hoa hồng hiện hành» của hồ sơ.
-    route("POST", "/api/pricing/ho-so/:id/muc-rieng", "office", async ({ env, request, params, staff }) => {
+    route("POST", "/api/pricing/ho-so/:id/muc-rieng", "office", async ({ env, request, params, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const partyId = params.id!;
       if (!PARTY_RE.test(partyId)) return error(400, "invalid_input", "Mã hồ sơ không hợp lệ.");
+      const daXoa = await chanGhiHoSoDaXoa(partyId);
+      if (daXoa) return daXoa;
       const kq = kiemThanGanRieng(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
@@ -1102,11 +1117,13 @@ export const pricingModule: AppModule = {
     }),
     // ADR-0151 «Đổi cấp riêng»: ngừng cấp riêng cũ hết ngày liền trước `tuNgay` và mở cấp mới cho cùng hồ sơ từ `tuNgay` (không thời hạn) trong MỘT lô (khuôn route Đổi của
     // loại, `/muc-ta/gan/:id/doi`). Thân { muc, tuNgay }; hồ sơ lấy từ dòng cũ. Trả lại khối «Hoa hồng hiện hành» của hồ sơ (khuôn ba lệnh anh em đặt, ngừng, sửa).
-    route("POST", "/api/pricing/muc-rieng/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/muc-rieng/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await partyTierById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy cấp riêng này.");
+      const daXoa = await chanGhiHoSoDaXoa(row.party_id);
+      if (daXoa) return daXoa;
       const than = kiemThanDoiChinhSach(await readJson(request));
       if (!than.ok) return error(400, "invalid_input", than.message);
       const chup = await ngayChupCua(hoiDaChup, qGanRieng(row));
@@ -1141,11 +1158,13 @@ export const pricingModule: AppModule = {
       const chup = await ngayChupCua(hoiDaChup, qGanRieng(row));
       return chup instanceof Response ? chup : xemTruoc(row, chup.ngay);
     }),
-    route("POST", "/api/pricing/muc-rieng/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/muc-rieng/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await partyTierById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy cấp riêng này.");
+      const daXoa = await chanGhiHoSoDaXoa(row.party_id);
+      if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanSuaGan(body);
       if (!than.ok) return error(400, "invalid_input", than.message);
@@ -1207,11 +1226,14 @@ export const pricingModule: AppModule = {
         congTyChu: cty ? { partyId: cty.partyId, ten: cty.displayName } : null,
       } satisfies SupplyTermListResponse);
     }),
-    route("POST", "/api/pricing/cung-ung", "office", async ({ env, request, staff }) => {
+    route("POST", "/api/pricing/cung-ung", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "supply.terms.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanDieuKhoan(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
+      // Người bán (cũng là nhà cung cấp khi khác công ty chủ) — công ty chủ không bao giờ ở Thùng rác.
+      const daXoa = await chanGhiHoSoDaXoa(v.sellerPartyId);
+      if (daXoa) return daXoa;
       const cty = await ownerCompany(env.DB);
       if (!cty) return error(503, "owner_company_missing", "Chưa có hồ sơ công ty chủ — báo người phụ trách hệ thống.");
       const supplierPartyId = v.sellerPartyId === cty.partyId ? null : v.sellerPartyId;
@@ -1274,7 +1296,7 @@ export const pricingModule: AppModule = {
         : await findBeneficiaries(env.DB, mauLikeChua(q).slice(1, -1));
       return json({ ketQua: rows.map((r) => ({ partyId: r.id, ten: r.display_name, loai: r.party_kind })) } satisfies NguoiHuongTimResponse);
     }),    ...chuongTrinhPhiDonRoutes, // ADR-0218 Đ2: chương trình miễn phí đưa đón (chuong-trinh-phi-don-route.ts)
-    ...giamPhiDonRoutes, // ADR-0218 Đ1.4: mức giảm phí đưa đón theo cấp (giam-phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của route-write-guard.test.ts)
-    ...phiDonRoutes, // ADR-0147 Đ2: bảng phí đưa đón (phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của route-write-guard.test.ts)
+    ...giamPhiDonRoutes, // ADR-0218 Đ1.4: mức giảm phí đưa đón theo cấp (giam-phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của tests/audit/gom-route.mjs)
+    ...phiDonRoutes, // ADR-0147 Đ2: bảng phí đưa đón (phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của tests/audit/gom-route.mjs)
   ],
 };

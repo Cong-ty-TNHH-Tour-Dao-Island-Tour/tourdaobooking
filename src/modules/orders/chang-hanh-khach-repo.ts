@@ -854,8 +854,9 @@ export const slotPolicyInsert = (db: D1Database, id: string, slotsJson: string, 
 const NGUOI_DA_LAP_DON = defineSql(
   "orders",
   "nguoi_da_lap_don",
+  // ADR-0238 Phần 2 (Task 6): ô chọn bỏ người lập là tài khoản ở Thùng rác (view công bố v_stf_staff_trash); tên họ vẫn hiện trên dòng đơn cũ (P2-1).
   `SELECT o.staff_id AS id, s.label AS ten, MAX(o.created_at) AS gan_nhat FROM orders o JOIN v_stf_staff_label s ON s.id = o.staff_id
-   WHERE ${DIEU_KIEN_DON_CON_SONG("o")}
+   WHERE ${DIEU_KIEN_DON_CON_SONG("o")} AND o.staff_id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t)
    GROUP BY o.staff_id, s.label ORDER BY gan_nhat DESC, s.label`,
 );
 export interface NguoiDaLapDonRow {

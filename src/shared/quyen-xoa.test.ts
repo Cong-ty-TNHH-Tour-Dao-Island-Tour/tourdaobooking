@@ -2,7 +2,8 @@
 // chỉ Toàn quyền» (ô `data.restore` — không viết cứng mã quyền). Thứ tự xét cố định: khong_co_quyen_xoa → ngoai_pham_vi → don_co_tien.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_TU_CHOI_XOA, quyenXoaDon } from "./quyen-xoa.ts";
+import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, cauTuChoiXoa, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan, type MaTuChoiXoa } from "./quyen-xoa.ts";
+import { TIEN_CHI_TOAN_QUYEN_MESSAGE } from "./roles.ts";
 import type { PermissionCode } from "./permissions.ts";
 
 const ai = (id: string, ...permissions: PermissionCode[]) => ({ id, permissions });
@@ -52,4 +53,82 @@ test("mỗi mã từ chối có câu tiếng Việt nói rõ lý do (không lộ
   }
   assert.match(CAU_TU_CHOI_XOA.khong_co_quyen_xoa, /Quyền xoá/);
   assert.match(CAU_TU_CHOI_XOA.don_co_tien, /Toàn quyền/);
+});
+
+// ===== ADR-0238 Phần 2, Task 2 (phần thuần): hồ sơ và tài khoản. Ô ghim theo mã THẬT của permissions.ts/roles.ts hôm nay. Chữ câu từ chối «chờ chủ chọn». =====
+const hs = (v: { ganTaiKhoan?: boolean; congTyChu?: boolean; daGop?: boolean } = {}) => ({ ganTaiKhoan: v.ganTaiKhoan ?? false, congTyChu: v.congTyChu ?? false, daGop: v.daGop ?? false });
+const tk = (...permissions: PermissionCode[]) => ({ id: "dich", permissions });
+const VAI: Record<string, PermissionCode[]> = { "Quản trị": ["ADMIN"], "Kế toán": ["ACCOUNTING"], "Quản lý bán hàng": ["SALES", "SALES_MANAGER"], "Nhân sự": ["HR"], "Toàn quyền": ["SUPER_ADMIN"] };
+
+test("hồ sơ không gắn tài khoản: ghim từng vai × có/không «Quyền xoá» (party.write: Quản trị, Kế toán, Quản lý bán hàng, Toàn quyền có; Nhân sự không)", () => {
+  const duoc: Record<string, boolean> = { "Quản trị": true, "Kế toán": true, "Quản lý bán hàng": true, "Nhân sự": false, "Toàn quyền": true };
+  for (const [ten, ma] of Object.entries(VAI)) {
+    // Toàn quyền có sẵn ô data.trash (chiToanQuyen), không cần mã DATA_TRASH
+    assert.deepEqual(quyenXoaHoSo(ai("x", ...ma), hs()), ten === "Toàn quyền" ? { duoc: true } : { duoc: false, ma: "khong_co_quyen_xoa" }, `${ten} không mã`);
+    assert.deepEqual(quyenXoaHoSo(ai("x", ...ma, "DATA_TRASH"), hs()), duoc[ten] ? { duoc: true } : { duoc: false, ma: "ngoai_pham_vi" }, `${ten} có mã`);
+  }
+});
+
+test("hồ sơ: thứ tự xét data.trash → party.write → công ty chủ → gắn tài khoản → đã gộp", () => {
+  const qt = ai("x", "ADMIN", "DATA_TRASH");
+  const tatCa = hs({ ganTaiKhoan: true, congTyChu: true, daGop: true });
+  assert.deepEqual(quyenXoaHoSo(ai("x", "ADMIN"), tatCa), { duoc: false, ma: "khong_co_quyen_xoa" });
+  assert.deepEqual(quyenXoaHoSo(ai("x", "HR", "DATA_TRASH"), tatCa), { duoc: false, ma: "ngoai_pham_vi" });
+  assert.deepEqual(quyenXoaHoSo(qt, tatCa), { duoc: false, ma: "la_cong_ty_chu" });
+  assert.deepEqual(quyenXoaHoSo(qt, hs({ ganTaiKhoan: true, daGop: true })), { duoc: false, ma: "ho_so_gan_tai_khoan" });
+  assert.deepEqual(quyenXoaHoSo(qt, hs({ daGop: true })), { duoc: false, ma: "ho_so_da_gop" });
+  assert.deepEqual(quyenXoaHoSo(qt, hs()), { duoc: true });
+});
+
+test("tài khoản: không có «Quyền xoá» → khong_co_quyen_xoa; vai không có account.edit (Kế toán, Quản lý bán hàng) → ngoai_pham_vi", () => {
+  for (const [ten, ma] of Object.entries(VAI)) if (ten !== "Toàn quyền") assert.deepEqual(quyenXoaTaiKhoan(ai("x", ...ma), tk("SALES")), { duoc: false, ma: "khong_co_quyen_xoa" }, ten);
+  assert.deepEqual(quyenXoaTaiKhoan(ai("x", "SUPER_ADMIN"), tk("SALES")), { duoc: true }, "Toàn quyền có sẵn ô data.trash");
+  for (const ten of ["Kế toán", "Quản lý bán hàng"]) assert.deepEqual(quyenXoaTaiKhoan(ai("x", ...VAI[ten], "DATA_TRASH"), tk("SALES")), { duoc: false, ma: "ngoai_pham_vi" }, ten);
+});
+
+test("tài khoản: Quản trị / Nhân sự / Toàn quyền có «Quyền xoá» xoá được tài khoản bán hàng thường; Nhân sự hôm nay có account.edit nên qua ô (ii) (ADR nói Nhân sự «không nhận được mã xoá»: luật cấp mã GOC_CUA_QUYEN_XOA chặn ở khâu cấp, không ở hàm này)", () => {
+  for (const ten of ["Quản trị", "Toàn quyền"]) assert.deepEqual(quyenXoaTaiKhoan(ai("x", ...VAI[ten], "DATA_TRASH"), tk("SALES")), { duoc: true }, ten);
+  const nhanSu = quyenXoaTaiKhoan(ai("x", "HR", "DATA_TRASH"), tk("SALES"));
+  assert.deepEqual(nhanSu, { duoc: true });
+});
+
+test("tài khoản: xoá chính mình → chinh_minh (thắng cấp bậc và quyền tiền)", () => {
+  assert.deepEqual(quyenXoaTaiKhoan(ai("tq", "SUPER_ADMIN", "DATA_TRASH"), { id: "tq", permissions: ["SUPER_ADMIN"] }), { duoc: false, ma: "chinh_minh" });
+  assert.deepEqual(quyenXoaTaiKhoan(ai("qt", "ADMIN", "DATA_TRASH"), { id: "qt", permissions: ["ADMIN"] }), { duoc: false, ma: "chinh_minh" });
+});
+
+test("tài khoản: cấp trên (Toàn quyền) chỉ Toàn quyền xoá → tai_khoan_cap_tren; Quản trị xoá Kế toán → tai_khoan_giu_tien", () => {
+  const qt = ai("qt", "ADMIN", "DATA_TRASH");
+  assert.deepEqual(quyenXoaTaiKhoan(qt, tk("SUPER_ADMIN")), { duoc: false, ma: "tai_khoan_cap_tren" });
+  assert.deepEqual(quyenXoaTaiKhoan(ai("nv", "HR", "DATA_TRASH"), tk("SUPER_ADMIN")), { duoc: false, ma: "tai_khoan_cap_tren" });
+  assert.deepEqual(quyenXoaTaiKhoan(qt, tk("ACCOUNTING")), { duoc: false, ma: "tai_khoan_giu_tien" });
+  assert.deepEqual(quyenXoaTaiKhoan(ai("tq", "SUPER_ADMIN"), tk("ACCOUNTING")), { duoc: true });
+});
+
+test("tài khoản lai có Đối tác: theo đúng can() của từng ô — Quản trị xoá được tài khoản Đối tác + Bán hàng; Kế toán + Đối tác (lai) vẫn là tài khoản giữ tiền", () => {
+  const qt = ai("qt", "ADMIN", "DATA_TRASH");
+  assert.deepEqual(quyenXoaTaiKhoan(qt, tk("PARTNER", "SALES")), { duoc: true });
+  assert.deepEqual(quyenXoaTaiKhoan(qt, tk("PARTNER", "ACCOUNTING")), { duoc: false, ma: "tai_khoan_giu_tien" });
+});
+
+test("mã mới: mỗi mã một câu riêng, giữ nguyên chữ «ngoai_pham_vi» của đơn, tách theo loại; tai_khoan_giu_tien dùng nguyên văn câu ADR-0090", () => {
+  assert.equal(CAU_TU_CHOI_XOA.tai_khoan_giu_tien, TIEN_CHI_TOAN_QUYEN_MESSAGE);
+  assert.equal(CAU_TU_CHOI_XOA.ngoai_pham_vi, CAU_NGOAI_PHAM_VI_THEO_LOAI.don);
+  assert.equal(CAU_NGOAI_PHAM_VI_THEO_LOAI.don, "Đơn này ngoài phạm vi bạn được xoá: bạn chỉ xoá được đơn mình được sửa.");
+  assert.match(CAU_NGOAI_PHAM_VI_THEO_LOAI.ho_so, /hồ sơ/);
+  assert.match(CAU_NGOAI_PHAM_VI_THEO_LOAI.tai_khoan, /tài khoản/);
+  const cac = Object.values(CAU_TU_CHOI_XOA);
+  assert.equal(new Set(cac).size, cac.length, "mỗi mã một câu khác nhau");
+  for (const ma of ["la_cong_ty_chu", "ho_so_gan_tai_khoan", "ho_so_da_gop", "chinh_minh", "tai_khoan_cap_tren", "tai_khoan_giu_tien"] as const) assert.ok(CAU_TU_CHOI_XOA[ma], ma);
+});
+
+// Việc hoãn của soát Task 2 (nhỏ 1; ADR-0238 Phần 2 Task 3): route Xoá hồ sơ / tài khoản lấy câu từ chối qua `cauTuChoiXoa(ma, loai)` — chỉ «ngoai_pham_vi» đổi theo loại bản ghi.
+test("cauTuChoiXoa: «ngoai_pham_vi» lấy câu ĐÚNG loại (đơn / hồ sơ / tài khoản); mọi mã khác trả đúng CAU_TU_CHOI_XOA, không phụ thuộc loại", () => {
+  for (const loai of ["don", "ho_so", "tai_khoan"] as const) assert.equal(cauTuChoiXoa("ngoai_pham_vi", loai), CAU_NGOAI_PHAM_VI_THEO_LOAI[loai], loai);
+  assert.notEqual(cauTuChoiXoa("ngoai_pham_vi", "ho_so"), CAU_TU_CHOI_XOA.ngoai_pham_vi, "câu của hồ sơ không phải câu của đơn");
+  assert.notEqual(cauTuChoiXoa("ngoai_pham_vi", "tai_khoan"), CAU_TU_CHOI_XOA.ngoai_pham_vi, "câu của tài khoản không phải câu của đơn");
+  for (const ma of Object.keys(CAU_TU_CHOI_XOA) as MaTuChoiXoa[]) {
+    if (ma === "ngoai_pham_vi") continue;
+    for (const loai of ["don", "ho_so", "tai_khoan"] as const) assert.equal(cauTuChoiXoa(ma, loai), CAU_TU_CHOI_XOA[ma], `${ma} / ${loai}`);
+  }
 });

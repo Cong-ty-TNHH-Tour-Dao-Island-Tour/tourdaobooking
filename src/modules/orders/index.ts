@@ -4,6 +4,7 @@
 import { auditStatement, donDuocTraLai, getAuditTrail } from "../audit";
 import { chupDon, docBangChoChup, laNguoiHuong, ngayBatDauApPhiDon, soKhachTinhHoaHong, type BanChup } from "../pricing";
 import { ownerCompany } from "../parties";
+import { taiKhoanTrongThungRac } from "../staff";
 import type {
   CanhBaoMocDto, CatalogChangeDto, ChoChupBuResponse, ChupBuResponse, CatalogChangedBody, DashboardResponse, DongBoChuyenDto, DongLichSuSoKhachDto, DraftCountResponse, KhungGioDonResponse, MoneyEditResponse, MyAssignmentDto, NhapTayResponse, OrderDetailDto,
   OrderDetailResponse, OrderListResponse, MocToiThieuResponse, ThanhVienTrenDonDto, PhiDonApResponse, NguoiLapResponse, OrderResponse, PassengerListResponse, PaxCounts, PoolResponse,
@@ -501,6 +502,9 @@ function failure(f: Failure): Response {
  * (Task 5, 6). Đoạn điều kiện SQL `DIEU_KIEN_DON_CON_SONG` CHỈ dùng trong orders (đọc thẳng bảng ord_order_trash) — không xuất ở đây; module có cạnh tới orders đọc view `v_ord_order_trash`.
  */
 export { donTrongThungRac, locDonConSong } from "./thung-rac-repo";
+// ADR-0238 Phần 2 (Task 2): điều kiện chặn Xoá hồ sơ / tài khoản phần của orders + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
+export { cauGacDonDangLam, cauGacDonGanHoSo, demDonDangLam, demDonGanHoSo } from "./thung-rac-repo";
+export { cauGacDonChoChupBuTrongKy, demDonChoChupBuTrongKy } from "./thuong-mai-repo"; // vòng sửa 1 (ruling 14): đơn chờ «Chụp bù» trong thời hạn điều khoản của tập
 
 export async function findOrderOwner(db: D1Database, id: string): Promise<{ staffId: string; status: OrderStatus; updatedAt: string } | null> {
   const meta = await getMeta(db, id);
@@ -1460,7 +1464,7 @@ export const ordersModule: AppModule = {
     // tuỳ chọn); không chọn → đơn chờ người nhận. Thứ tự: 403 (không lập đơn được) → đọc thân → 403 (có chọn người mà không có `dispatch.assign` trên đơn
     // của chính mình — Thực tập, Đối tác: G4; đứng TRƯỚC mọi 400 và mọi đọc CSDL) → 400 (dạng mã người được chọn) → 400/409 (đơn: validateOrder,
     // priceGuard, người đặt) → 400 `invalid_assignee` (người được chọn không đủ điều kiện — `dispatch` xét bằng `checkAssignee`; KHÔNG tạo đơn) → ghi.
-    route("POST", "/api/orders", "orders", async ({ env, request, staff, newOrderHandler, baoThayDoi, mocToiThieu, chanKhaiCocLai, banHang, kiemTraSau, kenhThuHienTai, chinhSachGiaoDien, benDangThayMat }) => {
+    route("POST", "/api/orders", "orders", async ({ env, request, staff, newOrderHandler, baoThayDoi, mocToiThieu, chanKhaiCocLai, banHang, kiemTraSau, kenhThuHienTai, chinhSachGiaoDien, benDangThayMat, chanGhiHoSoDaXoa, chanGhiTaiKhoanDaXoa }) => {
       if (!can(staff, "order.create")) return CANNOT_CREATE();
       const thanGui = await readJson(request);
       // ADR-0047 A2: thân có khoá `passengers` (danh sách khách của đơn nháp — Ruling R1) → hỏi thêm ô nhập tên khách trên đơn của chính mình.
@@ -1508,6 +1512,15 @@ export const ordersModule: AppModule = {
       if (!thayMat.ok) return loiTuCach(thayMat.loi);
       const ben = await benDatCuaTaiKhoan(env.DB, staff, thayMat.chon, placed.value.booker, null);
       if (!ben.ok) return ben.res;
+      // ADR-0238 Phần 2 (Task 6): bên đặt có sẵn (đã qua luật bên đặt theo ghế — Đối tác chỉ tới hồ sơ được phép), người phụ trách chọn sẵn, Bán hàng được mời ở Thùng rác ⇒ 410, trước
+      // resolveBooker / newOrderHandler / kiemBanHangMoi (ba hàm báo «không còn dùng được», «đã ngưng hoạt động» với mọi bản ghi ngưng) và lô. Lỡ giữa lúc kiểm và lúc ghi: câu gác của lô.
+      const daXoaBen = await chanGhiHoSoDaXoa(ben.booker.kind === "existing" ? ben.booker.partyId : null);
+      if (daXoaBen) return daXoaBen;
+      // Đợt sửa cuối Task 7b (mục 12): người được mời đọc TRƯỚC cổng (trả 400 ở chỗ cũ bên dưới); cổng chỉ hỏi khi tài khoản lẽ ra mời được (`ngung`) — mã không mời được kể cả khi còn
+      // sống (Thực tập, Đối tác…) đã xoá nhận câu y như tài khoản sống cùng loại, không 410 (chưa từng hiện ở danh sách mời).
+      const xMoi = moi.staffId === null ? null : await banHang.kiemBanHangMoi(moi.staffId);
+      const daXoaNguoi = await chanGhiTaiKhoanDaXoa(pick.staffId, xMoi && !xMoi.ok && xMoi.ngung ? moi.staffId : null);
+      if (daXoaNguoi) return daXoaNguoi;
       const booker = await resolveBooker(env.DB, ben.booker, staff.id, new Date());
       if (!booker.ok) return error(400, "invalid_input", booker.message);
       // ADR-0146 Đ3 (cửa 1 — lập đơn): luật bán theo loại đối tác của bên đặt đã chốt; 409 không ghi dòng nào.
@@ -1539,8 +1552,7 @@ export const ordersModule: AppModule = {
       // ADR-0168 Đ2 mục 1, 3: Trả sau chỉ nhận khi bên đặt có hạn mức còn hiệu lực và đơn không kèm lời khai đặt cọc — báo sớm lúc lưu, chốt thật ở lô xác nhận.
       const chanTraSauLap = await congTraSauKhiLuu({ kiemTraSau, nguoiGuiLaDoiTac: laDoiTacTraSau(staff) }, { id: null, paymentTerm: donGhi.paymentTerm ?? "PREPAID", bookerPartyId: booker.write.partyId, total: donGhi.total, maDichVu: placed.value.services.map((s) => s.catalogCode ?? null) });
       if (chanTraSauLap) return chanTraSauLap;
-      // ADR-0142: người được mời kiểm NGAY (đang hoạt động, có hồ sơ, giữ Bán hàng, không giữ Đối tác); sai ⇒ 400, không tạo đơn. Ghi hồ sơ của họ trên đơn nháp CÙNG lô tạo đơn (chưa có lời mời — chỉ có từ lúc ghi nhận).
-      const xMoi = moi.staffId === null ? null : await banHang.kiemBanHangMoi(moi.staffId);
+      // ADR-0142: người được mời (đã đọc ở trên, trước cổng) — có hồ sơ, giữ Bán hàng, không giữ Đối tác, đang hoạt động; sai ⇒ 400, không tạo đơn. Ghi hồ sơ của họ trên đơn nháp CÙNG lô tạo đơn (chưa có lời mời — chỉ có từ lúc ghi nhận).
       if (xMoi && !xMoi.ok) return error(400, "invalid_invitee", xMoi.message);
       const taoThem = handler || xMoi
         ? (orderId: string, at: string) => [...(handler?.statements(orderId, at) ?? []), ...(xMoi?.ok ? [cauGhiNguoiMoi(env.DB, { orderId, partyId: xMoi.partyId })] : [])]
@@ -1637,8 +1649,11 @@ export const ordersModule: AppModule = {
         return canhBaoGiamGiaDon({ coNguoiHuong: coNguoiHuongDon(phan.chup), tongHoaHong: tongHoaHongDon(phan.chup, phan.dichVu, "null"), giamGiaHieuLuc: order.giamGiaHieuLuc });
       };
       // Đơn đã "Đã giao" bị khoá (ADR-0025 đ5) ⇒ không còn nút sửa (giao diện chỉ ẩn/hiện; máy chủ từ chối ở mọi route ghi).
+      // Ruling 7d (ADR-0238 Phần 2, Task 6): ghế bên ngoài (giữ quyền Đối tác, kể cả tài khoản lai) không nhận MÃ tài khoản người lập đã xoá — chỉ tên (đơn cũ, P2-1); khuôn mã rỗng của
+      // Phần 1. Mọi ô quyền ở trên đã tính trên mã thật.
+      const orderRa = holdsPartner(staff) && (await taiKhoanTrongThungRac(env.DB, order.staffId)) ? { ...order, staffId: "" } : order;
       return json({
-        order, history, canModify: can(staff, "order.modify", { ownerId: thayNhap ? staff.id : order.staffId, assigned }) && order.deliveredAt === null, mocToiThieuPhut: moc?.phut ?? null, suaSoKhach,
+        order: orderRa, history, canModify: can(staff, "order.modify", { ownerId: thayNhap ? staff.id : order.staffId, assigned }) && order.deliveredAt === null, mocToiThieuPhut: moc?.phut ?? null, suaSoKhach,
         canhBaoKhuyenMai: await nhacKhuyenMaiCuaDon(env.DB, order), // ADR-0114 D1: người xem đã qua `money.view` ở trên (giảm giá là dữ liệu tiền) — không lộ thêm gì
         // ADR-0114 D2: lịch sử số khách CHỈ cho người qua `order.history.view` với đơn này (cùng điều kiện khối `history` ở trên), còn lại null — không đổi ai được xem gì.
         lichSuSoKhach: can(staff, "order.history.view", scopeLichSu) ? await lichSuSoKhachCuaDon(env.DB, order) : null,
@@ -1652,7 +1667,7 @@ export const ordersModule: AppModule = {
       } satisfies OrderDetailResponse);
     }),
 
-    route("PUT", "/api/orders/:id", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, isSalesOwner, baoThayDoi, mocToiThieu, chanKhaiCocLai, banHang, kiemTraSau, chinhSachGiaoDien, benDangThayMat, laQuanLyCuaBen, cheDoThanhVien }) => {
+    route("PUT", "/api/orders/:id", "orders", async ({ chanGhiDonDaXoa, chanGhiHoSoDaXoa, chanGhiTaiKhoanDaXoa, env, request, params, staff, isAssigned, isSalesOwner, baoThayDoi, mocToiThieu, chanKhaiCocLai, banHang, kiemTraSau, chinhSachGiaoDien, benDangThayMat, laQuanLyCuaBen, cheDoThanhVien }) => {
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const [meta, assigned, laBanHang] = await Promise.all([getMeta(env.DB, id), isAssigned(id), isSalesOwner(id)]);
@@ -1709,7 +1724,11 @@ export const ordersModule: AppModule = {
       // ADR-0142 L1: vắng khoá `banHangMoiStaffId` ⇒ GIỮ lời mời đang lưu; `null` ⇒ xoá; mã tài khoản ⇒ kiểm rồi ghi (ghi trong chính câu UPDATE của lần lưu). Đọc từ thân GỐC.
       const moi = parseBanHangMoi(thanGui);
       if (!moi.ok) return error(400, "invalid_invitee", moi.message);
+      // ADR-0238 Phần 2 (Task 6): Bán hàng được mời là tài khoản ở Thùng rác ⇒ 410, trước câu 400 («đã ngưng hoạt động» với mọi tài khoản ngưng). Đợt sửa cuối Task 7b (mục 12): cổng chỉ hỏi
+      // khi tài khoản lẽ ra mời được (`ngung`) — mã không mời được kể cả khi còn sống (Thực tập, Đối tác…) đã xoá nhận câu y như tài khoản sống cùng loại.
       const xMoi = moi.co && moi.staffId !== null ? await banHang.kiemBanHangMoi(moi.staffId) : null;
+      const daXoaMoi = await chanGhiTaiKhoanDaXoa(xMoi && !xMoi.ok && xMoi.ngung ? moi.staffId : null);
+      if (daXoaMoi) return daXoaMoi;
       if (xMoi && !xMoi.ok) return error(400, "invalid_invitee", xMoi.message);
       const partyMoi = xMoi?.ok ? xMoi.partyId : null;
       // Thân yêu cầu không có CẢ HAI khoá `bookerPartyId`/`newBooker` (một `order-form.js` PWA cũ trong bộ nhớ đệm chưa biết trường người đặt) → GIỮ NGUYÊN
@@ -1724,6 +1743,9 @@ export const ordersModule: AppModule = {
       const thayMat = chot || !holdsPartner(staff) ? { ok: true as const, chon: null } : await benDangThayMat(undefined);
       const ben = chot ? { ok: true as const, booker: placed.value.booker, ep: false } : await benDatCuaTaiKhoan(env.DB, staff, thayMat.ok ? thayMat.chon : null, placed.value.booker, meta.bookerPartyId);
       if (!ben.ok) return ben.res;
+      // ADR-0238 Phần 2 (Task 6): bên đặt có sẵn gửi lên (sau luật bên đặt theo ghế) ở Thùng rác ⇒ 410, trước resolveBooker («không còn dùng được») và lô (câu gác của lô cho khoảng giữa).
+      const daXoaBen = await chanGhiHoSoDaXoa(!chot && !noBookerKeys && ben.booker.kind === "existing" ? ben.booker.partyId : null);
+      if (daXoaBen) return daXoaBen;
       const booker = chot || (noBookerKeys && !ben.ep)
         ? { ok: true as const, write: { partyId: meta.bookerPartyId, before: [], note: null } }
         : await resolveBooker(env.DB, ben.booker, staff.id, new Date(), { id: meta.bookerPartyId, name: meta.bookerName });
@@ -2188,7 +2210,7 @@ export const ordersModule: AppModule = {
       if ((results[0]!.meta.changes ?? 0) === 0) return error(409, "han_vua_doi", "Hạn trả vừa được người khác đổi. Mở lại đơn rồi thử lại.");
       return json({ ok: true, hanTra: kq.hanMoi, hetAnHan: kq.hetAnHanMoi, trangThai: trangThaiHan({ hanTra: kq.hanMoi, hetAnHan: kq.hetAnHanMoi, bayGio: at, no: t.no }) });
     }),
-    route("PUT", "/api/orders/:id/booker", "orders", async ({ chanGhiDonDaXoa, env, request, params, staff, isAssigned, isSalesOwner, baoThayDoi, traSauCuaDon, kiemTraSau, cauGacPhienBanTraSau, benDangThayMat }) => {
+    route("PUT", "/api/orders/:id/booker", "orders", async ({ chanGhiDonDaXoa, chanGhiHoSoDaXoa, env, request, params, staff, isAssigned, isSalesOwner, baoThayDoi, traSauCuaDon, kiemTraSau, cauGacPhienBanTraSau, benDangThayMat }) => {
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const [meta, assigned, laBanHang] = await Promise.all([getMeta(env.DB, id), isAssigned(id), isSalesOwner(id)]);
@@ -2209,6 +2231,9 @@ export const ordersModule: AppModule = {
       // KHÔNG ép bên đặt (đổi khách là việc của người sửa đơn) và không có 409 chưa gắn hồ sơ: chỉ luật 403, đứng TRƯỚC mọi đọc / ghi khác.
       const cam = await chanBenDatDoiTac(env.DB, staff, v.booker, meta.bookerPartyId);
       if (cam) return cam;
+      // ADR-0238 Phần 2 (Task 6): bên đặt mới ở Thùng rác ⇒ 410 (sau luật bên đặt theo ghế), trước resolveBooker và lô; trigger 0198 chặn câu đổi ở CSDL.
+      const daXoaBen = await chanGhiHoSoDaXoa(v.booker.kind === "existing" ? v.booker.partyId : null);
+      if (daXoaBen) return daXoaBen;
       const booker = await resolveBooker(env.DB, v.booker, staff.id, new Date(), { id: meta.bookerPartyId, name: meta.bookerName });
       if (!booker.ok) return error(400, "invalid_input", booker.message);
       // ADR-0146 Đ3 tiêu chí 3 (cửa 3 — đổi bên đặt): chỉ khi bên đặt ĐỔI THẬT, cả nháp lẫn đơn đã xác nhận; không đổi bên đặt ⇒ không xét.
@@ -2452,7 +2477,7 @@ export const ordersModule: AppModule = {
     // GHI MỨC TAY (cổng `office`, ô `order.terms.override`; không bao giờ cho tài khoản giữ quyền Đối tác — kể cả lai, vì phản hồi là DTO văn phòng có tỷ lệ): chỉ đơn ĐÃ XÁC NHẬN, chưa "Đã giao", dòng
     // dịch vụ đã có bản chụp hiện hành. Một lô: câu chèn bản MANUAL (trỏ `supersedes_id` bản hiện hành; lính gác trạng thái ngay trong câu) → đổi `orders.updated_at` → nhật ký `order_terms_manual` (`changes() > 0`). Hai người ghi
     // cùng lúc: `supersedes_id UNIQUE` chặn người sau ⇒ 409 (cả lô rơi — không dòng thừa, không nhật ký).
-    route("POST", "/api/orders/:id/thuong-mai/:serviceId", "office", async ({ chanGhiDonDaXoa, env, request, params, staff, baoThayDoi, benDangThayMat }) => {
+    route("POST", "/api/orders/:id/thuong-mai/:serviceId", "office", async ({ chanGhiDonDaXoa, chanGhiHoSoDaXoa, env, request, params, staff, baoThayDoi, benDangThayMat }) => {
       if (!can(staff, "order.terms.override") || holdsPartner(staff)) return FORBIDDEN_TERMS();
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
@@ -2462,6 +2487,9 @@ export const ordersModule: AppModule = {
       if (!meta) return NOT_FOUND();
       { const chan = await chanGhiNhap(meta, staff, benDangThayMat, NOT_FOUND); if (chan) return chan; } // ADR-0135 Đ2 (người khác 404) + ADR-0213 Đ3.4 (đã thôi thay mặt tổ chức 403)
       { const xoa = await chanGhiDonDaXoa(id); if (xoa) return xoa; } // cổng ghi đơn đã xoá (ADR-0238 Đ1, ADR-0164 Đ4): sau cổng quyền, trước trạng thái / lô ghi
+      // ADR-0238 Phần 2 (Task 6): bên bán ghi tay là hồ sơ ở Thùng rác ⇒ 410 (ghế ghi tay là văn phòng — xem được Danh bạ), trước trạng thái và lô; trigger 0198 chặn chèn bản chụp.
+      const daXoaBan = await chanGhiHoSoDaXoa(than.value.nguoiBan?.partyId);
+      if (daXoaBan) return daXoaBan;
       if (meta.status !== "confirmed") return error(409, "not_confirmed", "Chỉ ghi mức tay cho đơn đã xác nhận.");
       if (meta.deliveredAt) return DA_GIAO();
       const hienHanh = await banChupHienHanh(env.DB, id);

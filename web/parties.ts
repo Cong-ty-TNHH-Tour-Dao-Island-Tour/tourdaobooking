@@ -24,6 +24,11 @@ import { khoi, luoi, thanhNut, truong } from "./khung";
 import { dungKhoiPhieuXoa } from "./phieu-xoa";
 import { dungKhoiToChucVanPhong } from "./to-chuc-van-phong";
 import { dauXacMinh } from "./dau-xac-minh";
+import { CAU_KHOI_PHUC_QUA_TAI_KHOAN, HAU_QUA_KHOI_PHUC_HO_SO, cachKhoiPhucHoSo, cachXoaHoSo } from "../src/shared/du-lieu-da-xoa-hien-thi";
+import { TRANG } from "../src/shared/muc-giao-dien";
+import { CAU_HOI_XOA } from "../src/shared/thung-rac";
+import { hopCoLyDo } from "./hop-ly-do";
+import { hienBaoNgan } from "./toast";
 import { initShell, showError } from "./shell";
 import { CHINH_SACH_DAY_DU, anPhanTu, taiChinhSach, type ChinhSachUi } from "./chinh-sach-giao-dien";
 
@@ -275,7 +280,11 @@ async function openDetail(id: string): Promise<void> {
   openId = id;
   const p = r.party;
   const daGop = p.mergedInto !== null;
-  const quanTri = admin && !daGop; // hồ sơ đã gộp: ẩn mọi nút sửa (máy chủ vẫn trả 409 party_merged)
+  // ADR-0238 Đ1, Đ6 (Phần 2 — đợt sửa cuối Task 7b mục 16): Toàn quyền mở thẳng hồ sơ ĐÃ XOÁ (máy chủ gửi `daXoa: true`; người khác nhận 410) ⇒ dải «Hồ sơ này đã bị xoá.» + «Khôi phục»,
+  // ẩn mọi việc sửa và nút «Xoá» (máy chủ vẫn từ chối 410 / 409) — khuôn trang đơn đã xoá của Phần 1 (`daiThungRac` ở web/order.ts).
+  const daXoa = r.daXoa === true;
+  const quanTri = admin && !daGop && !daXoa; // hồ sơ đã gộp / đã xoá: ẩn mọi nút sửa (máy chủ vẫn trả 409 party_merged / 410)
+  const suaDuoc = p.editable && !daXoa;
 
   // -- thông tin + sửa
   const person = p.kind === "PERSON";
@@ -289,8 +298,8 @@ async function openDetail(id: string): Promise<void> {
   const invoiceEmail = input(p.invoiceEmail ?? "", { maxLength: 200, type: "email" });
   const active = checkbox(p.active);
   // ADR-0190: chỉ Quản trị, Toàn quyền ngừng dùng / dùng lại hồ sơ — máy chủ tính `activeEditable` (đã gồm hồ sơ gắn tài khoản); máy chủ vẫn kiểm lại.
-  active.disabled = p.accountLinked || !p.activeEditable;
-  if (!p.editable) {
+  active.disabled = p.accountLinked || !p.activeEditable || daXoa;
+  if (!suaDuoc) {
     fullName.disabled = true;
     gender.disabled = true;
     displayName.disabled = true;
@@ -319,12 +328,12 @@ async function openDetail(id: string): Promise<void> {
       h("label", { class: "check" }, active, "Đang dùng"),
     ),
     p.accountLinked ? h("p", { class: "muted" }, "Người này có tài khoản: muốn thôi dùng thì bấm Ngưng ở màn Quản lý tài khoản.") : null,
-    p.editable ? thanhNut(null, saveInfo) : null,
+    suaDuoc ? thanhNut(null, saveInfo) : null,
   ];
 
   // -- liên hệ
   const contactRows = p.contacts.map((c) =>
-    dong(ngung(!!c.validTo), [c.value, c.isPrimary && !c.validTo && the("chính", "unit")], [nhanLoaiLienHe(c.kind), c.label, period(c.validFrom, c.validTo)].filter(Boolean).join(" · "), p.editable && !c.validTo && button("Ngừng dùng", (b) => void act(async () => { await api(`/api/parties/${id}/contacts/${c.id}/end`, { method: "POST", body: {} }); await reload(); }, b))),
+    dong(ngung(!!c.validTo), [c.value, c.isPrimary && !c.validTo && the("chính", "unit")], [nhanLoaiLienHe(c.kind), c.label, period(c.validFrom, c.validTo)].filter(Boolean).join(" · "), suaDuoc && !c.validTo && button("Ngừng dùng", (b) => void act(async () => { await api(`/api/parties/${id}/contacts/${c.id}/end`, { method: "POST", body: {} }); await reload(); }, b))),
   );
   const cKind = select([{ value: "PHONE", label: "Điện thoại" }, { value: "EMAIL", label: "Email" }]);
   const cValue = input("", { maxLength: 200 });
@@ -400,7 +409,7 @@ async function openDetail(id: string): Promise<void> {
 
   // Mục "Giấy tờ" (ADR-0040 D2; bản vẽ 04): chỉ hồ sơ CÁ NHÂN, chỉ người giữ ô party.document.write (Quản trị, Toàn quyền) — party.view KHÔNG mở giấy tờ.
   const giayTo = can(me, "party.document.write") && p.kind === "PERSON" ? h("section", { id: "giay-to", class: "khoi vc-gt-section", "data-kieu": "bang", "aria-labelledby": "giay-to-title" }) : null;
-  if (giayTo) void veGiayTo(giayTo, p);
+  if (giayTo) void veGiayTo(giayTo, daXoa ? { ...p, editable: false } : p, daXoa); // hồ sơ đã xoá: chỉ xem (thêm / sửa / xem đủ số đều 410 với mọi ghế — ruling 20)
   // Mục "Tài khoản nhận tiền" (ADR-0108 đ2): chỉ hồ sơ ĐANG là công ty chủ, chỉ người giữ ô company.legal.write. Số tài khoản không viết thẳng ở mã (kho tri thức
   // Trợ lý chỉ gom chữ viết thẳng) — luôn đọc từ máy chủ.
   const laChu = p.roles.some((x) => x.roleTypeCode === OWNER_COMPANY_ROLE && x.validTo === null);
@@ -408,13 +417,15 @@ async function openDetail(id: string): Promise<void> {
   if (taiKhoan) void veTaiKhoanNhanTien(taiKhoan, p);
   // Mục «Hoa hồng hiện hành» (góp ý YC-0020): người giữ ô partner.commission.view đọc; ô partner.commission.write gắn / kết thúc mức riêng (ADR-0138). Hồ sơ không mang loại được hưởng thì mục tự ẩn; máy chủ từ chối (tài khoản lai…) cũng ẩn.
   // Khối «Người quản lý tổ chức» (ADR-0213 Đ6): hồ sơ TỔ CHỨC, ba vai văn phòng giữ ô partner.org.manager.write, không Đối tác — cùng cổng máy chủ.
-  const khoiToChuc = p.kind === "ORGANIZATION" && !p.mergedInto && can(me, "partner.org.manager.write") && !holdsPartner(me) ? h("section", { id: "to-chuc-van-phong", class: "khoi", "aria-label": "Người quản lý tổ chức" }) : null;
+  // Hồ sơ đã xoá: hai khối quản lý (người quản lý tổ chức, hoa hồng) ẩn như hồ sơ đã gộp — mọi lệnh của chúng trên hồ sơ đã xoá đều bị máy chủ từ chối.
+  const khoiToChuc = p.kind === "ORGANIZATION" && !p.mergedInto && !daXoa && can(me, "partner.org.manager.write") && !holdsPartner(me) ? h("section", { id: "to-chuc-van-phong", class: "khoi", "aria-label": "Người quản lý tổ chức" }) : null;
   if (khoiToChuc) dungKhoiToChucVanPhong(khoiToChuc, id, can(me, "admin.manage.superadmin")); // B2 Task 17: Toàn quyền đặt chế độ thành viên (cùng cổng PUT …/che-do)
-  const hoaHong = can(me, "partner.commission.view") && !p.mergedInto ? h("section", { id: "hoa-hong-hien-hanh", class: "khoi", "aria-labelledby": "hhhh-title", hidden: true }) : null;
+  const hoaHong = can(me, "partner.commission.view") && !p.mergedInto && !daXoa ? h("section", { id: "hoa-hong-hien-hanh", class: "khoi", "aria-labelledby": "hhhh-title", hidden: true }) : null;
   if (hoaHong) void veHoaHongHienHanh(hoaHong, p);
 
   // -- gộp hồ sơ (ADR-0068; đặc tả §5)
   const khoiGop: Child[] = [];
+  if (daXoa) khoiGop.push(daiHoSoDaXoa(p, daGop));
   if (p.mergedInto) {
     khoiGop.push(h("div", { class: "alert warn", role: "status" }, "Đã gộp vào ", lienKetHoSo(p.mergedInto.id, p.mergedInto.displayName),
       ` ngày ${ngayCuaMoc(p.mergedInto.mergedAt)}. Hồ sơ này chỉ còn để xem lịch sử.`));
@@ -422,6 +433,8 @@ async function openDetail(id: string): Promise<void> {
   const nutGop = quanTri && p.kind === "PERSON" && p.active && !p.accountLinked
     ? button("Gộp vào hồ sơ khác…", () => moHopGop({ id: p.id, displayName: p.displayName }, null), "nguy-hiem")
     : null;
+  // «Xoá» (ADR-0238 Phần 2): cạnh «Gộp vào hồ sơ khác…», cá nhân lẫn tổ chức; hồ sơ gắn tài khoản chỉ xoá qua tài khoản ⇒ lối sang Quản lý tài khoản.
+  const nutXoa = daXoa ? null : nutXoaHoSo(p, cachXoaHoSo(me, { ganTaiKhoan: p.accountLinked, congTyChu: laChu, daGop }));
   const mucDaGop = p.mergedFrom.length > 0
     ? khoi({ tieuDe: "Hồ sơ đã gộp vào đây", capTieuDe: "h3" }, h("ul", null, ...p.mergedFrom.map((x) => h("li", null, lienKetHoSo(x.id, x.displayName), ` — gộp ngày ${ngayCuaMoc(x.mergedAt)}`))))
     : null;
@@ -437,8 +450,8 @@ async function openDetail(id: string): Promise<void> {
     khoi(
       { tieuDe: "Liên hệ", capTieuDe: "h3" },
       h("div", { class: "ds-dong" }, ...contactRows),
-      p.editable ? luoi(null, field("Loại", cKind, 3), field("Giá trị", cValue, 3), field("Ghi chú", cLabel, 3), h("label", { class: "check", "data-cot": 3 }, cPrimary, "Liên hệ chính")) : null,
-      p.editable ? thanhNut(null, addContact) : null,
+      suaDuoc ? luoi(null, field("Loại", cKind, 3), field("Giá trị", cValue, 3), field("Ghi chú", cLabel, 3), h("label", { class: "check", "data-cot": 3 }, cPrimary, "Liên hệ chính")) : null,
+      suaDuoc ? thanhNut(null, addContact) : null,
     ),
     khoi(
       { tieuDe: "Công việc tại đâu", capTieuDe: "h3" },
@@ -447,20 +460,102 @@ async function openDetail(id: string): Promise<void> {
         ? [luoi(null, field("Công việc", rType), oNoiLam, field("Từ ngày (mặc định hôm nay)", rFrom)), thanhNut(null, addRole)]
         : [daGop ? null : h("p", { class: "muted" }, "Chỉ quản trị viên thêm hoặc kết thúc công việc.")]),
     ),
-    khoi(
-      { tieuDe: "Người liên hệ, tài xế", capTieuDe: "h3" }, // G3 (ADR-0048): mục này nay gồm cả quan hệ "Tài xế của"
-      h("div", { class: "ds-dong" }, ...relRows),
-      ...(quanTri ? [luoi(null, field("Loại", relDir), field("Tìm hồ sơ", relQ), field("Chọn", relPick)), thanhNut(null, addRel)] : []),
-    ),
+    // Hồ sơ đã xoá chỉ xem: khối không có dòng nào và không có ô thêm thì ẩn hẳn (không để tiêu đề trơ).
+    daXoa && relRows.length === 0
+      ? null
+      : khoi(
+          { tieuDe: "Người liên hệ, tài xế", capTieuDe: "h3" }, // G3 (ADR-0048): mục này nay gồm cả quan hệ "Tài xế của"
+          h("div", { class: "ds-dong" }, ...relRows),
+          ...(quanTri ? [luoi(null, field("Loại", relDir), field("Tìm hồ sơ", relQ), field("Chọn", relPick)), thanhNut(null, addRel)] : []),
+        ),
     khoiToChuc,
     mucDaGop,
     giayTo,
     taiKhoan,
     hoaHong,
-    thanhNut(null, nutGop, button("Đóng", () => { boCheSo.che(); detailEl.hidden = true; mergeEl.hidden = true; openId = null; })),
+    thanhNut(null, nutGop, nutXoa, button("Đóng", dongChiTiet)),
   );
   detailEl.hidden = false;
   byId("detail-thong-tin").scrollIntoView({ block: "nearest" }); // #detail là vùng vẽ (display: contents), không có hộp để cuộn tới
+}
+
+function dongChiTiet(): void {
+  boCheSo.che();
+  detailEl.hidden = true;
+  mergeEl.hidden = true;
+  openId = null;
+}
+
+/**
+ * Nút «Xoá» hồ sơ (ADR-0238 Phần 2, Đ1, Đ3, Đ6) theo kết quả `cachXoaHoSo` (CHÍNH hàm quyền `quyenXoaHoSo` của máy chủ): `"xoa"` ⇒ nút mở hộp theo lời chủ 3/12 (chỉ câu CAU_HOI_XOA, lý do không
+ * bắt buộc); `"sang-tai-khoan"` ⇒ lối sang Quản lý tài khoản (hồ sơ gắn tài khoản chỉ xoá cùng tài khoản — máy chủ trả 409 dẫn sang); `null` ⇒ không gì. Điều kiện dữ liệu (đơn chưa xoá,
+ * số dư, thoả thuận còn hiệu lực…) chỉ máy chủ biết ⇒ hộp hiện nguyên câu 409 / 410 / 503. Xoá xong: hồ sơ rời mọi danh sách — đóng chi tiết, tìm lại.
+ */
+function nutXoaHoSo(p: Api.PartyDto, cach: "xoa" | "sang-tai-khoan" | null): HTMLElement | null {
+  if (cach === null) return null;
+  // Mở thẳng đúng tài khoản gắn hồ sơ này (`/staff?hoSo=` — đợt sửa cuối Task 7b mục 21); tài khoản người xem không quản được ⇒ trang mở danh sách như trước.
+  const sangTaiKhoan = `/staff?hoSo=${encodeURIComponent(p.id)}`; // đặt ngoài h(…) để sơ đồ trang máy sinh vẫn đọc được nhãn nút (scripts/sinh-so-do-trang.mjs)
+  if (cach === "sang-tai-khoan") return h("a", { class: "nut", "data-cap": "phu", href: sangTaiKhoan, "data-action": "xoa-qua-tai-khoan" }, "Mở tài khoản để xoá");
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-ho-so" }, "Xoá");
+  nut.addEventListener("click", () =>
+    hopCoLyDo({
+      tieuDe: `Xoá hồ sơ ${p.displayName}?`,
+      hauQua: [CAU_HOI_XOA],
+      nhanLyDo: "Lý do xoá (không bắt buộc, không ghi số điện thoại)",
+      batBuocLyDo: false,
+      nhanNguyHiem: "Xoá",
+      opener: nut,
+      gui: async (lyDo) => {
+        try {
+          await api(`/api/parties/${encodeURIComponent(p.id)}/xoa`, { method: "POST", body: { lyDo } });
+        } catch (err) {
+          return loiCua(err);
+        }
+        hienBaoNgan(`Đã xoá hồ sơ ${p.displayName}.`, { tong: "la" });
+        dongChiTiet();
+        void search();
+        return null;
+      },
+    }),
+  );
+  return nut;
+}
+
+/**
+ * Dải «Hồ sơ này đã bị xoá.» (ADR-0238 Đ1, Đ6 — Phần 2, đợt sửa cuối Task 7b mục 16): đúng thành phần và chữ của dải trên đơn đã xoá (`daiThungRac` ở web/order.ts — `.dai[data-tong="cat"]`,
+ * biểu tượng thùng rác, nút «Khôi phục» mở hộp có lý do BẮT BUỘC). Hồ sơ gắn tài khoản chỉ khôi phục qua tài khoản ⇒ câu dẫn + lối sang trang «Dữ liệu đã xoá»; hồ sơ phụ đã gộp ⇒ chỉ câu (dải
+ * «Đã gộp vào …» bên dưới có lối sang hồ sơ chính). Cách chọn: `cachKhoiPhucHoSo` (thuần, có bài). Máy chủ luôn hỏi lại.
+ */
+function daiHoSoDaXoa(p: Api.PartyDto, daGop: boolean): HTMLElement {
+  const cach = cachKhoiPhucHoSo(me, { ganTaiKhoan: p.accountLinked, daGop });
+  let them: Child = null;
+  if (cach === "qua-tai-khoan") {
+    them = h("span", { class: "dai-cau" }, CAU_KHOI_PHUC_QUA_TAI_KHOAN, " ", h("a", { href: `${TRANG.thungRac.duong}?loai=tai_khoan` }, "Dữ liệu đã xoá"));
+  } else if (cach === "khoi-phuc") {
+    const nut = h("button", { type: "button", class: "nut", "data-cap": "phu", "data-action": "khoi-phuc" }, "Khôi phục");
+    nut.addEventListener("click", () =>
+      hopCoLyDo({
+        tieuDe: `Khôi phục hồ sơ ${p.displayName}?`,
+        hauQua: [HAU_QUA_KHOI_PHUC_HO_SO],
+        nhanLyDo: "Lý do khôi phục (bắt buộc, không ghi số điện thoại)",
+        nhanNguyHiem: "Khôi phục",
+        nguyHiem: false,
+        opener: nut,
+        gui: async (lyDo) => {
+          try {
+            await api(`/api/parties/${encodeURIComponent(p.id)}/khoi-phuc`, { method: "POST", body: { lyDo } });
+          } catch (err) {
+            return loiCua(err);
+          }
+          hienBaoNgan(`Đã khôi phục hồ sơ ${p.displayName}.`, { tong: "la" });
+          void reload();
+          return null;
+        },
+      }),
+    );
+    them = nut;
+  }
+  return h("div", { class: "dai", "data-tong": "cat", role: "status", "data-khoi": "thung-rac" }, icon("trash", 18), h("span", { class: "dai-cau" }, "Hồ sơ này đã bị xoá."), them);
 }
 
 // ---- Gộp hồ sơ (ADR-0068; đặc tả §5): chọn hồ sơ chính → xem trước ba cột → gõ lại tên hồ sơ phụ → Gộp. Lý do chặn hiện trên bảng, nút Gộp tắt. -------------
@@ -597,7 +692,7 @@ async function moNghiTrung(): Promise<void> {
 // Số LUÔN che (máy chủ che — maskedNumber); "Xem đủ số" (ô party.document.reveal) = hộp xác nhận → POST …/reveal (một dòng nhật ký, không kèm số) → số hiện đủ
 // trong ô số, đếm ngược, tự che. Ghi (Thêm / Gia hạn / Sửa sai) và xem đủ số chỉ khi `editable` — cùng điều kiện máy chủ hỏi ở route ghi (hồ sơ gắn tài khoản cấp
 // trên → 403, Ruling R8). Điện thoại: danh sách + "Thêm giấy tờ" cuối mục; máy tính (≥900px): bảng, nút ở đầu mục.
-async function veGiayTo(sec: HTMLElement, p: Api.PartyDto): Promise<void> {
+async function veGiayTo(sec: HTMLElement, p: Api.PartyDto, daXoa = false): Promise<void> {
   boCheSo.che();
   const loi = h("div", { class: "vc-field-error vc-gt-error", role: "alert", hidden: true });
   const baoLoi = (err: unknown) => {
@@ -634,7 +729,7 @@ async function veGiayTo(sec: HTMLElement, p: Api.PartyDto): Promise<void> {
           docs = r.documents;
           moc = r.warnDays;
         } catch (err) {
-          if (err instanceof ApiError && err.status === 409) void veGiayTo(sec, p); // dòng đã cũ: nạp lại ngầm, bảng vẫn hiện câu của máy chủ
+          if (err instanceof ApiError && err.status === 409) void veGiayTo(sec, p, daXoa); // dòng đã cũ: nạp lại ngầm, bảng vẫn hiện câu của máy chủ
           throw err;
         }
         ve();
@@ -765,7 +860,7 @@ async function veGiayTo(sec: HTMLElement, p: Api.PartyDto): Promise<void> {
     replaceChildren(
       sec,
       h("div", { class: "vc-gt-head" }, h("h3", { id: "giay-to-title", tabindex: -1 }, "Giấy tờ"), themTren),
-      ghi ? null : h("p", { class: "vc-readonly-note" }, p.mergedInto ? "Hồ sơ đã gộp: chỉ xem." : "Tài khoản cấp trên: chỉ xem — không thêm, gia hạn, sửa hay xem đủ số."),
+      ghi ? null : h("p", { class: "vc-readonly-note" }, daXoa ? "Hồ sơ này đã bị xoá: chỉ xem." : p.mergedInto ? "Hồ sơ đã gộp: chỉ xem." : "Tài khoản cấp trên: chỉ xem — không thêm, gia hạn, sửa hay xem đủ số."),
       loi,
       h("div", { class: "vc-docs-list vc-narrow" }, ...(khoi.length ? khoi : [trong()])),
       h(

@@ -1,0 +1,186 @@
+// ĐIỀU KIỆN CHẶN «XOÁ» HỒ SƠ VÀ TÀI KHOẢN (ADR-0238 Phần 2; ADR-0164 Đ2, Đ4; kế hoạch docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-2-ho-so-tai-khoan.md mục «Quyết định»;
+// ruling 6 của sổ điều phối): dấu của CÂU GÁC trong lô Xoá, hàm dịch lỗi, câu 409 «còn vướng», phần chung của ba tệp route Thùng rác. Thuần, không I/O (câu hỏi CSDL chỉ tới qua hàm
+// truyền vào). Import kèm đuôi .ts. Test cạnh tệp: thung-rac-ho-so.test.ts.
+//
+// Khuôn câu gác của Phần 1 (`DAU_CHAN_XOA` ở thung-rac.ts): module chủ dữ liệu công bố một câu CHƯA CHẠY `SELECT json_extract('{}', '<dấu>') WHERE <cùng biểu thức với câu đọc>`
+// — điều kiện đúng thì `json_extract` với đường dẫn hỏng NÉM LỖI ⇒ cả lô Xoá lui. Câu gác đứng TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô: lệnh khác chen vào giữa lúc đọc và lúc ghi
+// vẫn bị chặn. MỖI LÝ DO MỘT DẤU; dấu là MỘT nguồn cho bên dựng câu (repository của từng module) và bên dịch lỗi (route Xoá — Task 3). Câu đếm và câu gác dựng từ CÙNG một hằng
+// biểu thức (`cauDemVuongMau` / `gacTuDem`): bài src/thung-rac-ho-so-cau-gac.test.ts so từng chữ.
+// Tách khỏi thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte); tệp này giao diện chưa nạp (Task 7 quyết).
+import type { LenhThungRacInput } from "./contracts.ts";
+import { error } from "./http.ts";
+import { can, type PermissionHolder } from "./permissions.ts";
+import type { MaTuChoiXoa } from "./quyen-xoa.ts";
+import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "./thung-rac.ts";
+
+/**
+ * Thứ tự khoá = thứ tự câu hiện cho người dùng. Mã cuối (`tap_ho_so_doi`, `ho_so_tai_khoan_doi`, `tra_sau_doi`, `dieu_khoan_doi`) chỉ có ở câu gác: dữ kiện vừa đổi giữa lúc đọc và lúc ghi
+ * (không phải một điều kiện có số đếm) — route đọc lại rồi trả câu mới.
+ */
+export const DAU_VUONG_XOA = {
+  don_chua_xoa: "vuong_xoa_don_chua_xoa",
+  don_dang_lam: "vuong_xoa_don_nguoi_lap",
+  don_dang_phu_trach: "vuong_xoa_don_dang_phu_trach",
+  ban_hang_phu_trach: "vuong_xoa_ban_hang_phu_trach",
+  ban_hang_duoc_moi: "vuong_xoa_duoc_moi_ban_hang",
+  chuyen_chua_xong: "vuong_xoa_chuyen_chua_xong",
+  xe_dang_dung: "vuong_xoa_xe_dang_dung",
+  chi_phi_chua_chot: "vuong_xoa_chi_phi_xe_chua_chot", // ruling 37(a)
+  so_du: "vuong_xoa_so_du_cong_no",
+  tra_sau_con_no: "vuong_xoa_tra_sau_con_no",
+  han_muc_tra_sau: "vuong_xoa_han_muc_tra_sau",
+  dieu_chinh_cho_duyet: "vuong_xoa_dieu_chinh_cho_duyet", // bổ sung ruling 38 — lớp chặn khoản chờ
+  khoan_thu_cho_xac_nhan: "vuong_xoa_khoan_thu_cho_xac_nhan",
+  khoan_nop_cho_xac_nhan: "vuong_xoa_khoan_nop_cho_xac_nhan",
+  dieu_khoan_cung_ung: "vuong_xoa_dieu_khoan_cung_ung",
+  don_cho_chup_bu: "vuong_xoa_don_cho_chup_bu",
+  muc_hoa_hong_rieng: "vuong_xoa_muc_hoa_hong_rieng",
+  cap_rieng: "vuong_xoa_cap_rieng",
+  quan_ly_to_chuc: "vuong_xoa_quan_ly_to_chuc",
+  quan_he_mo: "vuong_xoa_quan_he_mo",
+  phieu_dang_ky: "vuong_xoa_phieu_dang_ky",
+  loi_moi_dang_giu: "vuong_xoa_loi_moi_dang_giu_cho",
+  yeu_cau_chuyen_mo: "vuong_xoa_yeu_cau_doi_nguoi_quan_ly",
+  phieu_ho_tro: "vuong_xoa_phieu_ho_tro",
+  toan_quyen_cuoi: "vuong_xoa_toan_quyen_cuoi",
+  quan_tri_cuoi: "vuong_xoa_quan_tri_cuoi",
+  tap_ho_so_doi: "vuong_xoa_tap_ho_so_vua_doi",
+  ho_so_tai_khoan_doi: "vuong_xoa_tai_khoan_vua_doi_ho_so",
+  tra_sau_doi: "vuong_xoa_tra_sau_vua_doi",
+  dieu_khoan_doi: "vuong_xoa_dieu_khoan_vua_doi",
+} as const;
+export type MaVuongXoa = keyof typeof DAU_VUONG_XOA;
+/** Một điều còn vướng: mã máy (không hiện cho người dùng) + câu nói rõ vướng gì, bao nhiêu, xử lý ở màn nào. Danh sách rỗng = được xoá. */
+export interface VuongXoa { ma: MaVuongXoa; cau: string }
+
+/** Lỗi của lô Xoá do câu gác nào ném (đọc dấu trong lời báo của CSDL); lỗi khác ⇒ `null` (nơi gọi ném tiếp, không nuốt lỗi thật). */
+export function loaiVuongXoa(e: unknown): MaVuongXoa | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  for (const k of Object.keys(DAU_VUONG_XOA) as MaVuongXoa[]) if (msg.includes(DAU_VUONG_XOA[k])) return k;
+  return null;
+}
+
+/** Câu gác theo khuôn: `dieuKien` đúng ⇒ ném lỗi mang dấu của `ma`. */
+export const cauGacVuongMau = (ma: MaVuongXoa, dieuKien: string): string => `SELECT json_extract('{}', '${DAU_VUONG_XOA[ma]}') WHERE ${dieuKien}`;
+/** Câu gác của một điều kiện ĐẾM: cùng biểu thức `bieuThucDem` với câu đọc, vướng khi số > 0. */
+export const gacTuDem = (ma: MaVuongXoa, bieuThucDem: string): string => cauGacVuongMau(ma, `${bieuThucDem} > 0`);
+/** Câu đọc nhiều điều kiện một lần: mỗi cột mang tên = mã, giá trị = biểu thức đếm. */
+export const cauDemVuongMau = (cot: readonly (readonly [MaVuongXoa, string])[]): string => `SELECT ${cot.map(([ma, x]) => `${x} AS ${ma}`).join(", ")}`;
+/**
+ * Cột thuộc TẬP HỒ SƠ ở tham số `?n` (mảng JSON mã hồ sơ). Tập hồ sơ (kế hoạch «Quyết định») = hồ sơ + mọi hồ sơ phụ đã gộp thẳng vào nó; `parties` dựng (`tapHoSoXoa`), gốc lắp ráp
+ * truyền cho module khác (không module nào khác đọc `pty_party`), và câu gác `tap_ho_so_doi` của parties bảo đảm tập không đổi giữa lúc đọc và lúc ghi.
+ */
+export const trongTap = (cot: string, n = 1): string => `${cot} IN (SELECT value FROM json_each(?${n}))`;
+
+// ---- Câu 409 (CHỜ CHỦ CHỌN — AI viết 2026-12-04, Task 2; khai bảng tham chiếu ở Task 7 Bước 3) ----------------------------------------------------------------
+// Tên màn theo menu hiện hành (src/shared/muc-giao-dien.ts) và docs/BANG-THAM-CHIEU.md. Chỉ số đếm và tên màn: không tên người, không số điện thoại, không mã đơn.
+const NHO_QUAN_TRI = "Người không phải Quản trị hãy nhờ Quản trị làm việc này.";
+const QUA_NGAY = "xoá được khi ngày kết thúc đã qua";
+export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> = {
+  don_chua_xoa: (n) => `Còn ${n} đơn chưa xoá gắn với hồ sơ này (người đặt, bên thay mặt hoặc bên trong phần đối tác; kể cả đơn đã huỷ, đơn khách đã trả đủ). Hãy xoá các đơn đó ở màn «Đơn hàng» trước.`,
+  don_dang_lam: (n) => `Còn ${n} đơn do chính người này lập mà chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»). Hãy xử lý hoặc xoá các đơn đó ở màn «Đơn hàng» trước.`,
+  don_dang_phu_trach: (n) => `Người này đang phụ trách ${n} đơn chưa tới bước «Khách đã trả đủ». Hãy đổi người phụ trách ở màn «Đơn hàng» trước.`,
+  ban_hang_phu_trach: (n) => `Người này đang là Bán hàng phụ trách của ${n} đơn chưa tới bước «Khách đã trả đủ». Hãy đổi người phụ trách ở màn «Đơn hàng» trước.`,
+  ban_hang_duoc_moi: (n) => `Người này đang được mời làm Bán hàng phụ trách của ${n} đơn chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»). Hãy đổi người được mời hoặc xử lý các đơn đó ở màn «Đơn hàng» trước.`,
+  chuyen_chua_xong: (n) => `Còn ${n} chuyến xe chưa kết thúc có người này lái, đi kèm hoặc là chủ xe. Hãy đổi người ở màn «Điều phối xe» trước.`,
+  xe_dang_dung: (n) => `Còn ${n} xe đang dùng đứng tên hồ sơ này. Hãy đổi chủ xe hoặc cho xe ngừng dùng ở màn «Xe & giấy tờ» trước.`,
+  // Ruling 37(a) — CHỜ CHỦ CHỌN (AI viết 2026-12-05).
+  chi_phi_chua_chot: (n) => `Còn ${n} chuyến xe chưa kết thúc có chi phí xe thuê ghi cho hồ sơ này (ví dụ phí huỷ muộn sau khi chuyến đổi sang xe công ty). Hãy xoá sau khi chuyến kết thúc hoặc bị huỷ; khoản ghi nhầm thì bấm «Huỷ dòng» ở khối «Chi phí chuyến» trong chi tiết chuyến (màn «Điều phối xe»).`,
+  // Ruling 38 (T1-A, chủ chọn 2026-12-05) — CHỜ CHỦ CHỌN câu (AI viết 2026-12-05): xét từng cột theo từng đơn, nên hai khoản bù nhau thành số dư 0 vẫn vướng.
+  so_du: (n) => `Hồ sơ này còn khoản công nợ chưa quyết toán với ${n} bên: trên ít nhất một đơn còn tiền «đang giữ», «công ty nợ» hoặc «phân định» khác 0 (kể cả khi các khoản bù nhau thành số dư 0). Hãy quyết toán từng khoản ở màn «Sổ công nợ» (chi tiết của bên này) trước.`,
+  tra_sau_con_no: (n) => `Còn ${n} đơn trả sau chưa trả hết nợ (kể cả đơn đã xoá). Hãy thu cho hết nợ ở màn «Sổ công nợ» trước.`,
+  han_muc_tra_sau: () => `Hồ sơ này còn hạn mức trả sau đang mở. Quản trị hoặc Toàn quyền bấm «Đóng hạn mức» ở màn «Cấp độ đại lý» trước.`,
+  // Bổ sung ruling 38 («lớp chặn khoản chờ») — CHỜ CHỦ CHỌN: ba câu mới (AI viết 2026-12-05).
+  dieu_chinh_cho_duyet: (n) => `Còn ${n} yêu cầu điều chỉnh công nợ đang chờ duyệt có hồ sơ này là bên nợ hoặc bên được nợ. Hãy duyệt hoặc từ chối (người tạo có thể rút) ở màn «Điều chỉnh công nợ» trước.`,
+  khoan_thu_cho_xac_nhan: (n) => `Còn ${n} khoản thu đã khai mà Kế toán chưa xác nhận, có hồ sơ này là người thu tiền hoặc người khai tiền chưa nộp về công ty (khoản «Công ty thu», khách trả cho đại lý hoặc tại quầy nhà cung cấp). Hãy xác nhận hoặc huỷ khoản thu đó ở màn «Sổ công nợ» (mục khoản chờ xác nhận) trước.`,
+  khoan_nop_cho_xac_nhan: (n) => `Còn ${n} khoản nộp của đại lý đang chờ Kế toán xác nhận. Hãy xác nhận hoặc từ chối các khoản đó ở màn «Sổ công nợ» (mục khoản nộp chờ xác nhận) trước.`,
+  dieu_khoan_cung_ung: (n) => `Hồ sơ này còn ${n} điều khoản nhà cung cấp đang hiệu lực hoặc sắp áp. Hãy ngừng các điều khoản đó ở màn «Nhà cung cấp»; ${QUA_NGAY}.`,
+  don_cho_chup_bu: (n) => `Còn ${n} đơn đã xác nhận chưa có bản chụp phần đối tác, có ngày xác nhận nằm trong thời hạn điều khoản nhà cung cấp của hồ sơ này — «Chụp bù» theo ngày đó sẽ chép hồ sơ này vào đơn. Hãy chụp bù các đơn đó ở màn «Chụp bù mức» trước (đơn nào chụp bù ghi hồ sơ này làm nhà cung cấp thì thành đơn gắn với hồ sơ).`,
+  muc_hoa_hong_rieng: (n) => `Hồ sơ này còn ${n} mức hoa hồng riêng đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
+  cap_rieng: () => `Hồ sơ này còn cấp riêng đang hiệu lực hoặc sắp áp. Hãy ngừng cấp riêng ở màn «Cấp độ đại lý»; ${QUA_NGAY}.`,
+  quan_ly_to_chuc: (n) => `Người này đang là người quản lý của ${n} tổ chức. Hãy giao người quản lý mới hoặc gỡ ở phần tổ chức của màn «Danh bạ» trước. ${NHO_QUAN_TRI}`,
+  quan_he_mo: (n) => `Hồ sơ này còn ${n} quan hệ đang mở với hồ sơ khác (thành viên, người liên hệ, người giới thiệu, tài xế của…). Hãy kết thúc các quan hệ đó ở màn «Danh bạ» (mục quan hệ hoặc phần tổ chức) trước. ${NHO_QUAN_TRI}`,
+  phieu_dang_ky: (n) => `Còn ${n} phiếu đăng ký đối tác đang chờ văn phòng xác minh hoặc duyệt trỏ tới hồ sơ này. Hãy duyệt, từ chối hoặc trả về xác minh các phiếu đó ở màn «Phiếu đăng ký đối tác» trước.`,
+  // Ruling 16 (Task 5 vòng 2) — CHỜ CHỦ CHỌN: hai câu mới.
+  loi_moi_dang_giu: (n) => `Tổ chức này còn ${n} lời mời vào tổ chức đang giữ chỗ cho phiếu đăng ký đối tác chưa xong. Hãy duyệt hoặc từ chối các phiếu đó ở màn «Phiếu đăng ký đối tác» trước (phiếu người đăng ký còn đang điền tự hết hạn).`,
+  yeu_cau_chuyen_mo: (n) => `Còn ${n} yêu cầu đổi người quản lý tổ chức đang chờ gắn với hồ sơ này. Hãy giao người quản lý cho tổ chức đó ở phần tổ chức của màn «Danh bạ» — yêu cầu đang chờ sẽ đóng — trước.`,
+  phieu_ho_tro: (n) => `Người này còn giữ ${n} yêu cầu hỗ trợ chưa xong. Hãy giao cho người khác ở màn «Hỗ trợ» trước.`,
+  toan_quyen_cuoi: () => "Đây là Toàn quyền cuối cùng đang hoạt động nên không xoá được.",
+  quan_tri_cuoi: () => "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.", // nguyên văn LAST_ADMIN của accounts
+  tap_ho_so_doi: () => "Hồ sơ vừa có thay đổi về gộp hồ sơ. Hãy tải lại rồi thử xoá lần nữa.",
+  ho_so_tai_khoan_doi: () => "Tài khoản vừa đổi hồ sơ gắn kèm. Hãy tải lại rồi thử xoá lần nữa.",
+  tra_sau_doi: () => "Công nợ trả sau của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",
+  dieu_khoan_doi: () => "Điều khoản nhà cung cấp của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",
+};
+
+/** Số đếm theo mã (thiếu = 0) ⇒ danh sách còn vướng theo thứ tự cố định; rỗng = được xoá. */
+export function vuongTuDem(dem: Partial<Record<MaVuongXoa, number>>): VuongXoa[] {
+  return (Object.keys(DAU_VUONG_XOA) as MaVuongXoa[]).filter((ma) => (dem[ma] ?? 0) > 0).map((ma) => ({ ma, cau: CAU_VUONG_XOA[ma](dem[ma]!) }));
+}
+
+// ---- Phần thuần của route Xoá / Khôi phục hồ sơ, tài khoản (Task 3) -----------------------------------------------------------------------------------------------------
+/**
+ * Dấu câu gác «hồ sơ vẫn chưa có tài khoản» của lô Xoá HỒ SƠ (staff dựng, gốc lắp ráp tiêm): một tài khoản được tạo trên hồ sơ GIỮA lúc đọc và lúc ghi ⇒ cả lô lui, route trả 409
+ * `ho_so_gan_tai_khoan` (hồ sơ gắn tài khoản chỉ xoá qua lệnh của tài khoản). Không thuộc DAU_VUONG_XOA: chỉ lô Xoá hồ sơ có, lô Xoá tài khoản thì không.
+ */
+export const DAU_HO_SO_VUA_GAN_TAI_KHOAN = "xoa_ho_so_vua_gan_tai_khoan";
+export const laHoSoVuaGanTaiKhoan = (e: unknown): boolean => (e instanceof Error ? e.message : String(e)).includes(DAU_HO_SO_VUA_GAN_TAI_KHOAN);
+
+/** Mã lỗi máy của 409 «còn vướng» (không hiện cho người dùng). */
+export const MA_CON_VUONG = "con_vuong";
+/** Câu khi một câu gác ném mà đọc lại không còn thấy vướng (dữ kiện vừa đổi rồi đổi lại). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu. */
+export const CAU_VUA_DOI_XOA = "Dữ liệu vừa thay đổi trong lúc xoá. Hãy tải lại rồi thử xoá lần nữa.";
+/** Câu 503 khi không kiểm được điều kiện Xoá (hàm tiêm thiếu / đọc lỗi). CHỜ CHỦ CHỌN. */
+export const CAU_CHUA_KIEM_XOA = "Chưa kiểm được các điều kiện để xoá. Thử lại sau ít phút.";
+/**
+ * Câu 503 của hai cổng ghi `ctx.chanGhiHoSoDaXoa` / `ctx.chanGhiTaiKhoanDaXoa` (Task 5 Bước 4) khi không đọc được Thùng rác (hàm tiêm thiếu / đọc lỗi) — từ chối kín, không đoán
+ * «còn sống». Khác câu của cổng đơn («Chưa kiểm được đơn này…»). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu.
+ */
+export const CAU_CHUA_KIEM_HO_SO = "Chưa kiểm được hồ sơ này. Thử lại sau ít phút.";
+export const CAU_CHUA_KIEM_TAI_KHOAN = "Chưa kiểm được tài khoản này. Thử lại sau ít phút.";
+/**
+ * Chữ thay TÊN hồ sơ ở chỗ có chủ ý còn giữ dòng của hồ sơ đã xoá mà người xem không chỉ là Toàn quyền (ruling 21 — hàng chờ dọn ảnh hết lý do giữ: ảnh vẫn phải dọn đúng hạn). Không kèm mã hồ sơ.
+ * Khuôn «Đơn đã xoá» của Phần 1. Khác «Người đã xoá dữ liệu» (hồ sơ đã ẨN DANH theo phiếu xoá dữ liệu cá nhân — ADR-0126). CHỜ CHỦ CHỌN — Task 7 khai bảng tham chiếu.
+ */
+export const CHU_HO_SO_DA_XOA = "Hồ sơ đã xoá";
+
+/** Lý do «Xoá» để ghi vào cột `reason` của Thùng rác hồ sơ / tài khoản (đã qua `kiemLyDoTuyChon`): để trống ⇒ NULL (0198 nhận NULL; màn Thùng rác hiện «Không nêu lý do»). Nhật ký dùng `lyDoXoaDeLuu`. */
+export const lyDoCotThungRac = (lyDo: unknown): string | null => (typeof lyDo === "string" && lyDo.trim() ? lyDo.trim() : null);
+
+/**
+ * Mã HTTP của một lần từ chối từ `quyenXoaHoSo` / `quyenXoaTaiKhoan`: thiếu mã quyền, ngoài phạm vi, cấp bậc, quyền tiền ⇒ 403; trạng thái của CHÍNH bản ghi (công ty chủ, hồ sơ gắn tài khoản —
+ * kế hoạch «409, câu dẫn sang màn tài khoản», hồ sơ đã gộp — kế hoạch «409», chính mình) ⇒ 409, khuôn `account_rule` của PATCH /api/staff/:id.
+ */
+export const HTTP_TU_CHOI_XOA_BAN_GHI = (ma: MaTuChoiXoa): 403 | 409 =>
+  ma === "la_cong_ty_chu" || ma === "ho_so_gan_tai_khoan" || ma === "ho_so_da_gop" || ma === "chinh_minh" ? 409 : 403;
+
+// ---- Phần chung của BA tệp route Thùng rác (orders, parties, accounts — soát Task 3 nhỏ 6, Task 5 nhỏ 6; đợt sửa cuối Task 7b mục 9). Một bản, không chép tay. ----------------
+/** Lệnh Xoá trên bản ghi ĐÃ ở Thùng rác: 409 câu chung (không 410 — người gọi vừa thấy bản ghi). */
+export const DA_XOA = (): Response => error(409, MA_DA_XOA, CAU_DA_XOA);
+/** Trang «Dữ liệu đã xoá» và lệnh Khôi phục: chỉ người giữ ô `data.restore` (Toàn quyền). */
+export const CHI_TOAN_QUYEN = (): Response => error(403, "forbidden", "Chỉ Toàn quyền xem và khôi phục được dữ liệu đã xoá.");
+/** Trường `lyDo` của thân lệnh Xoá / Khôi phục (thân không phải đối tượng ⇒ undefined; hàm kiểm lý do quyết tiếp). */
+export const lyDoCua = (raw: unknown): unknown => (raw !== null && typeof raw === "object" ? (raw as Partial<LenhThungRacInput>).lyDo : undefined);
+/** Lỗi lô chứa lời báo «da_xoa:» của trigger 0198 (bản ghi vừa vào Thùng rác qua đường khác giữa lúc đọc và lúc ghi): lệnh Xoá trả 409 «đã xoá», không 410 của router. */
+export const laLoiDaXoa = (e: unknown): boolean => /\bda_xoa:/.test(e instanceof Error ? e.message : String(e));
+/**
+ * ĐƯỜNG DẪN MỞ THẲNG một bản ghi có thể đang ở Thùng rác (ADR-0238 Đ1; kế hoạch «410 hay 404», ruling 8a): gọi SAU mọi cổng xem của route. Không ở Thùng rác ⇒ `{ daXoa: false }`; ở Thùng rác:
+ * người giữ ô `data.restore` (Toàn quyền — không viết cứng mã quyền) ⇒ `{ daXoa: true }` (mở thẳng được), người khác ⇒ `{ chan }` = 410 câu chung, không nội dung. `trongThungRac` là câu hỏi CSDL
+ * của module chủ (đơn, hồ sơ — cả tập, tài khoản) truyền vào.
+ */
+export async function xetMoThangDaXoa(staff: PermissionHolder, trongThungRac: () => Promise<boolean>): Promise<{ chan: Response } | { daXoa: boolean }> {
+  if (!(await trongThungRac())) return { daXoa: false };
+  return can(staff, "data.restore") ? { daXoa: true } : { chan: error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA) };
+}
+
+/** Thân 409 «còn vướng»: mọi câu (mỗi câu một dòng) và danh sách mã cho giao diện (Task 7). */
+export const thanVuongXoa = (vuong: readonly VuongXoa[]): { error: { code: string; message: string }; vuong: VuongXoa[] } => ({
+  error: { code: MA_CON_VUONG, message: vuong.map((v) => v.cau).join("\n") },
+  vuong: [...vuong],
+});
+/** Câu gác `ma` vừa ném ⇒ danh sách để trả 409: đọc lại còn vướng thì dùng nó (câu nêu đúng số mới); rỗng thì câu «vừa đổi» của chính dấu (mã chỉ-câu-gác) hoặc câu chung — không «Còn 0 …». */
+export function vuongSauGac(docLai: readonly VuongXoa[], ma: MaVuongXoa): VuongXoa[] {
+  if (docLai.length > 0) return [...docLai];
+  const chiCauGac = ma === "tap_ho_so_doi" || ma === "ho_so_tai_khoan_doi" || ma === "tra_sau_doi" || ma === "dieu_khoan_doi";
+  return [{ ma, cau: chiCauGac ? CAU_VUONG_XOA[ma](0) : CAU_VUA_DOI_XOA }];
+}

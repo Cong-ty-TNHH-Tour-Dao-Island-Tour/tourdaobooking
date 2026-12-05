@@ -200,3 +200,72 @@ Chủ dự án, chat trực tiếp ở phiên thi công serene-wilbur, nguyên v
 - **Ba câu đã trình kèm khuyến nghị** (chủ: «theo khuyến nghị cả ba câu»): (1) câu chặn khi gộp hồ sơ có «Đơn đã xoá» nói thêm «Đơn đã xoá thì nhờ Toàn quyền «Khôi phục» trước.»; (2) đơn nháp đã xoá không còn chặn gỡ vai được hưởng cuối cùng (ADR-0155 C3 đọc là đơn nháp **chưa xoá**); (3) số đơn đã xác nhận ở màn «Ngừng bán theo ngày» không đếm đơn đã xoá.
 - **Rủi ro đã biết của (2):** khôi phục đơn nháp sau khi vai đã gỡ thì lúc xác nhận đơn đó không có hoa hồng và không ai được báo. Chỉ Toàn quyền khôi phục được.
 - **Đối chiếu:** Oracle và MWG đều giữ dấu vết ai, việc gì, lúc nào cùng lô ghi; lý do chỉ bắt khi luật đòi (Hiến chương 5.12). Ở quy mô Tour Đảo, bỏ bắt buộc lý do không làm mất dấu vết đó. Kernel 18: chạm dòng **12** (nhật ký thao tác) ở nội dung lý do; nhật ký vẫn ghi cùng lô, trạng thái dòng không đổi.
+
+## Bổ sung sau duyệt (2026-12-05) — Phần 2: hồ sơ và tài khoản
+
+Không sửa chữ các mục trên; các điểm sau đọc kèm.
+
+**Nguồn của từng điểm:**
+- Lời chủ được chép nguyên văn.
+- Phần ghi «cách áp» là của người điều phối. **Chủ duyệt phần này bằng lượt nhập nhánh Phần 2** (`claude/xoa-phan-2-ho-so-tai-khoan-d9733c`) vào bản chính.
+- Lý do chi tiết nằm ở kế hoạch `docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-2-ho-so-tai-khoan.md` và sổ điều phối `docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-2-thi-cong-nhat-ky.md`.
+
+### P2-1, P2-2 — lời chủ
+
+Chủ gõ ở phiên chính «Thiết kế quản lý dữ liệu toàn hệ thống» ngày 2026-12-03 lúc 18:17, nguyên văn: *«báo phiên Đợt 1: theo khuyến nghị cả ba câu»*. Ba câu đó là P2-1, P2-2, P3-1 ở mục «Chủ trả lời ba câu» của kế hoạch Phần 2. P3-1 thuộc Phần 3 và sẽ ghi ở lần bổ sung của Phần 3.
+
+- **P2-1:** xoá được nhân viên từng lập đơn khi người đó không còn việc dở. Tên người đó vẫn hiện trên đơn cũ, sổ tiền, phiếu hỗ trợ và chuyến đã chạy.
+  - Đây là **ngoại lệ có tên** của Đ1 («ẩn hoàn toàn») và của tiêu chí nghiệm thu 4. Ngoài hai chỗ «Đơn đã xoá» đã có, **tên** hồ sơ hoặc tài khoản đã xoá còn hiện ở một chỗ nữa: dòng lịch sử ghi ai đã làm một việc có hệ quả.
+  - Số điện thoại, email, giấy tờ và số tài khoản nhận tiền không bao giờ hiện. Ngoại lệ duy nhất là Toàn quyền, ở ba chỗ: trang Thùng rác, chi tiết bản ghi mở thẳng, và nhật ký.
+- **P2-2:** đại lý hoặc đối tác còn thoả thuận thương mại đang hiệu lực, hay sắp áp, thì phải đóng thoả thuận trước rồi mới xoá được. Vai, liên hệ, giấy tờ, nhóm hỗ trợ để nguyên, để khi khôi phục thì về y nguyên.
+
+### Cách áp P2-1 trên các màn khác
+
+Đây là ruling 31 của sổ điều phối; chủ duyệt bằng lượt nhập.
+
+- **Giữ tên** người đã xoá trên dòng ghi ai đã làm một việc có hệ quả về đơn, tiền, vé, chuyến đã chạy xong hay phiếu hỗ trợ.
+- **Lọc** người đó khỏi danh sách trạng thái hiện tại và màn cấu hình.
+- **Hai chỗ mở rộng** ngoài danh sách trong lời chủ, đều giữ tên:
+  - người huỷ vé trong kho vé, vì vé là chứng từ có tiền gắn với đơn;
+  - người đánh dấu đơn đã nhập phần mềm kế toán, vì đó là dấu vết trên đơn cũ.
+
+### Số định danh của bản ghi đã xoá vẫn giữ chỗ
+
+Đây là ruling 18 của sổ điều phối; chủ duyệt bằng lượt nhập.
+
+- Các số sau vẫn tính cả bản ghi đã xoá: căn cước, hộ chiếu, mã số thuế, số tài khoản nhận tiền, email, số đăng nhập, và mọi luật «duy nhất» khác. Không tạo được hồ sơ hay tài khoản mới mang số trùng với bản ghi đang ở Thùng rác.
+- Câu báo trùng giống hệt khi người giữ số còn sống, nên không lộ rằng bản ghi đó đã bị xoá.
+- **Lý do:**
+  - Nếu số bị người khác chiếm, đường «khôi phục rồi gộp» (ADR-0164) không còn đi được.
+  - Bỏ giữ chỗ là nới luật ở cơ sở dữ liệu (HC 5.1).
+- **Dòng «có thể tạo hồ sơ trùng»** ở mục «Hệ quả chủ cần biết» nay đọc như sau. Tra trùng vẫn không hiện hồ sơ đã xoá, nên vẫn tạo được hồ sơ trùng tên. Nhưng số định danh thì không trùng được. Muốn dùng lại số của bản ghi đã xoá thì nhờ Toàn quyền «Khôi phục» rồi gộp.
+
+### T1, T2 — tiền khi xoá: lời chủ
+
+Chủ gõ trực tiếp ở phiên thi công Phần 2 ngày 2026-12-05, nguyên văn: *«Theo khuyến nghị A»*. Lời này áp cho cả hai câu T1 và T2.
+
+- **T1-A — chặn xoá khi còn công nợ:**
+  - Không xoá được hồ sơ hay tài khoản khi **bất kỳ** cột «đang giữ», «công ty nợ», «phân định» khác 0.
+  - Máy xét **từng cột trên từng đơn**, không xét số dư ròng. Chặn tới khi quyết toán đóng các khoản.
+  - Câu đọc và câu gác trong lô ghi dựng từ cùng một biểu thức.
+- **T2-A — không ghi tiền mới cho bên đã xoá:**
+  - Áp cho mọi lệnh ghi một dòng tiền **mới**, gồm dòng sổ, phí, khoản thu, điều chỉnh, quyết toán, hoàn, đảo, dòng chi phí chuyến, phân định, chuyển cọc và thay khoản thu.
+  - Nếu bên trả hoặc bên nhận đang ở Thùng rác thì lệnh trả 410 «Dữ liệu này đã bị xoá». Luật áp cả khi bên đó lấy gián tiếp, qua chuyến, qua yêu cầu hay qua khoản thu.
+  - Muốn ghi thì Toàn quyền khôi phục trước (ADR-0164 Đ4).
+  - Luật đã áp ở 15 lệnh. Bất biến `R-PTY-XOA-4` báo đỏ nếu có dòng tiền nào tạo sau lúc bên nó trỏ tới vào Thùng rác.
+- **Lớp chặn khoản chờ:** phiên lập kế hoạch trình chủ lớp này cùng phương án A.
+  - Không xoá được khi còn khoản tiền **đang chờ** trỏ tới hồ sơ hay tài khoản: yêu cầu điều chỉnh chờ duyệt, khoản thu đã khai mà chưa xác nhận, khoản nộp chờ xác nhận.
+  - Máy báo 409 và nêu rõ đang vướng khoản nào.
+- **Hệ quả đã biết, chờ chủ quyết** (ruling 40 của sổ điều phối):
+  - Nếu trên **cùng một đơn**, hoa hồng công ty nợ bằng đúng khoản phân định người đó phải nộp, thì hồ sơ đó chưa xoá được. Lý do là chưa có loại dòng nào cấn trừ hai khoản này.
+  - Cách này chặt hơn và không làm mất tiền. Thêm loại dòng cấn trừ là một luật tiền mới, cần quyết định riêng.
+
+### Đối chiếu
+
+- **Oracle:** nhân sự nghỉ việc được đặt ngày hết hiệu lực, chứng từ cũ vẫn mang tên người làm. Đây là hiểu biết chung, chưa tra tài liệu cụ thể.
+- **MWG T3 — chặn tại nguồn:**
+  - điều kiện xoá và cổng 410 nằm ở máy chủ;
+  - trigger 0198 nằm ở cơ sở dữ liệu;
+  - bất biến soi thẳng vào dữ liệu.
+- **Lựa chọn ở quy mô Tour Đảo:** chặn xoá khi còn tiền, thay vì chuyển số dư sang một hồ sơ khác.
+- **Kernel 18:** chạm dòng **2** (hồ sơ đưa vào Thùng rác, bảng riêng), dòng **5** (vòng đời) và dòng **12** (nhật ký). Dòng **13** (sổ tiền) chỉ bị nhắc: sổ không lọc, các ô tổng vẫn tính trên toàn bộ sổ.

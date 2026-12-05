@@ -2,6 +2,7 @@
 // SQL của các bảng module feedback sở hữu (fbk_*). Mọi câu đi qua defineSql (ADR-0002 điều 8(b)); câu SQL TĨNH, tham số đánh số ?N.
 // Tên người đọc CHỈ qua view công bố v_stf_staff_label (module staff). Không có DELETE (R-N1-9).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import type { LoaiTep } from "../../shared/tep-dinh-kem.ts";
 import type { Membership } from "./quyen.ts";
 
@@ -179,14 +180,19 @@ const MEMBERSHIPS_OF = defineSql(
   `SELECT m.team_id, m.role FROM fbk_team_member m
    WHERE m.staff_id = ?1 AND m.valid_to_at IS NULL AND EXISTS (SELECT 1 FROM v_stf_staff_label s WHERE s.id = ?1 AND s.active = 1)`,
 );
+// Tài khoản ?2 có dòng thành viên ĐANG hiệu lực của nhóm ?1 — KHÔNG xét tài khoản còn hoạt động (ADR-0238 Phần 2, đợt sửa cuối Task 7b mục 12): thành viên đã xoá vẫn còn dòng (để nguyên
+// — ruling 26) và Trưởng nhóm đã thấy họ trong nhóm. Chỉ route giao việc dùng để quyết có hỏi cổng tài khoản đã xoá hay không.
+const LA_THANH_VIEN_NHOM = defineSql("feedback", "la_thanh_vien_nhom",
+  "SELECT EXISTS (SELECT 1 FROM fbk_team_member m WHERE m.team_id = ?1 AND m.staff_id = ?2 AND m.valid_to_at IS NULL) AS co");
 
 // Quản lý nhóm (ADR-0119, chỉ route có `feedback.team.manage` gọi): mọi nhóm kể cả đã ngưng; thành viên ĐANG hiệu lực kèm tên (view nhãn của staff).
 const LIST_TEAMS_ALL = defineSql("feedback", "list_teams_all", `SELECT id, code, name, description, sensitive, active, sort_order FROM fbk_team ORDER BY sort_order, name`);
 const LIST_MEMBERS_ALL = defineSql(
   "feedback",
   "list_members_all",
+  // ADR-0238 Phần 2 (Task 6): tư cách thành viên của tài khoản ở Thùng rác để NGUYÊN (khôi phục y nguyên — P2-2) nên màn quản lý nhóm bỏ nó (view công bố v_stf_staff_trash).
   `SELECT m.team_id, m.staff_id, s.label AS name, m.role FROM fbk_team_member m LEFT JOIN v_stf_staff_label s ON s.id = m.staff_id
-   WHERE m.valid_to_at IS NULL ORDER BY m.team_id, m.role, s.label`,
+   WHERE m.valid_to_at IS NULL AND m.staff_id NOT IN (SELECT t.staff_id FROM v_stf_staff_trash t) ORDER BY m.team_id, m.role, s.label`,
 );
 // Ứng viên giao việc của MỘT nhóm (ADR-0127 quyết định 4; route GET /api/feedback/teams/:id/members, sau quyenPhieu giaoViecChoNguoiKhac): thành viên ĐANG hiệu lực,
 // tài khoản CÒN HOẠT ĐỘNG (cùng điều kiện người nhận của PATCH_TICKET), trừ người gửi phiếu ?2 — CHỈ khi phiếu ?2 thuộc ĐÚNG nhóm ?1 (phiếu nhóm khác / id lạ không
@@ -255,6 +261,8 @@ export async function badgeCounts(db: D1Database, staffId: string, isSuper: bool
 }
 export const listTeamsActive = async (db: D1Database): Promise<TeamRow[]> => (await db.prepare(LIST_TEAMS_ACTIVE).all<TeamRow>()).results;
 export const getTeam = (db: D1Database, id: string) => db.prepare(GET_TEAM).bind(id).first<TeamRow>();
+export const laThanhVienNhom = async (db: D1Database, teamId: string, staffId: string): Promise<boolean> =>
+  ((await db.prepare(LA_THANH_VIEN_NHOM).bind(teamId, staffId).first<{ co: number }>())?.co ?? 0) !== 0;
 export const membershipsOf = async (db: D1Database, staffId: string): Promise<Membership[]> =>
   (await db.prepare(MEMBERSHIPS_OF).bind(staffId).all<{ team_id: string; role: "LEAD" | "MEMBER" }>()).results.map((r) => ({ teamId: r.team_id, role: r.role }));
 export interface TeamMemberRow { team_id: string; staff_id: string; name: string | null; role: "LEAD" | "MEMBER" }
@@ -618,3 +626,13 @@ export async function listTepChoXoa(db: D1Database, doDangTruoc: string): Promis
   const r = (await db.prepare(LIST_TEP_CHO_XOA).bind(doDangTruoc).all<TepChoXoaRow>()).results;
   return { ds: r.slice(0, TEP_CHO_XOA_MOT_LUOT), conNua: r.length > TEP_CHO_XOA_MOT_LUOT };
 }
+
+// ---- Điều kiện chặn XOÁ TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»): yêu cầu hỗ trợ tài khoản ?1 đang giữ (người xử lý) chưa xong (chưa «Đã xong» / «Từ chối»).
+// CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng.
+export const DEM_PHIEU_HO_TRO_DANG_GIU = `(SELECT count(*) FROM fbk_ticket t WHERE t.assignee_id = ?1 AND t.status_code NOT IN ('DONE', 'DECLINED'))`;
+const VUONG_XOA = defineSql("feedback", "xoa_tai_khoan_vuong", cauDemVuongMau([["phieu_ho_tro", DEM_PHIEU_HO_TRO_DANG_GIU]]));
+const GAC_XOA = defineSql("feedback", "xoa_tai_khoan_gac_phieu", gacTuDem("phieu_ho_tro", DEM_PHIEU_HO_TRO_DANG_GIU));
+export async function demPhieuHoTroDangGiu(db: D1Database, staffId: string): Promise<{ phieu_ho_tro: number }> {
+  return { phieu_ho_tro: (await db.prepare(VUONG_XOA).bind(staffId).first<{ phieu_ho_tro: number }>())?.phieu_ho_tro ?? 0 };
+}
+export const cauGacPhieuHoTroDangGiu = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(GAC_XOA).bind(staffId);

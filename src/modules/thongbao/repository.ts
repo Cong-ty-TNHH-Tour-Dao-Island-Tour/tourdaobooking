@@ -5,6 +5,9 @@ import { defineSql } from "../../shared/sql-registry.ts";
 import type { DongDichDanh, DongDieuChinh, DongDon, DongThuCong } from "../../shared/thong-bao.ts";
 import { HANH_DONG_TIN_KHACH, HANH_DONG_TIN_THUONG, type DonCuaTin, type DongChuyenTho } from "../../shared/tin-chuyen.ts";
 
+// ADR-0238 Phần 2 (Task 6): hộp tin là tin nhắc, không phải dòng lịch sử (P2-1 kê đơn cũ, sổ tiền, phiếu hỗ trợ, chuyến đã chạy) ⇒ mọi câu dưới đây NỐI nhãn người làm / người gửi chỉ khi
+// tài khoản đó KHÔNG ở Thùng rác (view công bố v_stf_staff_trash): tên vắng ⇒ câu dùng dạng «không tên» có sẵn (`khongTen`, «Có người»); tin «ngưng tài khoản giữ tiền» của tài khoản đã xoá
+// không còn (tài khoản đã rời). Tên vẫn còn ở lịch sử đơn (P2-1).
 // ADR-0164 Đ3, ADR-0238 Đ1 (Task 5): tin của đơn đang ở Thùng rác không còn trong hộp thông báo, số chưa đọc, báo đẩy — MỌI câu đọc tin gắn đơn dưới đây bỏ đơn đó
 // (`st.is_trashed = 0` của v_ord_order_state, hoặc view công bố v_ord_order_trash). Khôi phục ⇒ tin hiện lại như cũ (không ghi gì khi xoá — ADR-0165 Đ4).
 const LIST_DON = defineSql("thongbao", "list_don", `
@@ -24,7 +27,7 @@ const LIST_DON = defineSql("thongbao", "list_don", `
   LEFT JOIN v_dsp_first_handler f ON f.order_id = e.order_id
   LEFT JOIN v_dsp_sales_owner bh ON bh.order_id = e.order_id
   LEFT JOIN v_dsp_sales_invite_open lm ON lm.order_id = e.order_id
-  LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id
+  LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id AND s.id NOT IN (SELECT tr.staff_id FROM v_stf_staff_trash tr)
   WHERE e.created_at >= ?1 AND st.is_trashed = 0
   ORDER BY e.created_at DESC LIMIT 3000`);
 // ADR-0062 Đ1 + ADR-0052 D6.2 MQ-07: dòng ĐỔI (v_aud_order_change — CHỈ module này đọc, có `detail`) từ max(cửa sổ 30 ngày ?1, mốc bắt đầu ?2).
@@ -39,7 +42,7 @@ const DOI_CHON = `
   JOIN v_ord_order_state st ON st.id = e.order_id
   LEFT JOIN v_dsp_order_handler h ON h.order_id = e.order_id
   LEFT JOIN v_dsp_sales_owner bh ON bh.order_id = e.order_id
-  LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id`;
+  LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id AND s.id NOT IN (SELECT tr.staff_id FROM v_stf_staff_trash tr)`;
 const LIST_DOI = defineSql("thongbao", "list_doi", `${DOI_CHON}
   WHERE e.created_at >= ?1 AND e.created_at >= ?2 AND st.is_trashed = 0
   ORDER BY e.created_at DESC LIMIT 3000`);
@@ -55,7 +58,7 @@ const LIST_THU_CONG = defineSql("thongbao", "list_thu_cong", `
   SELECT n.id, n.tieu_de, n.noi_dung, n.quan_trong, n.created_by, COALESCE(s.label, '') AS ten_nguoi_gui, n.created_at, (n.valid_to IS NOT NULL) AS thu_hoi,
          (SELECT group_concat(t.tag, ' ') FROM ntf_notice_target t WHERE t.notice_id = n.id) AS tags,
          (SELECT a.created_at FROM ntf_ack a WHERE a.notice_id = n.id AND a.staff_id = ?2) AS da_hieu_luc
-  FROM ntf_notice n LEFT JOIN v_stf_staff_label s ON s.id = n.created_by
+  FROM ntf_notice n LEFT JOIN v_stf_staff_label s ON s.id = n.created_by AND s.id NOT IN (SELECT tr.staff_id FROM v_stf_staff_trash tr)
   WHERE n.valid_to IS NULL AND (n.created_at >= ?1 OR (n.quan_trong = 1 AND NOT EXISTS (SELECT 1 FROM ntf_ack a WHERE a.notice_id = n.id AND a.staff_id = ?2)))
   ORDER BY n.created_at DESC LIMIT 500`);
 // Tra một tin thủ công theo id, KHÔNG qua cửa sổ 30 ngày (khác LIST_THU_CONG): route "đã hiểu" phải tìm được tin quan trọng dù đã quá hạn giữ,
@@ -282,8 +285,8 @@ export async function tinChuyenTheoId(db: D1Database, id: string): Promise<DongC
 // tài khoản bị ngưng do index.ts ghép từ staff (listStaffAccounts) — không đọc bảng của module khác.
 const LIST_TIN_TAI_KHOAN = defineSql("thongbao", "list_tin_tai_khoan", `
   SELECT e.id, e.account_id, e.staff_id AS actor_id, e.created_at AS luc, s.label AS ten_nguoi_lam, COALESCE(t.label, '') AS ten_tai_khoan
-  FROM v_aud_account_event e LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id LEFT JOIN v_stf_staff_label t ON t.id = e.account_id
-  WHERE e.created_at >= ?1 ORDER BY e.created_at DESC LIMIT 500`);
+  FROM v_aud_account_event e LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id AND s.id NOT IN (SELECT tr.staff_id FROM v_stf_staff_trash tr) LEFT JOIN v_stf_staff_label t ON t.id = e.account_id
+  WHERE e.created_at >= ?1 AND e.account_id NOT IN (SELECT tr.staff_id FROM v_stf_staff_trash tr) ORDER BY e.created_at DESC LIMIT 500`);
 export interface TinTaiKhoanTho { id: string; accountId: string; actorId: string | null; luc: string; tenNguoiLam: string | null; tenTaiKhoan: string }
 export async function listTinTaiKhoan(db: D1Database, tu: string): Promise<TinTaiKhoanTho[]> {
   const r = (await db.prepare(LIST_TIN_TAI_KHOAN).bind(tu).all<{ id: string; account_id: string; actor_id: string | null; luc: string; ten_nguoi_lam: string | null; ten_tai_khoan: string }>()).results;
@@ -293,7 +296,7 @@ export async function listTinTaiKhoan(db: D1Database, tu: string): Promise<TinTa
 // hoặc, khi ?3 = 1 (người có ô duyệt), dòng của ô duyệt (khoá 'ledger') — người thường không kéo dòng của người khác. Mã đơn qua v_ord_order_label.
 const LIST_TIN_DIEU_CHINH = defineSql("thongbao", "list_tin_dieu_chinh", `
   SELECT e.id, o.order_code AS ma_don, e.action, e.target_type AS muc_loai, e.target_id AS muc_id, e.staff_id AS actor_id, s.label AS ten_nguoi_lam, e.created_at AS luc
-  FROM v_aud_ledger_event e JOIN v_ord_order_label o ON o.id = e.order_id LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id
+  FROM v_aud_ledger_event e JOIN v_ord_order_label o ON o.id = e.order_id LEFT JOIN v_stf_staff_label s ON s.id = e.staff_id AND s.id NOT IN (SELECT tr.staff_id FROM v_stf_staff_trash tr)
   WHERE e.created_at >= ?1 AND NOT EXISTS (SELECT 1 FROM v_ord_order_trash x WHERE x.order_id = e.order_id) AND ((e.target_type = 'staff' AND e.target_id = ?2) OR (?3 = 1 AND e.target_type = 'ledger') OR (?4 = 1 AND e.target_type = 've' AND e.target_id = 'TOUR_DAO') OR (?5 = 1 AND e.target_type = 've' AND e.target_id = 'HANG_NGOAI'))
   ORDER BY e.created_at DESC LIMIT 200`);
 /**
