@@ -85,7 +85,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/chinh-sach", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.policy.write")) return CAM_CHINH_SACH();
-      return doiChinhSach(ctx);
+      return doiChinhSach(ctx, (...ma) => ctx.chanGhiCauHinhDaXoa("loai_doi_tac", ...ma)); // ADR-0238 Phần 3 (ruling 1): mã vai trò đã xoá trong danh sách mở ⇒ 410
     }),
     // Hàng chờ (ADR-0219 Đ3): cổng `staff` vì người xác minh (Quản lý bán hàng, cổng office) và người duyệt (Nhân sự, cổng accounts) không chung cổng nào; chặn bằng ô
     // `registration.queue.view` trong thân (Đối tác, Tài xế đối tác = none), lọc theo năng lực ở xemHangCho.
@@ -135,7 +135,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return duyetPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
+      return duyetPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids), (...ma) => ctx.chanGhiCauHinhDaXoa("loai_doi_tac", ...ma)); // + vai trò đã xoá ⇒ 410 (ADR-0238 Phần 3, ruling 1)
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi-duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();

@@ -34,13 +34,15 @@ export const giamPhiDonRoutes: Route[] = [
   }),
 
   // Thân tuỳ chọn `thayCho: { id, expectedUpdatedAt }` = «đổi mức»: đóng dòng cũ (ngày liền trước ngày bắt đầu mới) rồi chèn dòng mới trong CÙNG MỘT lô.
-  route("POST", "/api/pricing/giam-phi-don", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/pricing/giam-phi-don", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
     const b = await readJson(request);
     const SAI = (m: string) => error(400, "invalid_input", m);
     if (!b || typeof b !== "object") return SAI("Thân yêu cầu không hợp lệ.");
     const { tierCode, amount, validFromDate, thayCho } = b as Record<string, unknown>;
     if (typeof tierCode !== "string" || tierCode === "") return SAI("Chọn cấp độ đại lý.");
+    const capXoa = await chanGhiCauHinhDaXoa("cap", tierCode); // ADR-0238 Phần 3 (ruling 1): cấp ở Thùng rác ⇒ 410 TRƯỚC kiểm trạng thái và lô
+    if (capXoa) return capXoa;
     if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 0 || amount > TRAN_GIAM_PHI_DON) return SAI("Số tiền giảm phải là số nguyên từ 0 đến 5.000.000 đồng mỗi khách.");
     if (!laNgay(validFromDate)) return SAI("Ngày bắt đầu không hợp lệ.");
     const homNay = vnToday(new Date());

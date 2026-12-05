@@ -92,6 +92,8 @@ export async function duyetPhieu(
   { request, env, staff, params, loDuyetDangKy, conQuyenMoi, exec }: Ctx<"accounts">,
   /** ADR-0238 Phần 2 (Task 5 Bước 4): cổng hồ sơ đã xoá do THÂN route truyền vào (`ctx.chanGhiHoSoDaXoa`). */
   chanXoa: (...partyIds: (string | null | undefined)[]) => Promise<Response | null>,
+  /** ADR-0238 Phần 3 (Task 3, ruling 1): cổng vai trò đã xoá do THÂN route truyền vào (`ctx.chanGhiCauHinhDaXoa("loai_doi_tac", …)`) — vai người duyệt chọn hoặc vai trong phiếu. */
+  chanLoaiXoa: (...ma: (string | null | undefined)[]) => Promise<Response | null>,
 ): Promise<Response> {
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
@@ -99,6 +101,7 @@ export async function duyetPhieu(
   const k = kiemDuyet(await readJson(request));
   if (!k.ok) return error(400, "invalid_input", k.message);
   const { roleCode, roleCodeToChuc, phienBan } = k.value;
+  { const xoa = await chanLoaiXoa(roleCode, roleCodeToChuc === undefined ? p.org_role_code : roleCodeToChuc); if (xoa) return xoa; } // 410 TRƯỚC kiểm vai và lô duyệt
   // Vai: hợp lệ khi CÓ TRONG `vaiDangKyDuoc` lúc duyệt (ADR-0212 Đ3). Là vai bên ngoài sẵn có ⇒ qua đúng luật gán vai của người duyệt (ADR-0207 Đ4); là loại đối tác do Kế toán thêm ⇒ không qua luật đó
   // (loại nhóm OTHER không sinh quyền; quyền Đối tác cấp bằng dòng chỉnh tay trong lô). Loại vừa bị tắt ⇒ 409, không dòng nào sinh.
   // `roleCode = null` (phiếu «chỉ tổ chức», Task 13): kiểm ở dưới khi đã đọc phần tổ chức.

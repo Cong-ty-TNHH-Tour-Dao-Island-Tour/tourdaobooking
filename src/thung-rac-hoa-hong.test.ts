@@ -701,3 +701,79 @@ test("mức — ruling 12: mọi câu gác đứng TRƯỚC câu chèn dòng Th�
   assert.ok(gac.length >= 2 && gac.every((i) => i < viTri), `mọi câu gác đứng trước câu chèn: ${gac.length}`);
   assert.equal(cau.some((x) => /UPDATE\s+prc_commission_rule\b/i.test(x)), false, "lô Xoá không sửa dòng mức («Xoá» khác «huỷ»)");
 });
+
+// ---- Cổng ghi cấu hình đã xoá (ruling 1) và mở thẳng (ruling 2) ------------------------------------------------------------------------------------------------------
+test("ruling 1: mọi lệnh ghi nhận mã vai trò / cấp / mức đã xoá ⇒ 410 «Dữ liệu này đã bị xoá» TRƯỚC lô, kể cả Toàn quyền, không dòng nào đổi — gồm Danh bạ (gắn vai), đăng ký (danh sách mở), Trả sau (số gợi ý theo cấp: billing không trigger, cổng là lớp duy nhất)", async () => {
+  const w = setup();
+  const x = await themLoai(w, "Vai Cổng Xoá");
+  await tatLoai(w, x);
+  assert.equal((await xoaLoai(w, KT, x)).status, 200);
+  const c = await themCap(w, "Cấp Cổng Xoá");
+  await khoaCap(w, c);
+  assert.equal((await xoaCap(w, KT, c)).status, 200);
+  const m = await mucDaiLy(w, 500, "2026-10-01", "2026-10-31");
+  assert.equal((await xoaMuc(w, KT, m)).status, 200);
+  const y = await themLoai(w, "Vai Cổng Sống");
+  const c2 = await themCap(w, "Cấp Cổng Sống");
+  const p = hoSo(w);
+  vai(w, p, y, ngayVn(-30), null);
+  const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
+  const homNay = ngayVn(0);
+  const LENH: [string, string, string, unknown][] = [
+    // vai trò đã xoá
+    [KT, "POST", "/api/pricing/hoa-hong", { tuNgay: ngayVn(1), doiTuong: { loai: "VAI", code: x }, phamVi: "ALL", kieu: "RATE", tyLeBp: 300 }],
+    [SUP, "POST", "/api/pricing/luat-ban", { loai: x, phamVi: "GROUP", groupCode: "TDA" }],
+    [KT, "PATCH", `/api/pricing/loai-doi-tac/${x}`, { ten: "Tên mới", updatedAt: null }],
+    [KT, "POST", `/api/pricing/loai-doi-tac/${x}/tat`, undefined],
+    [SUP, "POST", `/api/pricing/loai-doi-tac/${x}/bat`, undefined],
+    [KT, "POST", "/api/pricing/muc-ta/gan", { loai: x, muc: c2, tuNgay: ngayVn(1) }],
+    [SUP, "POST", "/api/pricing/cap-mac-dinh", { loai: x, muc: null, dangHieuLuc: null }],
+    [ADM, "POST", `/api/parties/${p}/roles`, { roleTypeCode: x }],
+    [SUP, "POST", "/api/dang-ky/chinh-sach", { nhanDangKy: false, loaiMo: [x], dangHieuLuc: cs.json.id }],
+    // cấp đã xoá
+    [KT, "PATCH", `/api/pricing/muc-ta/${c}`, { ten: "Cấp mới", updatedAt: "2026-01-01T00:00:00.000Z" }],
+    [KT, "POST", `/api/pricing/muc-ta/${c}/tat`, undefined],
+    [SUP, "POST", `/api/pricing/muc-ta/${c}/bat`, undefined],
+    [KT, "POST", `/api/pricing/muc-ta/${c}/dong`, { phamVi: "ALL", kieu: "RATE", tyLeBp: 300, tuNgay: ngayVn(1) }],
+    [KT, "POST", "/api/pricing/muc-ta/gan", { loai: y, muc: c, tuNgay: ngayVn(1) }],
+    [KT, "POST", `/api/pricing/ho-so/${p}/muc-rieng`, { muc: c, tuNgay: homNay }],
+    [KT, "POST", "/api/pricing/giam-phi-don", { tierCode: c, amount: 10000, validFromDate: homNay }],
+    [SUP, "POST", "/api/pricing/cap-mac-dinh", { loai: y, muc: c, dangHieuLuc: null }],
+    [SUP, "PUT", `/api/tra-sau/goi-y/${c}`, { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 }],
+    // mức đã xoá
+    [KT, "POST", `/api/pricing/hoa-hong/${m}/dong`, { denNgay: "2026-10-20" }],
+    [SUP, "POST", `/api/pricing/hoa-hong/${m}/doi`, { kieu: "RATE", tyLeBp: 900, tuNgay: ngayVn(1) }],
+    [SUP, "POST", `/api/pricing/hoa-hong/${m}/sua`, { kieu: "RATE", tyLeBp: 900, tuNgay: "2026-10-01", denNgay: "2026-10-31", lyDo: "Nhập sai tỷ lệ" }],
+  ];
+  const BANG = ["prc_commission_rule", "prc_role_tier", "prc_party_tier", "prc_sales_block", "prc_signup_tier_policy", "prc_transfer_fee_tier_discount", "bil_credit_tier_default", "pty_party_role", "dk_policy"];
+  const chup = () => ({
+    dem: BANG.map((b) => (w.q(`SELECT count(*) AS n FROM ${b}`)[0] as { n: number }).n),
+    loai: w.q("SELECT * FROM pty_role_type WHERE code = ?", x), huong: w.q("SELECT * FROM prc_beneficiary_role WHERE role_type_code = ?", x),
+    cap: w.q("SELECT * FROM prc_rate_tier WHERE code = ?", c), muc: w.q("SELECT * FROM prc_commission_rule WHERE id = ?", m),
+  });
+  const truoc = chup();
+  for (const [as, method, path, body] of LENH) {
+    const r = await w.call(method, path, { as, body });
+    assert.equal(r.status, 410, `${method} ${path}: ${r.text}`);
+    assert.deepEqual(r.json.error, { code: "da_xoa", message: CAU_DA_XOA }, `${method} ${path}`);
+  }
+  assert.deepEqual(chup(), truoc, "không lệnh nào ghi được dòng nào");
+  // Mở thẳng (ruling 2): xem trước «Sửa» của mức đã xoá ⇒ 410 cho ghế xem được; Toàn quyền mở được.
+  const kt = await w.call("GET", `/api/pricing/hoa-hong/${m}/sua`, { as: KT });
+  assert.equal(kt.status, 410, kt.text);
+  assert.deepEqual(kt.json, { error: { code: "da_xoa", message: CAU_DA_XOA } }, "410 không mang nội dung");
+  assert.notEqual((await w.call("GET", `/api/pricing/hoa-hong/${m}/sua`, { as: SUP })).status, 410, "Toàn quyền mở thẳng được");
+  // Đối chứng: cùng lệnh trên bản ghi sống vẫn chạy.
+  assert.equal((await w.call("PUT", `/api/tra-sau/goi-y/${c2}`, { as: SUP, body: { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 } })).status, 200);
+  assert.equal((await w.call("POST", "/api/pricing/muc-ta/gan", { as: KT, body: { loai: y, muc: c2, tuNgay: ngayVn(1) } })).status, 201);
+});
+
+test("ruling 1 — từ chối kín: không đọc được Thùng rác của cấp (hàm tiêm hỏng) ⇒ lệnh ghi trên cấp SỐNG trả 503 câu riêng của cấp, không ghi dòng nào", async () => {
+  const { CAU_CHUA_KIEM_CAU_HINH } = await import("./shared/thung-rac-cau-hinh.ts");
+  const w = setup({ tiemNemLoi: "cauHinhTrongThungRac" });
+  const c = await themCap(w);
+  const r = await w.call("PUT", `/api/tra-sau/goi-y/${c}`, { as: SUP, body: { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 } });
+  assert.equal(r.status, 503, r.text);
+  assert.equal(r.json.error.message, CAU_CHUA_KIEM_CAU_HINH.cap);
+  assert.equal((w.q("SELECT count(*) AS n FROM bil_credit_tier_default WHERE tier_code = ?", c)[0] as { n: number }).n, 0);
+});

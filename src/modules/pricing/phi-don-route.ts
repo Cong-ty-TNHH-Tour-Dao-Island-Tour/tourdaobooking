@@ -87,7 +87,7 @@ export const phiDonRoutes: Route[] = [
     if (!kq.ok) return error(400, "invalid_input", kq.message);
     const v = kq.value;
     // ADR-0238 Phần 3 (ruling 1): mức phí đưa đón có điều kiện «dịch vụ» đã ở Thùng rác ⇒ 410 TRƯỚC lô (trigger 0199 là lớp hai).
-    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.dieuKien.SERVICE ?? null);
+    const dvXoa = (await chanGhiCauHinhDaXoa("dich_vu", v.dieuKien.SERVICE ?? null)) ?? (await chanGhiCauHinhDaXoa("cap", v.dieuKien.TIER ?? null)); // + điều kiện «cấp» (Task 3)
     if (dvXoa) return dvXoa;
     const rawThay = (raw as Record<string, unknown>).thayCho;
     let thay: { id: string; truocLuc: string } | null = null;

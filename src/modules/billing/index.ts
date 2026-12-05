@@ -1116,10 +1116,13 @@ export const billingModule: AppModule = {
       };
       return json(res);
     }),
-    route("PUT", "/api/tra-sau/goi-y/:cap", "office", async ({ env, request, params, staff }) => {
+    route("PUT", "/api/tra-sau/goi-y/:cap", "office", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "credit.limit.write") || holdsPartner(staff)) return error(403, "forbidden", "Chỉ Quản trị, Toàn quyền mới đặt được số gợi ý Trả sau theo cấp.");
       const cap = params.cap!;
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(cap)) return error(404, "not_found", "Không tìm thấy Cấp độ đại lý này.");
+      // ADR-0238 Phần 3 (ruling 1): cấp ở Thùng rác ⇒ 410 TRƯỚC lô. billing không có cạnh tới pricing: KHÔNG có trigger nào — cổng này là lớp chặn duy nhất (khuôn B8 của Task 2).
+      const capXoa = await chanGhiCauHinhDaXoa("cap", cap);
+      if (capXoa) return capXoa;
       const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
       if (typeof b.hanMuc !== "number" || !Number.isInteger(b.hanMuc) || b.hanMuc <= 0 || b.hanMuc > MAX_SO_TIEN) return error(400, "invalid_input", "Hạn mức phải là số tiền nguyên dương (đồng).");
       if (!kiemSoGio(b.gioTra, 1)) return error(400, "invalid_input", `Thời hạn trả là số giờ nguyên từ 1 đến ${GIO_TOI_DA}.`);

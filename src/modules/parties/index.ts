@@ -2550,6 +2550,9 @@ export const partiesModule: AppModule = {
       const today = vnToday(now);
       const parsed = validateRole(await readJson(request), today);
       if (!parsed.ok) return error(400, "invalid_input", parsed.message);
+      // ADR-0238 Phần 3 (ruling 1): vai trò (loại đối tác) ở Thùng rác ⇒ 410 TRƯỚC kiểm trạng thái («đã ngưng dùng») và lô (trigger xoa_ld_pty_party_role là lớp hai).
+      const loaiXoa = await ctx.chanGhiCauHinhDaXoa("loai_doi_tac", parsed.value.roleTypeCode);
+      if (loaiXoa) return loaiXoa;
       const loai = await roleTypeOf(env.DB, parsed.value.roleTypeCode);
       const moKTK = moKhongTaiKhoan(parsed.value.roleTypeCode, loai?.group ?? null, acc);
       if (isAccountGroup(loai?.group ?? null) && !moKTK) return ACCOUNT_ROLE();
