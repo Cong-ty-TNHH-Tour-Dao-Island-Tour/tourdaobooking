@@ -83,14 +83,15 @@ import { CAU_DON_DA_MO_VE, CAU_DON_DA_MO_VE_SUA_KHACH } from "../src/shared/chan
 import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../src/shared/quyen-xoa";
 import { CAU_HOI_XOA } from "../src/shared/thung-rac";
 import { hopCoLyDo } from "./hop-ly-do";
+import { nutViecDong } from "./viec-dong";
 
 const id = new URLSearchParams(location.search).get("id");
 const bannerEl = byId("error");
 const root = byId("order");
-// Khung gốc (ADR-0222, khuôn Chi tiết): ba thanh của trang do mã dựng; `render` đặt chúng vào #order theo THỨ TỰ CỦA ĐIỆN THOẠI.
-// `actions` = thanh việc (vùng nội dung từ 560 thì tệp kiểu đưa nó lên đầu trang); `huyCuoi` = «Huỷ đơn» ở cuối trang của điện thoại; `sendEl` = thanh dính đáy của điện thoại.
+// Khung gốc (ADR-0222, khuôn Chi tiết): hai thanh của trang do mã dựng; `render` đặt chúng vào #order theo THỨ TỰ CỦA ĐIỆN THOẠI.
+// `actions` = thanh việc (vùng nội dung từ 560 thì tệp kiểu đưa nó lên đầu trang; việc ít dùng nằm trong «⋯» ở cuối thanh, kể cả ở điện thoại — kế hoạch 2026-12-05
+// lô 2, CT-2); `sendEl` = thanh dính đáy của điện thoại.
 const actions = thanhViec({ id: "actions", "data-len-dau": "" });
-const huyCuoi = thanhViec({ id: "huy-cuoi", "data-chi": "hep" });
 const sendEl = thanhDay({ id: "send" });
 let current: Order | null = null;
 /** ADR-0195: chính sách ẩn hiển thị của màn «Chi tiết đơn» cho người đang xem — CHỈ ẩn trên màn này (dữ liệu vẫn có trong API, biên nhận / ảnh xác nhận không theo). Lỗi tải ⇒ hiện đủ. */
@@ -1582,7 +1583,7 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   document.title = `${order.orderCode} — Island Booking System`;
   setBarTitle(order.orderCode);
   // Khuôn Chi tiết của khung gốc (ADR-0222; chủ dự án duyệt hình 21/11/2026). THỨ TỰ TRONG MÃ LÀ THỨ TỰ CỦA ĐIỆN THOẠI: dòng đầu trang, các dải, ghi chú khoá,
-  // thanh việc, hai cột (tệp kiểu đưa cột phụ lên trước khi vùng nội dung hẹp), «Huỷ đơn» cuối trang, nút chính dính đáy. Vùng nội dung từ 560: thanh việc lên đầu
+  // thanh việc (có «⋯» ở cuối), hai cột (tệp kiểu đưa cột phụ lên trước khi vùng nội dung hẹp), nút chính dính đáy. Vùng nội dung từ 560: thanh việc lên đầu
   // trang, ngay dưới dòng đầu trang (CT-4, luật `order` ở khối Chi tiết đơn của public/app.css); từ 800: hai cột 7/5, từ 1040: 8/4. Hai khối «ai lo đơn này» đứng
   // cạnh nhau khi cột chính đủ rộng. «Lịch sử» nằm cuối cột chính.
   const phuTrach = [banHangCard(order), handlerCard(order, handler)].filter((x): x is HTMLElement => x !== null);
@@ -1660,7 +1661,6 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
       ],
       [tienCard(order), nhapKt ? khoiNhapKeToan(order.id, nhapKt, hangXacNhan) : null],
     ),
-    huyCuoi,
     sendEl,
   );
 
@@ -1676,8 +1676,7 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   // Hướng dẫn viên LÀ người phụ trách mà không sửa được (order.modify FIELD = none) → câu riêng, không nói "người phụ trách đơn … mới được sửa" (`khongQuyenSuaText`).
   if (a.noPermission && !order.deliveredAt && !daXoaDon) btns.push(h("p", { class: "muted" }, khongQuyenSuaText({ ownerName: order.staffName, status: order.status, viewer: staff!, suaSoKhach: nguonSoKhach !== null })));
   if (a.edit) btns.push(h("a", { class: "nut", "data-cap": "phu", href: `/order-form?id=${encodeURIComponent(order.id)}` }, "Sửa"));
-  const xoa = daXoaDon ? null : nutXoa(order, canModify);
-  if (xoa) btns.push(xoa);
+  const xoa = daXoaDon ? null : nutXoa(order, canModify); // CT-2: vào «⋯» bên dưới (bản vẽ vẽ cho người không giữ Quyền xoá — đưa vào «⋯» là giả định bề mặt, đảo ngược được)
   // Bản vẽ 7a / 7b: còn chặng phải đặt gấp → nút Xác nhận khoá + dòng nói vì sao (`tomTatChanXacNhan` — người có ô đặt gấp: "Đặt gấp xong thì xác nhận được."; Đối tác, Thực tập: "Cần văn phòng đặt gấp").
   // ADR-0136: «Gửi đơn» của Đối tác (nhánh A mở yêu cầu, không bị từ chối vì mốc) — chỉ khoá khi chưa có ngày; «Gửi xác nhận» cũng không bị mốc chặn (mốc chỉ chặn ở Còn vé).
   const chanXacNhan = a.confirm ? tomTatChanXacNhan(canDatGap, duocDatGap) : null;
@@ -1691,7 +1690,8 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
     btns.push(nut);
   }
   if (a.editTrip) btns.push(editTripButton(order));
-  if (nguonSoKhach) btns.push(coVeDaMo ? h("p", { class: "muted", "data-chan": "sua-so-khach-da-mo-ve" }, CAU_DON_DA_MO_VE_SUA_KHACH) : nutSuaSoKhach(order, nguonSoKhach)); // ADR-0171 Đ1: coVeDaMo chỉ có với người giữ quyền Đối tác
+  // ADR-0171 Đ1: coVeDaMo chỉ có với người giữ quyền Đối tác — câu thay nút vẫn hiện ở thanh việc; nút «Sửa số khách dịch vụ» vào «⋯» bên dưới (CT-2).
+  if (nguonSoKhach && coVeDaMo) btns.push(h("p", { class: "muted", "data-chan": "sua-so-khach-da-mo-ve" }, CAU_DON_DA_MO_VE_SUA_KHACH));
   // ADR-0136 Task 3.5: bước xác nhận. `chanXacNhan` / `chuaCoNgay` khoá nút gửi như khoá «Xác nhận đơn» (cùng lý do; máy chủ vẫn chặn).
   const boiCanh: BoiCanhXacNhan = { orderId: order.id, staff: staff!, lamMoi: lamMoiSauBuoc, baoLoi: (err) => show(errorBanner(err)), xoaBao: () => show(null), moAnhXacNhan: openConfirmation, mocPhut };
   if (a.send) btns.push(nutGuiXacNhan(boiCanh, null)); // chưa có ngày vẫn gửi được: người kiểm vé chọn ngày ở bảng Còn vé
@@ -1720,16 +1720,21 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   // Đ11: đơn cần xác nhận (đang chờ, hoặc thuộc diện phải gửi) chỉ có ảnh XÁC NHẬN ĐƠN DỊCH VỤ sau khi đã xác nhận; người xét duyệt không mở được biên nhận của đơn chờ (máy chủ trả 404).
   // Task 17: người quản lý thay nháp thành viên không có biên nhận (route biên nhận chưa mở ngoại lệ nháp — máy chủ trả 404); biên nhận có sau khi đơn được xác nhận.
   const coAnh = anhXacNhanLuc() && !tv?.quanLyThay && !daXoaDon; // ADR-0238: biên nhận của đơn ở Thùng rác đã hết hiệu lực với khách
-  // Thanh việc: nút chính đứng đầu, các việc phụ và câu giải thích ở giữa, «Huỷ đơn» tách sang phải. Ở điện thoại nút chính và «Huỷ đơn» của thanh này ẩn
-  // (bản thứ hai của chúng ở thanh dính đáy và ở cuối trang), nên khi thanh không còn gì khác thì cả thanh chỉ hiện từ 560.
-  // Nút đứng trước (cùng một hàng ở máy tính, kể cả «Huỷ đơn» tách phải); câu giải thích và bảng «Xác nhận đơn» đứng sau, mỗi thứ một hàng.
+  // CT-2 (kế hoạch 2026-12-05 lô 2, bản vẽ chủ duyệt): việc ít dùng vào «⋯» ở cuối thanh việc — «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá». Mỗi nút giữ đúng điều kiện
+  // ẩn / hiện cũ, chỉ đổi chỗ; vẫn dựng bằng h("button") ở tệp này để máy quét bảng tham chiếu đọc được chữ nút. Không còn việc nào thì không có «⋯».
+  // «Xem ảnh gửi khách» / «Tạo biên nhận cho khách» là MỘT nút đổi chữ theo vai (ADR-0182 Đ2 mục 1): giữ là nút chính, không vào «⋯».
+  const viecKhac = nutViecDong(order.orderCode, [nguonSoKhach && !coVeDaMo ? nutSuaSoKhach(order, nguonSoKhach) : null, huyDuoc ? nutHuyDon() : null, xoa]);
+  if (viecKhac) {
+    viecKhac.classList.add("day-phai"); // mép phải thanh việc từ 560 (phần khung); điện thoại: luật canh ở khối Chi tiết đơn của public/app.css
+    viecKhac.dataset.action = "viec-khac"; // chỗ bám của kịch bản kiểm và của tiêu điểm sau khi lưu số khách
+  }
+  // Thanh việc: nút chính đứng đầu (mép trái), các việc phụ ở giữa, «⋯» tách sang phải; câu giải thích và bảng «Xác nhận đơn» đứng sau, mỗi thứ một hàng.
+  // Ở điện thoại nút chính của thanh này ẩn (bản thứ hai ở thanh dính đáy); thanh chỉ còn nút chính thì cả thanh chỉ hiện từ 560 — có «⋯» thì thanh hiện cả ở điện thoại.
   const laNut = (e: HTMLElement): boolean => e.tagName === "BUTTON" || e.tagName === "A";
-  replaceChildren(actions, coAnh ? nutAnh(true) : null, ...btns.filter(laNut), huyDuoc ? nutHuyDon(true) : null, ...btns.filter((e) => !laNut(e)));
+  replaceChildren(actions, coAnh ? nutAnh(true) : null, ...btns.filter(laNut), viecKhac, ...btns.filter((e) => !laNut(e)));
   actions.hidden = actions.childElementCount === 0;
-  if (btns.length === 0) actions.dataset.chi = "rong";
+  if (btns.length === 0 && !viecKhac) actions.dataset.chi = "rong";
   else delete actions.dataset.chi;
-  replaceChildren(huyCuoi, huyDuoc ? nutHuyDon(false) : null);
-  huyCuoi.hidden = !huyDuoc;
   replaceChildren(sendEl, coAnh ? nutAnh(false) : null);
   sendEl.hidden = !coAnh;
 }
@@ -1758,7 +1763,8 @@ function bookerButton(order: Order): HTMLButtonElement {
   return btn;
 }
 
-const focusSoKhach = (): void => document.querySelector<HTMLElement>('[data-action="sua-so-khach"]')?.focus();
+/** Nút «Sửa số khách dịch vụ» nằm trong «⋯» (CT-2): trang dựng lại xong thì nút mới chưa ở trên trang (chỉ vào trang khi mở «⋯») — trả tiêu điểm về «⋯» mới của thanh việc. */
+const focusSoKhach = (): void => (document.querySelector<HTMLElement>('[data-action="sua-so-khach"]') ?? actions.querySelector<HTMLElement>('[data-action="viec-khac"]'))?.focus();
 
 /** Đơn đã xác nhận, chưa Đã giao: mở bảng "Sửa số khách dịch vụ" (web/sheet-so-khach.ts). Lưu xong tải lại đơn; giảm giá vượt tạm tính thì dải vàng kèm câu cảnh báo. */
 function nutSuaSoKhach(order: Order, nguon: MoneyEditSource[]): HTMLButtonElement {
@@ -1883,63 +1889,88 @@ function daiThungRac(order: Order): HTMLElement {
 }
 
 /**
- * "Huỷ đơn" (ADR-0089 đ8): bấm ra một hàng chọn lý do ngay dưới nút (khuôn `hangXacNhan`, không màn mới). Lý do bắt buộc; nhóm "Công ty huỷ" chỉ hiện khi
- * bảng quyền cho `order.cancel.classify` (cùng ô máy chủ hỏi — máy chủ vẫn kiểm lại). "Khác" bắt ghi rõ; máy chủ chặn số điện thoại.
+ * "Huỷ đơn" (ADR-0089 đ8) — nút nằm trong «⋯» của thanh việc (kế hoạch 2026-12-05 lô 2, CT-2, CT-3). Lối chữ (`data-cap="loi"`) theo bảng động từ → cấp nút
+ * (ADR-0234 Đ4: «Huỷ» là lối chữ); nền đỏ đặc chỉ ở nút chốt trong bảng huỷ. Bấm: bảng «⋯» đã đóng nên hàng chọn lý do không còn «ngay dưới nút» — mở bảng trượt riêng.
  */
-/** `tren` = bản ở thanh việc đầu trang (chỉ hiện khi vùng nội dung từ 560, tách sang phải); bản còn lại đứng cuối trang ở điện thoại. Lớp bọc `gop` không tham gia bố cục. */
-function nutHuyDon(tren: boolean): HTMLElement {
-  const wrap = h("div", { class: "huy-don gop" });
-  const mo = h("button", { type: "button", class: tren ? "nut day-phai" : "nut", "data-cap": "nguy-hiem", "data-chi": tren ? "rong" : undefined, "data-action": "cancel-order" }, "Huỷ đơn");
-  mo.addEventListener("click", () => {
-    let chon: string | null = null;
-    const ghiChu = h("input", {
-      type: "text", maxlength: GHI_CHU_HUY_TOI_DA, autocomplete: "off", placeholder: "Ghi rõ lý do (không nhập số điện thoại)", "aria-label": "Lý do khác", hidden: true,
-    });
-    const nut = h("button", { type: "submit", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true }, "Huỷ đơn");
-    const giu = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Không huỷ");
-    const capNhat = (): void => {
-      nut.disabled = chon === null || (chon === "OTHER" && ghiChu.value.trim() === "");
-    };
-    const lua = luaChonLyDo({ coTheChonCongTy: can(staff!, "order.cancel.classify") }).map((l) => {
-      const input = h("input", { type: "radio", name: "huy-ly-do", value: l.ma });
-      input.addEventListener("change", () => {
-        chon = l.ma;
-        ghiChu.hidden = l.ma !== "OTHER";
-        if (!ghiChu.hidden) ghiChu.focus();
-        capNhat();
-      });
-      return h("label", { class: "pick" }, input, h("span", { class: "pick-mark", "aria-hidden": "true" }), h("span", { class: "pick-name" }, l.nhan, h("span", { class: "muted" }, ` · ${nhanNhomHuy(l.nhom)}`)));
-    });
-    ghiChu.addEventListener("input", capNhat);
-    const form = h(
-      "form",
-      { class: "pay-form day-phai", "data-khoi": "huy-don" },
-      h("p", null, "Huỷ đơn này? Việc huỷ không hoàn tác được."),
-      h("fieldset", { class: "pick-list" }, h("legend", { class: "pick-legend" }, "Chọn lý do huỷ (bắt buộc)"), ...lua, ghiChu),
-      h("div", { class: "handler-actions" }, nut, giu),
-    ) as HTMLFormElement;
-    giu.addEventListener("click", () => replaceChildren(wrap, mo));
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (chon === null || (chon === "OTHER" && ghiChu.value.trim() === "")) return;
-      nut.disabled = true;
-      show(null);
-      try {
-        const r = await api<Api.OrderResponse>(`/api/orders/${encodeURIComponent(id!)}/status`, {
-          method: "POST",
-          body: chon === "OTHER" ? { status: "cancelled", lyDo: chon, ghiChu: ghiChu.value.trim() } : { status: "cancelled", lyDo: chon },
-        });
-        await load();
-        baoSauLenh("Đã huỷ đơn.", null, [r.dongBoChuyen]); // ADR-0104 Đ2: chỉ hiện khi có câu nhắc (huỷ đơn vốn không có dải xanh)
-      } catch (err) {
-        show(errorBanner(err));
-        capNhat();
-      }
-    });
-    replaceChildren(wrap, form);
+function nutHuyDon(): HTMLButtonElement {
+  const mo = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "cancel-order" }, "Huỷ đơn");
+  mo.addEventListener("click", () => moBangHuyDon(mo));
+  return mo;
+}
+
+/**
+ * Bảng trượt «Huỷ đơn» (CT-3): CÙNG nội dung với hàng chọn lý do cũ — lý do bắt buộc; nhóm "Công ty huỷ" chỉ hiện khi bảng quyền cho `order.cancel.classify` (cùng ô
+ * máy chủ hỏi — máy chủ vẫn kiểm lại); "Khác" bắt ghi rõ, máy chủ chặn số điện thoại — và CÙNG lệnh, cùng thân gửi máy chủ. Bảng mang vai `dialog` (không `alertdialog`)
+ * để `sheetOpen()` nhận ra: làm mới theo tin không vẽ lại trang dưới tay người đang chọn lý do. Đang gửi thì bảng không đóng được. Lỗi máy chủ hiện ngay trong bảng (như
+ * web/hop-ly-do.ts); lỗi cần «Tải lại đơn» thì dải lỗi đầu trang cũng giữ nút đó cho lúc đóng bảng. Huỷ xong: đóng bảng, tải lại đơn, báo như cũ.
+ */
+function moBangHuyDon(opener: HTMLElement): void {
+  let chon: string | null = null;
+  const ghiChu = h("input", {
+    type: "text", maxlength: GHI_CHU_HUY_TOI_DA, autocomplete: "off", placeholder: "Ghi rõ lý do (không nhập số điện thoại)", "aria-label": "Lý do khác", hidden: true,
   });
-  wrap.append(mo);
-  return wrap;
+  const loi = h("p", { class: "alert hop-ly-do-loi", role: "alert", hidden: true });
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true }, "Huỷ đơn");
+  const giu = h("button", { type: "button", class: "nut", "data-cap": "phu" }, "Không huỷ");
+  const capNhat = (): void => {
+    nut.disabled = chon === null || (chon === "OTHER" && ghiChu.value.trim() === "");
+  };
+  const lua = luaChonLyDo({ coTheChonCongTy: can(staff!, "order.cancel.classify") }).map((l) => {
+    const input = h("input", { type: "radio", name: "huy-ly-do", value: l.ma });
+    input.addEventListener("change", () => {
+      chon = l.ma;
+      ghiChu.hidden = l.ma !== "OTHER";
+      if (!ghiChu.hidden) ghiChu.focus();
+      loi.hidden = true;
+      capNhat();
+    });
+    return h("label", { class: "pick" }, input, h("span", { class: "pick-mark", "aria-hidden": "true" }), h("span", { class: "pick-name" }, l.nhan, h("span", { class: "muted" }, ` · ${nhanNhomHuy(l.nhom)}`)));
+  });
+  ghiChu.addEventListener("input", () => {
+    loi.hidden = true;
+    capNhat();
+  });
+  const form = h(
+    "form",
+    { "data-khoi": "huy-don" },
+    h("fieldset", { class: "pick-list" }, h("legend", { class: "pick-legend" }, "Chọn lý do huỷ (bắt buộc)"), ...lua, ghiChu),
+    loi,
+  ) as HTMLFormElement;
+  const bang = moBangTruot({ title: "Huỷ đơn này? Việc huỷ không hoàn tác được.", body: [form], foot: [giu, nut], footClass: "sheet-foot-xac-nhan", opener });
+  if (!bang) return; // đang mở bảng khác (bấm đúp)
+  const khoa = (b: boolean): void => {
+    bang.setBusy(b);
+    giu.disabled = b;
+    if (b) nut.disabled = true;
+    else capNhat();
+  };
+  const gui = async (): Promise<void> => {
+    if (chon === null || (chon === "OTHER" && ghiChu.value.trim() === "")) return;
+    khoa(true);
+    show(null);
+    let r: Api.OrderResponse;
+    try {
+      r = await api<Api.OrderResponse>(`/api/orders/${encodeURIComponent(id!)}/status`, {
+        method: "POST",
+        body: chon === "OTHER" ? { status: "cancelled", lyDo: chon, ghiChu: ghiChu.value.trim() } : { status: "cancelled", lyDo: chon },
+      });
+    } catch (err) {
+      khoa(false);
+      loi.textContent = loiCua(err);
+      loi.hidden = false;
+      if (errorBanner(err).action === "reload_order") show(errorBanner(err));
+      return;
+    }
+    bang.close(false);
+    await load();
+    baoSauLenh("Đã huỷ đơn.", null, [r.dongBoChuyen]); // ADR-0104 Đ2: chỉ hiện khi có câu nhắc (huỷ đơn vốn không có dải xanh)
+  };
+  giu.addEventListener("click", () => bang.close());
+  nut.addEventListener("click", () => void gui());
+  form.addEventListener("submit", (e) => {
+    e.preventDefault(); // Enter trong ô «Khác»
+    void gui();
+  });
 }
 
 /** `canhBao` (chỉ "Xác nhận đơn"): câu cảnh báo sớm — thêm vào câu hỏi trước khi xác nhận, và hiện lại sau khi xác nhận xong (không chặn). */

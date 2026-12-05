@@ -29,3 +29,44 @@ test("CT-1: bỏ dải tóm tắt nền xanh đậm; dòng đầu trang nền s�
 test("CT-4: vùng nội dung từ 560 dòng đầu trang đứng TRÊN thanh việc (thanh việc mang order -1 của phần khung); điện thoại giữ thứ tự trong mã", () => {
   assert.match(css, /@container trang \(min-width: 560px\) \{ #order > \.dau-trang \{ order: -2; \} \}/);
 });
+
+test("CT-2: «⋯» cuối thanh việc gom «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá» qua nutViecDong (web/viec-dong.ts); mỗi nút giữ điều kiện cũ và vẫn dựng bằng h(\"button\") trong web/order.ts", () => {
+  assert.match(don, /import \{ nutViecDong \} from "\.\/viec-dong";/, "dùng thành phần chung của Task 7, không nhập thẳng catalog-kiem-ve.ts");
+  assert.match(don, /nutViecDong\(order\.orderCode, \[nguonSoKhach && !coVeDaMo \? nutSuaSoKhach\(order, nguonSoKhach\) : null, huyDuoc \? nutHuyDon\(\) : null, xoa\]\)/, "thứ tự trong «⋯»: Sửa số khách, Huỷ đơn, Xoá");
+  // Máy quét bảng tham chiếu (ADR-0167) đọc chữ nút ở chính chỗ dựng: ba nút phải còn là h("button", …, "chữ") trong tệp này.
+  assert.match(don, /h\("button", \{ type: "button", class: "nut", "data-cap": "phu", "data-action": "sua-so-khach" \}, "Sửa số khách dịch vụ"\)/);
+  assert.match(don, /h\("button", \{ type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-don" \}, "Xoá"\)/);
+  assert.match(don, /h\("button", \{ type: "button", class: "nut", "data-cap": "loi", "data-action": "cancel-order" \}, "Huỷ đơn"\)/, "«Huỷ đơn» trong «⋯» theo bảng động từ → cấp nút (ADR-0234 Đ4: «Huỷ» là lối chữ)");
+  // Câu thay nút (đơn đã mở vé) vẫn hiện ở thanh việc, không giấu vào «⋯».
+  assert.match(don, /if \(nguonSoKhach && coVeDaMo\) btns\.push\(h\("p", \{ class: "muted", "data-chan": "sua-so-khach-da-mo-ve" \}, CAU_DON_DA_MO_VE_SUA_KHACH\)\);/);
+  assert.match(don, /if \(a\.cancel && coVeDaMo\) btns\.push\(h\("p", \{ class: "muted", "data-chan": "huy-da-mo-ve" \}, CAU_DON_DA_MO_VE\)\);/);
+  // Không còn hai bản nút «Huỷ đơn» (đầu trang, cuối trang điện thoại); «Xoá» không còn đứng riêng ở thanh việc.
+  assert.doesNotMatch(don, /huyCuoi|huy-cuoi/);
+  assert.doesNotMatch(don, /if \(xoa\) btns\.push\(xoa\)/);
+  assert.match(don, /if \(btns\.length === 0 && !viecKhac\) actions\.dataset\.chi = "rong";/, "có «⋯» thì thanh việc phải hiện ở điện thoại — không thì Huỷ, Sửa số khách, Xoá mất hẳn ở điện thoại");
+  assert.match(don, /replaceChildren\(actions, coAnh \? nutAnh\(true\) : null, \.\.\.btns\.filter\(laNut\), viecKhac, \.\.\.btns\.filter\(\(e\) => !laNut\(e\)\)\);/, "nút chính mép trái, nút phụ ở giữa, «⋯» rồi câu giải thích");
+  assert.match(don, /viecKhac\.classList\.add\("day-phai"\);/, "«⋯» mép phải thanh việc từ 560");
+  assert.match(don, /viecKhac\.dataset\.action = "viec-khac";/, "chỗ bám cho kịch bản kiểm và cho tiêu điểm");
+  assert.match(css, /@container trang \(max-width: 559px\) \{ #actions > \.hh-viec-khac \{ align-self: flex-end; \} \}/, "điện thoại: thanh việc xếp dọc, «⋯» không giãn hết hàng");
+  assert.match(don, /const focusSoKhach = \(\): void => \(document\.querySelector<HTMLElement>\('\[data-action="sua-so-khach"\]'\) \?\? actions\.querySelector<HTMLElement>\('\[data-action="viec-khac"\]'\)\)\?\.focus\(\);/, "lưu số khách xong, nút đã nằm trong «⋯»: tiêu điểm về «⋯» mới");
+});
+
+test("CT-3: «Huỷ đơn» mở bảng trượt chọn lý do — cùng danh sách lý do, cùng lệnh và cùng thân gửi máy chủ; bảng vai dialog nên làm mới theo tin không vẽ đè lý do đang chọn", () => {
+  const huy = don.slice(don.indexOf("function nutHuyDon("), don.indexOf("function change("));
+  assert.ok(huy.length > 0, "nutHuyDon và bảng huỷ đứng trước change()");
+  assert.match(huy, /moBangTruot\(\{ title: "Huỷ đơn này\? Việc huỷ không hoàn tác được\.", body: \[form\], foot: \[giu, nut\]/, "tiêu đề bảng là câu hỏi cũ, không chữ mới");
+  assert.doesNotMatch(huy, /vaiTro:/, "vai mặc định dialog: sheetOpen() nhận ra bảng đang mở, lamMoi chỉ báo «Tải lại»");
+  assert.match(huy, /luaChonLyDo\(\{ coTheChonCongTy: can\(staff!, "order\.cancel\.classify"\) \}\)/, "nhóm «Công ty huỷ» theo đúng ô máy chủ hỏi");
+  assert.match(huy, /h\(\s*"form",\s*\{ "data-khoi": "huy-don" \}/, "kịch bản kiểm tìm form[data-khoi=\"huy-don\"]");
+  assert.match(huy, /maxlength: GHI_CHU_HUY_TOI_DA/);
+  assert.match(huy, /"Chọn lý do huỷ \(bắt buộc\)"/);
+  assert.match(huy, /placeholder: "Ghi rõ lý do \(không nhập số điện thoại\)"/);
+  // Màn có tiền: lệnh huỷ giữ nguyên đường và thân gửi máy chủ.
+  assert.match(huy, /api<Api\.OrderResponse>\(`\/api\/orders\/\$\{encodeURIComponent\(id!\)\}\/status`, \{\n\s*method: "POST",\n\s*body: chon === "OTHER" \? \{ status: "cancelled", lyDo: chon, ghiChu: ghiChu\.value\.trim\(\) \} : \{ status: "cancelled", lyDo: chon \},\n\s*\}\)/);
+  assert.equal(don.split("/status`").length - 1, 2, "vẫn đúng hai lời gọi đổi trạng thái: Xác nhận đơn (change) và Huỷ đơn");
+  assert.match(huy, /bang\.setBusy\(b\)/, "đang gửi thì bảng không đóng được (lỗi máy chủ còn chỗ hiện)");
+  assert.match(huy, /if \(errorBanner\(err\)\.action === "reload_order"\) show\(errorBanner\(err\)\);/, "lỗi cần «Tải lại đơn» thì dải đầu trang còn nút đó khi đóng bảng");
+  assert.match(huy, /bang\.close\(false\);\n\s*await load\(\);\n\s*baoSauLenh\("Đã huỷ đơn\.", null, \[r\.dongBoChuyen\]\);/);
+  assert.match(huy, /h\("button", \{ type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true \}, "Huỷ đơn"\)/, "nút chốt đỏ đặc ở chân bảng");
+  assert.match(huy, /h\("button", \{ type: "button", class: "nut", "data-cap": "phu" \}, "Không huỷ"\)/);
+});
