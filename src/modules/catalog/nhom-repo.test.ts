@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { danhSachNhom, demDichVuCuaNhom, ganNhomStatements, lichSuNhom, maNhomMoi, nhomHienHanhTheoMa, nhomTheoMa, suaNhom, tenNhomCuaCacMa, themNhom } from "./nhom-repo.ts";
+import { danhSachNhom, demDichVuGacTatNhom, ganNhomStatements, lichSuNhom, maNhomMoi, nhomHienHanhTheoMa, nhomTheoMa, suaNhom, tenNhomCuaCacMa, themNhom } from "./nhom-repo.ts";
 
 const DIR = join(import.meta.dirname, "..", "..", "..", "migrations");
 const T1 = "2026-09-30T01:00:00.000Z";
@@ -89,8 +89,8 @@ test("gán nhóm: seq tăng, bỏ qua mã đã đúng nhóm, hiện hành + lị
   assert.equal(hh.get("X1"), null, "đã đưa về Chưa phân loại");
   assert.equal(hh.get("X2"), "n1");
   assert.equal(hh.get("X3"), "n1");
-  assert.equal(await demDichVuCuaNhom(db, "n1"), 2);
-  assert.equal(await demDichVuCuaNhom(db, "n2"), 0, "dòng cũ của X1 ở n2 không còn hiện hành");
+  assert.deepEqual(await demDichVuGacTatNhom(db, "n1"), { tong: 2, daXoa: 0 });
+  assert.deepEqual(await demDichVuGacTatNhom(db, "n2"), { tong: 0, daXoa: 0 }, "dòng cũ của X1 ở n2 không còn hiện hành");
 
   const ls = await lichSuNhom(db, "X1");
   assert.deepEqual(ls.map((r) => [r.seq, r.group_code, r.group_name, r.created_by]), [[3, null, null, "u2"], [2, "n2", "Hai", "u2"], [1, "n1", "Một", "u1"]]);

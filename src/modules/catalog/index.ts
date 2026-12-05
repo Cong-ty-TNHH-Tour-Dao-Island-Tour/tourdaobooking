@@ -1,5 +1,6 @@
 // Module catalog — danh mục dịch vụ & giá, đồng bộ từ Google Sheet về D1 (spec §2.4-6). Route: /api/catalog*.
 // Sheet là nguồn chính; Admin có thể ghi đè giá/ẩn dịch vụ (ghi đè không bị lần đồng bộ sau đè mất). App KHÔNG BAO GIỜ ghi ngược vào Sheet.
+import { cauTrongDoDichVuDaXoa } from "../../shared/thung-rac-cau-hinh";
 import { auditStatement, type AuditAction } from "../audit";
 import { error, json, readJson } from "../../shared/http";
 import { can, holdsPartner, isOffice, tacNhan } from "../../shared/permissions";
@@ -14,7 +15,7 @@ import { getSyncState, loadAll, loadOne, saveOverride, type StoredItem } from ".
 import { acknowledge, applyOverride, money, patchOverride, toEffective, type OverridePatch } from "./rules";
 import { bootstrapIfNeverSynced, syncCatalog, type BaoTinDongHong } from "./service";
 import {
-  danhSachNhom, demDichVuCuaNhom, doiQuyTacDuaDonStatements, ganNhomStatements, lichSuNhom, maDangKhongDon, maNhomMoi, nhomHienHanhTheoMa, nhomTheoMa, quyTacDuaDonCua, quyTacDuaDonTheoMa,
+  danhSachNhom, demDichVuGacTatNhom, demDichVuHienThiCuaNhom, doiQuyTacDuaDonStatements, ganNhomStatements, lichSuNhom, maDangKhongDon, maNhomMoi, nhomHienHanhTheoMa, nhomTheoMa, quyTacDuaDonCua, quyTacDuaDonTheoMa,
   suaNhom, tenNhomCuaCacMa, themNhom, type NhomRow,
 } from "./nhom-repo";
 import { choPhepDuaDon, kiemLoGan, kiemTenNhom, moTaDoiNhom, nhomChoForm } from "./nhom-rules";
@@ -45,6 +46,12 @@ import { dichVuTrongThungRac as dichVuTrongThungRacNoi, maDichVuDaXoa as maDichV
 import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import { cauGacGiaMuaVuTheoDichVu, demGiaMuaVuTheoDichVu } from "./gia-mua-vu-repo";
 import { cauGacNgungBanNgayTheoDichVu, demNgungBanNgayTheoDichVu } from "./ngung-ban-ngay-repo";
+/**
+ * Câu 409 của luật tắt nhóm còn dịch vụ (ADR-0058) — ADR-0238 Phần 3, ruling 15: số gác đếm cả dịch vụ đã xoá (giữ chặn), câu nói thêm phần đã xoá và cách gỡ (`cauTrongDoDichVuDaXoa`, chữ
+ * «chờ chọn»). Phần đầu giữ nguyên chữ cũ.
+ */
+const cauNhomConDichVu = (n: { tong: number; daXoa: number }): string =>
+  `Nhóm còn ${n.tong} dịch vụ, chuyển chúng sang nhóm khác trước.${n.daXoa > 0 ? ` ${cauTrongDoDichVuDaXoa(n.daXoa)}` : ""}`;
 
 /** ADR-0238 Phần 3 (Task 2; ruling 1): dịch vụ đang ở Thùng rác — cổng ghi `ctx.chanGhiCauHinhDaXoa("dich_vu", …)` do gốc lắp ráp tiêm. KHÔNG tự kiểm quyền. */
 export { dichVuTrongThungRac, maDichVuDaXoa } from "./thung-rac-repo";
@@ -433,7 +440,7 @@ export const catalogModule: AppModule = {
       if (moi.sortOrder !== cu.sort_order) doi.push(`thứ tự ${cu.sort_order} → ${moi.sortOrder}`);
       if (moi.active !== dangBat) doi.push(moi.active ? "đã tắt → đang dùng" : "đang dùng → đã tắt");
       if (moi.transferEnabled !== coDuaDon) doi.push(moi.transferEnabled ? "đưa đón: tắt → bật" : "đưa đón: bật → tắt"); // ADR-0118 Đ1: dùng hành động nhật ký sẵn có
-      if (doi.length === 0) return json({ group: nhomDto(cu, await demDichVuCuaNhom(env.DB, cu.code)) } satisfies CatalogGroupResponse); // không đổi gì
+      if (doi.length === 0) return json({ group: nhomDto(cu, await demDichVuHienThiCuaNhom(env.DB, cu.code)) } satisfies CatalogGroupResponse); // không đổi gì
       if (moi.active && (moi.name !== cu.name || !dangBat)) {
         // Tên chỉ cấm trùng giữa các nhóm ĐANG DÙNG (chỉ mục duy nhất một phần WHERE active = 1): đổi tên, hoặc BẬT LẠI nhóm tắt, đều phải kiểm.
         const trung = (await danhSachNhom(env.DB)).some((g) => g.code !== cu.code && g.active === 1 && g.name === moi.name);
@@ -441,8 +448,8 @@ export const catalogModule: AppModule = {
         if (trung) return TRUNG_TEN(moi.name);
       }
       if (dangBat && !moi.active) {
-        const n = await demDichVuCuaNhom(env.DB, cu.code);
-        if (n > 0) return error(409, "group_not_empty", `Nhóm còn ${n} dịch vụ, chuyển chúng sang nhóm khác trước.`);
+        const n = await demDichVuGacTatNhom(env.DB, cu.code);
+        if (n.tong > 0) return error(409, "group_not_empty", cauNhomConDichVu(n));
       }
       const now = new Date().toISOString();
       let changes = 0;
@@ -459,14 +466,13 @@ export const catalogModule: AppModule = {
         // Hai lý do không ghi: mốc lệch (người khác vừa sửa), hoặc — khi tắt — có lô gán chen vào nhóm sau lần đếm ở trên (câu UPDATE tự chặn, F1).
         const lai = await nhomTheoMa(env.DB, cu.code);
         if (lai && lai.updated_at === expected && dangBat && !moi.active) {
-          const n = await demDichVuCuaNhom(env.DB, cu.code);
-          return error(409, "group_not_empty", `Nhóm còn ${n} dịch vụ, chuyển chúng sang nhóm khác trước.`);
+          return error(409, "group_not_empty", cauNhomConDichVu(await demDichVuGacTatNhom(env.DB, cu.code)));
         }
         return NHOM_VUA_DOI();
       }
       const sau = await nhomTheoMa(env.DB, cu.code);
       if (!sau) return KHONG_CO_NHOM();
-      return json({ group: nhomDto(sau, await demDichVuCuaNhom(env.DB, cu.code)) } satisfies CatalogGroupResponse);
+      return json({ group: nhomDto(sau, await demDichVuHienThiCuaNhom(env.DB, cu.code)) } satisfies CatalogGroupResponse);
     }),
 
     route("PUT", "/api/catalog/group-assignments", "admin", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {

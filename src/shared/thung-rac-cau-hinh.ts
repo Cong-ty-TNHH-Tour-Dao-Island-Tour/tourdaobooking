@@ -34,6 +34,11 @@ export const daNgungBan = (dv: { override: { hidden: boolean } | null }): boolea
 /** Mã máy và câu 409 khi dịch vụ chưa ngừng bán. CHỜ CHỦ CHỌN — khai bảng tham chiếu. */
 export const MA_CHUA_NGUNG_BAN = "chua_ngung_ban";
 export const CAU_DICH_VU_CHUA_NGUNG_BAN = "Dịch vụ này đang bán. Hãy «Ngừng bán» trước rồi mới xoá.";
+/**
+ * Ruling 15 (Task 3): nhóm dịch vụ còn dịch vụ đã xoá vẫn không tắt được (dịch vụ khôi phục sẽ về nhóm đã tắt) — phần đuôi của câu 409 «Nhóm còn N dịch vụ…». CHỜ CHỦ CHỌN, khai bảng tham chiếu
+ * «Câu khi tắt nhóm còn dịch vụ đã xoá».
+ */
+export const cauTrongDoDichVuDaXoa = (m: number): string => `Trong đó ${m} dịch vụ đã xoá — hãy nhờ Toàn quyền khôi phục, chuyển sang nhóm khác rồi xoá lại.`;
 /** Lệnh Khôi phục dịch vụ không có dòng mở (đã khôi phục / chưa từng xoá). CHỜ CHỦ CHỌN. */
 export const CAU_DICH_VU_KHONG_O_THUNG_RAC = "Dịch vụ này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.";
 

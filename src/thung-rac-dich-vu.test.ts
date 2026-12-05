@@ -545,3 +545,40 @@ test("ruling 1 — từ chối kín: không đọc được Thùng rác dịch v
   assert.equal(r.json.error.message, CAU_CHUA_KIEM_CAU_HINH.dich_vu);
   assert.equal((w.q("SELECT count(*) AS n FROM ctl_service_ticket_flag WHERE code = 'ZS1'")[0] as { n: number }).n, 0);
 });
+
+test("ruling 15 + soát Task 2 (quan trọng 1): số HIỂN THỊ của nhóm (danh sách VÀ phản hồi sửa nhóm) bỏ dịch vụ đã xoá; số GÁC của luật tắt nhóm đếm cả dịch vụ đã xoá, câu 409 nói «trong đó M dịch vụ đã xoá — nhờ Toàn quyền khôi phục, chuyển sang nhóm khác rồi xoá lại»", async () => {
+  const w = setup();
+  for (const dv of ["ZD1", "ZD2", "ZS1"]) dichVu(w, dv);
+  const taoNhom = async (name: string, codes: string[]) => {
+    const r = await w.call("POST", "/api/catalog/groups", { as: ADM, body: { name } });
+    assert.equal(r.status, 201, r.text);
+    const code = r.json.group.code as string;
+    assert.equal((await w.call("PUT", "/api/catalog/group-assignments", { as: ADM, body: { codes, groupCode: code } })).status, 200);
+    return code;
+  };
+  const chiXoa = await taoNhom("Nhóm chỉ còn dịch vụ đã xoá", ["ZD1"]);
+  const lanLon = await taoNhom("Nhóm lẫn", ["ZD2", "ZS1"]);
+  for (const dv of ["ZD1", "ZD2"]) {
+    await ngungBan(w, dv);
+    assert.equal((await xoaDv(w, QL, dv)).status, 200);
+  }
+  const danhSach = async () => (await w.call("GET", "/api/catalog/groups", { as: ADM })).json.groups as { code: string; soDichVu: number; updatedAt: string }[];
+  for (const [code, mongDoi] of [[chiXoa, 0], [lanLon, 1]] as const) {
+    const g = (await danhSach()).find((x) => x.code === code)!;
+    assert.equal(g.soDichVu, mongDoi, "danh sách nhóm: số hiển thị bỏ dịch vụ đã xoá");
+    const sua = await w.call("PATCH", `/api/catalog/groups/${code}`, { as: ADM, body: { name: `${code} đổi tên`, expectedUpdatedAt: g.updatedAt } });
+    assert.equal(sua.status, 200, sua.text);
+    assert.equal(sua.json.group.soDichVu, mongDoi, "phản hồi sửa nhóm: CÙNG số với danh sách");
+  }
+  const tat = async (code: string) => {
+    const g = (await danhSach()).find((x) => x.code === code)!;
+    return w.call("PATCH", `/api/catalog/groups/${code}`, { as: ADM, body: { active: false, expectedUpdatedAt: g.updatedAt } });
+  };
+  const r1 = await tat(chiXoa);
+  assert.equal(r1.status, 409, r1.text);
+  assert.equal(r1.json.error.code, "group_not_empty");
+  assert.equal(r1.json.error.message, "Nhóm còn 1 dịch vụ, chuyển chúng sang nhóm khác trước. Trong đó 1 dịch vụ đã xoá — hãy nhờ Toàn quyền khôi phục, chuyển sang nhóm khác rồi xoá lại.");
+  const r2 = await tat(lanLon);
+  assert.equal(r2.json.error.message, "Nhóm còn 2 dịch vụ, chuyển chúng sang nhóm khác trước. Trong đó 1 dịch vụ đã xoá — hãy nhờ Toàn quyền khôi phục, chuyển sang nhóm khác rồi xoá lại.");
+  assert.doesNotMatch(r2.json.error.message, /Thùng rác/);
+});

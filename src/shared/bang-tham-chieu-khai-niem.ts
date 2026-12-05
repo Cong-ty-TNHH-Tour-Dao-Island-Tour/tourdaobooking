@@ -348,6 +348,15 @@ export const KHAI_NIEM: readonly KhaiNiem[] = [
     chuChon: "AI viết 2026-12-05 (ADR-0238 Phần 3, Task 3; ruling 5, 10), chờ chủ chọn",
   }),
   KN({
+    ten: "Câu khi tắt nhóm còn dịch vụ đã xoá",
+    giaiNghia: "Phần đuôi của câu 409 «Nhóm còn N dịch vụ, chuyển chúng sang nhóm khác trước.» khi trong N dịch vụ đó có dịch vụ đã xoá: «Trong đó M dịch vụ đã xoá — hãy nhờ Toàn quyền khôi phục, chuyển sang nhóm khác rồi xoá lại.» Nhóm vẫn không tắt được vì dịch vụ khôi phục sẽ quay về nhóm của nó. Số dịch vụ HIỆN trên màn Nhóm thì không đếm dịch vụ đã xoá.",
+    khacVoi: "Khác «Câu «còn vướng» khi xoá dịch vụ» (lệnh Xoá dịch vụ). Câu nói số đếm để chặn tắt nhóm, khác số hiển thị ở màn Nhóm.",
+    chuDaLoai: [],
+    maNoiBo: ["cauTrongDoDichVuDaXoa", "group_not_empty", "demDichVuGacTatNhom", "demDichVuHienThiCuaNhom"],
+    trangThai: "cho-chon",
+    chuChon: "AI viết 2026-12-05 (ADR-0238 Phần 3, Task 3; ruling 15), chờ chủ chọn",
+  }),
+  KN({
     ten: "Có vé",
     giaiNghia: "Ô trên nhóm hoặc từng dịch vụ, nói dịch vụ có phát vé điện tử hay không. Máy chỉ giữ vé và báo thiếu vé cho dịch vụ đang bật ô này.",
     khacVoi: "«Cần kiểm vé» hỏi còn chỗ không trước khi xác nhận đơn; «Còn vé» là câu trả lời của người kiểm vé. «Có vé» không nói ai cung cấp dịch vụ.",
