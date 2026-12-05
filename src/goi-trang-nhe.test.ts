@@ -153,7 +153,9 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // Chủ dự án duyệt 04/12/2026 (chat ở phiên thi công ADR-0240), nguyên văn «Duyệt ảnh, nới trần trang Đơn hàng thêm 20 byte». Trần = đúng số đo.
 // Nới 120.499 → 124.971 (+4.472, đặc tả 2026-12-05-xoa-nhieu-don): bảng «Chọn nhiều đơn», hộp xác nhận, bảng kết quả (`web/xoa-nhieu.ts`, `src/shared/xoa-nhieu*.ts`) và ô `data.trash.bulk`.
 // Chủ dự án duyệt 05/12/2026 (chat ở phiên thi công), nguyên văn «Duyệt nới». Trần = đúng số đo.
-const TRAN_ORDERS = 124_971;
+// Nới 124.971 → 125.420 (+449): sửa theo người chấm giao diện và kiểm độc lập (bảng chọn dùng khung danh sách, kết quả ghi tên khách và mở được đơn, câu hỏi chung của hộp Xoá).
+// Chủ dự án duyệt 05/12/2026 (chat ở phiên thi công), nguyên văn «Duyệt nới». Trần = đúng số đo.
+const TRAN_ORDERS = 125_420;
 
 function dung(trang: string) {
   const r = buildSync({
