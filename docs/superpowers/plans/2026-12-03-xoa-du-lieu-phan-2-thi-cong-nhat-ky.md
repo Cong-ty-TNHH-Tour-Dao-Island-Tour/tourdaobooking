@@ -257,4 +257,10 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
 
 **Dòng bổ sung ADR-0238 (Task 7 Bước 3, việc hoãn có người nhận) — xong `da44f6315`** theo nhắc của phiên lập kế hoạch trước lệnh nhập. Mục «Bổ sung sau duyệt (2026-12-05) — Phần 2» chép nguyên văn lời chủ cho P2-1, P2-2 (2026-12-03 18:17) và T1, T2 («Theo khuyến nghị A»), kèm lớp chặn khoản chờ và hệ quả của ruling 40. Cách áp (ruling 18, phần mở rộng của ruling 31 cho kho vé và đơn đã nhập phần mềm kế toán) ghi rõ là chủ duyệt bằng lượt nhập. Tờ khai Kernel 18, dòng 2, trỏ về mục này. 136 tệp bài có đọc ADR, Kernel 18 hay sổ điều phối: 2469 qua, 0 đỏ.
 
+**Lượt nhập thứ nhất đỏ ở GitHub (2026-12-05 ~09:15, lượt kiểm 47465670412; `main` máy đã gộp tiến thẳng, chưa đẩy).** Hai gốc, đều sửa trên nhánh:
+- (a) *Đo khung gốc mảnh 2, 3:* bảng ở `/staff` và `/sessions` thò ra ngoài khối ở cửa sổ 860–1180. Nguyên nhân là luật «ô nút cuối dòng rộng hai cột chuẩn từ khối 800» của đợt sửa giao diện (`f96943e6a`, `92f9ade65`). Sửa ở `12be2ca1a`: trả luật của bản chính; bài nay canh ô nút không có bề rộng tối thiểu. Đo lại mảnh 2/5 và 3/5 trên máy: đạt. Hệ quả: điểm nhỏ 3 của người đánh giá giao diện (nút «Xoá» lẻ hàng ba ở `/staff` khổ 1280) trở lại ⇒ việc riêng.
+- (b) *E2e anh-ban-giao 401:* `passkey` đặt lại PIN của `field`, mà `anh-ban-giao` đứng sau nó trong `ALL`. Khi thêm `thung-rac-ho-so`, bảng chia dồn hai kịch bản vào cùng phần. Lỗi có sẵn trên bản chính, chỉ lộ khi cách chia đổi. Sửa ở `0b4fc412c`: đảo thứ tự; bài bảng chia giữ `passkey` cuối `ALL`. Chạy tuần tự hai kịch bản trên cùng D1: xanh.
+- Mảnh 5 «Chrome không lên» ở lần đầu là đỏ giả, lần chạy lại xanh.
+- 34 tệp bài có đọc CSS hay danh sách e2e: 289 qua, 0 đỏ.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
