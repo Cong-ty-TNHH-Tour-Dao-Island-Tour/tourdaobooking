@@ -393,3 +393,28 @@ test("Ruling 20 — phiếu CẦN BỔ SUNG (đã gửi bản khai, trả lại 
   assert.ok(chuaChon.json.banKhaiTruoc, "đối chứng: bản khai trước vẫn trả");
   assert.equal(coVaiDaXoa.text, chuaChon.text, "GET phiếu cần bổ sung có vai đã xoá ≠ chính phiếu đó khi chưa chọn vai (ruling 20)");
 });
+
+test("Ruling 20 (quyết định 12 — vai của phần TỔ CHỨC): phiếu ĐANG ĐIỀN có vai tổ chức là vai trò bị xoá — GET giống hệt từng byte chính phiếu đó khi chưa chọn vai tổ chức", async () => {
+  const w = setup();
+  chinhSachRiengTuThu(w);
+  const loai = await themLoai(w, "Vai Tổ Chức Wkzrq");
+  const PHIEU = "DK_QWRTZXVJ";
+  const ph = await phieuCuaNguoiDangKy(w, PHIEU, "GUIDE_FREELANCE");
+  // Vai của phần tổ chức đặt bằng đúng cột câu lưu nháp (vai đang sống, phiếu chưa gửi — trigger cho đặt).
+  w.sqlite.prepare("UPDATE dk_registration SET org_role_code = ? WHERE id = ?").run(loai, PHIEU);
+  const song = await ph.xem();
+  assert.equal(song.status, 200, song.text);
+  assert.equal(song.json.loaiToChuc?.ma, loai, `đối chứng: phiếu mang vai tổ chức (${song.text.slice(0, 200)})`);
+  const tat = await w.call("POST", `/api/pricing/loai-doi-tac/${loai}/tat`, { as: KT });
+  assert.equal(tat.status, 200, tat.text);
+  const xoa = await w.call("POST", `/api/pricing/loai-doi-tac/${loai}/xoa`, { as: SUP, body: {} });
+  assert.equal(xoa.status, 200, xoa.text);
+  const coVaiDaXoa = await ph.xem();
+  assert.equal(coVaiDaXoa.status, 200, coVaiDaXoa.text);
+  assert.ok(!coVaiDaXoa.text.includes(loai) && !coVaiDaXoa.text.includes("Wkzrq"), `GET phiếu còn vai tổ chức đã xoá: ${coVaiDaXoa.text.slice(0, 300)}`);
+  // Đối chứng «chưa chọn vai tổ chức» = NULL (câu tạo phiếu mới không đặt cột này); phiếu chưa gửi nên không trigger nào chặn.
+  w.sqlite.prepare("UPDATE dk_registration SET org_role_code = NULL WHERE id = ?").run(PHIEU);
+  const chuaChon = await ph.xem();
+  assert.equal(chuaChon.json.loaiToChuc, null);
+  assert.equal(coVaiDaXoa.text, chuaChon.text, "GET phiếu có vai tổ chức đã xoá ≠ chính phiếu đó khi chưa chọn vai tổ chức");
+});

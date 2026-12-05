@@ -183,8 +183,8 @@ export const KHONG_DOC_CAU_HINH = {
 /** Route đọc cấu hình nhưng không ghế nào tới được phần đó trong khung thử (thiếu tham số, cổng ngoài, phiên riêng…). */
 const KHONG_AI_MANG_VAI = "vai của chính người gọi / tổ chức người gọi quản lý — không ghế nào mang vai LD; vai trò đã xoá không còn hồ sơ nào mang (điều kiện Xoá đếm mọi dòng vai chưa kết thúc — ruling 10)";
 export const KHONG_VOI_TOI_CAU_HINH = {
-  // Có ca chạy thật riêng (cookie đăng ký thật): src/thung-rac-cau-hinh-ghi.test.ts «Route công khai của người đăng ký» — phiếu đang điền còn hiện { ma, ten } của vai trò đã xoá, ghim
-  // bằng cờ GET_PHIEU_CON_LO (chỉ co lại), CHỜ TRẢ LỜI câu 2 của báo cáo Task 4.
+  // Có ca chạy thật riêng (cookie đăng ký thật): src/thung-rac-cau-hinh-ghi.test.ts «Ruling 20 …» — phiếu có vai (cá nhân / tổ chức) là vai trò đã xoá trả GIỐNG HỆT từng byte
+  // chính phiếu đó khi chưa chọn vai (đã lọc ở dtoPhieu, lần lưu 00d3aba9e; cờ GET_PHIEU_CON_LO = false).
   "GET /api/dang-ky/phieu": "phiếu của chính người đăng ký — cần cookie đăng ký (ADR-0206); khung quét không có ⇒ 401 — ca chạy thật ở src/thung-rac-cau-hinh-ghi.test.ts",
   "GET /api/parties/cua-toi": KHONG_AI_MANG_VAI,
   "GET /api/parties/:id/to-chuc": "màn tổ chức của một hồ sơ — tham số Phần 1 không phải tổ chức ⇒ 403 / 404; vai của tổ chức: " + KHONG_AI_MANG_VAI,
