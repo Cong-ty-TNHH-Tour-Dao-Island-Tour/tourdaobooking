@@ -2,7 +2,7 @@
 // Danh sách khu vực đón đến qua `ctx.vungDon()` (gốc lắp ráp tiêm; `pricing` không import `locations`). Mỗi lệnh ghi = MỘT `db.batch`, nhật ký đi cùng lô; nhật ký chỉ ghi mã vùng / nhóm / dịch vụ / cấp
 // và số tiền. Thiếu mức không bao giờ là 0 đồng: Thử tra dùng ĐÚNG `chonMucPhiDon` + `tinhPhiChang` của phi-don-rules.ts (không tính riêng). Số tiền, số khách kiểm là số nguyên an toàn ở máy chủ.
 import { auditStatement } from "../audit";
-import { dichVuDuaDonChuaCoGiaGoc, getEffectiveServices, tenCacNhom } from "../catalog";
+import { danhMucConSong, dichVuDuaDonChuaCoGiaGoc, getEffectiveServices, tenCacNhom } from "../catalog";
 import { error, json, kemLocation, readJson } from "../../shared/http";
 import type { DichVuChuaCoPhiResponse, CanhBaoPhiDonDto, MucPhiDonDto, PhiDonBatDauApResponse, PhiDonGhiResponse, PhiDonResponse, ThuTraPhiDonResponse } from "../../shared/contracts";
 import { can } from "../../shared/permissions";
@@ -12,6 +12,7 @@ import { nhanDong } from "../../shared/so-dai-ly-nhan";
 import { batDauApMoiNhat, cauDatBatDauAp, cauDongMucPhiDon, cauThemMucPhiDon, docMucPhiDonTu, quyTacTheoId, type DongMucPhiDon } from "./phi-don-repo";
 import { canhBaoCapCaoHon, chonMucPhiDon, chuKyDieuKien, kiemThanMucPhiDon, tinhPhiDonThuan, vungThieuDongChung } from "./phi-don-rules";
 import { groupsOf, rateTiers } from "./repository";
+import { maCapDaXoa } from "./thung-rac-repo.ts";
 import { laNgay } from "./rules";
 
 const FORBIDDEN = () => error(403, "forbidden", "Chỉ Quản trị và Toàn quyền được xem và đặt bảng phí đưa đón.");
@@ -218,10 +219,12 @@ export const phiDonRoutes: Route[] = [
     if (!laNgay(ngay)) return SAI("Ngày không hợp lệ.");
     if (!SO_KHACH_RE.test(soKhachRaw)) return SAI("Số khách phải là số nguyên từ 1 trở lên.");
     if (soVeRaw !== null && soVeRaw !== "" && !SO_KHACH_RE.test(soVeRaw)) return SAI("Số người đón về phải là số nguyên từ 1 trở lên.");
-    const [vungDangBat, dv, tiers] = await Promise.all([vungDon(), getEffectiveServices(env.DB, [dichVu]), rateTiers(env.DB)]);
+    // ADR-0238 Phần 3 (ruling 16 + ruling 2, Task 4): mã dịch vụ / cấp ở Thùng rác trả GIỐNG HỆT mã không có (không dò được) — kiểm bằng danh mục còn sống (khuôn `validationContext`
+    // của đơn, Task 2 quyết định 11). Cách tính với mã sống không đổi (cùng `tinhPhiDonThuan`).
+    const [vungDangBat, dv, tiers, capXoa] = await Promise.all([vungDon(), danhMucConSong(env.DB, [dichVu]), rateTiers(env.DB), maCapDaXoa(env.DB)]);
     if (!vungDangBat.some((x) => x.code === vung)) return SAI("Khu vực đón không có.");
     if (!dv.has(dichVu)) return SAI("Dịch vụ không có.");
-    if (cap !== "" && !tiers.some((t) => t.code === cap)) return SAI("Cấp độ đại lý không có.");
+    if (cap !== "" && (capXoa.has(cap) || !tiers.some((t) => t.code === cap))) return SAI("Cấp độ đại lý không có.");
     const nhom = (await groupsOf(env.DB, [dichVu])).get(dichVu) ?? null;
     const muc = (await docMucPhiDonTu(env.DB, ngay)).map((d) => d.muc);
     const ap = await batDauApMoiNhat(env.DB);

@@ -20,6 +20,7 @@ import { auditStatement } from "../audit";
 import { hoSoTrongThungRac } from "../parties";
 import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThungRac, locDonConSong, phanThuongMaiCuaDon, thongTinGiaoDon } from "../orders";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
+import { CAU_CHUA_KIEM_CAU_HINH } from "../../shared/thung-rac-cau-hinh";
 import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
 import { benDieuChinh, benDuyetYeuCau, benGhiPhanDinh, benHuyPhanDinh, benNguoiGiu, benNguoiTra, benQuyetToan, benThayLanThu, benXacNhanBenKia, benXacNhanCongTyNhan, benXacNhanKhoanNop } from "./ben-dong-moi";
@@ -1108,10 +1109,14 @@ export const billingModule: AppModule = {
       return json({ ok: true, mucToiDa: b.so }, 201, { location: "/cap-dai-ly" });
     }),
     // Số gợi ý theo cấp (ADR-0172 Đ2): CHỈ để điền sẵn bảng bật Trả sau — không cổng nào đọc (bài src/tra-sau-goi-y-khong-cong.test.ts).
-    route("GET", "/api/tra-sau/goi-y", "office", async ({ env, staff }) => {
+    route("GET", "/api/tra-sau/goi-y", "office", async ({ env, staff, maCauHinhDaXoa }) => {
       if (!can(staff, "credit.limit.view") || holdsPartner(staff)) return FORBIDDEN_CREDIT_VIEW();
+      // ADR-0238 Phần 3 (ruling 19, Task 4): số gợi ý của cấp ở Thùng rác nằm yên (khôi phục thì về y nguyên) nhưng rời màn gợi ý / bảng bật Trả sau. billing không có cạnh tới pricing:
+      // tập cấp đã xoá do gốc lắp ráp tiêm; không đọc được ⇒ 503 (không trả danh sách chưa lọc).
+      const capXoa = await maCauHinhDaXoa("cap");
+      if (!capXoa) return error(503, "unavailable", CAU_CHUA_KIEM_CAU_HINH.cap);
       const res: GoiYTraSauResponse = {
-        goiY: (await goiYTheoCap(env.DB)).map((r) => ({ cap: r.tier_code, hanMuc: r.limit_amount, gioTra: r.term_hours, gioAnHan: r.grace_hours })),
+        goiY: (await goiYTheoCap(env.DB)).filter((r) => !capXoa.has(r.tier_code)).map((r) => ({ cap: r.tier_code, hanMuc: r.limit_amount, gioTra: r.term_hours, gioAnHan: r.grace_hours })),
         coQuyenSua: can(staff, "credit.limit.write"),
       };
       return json(res);

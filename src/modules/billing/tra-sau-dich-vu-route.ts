@@ -57,7 +57,9 @@ const STALE = () => error(409, "stale", "Trả sau theo dịch vụ của mục 
 const laVaDongMo = (e: unknown): boolean => /UNIQUE constraint failed: bil_service_credit_rule\./.test(e instanceof Error ? e.message : String(e));
 
 async function docDanhSach(db: D1Database, dm: DanhMucTraSauDichVu): Promise<DauTraSauDichVuResponse> {
-  return { dau: (await dauDangMo(db)).map((r) => dto(r, dm)) };
+  // ADR-0238 Phần 3 (ruling 16, Task 4): `dm` do gốc lắp ráp tiêm đã BỎ dịch vụ ở Thùng rác ⇒ dấu mở của dịch vụ không còn trong `dm` (chỉ dịch vụ đã xoá — dữ liệu đua: điều kiện Xoá
+  // đòi không còn dấu mở) rời màn. Cổng kiemTraSau đọc danh mục ĐỦ — luật Trả sau của đơn không đổi (ruling 4).
+  return { dau: (await dauDangMo(db)).filter((r) => r.target_kind !== "SERVICE" || dm.dichVu.has(r.target_code)).map((r) => dto(r, dm)) };
 }
 
 /** Đích có trong danh mục: dịch vụ có mã trong danh mục (kể cả đang ẩn); nhóm có mã và đang bật. */

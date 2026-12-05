@@ -795,13 +795,17 @@ async function dauCuaDanhSach(db: D1Database, ids: readonly string[], taiKhoan: 
   return dauXacMinhTheoHoSo(db, ids, vnToday(new Date()), new Set(taiKhoan.flatMap((t) => (t.partyId ? [t.partyId] : []))));
 }
 
-const toListItem = (r: PartyListRow): PartyListItemDto => ({
+/**
+ * Dòng danh sách hồ sơ. `loaiXoa`: mã vai trò ở Thùng rác (ADR-0238 Phần 3, Task 4) — vai kết thúc HÔM NAY vẫn tính là đang hiệu lực trong ngày, mà điều kiện Xoá vai trò theo `conMo`
+ * (`> hôm nay`, ruling 10) đã cho xoá ⇒ mã đó rời cột vai của danh sách (dòng vai giữ nguyên; chi tiết hồ sơ giữ dòng vai đã kết thúc — lịch sử).
+ */
+const toListItem = (r: PartyListRow, loaiXoa: ReadonlySet<string>): PartyListItemDto => ({
   id: r.id,
   kind: r.party_kind,
   displayName: r.display_name,
   active: r.active === 1,
   primaryPhone: r.primary_phone,
-  roleCodes: r.role_codes ? [...new Set(r.role_codes.split(","))] : [],
+  roleCodes: r.role_codes ? [...new Set(r.role_codes.split(","))].filter((c) => !loaiXoa.has(c)) : [],
 });
 
 const toContact = (c: ContactRow): ContactPointDto => ({
@@ -1188,8 +1192,8 @@ export const partiesModule: AppModule = {
       if (!can(staff, "party.view")) return FORBIDDEN_VIEW();
       const phone = normalizePhone(url.searchParams.get("phone") ?? "");
       if (!phone) return error(400, "invalid_input", "Số điện thoại không hợp lệ (cần 10 số, bắt đầu bằng 0 hoặc +84).");
-      const rows = await findPartiesByPhone(env.DB, phone, vnToday(new Date()));
-      return json({ matches: rows.map(toListItem) } satisfies PartyLookupResponse);
+      const [rows, loaiXoa] = await Promise.all([findPartiesByPhone(env.DB, phone, vnToday(new Date())), maLoaiDoiTacDaXoa(env.DB)]);
+      return json({ matches: rows.map((r) => toListItem(r, loaiXoa)) } satisfies PartyLookupResponse);
     }),
 
     // ---- Hồ sơ nghi trùng (ADR-0068 Đ8; T1) — chỉ đọc, admin.manage. Khai TRƯỚC GET /api/parties/:id. SĐT đăng nhập tới qua ctx.gopHoSo (parties không import staff).
@@ -1205,8 +1209,8 @@ export const partiesModule: AppModule = {
       });
       const idsCap = [...new Set(cap.flatMap((c) => [c.aId, c.bId]))];
       // ADR-0238 Phần 2 (Task 5 vòng 2 — N3): số đăng nhập (soDangNhap) gồm cả tài khoản đã xoá ⇒ bỏ mọi cặp có một bên ở Thùng rác (hồ sơ / liên hệ đã lọc ở câu so khớp).
-      const [dong, daXoa] = await Promise.all([listPartiesByIds(env.DB, idsCap, today), hoSoDaXoaTrongDs(env.DB, idsCap)]);
-      const theoId = new Map(dong.filter((r) => !daXoa.has(r.id)).map((r) => [r.id, toListItem(r)]));
+      const [dong, daXoa, loaiXoa] = await Promise.all([listPartiesByIds(env.DB, idsCap, today), hoSoDaXoaTrongDs(env.DB, idsCap), maLoaiDoiTacDaXoa(env.DB)]);
+      const theoId = new Map(dong.filter((r) => !daXoa.has(r.id)).map((r) => [r.id, toListItem(r, loaiXoa)]));
       const coTaiKhoan = new Set(dangNhap.map((d) => d.partyId));
       return json({
         pairs: cap.flatMap((c) => {
@@ -1848,8 +1852,8 @@ export const partiesModule: AppModule = {
         limit,
         offset: intParam(url.searchParams.get("offset"), 0, 0, 100000),
       });
-      const dau = await dauCuaDanhSach(env.DB, rows.map((r) => r.id), await taiKhoanXacMinh());
-      return json({ parties: rows.map((r) => ({ ...toListItem(r), dauXacMinh: dau.get(r.id) ?? null })), hasMore } satisfies PartyListResponse);
+      const [dau, loaiXoa] = await Promise.all([dauCuaDanhSach(env.DB, rows.map((r) => r.id), await taiKhoanXacMinh()), maLoaiDoiTacDaXoa(env.DB)]);
+      return json({ parties: rows.map((r) => ({ ...toListItem(r, loaiXoa), dauXacMinh: dau.get(r.id) ?? null })), hasMore } satisfies PartyListResponse);
     }),
 
     // ---- Giấy tờ của người (ADR-0040 D2) — hai route tra cứu khai TRƯỚC các route :id (thói quen của tệp) ----------------------------------------------

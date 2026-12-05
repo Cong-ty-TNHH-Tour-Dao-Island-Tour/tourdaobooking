@@ -470,6 +470,11 @@ export interface Ctx<A extends Access = Access> {
   vuongXoaCauHinh: (loai: LoaiCauHinhXoa, ma: string) => Promise<VuongXoa[] | null>;
   cauGacXoaCauHinh: (loai: LoaiCauHinhXoa, ma: string) => Promise<D1PreparedStatement[] | null>;
   /**
+   * ADR-0238 Phần 3 (Task 4; ruling 19): tập mã cấu hình loại `loai` đang ở Thùng rác — cho màn ĐỌC của module không có cạnh tới module chủ (billing: số gợi ý Trả sau theo cấp). Không tự
+   * kiểm quyền; `null` = không tiêm / lỗi / loại chưa dựng ⇒ route chặn 503 (không trả danh sách chưa lọc).
+   */
+  maCauHinhDaXoa: (loai: LoaiCauHinhXoa) => Promise<ReadonlySet<string> | null>;
+  /**
    * XOÁ HỒ SƠ / TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định»; ruling 6) — bốn hàm do gốc lắp ráp ghép từ module chủ dữ liệu (orders, dispatch, van-chuyen, billing,
    * pricing, parties, dang-ky, feedback, staff). `vuong…`: danh sách còn vướng (rỗng = được xoá) để trả 409 nói rõ từng điều. `cauGac…`: câu gác CHƯA CHẠY cùng định nghĩa — lệnh Xoá đặt
    * chúng ĐẦU lô, trước câu chèn dòng Thùng rác (lời báo mang dấu `DAU_VUONG_XOA`, `loaiVuongXoa` dịch). KHÔNG tự kiểm quyền (route hỏi `quyenXoaHoSo` / `quyenXoaTaiKhoan` trước).
@@ -753,6 +758,8 @@ export interface AppOptions {
     /** ADR-0238 Phần 3 (Task 2, 3). BẮT BUỘC trong mã chạy thật (`src/index.ts`); thiếu (khung thử cố ý) / ném lỗi / loại chưa dựng → `null` (route chặn 503). */
     vuongXoaCauHinh: (env: Env, loai: LoaiCauHinhXoa, ma: string) => Promise<VuongXoa[]>;
     cauGacXoaCauHinh: (env: Env, loai: LoaiCauHinhXoa, ma: string) => Promise<D1PreparedStatement[]>;
+    /** ADR-0238 Phần 3 (Task 4): tập mã cấu hình đã xoá theo loại (`src/index.ts`: catalog / parties / pricing). Thiếu / ném lỗi / loại chưa dựng → `null` (route chặn 503). */
+    maCauHinhDaXoa?: (env: Env, loai: LoaiCauHinhXoa) => Promise<ReadonlySet<string>>;
     /** Vòng sửa 1 (I-1): câu gác CHƯA CHẠY của lô Xoá. BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu / billing); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     cauChanKhachTrenChuyen: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanVeMo: (env: Env, orderId: string) => D1PreparedStatement;
@@ -1096,6 +1103,7 @@ export function createApp(opts: AppOptions) {
       },
       vuongXoaCauHinh: (loai, ma) => { const f = opts.injected.vuongXoaCauHinh; return hoiKin(`vuong_${loai}`, typeof f === "function" ? () => f(envH, loai, ma) : null); },
       cauGacXoaCauHinh: (loai, ma) => { const f = opts.injected.cauGacXoaCauHinh; return hoiKin(`gac_${loai}`, typeof f === "function" ? () => f(envH, loai, ma) : null); },
+      maCauHinhDaXoa: (loai) => { const f = opts.injected.maCauHinhDaXoa; return hoiKin(`ma_da_xoa_${loai}`, typeof f === "function" ? () => f(envH, loai) : null); },
       // Vòng sửa 1 (I-1): câu gác đi vào CHÍNH lô Xoá ⇒ dựng trên `envH` (khuôn `cauChanDuoiSoDaDung`). Thiếu tiêm / ném lỗi ⇒ null.
       cauChanKhachTrenChuyen: (id) => dungCauGac("chan_khach", () => opts.injected.cauChanKhachTrenChuyen?.(envH, id)),
       cauChanVeMo: (id) => dungCauGac("chan_ve", () => opts.injected.cauChanVeMo?.(envH, id)),

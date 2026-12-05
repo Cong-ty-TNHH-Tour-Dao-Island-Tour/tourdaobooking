@@ -92,16 +92,10 @@ const lopCua = (vet) => [...new Set(vet.map((v) => v.split(":")[0]))];
 
 /** Route CÒN LỘ cấu hình đã xoá. Chỉ co lại; RỖNG ở lần lưu cuối của Task 4. Lúc lập (lần lưu 2 của Task 4) — chỗ lộ quan sát được ở S2, mỗi dòng một lỗi: */
 export const CHUA_LOC_CAU_HINH = [
-  "GET /api/cai-dat/xac-nhan-don", // orders, ruling 16: cờ «Cần xác nhận đơn» của dịch vụ đã xoá còn trả mã (DV, DV2)
-  "GET /api/parties", // parties: cột roleCodes còn mã vai trò đã xoá cho hồ sơ có vai kết thúc HÔM NAY (vẫn tính là đang hiệu lực hôm nay; điều kiện Xoá theo conMo `> hôm nay` — ruling 10)
-  "GET /api/pricing/cung-ung", // pricing, ruling 16: điều khoản cung ứng đã hết của dịch vụ đã xoá còn trả mã
-  "GET /api/pricing/phi-don/thu-tra", // pricing, ruling 16 + ruling 2: mã dịch vụ / cấp đã xoá ở đầu vào chạy như mã sống (200), mã không có thì 400 — dò được
-  "GET /api/pricing/muc-ta", // pricing, ruling 16: dòng mức theo cấp (cấp sống) phạm vi dịch vụ đã xoá còn trả mã
+  // Lần lưu 3 của Task 4 đã lọc và rút (đỏ trước ở lần lưu 2): GET /api/cai-dat/xac-nhan-don, GET /api/tra-luc-checkin/dich-vu, …/cho-form (orders — chỉ màn hiển thị, cổng ghi đơn đọc
+  // đủ); GET /api/pricing/cung-ung, GET /api/pricing/muc-ta, GET /api/pricing/phi-don/thu-tra (pricing — mã đầu vào đã xoá như mã không có); GET /api/parties (parties — cột roleCodes);
+  // GET /api/tra-sau/goi-y (billing — tập cấp đã xoá do gốc lắp ráp tiêm, ruling 19), GET /api/tra-sau/dich-vu (billing — danh mục tiêm đã bỏ dịch vụ ở Thùng rác).
   "GET /api/pricing/thu-tra", // pricing: «Thử tra» ngày cũ chọn mức đã xoá / dòng của cấp đã xoá (qua gắn cấp riêng cũ của hồ sơ) / dòng phạm vi dịch vụ đã xoá — CHỜ TRẢ LỜI (báo cáo Task 4)
-  "GET /api/tra-luc-checkin/dich-vu", // orders, ruling 16 (dữ liệu đua DV2): dấu Trả lúc check-in mở của dịch vụ đã xoá còn trả mã
-  "GET /api/tra-luc-checkin/dich-vu/cho-form", // orders, ruling 16 (đua DV2): như trên, bản cho ô lập đơn
-  "GET /api/tra-sau/dich-vu", // billing (đua DV2): dấu Trả sau theo dịch vụ mở của dịch vụ đã xoá còn trả mã — billing không có cạnh tới catalog: lọc qua hàm tiêm
-  "GET /api/tra-sau/goi-y", // billing, ruling 19: số gợi ý của cấp đã xoá còn trả mã cấp — lọc qua hàm tiêm (billing không có cạnh tới pricing)
 ];
 
 /**
@@ -136,7 +130,7 @@ export const TRANG_THUNG_RAC_CAU_HINH = {
 export const CHI_TIET_MO_THANG_CAU_HINH = {};
 
 /** Trần số mục hai danh sách tạm (lúc lập). Chỉ được HẠ, số mục PHẢI BẰNG trần. */
-export const TRAN_CHUA_LOC_CAU_HINH = 10; // 10 lúc lập (lần lưu 2 của Task 4)
+export const TRAN_CHUA_LOC_CAU_HINH = 1; // 10 lúc lập (lần lưu 2 của Task 4); lần lưu 3: −9 (lọc ở orders, pricing, parties, billing)
 export const TRAN_CHUA_NHAY_CAU_HINH = 10; // 10 lúc lập (lần lưu 2 của Task 4)
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế. */
@@ -742,6 +736,8 @@ function kiemTinh() {
     assert.equal(new Set(nhom).size, nhom.length, "một route ở hai nhóm PHAI_NHAY / CHUA_NHAY / KHONG_DOC / KHONG_VOI_TOI / TRANG_THUNG_RAC");
     for (const k of Object.keys(TRANG_THUNG_RAC_CAU_HINH)) assert.ok(TQ_DUOC_THAY_CAU_HINH[k] !== undefined, `${k}: phải có tên ở TQ_DUOC_THAY_CAU_HINH`);
     assert.ok(ROUTE_QUET.length >= 230, `chống bài rỗng: chỉ ${ROUTE_QUET.length} route quét`);
+    assert.ok(TRAN_CHUA_LOC_CAU_HINH <= 10, `TRAN_CHUA_LOC_CAU_HINH ${TRAN_CHUA_LOC_CAU_HINH} chỉ được hạ (10 lúc lập)`);
+    assert.ok(TRAN_CHUA_NHAY_CAU_HINH <= 10, `TRAN_CHUA_NHAY_CAU_HINH ${TRAN_CHUA_NHAY_CAU_HINH} chỉ được hạ (10 lúc lập)`);
     assert.equal(CHUA_LOC_CAU_HINH.length, TRAN_CHUA_LOC_CAU_HINH, `CHUA_LOC_CAU_HINH ${CHUA_LOC_CAU_HINH.length} mục ≠ trần ${TRAN_CHUA_LOC_CAU_HINH} — gỡ mục thì hạ trần trong CÙNG lần lưu`);
     assert.equal(Object.keys(CHUA_NHAY_CAU_HINH).length, TRAN_CHUA_NHAY_CAU_HINH, `CHUA_NHAY_CAU_HINH ≠ trần ${TRAN_CHUA_NHAY_CAU_HINH}`);
   });

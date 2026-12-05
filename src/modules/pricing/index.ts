@@ -65,7 +65,7 @@ export const cauGacCapPricing = (db: D1Database, ma: string, homNay: string, bay
   ...cauGacCapGia(db, ma, homNay, bayGio), cauGacGiamPhiTheoCap(db, ma, homNay), cauGacPhiDonTheoCap(db, ma, homNay),
 ];
 /** Cổng ghi cấu hình đã xoá (ruling 1): cấp / mức đang ở Thùng rác. CHỈ gốc lắp ráp gọi (tiêm `cauHinhTrongThungRac`). */
-export { capTrongThungRac };
+export { capTrongThungRac, maCapDaXoa };
 export { mucTrongThungRac };
 /** ADR-0238 Phần 3 (Task 3; ruling 6): thời hạn của một mức (cả mức đã huỷ / đã xoá — dòng giữ nguyên) để orders đếm đơn chờ «Chụp bù» trong thời hạn đó. CHỈ gốc lắp ráp gọi. */
 export async function thoiHanMuc(db: D1Database, id: string): Promise<{ tu: string; den: string | null } | null> {
@@ -464,7 +464,9 @@ const dtoGan = (r: RoleTierRow, tenVai: ReadonlyMap<string, string>, tenMuc: Rea
 });
 /** Mọi mức TA kèm dòng và gắn của từng mức (màn «Mức TA»). Chỉ mã, tên, số mức — không số liệu hồ sơ. Khoá tên `name_key` không đọc ra. */
 async function docMucTa(db: D1Database, homNay: string): Promise<MucTaDto[]> {
-  const [tatCaMuc, dong, tatCaGan, tenVai, ganRieng, capXoa, loaiXoa] = await Promise.all([rateTiers(db), allRules(db), roleTiersAll(db), tenLoaiVai(db), partyTiersCurrent(db, homNay), maCapDaXoa(db), maLoaiDoiTacDaXoa(db)]);
+  const [tatCaMuc, tatCaDong, tatCaGan, tenVai, ganRieng, capXoa, loaiXoa, dvXoa] = await Promise.all([rateTiers(db), allRules(db), roleTiersAll(db), tenLoaiVai(db), partyTiersCurrent(db, homNay), maCapDaXoa(db), maLoaiDoiTacDaXoa(db), maDichVuDaXoa(db)]);
+  // Ruling 16 (Task 4): dòng mức của cấp SỐNG có phạm vi dịch vụ ở Thùng rác (đã hết — điều kiện Xoá dịch vụ) rời màn, cùng vế với danh sách mức (`GET /api/pricing/hoa-hong`).
+  const dong = tatCaDong.filter((r) => r.catalog_code === null || !dvXoa.has(r.catalog_code));
   // ADR-0238 Phần 3 (Task 3, Bước 2): cấp đã xoá rời màn (dòng giữ nguyên — tên vẫn tra được cho lịch sử ở `hoaHongHoSo`); lần áp dụng của vai trò đã xoá rời lịch sử của cấp sống.
   const muc = tatCaMuc.filter((m) => !capXoa.has(m.code));
   const gan = tatCaGan.filter((g) => !loaiXoa.has(g.role_type_code));
@@ -1321,7 +1323,9 @@ export const pricingModule: AppModule = {
     }),
     route("GET", "/api/pricing/cung-ung", "office", async ({ env, staff }) => {
       if (!can(staff, "supply.terms.view") || holdsPartner(staff)) return FORBIDDEN();
-      const [dong, ncc, cty] = await Promise.all([allTerms(env.DB), suppliers(env.DB), ownerCompany(env.DB)]);
+      const [tatCa, ncc, cty, dvXoa] = await Promise.all([allTerms(env.DB), suppliers(env.DB), ownerCompany(env.DB), maDichVuDaXoa(env.DB)]);
+      // ADR-0238 Phần 3 (ruling 16, Task 4): bỏ điều khoản của dịch vụ ở Thùng rác (đều đã hết — điều kiện Xoá); dòng giữ nguyên, `terms_on` (chụp, tính tiền) không lọc (ruling 4).
+      const dong = tatCa.filter((r) => r.catalog_code === null || !dvXoa.has(r.catalog_code));
       const homNay = vnToday(new Date());
       return json({
         homNay, dong: dong.map((r) => dtoDk(r, cty?.partyId ?? null, homNay)), nhaCungCap: ncc.map((r) => ({ partyId: r.id, ten: r.display_name })),

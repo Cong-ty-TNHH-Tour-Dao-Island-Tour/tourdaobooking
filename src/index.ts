@@ -24,7 +24,7 @@ import { anDanhPhienCuaTaiKhoanStatement, authModule, checkAuthConfig, clearAtte
 import { bangtinModule, dongCua, phatChuyen, phatDon, xepHangDay } from "./modules/bangtin";
 import { billingModule, cauChanXoaDonCoTien, cauGacDauTraSauTheoDichVu, demDauTraSauTheoDichVu, tienCuaTapDeXoa, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
 import { receiptModule } from "./modules/receipt";
-import { catalogModule, cauGacDichVuCatalog, danhMucChoTraSauDichVu, demVuongDichVuCatalog, dichVuTrongThungRac, runScheduledSync } from "./modules/catalog";
+import { catalogModule, maDichVuDaXoa, cauGacDichVuCatalog, danhMucChoTraSauDichVu, demVuongDichVuCatalog, dichVuTrongThungRac, runScheduledSync } from "./modules/catalog";
 import { companyModule } from "./modules/company";
 import { cauAnDanhBanKhai, cauAnDanhBanKhaiToChuc, cauGacLoaiDoiTacDangKy, cauGacPhieuDangKyCuaTap, demPhieuDangKyCuaTap, demVuongLoaiDoiTacDangKy, cauChotDuyet, cauDuyetPhieu, chuaKichHoat, dangKyModule, donPhieuDangKyDinhGio, suKienDuyetStatement, taiKhoanChuaKichHoat } from "./modules/dang-ky";
 import { banHangNoi, cauGacPhuTrachCuaTap, demPhuTrachCuaTap, dispatchModule, handledOrderIdsOf, handlerOf, isOrderHandler, newOrderHandler, ordersWithHandler, soDonDangPhuTrachCua } from "./modules/dispatch";
@@ -38,9 +38,9 @@ import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
   cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac, hoSoTrongThungRac, cauGacToChucCuaTap, demToChucCuaTap,
-  cauGacLoaiDoiTacParties, demVuongLoaiDoiTacParties, loaiDoiTacTrongThungRac,
+  cauGacLoaiDoiTacParties, demVuongLoaiDoiTacParties, loaiDoiTacTrongThungRac, maLoaiDoiTacDaXoa,
 } from "./modules/parties";
-import { capMacDinhChoDuyet, capSeApChoDuyet, capTrongThungRac, mucTrongThungRac, thoiHanMuc, cauGacCapPricing, cauGacDichVuPricing, cauGacLoaiDoiTacPricing, demVuongCapPricing, demVuongDichVuPricing, demVuongLoaiDoiTacPricing, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
+import { capMacDinhChoDuyet, capSeApChoDuyet, capTrongThungRac, maCapDaXoa, mucTrongThungRac, thoiHanMuc, cauGacCapPricing, cauGacDichVuPricing, cauGacLoaiDoiTacPricing, demVuongCapPricing, demVuongDichVuPricing, demVuongLoaiDoiTacPricing, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
 import { cauGacDichVuOrders, cauGacDonChoChupBuTheoMuc, demDonChoChupBuTheoMuc, demVuongDichVuOrders, cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
@@ -432,6 +432,14 @@ export async function cauHinhTrongThungRac(db: D1Database, loai: LoaiCauHinhXoa,
   if (loai === "muc") return mucTrongThungRac(db, ma);
   return loaiChuaDung(loai);
 }
+/** ADR-0238 Phần 3 (Task 4): tập mã đã xoá theo loại — màn ĐỌC của module không có cạnh tới module chủ (billing). Mức: chưa màn nào cần ⇒ ném (route chặn 503 — từ chối kín). */
+export async function maCauHinhDaXoa(db: D1Database, loai: LoaiCauHinhXoa): Promise<ReadonlySet<string>> {
+  if (loai === "dich_vu") return maDichVuDaXoa(db);
+  if (loai === "loai_doi_tac") return maLoaiDoiTacDaXoa(db);
+  if (loai === "cap") return maCapDaXoa(db);
+  if (loai === "muc") throw new Error("xoa_cau_hinh_ma_da_xoa_chua_dung:muc");
+  return loaiChuaDung(loai);
+}
 export async function vuongXoaCauHinh(db: D1Database, loai: LoaiCauHinhXoa, ma: string): Promise<VuongXoa[]> {
   if (loai === "dich_vu") return vuongTuDem(await demVuongDichVu(db, ma));
   if (loai === "loai_doi_tac") return vuongTuDem(await demVuongLoaiDoiTac(db, ma));
@@ -722,6 +730,7 @@ const APP_OPTIONS: AppOptions = {
     cauGacXoaTaiKhoan: (env, id, partyId) => cauGacXoaTaiKhoan(env.DB, id, partyId),
     // XOÁ CẤU HÌNH (ADR-0238 Phần 3, ruling 1): cổng ghi cấu hình đã xoá và điều kiện chặn Xoá ghép ở trên (cauHinhTrongThungRac, vuongXoaCauHinh…) — `env` = env bọc của lệnh.
     cauHinhTrongThungRac: (env, loai, ma) => cauHinhTrongThungRac(env.DB, loai, ma),
+    maCauHinhDaXoa: (env, loai) => maCauHinhDaXoa(env.DB, loai),
     vuongXoaCauHinh: (env, loai, ma) => vuongXoaCauHinh(env.DB, loai, ma),
     cauGacXoaCauHinh: (env, loai, ma) => cauGacXoaCauHinh(env.DB, loai, ma),
     // LÔ XOÁ / KHÔI PHỤC TÀI KHOẢN (ADR-0238 Phần 2, Task 3): accounts không import parties / thongbao — gốc lắp ráp tiêm câu chưa chạy (khuôn cauChanDonCoTien). Dòng Thùng rác của hồ sơ
