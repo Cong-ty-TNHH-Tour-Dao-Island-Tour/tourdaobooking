@@ -88,8 +88,9 @@ export async function getEffectiveServices(db: D1Database, codes?: readonly stri
  */
 export async function danhMucConSong(db: D1Database, codes?: readonly string[]): Promise<Map<string, EffectiveService>> {
   const [all, daXoa] = await Promise.all([getEffectiveServices(db, codes), maDichVuDaXoaNoi(db)]);
-  for (const ma of daXoa) all.delete(ma);
-  return all;
+  // Không dùng lời gọi xoá (.delete) ở đây: hàng rào src/kho-tep-anh-dich-vu.test.ts (ADR-0201 Đ3 mục 2) cấm mọi lời gọi xoá trong catalog, kể cả khi chỉ lọc một Map tạm.
+  const xoa = new Set(daXoa);
+  return new Map([...all].filter(([ma]) => !xoa.has(ma)));
 }
 /** ADR-0238 Phần 3 (Task 2): TÊN cho lịch sử (kho vé, luật bán đã hết hạn, chương trình phí…) — GIỮ tên của dịch vụ đã xoá (tên hiển thị thắng tên Sheet). Mã không có: không có khoá. */
 export async function tenDichVuLichSu(db: D1Database, codes: readonly string[]): Promise<Map<string, string>> {
