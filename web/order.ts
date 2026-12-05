@@ -1603,7 +1603,9 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
     order.deliveredAt
       ? h("p", { class: "lock-note" }, icon("lock", 18), order.completedAt ? "Đơn đã Hoàn thành — đơn đã khoá." : "Đơn đã ở bước Khách đã trả đủ — đơn đã khoá, không sửa, huỷ hay đổi người phụ trách được nữa.")
       : a.locked
-        ? h("p", { class: "lock-note" }, icon("lock", 18), cauKhoaXacNhan(a.editTrip, suaKhach, nguonSoKhach !== null)) // D5 (bản vẽ M3): câu khoá theo những gì người xem còn sửa được
+        // D5 (bản vẽ M3): câu khoá theo những gì người xem còn sửa được. Số khách: chỉ khi nút thật có trong «⋯» (cùng điều kiện với nutViecDong bên dưới) —
+        // Đối tác có đơn đã mở vé thấy câu CAU_DON_DA_MO_VE_SUA_KHACH thay nút, câu khoá không được hứa điều ngược lại.
+        ? h("p", { class: "lock-note" }, icon("lock", 18), cauKhoaXacNhan(a.editTrip, suaKhach, nguonSoKhach !== null && !coVeDaMo))
         : null,
     actions,
 
