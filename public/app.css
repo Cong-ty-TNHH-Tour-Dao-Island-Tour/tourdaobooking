@@ -500,8 +500,7 @@
   --home-empty-pad: 40px;      /* "Không có chuyến nào …" */
   --radius-chart-bar: 8px 8px 2px 2px;  /* cột biểu đồ doanh thu */
   --review-icon-mt: 40px;      /* ô biểu tượng dòng "Cần xem lại" (máy tính) */
-  --skel-pill-mt: 112px;       /* khung xương máy tính: viên ngày */
-  --skel-time-mt: 56px;        /* … giờ đón */
+  --skel-time-mt: 56px;        /* khung xương máy tính: giờ đón */
   --skel-name-mt: 18px;        /* … tên khách, số tiền */
   --skel-money-mt: 96px;
   --skel-num-mt: 28px;         /* … số lớn */
@@ -2060,17 +2059,17 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-cot-chinh, .dash-cot-phu, .dash-xuong-mt-cot { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
   .dash-today, .dash-review, .dash-dang-cho, .dash-xuong-mt-chuyen, .dash-xuong-mt-cho { align-self: stretch; }
 
-  /* Khung xương lúc tải (bản vẽ v2 "Đang tải"): cùng lưới hai cột với nội dung thật — Chuyến đón | Đang chờ bạn + Doanh thu. */
+  /* Khung xương lúc tải (bản vẽ 05/12): cùng lưới hai cột với nội dung thật — cột rộng thẻ danh sách «Đang chờ bạn» | cột hẹp thẻ Doanh thu rồi thẻ «Đơn đi» (dòng chuyến dáng gọn). */
   body.trang-chu #loading { margin: 0; }
   .dash-xuong-mt-chuyen, .dash-xuong-mt-cho, .dash-xuong-mt-so { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; padding: var(--s4); background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
   .dash-xuong-mt-so { gap: var(--s5); }
-  .dash-xuong-mt-so > div, .dash-xuong-mt-dong > div { display: flex; flex-direction: column; gap: var(--s2); }
+  .dash-xuong-mt-so > div, .dash-xuong-mt-dong > div, .dash-xuong-mt-dong-dc > div { display: flex; flex-direction: column; gap: var(--s2); }
   .dash-xuong-mt .dash-xuong-vien { display: flex; gap: var(--s2); }
-  .dash-xuong-mt-dong { display: grid; grid-template-columns: var(--w-trip-gio) minmax(0, 1fr) var(--w-trip-tien); gap: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--c-surface-alt); }
+  .dash-xuong-mt-dong { display: grid; grid-template-columns: var(--w-trip-time-dt) minmax(0, 1fr) auto; gap: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--c-surface-alt); }
   .dash-xuong-mt-dong-dc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--c-surface-alt); }
   .dash-xuong-mt .dash-xg { display: block; flex: none; background: var(--c-surface-alt); border-radius: var(--radius-sm); }
   .dash-xuong-mt .dash-xg-tieu-de { width: 40%; height: var(--skel-tag); }
-  .dash-xuong-mt .dash-xg-vien { width: var(--skel-pill-mt); height: var(--day-pill-h); border-radius: var(--radius-pill); }
+  .dash-xuong-mt .dash-xg-vien { flex: 1 1 0; height: var(--day-pill-h); border-radius: var(--radius-pill); } /* ba viên ngày chia đều bề ngang thẻ (thẻ «Đơn đi» ở cột hẹp không chứa nổi ba viên cố định) */
   .dash-xuong-mt .dash-xg-gio { width: var(--skel-time-mt); height: var(--skel-tag); }
   .dash-xuong-mt .dash-xg-ten { width: 70%; height: var(--skel-name-mt); }
   .dash-xuong-mt .dash-xg-phu { width: 90%; height: var(--skel-sm); }

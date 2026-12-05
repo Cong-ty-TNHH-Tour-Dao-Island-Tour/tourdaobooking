@@ -218,6 +218,18 @@ test("TC-14: đầu trang điện thoại cùng nền trang (không dải nền)
   assert.match(dt, /href: "\/huong-dan\?the=1", "aria-label": "Hướng dẫn"/, "giữ nút Hướng dẫn");
 });
 
+test("TC-16: khung xương máy tính theo bố cục mới — cột rộng là thẻ danh sách, cột hẹp là thẻ Doanh thu rồi thẻ «Đơn đi» dáng gọn; điện thoại giữ ô số 2×2 + thẻ chuyến (thẻ 2×2 chưa bỏ, TC-10 không làm lô này)", () => {
+  const mt = html.slice(html.indexOf('<div class="dash-xuong-mt">'), html.indexOf('<div id="dash-so"'));
+  const cot = mt.split('<div class="dash-xuong-mt-cot">');
+  assert.equal(cot.length, 3, "khung xương máy tính có đúng hai cột");
+  assert.match(cot[1]!, /dash-xuong-mt-cho/);
+  assert.doesNotMatch(cot[1]!, /dash-xuong-mt-chuyen|dash-xuong-mt-so/, "cột rộng chỉ có thẻ danh sách");
+  assert.ok(cot[2]!.indexOf("dash-xuong-mt-so") >= 0 && cot[2]!.indexOf("dash-xuong-mt-so") < cot[2]!.indexOf("dash-xuong-mt-chuyen"), "cột hẹp: Doanh thu trước Đơn đi");
+  assert.match(css, /\n  \.dash-xuong-mt-dong \{ display: grid; grid-template-columns: var\(--w-trip-time-dt\) minmax\(0, 1fr\) auto;/, "dòng chuyến của khung xương theo dáng gọn của cột hẹp");
+  assert.match(html, /<div class="dash-xuong-so">/, "điện thoại giữ khung ô số 2×2");
+  assert.match(html, /<div class="dash-xuong-chuyen">/, "điện thoại giữ khung thẻ chuyến");
+});
+
 test("TC-15: «Cần xem lại» theo dáng «Đang chờ bạn»: tiêu đề h2 như hai khối chi tiết, bỏ biểu tượng trang trí ở tiêu đề", () => {
   assert.match(html, /<section id="dash-review" class="tc-the dash-review" aria-labelledby="dash-review-h" hidden>\s*<div class="dash-review-head"><h2 id="dash-review-h" class="dash-review-heading">Cần xem lại<\/h2><\/div>/);
   assert.doesNotMatch(home, /prepend\("\.dash-review-heading"/);
