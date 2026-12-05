@@ -1,15 +1,22 @@
 // Luật thuần của module giao-dien: dòng chi tiết nhật ký `giao_dien_changed` (ADR-0087 điều 6). Không D1, không import module khác.
+import { KHOA_CHU_DE, timChuDe } from "../../shared/chu-de.ts";
 import { NUM } from "../../shared/giao-dien.ts";
 import { MA_VAI } from "../../shared/permissions.ts";
 import { MAN_UI, laCheDoHopLe, laDieuKienHopLeChoMuc, timMuc, type DongChinhSach } from "../../shared/ui-truong.ts";
 
-const NHAN = new Map(NUM.map((n) => [n.khoa, n.nhan] as const));
+const NHAN = new Map<string, string>([...NUM.map((n) => [n.khoa, n.nhan] as const), [KHOA_CHU_DE, "Chủ đề"]]);
+/** Giá trị hiện trong nhật ký: chủ đề → TÊN chủ đề (vắng hay mã lạ → «Chưa chọn», ADR-0241 Đ(g)); núm vắng → «mặc định». */
+const hienGiaTri = (k: string, v: string | undefined): string => (k === KHOA_CHU_DE ? (timChuDe(v)?.ten ?? "Chưa chọn") : (v ?? "mặc định"));
 
-/** Chi tiết nhật ký: "Nền thanh trên: #ffffff → #0c4a6e; Phông nội dung: mặc định → nunito". Chỉ khoá + giá trị (không dữ liệu cá nhân). */
+/**
+ * Chi tiết nhật ký: "Chủ đề: Chưa chọn → Biển; Nền thanh trên: #ffffff → #0c4a6e; Phông nội dung: mặc định → nunito". Dòng chủ đề đứng đầu (nền của mọi núm),
+ * núm theo thứ tự khoá. Chỉ khoá + giá trị (không dữ liệu cá nhân).
+ */
 export function chiTietDoi(cu: Readonly<Record<string, string>>, moi: Readonly<Record<string, string>>): string {
-  const khoa = [...new Set([...Object.keys(cu), ...Object.keys(moi)])].filter((k) => cu[k] !== moi[k]).sort();
-  if (khoa.length === 0) return "Không đổi";
-  return khoa.map((k) => `${NHAN.get(k) ?? k}: ${cu[k] ?? "mặc định"} → ${moi[k] ?? "mặc định"}`).join("; ");
+  const doi = [...new Set([...Object.keys(cu), ...Object.keys(moi)])].filter((k) => cu[k] !== moi[k]).sort();
+  if (doi.length === 0) return "Không đổi";
+  const khoa = [...doi.filter((k) => k === KHOA_CHU_DE), ...doi.filter((k) => k !== KHOA_CHU_DE)];
+  return khoa.map((k) => `${NHAN.get(k) ?? k}: ${hienGiaTri(k, cu[k])} → ${hienGiaTri(k, moi[k])}`).join("; ");
 }
 
 // ---- Chính sách hiện / ẩn / bắt buộc (ADR-0194 đợt 1) ----------------------------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
-// Giao diện công ty (ADR-0087, module giao-dien): quyền, kiểm hợp lệ, khoá lạc quan, CSS công khai + ETag, nhật ký, đường bảo trì. Khôi phục '{}' ở finally.
+// Giao diện công ty (ADR-0087, module giao-dien): quyền, kiểm hợp lệ, khoá lạc quan, CSS công khai + ETag, nhật ký, đường bảo trì; kho chủ đề (ADR-0241, ca 9–11).
+// Khôi phục '{}' ở finally.
 import assert from "node:assert/strict";
 import { ACCOUNTS, BASE, call, session, sql, sqlRows } from "./lib.mjs";
 
@@ -81,6 +82,49 @@ try {
   assert.equal(r.status, 200);
   assert.equal(await (await getCss()).text(), ":root{}");
   console.log("✓ về mặc định");
+
+  // 9) Kho chủ đề (ADR-0241): Toàn quyền chọn Tĩnh → GET đọc lại giữ khoá chu-de; CSS công khai (KHÔNG phiên — trang Đăng nhập, màn bảo trì, Review Focus 3)
+  //    có token chủ đề; ETag theo băm nội dung dạng "<16 hex>" (Đ(e)); cùng ETag → 304; nhật ký ghi TÊN chủ đề (Đ(g)).
+  const moc9 = new Date().toISOString();
+  r = await call(OWNER, "GET", "/api/giao-dien");
+  r = await call(OWNER, "PUT", "/api/giao-dien", { tokens: { "chu-de": "tinh" }, version: r.body.version });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.tokens, { "chu-de": "tinh" });
+  assert.equal((await call(OWNER, "GET", "/api/giao-dien")).body.tokens["chu-de"], "tinh", "GET đọc lại giữ khoá chu-de");
+  c = await getCss();
+  assert.equal(c.status, 200);
+  const cssTinh = await c.text();
+  assert.match(cssTinh, /--c-surface-alt:#fafafa;/);
+  assert.match(cssTinh, /--radius-md:10px;/);
+  const etagTinh = c.headers.get("etag");
+  assert.match(etagTinh ?? "", /^"[0-9a-f]{16}"$/, `ETag theo băm nội dung, nhận: ${etagTinh}`);
+  assert.equal((await getCss(etagTinh)).status, 304, "cùng ETag → 304");
+  const nk9 = await sqlRows(`SELECT detail FROM audit_log WHERE action = 'giao_dien_changed' AND created_at >= '${moc9}'`);
+  assert.equal(nk9.length, 1);
+  assert.equal(nk9[0].detail, "Chủ đề: Chưa chọn → Tĩnh");
+  console.log("✓ chọn chủ đề Tĩnh: CSS công khai có token chủ đề, ETag theo băm, 304, nhật ký ghi tên chủ đề");
+
+  // 10) Review Focus 4 (bẫy z9): nội dung CSS đổi mà version GIỮ NGUYÊN — giả lập một bản phát hành đổi giá trị chủ đề bằng cách đổi thẳng dòng D1, không tăng
+  //     version. Máy cầm ETag cũ phải nhận 200 + thân mới (ETag cũ "v<version>" từng trả 304 và giữ bản cũ).
+  await sql(`UPDATE gd_setting SET tokens = '{"chu-de":"bien"}' WHERE id = 'default'`);
+  c = await getCss(etagTinh);
+  assert.equal(c.status, 200, "ETag cũ không còn khớp khi nội dung đổi dù version giữ nguyên");
+  assert.match(await c.text(), /--c-surface-alt:#eef3f7;/);
+  assert.notEqual(c.headers.get("etag"), etagTinh);
+  console.log("✓ nội dung CSS đổi mà version giữ nguyên: ETag đổi, máy đã đệm lấy bản mới");
+
+  // 11) Mã chủ đề lạ → 400, lỗi gắn khoá chu-de, không ghi; về {} → CSS lại rỗng.
+  r = await call(OWNER, "GET", "/api/giao-dien");
+  const v11 = r.body.version;
+  const moc11 = new Date().toISOString();
+  r = await call(OWNER, "PUT", "/api/giao-dien", { tokens: { "chu-de": "xyz" }, version: v11 });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.equal(r.body.error.loi[0].khoa, "chu-de");
+  assert.equal((await sqlRows(`SELECT count(*) AS n FROM audit_log WHERE action = 'giao_dien_changed' AND created_at >= '${moc11}'`))[0].n, 0);
+  r = await call(OWNER, "PUT", "/api/giao-dien", { tokens: {}, version: v11 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(await (await getCss()).text(), ":root{}");
+  console.log("✓ mã chủ đề lạ → 400 không ghi; về mặc định → CSS rỗng");
 } finally {
   await restore();
   await sql("UPDATE mnt_setting SET enabled = 0, ends_at = NULL WHERE id = 'default'");
