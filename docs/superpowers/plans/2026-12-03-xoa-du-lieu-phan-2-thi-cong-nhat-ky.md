@@ -290,4 +290,20 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
    - Việc về quyền ⇒ cần người kiểm độc lập. Có đổi máy chủ ⇒ cần mục nhật ký phiên bản 3.67 và triển khai.
    - **Sai thì:** chỉ ca «hai Toàn quyền cùng ngưng / gỡ quyền nhau một lúc» có một lệnh trả 409; ngưng khi còn Toàn quyền khác vẫn được như cũ. Không chạm dữ liệu.
 
+**Kết quả vá Toàn quyền cuối (ruling 42).**
+- Lần lưu `4def10221` (mã và bài), `29c3a73b0` (tài liệu, nhật ký 3.67). Người thi công tự khai trượt quy trình: một lần sửa `src/modules/staff/rules.ts` bằng python.
+- **Kiểm độc lập trên `29c3a73b0`: ĐẠT**, 0 nghiêm trọng, 0 quan trọng, 3 nhỏ.
+  - Người kiểm xác nhận đủ bốn đường (ngưng, đổi quyền kiểu cũ, đổi vai, xoá), một hằng `TOAN_QUYEN_CON_LAI`, bên thua không ghi gì.
+  - Đột biến: `OTHER_SUPER_ADMIN` → `1 = 1` thì đỏ 5/9; bỏ `active` thì đỏ 5.
+  - Diff phần sửa bằng python sạch. Báo cáo nằm ngoài kho.
+- **Bộ kiểm:** `npm test` 11275 qua / 0 đỏ / 4 chờ; typecheck 0 lỗi.
+- **E2e 1/103 ĐỎ ở H5:** `PUT /api/staff/:id/permissions` ghi hai lần trong một lệnh, mà route này không có trong `GHI_NHIEU_LAN`.
+
+43. **Sửa lỗi H5 của đường đổi quyền kiểu cũ, không nới danh sách nợ.**
+   - *Gốc:* gỡ `SUPER_ADMIN` nay đi nhánh `plan.guarded` (câu chốt có điều kiện đứng đầu, rồi lô thứ hai `sauChot`). Kịch bản `phien` đổi một Toàn quyền sang Bán hàng; trước đây lần đổi đó chạy một lô, nay chạy hai lô.
+   - *Chọn:* khi gỡ `SUPER_ADMIN`, dùng câu chốt NÉM LỖI `cauChotToanQuyenKhac` đứng đầu lô, khuôn ADR-0240 L6 của đường đổi vai. Không dùng câu đóng có điều kiện. Nhờ vậy đường chỉ gỡ Toàn quyền chạy MỘT lô, kể cả phần phiên và bảo mật hai lớp; đường gỡ Quản trị giữ nguyên như bản chính.
+   - *Không chọn:* thêm route vào `GHI_NHIEU_LAN`. Danh sách đó chỉ được co lại; thêm vào là nới hàng rào H5.
+   - Kèm sửa ba điểm nhỏ của người kiểm: tên bài «ba đường» chỉ có hai kịch bản; thêm ca «Toàn quyền ở Thùng rác không tính»; ghi giới hạn «cấp SUPER_ADMIN chen giữa đọc và ghi» vào sổ hàng rào.
+   - *Sai thì:* đường gỡ Toàn quyền báo 409 bằng câu chốt thay cho câu đóng có điều kiện; người dùng thấy cùng một câu 409.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
