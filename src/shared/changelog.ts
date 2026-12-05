@@ -17,6 +17,18 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // ADR-0238 Phần 3 (cấu hình: dịch vụ, vai trò, cấp độ đại lý, mức hoa hồng). Nhánh claude/happy-franklin-dcfeaa. Có MỘT migration (0199 — bốn bảng dấu đã xoá, view và
+    // trigger; không gieo, không sửa dòng nào) ⇒ cần triển khai. Số 3.68 = sau 3.67 (sổ điều phối Phần 3, ruling 17).
+    version: "3.68",
+    date: "2026-12-05",
+    items: [
+      { kind: "moi", text: "Người có «Quyền xoá» xoá được dịch vụ đã ngừng bán ở «Dịch vụ & giá»; còn đơn, mức hoa hồng, luật bán hay lô vé đang dùng thì máy báo rõ phải gỡ gì trước." },
+      { kind: "moi", text: "Ở «Hoa hồng đối tác», người có «Quyền xoá» xoá được vai trò đã tắt, cấp độ đại lý đã khoá và mức hoa hồng đã ngừng; hoa hồng của đơn cũ không đổi." },
+      { kind: "moi", text: "Thứ đã xoá rời ô chọn và danh sách, nhưng tên vẫn giữ trên đơn cũ, sổ vé và lịch sử." },
+      { kind: "moi", text: "Trang «Dữ liệu đã xoá» thêm dịch vụ, vai người dùng, cấp độ đại lý, mức hoa hồng; khôi phục xong vẫn ngừng bán, vẫn tắt hoặc vẫn khoá như lúc xoá." },
+    ],
+  },
+  {
     // Vá lỗ có từ trước Phần 2 ADR-0238 (sổ điều phối ruling 42; tiêu chí nghiệm thu 8 «không xoá được tài khoản Toàn quyền cuối cùng», nay ngưng và gỡ quyền cũng thế). Nhánh
     // claude/xoa-phan-2-ho-so-tai-khoan-d9733c. KHÔNG migration (chỉ đổi câu lệnh và luật máy chủ) ⇒ cần triển khai. Số 3.67 = sau 3.66.
     version: "3.67",

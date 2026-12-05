@@ -214,7 +214,7 @@ Mở [[Lý do điều phối]]. Thêm: [[+ Thêm lý do]] ở nhóm cần, gõ l
     {
       tieuDe: "Câu hỏi thường gặp",
       noiDung: `- **PIN vừa tạo bị mất, xem lại được không?** Không. Bấm [[Đặt lại PIN]] để tạo PIN khác.
-- **Xoá được tài khoản, hồ sơ, dịch vụ, vai trò, cấp, mức hoa hồng không?** Được, khi có «Quyền xoá» (bấm [[Xoá]]); trước đó dịch vụ phải ngừng bán, vai trò tắt, cấp khoá, mức hết hạn.`,
+- **Xoá được tài khoản, hồ sơ, dịch vụ, vai trò, cấp, mức hoa hồng không?** Được, khi có «Quyền xoá» (bấm [[Xoá]]); trước đó dịch vụ phải ngừng bán, vai trò tắt, cấp khoá, mức ngừng.`,
     },
     {
       tieuDe: "Chỉ tài khoản Toàn quyền",
