@@ -4144,7 +4144,7 @@ main select { max-width: 100%; }
 .dv-mo > .dv-hh { order: 1; flex-basis: 100%; }
 @container khoi (min-width: 560px) { .dv-mo > .dv-hh { order: 0; flex-basis: auto; } }
 .ds-dong > .dong:has(> .dv-mo[aria-current="true"]) { background: var(--c-primary-soft); }
-@media (hover: hover) { .ds-dong > .dong:has(> .dv-mo:not([aria-current="true"])):hover { background: var(--c-soft-hover); } }
+@media (hover: hover) { .ds-dong > .dong:has(> .dv-mo:not([aria-current="true"]):hover) { background: var(--c-soft-hover); } } /* chỉ khi rê lên phần bấm được — gạt công tắc ở phần mở rộng không tô cả dòng */
 .dv-mo-rong { flex-basis: 100%; display: grid; gap: var(--s3); }
 #dv-khoi { scroll-margin-top: calc(var(--bar-h) + env(safe-area-inset-top) + var(--s3)); } /* chọn nhóm cuộn tới khối dịch vụ: đầu khối không nằm dưới thanh trên dính */
 .kv-dong-ve { flex-wrap: wrap; }

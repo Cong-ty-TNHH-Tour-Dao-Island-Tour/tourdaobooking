@@ -56,6 +56,13 @@ test("DV-3, DV-4, DV-10: nhóm là dòng chọn được; «⋯» của nhóm go
   assert.match(ts, /congTacDuaDon\(g\)/, "công tắc «Có đưa đón» của nhóm vẫn dựng (dải công tắc khi chọn nhóm)");
 });
 
+test("DV-5: chọn nhóm = lọc «nhom:‹mã›» sẵn có; trang cuộn tới khối dịch vụ và tiêu điểm theo tới tên khối (không ở lại dòng nhóm đã cuộn khuất)", () => {
+  const ts = boChuThichTs(doc("web/catalog.ts"));
+  assert.match(ts, /filterEl\.value = loc;\s*render\(\);\s*dvKhoiEl\.scrollIntoView\(\{ block: "start" \}\);\s*dvKhoiEl\.querySelector<HTMLElement>\("#dv-tieu-de"\)\?\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(ts, /h\("h2", \{ id: "dv-tieu-de", tabindex: "-1" \}, `Dịch vụ trong nhóm «\$\{ten\}»`\)/, "tên khối nhận được tiêu điểm bằng mã");
+  assert.match(doc("public/app.css"), /\.ds-dong > \.dong:has\(> \.dv-mo:not\(\[aria-current="true"\]\):hover\)/, "chỉ tô dòng khi rê lên phần bấm được");
+});
+
 test("DV-8: phần mở rộng của dòng dịch vụ giữ giá Sheet khi ghi đè, nút «Sửa chi tiết» thật và «⋯»", () => {
   const ts = boChuThichTs(doc("web/catalog.ts"));
   assert.match(ts, /giaSheetKhiGhiDe\(/);

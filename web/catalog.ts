@@ -480,6 +480,8 @@ function nutChonNhom(loc: string, chu: HTMLElement): HTMLButtonElement {
     filterEl.value = loc;
     render();
     dvKhoiEl.scrollIntoView({ block: "start" });
+    // Tiêu điểm theo tới tên khối (máy đọc màn hình đọc tên nhóm vừa chọn; phím Tab đi tiếp vào dải công tắc, ô tìm) — không ở lại dòng nhóm đã cuộn khuất phía trên.
+    dvKhoiEl.querySelector<HTMLElement>("#dv-tieu-de")?.focus({ preventScroll: true });
   });
   return b;
 }
@@ -543,7 +545,7 @@ function renderDauKhoiDv(f: string): void {
   dvKhoiEl.querySelector(":scope > .khoi-dau")?.remove();
   if (ten === null) dvKhoiEl.removeAttribute("aria-labelledby");
   else {
-    dvKhoiEl.prepend(h("header", { class: "khoi-dau" }, h("h2", { id: "dv-tieu-de" }, `Dịch vụ trong nhóm «${ten}»`)));
+    dvKhoiEl.prepend(h("header", { class: "khoi-dau" }, h("h2", { id: "dv-tieu-de", tabindex: "-1" }, `Dịch vụ trong nhóm «${ten}»`)));
     dvKhoiEl.setAttribute("aria-labelledby", "dv-tieu-de");
   }
   replaceChildren(daiNhomEl, ...(g ? [congTacDuaDon(g), congTacKiemVeNhom(g), coVe.oNhom(g.code, g.name), coVe.oNguonVeNhom(g.code, g.name)] : []));
