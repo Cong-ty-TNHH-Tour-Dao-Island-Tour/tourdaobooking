@@ -79,13 +79,16 @@ export const phiDonRoutes: Route[] = [
   }),
 
   // Thân tuỳ chọn `thayCho: { id, expectedUpdatedAt }` = «đổi mức»: đóng dòng cũ (ngày liền trước ngày bắt đầu mới) rồi chèn dòng mới trong CÙNG MỘT lô; vắng thì là tạo mức thường.
-  route("POST", "/api/pricing/phi-don", "admin", async ({ env, request, staff, vungDon }) => {
+  route("POST", "/api/pricing/phi-don", "admin", async ({ env, request, staff, vungDon, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "admin.manage")) return FORBIDDEN();
     const b = await bietMa(env.DB, vungDon);
     const raw = await readJson(request);
     const kq = kiemThanMucPhiDon(raw, b.biet);
     if (!kq.ok) return error(400, "invalid_input", kq.message);
     const v = kq.value;
+    // ADR-0238 Phần 3 (ruling 1): mức phí đưa đón có điều kiện «dịch vụ» đã ở Thùng rác ⇒ 410 TRƯỚC lô (trigger 0199 là lớp hai).
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.dieuKien.SERVICE ?? null);
+    if (dvXoa) return dvXoa;
     const rawThay = (raw as Record<string, unknown>).thayCho;
     let thay: { id: string; truocLuc: string } | null = null;
     if (rawThay !== undefined && rawThay !== null) {

@@ -2,7 +2,7 @@
 // Tạo = MỘT `db.batch` (chương trình + các dòng phạm vi + nhật ký); kết thúc = đặt `ended_at`, không xoá, không sửa tại chỗ. Có hiệu lực ngay khi tạo; chỉ ảnh hưởng đơn CHƯA xác nhận (Đợt 2).
 // Nhật ký ghi tên chương trình, khoảng ngày đi, số dịch vụ / đối tác trong phạm vi — không tên khách, SĐT, email, MST.
 import { auditStatement } from "../audit";
-import { getEffectiveServices } from "../catalog";
+import { danhMucConSong, getEffectiveServices } from "../catalog";
 import { error, json, kemLocation, readJson } from "../../shared/http";
 import type { ChuongTrinhPhiDonDto, ChuongTrinhPhiDonGhiResponse, ChuongTrinhPhiDonResponse } from "../../shared/contracts";
 import { can } from "../../shared/permissions";
@@ -32,7 +32,7 @@ export const chuongTrinhPhiDonRoutes: Route[] = [
     return json({ chuongTrinh: await dto(env.DB, await chuongTrinhPhiDonDanhSach(env.DB, tu)) } satisfies ChuongTrinhPhiDonResponse);
   }),
 
-  route("POST", "/api/pricing/chuong-trinh-phi-don", "admin", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
+  route("POST", "/api/pricing/chuong-trinh-phi-don", "admin", async ({ env, request, staff, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "admin.manage")) return FORBIDDEN();
     const b = await readJson(request);
     if (!b || typeof b !== "object") return SAI("Thân yêu cầu không hợp lệ.");
@@ -56,8 +56,11 @@ export const chuongTrinhPhiDonRoutes: Route[] = [
     if (r.scope === "ALL" && (services.length || parties.length)) return SAI("Phạm vi «tất cả dịch vụ» không kèm danh sách.");
     if (r.scope === "SERVICES" && (services.length < 1 || services.length > MAX_PHAM_VI || parties.length)) return SAI(`Chọn từ 1 đến ${MAX_PHAM_VI} dịch vụ.`);
     if (r.scope === "PARTNERS" && (parties.length < 1 || parties.length > MAX_PHAM_VI || services.length)) return SAI(`Chọn từ 1 đến ${MAX_PHAM_VI} đối tác.`);
+    // ADR-0238 Phần 3 (ruling 1): một dịch vụ của phạm vi đã ở Thùng rác ⇒ 410 TRƯỚC lô.
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", ...services);
+    if (dvXoa) return dvXoa;
     if (services.length) {
-      const co = await getEffectiveServices(env.DB, services);
+      const co = await danhMucConSong(env.DB, services);
       if (services.some((c) => !co.has(c))) return SAI("Có dịch vụ không có trong danh mục.");
     }
     if (parties.length) {

@@ -1,7 +1,7 @@
 // Module pricing — bảng mức hoa hồng, điều khoản người bán (ADR-0077, ADR-0078 B1; đặc tả 2026-10-08 sổ đại lý đợt 1). Route: /api/pricing/*.
 // Hàm công bố cho orders: docBangChoChup (đọc mọi thứ để chụp lúc Xác nhận / đổi bên đặt), laNguoiHuong (bên đặt tổ chức có được gắn vào đơn không).
 import { auditStatement } from "../audit";
-import { getEffectiveServices, giaGocPhiDon, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
+import { danhMucConSong, getEffectiveServices, giaGocPhiDon, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
 import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { khoaTen } from "../../shared/khoa-ten.ts";
@@ -567,14 +567,16 @@ export const pricingModule: AppModule = {
     }),
     // ADR-0238 Phần 2 (Task 6): mọi lệnh ghi mức / cấp riêng / điều khoản trỏ một HỒ SƠ gọi `chanGhiHoSoDaXoa` ngay sau ô quyền và lúc biết mã hồ sơ (thân hoặc dòng cũ), trước
     // kiểm phần còn lại của thân và lô ghi: hồ sơ ở Thùng rác ⇒ 410. Ghế ghi mức đều xem được Danh bạ (party.view) nên 410 không cho ai dò; trigger 0198 là lớp hai.
-    route("POST", "/api/pricing/hoa-hong", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/hoa-hong", "office", async ({ env, request, staff, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanMuc(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
       const daXoa = await chanGhiHoSoDaXoa(v.targetPartyId);
       if (daXoa) return daXoa;
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const chanSo = await kiemSoMucMoi(env.DB, v, { scope: v.scope, catalogCode: v.catalogCode });
       if (chanSo) return chanSo;
       const tenVai = await tenLoaiVai(env.DB);
@@ -611,12 +613,12 @@ export const pricingModule: AppModule = {
       return json({ dong: dtoMuc((await ruleById(env.DB, id))!, tenVai, vnToday(new Date())) });
     }),
     // «Đổi» một dòng mức đang áp dụng (đặc tả A3): ngừng dòng cũ hết ngày liền trước `tuNgay` và mở dòng mới (cùng đích, cùng phạm vi) trong MỘT lô. Thân chỉ mang phần mức + ngày + ghi chú.
-    route("POST", "/api/pricing/hoa-hong/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
-      const daXoa = await chanGhiHoSoDaXoa(row.target_party_id);
+      const daXoa = (await chanGhiHoSoDaXoa(row.target_party_id)) ?? (await chanGhiCauHinhDaXoa("dich_vu", row.catalog_code)); // ADR-0238 Phần 3 (ruling 1): dòng thay thế trỏ dịch vụ cũ
       if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanDoiMuc(body);
@@ -655,12 +657,12 @@ export const pricingModule: AppModule = {
       const chup = await ngayChupCua(hoiDaChup, qMuc(row));
       return chup instanceof Response ? chup : xemTruoc(row, chup.ngay);
     }),
-    route("POST", "/api/pricing/hoa-hong/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
-      const daXoa = await chanGhiHoSoDaXoa(row.target_party_id);
+      const daXoa = (await chanGhiHoSoDaXoa(row.target_party_id)) ?? (await chanGhiCauHinhDaXoa("dich_vu", row.catalog_code)); // ADR-0238 Phần 3 (ruling 1): dòng thay thế trỏ dịch vụ cũ
       if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanDoiMuc(body);
@@ -733,7 +735,7 @@ export const pricingModule: AppModule = {
       const homNay = vnToday(new Date());
       return json({ homNay, luat: await dtoLuatBan(env.DB, await danhSachLuatBan(env.DB), homNay) } satisfies LuatBanListResponse);
     }),
-    route("POST", "/api/pricing/luat-ban", "office", async ({ env, request, staff }) => {
+    route("POST", "/api/pricing/luat-ban", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "sales.block.write") || holdsPartner(staff)) return FORBIDDEN_LB();
       const homNay = vnToday(new Date());
       const kq = kiemThanLuatBan(await readJson(request), homNay);
@@ -741,7 +743,9 @@ export const pricingModule: AppModule = {
       const v = kq.value;
       // ADR-0146 Đ1: loại phải nằm trong danh sách được hưởng và đang bật (trigger `prc_sales_block_role_ok` là lưới CSDL).
       if (!(await beneficiaryRoles(env.DB)).includes(v.roleTypeCode)) return error(400, "invalid_input", "Vai trò này không nằm trong danh sách được hưởng hoặc đang tắt.");
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       if (v.scope === "ATTRIBUTE") {
         // ADR-0152 Đ2 tiêu chí 13 (+ siết sau KĐL-1): giá trị thuộc đúng đặc điểm, giá trị và đặc điểm cha đang bật — kiểm TRƯỚC khi chạm CSDL (trigger `prc_sales_block_value_ok` là lưới).
         const gt = await coGiaTri(env.DB, v.valueCode!);
@@ -1006,14 +1010,16 @@ export const pricingModule: AppModule = {
       return doiTrangThaiMuc(env.DB, params.code!, true, staff.id);
     }),
     // Thêm MỘT DÒNG cho mức (đích = mức). Mức đã tắt ⇒ trigger chặn (409 muc_tat). Đóng dòng: route đóng dòng chung.
-    route("POST", "/api/pricing/muc-ta/:code/dong", "office", async ({ env, request, params, staff }) => {
+    route("POST", "/api/pricing/muc-ta/:code/dong", "office", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const muc = await timMuc(env.DB, params.code!);
       if (!muc) return MUC_KHONG_CO();
       const kq = kiemThanDongMucTa(await readJson(request), muc.code);
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const chanSo = await kiemSoMucMoi(env.DB, v, { scope: v.scope, catalogCode: v.catalogCode });
       if (chanSo) return chanSo;
       const at = new Date().toISOString();
@@ -1243,7 +1249,7 @@ export const pricingModule: AppModule = {
         congTyChu: cty ? { partyId: cty.partyId, ten: cty.displayName } : null,
       } satisfies SupplyTermListResponse);
     }),
-    route("POST", "/api/pricing/cung-ung", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/cung-ung", "office", async ({ env, request, staff, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "supply.terms.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanDieuKhoan(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
@@ -1256,7 +1262,9 @@ export const pricingModule: AppModule = {
       const supplierPartyId = v.sellerPartyId === cty.partyId ? null : v.sellerPartyId;
       // Trigger chỉ kiểm "có nhà cung cấp ⇔ người bán không phải công ty", còn "có nhà cung cấp ⇔ có tỷ lệ" là ràng buộc CHECK của bảng (lỗi không có mã) ⇒ kiểm trước ở đây.
       if ((supplierPartyId === null) !== (v.costRateBp === null)) return error(400, "invalid_input", CAU_TY_LE_MUA_LAI);
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const at = new Date().toISOString();
       const id = crypto.randomUUID();
       const phamVi = v.scope === "ALL" ? "mọi dịch vụ" : v.scope === "GROUP" ? `nhóm ${v.groupCode}` : `dịch vụ ${v.catalogCode}`;

@@ -48,11 +48,14 @@ export const ngungBanNgayRoutes: Route[] = [
     return json({ khoang: rows.map((r) => thanhDto(r, ten)) } satisfies CatalogNgungBanNgayListResponse);
   }),
 
-  route("POST", "/api/catalog/ngung-ban-ngay", "office", async ({ env, request, staff, demDonTrongKhoangNgay }) => {
+  route("POST", "/api/catalog/ngung-ban-ngay", "office", async ({ env, request, staff, demDonTrongKhoangNgay, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.hidden.write") || holdsPartner(staff)) return CAM();
     const doc = docKhoangMoi(await readJson(request), vnToday(new Date()));
     if (!doc.ok) return error(400, "invalid_input", doc.message);
     const k = doc.value;
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", k.scope === "SERVICE" ? k.ma : null);
+    if (daXoa) return daXoa;
     const [ten, nhomCuaMa] = await Promise.all([tenTheoMa(env.DB), nhomHienHanhTheoMa(env.DB)]);
     if (k.scope === "SERVICE" ? !ten.dichVu.has(k.ma) : !ten.nhom.has(k.ma)) return error(400, "invalid_input", k.scope === "SERVICE" ? "Mã dịch vụ không có trong danh mục." : "Nhóm dịch vụ không có.");
     const id = crypto.randomUUID();

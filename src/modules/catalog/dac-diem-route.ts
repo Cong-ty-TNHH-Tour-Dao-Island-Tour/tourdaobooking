@@ -272,11 +272,14 @@ export const dacDiemRoutes: Route[] = [
     return json({ giaTri: than.giaTri } satisfies CatalogDacDiemGanResponse);
   }),
   // Gắn / đổi / bỏ giá trị RIÊNG của MỘT dịch vụ (Bán hàng, Quản trị, Toàn quyền). Bỏ = về «theo nhóm». Khoá lạc quan theo giá trị riêng đang thấy (tiêu chí 4).
-  route("PUT", "/api/catalog/:code/dac-diem/:attr", "office", async ({ env, request, params, staff }) => {
+  route("PUT", "/api/catalog/:code/dac-diem/:attr", "office", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.attribute.assign") || holdsPartner(staff)) return CAM_GAN();
     const than = docThanGan(await readJson(request));
     if (!than) return error(400, "invalid_input", "Thiếu giá trị mới hoặc giá trị đang thấy — tải lại rồi thử lại.");
     const code = params.code ?? "";
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", CATALOG_CODE_RE.test(code) ? code : null);
+    if (daXoa) return daXoa;
     const dv = CATALOG_CODE_RE.test(code) ? (await dichVuChoDacDiem(env.DB)).find((d) => d.code === code) : undefined;
     if (!dv) return error(404, "not_found", "Không tìm thấy dịch vụ.");
     const a = MA_DAC_DIEM_RE.test(params.attr ?? "") ? await dacDiemTheoMa(env.DB, params.attr!) : null;

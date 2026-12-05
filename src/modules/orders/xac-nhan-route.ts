@@ -25,7 +25,7 @@ import { CAU_BAO_GUI_DON } from "../../shared/gui-don-cau-bao";
 import { tuCachCuaDon } from "../../shared/booker";
 import { duocGuiLenTourDao } from "../../shared/to-chuc";
 import { canhBaoMocCua, type XetDatGapSua } from "./dat-gap";
-import { getEffectiveServices } from "../catalog";
+import { danhMucConSong } from "../catalog";
 import { anKhachBat, anKhachMoiNhat, cauDoiGioChang, cauDoiNgayChang, cauDoiNgayDichVu, cauGhiKepGio, cauGhiKepNoi, cauGhiNoiDonChang, cauKhepYeuCau, cauMoYeuCau, cauThemAnKhach, cauThemChinhSach, cauThemCo, chinhSachMoiNhat, coHienHanh, coMoiNhat, cauThemGioDon, cauThemPhiDonBienNhan, cauThemNoiDon, docBatBuocGioDon, docKhongNhapNoiDon, hienRiengPhiDonBienNhan, phiDonBienNhanMoiNhat, gioDonMoiNhat, noiDonMoiNhat, nguoiLapGiuDoiTac, nhomDangDung, nhomTheoMa, orderTouchDraft, tuXacNhanNoiBo, ungVienTheBanHang, yeuCauMoCuaDon, yeuCauMoTatCa, yeuCauTheoId, type YeuCauRow, docChanChuaGioSatNgay, chanChuaGioMoiNhat, cauThemChanChuaGio, docKhongCanGioDon, docKhongNhapHanhKhach, hanhKhachMoiNhat, khongCanGioMoiNhat, cauThemHanhKhach, cauThemKhongCanGio, docMienDuTen, mienDuTenMoiNhat, cauThemMienDuTen, docHienODatCoc, oDatCocMoiNhat, cauThemODatCoc } from "./xac-nhan-repo";
 import { activeLocations, legDatGapByOrder, legShortNoticeConVe, slotPolicy, tvGuiLenTheoChuoi, tvGuiLenTheoYeuCau, type DauDatGapMoi } from "./chang-hanh-khach-repo";
 import { daXacNhan, findOrder, getMeta, getStoredServices, nextStamp, soanHuyDon, soanXacNhan } from "./repository";
@@ -746,7 +746,7 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     if (!(can(staff, "catalog.confirm_flag.write") || can(staff, "settings.ops")) || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không xem được cài đặt kiểm vé.");
     return json(await docCaiDat(env.DB, new Date().toISOString()));
   }),
-  route("POST", "/api/cai-dat/xac-nhan-don", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/cai-dat/xac-nhan-don", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!(can(staff, "catalog.confirm_flag.write") || can(staff, "settings.ops"))) return error(403, "forbidden", "Tài khoản này không đổi được cài đặt kiểm vé.");
     const b = (await readJson(request)) as Record<string, unknown> | null;
     if (!b || typeof b !== "object") return error(400, "invalid_input", "Thiếu nội dung cài đặt.");
@@ -772,7 +772,9 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     if (!can(staff, "catalog.confirm_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không đổi được cài đặt kiểm vé.");
     const { pham, ma, canXacNhan } = b;
     if ((pham !== "SERVICE" && pham !== "GROUP") || typeof ma !== "string" || ma.trim() === "" || typeof canXacNhan !== "boolean") return error(400, "invalid_input", "Chọn dịch vụ hoặc nhóm và bật / tắt cần xác nhận.");
-    const coThat = pham === "SERVICE" ? (await getEffectiveServices(env.DB, [ma])).has(ma) : await nhomDangDung(env.DB, ma);
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", pham === "SERVICE" ? ma : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC lô
+    if (dvXoa) return dvXoa;
+    const coThat = pham === "SERVICE" ? (await danhMucConSong(env.DB, [ma])).has(ma) : await nhomDangDung(env.DB, ma);
     if (!coThat) return error(400, "invalid_input", pham === "SERVICE" ? "Mã dịch vụ không có trong danh mục." : "Nhóm này chưa có dịch vụ nào.");
     const co = await coHienHanh(env.DB, now.toISOString());
     const hien = co.find((r) => r.scope === pham && r.code === ma);

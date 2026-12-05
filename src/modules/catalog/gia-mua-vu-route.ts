@@ -55,11 +55,14 @@ export const giaMuaVuRoutes: Route[] = [
     return json({ quyTac: rows.map((r) => thanhDto(r, ten, staff.id)), tranPhanTram: tran } satisfies CatalogGiaMuaVuListResponse);
   }),
 
-  route("POST", "/api/catalog/gia-mua-vu", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/catalog/gia-mua-vu", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.seasonal.write") || holdsPartner(staff)) return CAM();
     const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
     if (b.phamVi !== "SERVICE" && b.phamVi !== "GROUP") return error(400, "invalid_input", "Chọn giá mùa vụ cho một dịch vụ hoặc một nhóm.");
     if (typeof b.ma !== "string" || b.ma.trim() === "") return error(400, "invalid_input", b.phamVi === "GROUP" ? "Chọn nhóm dịch vụ." : "Chọn dịch vụ.");
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", b.phamVi === "SERVICE" ? b.ma.trim() : null);
+    if (daXoa) return daXoa;
     let ghiChu: string | null = null;
     if (b.ghiChu !== undefined && b.ghiChu !== null) {
       if (typeof b.ghiChu !== "string" || b.ghiChu.trim().length > 200) return error(400, "invalid_input", "Ghi chú tối đa 200 ký tự.");

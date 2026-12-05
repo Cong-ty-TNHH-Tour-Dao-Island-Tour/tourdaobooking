@@ -423,3 +423,54 @@ test("tiêu chí 9 + Trọng tâm 1: dịch vụ đã xoá còn trên Sheet (đ�
   const admin = await w.call("GET", "/api/catalog/admin", { as: ADM });
   assert.equal(JSON.stringify(admin.json.sync.problems).includes("ZD1"), false, "màn Danh mục không hiện vấn đề của dịch vụ đã xoá");
 });
+
+// ---- Cổng ghi cấu hình đã xoá (ruling 1; việc hoãn a của Task 1) và mở thẳng (ruling 2) ---------------------------------------------------------------------------
+test("ruling 1: mọi lệnh ghi nhận mã dịch vụ đã xoá ⇒ 410 «Dữ liệu này đã bị xoá» TRƯỚC lô, kể cả Toàn quyền, không dòng nào; lô gán nhóm có một mã đã xoá ⇒ 410, mã sống cùng lô không đổi (không còn 409 «có người vừa đổi»)", async () => {
+  const w = setup();
+  for (const dv of ["ZD1", "ZS1"]) dichVu(w, dv);
+  await ngungBan(w, "ZD1");
+  assert.equal((await xoaDv(w, QL, "ZD1")).status, 200);
+  const tu = inDays(5), den = inDays(9);
+  const LENH: [string, string, string, unknown][] = [
+    [SUP, "POST", "/api/catalog/co-ve", { pham: "SERVICE", ma: "ZD1", coVe: true }],
+    [SUP, "POST", "/api/catalog/nguon-ve", { ma: "ZD1", nguon: "TOUR_DAO" }],
+    [SUP, "POST", "/api/catalog/so-ho-tro", { ma: "ZD1", so: null }],
+    [SUP, "POST", "/api/catalog/gia-mua-vu", { phamVi: "SERVICE", ma: "ZD1", tuNgay: tu, denNgay: den, phanTram: 10, soTien: 0 }],
+    [ADM, "PUT", "/api/catalog/group-assignments", { codes: ["ZS1", "ZD1"], groupCode: "TDA" }],
+    [ADM, "PUT", "/api/catalog/ZD1/transfer-rule", { transferRule: "ALWAYS", expectedTransferRule: "GROUP" }],
+    [ADM, "PATCH", "/api/catalog/ZD1", { hidden: false }],
+    [QL, "PUT", "/api/catalog/ZD1/ngung-ban", { ngungBan: false }],
+    [ADM, "POST", "/api/catalog/ZD1/ack", {}],
+    [ADM, "DELETE", "/api/catalog/ZD1/override", undefined],
+    [ADM, "PUT", "/api/catalog/ZD1/chi-tiet", { tenHienThi: "Tên mới", moTa: null }],
+    [SUP, "POST", "/api/tra-sau/dich-vu", { targetKind: "SERVICE", targetCode: "ZD1", gioTra: 24, gioAnHan: 0 }],
+    [SUP, "POST", "/api/tra-luc-checkin/dich-vu", { targetKind: "SERVICE", targetCode: "ZD1", allowed: true }],
+    [SUP, "POST", "/api/cai-dat/xac-nhan-don", { pham: "SERVICE", ma: "ZD1", canXacNhan: true }],
+    [SUP, "POST", "/api/pricing/chuong-trinh-phi-don", { name: "Miễn phí thử", scope: "SERVICES", includePrivate: false, tripFrom: tu, tripTo: den, services: ["ZS1", "ZD1"] }],
+  ];
+  const dem = () => (w.q("SELECT (SELECT count(*) FROM ctl_service_ticket_flag) + (SELECT count(*) FROM ctl_service_ticket_source) + (SELECT count(*) FROM ctl_service_group) + (SELECT count(*) FROM ctl_seasonal_price) + (SELECT count(*) FROM bil_service_credit_rule) + (SELECT count(*) FROM ord_checkin_service_rule) + (SELECT count(*) FROM ord_service_confirm_flag) + (SELECT count(*) FROM prc_transfer_fee_program) + (SELECT count(*) FROM ctl_service_detail) AS n")[0] as { n: number }).n;
+  const ghiDe = () => w.q("SELECT * FROM catalog_override WHERE code = 'ZD1'");
+  const truoc = { n: dem(), ghiDe: ghiDe() };
+  for (const [as, method, path, body] of LENH) {
+    const r = await w.call(method, path, { as, body });
+    assert.equal(r.status, 410, `${method} ${path}: ${r.text}`);
+    assert.deepEqual(r.json.error, { code: "da_xoa", message: CAU_DA_XOA }, `${method} ${path}`);
+  }
+  assert.deepEqual({ n: dem(), ghiDe: ghiDe() }, truoc, "không lệnh nào ghi được dòng nào — kể cả mã sống ZS1 cùng lô gán nhóm / chương trình phí");
+  assert.equal((await w.call("PUT", "/api/catalog/group-assignments", { as: ADM, body: { codes: ["ZS1"], groupCode: "TDA" } })).status, 200, "lô chỉ có mã sống vẫn gán được");
+});
+
+test("ruling 2: mở thẳng chi tiết / lịch sử nhóm / ảnh của dịch vụ đã xoá ⇒ 410 cho Quản trị, Toàn quyền mở được; mã không có vẫn 404", async () => {
+  const w = setup();
+  dichVu(w, "ZD1");
+  await ngungBan(w, "ZD1");
+  assert.equal((await xoaDv(w, QL, "ZD1")).status, 200);
+  for (const path of ["/api/catalog/ZD1/chi-tiet", "/api/catalog/ZD1/group-history"]) {
+    const qt = await w.call("GET", path, { as: ADM });
+    assert.equal(qt.status, 410, `${path}: ${qt.text}`);
+    assert.deepEqual(qt.json, { error: { code: "da_xoa", message: CAU_DA_XOA } }, "410 không mang nội dung");
+    assert.equal((await w.call("GET", path, { as: SUP })).status, 200, `${path}: Toàn quyền mở thẳng được`);
+  }
+  assert.equal((await w.call("GET", "/api/catalog/ZD1/anh", { as: ADM })).status, 410);
+  assert.equal((await w.call("GET", "/api/catalog/ZKHONGCO/chi-tiet", { as: ADM })).status, 404);
+});

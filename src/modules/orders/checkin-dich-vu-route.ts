@@ -56,11 +56,13 @@ export const checkinDichVuRoutes = () => [
     if (!can(staff, "order.create") && !can(staff, "checkin.service_rule.view")) return error(403, "forbidden", "Tài khoản này không xem được cài đặt này.");
     return json({ dau: (await dauCheckinDangMo(env.DB)).map(sangLuat) } satisfies DauCheckinDichVuResponse);
   }),
-  route("POST", "/api/tra-luc-checkin/dich-vu", "office", async ({ env, request, staff, danhMucTraSauDichVu }) => {
+  route("POST", "/api/tra-luc-checkin/dich-vu", "office", async ({ env, request, staff, danhMucTraSauDichVu, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "checkin.service_rule.write") || holdsPartner(staff)) return KHONG_SUA();
     const t = await docThan(request);
     if (!t || typeof t.b.allowed !== "boolean") return error(400, "invalid_input", "Chọn nhóm hoặc dịch vụ, và chọn cho hay không cho «Trả lúc check-in».");
     const allowed = t.b.allowed;
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", t.loai === "SERVICE" ? t.ma : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC lô
+    if (dvXoa) return dvXoa;
     const dm = await danhMucTraSauDichVu();
     if (!dm) return CHUA_DOC_DUOC();
     if (!dichHopLe(t.loai, t.ma, dm)) return error(400, "invalid_input", t.loai === "SERVICE" ? "Không có dịch vụ này trong danh mục." : "Không có nhóm này, hoặc nhóm đang tắt.");

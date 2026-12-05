@@ -72,7 +72,7 @@ export const traSauDichVuRoutes = [
     if (!dm) return CHUA_DOC_DUOC();
     return json(await docDanhSach(env.DB, dm));
   }),
-  route("POST", "/api/tra-sau/dich-vu", "office", async ({ env, request, staff, danhMucTraSauDichVu }) => {
+  route("POST", "/api/tra-sau/dich-vu", "office", async ({ env, request, staff, danhMucTraSauDichVu, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "credit.service_rule.write") || holdsPartner(staff)) return KHONG_SUA();
     const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
     const { targetKind: loai, targetCode: ma } = b;
@@ -81,6 +81,9 @@ export const traSauDichVuRoutes = [
     if (!kiemSoGio(b.gioAnHan, 0)) return error(400, "invalid_input", "Ân hạn phải là số giờ nguyên từ 0 tới 8760.");
     const gioTra = b.gioTra as number;
     const gioAnHan = b.gioAnHan as number;
+    // ADR-0238 Phần 3 (ruling 1): billing không có cạnh tới catalog nên không có trigger — cổng máy chủ là lớp chặn (bất biến R-BIL-XOA-1 ở Task 5).
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", loai === "SERVICE" ? ma : null);
+    if (dvXoa) return dvXoa;
     const dm = await danhMucTraSauDichVu();
     if (!dm) return CHUA_DOC_DUOC();
     if (!dichHopLe(loai, ma, dm)) return error(400, "invalid_input", loai === "SERVICE" ? "Không có dịch vụ này trong danh mục." : "Không có nhóm này, hoặc nhóm đang tắt.");

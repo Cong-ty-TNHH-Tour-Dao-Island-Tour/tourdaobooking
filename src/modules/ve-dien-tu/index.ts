@@ -4,7 +4,7 @@
 // Module khác CHỈ import từ file này.
 import { auditStatement, nguoiLam } from "../audit";
 import { clearAttempts, reserveAttempts } from "../auth";
-import { coVeTheoMa, getEffectiveServices, nguonVeTheoMa } from "../catalog";
+import { coVeTheoMa, danhMucConSong, getEffectiveServices, nguonVeTheoMa } from "../catalog";
 import { UUID_RE, error, json, kemLocation, readJson } from "../../shared/http";
 import { MATRIX, can, holdsPartner, isOffice, passesAdminGate, tacNhan } from "../../shared/permissions";
 import { route, type AppModule, type Ctx } from "../../shared/router";
@@ -436,7 +436,7 @@ export const veDienTuModule: AppModule = {
     }),
 
     // Tạo lô (PENDING): một dịch vụ + một nhóm khách + tên sản phẩm in trên vé, chọn một lần cho cả lô. Vượt trần ⇒ 400 và KHÔNG tạo lô dở.
-    route("POST", "/api/ve/lo", "office", async ({ request, env, staff }) => {
+    route("POST", "/api/ve/lo", "office", async ({ request, env, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "ve.kho.manage") && !can(staff, "ve.phat-hanh")) return KHONG_QUYEN();
       const raw = await readJson(request);
       if (!raw) return BAD_JSON();
@@ -450,7 +450,9 @@ export const veDienTuModule: AppModule = {
         const tran = await docTranLo(env.DB);
         if ((raw.soVeDuKien as number) > tran) return error(400, "batch_limit", `Một lô tối đa ${tran} vé.`);
       }
-      const dv = await getEffectiveServices(env.DB, [v.value.catalogCode]);
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.value.catalogCode); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC lô (trigger 0199 là lớp hai)
+      if (dvXoa) return dvXoa;
+      const dv = await danhMucConSong(env.DB, [v.value.catalogCode]);
       if (!dv.has(v.value.catalogCode)) return error(400, "invalid_input", "Dịch vụ không có trong danh mục.");
       const id = crypto.randomUUID();
       const at = new Date().toISOString();
@@ -742,7 +744,7 @@ export const veDienTuModule: AppModule = {
     }),
 
     // Sửa dịch vụ (mã tour) của lô — chỉ khi CHƯA vé nào của lô được giữ chỗ (trigger vdt_batch_code_locked canh ở cơ sở dữ liệu).
-    route("POST", "/api/ve/lo/:id/sua-ma-tour", "office", async ({ request, env, params, staff }) => {
+    route("POST", "/api/ve/lo/:id/sua-ma-tour", "office", async ({ request, env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "ve.kho.manage") && !can(staff, "ve.phat-hanh")) return KHONG_QUYEN();
       const loId = params.id ?? "";
       if (!UUID_RE.test(loId)) return KHONG_THAY();
@@ -752,7 +754,9 @@ export const veDienTuModule: AppModule = {
       const lo = await docLo(env.DB, loId);
       if (!lo) return KHONG_THAY();
       if (!coQuyenLo(staff, lo.source)) return KHONG_QUYEN();
-      if (!(await getEffectiveServices(env.DB, [ma])).has(ma)) return error(400, "invalid_input", "Dịch vụ không có trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", ma); // ADR-0238 Phần 3 (ruling 1): đổi mã tour SANG dịch vụ đã xoá ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (!(await danhMucConSong(env.DB, [ma])).has(ma)) return error(400, "invalid_input", "Dịch vụ không có trong danh mục.");
       const at = new Date().toISOString();
       try {
         await env.DB.batch([
