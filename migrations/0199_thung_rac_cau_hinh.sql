@@ -7,7 +7,8 @@
 -- VIEW_CHO_TRIGGER_VC, LEGACY_TABLES): thân trigger chỉ đọc view Thùng rác của module mình hoặc của module đã có cạnh.
 -- «Đã xoá» ⇔ có MỘT dòng MỞ (restored_at NULL) ở bảng Thùng rác của loại đó. Bản ghi gốc giữ nguyên từng byte (tiêu chí 7; riêng catalog_item: đồng bộ Sheet vẫn sửa — P3-1).
 -- Cột khoá của bảng Thùng rác đặt theo tên cột trỏ phổ biến nhất của loại đó: catalog_code, role_type_code, tier_code, rule_id.
--- Lời báo «da_xoa: » (máy chủ dịch ra 410, ruling 1). Tám trigger của CHÍNH bốn bảng Thùng rác báo «thung_rac: …» (lỗi lập trình, không giả «đã xoá» — khuôn 0196, 0198).
+-- Lời báo «da_xoa: » (máy chủ dịch ra 410, ruling 1). Tám trigger của CHÍNH bốn bảng Thùng rác báo «thung_rac: …» (lỗi lập trình, không giả «đã xoá» — khuôn 0196, 0198); trigger
+-- «đã tắt mới vào được» (3) báo «chua_tat: …».
 -- Tên trigger: xoa_dv_ (dịch vụ), xoa_ld_ (loại), xoa_cap_ (cấp), xoa_muc_ (mức); chặn chèn xoa_<loại>_<bảng>, chặn sửa xoa_<loại>_sua_<bảng>, chặn xoá dòng xoa_dv_bo_<bảng>.
 --
 -- (1) KHOÁ TRẠNG THÁI ĐÃ TẮT của bản ghi gốc (kế hoạch «Đã tắt là điều kiện bắt buộc, và bị khoá khi ở Thùng rác»; ADR-0164 Đ4 «mọi lệnh sửa»):
@@ -28,8 +29,12 @@
 --     cấp — prc_transfer_fee_condition (khoá TIER). mức — prc_commission_rule.replaces_id (dòng thay thế), prc_commission_rule_pax.rule_id.
 --     PHỦ SẴN bởi trigger «đang bật» có từ trước (bản kiểm kê mục 2 «rút gọn được» — chèn đòi cấp / loại được hưởng active = 1, mà khoá (1) giữ cấp / loại ở Thùng rác ở
 --       trạng thái tắt): prc_role_tier (role_ok, tier_ok), prc_party_tier_tier_ok, prc_commission_rule_target_role / _target_tier, prc_signup_tier_policy_role_ok / _tier_ok,
---       prc_transfer_fee_tier_discount_tier_ok, prc_sales_block_role_ok. Chuỗi này dựa vào ĐIỀU KIỆN XOÁ «đã tắt» (Task 3 kiểm, bất biến Task 5 soát) — CSDL không đòi bản
---       ghi phải tắt lúc vào Thùng rác (kế hoạch: hai trigger mỗi bảng Thùng rác). Lỗi trả về là mã cũ (prc_tier_inactive…), 410 do cổng máy chủ.
+--       prc_transfer_fee_tier_discount_tier_ok, prc_sales_block_role_ok. Chuỗi này dựa vào ĐIỀU KIỆN XOÁ «đã tắt» (Task 3 kiểm, bất biến Task 5 soát) và trigger (3) bên dưới
+--       khi Task 3 thêm phần loại / cấp / mức. Lỗi trả về là mã cũ (prc_tier_inactive…), 410 do cổng máy chủ.
+-- (3) «ĐÃ TẮT MỚI VÀO ĐƯỢC THÙNG RÁC» (ruling 11 của sổ điều phối, thay quyết định 8 của Task 1; kế hoạch «Đã tắt là điều kiện bắt buộc»; HC 5.1 — luật ở cả CSDL lẫn máy chủ):
+--     trigger chèn DÒNG MỞ của bảng Thùng rác, mỗi bảng một. Dịch vụ (Task 2): phải có dòng catalog_override với hidden = 1 — cùng định nghĩa «đã ngừng bán» của route Xoá
+--     (dịch vụ chỉ rời Sheet mà hidden = 0 cũng bị chặn: khôi phục xong, dòng quay lại Sheet là bán ngay). Loại / cấp / mức: Task 3 thêm. Lời báo «chua_tat: » (KHÁC «da_xoa: »):
+--     route Xoá dịch sang 409 rõ nghĩa; chỉ vấp khi đua (route kiểm trước, cùng định nghĩa).
 --     Bài src/migrations-thung-rac-cau-hinh.test.ts quét lược đồ: cột trỏ bốn loại mới mà không có trigger / không phủ / không miễn ⇒ đỏ.
 --
 -- MIỄN (lý do đủ ở MIEN của bài):
@@ -154,6 +159,11 @@ WHEN OLD.restored_at IS NOT NULL
   OR NEW.id IS NOT OLD.id OR NEW.catalog_code IS NOT OLD.catalog_code OR NEW.deleted_at IS NOT OLD.deleted_at OR NEW.deleted_by IS NOT OLD.deleted_by
   OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
 BEGIN SELECT RAISE(ABORT, 'thung_rac: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
+
+-- (3) Dịch vụ chỉ vào Thùng rác khi đã Ngừng bán (ruling 11): dòng ghi đè hidden = 1. Không dòng ghi đè, ghi đè giá mà hidden = 0, hay chỉ rời Sheet ⇒ chặn.
+CREATE TRIGGER xoa_dv_trash_chua_tat BEFORE INSERT ON ctl_service_trash
+WHEN NEW.restored_at IS NULL AND NOT EXISTS (SELECT 1 FROM catalog_override o WHERE o.code = NEW.catalog_code AND o.hidden = 1)
+BEGIN SELECT RAISE(ABORT, 'chua_tat: dịch vụ chưa ngừng bán — phải Ngừng bán trước khi xoá'); END;
 
 CREATE TRIGGER xoa_ld_trash_no_delete BEFORE DELETE ON pty_role_type_trash
 BEGIN SELECT RAISE(ABORT, 'thung_rac: không xoá được dòng Thùng rác, lịch sử xoá và khôi phục được giữ mãi'); END;

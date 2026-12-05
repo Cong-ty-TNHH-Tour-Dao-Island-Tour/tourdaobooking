@@ -404,6 +404,35 @@ test("dòng Thùng rác (bốn bảng): dòng mở thứ hai ⇒ UNIQUE; xoá d�
   }
 });
 
+// ---- «Đã tắt mới vào được Thùng rác» ở CSDL (ruling 11 của sổ điều phối; Task 2 phần dịch vụ, Task 3 ba phần còn lại) ---------------------------------------------
+const CHUA_TAT = /chua_tat:/;
+test("ruling 11 — dịch vụ: dòng MỞ của ctl_service_trash chỉ chèn được khi có dòng catalog_override hidden = 1 (đã Ngừng bán); không ghi đè, ghi đè giá mà hidden = 0, chỉ rời Sheet ⇒ chua_tat (không da_xoa); khôi phục rồi xoá lại ⇒ được", async () => {
+  const { d, D } = moi();
+  assert.ok(triggerMap(d).has("xoa_dv_trash_chua_tat"), "thiếu trigger xoa_dv_trash_chua_tat");
+  const an = dichVu(d, "ZC1", true);
+  const khongGhiDe = dichVu(d, "ZC2");
+  const giaRieng = dichVu(d, "ZC3");
+  run(d, "INSERT INTO catalog_override (code, hidden, prices_json, base_json, updated_by, updated_at) VALUES (?, 0, '{\"adult\":450000}', '{\"adult\":500000}', NULL, ?)", giaRieng, T);
+  const roiSheet = dichVu(d, "ZC4");
+  run(d, "UPDATE catalog_item SET in_sheet = 0 WHERE code = ?", roiSheet);
+  for (const [ma, vi] of [[khongGhiDe, "không có dòng ghi đè"], [giaRieng, "ghi đè giá, vẫn đang bán (hidden = 0)"], [roiSheet, "chỉ rời Sheet, hidden = 0 — khôi phục xong dòng quay lại Sheet là bán ngay"]] as const) {
+    const loi = (() => { try { xoa(d, "dv", ma); return null; } catch (e) { return (e as Error).message; } })();
+    assert.match(String(loi), CHUA_TAT, `${vi}: phải bị chặn với lời báo chua_tat:`);
+    assert.doesNotMatch(String(loi), DA_XOA, `${vi}: không giả «đã xoá»`);
+  }
+  // Trong lô của D1 (đúng đường lô Xoá): câu chèn vấp ⇒ cả lô lui, câu trước nó không ghi.
+  await assert.rejects(lo(D, [
+    D.prepare("UPDATE catalog_item SET updated_at = ? WHERE code = ?").bind(KP, khongGhiDe),
+    D.prepare(`INSERT INTO ctl_service_trash (id, catalog_code, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+      VALUES ('tr-lo-chua-tat', ?, ?, 'nguoi-xoa', NULL, ?, 'nguoi-xoa', ?, 'nguoi-xoa')`).bind(khongGhiDe, XOA, XOA, XOA),
+  ]), CHUA_TAT, "lô Xoá trên dịch vụ đang bán");
+  assert.equal(one<{ u: string }>(d, "SELECT updated_at AS u FROM catalog_item WHERE code = ?", khongGhiDe).u, T, "cả lô lui");
+  assert.deepEqual(all(d, "SELECT catalog_code FROM ctl_service_trash"), [], "không dòng Thùng rác nào cho dịch vụ đang bán");
+  const tr = xoa(d, "dv", an);
+  assert.equal(khoiPhuc(d, "dv", tr).changes, 1);
+  assert.notEqual(xoa(d, "dv", an), tr, "khôi phục (vẫn ngừng bán) rồi xoá lại ⇒ được");
+});
+
 test("bốn trigger khôi phục-một-lần phủ MỌI cột ngoài nhóm khôi phục (đổi kèm câu khôi phục ⇒ thung_rac); tự kiểm: cột thêm tạm ⇒ lọt", () => {
   const { d } = moi();
   const goc = { dv: dichVu(d, "ZK1", true), ld: loaiDoiTac(d, "LD_K1", false), cap: capDaiLy(d, "CAP_K1", false), muc: mucHoaHong(d) };
@@ -532,10 +561,10 @@ test("catalog_override của dịch vụ ở Thùng rác: câu lưu ghi đè TH�
   assert.deepEqual(all(d, "SELECT * FROM catalog_override WHERE code = ?", x), truoc, "ghi đè còn nguyên");
   assert.deepEqual(await lo(D, [luu(song, false)]), [1]);
   assert.deepEqual(await lo(D, [bo(song)]), [1]);
-  // Dịch vụ đã xoá nhưng CHƯA có dòng ghi đè (trạng thái sai — lệnh Xoá đòi hidden = 1): chèn ghi đè mới cũng bị chặn.
+  // Dịch vụ CHƯA có dòng ghi đè (đang bán) không vào được Thùng rác (ruling 11 — trigger xoa_dv_trash_chua_tat, bài riêng ở trên): trạng thái «đã xoá mà không có ghi đè» không dựng
+  // được nữa, nên nhánh chèn của xoa_dv_catalog_override chỉ còn chạy qua upsert (BEFORE INSERT chạy trước ON CONFLICT) — các ca `luu(x, …)` ở trên.
   const y = dichVu(d, "ZY3");
-  xoa(d, "dv", y);
-  await chanLo(lo(D, [luu(y, false)]), "chèn ghi đè mới cho dịch vụ đã xoá");
+  assert.throws(() => xoa(d, "dv", y), CHUA_TAT, "dịch vụ đang bán không vào được Thùng rác");
   khoiPhuc(d, "dv", tr);
   assert.equal(one<{ h: number }>(d, "SELECT hidden AS h FROM catalog_override WHERE code = ?", x).h, 1, "khôi phục ⇒ vẫn ngừng bán");
   assert.deepEqual(await lo(D, [luu(x, true)]), [1], "khôi phục rồi thì lưu ghi đè được");
