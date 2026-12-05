@@ -24,9 +24,12 @@
 // theo P8).
 // KHUNG GỐC (ADR-0222, 21/11/2026): thẻ đơn mang thêm lớp và vùng ô của bảng lưới (`the-dong`, `bang-hang`, `bang-gop`, `data-o`) — ở trang Đơn hàng
 // (khuôn Danh sách) vùng nội dung từ 800 thì thẻ thành một dòng bảng thẳng cột theo khuôn cột của src/shared/bang-don.ts; ở chỗ khác các lớp này không có tác dụng.
+// LÔ 2 THÍ ĐIỂM (05/12/2026, bản khảo sát màn Đơn hàng DH-1, DH-2, DH-5, DH-9): thẻ năm hàng — (số thứ tự) tên khách + huy hiệu / ngày đi · giờ đón · dịch vụ
+// (chữ phụ) / số điện thoại · số khách · «Còn thu» dạt phải / «Đón tại» / nhãn kế toán. Tên dịch vụ lên dòng (trước chỉ ở phần xổ); tiền viết đủ ở mọi khổ (bỏ
+// cách viết gọn «450k ₫» của Đợt E); phần xổ bỏ hai dòng «Khách: …», «Số khách: …» vì tên và số khách trên dòng không còn bị cắt (luật khung 30/10).
 import { type OrderStatus } from "./api";
 import { h, replaceChildren, type Child } from "./dom";
-import { dateTime, ngayNganHomNay, paxCounts, paxCountsShort, trangThaiHienThi, vnd, vndShort } from "./format";
+import { dateTime, ngayNganHomNay, paxCountsShort, trangThaiHienThi, vnd } from "./format";
 import { icon } from "./icons";
 import { o as vungO } from "./khung";
 import { huyHieuTrangThai } from "./huy-hieu-don";
@@ -86,34 +89,24 @@ export interface OrderCardResult {
   tien: { tienSlot: HTMLElement; daTraSlot: HTMLElement };
 }
 
-/** "Xe 7 chỗ" · "Xe 7 chỗ +2 dịch vụ" · "" (đơn chưa có dịch vụ nào — dòng bị bỏ qua, không hiện "—"). */
+/** "Xe 7 chỗ" · "Xe 7 chỗ +2 dịch vụ" · "" (đơn chưa có dịch vụ nào — ô bị bỏ qua, không hiện "—"). */
 function serviceLine(names: readonly string[]): string {
   if (names.length === 0) return "";
   if (names.length === 1) return names[0]!;
   return `${names[0]} +${names.length - 1} dịch vụ`;
 }
 
-/** Cặp "đầy đủ ở máy tính / rút gọn ở điện thoại" (`.lbl-full`/`.lbl-short`, ngưỡng 639px ở public/app.css). */
-function moneySpan(cls: string | undefined, amount: number): HTMLElement {
-  return h(
-    "b",
-    { class: cls },
-    h("span", { class: "lbl-full" }, vnd(amount)),
-    h("span", { class: "lbl-short" }, `${vndShort(amount)} ₫`),
-  );
-}
-
 export function orderCard(o: OrderCardData, opts: OrderCardOptions = {}): OrderCardResult {
   const money = opts.money ?? "full";
   const when = o.departDate ? `${ngayNganHomNay(o.departDate)}${o.pickupTime ? ` · ${o.pickupTime}` : ""}` : "Chưa có ngày đón";
   const detailsId = `order-details-${o.id}`;
+  const svc = serviceLine(o.serviceNames);
 
-  // ---- Dòng 1: ngày · giờ đón · tên khách (co giãn, cắt bằng "…" khi dài) · huy hiệu trạng thái ----
+  // ---- Hàng 1: (số thứ tự) · tên khách (xuống dòng khi dài, không cắt) · huy hiệu trạng thái bên phải ----
   const line1 = h(
     "div",
     { class: "order-row-top bang-gop" },
     o.index !== undefined && h("span", { class: "order-row-index", "data-an-bang": "" }, `${o.index}.`),
-    h("span", { class: "order-row-when", ...vungO(VUNG_O_DON.ngay) }, when),
     h("span", { class: "order-row-name", ...vungO(VUNG_O_DON.ten) }, o.customerName),
     (() => {
       const tt = trangThaiHienThi(o);
@@ -121,7 +114,16 @@ export function orderCard(o: OrderCardData, opts: OrderCardOptions = {}): OrderC
     })(),
   );
 
-  // ---- Dòng 2: SĐT (bấm gọi) · số khách (bản rút gọn) · "Còn thu" — ĐÚNG một hàng, không xuống dòng ----
+  // ---- Hàng 2 (DH-1, DH-2): ngày đi · giờ đón · dịch vụ, chữ phụ. Trong bảng thẳng cột: ngày về cột «Ngày đi», dịch vụ về vùng «dv» (cột riêng ở khuôn rộng,
+  // dòng phụ dưới số điện thoại ở khuôn vừa), dấu « · » ẩn (data-an-bang). Đơn chưa có dịch vụ thì không có dấu lẫn ô. ----
+  const line2a = h(
+    "div",
+    { class: "order-row-sub bang-gop" },
+    h("span", { class: "order-row-when", ...vungO(VUNG_O_DON.ngay) }, when),
+    ...(svc ? [h("span", { "data-an-bang": "" }, " · "), h("span", vungO(VUNG_O_DON.dichVu), svc)] : []),
+  );
+
+  // ---- Hàng 3: SĐT (bấm gọi) · số khách (bản rút gọn) · "Còn thu" dạt phải (được xuống hàng, không cắt — luật khung 30/10) ----
   const line2: Child[] = [
     h(
       "span",
@@ -137,13 +139,13 @@ export function orderCard(o: OrderCardData, opts: OrderCardOptions = {}): OrderC
   const tienSlot = h("span", { class: "order-row-remaining", ...vungO(VUNG_O_DON.tien), "data-so": "", hidden: true });
   if (money !== "none") line2.push(tienSlot);
 
-  // ---- Dòng 3 (góp ý T5, 2026-09-30): "Đón tại" luôn thấy, ngay dưới giờ đón — chỉ khi đơn có nơi đón; một hàng, dài thì cắt "…" (tên đầy đủ vẫn ở
-  // phần xổ, như tên khách). Nới quyết định "đúng 2 dòng" của Đợt E — ghi làm câu hỏi cho chủ ở docs/design/gop-y-2026-09-30/README.md.
+  // ---- Hàng 4 (góp ý T5, 2026-09-30; trước lô 2 gọi là «dòng 3»): "Đón tại" luôn thấy — chỉ khi đơn có nơi đón; một hàng, dài thì cắt "…" (tên đầy đủ vẫn ở
+  // phần xổ). Nới quyết định "đúng 2 dòng" của Đợt E — ghi làm câu hỏi cho chủ ở docs/design/gop-y-2026-09-30/README.md.
   const line3 = o.pickupPlace
     ? h("div", { class: "order-card-line3", ...vungO(VUNG_O_DON.noiDon) }, icon("pin", 16), h("span", { class: "order-row-place" }, "Đón tại ", o.pickupPlace))
     : null;
 
-  // ADR-0060 A-12: nhãn "Đã nhập phần mềm kế toán" — một hàng riêng (dòng 2 không được xuống hàng), dùng lại khuôn dòng 3. YC-0018 (24/10): thêm
+  // ADR-0060 A-12: nhãn "Đã nhập phần mềm kế toán" — hàng 5, riêng một hàng, dùng lại khuôn hàng «Đón tại». YC-0018 (24/10): thêm
   // nền xanh nhạt + viền bo tròn (`nhap-kt-noi`) để Kế toán liếc là thấy — chỉ CSS, token màu có sẵn.
   const lineKt = o.nhapKeToan
     ? h("div", { class: "order-card-line3 money-ok nhap-kt-noi", ...vungO(VUNG_O_DON.nhapKeToan), "data-nhap-ke-toan": "" }, icon("doc-check", 16), h("span", { class: "order-row-place" }, NHAN_DA_NHAP))
@@ -153,6 +155,7 @@ export function orderCard(o: OrderCardData, opts: OrderCardOptions = {}): OrderC
     "a",
     { class: "order-row bang-hang", href: o.href },
     line1,
+    line2a,
     h("div", { class: "order-card-line2 bang-gop" }, ...line2),
     line3,
     lineKt,
@@ -173,27 +176,15 @@ export function orderCard(o: OrderCardData, opts: OrderCardOptions = {}): OrderC
 
   const head = h("div", { class: "order-card-head the-dong-dau" }, link, toggle);
 
-  // ---- Phần xổ xuống: Khách · Mã đơn · Số khách · Đã trả · Tổng · Tên gói · Nơi đón · Người lập · Ngày giờ lập · Ghi chú · Người phụ trách ----
-  // Thứ tự và bộ trường gốc ĐÚNG theo yêu cầu chủ dự án 2026-09-24; "Số khách" thêm sau (điều phối viên quyết định
-  // sau vòng sửa đó — xem đầu tệp docs/superpowers/specs/2026-09-23-dot-e-the-don-gon-va-bieu-tuong.md): ở dòng 2,
-  // `.order-row-pax` là phần DUY NHẤT được phép co lại bằng "…" khi hết chỗ (SĐT và "Còn thu" không bao giờ co) —
-  // đơn đủ 4 loại khách + số hai chữ số có thể co hết, mất thông tin trên thẻ đóng. Phần xổ vì vậy LUÔN hiện dòng
-  // này khi đơn có khách (kể cả lúc dòng 2 chưa bị co) — trùng lặp nhẹ, đổi lấy việc không bao giờ mất thông tin.
-  // "Khách" (tên khách ĐẦY ĐỦ) thêm ở vòng sửa sau kiểm độc lập Đợt E (2026-09-24, mục A của phiếu kiểm): dòng 1
-  // (`.order-row-name`) cắt tên bằng "…" khi hẹp — CỐ Ý giữ (chủ dự án đã chọn đúng 2 dòng ở mọi khổ) — nhưng trước
-  // khi có dòng này, xem tên đầy đủ phải rời danh sách, mở từng đơn. Đặt NGAY TRƯỚC "Mã đơn" — quyết định của điều
-  // phối viên (không phải giả định của người thi công), luôn hiện vì đơn luôn có tên khách.
+  // ---- Phần xổ xuống: Mã đơn · Đã trả · Tổng · Nơi đón (đủ chữ) · Người lập · Ngày giờ lập · Ghi chú · Người phụ trách ----
+  // Thứ tự và bộ trường gốc theo yêu cầu chủ dự án 2026-09-24. Lô 2 thí điểm (05/12/2026) bỏ ba dòng nay đã hiện trên dòng đơn: «Khách: <tên>» và
+  // «Số khách: …» (thêm hồi Đợt E vì dòng 1 cắt tên, dòng 2 co số khách bằng «…» — luật khung 30/10 đã bỏ việc cắt, DH-9) và tên dịch vụ (DH-1).
+  // «Đón tại» vẫn ở đây vì dòng «Đón tại» trên thẻ cắt «…» khi dài.
   const handlerSlot = h("div", { class: "order-row-handler is-pending" });
-  const svc = serviceLine(o.serviceNames);
-  const paxFull = paxCounts(o.pax);
-  const detailLines: Child[] = [h("div", null, "Khách: ", o.customerName), h("div", null, "Mã đơn: ", o.orderCode)];
-  if (paxFull) detailLines.push(h("div", null, "Số khách: ", paxFull));
-  // Phần xổ luôn đủ chỗ (mỗi trường một hàng riêng, không chung hàng với SĐT/nút xổ như dòng 2) — hiện số ĐẦY ĐỦ,
-  // không rút gọn (khác "Còn thu" ở dòng 2, phải rút gọn vì chung hàng với SĐT trong khổ hẹp).
+  const detailLines: Child[] = [h("div", null, "Mã đơn: ", o.orderCode)];
   const daTraSlot = h("div", { hidden: true });
   if (money !== "none") detailLines.push(daTraSlot);
   if (money === "full" && o.total !== undefined) detailLines.push(h("div", null, "Tổng ", vnd(o.total)));
-  if (svc) detailLines.push(h("div", null, svc));
   if (o.pickupPlace) detailLines.push(h("div", null, "Đón tại ", o.pickupPlace));
   if (o.staffName) detailLines.push(h("div", null, "Người lập: ", o.staffName));
   detailLines.push(h("div", null, "Lập lúc: ", dateTime(o.createdAt)));
@@ -213,7 +204,8 @@ export function dienTien(slots: { tienSlot: HTMLElement; daTraSlot: HTMLElement 
   const x = n ? ([n.nhan, n.no > 0, Math.abs(n.no), n.nhanThuHo, n.thuHoTienMat] as const) : t && (["Còn thu", t.conLai !== 0, t.conLai, "Đã trả", t.daThu] as const);
   if (!x || !slots.tienSlot.isConnected) return;
   // Chữ «Còn thu» ẩn khi thẻ nằm trong bảng thẳng cột (đầu cột đã ghi) — data-an-bang của khung gốc. Nhãn nợ đối tác KHÔNG ẩn: đầu cột ghi «Còn thu», thiếu nhãn thì đọc sai chiều tiền.
-  replaceChildren(slots.tienSlot, h("span", n ? null : { "data-an-bang": "" }, `${x[0]} `), moneySpan(x[1] ? "money-due" : "money-ok", x[2]));
+  // Số viết đủ ở mọi khổ (DH-5, 05/12/2026): cách viết gọn «450k ₫» chỉ có vì luật cũ cấm dòng 2 xuống hàng.
+  replaceChildren(slots.tienSlot, h("span", n ? null : { "data-an-bang": "" }, `${x[0]} `), h("b", { class: x[1] ? "money-due" : "money-ok" }, vnd(x[2])));
   slots.tienSlot.hidden = false;
   replaceChildren(slots.daTraSlot, `${x[3]} `, vnd(x[4]));
   slots.daTraSlot.hidden = false;

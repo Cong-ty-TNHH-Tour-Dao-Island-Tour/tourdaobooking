@@ -152,6 +152,8 @@ test("bảng Đơn hàng: ở mốc 800 và 1040, các cột cố định, khe, 
 
 test("bảng Đơn hàng: mỗi hàng vùng đủ số cột; vùng của mọi ô thẻ đơn đều có trong cả hai khuôn", async () => {
   const { BANG_DON, VUNG_O_DON } = await import("./shared/bang-don.ts");
+  // Lô 2 thí điểm (DH-1, 05/12/2026): tên dịch vụ lên dòng đơn — vùng «dv» (khuôn rộng: cột riêng giữa Khách và Số khách; khuôn vừa: dòng phụ dưới số điện thoại).
+  assert.equal(VUNG_O_DON.dichVu, "dv");
   for (const k of [BANG_DON.vua, BANG_DON.rong]) {
     assert.deepEqual(K.soatKhuonBang(k), []);
     for (const hang of k.vung) assert.equal(hang.trim().split(/\s+/).length, k.cot.length, `hàng «${hang}»`);
@@ -160,12 +162,16 @@ test("bảng Đơn hàng: mỗi hàng vùng đủ số cột; vùng của mọi 
   }
   assert.equal(BANG_DON.vua.cot.length, 5);
   assert.equal(BANG_DON.rong.cot.length, 6);
-  // Hàng tiêu đề cột viết sẵn trong public/orders.html: mỗi ô khai một vùng có trong khuôn, tên trong data-o khớp tên trong style; cột «Điện thoại» chỉ hiện ở khuôn rộng.
+  // Vùng nào khai trong VUNG_O_DON cũng phải có ô trong thẻ đơn (web/order-card.ts): khai vùng mà quên dựng ô thì cột trống.
+  const the = readFileSync(new URL("../web/order-card.ts", import.meta.url), "utf8");
+  for (const ten of Object.keys(VUNG_O_DON)) assert.match(the, new RegExp(`vungO\\(VUNG_O_DON\\.${ten}\\)`), `thẻ đơn chưa dựng ô cho vùng «${ten}»`);
+  // Hàng tiêu đề cột viết sẵn trong public/orders.html: mỗi ô khai một vùng có trong khuôn, tên trong data-o khớp tên trong style; cột «Dịch vụ» chỉ hiện ở khuôn rộng
+  // (số điện thoại nằm dưới tên khách ở cả hai khuôn, không còn cột riêng).
   const html = readFileSync(new URL("../public/orders.html", import.meta.url), "utf8");
   const dau = /<div id="don-dau" class="bang-dau"[^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? "";
   const o = [...dau.matchAll(/<span data-o="([a-z-]+)" style="--kg-o:([a-z-]+)"( data-tu-rong)?( data-so)?>([^<]+)<\/span>/g)];
-  assert.deepEqual(o.map((m) => m[1]), ["ngay", "ten", "sdt", "khach", "tien", "tt"]);
+  assert.deepEqual(o.map((m) => m[1]), ["ngay", "ten", "dv", "khach", "tien", "tt"]);
   for (const m of o) assert.equal(m[1], m[2], `ô tiêu đề «${m[5]}»: data-o và --kg-o phải cùng tên`);
-  assert.deepEqual(o.filter((m) => m[3]).map((m) => m[1]), ["sdt"], "chỉ cột Điện thoại chờ khuôn rộng");
+  assert.deepEqual(o.filter((m) => m[3]).map((m) => m[1]), ["dv"], "chỉ cột Dịch vụ chờ khuôn rộng");
   assert.deepEqual(o.filter((m) => m[4]).map((m) => m[1]), ["tien"], "chỉ cột Còn thu canh phải");
 });
