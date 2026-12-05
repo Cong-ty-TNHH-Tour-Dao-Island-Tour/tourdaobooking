@@ -65,6 +65,23 @@ test("web/thung-rac.ts: chốt chặn trình duyệt là CHÍNH hàm của bản
   assert.doesNotMatch(src, /innerHTML/);
 });
 
+test("web/hop-ly-do.ts (UI-1): biểu tượng cảnh báo chỉ vẽ khi hộp nguy hiểm; mọi nơi gọi `nguyHiem: false` là hộp «Khôi phục» (việc lành)", () => {
+  const src = doc("web/hop-ly-do.ts");
+  assert.match(src, /o\.nguyHiem === false \? \[\] : \[h\("div", \{ class: "sheet-canh-bao" \}, icon\("alertCircle", 24\)\)\]/, "biểu tượng cảnh báo có điều kiện theo nguyHiem");
+  assert.doesNotMatch(src, /body: \[h\("div", \{ class: "sheet-canh-bao" \}/, "không vẽ biểu tượng vô điều kiện trong thân hộp");
+  assert.match(src, /body: \[\.\.\.bieuTuongCanhBao,/);
+  let soNoi = 0;
+  for (const tep of ["web/order.ts", "web/parties.ts", "web/thung-rac.ts", "web/staff.ts", "web/xoa-cau-hinh.ts"]) {
+    const nguon = doc(tep);
+    for (const m of nguon.matchAll(/hopCoLyDo\(\{([\s\S]*?)\n\s*gui: /g)) {
+      if (!/nguyHiem: false/.test(m[1]!)) continue;
+      soNoi++;
+      assert.match(m[1]!, /nhanNguyHiem: "Khôi phục"/, `${tep}: hộp không nguy hiểm phải là «Khôi phục»`);
+    }
+  }
+  assert.equal(soNoi, 3, "ba nơi gọi hopCoLyDo với nguyHiem: false (đơn, hồ sơ, trang Dữ liệu đã xoá dùng chung cho tài khoản và bốn loại cấu hình)");
+});
+
 test("web/hop-ly-do.ts: dựng trên moBangTruot, kiểm lý do bằng CHÍNH kiemLyDoXoa của máy chủ, ô gõ có nhãn, không confirm()/alert()", () => {
   const src = doc("web/hop-ly-do.ts");
   assert.match(src, /export function hopCoLyDo\(/);

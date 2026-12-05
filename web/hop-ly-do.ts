@@ -30,9 +30,11 @@ export function hopCoLyDo(o: {
   const oLyDo = h("input", { type: "text", class: "o", id: idO(o.nhanLyDo), maxLength: LY_DO_MAX, autocomplete: "off", required: batBuoc });
   // Câu lỗi có thể nhiều dòng (409 «còn vướng» của Xoá hồ sơ / tài khoản nối các điều bằng xuống dòng — thanVuongXoa): lớp `hop-ly-do-loi` giữ xuống dòng (public/app.css).
   const loi = h("p", { class: "alert hop-ly-do-loi", role: "alert", hidden: true });
+  // Biểu tượng cảnh báo chỉ cho hộp nguy hiểm: hộp «Khôi phục» (nguyHiem: false) là việc lành, không mang hình cảnh báo đỏ.
+  const bieuTuongCanhBao = o.nguyHiem === false ? [] : [h("div", { class: "sheet-canh-bao" }, icon("alertCircle", 24))];
   const bang = moBangTruot({
     title: o.tieuDe,
-    body: [h("div", { class: "sheet-canh-bao" }, icon("alertCircle", 24)), ...o.hauQua.map((c) => h("p", null, c)), truong(o.nhanLyDo, oLyDo), loi],
+    body: [...bieuTuongCanhBao, ...o.hauQua.map((c) => h("p", null, c)), truong(o.nhanLyDo, oLyDo), loi],
     foot: [giu, chot],
     footClass: "sheet-foot-xac-nhan",
     opener: o.opener,
