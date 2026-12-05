@@ -94,21 +94,21 @@ const huyHieu = (tong: "la" | "cat", ten: "checkCircle" | "lock", chu: string): 
 
 /**
  * Ô việc của một dòng: máy tính thấy sẵn nút «Đổi» / «Đổi cấp» (CSS ẩn dưới 900) và «⋯» cho các việc còn lại; điện thoại chỉ «⋯», trong đó «Đổi» đứng đầu (`thuTuMenu`).
- * «⋯» không còn việc nào ở khổ máy tính thì mang `data-chi-dien-thoai` (CSS ẩn từ 900).
+ * «⋯» không còn việc nào ở khổ máy tính thì mang `data-chi-dien-thoai` (CSS ẩn từ 900). Mỗi việc nhận NÚT MỞ (nút «Đổi» bày sẵn, hay nút «⋯» của dòng) để hộp trả tiêu điểm về đúng nút.
  */
-export function oViec(tenDong: string, viec: readonly Viec[], loai: "dong" | "gan", chay: Partial<Record<Viec, () => void>>): HTMLElement | null {
+export function oViec(tenDong: string, viec: readonly Viec[], loai: "dong" | "gan", chay: Partial<Record<Viec, (nutMo: HTMLElement) => void>>): HTMLElement | null {
   if (viec.length === 0) return null;
   const o = h("div", { class: "hh-viec" });
   const conLai = viec.filter((v) => v !== "DOI");
   if (viec.includes("DOI")) {
     const nhan = nhanViec("DOI", loai);
     const doi = h("button", { type: "button", class: "nut hh-viec-doi", "data-cap": "phu", "aria-label": `${nhan}: ${tenDong}` }, nhan);
-    doi.addEventListener("click", () => chay.DOI?.());
+    doi.addEventListener("click", () => chay.DOI?.(doi));
     o.append(doi);
   }
   const khac: HTMLButtonElement = nutViecKhac(tenDong, () => {
     const ds = window.matchMedia(DIEN_THOAI).matches ? thuTuMenu(viec, true) : conLai;
-    moViecKhac({ tenDong, opener: khac, viec: ds.map((v) => ({ nhan: nhanViec(v, loai), chay: () => chay[v]?.() })) });
+    moViecKhac({ tenDong, opener: khac, viec: ds.map((v) => ({ nhan: nhanViec(v, loai), chay: () => chay[v]?.(khac) })) });
   });
   if (conLai.length === 0) khac.setAttribute("data-chi-dien-thoai", "");
   o.append(khac);
@@ -117,13 +117,13 @@ export function oViec(tenDong: string, viec: readonly Viec[], loai: "dong" | "ga
 
 const khoaO = (cap: string, x: HangMaTran): string => `${cap}|${x.phamVi}|${x.code ?? ""}`;
 /**
- * «Xoá» một dòng mức đã ngừng / đã huỷ (ADR-0238 Phần 3): hộp chung, xong thì nạp lại trang. Việc chạy SAU khi bảng «⋯» đóng và trả tiêu điểm về nút «⋯» của dòng (web/hoa-hong-menu.ts),
- * nên nút mở của hộp là phần tử đang có tiêu điểm.
+ * «Xoá» một dòng mức đã ngừng / đã huỷ (ADR-0238 Phần 3): hộp chung, xong thì nạp lại trang. Nút mở là nút «⋯» của dòng, do `oViec` TRUYỀN XUỐNG (đợt sửa cuối — nhỏ 1 của soát Task 5a:
+ * trước đây đoán bằng phần tử đang có tiêu điểm).
  */
-const xoaMuc = (r: Api.CommissionRuleDto, tenDong: string, mo: MoHop): void =>
+const xoaMuc = (r: Api.CommissionRuleDto, tenDong: string, mo: MoHop, nutMo: HTMLElement): void =>
   hopXoaCauHinh({
     tieuDe: `Xoá mức hoa hồng «${tenDong}»?`, duong: `/api/pricing/hoa-hong/${encodeURIComponent(r.id)}/xoa`, baoXong: "Đã xoá mức hoa hồng.",
-    opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, sauKhiXoa: () => mo.napLai(),
+    opener: nutMo, sauKhiXoa: () => mo.napLai(),
   });
 /** Chữ của ô ngắt được SAU dấu «/» («50.000đ/» rồi «khách») bằng `<wbr>` — không đổi chữ đọc ra (innerText, đọc màn hình); cột cấp hẹp nên «50.000đ/khách» không bị cắt giữa chữ «khách». */
 const ngatSauGach = (chu: string): Child[] => chu.split("/").flatMap((phan, i, ds): Child[] => (i < ds.length - 1 ? [`${phan}/`, h("wbr", null)] : [phan]));
@@ -297,7 +297,7 @@ export function bangDongMuc(tatCa: readonly Api.CommissionRuleDto[], capDangBat:
         const cot = cotMucCap(r);
         const viec = viecDongMuc(r, { homNay: d.homNay, capDangBat, ghi, sua, xoa: quyenXoaCauHinhHoaHong(d.nguoiDung).duoc });
         const ten = `${pv} · ${nhanMucTheoDonVi(r, cachGhiTienCuaDong(r, d.dm.dichVu).donVi)}`;
-        const o = oViec(ten, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)), XOA: () => xoaMuc(r, ten, mo) });
+        const o = oViec(ten, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)), XOA: (nutMo) => xoaMuc(r, ten, mo, nutMo) });
         return h(
           "tr",
           { "data-dong-id": r.id },
@@ -333,7 +333,7 @@ export function dsDongMuc(tatCa: readonly Api.CommissionRuleDto[], capDangBat: b
       const cot = cotMucCap(r);
       const viec = viecDongMuc(r, { homNay: d.homNay, capDangBat, ghi, sua, xoa: quyenXoaCauHinhHoaHong(d.nguoiDung).duoc });
       const ten = `${pv} · ${nhanMucTheoDonVi(r, cachGhiTienCuaDong(r, d.dm.dichVu).donVi)}`;
-      const o = oViec(ten, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)), XOA: () => xoaMuc(r, ten, mo) });
+      const o = oViec(ten, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)), XOA: (nutMo) => xoaMuc(r, ten, mo, nutMo) });
       return h(
         "div",
         { class: "dong", "data-dong-id": r.id },

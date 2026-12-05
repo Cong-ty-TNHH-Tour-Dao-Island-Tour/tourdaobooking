@@ -226,10 +226,22 @@ test("Phần 3: «Xoá» vai trò, cấp độ đại lý, mức hoa hồng — 
   assert.match(cap, /duong: `\/api\/pricing\/muc-ta\/\$\{encodeURIComponent\(m\.code\)\}\/xoa`/);
   assert.match(cap, /duong: `\/api\/pricing\/hoa-hong\/\$\{encodeURIComponent\(r\.id\)\}\/xoa`/);
   assert.equal((cap.match(/xoa: quyenXoaCauHinhHoaHong\(d\.nguoiDung\)\.duoc/g) ?? []).length, 2, "bảng dòng mức và danh sách dòng (thay bảng) cùng truyền cờ «Xoá»");
-  assert.equal((cap.match(/XOA: \(\) => xoaMuc\(/g) ?? []).length, 2, "hai nơi dựng dòng mức cùng gắn việc «Xoá»");
+  assert.equal((cap.match(/XOA: \(nutMo\) => xoaMuc\(r, ten, mo, nutMo\)/g) ?? []).length, 2, "hai nơi dựng dòng mức cùng gắn việc «Xoá», chuyển nút mở xuống hộp");
   assert.doesNotMatch(cap.slice(cap.indexOf("function veMaTran("), cap.indexOf("function veChonCap(")), /xoa:/, "bảng nhập (ô ma trận) không có «Xoá» — chỉ dòng đang và sắp áp");
   for (const tep of ["web/hoa-hong-loai.ts", "web/hoa-hong-cap.ts"]) assert.match(doc(tep), /sauKhiXoa: \(\) => mo\.napLai\(\)/, `${tep}: xoá xong nạp lại trang`);
   assert.match(doc("web/hoa-hong-hop.ts"), /napLai: \(\) => ctx\.napLai\(\)/);
+});
+
+test("Phần 3 (đợt sửa cuối — nhỏ 1 của soát Task 5a): hộp «Xoá» mức nhận nút mở do ô việc TRUYỀN XUỐNG (nút «⋯» của dòng, hay nút «Đổi» bày sẵn), không lấy `document.activeElement`", () => {
+  const cap = doc("web/hoa-hong-cap.ts");
+  const xoaMuc = cap.slice(cap.indexOf("const xoaMuc = "), cap.indexOf("const ngatSauGach"));
+  assert.ok(xoaMuc.length > 0, "không thấy hàm xoaMuc");
+  assert.doesNotMatch(xoaMuc, /activeElement/, "xoaMuc không đoán nút mở từ phần tử đang có tiêu điểm");
+  assert.match(xoaMuc, /opener: nutMo,/);
+  const oViec = cap.slice(cap.indexOf("export function oViec("), cap.indexOf("const khoaO = "));
+  assert.match(oViec, /chay: Partial<Record<Viec, \(nutMo: HTMLElement\) => void>>/, "ô việc khai việc nhận nút mở");
+  assert.match(oViec, /chay: \(\) => chay\[v\]\?\.\(khac\)/, "việc chọn trong bảng «⋯» nhận chính nút «⋯» của dòng");
+  assert.match(oViec, /chay\.DOI\?\.\(doi\)/, "nút «Đổi» bày sẵn truyền chính nó");
 });
 
 test("Phần 3: chi tiết cấp có bộ lọc trạng thái như hai danh sách mức kia («Đang và sắp áp dụng» / «Tất cả») — không có thì dòng đã ngừng của cấp không hiện, không ai bấm «Xoá» được", () => {
