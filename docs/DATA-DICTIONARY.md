@@ -155,7 +155,7 @@
 
 | Đối tượng | Loại | Ghi chú |
 |---|---|---|
-| `gd_setting` | bảng |  |
+| `gd_setting` | bảng | giao diện công ty (ADR-0087, migration 0069): một dòng id = 'default'. `tokens` = JSON phẳng gồm các khoá núm ĐÃ ĐỔI so với mặc định ở public/app.css (`{ khoá núm: giá trị }`) cộng khoá dành riêng `chu-de` = mã chủ đề đang chọn trong kho đóng src/shared/chu-de.ts (ADR-0241, không migration: `tinh` hoặc `bien`; vắng = chưa chọn chủ đề). Khoá và giá trị kiểm ở mã (kiemGiaoDien, src/shared/giao-dien.ts); khi đọc, khoá lạ và mã chủ đề lạ bị bỏ (docTokensDaLuu: như chưa chọn, núm giữ nguyên). `'{}'` = giao diện mặc định; lệnh tắt khẩn đặt `'{}'` nên xoá cả chủ đề. `version` là khoá lạc quan; lịch sử ở audit_log (`giao_dien_changed`, chi tiết ghi «Chủ đề: … → …» theo tên chủ đề). Không dữ liệu cá nhân. |
 | `gd_field_policy` | bảng | chính sách hiện / ẩn / bắt buộc theo màn × trường × mã quyền do Toàn quyền đặt (ADR-0194 đợt 1, migration 0154), CHỈ-THÊM (trigger cấm sửa/xoá); dòng hiệu lực = valid_from_at lớn nhất ≤ bây giờ theo (man, truong, quyen); BẢNG RỖNG khi phát hành = mọi màn giữ hành vi hôm nay; che_do HIEN = đặt lại mặc định; cột dieu_kien (ADR-0195, migration 0156; NULL = luôn áp, khác NULL = chỉ áp cho dịch vụ thoả điều kiện, mã khai ở src/shared/ui-dieu-kien.ts) — dòng có điều kiện thắng khi dịch vụ thoả, dòng trống là mặc định, mỗi (màn, trường, quyền, điều kiện) một dòng hiệu lực; màn/trường được chỉnh khai ở code (src/shared/ui-truong.ts), máy chủ bỏ qua dòng ngoài danh mục; không dữ liệu cá nhân; chỉ ô settings.ops ghi |
 
 ## locations

@@ -9,8 +9,8 @@ import { ApiError, api, type Api } from "./api";
 import { taoNgungBanNgay } from "./ngung-ban-ngay";
 import { taoTraLucCheckinDv } from "./catalog-tra-luc-checkin";
 import { taoGiaMuaVu, type QuyenGiaMuaVu } from "./gia-mua-vu";
-import { hoiXacNhan, moBangTruot } from "./bang-truot";
-import { nutViecKhac } from "./hoa-hong-menu";
+import { hoiXacNhan } from "./bang-truot";
+import { nutViecDong } from "./viec-dong";
 import { icon } from "./icons";
 import { h, replaceChildren } from "./dom";
 import { showError } from "./shell";
@@ -19,43 +19,6 @@ import { hopXoaCauHinh } from "./xoa-cau-hinh";
 
 const URL_CAI_DAT = "/api/cai-dat/xac-nhan-don";
 const lyDo = (err: unknown): string => (err instanceof ApiError ? err.message : "Không kết nối được máy chủ.");
-
-/**
- * Nút «⋯» (việc khác) của một dòng ở màn Dịch vụ & giá (khung gốc, đợt D2): các việc ít dùng của dòng dồn vào một bảng trượt để dòng chỉ còn một nút chữ
- * (trần chữ đậm của khuôn Danh sách). `viec` là các nút đã gắn sẵn việc (nút ẩn hay `null` bị bỏ); không còn việc nào thì không có nút «⋯».
- * Bấm một việc: bảng đóng và trả tiêu điểm về nút «⋯» TRƯỚC (pha bắt sự kiện), rồi việc của nút mới chạy — vì `moBangTruot` / `hoiXacNhan` không mở khi còn một
- * bảng đang mở. Nút của tệp khác (Ngừng bán theo ngày, Giá mùa vụ, Trả sau theo dịch vụ) lấy chính nó làm nút mở, mà nút đó đã rời trang cùng bảng «⋯»: `traTieuDiemVe` trả tiêu điểm về nút «⋯» khi bảng của việc đó đóng (làm ở đây, không ở bang-truot.ts — tệp đó nằm trong gói trang Đơn hàng có trần dung lượng).
- */
-export function nutViecDong(tenDong: string, viec: readonly (HTMLButtonElement | null | false | undefined)[]): HTMLButtonElement | null {
-  const ds = viec.filter((b): b is HTMLButtonElement => !!b && !b.hidden);
-  if (ds.length === 0) return null;
-  for (const b of ds) {
-    b.classList.add("nut", "hh-viec-nut");
-    b.dataset.cap ??= "phu";
-  }
-  const mo = nutViecKhac(tenDong, () => {
-    const than = h("div", { class: "hh-viec-ds" }, ...ds);
-    const bang = moBangTruot({ title: tenDong, body: [than], foot: [], opener: mo });
-    if (bang) than.addEventListener("click", (e) => (e.target as Element).closest("button") && bang.close(), true);
-  });
-  for (const b of ds) b.addEventListener("click", () => traTieuDiemVe(mo));
-  return mo;
-}
-
-/** Sau khi một việc trong bảng «⋯» mở bảng trượt của nó (nút mở đã rời trang nên bảng đó không trả được tiêu điểm): chờ bảng ấy đóng hẳn rồi đưa tiêu điểm
- *  về nút «⋯» của dòng, nếu tiêu điểm đang lạc (thân trang). Việc không mở bảng nào trong 10 giây thì thôi theo dõi. */
-function traTieuDiemVe(mo: HTMLElement): void {
-  let daMo = !!document.querySelector(".sheet-root");
-  const theo = new MutationObserver(() => {
-    const conBang = !!document.querySelector(".sheet-root");
-    if (conBang) { daMo = true; return; }
-    if (!daMo) return;
-    theo.disconnect();
-    if (mo.isConnected && (document.activeElement === document.body || document.activeElement === null)) mo.focus();
-  });
-  theo.observe(document.body, { childList: true });
-  setTimeout(() => { if (!daMo) theo.disconnect(); }, 10_000);
-}
 
 export interface KiemVe {
   dongCo(): Api.CaiDatXacNhanResponse["dongCo"];
@@ -258,12 +221,13 @@ export async function veManHep(
       ...n.dichVu.map(dongVe),
     ) as HTMLDetailsElement;
     the.addEventListener("toggle", () => (the.open ? nhomMo.add(khoa) : nhomMo.delete(khoa)));
-    return h("section", { class: "khoi" }, the);
+    return the; // kế hoạch 2026-12-05 lô 2, DV-12: mọi nhóm chung MỘT khối (dưới), mỗi nhóm một dòng mở / đóng có mũi tên — trước đây mỗi nhóm một khối riêng
   };
 
+  /** Đầu màn (DV-12, cùng kiểu đầu trang màn đủ): câu nguồn bên trái, nút «Đồng bộ ngay từ Google Sheet» cấp phụ bên phải. API màn hẹp không trả giờ đồng bộ. */
   const khoiDongBo = (): HTMLElement | null => {
     if (!thongBaoEl) return null;
-    const nut = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "dong-bo" }, "Đồng bộ ngay từ Google Sheet") as HTMLButtonElement;
+    const nut = h("button", { type: "button", class: "nut day-phai", "data-cap": "phu", "data-action": "dong-bo" }, "Đồng bộ ngay từ Google Sheet") as HTMLButtonElement;
     const taiLai = async (): Promise<void> => {
       try {
         dm = await api<Api.CatalogQuanLyBanResponse>("/api/catalog/quan-ly-ban");
@@ -273,7 +237,8 @@ export async function veManHep(
       }
     };
     nut.addEventListener("click", () => void dongBoTuSheet({ nut, thongBaoEl, errorEl, sauKhi: taiLai }));
-    return h("section", { class: "khoi" }, h("p", { class: "khoi-mo-ta" }, "Nguồn chính là Google Sheet. Nền tảng tự đồng bộ mỗi 15 phút; cần lấy giá mới ngay thì bấm nút dưới."), h("div", { class: "thanh-nut" }, nut));
+    // Bỏ vế «cần lấy giá mới ngay thì bấm nút dưới»: nút nay đứng bên phải câu (màn rộng), không còn «dưới».
+    return h("div", { class: "dau-trang" }, h("p", { class: "doan-dan" }, "Nguồn chính là Google Sheet. Nền tảng tự đồng bộ mỗi 15 phút."), nut);
   };
 
   try {
@@ -284,7 +249,7 @@ export async function veManHep(
       tuKhoa = oTim.value;
       veDs();
     });
-    replaceChildren(noiDungEl, khoiDongBo(), h("div", { class: "thanh-loc" }, h("label", { class: "nhan", for: "kv-tim" }, "Tìm vé"), oTim), dsEl);
+    replaceChildren(noiDungEl, khoiDongBo(), h("section", { class: "khoi" }, h("div", { class: "thanh-loc" }, h("label", { class: "nhan", for: "kv-tim" }, "Tìm vé"), oTim), dsEl));
     veDs();
     noiDungEl.hidden = false;
   } catch (err) {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { OrderItemDto, OrderServiceDto } from "./contracts.ts";
-import { banHangSuaDuoc, catalogTag, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, serviceView, suaChuyenDuoc, suaKhachDuoc, type OrderActions, cauChuaCoNgay, lyDoKhongSuaBieuMau, CAU_SUA_DON_THUNG_RAC } from "./order-view.ts";
+import { banHangSuaDuoc, catalogTag, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, serviceView, soKhachDon, suaChuyenDuoc, suaKhachDuoc, type OrderActions, cauChuaCoNgay, lyDoKhongSuaBieuMau, CAU_SUA_DON_THUNG_RAC } from "./order-view.ts";
 import { can, PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
 import { duocGiaoTheoO } from "./ban-hang-phu-trach.ts";
 
@@ -64,6 +64,14 @@ test("paxFullText (bản 1.39): số khách viết đủ chữ cho dải đầu 
   assert.equal(paxFullText({ adult: 8, child: 1, senior: 0, infant: 0 }), "8 người lớn, 1 trẻ em");
   assert.equal(paxFullText({ adult: 2, child: 0, senior: 1, infant: 1 }), "2 người lớn, 1 người cao tuổi, 1 em bé");
   assert.equal(paxFullText({ adult: 0, child: 0, senior: 0, infant: 0 }), "");
+});
+
+test("soKhachDon (kế hoạch 2026-12-05 lô 2, CT-1): số khách của cả đơn ở dòng đầu trang — cộng mọi dịch vụ, viết đủ chữ; đơn chưa có dịch vụ → \"\"", () => {
+  const dv = (adult: number, child: number, senior: number, infant: number) => ({ pax: { adult, child, senior, infant } });
+  assert.equal(soKhachDon([dv(2, 0, 0, 1), dv(1, 1, 0, 0)]), "3 người lớn, 1 trẻ em, 1 em bé");
+  assert.equal(soKhachDon([dv(8, 1, 0, 0)]), paxFullText({ adult: 8, child: 1, senior: 0, infant: 0 }));
+  assert.equal(soKhachDon([]), "", "đơn nháp mới tạo chưa có dịch vụ: không văng lỗi, không chữ");
+  assert.equal(soKhachDon([dv(0, 0, 0, 0)]), "");
 });
 
 test("catalogTag: chỉ hai trạng thái có nhãn; ok/null không nhãn; serviceView mang nhãn theo catalogStatus", () => {
@@ -213,16 +221,16 @@ test("cauKhoaXacNhan (D5, bản vẽ M3): câu khoá đơn đã xác nhận theo
   assert.equal(cauKhoaXacNhan(false, false), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá.");
 });
 
-test("cauKhoaXacNhan (ADR-0063 D1, phiếu kiểm A2 V-1): không còn nói 'số khách đã khoá'; người có nút sửa số khách được kể nút đó", () => {
-  assert.equal(cauKhoaXacNhan(true, true, true), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá. Còn sửa được số khách (nút “Sửa số khách dịch vụ”), thông tin chuyến, đưa đón và danh sách hành khách.");
-  assert.equal(cauKhoaXacNhan(false, false, true), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá. Còn sửa được số khách (nút “Sửa số khách dịch vụ”).");
+test("cauKhoaXacNhan (ADR-0063 D1, phiếu kiểm A2 V-1): không còn nói 'số khách đã khoá'; người có nút sửa số khách được chỉ tới nút đó trong «⋯» (lô 2 CT-2)", () => {
+  assert.equal(cauKhoaXacNhan(true, true, true), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá. Còn sửa được số khách (bấm ⋯ rồi chọn “Sửa số khách dịch vụ”), thông tin chuyến, đưa đón và danh sách hành khách.");
+  assert.equal(cauKhoaXacNhan(false, false, true), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá. Còn sửa được số khách (bấm ⋯ rồi chọn “Sửa số khách dịch vụ”).");
   for (const a of [true, false]) for (const b of [true, false]) for (const c of [true, false]) assert.doesNotMatch(cauKhoaXacNhan(a, b, c), /số khách và tiền|số khách.*đã khoá/);
 });
 
-test("khongQuyenSuaText + nút sửa số khách (ADR-0063 D1, phiếu kiểm A2 V-1): Kế toán thấy nút thì câu nói rõ số khách sửa được", () => {
+test("khongQuyenSuaText + nút sửa số khách (ADR-0063 D1, phiếu kiểm A2 V-1): Kế toán có nút thì câu nói rõ số khách sửa được và nút nằm trong «⋯» (lô 2 CT-2)", () => {
   assert.equal(
     khongQuyenSuaText({ ownerName: "Sales Một", status: "confirmed", viewer: { permissions: ["ACCOUNTING"] }, suaSoKhach: true }),
-    "Chỉ Sales Một (người lập đơn), Hướng dẫn viên của đơn hoặc quản trị viên mới được sửa, xác nhận hoặc huỷ đơn này. Số khách thì bạn sửa được bằng nút “Sửa số khách dịch vụ”.",
+    "Chỉ Sales Một (người lập đơn), Hướng dẫn viên của đơn hoặc quản trị viên mới được sửa, xác nhận hoặc huỷ đơn này. Số khách thì bạn sửa được: bấm ⋯ rồi chọn “Sửa số khách dịch vụ”.",
   );
 });
 

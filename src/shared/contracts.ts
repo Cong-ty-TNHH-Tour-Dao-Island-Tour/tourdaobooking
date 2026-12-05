@@ -232,7 +232,7 @@ export interface MaintenanceStatusDto {
 export interface MaintenanceResponse extends MaintenanceStatusDto { canToggle: boolean; content: MaintenanceContent }
 
 // ---- Giao diện công ty (ADR-0087; module `giao-dien`) ----
-/** `GET /api/giao-dien` (chỉ Toàn quyền) và thân phản hồi `PUT`: `tokens` = chỉ các núm đã đổi khỏi mặc định; `version` = khoá lạc quan (cũng là ETag của CSS). */
+/** `GET /api/giao-dien` (chỉ Toàn quyền) và thân phản hồi `PUT`: `tokens` = chỉ các núm đã đổi khỏi mặc định, kèm khoá `chu-de` nếu đã chọn chủ đề (ADR-0241); `version` = khoá lạc quan (ETag của CSS nay theo băm nội dung, không theo version — ADR-0241 Đ(e)). */
 export interface GiaoDienDto { tokens: Record<string, string>; version: number }
 /** Thân `PUT /api/giao-dien`: `version` = bản đang xem; lệch → 409 `stale`. */
 export interface GiaoDienPutBody { tokens: Record<string, string>; version: number }

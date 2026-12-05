@@ -1,15 +1,33 @@
 // Luật thuần của module giao-dien: dòng chi tiết nhật ký `giao_dien_changed` (ADR-0087 điều 6). Không D1, không import module khác.
-import { NUM } from "../../shared/giao-dien.ts";
+import { KHOA_CHU_DE, timChuDe } from "../../shared/chu-de.ts";
+import { NUM, docTokensDaLuu, dungCss, etagCss } from "../../shared/giao-dien.ts";
 import { MA_VAI } from "../../shared/permissions.ts";
 import { MAN_UI, laCheDoHopLe, laDieuKienHopLeChoMuc, timMuc, type DongChinhSach } from "../../shared/ui-truong.ts";
 
-const NHAN = new Map(NUM.map((n) => [n.khoa, n.nhan] as const));
+/**
+ * Trả lời GET /giao-dien.css (và đường cũ /api/giao-dien.css) từ bộ ĐÃ LƯU — chuỗi JSON thô của `gd_setting.tokens`, `null` khi chưa có dòng (ADR-0241 Đ(e)).
+ * Dựng CSS TRƯỚC, ETag theo băm NỘI DUNG (`etagCss`), rồi mới so If-None-Match: 304 chỉ khi khớp ETag của chính CSS vừa dựng. Không nhận `version` — ETag theo số
+ * phiên bản là bẫy z9 (docs/CHANGE-GUIDE.md): bản phát hành đổi giá trị chủ đề mà bộ đã lưu đứng yên thì máy đã đệm vẫn phải lấy CSS mới. Thuần để bài đơn vị khoá được.
+ */
+export async function traLoiCss(tokensDaLuu: string | null, ifNoneMatch: string | null): Promise<{ readonly status: 200 | 304; readonly etag: string; readonly than: string }> {
+  const than = dungCss(tokensDaLuu === null ? {} : docTokensDaLuu(tokensDaLuu));
+  const etag = await etagCss(than);
+  return { status: ifNoneMatch === etag ? 304 : 200, etag, than };
+}
 
-/** Chi tiết nhật ký: "Nền thanh trên: #ffffff → #0c4a6e; Phông nội dung: mặc định → nunito". Chỉ khoá + giá trị (không dữ liệu cá nhân). */
+const NHAN = new Map<string, string>([...NUM.map((n) => [n.khoa, n.nhan] as const), [KHOA_CHU_DE, "Chủ đề"]]);
+/** Giá trị hiện trong nhật ký: chủ đề → TÊN chủ đề (vắng hay mã lạ → «Chưa chọn», ADR-0241 Đ(g)); núm vắng → «mặc định». */
+const hienGiaTri = (k: string, v: string | undefined): string => (k === KHOA_CHU_DE ? (timChuDe(v)?.ten ?? "Chưa chọn") : (v ?? "mặc định"));
+
+/**
+ * Chi tiết nhật ký: "Chủ đề: Chưa chọn → Biển; Nền thanh trên: #ffffff → #0c4a6e; Phông nội dung: mặc định → nunito". Dòng chủ đề đứng đầu (nền của mọi núm),
+ * núm theo thứ tự khoá. Chỉ khoá + giá trị (không dữ liệu cá nhân).
+ */
 export function chiTietDoi(cu: Readonly<Record<string, string>>, moi: Readonly<Record<string, string>>): string {
-  const khoa = [...new Set([...Object.keys(cu), ...Object.keys(moi)])].filter((k) => cu[k] !== moi[k]).sort();
-  if (khoa.length === 0) return "Không đổi";
-  return khoa.map((k) => `${NHAN.get(k) ?? k}: ${cu[k] ?? "mặc định"} → ${moi[k] ?? "mặc định"}`).join("; ");
+  const doi = [...new Set([...Object.keys(cu), ...Object.keys(moi)])].filter((k) => cu[k] !== moi[k]).sort();
+  if (doi.length === 0) return "Không đổi";
+  const khoa = [...doi.filter((k) => k === KHOA_CHU_DE), ...doi.filter((k) => k !== KHOA_CHU_DE)];
+  return khoa.map((k) => `${NHAN.get(k) ?? k}: ${hienGiaTri(k, cu[k])} → ${hienGiaTri(k, moi[k])}`).join("; ");
 }
 
 // ---- Chính sách hiện / ẩn / bắt buộc (ADR-0194 đợt 1) ----------------------------------------------------------------------------------------------------

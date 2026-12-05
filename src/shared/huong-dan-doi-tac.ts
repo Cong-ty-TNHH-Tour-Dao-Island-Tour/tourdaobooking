@@ -113,8 +113,8 @@ Giờ đón quá sát không chặn bạn gửi đơn: văn phòng chốt giờ 
     {
       tieuDe: "Huỷ đơn",
       noiDung: `1. Mở đơn của bạn.
-2. Bấm [[Huỷ đơn]]. Nền tảng hỏi: "Huỷ đơn này? Việc huỷ không thể hoàn tác."
-3. Đồng ý thì đơn chuyển sang **Đã huỷ**.
+2. Bấm **⋯** → [[Huỷ đơn]]. Nền tảng hỏi: "Huỷ đơn này? Việc huỷ không hoàn tác được."
+3. Chọn lý do rồi bấm [[Huỷ đơn]]: đơn chuyển sang **Đã huỷ**.
 
 > Lưu ý: Đơn đã huỷ không mở lại được. Khách muốn đi lại thì phải lập đơn mới.
 

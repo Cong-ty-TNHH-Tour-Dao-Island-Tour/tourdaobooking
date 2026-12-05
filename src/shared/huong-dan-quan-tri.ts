@@ -97,13 +97,13 @@ Tìm: gõ tên hoặc số điện thoại, lọc theo loại, công việc, nơ
 3. Nền tảng hỏi vì Sheet thiếu nhiều dịch vụ: chỉ đồng ý khi chắc Sheet đúng.
 
 ### Ghi đè giá (không ghi vào Sheet)
-1. Tìm theo mã hoặc tên, bấm **⋯** → [[Ghi đè giá]], gõ giá loại khách cần đổi, [[Lưu ghi đè]].
+1. Tìm theo mã hoặc tên, bấm dòng → **⋯** → [[Ghi đè giá]], gõ giá loại khách cần đổi, [[Lưu ghi đè]].
 2. Về giá Sheet: [[Bỏ ghi đè giá]].
 3. Sheet đổi giá sau khi bạn ghi đè: dòng có cảnh báo; giữ giá của bạn: [[Giữ ghi đè]].
-4. Tạm ngưng bán: [[Ngừng bán]]. Bán lại: [[Mở bán lại]]. Đã ngừng bán thì [[Xoá]] được. Việc của dòng nằm trong nút **⋯**.
+4. Tạm ngưng bán: **⋯** → [[Ngừng bán]]; bán lại: [[Mở bán lại]]; đã ngừng bán thì [[Xoá]] được.
 
 ### Nhóm dịch vụ (không lấy từ Sheet)
-Khối [[Nhóm dịch vụ]]: [[Thêm nhóm]], [[Lên]], [[Xuống]], [[Tắt]] (nhóm phải trống; dùng lại: [[Bật]]). Chuyển nhóm: tick ô chọn (tối đa 50), chọn nhóm đích; một dịch vụ: [[Ghi đè giá]] → [[Đổi nhóm]], có lịch sử. Tắt [[Có đưa đón]] thì dịch vụ của nhóm không còn phần Đưa đón.
+Khối [[Nhóm dịch vụ]]: [[Thêm nhóm]]; **⋯** của dòng nhóm: [[Lên]], [[Xuống]], [[Tắt]] (nhóm phải trống; dùng lại: [[Bật]]). Chuyển nhóm: tick ô chọn (tối đa 50), chọn nhóm đích; một dịch vụ: bấm dòng → **⋯** → [[Ghi đè giá]] → [[Đổi nhóm]], có lịch sử. Bấm dòng nhóm, tắt [[Có đưa đón]]: dịch vụ của nhóm mất phần Đưa đón.
 
 Lọc: [[Đang ghi đè giá]], [[Sheet đã đổi giá (cần xem)]], [[Đã ngừng bán]], [[Không còn trong Sheet]]. Đơn đã lập luôn giữ giá lúc lập.`,
     },

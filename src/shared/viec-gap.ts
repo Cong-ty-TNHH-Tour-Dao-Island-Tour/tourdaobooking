@@ -27,13 +27,15 @@ export interface DaiViecGap {
   readonly quaHaiGio: number;
   /** Số đơn có ngày đi hôm nay hoặc ngày mai. */
   readonly diSom: number;
-  /** Dòng đậm: «3 đơn chờ xác nhận, 1 đơn quá 2 giờ» (tổng trước, rồi số quá 2 giờ nếu có). */
-  readonly cau: string;
+  /** Phần ĐẬM của dòng chính: «3 đơn chờ xác nhận» (tổng đơn đang chờ). Bản vẽ 05/12: «3 đơn chờ xác nhận · 1 đơn quá 2 giờ», trang ghép hai phần với hai kiểu chữ. */
+  readonly cauDam: string;
+  /** Phần NHẠT cùng dòng: «1 đơn quá 2 giờ»; `null` khi không đơn nào quá 2 giờ (không nói «0 đơn quá 2 giờ»). */
+  readonly cauNhat: string | null;
   /** Dòng phụ nhạt; `null` khi không có gì thêm để nói. */
   readonly phu: string | null;
 }
 
-const AN: DaiViecGap = { hien: false, tong: 0, quaHaiGio: 0, diSom: 0, cau: "", phu: null };
+const AN: DaiViecGap = { hien: false, tong: 0, quaHaiGio: 0, diSom: 0, cauDam: "", cauNhat: null, phu: null };
 
 const daChoQua = (guiLuc: string, nowMs: number): boolean => {
   const t = Date.parse(guiLuc);
@@ -64,7 +66,8 @@ export function viecGap(who: PermissionHolder, don: readonly DonChoGap[] | null 
     tong: don.length,
     quaHaiGio,
     diSom,
-    cau: `${don.length} đơn chờ xác nhận${quaHaiGio > 0 ? `, ${quaHaiGio} đơn quá 2 giờ` : ""}`,
+    cauDam: `${don.length} đơn chờ xác nhận`,
+    cauNhat: quaHaiGio > 0 ? `${quaHaiGio} đơn quá 2 giờ` : null,
     phu: diSom > 0 ? `${diSom} đơn có khách đi hôm nay hoặc ngày mai.` : null,
   };
 }

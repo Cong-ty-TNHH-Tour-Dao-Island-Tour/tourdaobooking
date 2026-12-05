@@ -32,8 +32,10 @@ const homNay = new Date().toISOString().slice(0, 10);
  *  Sau đợt D2 (7 trang Danh mục và vé), 30/11/2026: 2115 · 118 · 13 · 69 · 14 (gỡ 37 luật kiểu cũ của bảy trang).
  *  Sau đợt E (8 trang Trợ giúp, Của tôi, Đối tác bên ngoài + Thiết lập), 30/11/2026: 2068 · 118 · 13 · 63 · 6 (gỡ 50 luật kiểu cũ, bỏ 10 bộ chọn chết).
  *  Sau đợt F (Trang chủ, Đăng nhập, Không có trang, Ngoài mạng + 2 trang chuyển hướng), 1/12/2026: 2055 · 118 · 13 · 61 · 0 (luật riêng đo lại — đợt E đã còn 2055;
- *  HTML Trang chủ và Đăng nhập đổi lớp cũ sang tên riêng của trang gắn vào cùng luật, hình không đổi; hết trang chưa chuyển). */
-const TRAN = { luatBoCucRieng: 2052, tokenBeRongRieng: 118, mocLe: 13, tepLopCu: 0 }; // trần «trang chưa chuyển» = 0 vĩnh viễn: danh sách đã bỏ (1/12/2026); tepLopCu 61 → 56 (G3) → 0 (nhánh gộp G1 17 tệp + G2 25 + G4 14, 1/12/2026): hết tệp dùng lớp cũ, trần 0 vĩnh viễn
+ *  HTML Trang chủ và Đăng nhập đổi lớp cũ sang tên riêng của trang gắn vào cùng luật, hình không đổi; hết trang chưa chuyển).
+ *  Sau lô 2 bốn màn thí điểm (kế hoạch 2026-12-05, ghép ở Task 12), 5/12/2026 — bốn con số luật riêng · token · mốc lẻ · tệp lớp cũ: 2052 · 118 · 13 · 0 → 1981 · 112 · 11 · 0
+ *  (Trang chủ −49 luật, −5 token --w-home-side, -side-sm, -side-lg, --w-home-chart, --w-time-col, −2 chỗ dùng mốc 1200/1400; Chi tiết đơn −11 luật (dải tóm tắt); Đơn hàng −7 luật; Dịch vụ & giá −4 luật, −1 token --w-nhom-ten). */
+const TRAN = { luatBoCucRieng: 1981, tokenBeRongRieng: 112, mocLe: 11, tepLopCu: 0 }; // trần «trang chưa chuyển» = 0 vĩnh viễn: danh sách đã bỏ (1/12/2026); tepLopCu 61 → 56 (G3) → 0 (nhánh gộp G1 17 tệp + G2 25 + G4 14, 1/12/2026): hết tệp dùng lớp cũ, trần 0 vĩnh viễn
 
 
 // ---------- (1) Phần khung của tệp kiểu ----------

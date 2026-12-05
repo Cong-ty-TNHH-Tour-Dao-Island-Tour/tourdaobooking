@@ -72,7 +72,7 @@ Thanh tab dưới đáy: [[Trang chủ]], [[Đơn hàng]], [[Sổ công nợ]], 
       tieuDe: "Sửa số khách đơn đã xác nhận",
       noiDung: `Bạn sửa được số khách của mọi đơn **Đã xác nhận** chưa tới bước **Khách đã trả đủ**, kể cả sau ngày đi:
 
-1. Trên trang đơn, bấm [[Sửa số khách dịch vụ]].
+1. Trên trang đơn, bấm **⋯** → [[Sửa số khách dịch vụ]].
 2. Bấm **+** và **−** để đổi số khách từng loại của từng dịch vụ. Dịch vụ nhập tay chỉ để xem, không sửa ở đây.
 3. Chọn lý do: [[Khách thêm người]], [[Khách bớt người]], [[Đổi dịch vụ]] hoặc [[Khác]].
 4. Bấm [[Lưu số khách]]. Tiền tự tính lại theo đơn giá đã chốt của đơn; giảm giá giữ nguyên. Người lập và người phụ trách nhận tin đơn đổi.
@@ -197,7 +197,7 @@ Cần biết:
       tieuDe: "Tình huống hay gặp",
       noiDung: `### Thấy một đơn sai tiền
 
-Bạn không sửa được. Ghi lại mã đơn rồi báo người lập hoặc người phụ trách đơn. Tên người lập có ở dòng "Lập … bởi …" dưới dải trên cùng. Tên người phụ trách có ở khối **Người phụ trách**. Sai số khách thì xem mục "Sửa số khách đơn đã xác nhận". Tiền của đơn đã xác nhận chỉ tài khoản Toàn quyền sửa được.
+Bạn không sửa được. Ghi lại mã đơn rồi báo người lập hoặc người phụ trách đơn. Tên người lập có ở dòng "Lập … bởi …" ở đầu trang đơn. Tên người phụ trách có ở khối **Người phụ trách**. Sai số khách thì xem mục "Sửa số khách đơn đã xác nhận". Tiền của đơn đã xác nhận chỉ tài khoản Toàn quyền sửa được.
 
 ### Khách đã trả thêm tiền, muốn ghi vào đơn
 

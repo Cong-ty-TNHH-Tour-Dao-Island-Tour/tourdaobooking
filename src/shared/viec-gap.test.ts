@@ -40,18 +40,22 @@ test("«hôm nay» tính theo GIỜ VIỆT NAM: 00:30 sáng VN (17:30Z hôm trư
   assert.equal(viecGap(KT, [{ ngayDi: "2026-10-30", guiLuc: moi }], luc).hien, false, "ngày UTC của lúc này là 30/10 nhưng ngày Việt Nam đã sang 31/10");
 });
 
-test("câu chữ: tổng đơn chờ trước, rồi số đơn quá 2 giờ; tổng đếm CẢ đơn không gấp", () => {
+// Trang chủ 05/12 (TC-3): dải là thẻ có đồng hồ, «N đơn chờ xác nhận» ĐẬM rồi «· M đơn quá 2 giờ» NHẠT cùng dòng — luật trả hai phần riêng để trang tô hai kiểu.
+test("câu chữ: phần đậm là tổng đơn chờ, phần nhạt là số đơn quá 2 giờ; tổng đếm CẢ đơn không gấp", () => {
   const r = viecGap(KT, [
     { ngayDi: "2026-11-20", guiLuc: truoc(3 * 60 * PHUT) }, // quá 2 giờ
     { ngayDi: "2026-10-31", guiLuc: truoc(10 * PHUT) }, // đi hôm nay
     { ngayDi: "2026-11-30", guiLuc: truoc(10 * PHUT) }, // không gấp, vẫn đếm vào tổng
   ], BAY_GIO);
   assert.equal(r.tong, 3);
-  assert.equal(r.cau, "3 đơn chờ xác nhận, 1 đơn quá 2 giờ");
+  assert.equal(r.cauDam, "3 đơn chờ xác nhận");
+  assert.equal(r.cauNhat, "1 đơn quá 2 giờ");
   assert.equal(r.diSom, 1);
   assert.equal(r.phu, "1 đơn có khách đi hôm nay hoặc ngày mai.");
   const chiDiSom = viecGap(KT, [{ ngayDi: "2026-11-01", guiLuc: truoc(PHUT) }], BAY_GIO);
-  assert.equal(chiDiSom.cau, "1 đơn chờ xác nhận", "không có đơn quá 2 giờ thì không nói «0 đơn quá 2 giờ»");
+  assert.equal(chiDiSom.cauDam, "1 đơn chờ xác nhận");
+  assert.equal(chiDiSom.cauNhat, null, "không có đơn quá 2 giờ thì không nói «0 đơn quá 2 giờ»");
+  assert.ok(!("cau" in r), "câu gộp cũ «…, M đơn quá 2 giờ» đã bỏ: trang ghép hai phần");
 });
 
 test("không đơn / nguồn vắng / nguồn lỗi → ẩn hẳn", () => {
