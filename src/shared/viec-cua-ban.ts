@@ -85,7 +85,8 @@ interface MoTa {
   readonly href: string;
   readonly tone: "xanh" | "cat";
   readonly chot: (who: PermissionHolder) => boolean;
-  readonly phu: (nguon: NguonSo) => string;
+  /** `tien`: cách viết một số tiền — trang truyền vào (Trang chủ: `vnd` của web/format.ts, viết đủ), không thì dạng rút gọn cũ. */
+  readonly phu: (nguon: NguonSo, tien: (soTien: number) => string) => string;
 }
 
 // Mọi thẻ cần số toàn công ty (đơn, tiền, chuyến) chỉ hiện cho người xem được MỌI đơn (ô order.view = any, không ngữ cảnh).
@@ -125,7 +126,7 @@ const THE: readonly MoTa[] = [
   { khoa: "nhap", uuTien: () => 3, hien: xemDon, nhan: "Đơn nháp", nut: (w) => (xacNhanDuocMoiDon(w) ? "Xác nhận đơn" : "Xem đơn nháp"), href: "/orders", tone: "xanh", chot: xacNhanDuocMoiDon,
     phu: () => "Đơn nháp của bạn, chưa xác nhận" },
   { khoa: "conThieu", uuTien: (w) => (quanTri(w) ? 9 : 4), hien: xemDon, nhan: "Đơn còn thiếu tiền", nut: (w) => (can(w, "ledger.write") ? "Ghi thu" : "Xem đơn"), href: "/orders",
-    tone: "cat", chot: khong, phu: (n) => (n.conThieu ? `Còn phải thu ${vndShort(n.conThieu.total)} ₫` : "Chưa tải được số tiền còn thu") },
+    tone: "cat", chot: khong, phu: (n, tien) => (n.conThieu ? `Còn phải thu ${tien(n.conThieu.total)}` : "Chưa tải được số tiền còn thu") },
   { khoa: "chuaPhuTrach", uuTien: () => 5, hien: (w) => xemDon(w) && (can(w, "order.create") || quanTri(w)), nhan: "Đơn chưa có HDV nhận",
     nut: (w) => (quanTri(w) ? "Phân công" : "Xem đơn"), href: "/orders", tone: "xanh", chot: khong, phu: () => "Chưa có Hướng dẫn viên nhận khách" },
   { khoa: "chuyenHomNay", uuTien: () => 6, hien: xemDon, nhan: "Đơn đi hôm nay", nut: () => "Xem đơn", href: "#dash-today", tone: "xanh", chot: khong,
@@ -151,14 +152,18 @@ function soCua(khoa: KhoaThe, nguon: NguonSo): number | null | undefined {
   return nguon[khoa];
 }
 
-/** Chọn tối đa 4 thẻ theo ưu tiên; `conLai` = số thẻ còn việc nhưng không đủ chỗ. */
-export function viecCuaBan(who: PermissionHolder, nguon: NguonSo): { the: TheViec[]; conLai: number; conLaiThe: TheViec[] } {
+/** Cách viết tiền khi nơi gọi không truyền hàm: dạng rút gọn cũ («18,4tr ₫»). Trang chủ truyền `vnd` để viết đủ «18.400.000 ₫» (bản vẽ 05/12, cùng cách G-06(d)); không thêm hàm vào money.ts. */
+const tienRutGon = (soTien: number): string => `${vndShort(soTien)} ₫`;
+
+/** Chọn tối đa 4 thẻ theo ưu tiên; `conLai` = số thẻ còn việc nhưng không đủ chỗ. `dinhDang.tien`: cách viết số tiền ở câu phụ (khuôn `danhSachThuTruoc(…, { tien })`). */
+export function viecCuaBan(who: PermissionHolder, nguon: NguonSo, dinhDang: { readonly tien?: (soTien: number) => string } = {}): { the: TheViec[]; conLai: number; conLaiThe: TheViec[] } {
+  const tien = dinhDang.tien ?? tienRutGon;
   const du: TheViec[] = [];
   for (const m of theoUuTien(who)) {
     if (!m.hien(who)) continue;
     const so = soCua(m.khoa, nguon);
     if (so === undefined || so === 0) continue;
-    du.push({ khoa: m.khoa, nhan: m.nhan, so, phu: m.phu(nguon), nut: m.nut(who), href: m.href, tone: m.tone, chot: m.chot(who) });
+    du.push({ khoa: m.khoa, nhan: m.nhan, so, phu: m.phu(nguon, tien), nut: m.nut(who), href: m.href, tone: m.tone, chot: m.chot(who) });
   }
   return { the: du.slice(0, TOI_DA), conLai: Math.max(0, du.length - TOI_DA), conLaiThe: du.slice(TOI_DA) };
 }
@@ -175,11 +180,13 @@ export function soXemLai(alerts: { catalogConflict: { moreCount: number } | null
   return (alerts.catalogConflict ? 1 + alerts.catalogConflict.moreCount : 0) + (alerts.expiringDocs ? alerts.expiringDocs.count : 0);
 }
 
-/** Dòng tóm tắt dưới lời chào khi có thẻ: "Có N việc chờ bạn — gấp nhất: <nhãn thường> (<số>)." (N gồm cả việc dồn ở "Còn N việc nữa"); số chưa tải thì bỏ phần "(số)". Không thẻ → `null` (giữ câu cũ). */
+/**
+ * Câu tóm tắt dưới lời chào khi có thẻ: "Có N việc chờ bạn" (N gồm cả việc dồn ở "Còn N việc nữa") — đứng sau ngày cùng một dòng («Thứ Ba, 01/12/2026 · Có 4 việc chờ bạn», bản vẽ 05/12).
+ * Vế «— gấp nhất: …» cũ đã bỏ: dòng đầu của «Đang chờ bạn» ngay bên dưới đã nói việc gấp nhất. Không thẻ → `null` (trang giữ câu dự phòng).
+ */
 export function cauTomTatViec(the: readonly TheViec[], conLai: number): string | null {
-  const dau = the[0];
-  if (!dau) return null;
-  return `Có ${the.length + conLai} việc chờ bạn — gấp nhất: ${dau.nhan.toLocaleLowerCase("vi-VN")}${dau.so === null ? "" : ` (${dau.so})`}.`;
+  if (the.length === 0) return null;
+  return `Có ${the.length + conLai} việc chờ bạn`;
 }
 
 /** Kết quả một lời gọi `Promise.allSettled` → số của thẻ: thành công → số (`undefined` = nguồn người này không dùng, thẻ vắng); lỗi → `null` (thẻ "—" + Thử lại), không bao giờ 0. */

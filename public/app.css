@@ -195,9 +195,6 @@
   --fs-stat: var(--fs-step-12);          /* Trang chủ mới: cỡ chữ số liệu lớn (ô số liệu, doanh thu) */
   --fs-stat-sm: var(--fs-step-9);       /* Trang chủ mới (kiểm gộp I-3): cỡ chữ số liệu ở khổ điện thoại hẹp (lưới 2 cột ≤639px) — 26px làm "₫" rơi xuống dòng riêng với số tiền lớn */
   --so-gt-cqi: 14cqi;       /* Trang chủ điện thoại (G-06d): cỡ chữ số tiền ở ô số = min(--fs-step-10, đây) tính theo bề rộng nội dung ô (container .dash-so-o). Số đủ «999.999.999 ₫» (13 ký tự) rộng ≈ 7,05 × cỡ chữ; ô hẹp nhất 360px có vùng nội dung 131px ⇒ cỡ ≤ 18,6px ≈ 14,2cqi, lấy 14cqi để chừa lề */
-  --w-time-col: 76px;       /* Trang chủ mới: bề rộng cụm giờ đón + nơi đón (cùng dịch vụ quyết định) trong danh sách "Chuyến đón hôm nay" */
-  --h-chart: 56px;          /* Đợt D Task 2: chiều cao vùng 7 cột biểu đồ "Doanh thu của tôi" */
-  --icon-badge: 30px;       /* Đợt D Task 3: ô vuông bo góc quanh icon cảnh báo của khối "Cần xem lại" */
   /* Đợt D Task 4 (ADR-0015): thanh điều hướng dọc ở máy tính + thanh công việc trên. --c-sidebar-* xấp xỉ token
      --c-band-muted/rgba trắng mờ của bản mẫu (hệ thống thiết kế ngoài, app không có) — GIÁ TRỊ TỰ QUYẾT (P8, bề
      mặt đảo ngược được), ghi lại ở đây thay vì chép tay rgba() rải rác trong luật. */
@@ -476,9 +473,6 @@
   --skel-pill: var(--skel-vien);
   /* — Riêng: Trang chủ máy tính (≥641px) — bản vẽ "Trang chu may tinh v2.dc.html" (Claude Design 2026-10-02, cùng dự án với bản điện thoại; chủ dự án giao làm
      đúng bản vẽ như 1.66 — coi là duyệt các giá trị dưới đây). Màu chỉ trỏ token sẵn có. — */
-  --w-home-side: 360px;        /* cột phải (Cần xem lại, Lối tắt) khi hai cột — bản vẽ 1.73: 352 */
-  --w-home-side-sm: 320px;     /* cột phụ (Đang chờ bạn, Doanh thu) từ 1100px — Phương án A (31/10); từ 1200px --w-home-side */
-  --w-home-side-lg: 400px;     /* … từ 1400px */
   --w-trip-gio: 64px;          /* bảng Chuyến đón: cột giờ (Phương án A) */
   --w-trip-tien: 160px;        /* … cột tiền / còn lại — cố định để các dòng thẳng cột */
   --h-chart-min: 96px;         /* biểu đồ Doanh thu tuần: thấp nhất (giãn theo thẻ, không còn cố định --h-chart) */
@@ -494,7 +488,6 @@
   --home-pill-h: 32px;         /* viên "Đang ở chế độ bảo trì" của lời chào */
   --fs-home-greet: var(--fs-step-14);  /* "Chào buổi sáng, <tên>" — bản vẽ 1.73: 32px */
   --fs-home-stat: var(--fs-step-13);   /* số lớn của thẻ số liệu một hàng — bản vẽ 1.73: 30px (bậc gần nhất 28px) */
-  --w-home-chart: 132px;       /* biểu đồ tuần bên phải ô "Doanh thu của tôi" (bản vẽ 1.73) */
   --tile-box-sm: 44px;         /* ô vuông biểu tượng của thẻ "Lối tắt" (bản vẽ 1.73) */
   --tile-icon-sm: 22px;        /* … biểu tượng trong ô đó */
   --w-home-all: 800px;         /* hộp "Tất cả chức năng" máy tính (bản vẽ 1.73) */
@@ -1869,37 +1862,37 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
 .icon-label svg { flex: none; }
 .dash-grid { display: block; }
 .dash-today { padding: 0; } /* .card cho padding mặc định; đầu mục + từng dòng tự chia lề (khuôn .list-card) */
-.dash-today-head { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--c-border); }
+.dash-today-head { display: flex; align-items: center; gap: var(--s2); } /* đệm và đường kẻ do khối điện thoại / máy tính đặt (05/12: bỏ luật chung bị cả hai đè) */
 .dash-today-all { margin-left: auto; font-size: var(--fs-label); font-weight: var(--fw-semibold); } /* liên kết tới trang Đơn hàng (bản mẫu) — chữ rút gọn "Tất cả" ở khổ điện thoại qua .lbl-full/.lbl-short */
-/* Ba nút chuyển ngày của "Chuyến đón" (góp ý YC-0007, cách A): nền nhạt, nút đang chọn nền primary. */
-.dash-days { display: flex; gap: var(--s1); margin: var(--s3) var(--s4) 0; padding: var(--s1); background: var(--c-surface-alt); border: 1px solid var(--c-border); border-radius: var(--radius-pill); }
-.dash-day { flex: 1; min-height: var(--tap-min); padding: 0 var(--s2); font: inherit; font-size: var(--fs-label); font-weight: var(--fw-bold); color: var(--c-text-muted); background: none; border: 0; border-radius: var(--radius-pill); cursor: pointer; white-space: nowrap; }
+/* Ba nút chuyển ngày của "Chuyến đón" (góp ý YC-0007, cách A): dải viên thuốc, viên đang chọn nền primary (khối điện thoại / máy tính đặt đệm, khoảng cách và kiểu viên). */
+.dash-days { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.dash-day { flex: 1; min-height: var(--tap-min); padding: 0; font: inherit; font-size: var(--fs-label); font-weight: var(--fw-bold); color: var(--c-text-muted); background: none; border: 0; border-radius: var(--radius-pill); cursor: pointer; white-space: nowrap; }
 .dash-day[aria-pressed="true"] { color: var(--c-selected-text); background: var(--c-selected-bg); }
 #dash-today-list { display: flex; flex-direction: column; } /* kiểm gộp (minor): public/home.html không có class "dash-today-list" trên phần tử này (chỉ id) — selector cũ .dash-today-list chết */
 .dash-today-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); color: inherit; text-decoration: none; border-bottom: 1px solid var(--c-border); }
 .dash-today-row:last-child { border-bottom: 0; }
-.dash-today-when { flex: none; width: var(--w-time-col); display: flex; flex-direction: column; gap: var(--s1); overflow-wrap: anywhere; } /* giờ + nơi đón: cùng cụm vì cùng đến từ dịch vụ quyết định, KHÔNG gộp với tên dịch vụ ở .dash-today-main; overflow-wrap phòng nơi đón dài không có khoảng trắng tràn cột */
+.dash-today-when { flex: none; display: flex; flex-direction: column; gap: var(--s1); overflow-wrap: anywhere; } /* giờ + nơi đón: cùng cụm vì cùng đến từ dịch vụ quyết định, KHÔNG gộp với tên dịch vụ ở .dash-today-main; overflow-wrap phòng nơi đón dài không có khoảng trắng tràn cột */
 .dash-today-time { font-family: var(--font-display); font-weight: var(--fw-heavy); color: var(--c-primary); }
 .dash-today-place { font-size: var(--fs-badge); color: var(--c-text-muted); } /* line-height mặc định của body (1.5) — --lh-heading dành riêng cho tiêu đề một dòng, không dùng cho chữ nhiều dòng ở đây */
 .dash-today-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
 .dash-today-name { font-weight: var(--fw-bold); }
-.dash-today-money { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); text-align: right; }
-/* Biểu đồ cột 7 ngày (Đợt D Task 2) — từ bản vẽ máy tính v2 nằm trong ô "Doanh thu của tôi" của thẻ số liệu máy tính (#dash-so-mt; luật đè ở khối máy tính bên dưới). */
-.dash-revenue-chart { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s2); }
-.dash-chart-bars { display: flex; align-items: flex-end; gap: var(--s2); height: var(--h-chart); }
+.dash-today-money { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--s1) / 2); text-align: right; }
+/* Nút «Gọi» của dòng chuyến (chủ chốt 23/9 giữ thao tác gọi khách khi dòng phụ rút gọn bỏ SĐT): kiểu chung; chỉ HIỆN ở điện thoại và ở «Đơn đi» cột hẹp máy tính (display đặt ở hai chỗ đó, mặc định ẩn như .lbl-short). */
+.dash-today-call { align-items: center; justify-content: center; gap: var(--s1); min-height: var(--tap-min); padding: 0 var(--s3); margin-top: var(--s1); font-size: var(--fs-label); font-weight: var(--fw-bold, 700); color: var(--c-primary); background: var(--c-primary-soft); border-radius: var(--radius-sm); cursor: pointer; }
+/* Biểu đồ cột 7 ngày (Đợt D Task 2) — chỉ có trong ô "Doanh thu của tôi" của thẻ số liệu máy tính (#dash-so-mt): bố cục ở khối máy tính bên dưới; ở đây chỉ màu. */
 .dash-chart-bar { flex: 1; background: var(--c-primary-soft); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .dash-chart-bar-dark { background: var(--c-primary); background-image: var(--grad-brand-v); } /* 1.70: cột hôm nay tô dải ngọc → biển */
 .dash-chart-labels { display: flex; justify-content: space-between; font-size: var(--fs-badge); color: var(--c-text-muted); }
-.dash-chart-empty { margin: var(--s2) 0 0; }
 
 /* Khối "Cần xem lại" (Đợt D Task 3, CHỈ ADMIN — web/home.ts chỉ dựng khối này khi reviewAlerts() trả khác null).
-   Nền trắng, viền, bóng — KHÔNG chỉ dựa vào .card mặc định (đúng ảnh bản mẫu). */
-.dash-review { padding: 0; display: flex; flex-direction: column; border: 1px solid var(--c-border); box-shadow: var(--shadow-card); }
-.dash-review-head { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--c-border); }
-.dash-review-heading { font-family: var(--font-display); font-weight: var(--fw-bold); }
+   Nền trắng, viền, bóng — KHÔNG chỉ dựa vào .card mặc định (đúng ảnh bản mẫu). Đệm, cỡ ô biểu tượng do khối điện thoại / máy tính đặt. */
+.dash-review { display: flex; flex-direction: column; border: 1px solid var(--c-border); box-shadow: var(--shadow-card); }
+.dash-review-head { display: flex; align-items: center; gap: var(--s2); }
 .dash-review-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); color: inherit; text-decoration: none; border-bottom: 1px solid var(--c-border); }
 .dash-review-row:last-child { border-bottom: 0; }
-.dash-review-icon { flex: none; width: var(--icon-badge); height: var(--icon-badge); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; }
+.dash-review-icon { flex: none; display: flex; align-items: center; justify-content: center; }
+/* Mũi tên › cuối dòng bấm được — dòng «Cần xem lại» và dòng «Đang chờ bạn» (bản vẽ 05/12: danh sách dòng mảnh có mũi tên). */
+.dash-mui-ten { flex: none; color: var(--c-text-muted); }
 .dash-review-icon-sand { background: var(--c-sand-soft); color: var(--c-sand-text); } /* cảnh báo Sheet đổi giá */
 .dash-review-icon-accent { background: var(--c-accent-soft); color: var(--c-accent-strong); } /* cảnh báo góp ý chưa trả lời */
 .dash-review-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
@@ -2004,58 +1997,52 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-grid { display: flex; flex-direction: column; gap: var(--s3); }
   /* Thẻ "Chuyến đón" (bản vẽ 1a). */
   .dash-today { margin: 0; padding: var(--s2) 0 0; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-  .dash-today-head { gap: var(--s2); min-height: var(--tap-min); padding: 0 var(--s2) 0 var(--s4); border-bottom: 0; }
+  .dash-today-head { min-height: var(--tap-min); padding: 0 var(--s2) 0 var(--s4); }
   .dash-today-title { gap: var(--s2); font-size: var(--fs-step-6); font-weight: var(--fw-bold, 700); color: var(--c-text); }
-  .dash-today-title svg, .dash-review-heading svg { width: var(--icon-md); height: var(--icon-md); }
-  .dash-today-title svg { color: var(--c-primary); }
+  .dash-today-title svg { width: var(--icon-md); height: var(--icon-md); color: var(--c-primary); }
   .dash-today-head .tc-dem { padding: calc(var(--s1) / 2) var(--s2); font-size: var(--fs-step-1); }
   .dash-today-all { display: flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--s2); font-size: var(--fs-step-3); font-weight: var(--fw-bold, 700); color: var(--c-primary); text-decoration: none; }
   .dash-today-all .lbl-short { display: inline-flex; align-items: center; gap: calc(var(--s1) / 2); }
-  .dash-days { flex-wrap: wrap; gap: var(--s1); margin: 0; padding: 0 var(--s3) var(--s1); background: none; border: 0; border-radius: 0; }
-  .dash-day { display: flex; flex: none; align-items: center; min-height: var(--tap-min); padding: 0; font-size: var(--fs-step-3); background: none; border-radius: 0; }
+  .dash-days { padding: 0 var(--s3) var(--s1); }
+  .dash-day { display: flex; flex: none; align-items: center; min-height: var(--tap-min); font-size: var(--fs-step-3); background: none; border-radius: 0; }
   .dash-day[aria-pressed="true"] { background: none; }
   .dash-day-nhan { display: flex; align-items: center; height: var(--day-pill-h); padding: 0 calc(2.5 * var(--s1)); font-weight: var(--fw-semibold, 600); color: var(--c-primary); white-space: nowrap; background: var(--c-primary-soft); border-radius: var(--radius-pill); }
   .dash-day[aria-pressed="true"] .dash-day-nhan { font-weight: var(--fw-bold, 700); color: var(--c-on-dark); background: var(--c-primary); background-image: var(--grad-brand); }
-  .dash-today-row { display: grid; grid-template-columns: var(--w-trip-time-dt) minmax(0, 1fr) auto; align-items: start; gap: var(--s3); padding: var(--s3) var(--s4); border-top: 1px solid var(--c-border); border-bottom: 0; }
-  .dash-today-when { width: auto; }
+  .dash-today-row { display: grid; grid-template-columns: var(--w-trip-time-dt) minmax(0, 1fr) auto; align-items: start; border-top: 1px solid var(--c-border); border-bottom: 0; } /* khoảng cách và đệm: luật chung .dash-today-row */
   .dash-today-time { font-size: var(--fs-step-6); font-weight: var(--fw-heavy, 800); line-height: var(--lh-22); color: var(--c-primary); white-space: nowrap; } /* "06:30" không gãy (cụm .dash-today-when có overflow-wrap:anywhere của máy tính) */
   .dash-today-place { display: none; } /* nơi đón chuyển sang đứng cạnh tên dịch vụ trong .dash-today-sub (display:none để trình đọc màn hình không đọc trùng hai lần) */
   .dash-today-main { gap: calc(var(--s1) / 2); }
   .dash-today-name { overflow: hidden; font-size: var(--fs-step-5); font-weight: var(--fw-bold, 700); line-height: var(--lh-22); white-space: nowrap; text-overflow: ellipsis; }
   .dash-today-pax { font-size: var(--fs-step-3); font-weight: var(--fw-medium, 500); color: var(--c-text-muted); }
   .dash-today-sub { font-size: var(--fs-step-3); line-height: var(--lh-20); color: var(--c-text-muted); }
-  .dash-today-money { gap: calc(var(--s1) / 2); padding-top: 1px; }
+  .dash-today-money { padding-top: 1px; }
   .dash-today-money b { font-size: var(--fs-step-4); font-weight: var(--fw-heavy, 800); line-height: var(--lh-20); white-space: nowrap; }
   .dash-today-money .money-due { color: var(--c-tien); }
   .dash-con-lai { font-size: var(--fs-step-1); font-weight: var(--fw-semibold, 600); }
   .dash-du-tien { padding: calc(var(--s1) / 2) var(--s2); font-size: var(--fs-step-1); white-space: nowrap; }
   /* Quyết định chủ dự án 2026-09-23 (Fix round 2): dòng phụ rút gọn bỏ SĐT nên khổ điện thoại mất thao tác gọi khách — GIỮ nút gọi dù bản vẽ không vẽ (cả bản
-     vẽ 2026-09-30). `.dash-today-call` chỉ hiện ở khổ này (cùng cơ chế `.lbl-short`; luật này đứng sau nên thắng `display:none` mặc định), dưới số tiền. */
-  .dash-today-call { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-height: var(--tap-min); padding: 0 var(--s3); margin-top: var(--s1); font-size: var(--fs-label); font-weight: var(--fw-bold, 700); color: var(--c-primary); background: var(--c-primary-soft); border-radius: var(--radius-sm); cursor: pointer; }
+     vẽ 2026-09-30). `.dash-today-call` hiện ở khổ này (cùng cơ chế `.lbl-short`; luật này đứng sau nên thắng `display:none` mặc định), dưới số tiền; kiểu nút ở luật chung. */
+  .dash-today-call { display: inline-flex; }
   #dash-today-empty { margin: 0; padding: var(--s5) var(--s4); font-size: var(--fs-step-4); border-top: 1px solid var(--c-border); }
 
   /* Thẻ "Cần xem lại" (bản vẽ 1b — chỉ Quản trị / Toàn quyền, ẩn hẳn khi không có gì). Bản vẽ 1.73: đứng TRƯỚC thẻ Chuyến đón (thứ tự DOM). */
   .dash-review { margin: 0; padding: var(--s2) 0 0; overflow: hidden; border-radius: var(--radius-lg); }
-  .dash-review-head { min-height: var(--tap-min); padding: 0 var(--s4); border-bottom: 0; }
-  .dash-review-heading { gap: var(--s2); font-size: var(--fs-step-6); font-weight: var(--fw-bold, 700); }
-  .dash-review-heading svg { color: var(--c-sand-text); }
-  .dash-review-row { display: grid; grid-template-columns: var(--review-icon-dt) minmax(0, 1fr) var(--icon-md); align-items: center; gap: var(--s3); min-height: var(--tap-min); padding: var(--s3) var(--s4); border-top: 1px solid var(--c-border); border-bottom: 0; }
+  .dash-review-head { min-height: var(--tap-min); padding: 0 var(--s4); }
+  .dash-review-row { display: grid; grid-template-columns: var(--review-icon-dt) minmax(0, 1fr) var(--icon-md); align-items: center; min-height: var(--tap-min); border-top: 1px solid var(--c-border); border-bottom: 0; } /* khoảng cách và đệm: luật chung .dash-review-row */
   .dash-review-icon { width: var(--review-icon-dt); height: var(--review-icon-dt); border-radius: var(--radius-md); }
   .dash-review-icon-accent { color: var(--c-danger); background: var(--c-danger-soft); }
   .dash-review-title { font-size: var(--fs-step-4); line-height: var(--lh-20); }
   .dash-review-sub { font-size: var(--fs-step-2); line-height: var(--lh-18); }
-  .dash-review-next { color: var(--c-text-muted); }
 }
 
-/* ---------- Trang chủ MÁY TÍNH (≥641px — khổ có thanh bên) — bản vẽ "Trang chu Quan tri.dc.html" (Claude Design 2026-10-02, bản 1.73); chỉ token ----------
-   Trên xuống: lời chào (#dash-dai, trong main) → thẻ số liệu một hàng → Chuyến đón bên trái, cột phải "Cần xem lại" + "Lối tắt" (từ 1200px); dưới 1200px một
-   cột theo thứ tự số liệu, Cần xem lại, Chuyến đón, Lối tắt. Không lặp thanh bên: bỏ lưới mọi ô ở lời chào. Điện thoại không đổi: mọi luật đè chỉ trong @media này. */
+/* ---------- Trang chủ MÁY TÍNH (≥641px — khổ có thanh bên) — bản vẽ 05/12 (hai hướng giống nhau về bố cục; trước đó bản 1.73 «Trang chu Quan tri.dc.html»); chỉ token ----------
+   Trên xuống: lời chào (#dash-dai, trong main) → dải việc gấp → Lối tắt (mỗi ô một thẻ) → lưới: cột rộng (Đang chờ bạn, Chờ đối chiếu, Thu trước, Cần xem lại) | cột hẹp
+   (Doanh thu, Đơn đi) từ 1100px; dưới 1100px một cột, cột rộng trước. Không lặp thanh bên: bỏ lưới mọi ô ở lời chào. Điện thoại không đổi: mọi luật đè chỉ trong @media này. */
 @media (min-width: 641px) {
 
-  /* Lời chào: ngày nhỏ, "Chào buổi …, <tên>" lớn, dòng tóm tắt; bên phải viên bảo trì + nhãn vai. Nằm thẳng trên nền trang (bản vẽ 1.73 — không còn dải nền). */
+  /* Lời chào: "Chào buổi …, <tên>" lớn, dưới là một dòng «ngày · câu tóm tắt» (bản vẽ 05/12); bên phải nhãn vai. Nằm thẳng trên nền trang (không dải nền). */
   .dash-dai { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s4); min-width: 0; }
   .dash-dai-chu { display: flex; flex: 1 1 var(--home-greet-basis); flex-direction: column; gap: var(--s1); min-width: 0; }
-  .dash-dai-ngay { font-size: var(--fs-step-2); line-height: var(--lh-18); color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
   .dash-dai-loi { font-size: var(--fs-home-greet); font-weight: var(--fw-heading); line-height: var(--lh-40); color: var(--c-text); letter-spacing: var(--ls-tight); text-wrap: pretty; }
   .dash-dai-tom { font-size: var(--fs-step-3); line-height: var(--lh-20); color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
   .dash-dai-nhan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s1); }
@@ -2069,12 +2056,10 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-loi-nut { display: flex; flex: none; align-items: center; height: var(--tap-min); padding: 0 var(--s4); font: inherit; font-size: var(--fs-step-3); font-weight: var(--fw-semibold); color: var(--c-danger); background: var(--c-surface); border: 1px solid var(--c-danger); border-radius: var(--radius-sm); cursor: pointer; }
   .dash-loi-nut:hover { background: var(--c-danger-soft); }
 
-  /* Bố cục hai cột (Phương án A): cột chính + cột phụ + Lối tắt cả hàng. Dưới 1100px một cột: cột chính rồi cột phụ rồi Lối tắt. Cột chính để «Cần xem lại» đứng TRƯỚC «Chuyến đón» trong DOM (thứ tự đọc ở điện thoại),
-     nên ở máy tính xếp ngược lại bằng column-reverse (không dùng CSS order — bài học Đợt C). Cột phụ: thẻ Doanh thu giãn tới đáy cột (flex: 1) để hai cột cùng đáy. */
+  /* Bố cục hai cột (bản vẽ 05/12): cột RỘNG (Đang chờ bạn → hai khối chi tiết → Cần xem lại) | cột HẸP (Doanh thu → Đơn đi), chia 2/3 – 1/3 từ 1100px (khối @media dưới).
+     Dưới 1100px một cột, cột rộng trước. Thứ tự nhìn = thứ tự DOM (không CSS order, không column-reverse — bài học Đợt C). Cột rộng ẩn (mọi khối trong đó ẩn) thì cột hẹp chiếm cả hàng. */
   .dash-grid, .dash-xuong-mt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); align-items: stretch; }
   .dash-cot-chinh, .dash-cot-phu, .dash-xuong-mt-cot { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
-  .dash-cot-chinh { flex-direction: column-reverse; justify-content: flex-end; }
-  .dash-cot-phu > .dash-so-mt, .dash-xuong-mt-cot > .dash-xuong-mt-so { flex: 1 1 auto; }
   .dash-today, .dash-review, .dash-dang-cho, .dash-xuong-mt-chuyen, .dash-xuong-mt-cho { align-self: stretch; }
 
   /* Khung xương lúc tải (bản vẽ v2 "Đang tải"): cùng lưới hai cột với nội dung thật — Chuyến đón | Đang chờ bạn + Doanh thu. */
@@ -2097,32 +2082,30 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-xuong-mt .dash-xg-b { width: 50%; height: var(--skel-sm); }
   .dash-xuong-mt .dash-xg-cot { width: 100%; height: var(--h-chart-min); }
 
-  /* Thẻ Chuyến đón. */
-  .dash-today { min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-  .dash-today-head { gap: var(--s2); min-height: var(--tap-min); padding: var(--s3) var(--s2) var(--s1) var(--s4); border-bottom: 0; }
+  /* Thẻ «Đơn đi» (cột hẹp từ 1100px): vùng chứa theo bề rộng (container-type) để dòng chuyến đổi dáng theo bề rộng KHỐI, xem khối @container bên dưới. */
+  .dash-today { container-type: inline-size; min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  .dash-today-head { min-height: var(--tap-min); padding: var(--s3) var(--s2) var(--s1) var(--s4); }
   .dash-today-title { gap: var(--s2); font-size: var(--fs-step-6); font-weight: var(--fw-heading); color: var(--c-text); }
-  .dash-today-title svg, .dash-review-heading svg { width: var(--icon-md); height: var(--icon-md); }
-  .dash-today-title svg { color: var(--c-primary); }
+  .dash-today-title svg { width: var(--icon-md); height: var(--icon-md); color: var(--c-primary); }
   .dash-today-head .tc-dem { padding: calc(var(--s1) / 2) var(--s2); font-size: var(--fs-step-1); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
   .dash-today-all { display: flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--s2); font-size: var(--fs-step-3); font-weight: var(--fw-semibold); color: var(--c-primary); text-decoration: none; }
   .dash-today-all:hover { color: var(--c-primary-strong); text-decoration: underline; }
   .dash-today-all .lbl-full { display: inline-flex; align-items: center; gap: calc(var(--s1) / 2); }
-  .dash-days { flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0 var(--s4) var(--s1); background: none; border: 0; border-radius: 0; }
-  .dash-day { display: flex; flex: none; align-items: center; min-height: var(--tap-min); padding: 0; background: none; border-radius: var(--radius-pill); }
+  .dash-days { gap: var(--s2); padding: 0 var(--s4) var(--s1); }
+  .dash-day { display: flex; flex: none; align-items: center; min-height: var(--tap-min); background: none; border-radius: var(--radius-pill); }
   .dash-day[aria-pressed="true"] { background: none; }
   .dash-day-nhan { display: flex; align-items: center; height: var(--day-pill-h); padding: 0 var(--s4); font-size: var(--fs-step-3); font-weight: var(--fw-regular); color: var(--c-primary); white-space: nowrap; font-variant-numeric: tabular-nums; background: var(--c-primary-soft); border-radius: var(--radius-pill); transition: background-color var(--m-fast) ease, color var(--m-fast) ease; }
   .dash-day[aria-pressed="true"] .dash-day-nhan { font-weight: var(--fw-semibold); color: var(--c-on-dark); background: var(--c-primary); background-image: var(--grad-brand); }
 
   /* Bảng Chuyến đón (Phương án A, luật khung 3/6): ba cột THẲNG CỘT — giờ | khách + điểm đón + dịch vụ | tiền; tên, số khách, tiền xuống dòng chứ không cắt, chỉ địa chỉ đón được rút. */
-  .dash-today-row { display: grid; grid-template-columns: var(--w-trip-gio) minmax(0, 1fr) var(--w-trip-tien); align-items: start; gap: var(--s4); padding: var(--s3) var(--s4); color: var(--c-text); border-top: 1px solid var(--c-border); border-bottom: 0; transition: background-color var(--m-fast) ease; }
+  .dash-today-row { display: grid; grid-template-columns: var(--w-trip-gio) minmax(0, 1fr) var(--w-trip-tien); align-items: start; gap: var(--s4); color: var(--c-text); border-top: 1px solid var(--c-border); border-bottom: 0; transition: background-color var(--m-fast) ease; } /* đệm: luật chung .dash-today-row */
   .dash-today-row:hover, .dash-today-row.is-toi { background: var(--c-soft-hover); }
   .dash-today-row:focus-visible, .dash-smt-o:focus-visible, .dash-review-row:focus-visible { outline-offset: calc(-1 * var(--focus-ring)); }
-  .dash-today-when { width: auto; min-width: 0; }
+  .dash-today-when { min-width: 0; }
   .dash-today-time { font-family: inherit; font-size: var(--fs-step-6); font-weight: var(--fw-semibold); line-height: var(--lh-24); color: var(--c-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dash-today-row.is-qua .dash-today-time { color: var(--c-text-muted); }
   .dash-today-place { display: flex; align-items: flex-start; gap: var(--s1); font-size: var(--fs-step-3); line-height: var(--lh-20); text-wrap: pretty; }
   .dash-today-place svg { margin-top: var(--home-pin-nudge); }
-  .dash-today-main { gap: var(--s1); }
   .dash-today-name { font-size: var(--fs-step-5); font-weight: var(--fw-semibold); line-height: var(--lh-24); text-wrap: pretty; }
   .dash-today-pax { font-weight: var(--fw-regular); color: var(--c-text-muted); }
   .dash-today-sub { font-size: var(--fs-step-3); line-height: var(--lh-20); color: var(--c-text-muted); }
@@ -2132,53 +2115,57 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-sap-toi, .dash-du-tien-mt { display: inline-flex; align-items: center; gap: var(--s1); padding: calc(var(--s1) / 2) calc(2.5 * var(--s1)) calc(var(--s1) / 2) var(--s2); font-size: var(--fs-step-1); font-weight: var(--fw-semibold); line-height: var(--lh-18); white-space: nowrap; border-radius: var(--radius-pill); }
   .dash-sap-toi { align-self: flex-start; margin-top: var(--s1); color: var(--c-primary); background: var(--c-primary-soft); }
   .dash-du-tien-mt { margin-top: calc(var(--s1) / 2); color: var(--c-green-text); background: var(--c-green-soft); }
-  .dash-today-money { gap: calc(var(--s1) / 2); }
   .dash-today-money b { font-size: var(--fs-step-5); font-weight: var(--fw-semibold); line-height: var(--lh-24); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .dash-today-money .money-due { color: var(--c-tien); }
-  .dash-con-lai-mt { font-size: var(--fs-step-2); line-height: var(--lh-18); }
+  .dash-con-lai-mt, .dash-con-lai { font-size: var(--fs-step-2); line-height: var(--lh-18); }
   #dash-today-empty { margin: 0; padding: var(--home-empty-pad) var(--s4); font-size: var(--fs-step-5); border-top: 1px solid var(--c-border); }
+  /* «Đơn đi» ở cột hẹp (bản vẽ 05/12): khối hẹp hơn 30rem (cột 1/3 ở khổ 1280 còn khoảng 310px, không chứa nổi giờ + chữ + cột tiền cố định) thì dòng chuyến theo dáng gọn
+     hai hàng của điện thoại — tính theo bề rộng KHỐI, không theo cửa sổ. Khối đủ rộng (cả hàng dưới 1100px, hoặc màn rất rộng) giữ bảng ba cột. Cái giá: nút «Gọi» hiện ở máy tính trong dáng gọn. */
+  @container (max-width: 30rem) {
+    .dash-today-row { grid-template-columns: var(--w-trip-time-dt) minmax(0, 1fr) auto; }
+    .dash-today-row .lbl-full, .dash-today-place { display: none; }
+    .dash-today-row .lbl-short { display: inline; }
+    .dash-today-row .huy-hieu.lbl-short, .dash-today-row .dash-today-call { display: inline-flex; }
+  }
 
-  /* Thẻ Doanh thu tuần này (Phương án A, cột phụ): chữ ở trên, biểu đồ tuần xếp DƯỚI và giãn theo thẻ — cao từ --h-chart-min tới --h-chart-max (trước: cố định --h-chart ở góc phải, phần còn lại trống).
+  /* Thẻ Doanh thu tuần này (cột hẹp, trên «Đơn đi»): nhãn «Doanh thu của tôi · tuần này», số lớn, dòng «khoảng ngày · N đơn»; biểu đồ tuần (chỉ khi có tiền) xếp DƯỚI, cao từ --h-chart-min tới --h-chart-max.
      position: relative — bảng ẩn cho máy đọc màn hình của biểu đồ (.visually-hidden) lấy thẻ làm khung nên bị cắt theo thẻ, không lòi ra mép phải trang. */
   .dash-so-mt { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
   .dash-smt-o { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s4); min-width: 0; padding: var(--s4); color: var(--c-text); text-decoration: none; background: var(--c-card); transition: background-color var(--m-fast) ease; }
   .dash-smt-o:hover { color: var(--c-text); background: var(--c-soft-hover); }
   .dash-smt-chu { display: flex; flex: none; flex-direction: column; gap: var(--s1); min-width: 0; }
-  .dash-smt-nhan { display: flex; align-items: center; gap: var(--s2); color: var(--c-primary); }
-  .dash-smt-nhan-chu { flex: 1; min-width: 0; font-size: var(--fs-step-2); line-height: var(--lh-18); color: var(--c-text-muted); }
+  .dash-smt-nhan { font-size: var(--fs-step-2); line-height: var(--lh-18); color: var(--c-text-muted); } /* phạm vi nằm trong chữ nhãn (bản vẽ 05/12): không viên riêng, không biểu tượng */
   .dash-smt-gt { font-size: var(--fs-home-stat); font-weight: var(--fw-home-stat); line-height: var(--lh-36); color: var(--c-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .dash-smt-phu { font-size: var(--fs-step-2); line-height: var(--lh-18); color: var(--c-text-muted); font-variant-numeric: tabular-nums; text-wrap: pretty; }
-  .dash-smt-o .dash-revenue-chart { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s1); width: auto; margin: 0; }
+  .dash-smt-o .dash-revenue-chart { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s1); }
   .dash-smt-o .dash-chart-bars { display: grid; flex: 1 1 var(--h-chart-min); grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s1); align-items: stretch; height: auto; min-height: var(--h-chart-min); max-height: var(--h-chart-max); }
   .dash-smt-o .dash-chart-cot { position: relative; min-width: 0; }
   .dash-smt-o .dash-chart-bar { position: absolute; right: 0; bottom: 0; left: 0; flex: none; border-radius: var(--radius-chart-bar); }
   .dash-smt-o .dash-chart-labels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s1); font-size: var(--fs-step-1); line-height: var(--lh-16); text-align: center; }
   .dash-chart-nay { font-weight: var(--fw-semibold); color: var(--c-primary); }
-  .dash-smt-o .dash-chart-empty { width: auto; margin: 0; padding: 0; font-size: var(--fs-step-2); text-align: left; }
 
-  /* Thẻ Cần xem lại (chỉ Quản trị / Toàn quyền, ẩn hẳn khi không có gì): cùng kiểu dòng với điện thoại 1b, ô biểu tượng 40px. */
+  /* Thẻ Cần xem lại (chỉ Quản trị / Toàn quyền, ẩn hẳn khi không có gì; cột rộng, cuối): cùng dáng thẻ «Đang chờ bạn» (bản vẽ 05/12) — tiêu đề h2 chung luật với hai khối chi tiết,
+     dòng cùng đệm và cỡ chữ với dòng «Đang chờ bạn»; giữ ô biểu tượng 40px theo loại cảnh báo. */
   .dash-review { min-width: 0; margin: 0; padding: 0; overflow: hidden; border-radius: var(--radius-lg); }
-  .dash-review-head { gap: var(--s2); min-height: var(--tap-min); padding: var(--s3) var(--s4) var(--s1); border-bottom: 0; }
-  .dash-review-heading { gap: var(--s2); font-family: inherit; font-size: var(--fs-step-6); font-weight: var(--fw-heading); color: var(--c-text); }
-  .dash-review-heading svg { color: var(--c-sand-text); }
-  .dash-review-row { display: grid; grid-template-columns: var(--review-icon-mt) minmax(0, 1fr) var(--icon-md); align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); color: var(--c-text); border-top: 1px solid var(--c-border); border-bottom: 0; transition: background-color var(--m-fast) ease; }
+  .dash-review-head { min-height: var(--tap-min); padding: var(--s3) var(--s4) var(--s1); }
+  .dash-review-row { display: grid; grid-template-columns: var(--review-icon-mt) minmax(0, 1fr) var(--icon-md); align-items: center; min-height: var(--tap-min); padding: var(--s2) var(--s4); color: var(--c-text); border-top: 1px solid var(--c-border); border-bottom: 0; transition: background-color var(--m-fast) ease; }
   .dash-review-row:hover { color: var(--c-text); background: var(--c-soft-hover); }
   .dash-review-icon { width: var(--review-icon-mt); height: var(--review-icon-mt); border-radius: var(--radius-md); }
   .dash-review-icon-accent { color: var(--c-accent); background: var(--c-accent-soft); }
   .dash-review-body { gap: calc(var(--s1) / 2); }
-  .dash-review-title { font-size: var(--fs-step-5); font-weight: var(--fw-semibold); line-height: var(--lh-22); text-wrap: pretty; }
-  .dash-review-sub { font-size: var(--fs-step-3); line-height: var(--lh-20); text-wrap: pretty; font-variant-numeric: tabular-nums; }
-  .dash-review-next { color: var(--c-text-muted); }
+  .dash-review-title { font-size: var(--fs-step-4); font-weight: var(--fw-semibold); line-height: var(--lh-22); text-wrap: pretty; }
+  .dash-review-sub { font-size: var(--fs-step-2); line-height: var(--lh-18); text-wrap: pretty; font-variant-numeric: tabular-nums; }
 
-  /* Thẻ "Lối tắt" (bản vẽ 1.73, cột phải): lưới 4 cột, ô 44px, nhãn nhỏ; rê chuột nền nhạt. */
-  .dash-loi-tat { container-type: inline-size; display: block; min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-  .dash-loi-tat-luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-loi-tat-o), 1fr)); gap: var(--s1); padding: var(--s2); } /* một dãy gọn một hàng ở máy tính rộng, cuối dãy «Tất cả» (Phương án A) */
-  @container (max-width: 44rem) { .dash-loi-tat-luoi { grid-template-columns: repeat(4, minmax(0, 1fr)); } } /* thẻ hẹp (iPad dọc / cửa sổ 900–1010px có thanh bên): hai hàng bốn ô đều, không còn «5 + 3» lẻ */
-  .dash-loi-tat .dash-o-muc { gap: var(--s2); min-height: 0; padding: var(--s2) calc(var(--s1) / 2); border-radius: var(--radius-md); transition: background-color var(--m-fast) ease; }
+  /* Lối tắt (bản vẽ 05/12): không còn vỏ thẻ chung — mỗi ô là một thẻ riêng, ô biểu tượng góc trên trái, nhãn căn trái; rê chuột nền nhạt. Lưới tự chia cột:
+     một hàng khi đủ rộng (5 ô của Bán hàng như bản vẽ, 8 chỗ của Quản trị / Toàn quyền), vùng hẹp hai hàng bốn ô. */
+  .dash-loi-tat { container-type: inline-size; display: block; min-width: 0; }
+  .dash-loi-tat-luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-loi-tat-o), 1fr)); gap: var(--s3); } /* cuối dãy «Tất cả» (Phương án A) */
+  @container (max-width: 44rem) { .dash-loi-tat-luoi { grid-template-columns: repeat(4, minmax(0, 1fr)); } } /* vùng hẹp (iPad dọc / cửa sổ 900–1010px có thanh bên): hai hàng bốn ô đều, không còn «5 + 3» lẻ */
+  .dash-loi-tat .dash-o-muc { align-items: flex-start; gap: var(--s3); min-height: 0; padding: var(--s3); background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); transition: background-color var(--m-fast) ease; }
   .dash-loi-tat .dash-o-muc:hover { background: var(--c-soft-hover); }
   .dash-loi-tat .dash-o-hop { width: var(--tile-box-sm); height: var(--tile-box-sm); border-radius: var(--radius-md); }
   .dash-loi-tat .dash-o-hop svg { width: var(--tile-icon-sm); height: var(--tile-icon-sm); }
-  .dash-loi-tat .dash-o-nhan { min-height: 0; font-size: var(--fs-step-1); font-weight: var(--fw-regular); line-height: var(--lh-16); color: var(--c-text-muted); }
+  .dash-loi-tat .dash-o-nhan { min-height: 0; font-size: var(--fs-step-3); font-weight: var(--fw-medium); line-height: var(--lh-20); text-align: left; text-wrap: pretty; color: var(--c-text); }
   .dash-loi-tat .dash-o-so { font-variant-numeric: tabular-nums; }
 
   /* Hộp "Tất cả chức năng" máy tính (bản vẽ 1.73): hộp giữa màn rộng hơn bảng trượt chung, bốn nhóm thành bốn cột danh sách. */
@@ -2196,24 +2183,29 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-tc-so { display: flex; flex: none; }
   .dash-tc-so .dash-o-so { position: static; border: 0; font-variant-numeric: tabular-nums; }
 
-  /* Dải việc gấp (Phương án A): chỉ khi có đơn chờ xác nhận gấp (src/shared/viec-gap.ts). Nền cát (luật khung 8: nhắc nhở màu cát); nút «Xem đơn chờ xác nhận» là nút san hô DUY NHẤT của màn (luật 7). */
-  .dash-gap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); min-width: 0; padding: var(--s3) var(--s4); background: var(--c-sand-soft); border: 1px solid var(--c-sand-border); border-radius: var(--radius-lg); }
+  /* Dải việc gấp (bản vẽ 05/12): chỉ khi có đơn chờ xác nhận gấp (src/shared/viec-gap.ts). Thẻ trắng; đồng hồ giữ tông cát (luật khung 8: nhắc nhở màu cát), «N đơn chờ xác nhận» đậm,
+     «· M đơn quá 2 giờ» nhạt cùng dòng, dòng phụ «đi hôm nay hoặc ngày mai». Nút «Xem đơn chờ xác nhận» ở cấp chính (chỉ là liên kết mở trang — bản vẽ thay luật 7 «nút san hô duy nhất»). */
+  .dash-gap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); min-width: 0; padding: var(--s3) var(--s4); background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  .dash-gap > svg { flex: none; color: var(--c-sand-text); }
   .dash-gap-chu { display: flex; flex: 1 1 var(--home-greet-basis); flex-direction: column; gap: var(--s1); min-width: 0; }
-  .dash-gap-cau { margin: 0; font-size: var(--fs-step-6); font-weight: var(--fw-heading); line-height: var(--lh-24); color: var(--c-text); text-wrap: pretty; }
-  .dash-gap-phu { margin: 0; font-size: var(--fs-step-3); line-height: var(--lh-20); color: var(--c-sand-text); text-wrap: pretty; }
+  .dash-gap-cau { margin: 0; font-size: var(--fs-step-5); line-height: var(--lh-24); color: var(--c-text); text-wrap: pretty; }
+  .dash-gap-cau > b { font-weight: var(--fw-heading); }
+  .dash-gap-qua { color: var(--c-text-muted); }
+  .dash-gap-phu { margin: 0; font-size: var(--fs-step-3); line-height: var(--lh-20); color: var(--c-text-muted); text-wrap: pretty; }
 
-  /* Thẻ «Đang chờ bạn» (Phương án A): mỗi việc một dòng — nhãn (+ viên phạm vi) bên trái, số bên phải; cả dòng là liên kết. Dòng số 0 không có (web/home.ts); không dòng nào thì ẩn cả thẻ. */
-  .dash-dang-cho { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  /* Thẻ «Đang chờ bạn» (đầu cột rộng; bản vẽ 05/12): mỗi việc một dòng — nhãn, dòng phụ «<phạm vi> · <mô tả>», số, mũi tên ›; cả dòng là liên kết. Dòng số 0 không có (web/home.ts);
+     không dòng nào thì ẩn cả thẻ. Dòng lỗi giữ viên phạm vi cạnh nhãn, không mũi tên. */
+  .dash-dang-cho { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
   .dash-dc-tieu-de { margin: 0; padding: var(--s3) var(--s4) var(--s1); font-size: var(--fs-step-6); font-weight: var(--fw-heading); line-height: var(--lh-24); color: var(--c-text); }
   .dash-dc-ds { margin: 0; padding: 0; list-style: none; }
-  .dash-dc-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3); width: 100%; min-height: var(--tap-min); margin: 0; padding: var(--s2) var(--s4); font: inherit; color: var(--c-text); text-align: left; text-decoration: none; background: none; border: 0; border-top: 1px solid var(--c-border); cursor: pointer; transition: background-color var(--m-fast) ease; }
+  .dash-dc-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s3); width: 100%; min-height: var(--tap-min); margin: 0; padding: var(--s2) var(--s4); font: inherit; color: var(--c-text); text-align: left; text-decoration: none; background: none; border: 0; border-top: 1px solid var(--c-border); cursor: pointer; transition: background-color var(--m-fast) ease; }
   .dash-dc-dong:hover { color: var(--c-text); background: var(--c-soft-hover); }
   .dash-dc-dong:focus-visible { outline-offset: calc(-1 * var(--focus-ring)); }
   .dash-dc-chu { display: flex; flex-direction: column; gap: calc(var(--s1) / 2); min-width: 0; }
   .dash-dc-nhan { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); font-size: var(--fs-step-4); font-weight: var(--fw-semibold); line-height: var(--lh-22); text-wrap: pretty; }
-  .dash-dc-nhan .dash-pham-vi { display: inline; font-size: var(--fs-step-1); font-weight: var(--fw-regular); line-height: var(--lh-16); }
+  .dash-dc-nhan .dash-pham-vi, .dash-dc-phu .dash-pham-vi { display: inline; font-size: var(--fs-step-1); font-weight: var(--fw-regular); line-height: var(--lh-16); }
   .dash-dc-phu { font-size: var(--fs-step-2); line-height: var(--lh-18); color: var(--c-text-muted); text-wrap: pretty; }
-  .dash-dc-so { font-size: var(--fs-step-9); font-weight: var(--fw-home-stat); line-height: var(--lh-28); color: var(--c-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dash-dc-so { font-size: var(--fs-step-9); font-weight: var(--fw-home-stat); line-height: var(--lh-24); color: var(--c-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dash-dc-dong[data-tone="cat"] .dash-dc-so { color: var(--c-sand-text); }
   .dash-dc-dong.is-loi .dash-dc-so { color: var(--c-text-muted); }
   .dash-dc-dong.is-loi .dash-dc-phu { color: var(--c-danger-text); }
@@ -2226,27 +2218,19 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
     body.trang-chu.has-tabbar.tabbar-an main, body.trang-chu.has-tabbar.tabbar-dinh main { padding-bottom: calc(env(safe-area-inset-bottom) + var(--s4)); }
   }
 }
-/* Hai cột (Phương án A, 31/10): cột chính (Chuyến đón, Cần xem lại) bên trái, cột phụ (Đang chờ bạn, Doanh thu) bên phải, Lối tắt cả hàng dưới. Mốc 1100px theo luật khung
-   «máy tính từ 1100px»; cột phụ rộng --w-home-side-sm → --w-home-side (1200px) → --w-home-side-lg (1400px). Cột phụ ẩn hẳn (cả hai thẻ không có gì) thì cột chính chiếm hết hàng. */
+/* Hai cột (bản vẽ 05/12): cột rộng 2/3 (Đang chờ bạn, hai khối chi tiết, Cần xem lại) | cột hẹp 1/3 (Doanh thu, Đơn đi). Mốc 1100px theo luật khung «máy tính từ 1100px»;
+   chia theo tỉ lệ nên không còn token bề rộng cột phụ và hai mốc 1200 / 1400. Cột rộng ẩn hẳn (mọi khối trong đó không có gì) thì cột hẹp chiếm cả hàng. */
 @media (min-width: 1100px) {
-  .dash-grid, .dash-xuong-mt { grid-template-columns: minmax(0, 1fr) var(--w-home-side-sm); }
-  .dash-grid:has(> .dash-cot-phu[hidden]) { grid-template-columns: minmax(0, 1fr); }
-}
-@media (min-width: 1200px) {
-  .dash-grid, .dash-xuong-mt { grid-template-columns: minmax(0, 1fr) var(--w-home-side); }
-  .dash-grid:has(> .dash-cot-phu[hidden]) { grid-template-columns: minmax(0, 1fr); }
-}
-@media (min-width: 1400px) {
-  .dash-grid, .dash-xuong-mt { grid-template-columns: minmax(0, 1fr) var(--w-home-side-lg); }
-  .dash-grid:has(> .dash-cot-phu[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .dash-grid, .dash-xuong-mt { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .dash-grid:has(> .dash-cot-chinh[hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Trang chủ vòng 2 (31/10): hai khối chi tiết gọn (Chờ đối chiếu, Thu trước của đơn huỷ), Lối tắt lên đầu, bỏ lặp, Đơn đi rỗng thu gọn ---------- */
 /* Điện thoại và máy tính: khối chi tiết = đầu khối + danh sách một dòng mỗi đơn. Dòng thẳng cột (lưới) chỉ khi khối đủ rộng (container query bên dưới); hẹp hơn thì các ô xuống dòng. */
 .dash-chi-tiet { display: contents; }
-.dash-ct { container-type: inline-size; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.dash-ct { container-type: inline-size; min-width: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); } /* bản vẽ 05/12: cùng vỏ thẻ «Đang chờ bạn» — không còn lớp .tc-the (đệm, lề dưới thừa giữa hai khối) */
 .dash-ct-head { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap-min); padding: var(--s3) var(--s2) var(--s1) var(--s4); }
-.dash-ct-head h2 { margin: 0; font-size: var(--fs-step-6); font-weight: var(--fw-heading); line-height: var(--lh-24); color: var(--c-text); }
+.dash-ct-head h2, .dash-review-head h2 { margin: 0; font-size: var(--fs-step-6); font-weight: var(--fw-heading); line-height: var(--lh-24); color: var(--c-text); } /* bản vẽ 05/12: «Cần xem lại» cùng tiêu đề h2 với hai khối chi tiết, như «Đang chờ bạn» */
 .dash-ct-head .tc-dem { font-variant-numeric: tabular-nums; }
 .dash-ct-nut-ngoai { margin-left: auto; }
 .dash-ct-ds { margin: 0; padding: 0; list-style: none; }
@@ -2285,7 +2269,7 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
 }
 
 @media (min-width: 641px) {
-  /* Cột chính: khối chi tiết xếp DƯỚI «Đơn đi» (cột chính đảo ngược — chúng đứng đầu trong DOM). Cả hai ẩn thì vỏ ẩn luôn, khỏi chừa khoảng cách. */
+  /* Cột rộng: khối chi tiết xếp dưới «Đang chờ bạn», trên «Cần xem lại» (bản vẽ 05/12, đúng thứ tự DOM). Cả hai ẩn thì vỏ ẩn luôn, khỏi chừa khoảng cách. */
   .dash-chi-tiet { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
   .dash-chi-tiet:not(:has(> .dash-ct:not([hidden]))) { display: none; }
   /* Bỏ lặp: «Cần xem lại» chỉ giữ dòng KHÔNG đã có ở «Đang chờ bạn» + khối chi tiết; hết dòng thì cả thẻ ẩn. Điện thoại không có «Đang chờ bạn» nên giữ đủ. */
@@ -2294,7 +2278,6 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   /* «Đơn đi» rỗng: một dòng; cả ba ngày trống thì bỏ ba nút chuyển ngày. */
   .dash-today.is-het #dash-today-days { display: none; }
   .dash-today.is-rong #dash-today-empty { padding: var(--s2) var(--s4) var(--s3); font-size: var(--fs-step-3); text-align: left; border-top: 0; }
-  /* Lối tắt ngay dưới lời chào: một hàng gọn, không đầu khối. */
 }
 
 /* Trang Hướng dẫn + chấm đỏ "có bản mới" (đặc tả nhật ký thay đổi 2026-09-23) */
