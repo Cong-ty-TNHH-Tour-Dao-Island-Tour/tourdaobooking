@@ -6401,13 +6401,13 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Dữ liệu đã xoá",
-    manHinh: "Dữ liệu đã xoá › dòng đơn, dòng hồ sơ, dòng tài khoản; Chi tiết đơn › dải «Đơn này đã bị xoá» (chỉ Toàn quyền); Danh bạ › dải «Hồ sơ này đã bị xoá» (chỉ Toàn quyền, hồ sơ không gắn tài khoản)",
+    manHinh: "Dữ liệu đã xoá › dòng đơn, dòng hồ sơ, dòng tài khoản, dòng dịch vụ, vai trò, cấp độ đại lý, mức hoa hồng (ADR-0238 Phần 3); Chi tiết đơn › dải «Đơn này đã bị xoá» (chỉ Toàn quyền); Danh bạ › dải «Hồ sơ này đã bị xoá» (chỉ Toàn quyền, hồ sơ không gắn tài khoản)",
     ten: "Khôi phục",
-    thatSuLam: "Đưa bản ghi ra khỏi dữ liệu đã xoá: trở lại y nguyên như trước khi xoá (không đổi dòng nào, không tự bật lại gì — ADR-0164 Đ5), hiện lại ở mọi màn của người được xem. Chỉ Toàn quyền; bắt buộc lý do, ghi nhật ký «Khôi phục đơn» / «Khôi phục hồ sơ» / «Khôi phục tài khoản». Tài khoản trở lại cùng hồ sơ của nó nhưng vẫn ngưng (mở lại bằng «Kích hoạt lại»), «Quyền xoá» tính lại theo công tắc vai trò hiện hành (ADR-0240). Hồ sơ bị xoá cùng tài khoản chỉ khôi phục qua dòng tài khoản.",
-    hoiLai: "có: hộp «Khôi phục đơn <mã>?» / «Khôi phục hồ sơ <tên>?» / «Khôi phục tài khoản <tên>?» có ô lý do (chữ hộp chờ chủ chọn)",
+    thatSuLam: "Đưa bản ghi ra khỏi dữ liệu đã xoá: trở lại y nguyên như trước khi xoá (không đổi dòng nào, không tự bật lại gì — ADR-0164 Đ5), hiện lại ở mọi màn của người được xem. Chỉ Toàn quyền; bắt buộc lý do, ghi nhật ký «Khôi phục đơn» / «Khôi phục hồ sơ» / «Khôi phục tài khoản» / «Khôi phục dịch vụ» / «Khôi phục vai người dùng» / «Khôi phục cấp độ đại lý» / «Khôi phục mức hoa hồng». Tài khoản trở lại cùng hồ sơ của nó nhưng vẫn ngưng (mở lại bằng «Kích hoạt lại»), «Quyền xoá» tính lại theo công tắc vai trò hiện hành (ADR-0240). Hồ sơ bị xoá cùng tài khoản chỉ khôi phục qua dòng tài khoản. Cấu hình (ADR-0238 Phần 3) trở lại vẫn tắt: dịch vụ vẫn ngừng bán và mang giá đang có trên Google Sheet (chủ chọn P3-1), vai trò vẫn tắt, cấp vẫn khoá, mức giữ thời hạn cũ nên không áp cho đơn mới.",
+    hoiLai: "có: hộp «Khôi phục đơn <mã>?» / «Khôi phục hồ sơ <tên>?» / «Khôi phục tài khoản <tên>?» / «Khôi phục dịch vụ <tên>?» / «Khôi phục vai trò <tên>?» / «Khôi phục cấp độ đại lý <tên>?» / «Khôi phục mức hoa hồng «<mô tả>»?» có ô lý do (chữ hộp chờ chủ chọn)",
     hoanTac: "được: «Xoá» lại (người có «Quyền xoá» hoặc Toàn quyền)",
-    duongLenh: ["/api/orders/:x/khoi-phuc", "/api/parties/:x/khoi-phuc", "/api/staff/:x/khoi-phuc"],
-    maNhatKy: ["order_restored", "party_restored", "staff_restored"],
+    duongLenh: ["/api/orders/:x/khoi-phuc", "/api/parties/:x/khoi-phuc", "/api/staff/:x/khoi-phuc", "/api/catalog/:x/khoi-phuc", "/api/pricing/loai-doi-tac/:x/khoi-phuc", "/api/pricing/muc-ta/:x/khoi-phuc", "/api/pricing/hoa-hong/:x/khoi-phuc"],
+    maNhatKy: ["order_restored", "party_restored", "staff_restored", "service_restored", "prc_partner_type_restored", "prc_rate_tier_restored", "prc_commission_rule_restored"],
     noiDat: [
       { tep: "web/thung-rac.ts", chu: "Khôi phục" },
       { tep: "web/order.ts", chu: "Khôi phục" },

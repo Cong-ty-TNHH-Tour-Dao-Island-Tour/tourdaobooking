@@ -149,14 +149,14 @@ test("web/thung-rac.ts: khối «Hồ sơ», «Tài khoản» đọc đúng rout
   assert.match(src, /\/api\/parties\/\$\{encodeURIComponent\(x\.id\)\}\/khoi-phuc/);
   assert.match(src, /\/api\/staff\/\$\{encodeURIComponent\(x\.id\)\}\/khoi-phuc/);
   assert.equal(src.split('nhanLyDo: "Lý do khôi phục (bắt buộc, không ghi số điện thoại)"').length - 1, 1, "một hộp Khôi phục dùng chung, nhãn ô bắt buộc");
-  assert.equal(src.split("nutKhoiPhuc(").length - 1, 4, "hàm dựng nút Khôi phục + ba khối gọi nó");
+  assert.equal(src.split("nutKhoiPhuc(").length - 1, 8, "hàm dựng nút Khôi phục + bảy khối gọi nó (Phần 3 thêm bốn khối cấu hình)");
   assert.doesNotMatch(src, /batBuocLyDo: false/, "Khôi phục luôn bắt buộc lý do (kiemLyDoXoa)");
   assert.match(src, /chuLyDoDaXoa\(x\.lyDo\)/);
   assert.match(src, /nhanKieuHoSo\(x\.loai\)/);
   assert.match(src, /nutLocDaXoa\(/);
   assert.match(src, /hienKhoiDaXoa\(/);
   const html = tho("public/thung-rac.html");
-  for (const id of ["tr-don", "tr-ho-so", "tr-tai-khoan"]) assert.match(html, new RegExp(`<section id="${id}" class="khoi" data-kieu="bang"`));
+  for (const id of ["tr-don", "tr-ho-so", "tr-tai-khoan", "tr-dich-vu", "tr-loai-doi-tac", "tr-cap", "tr-muc"]) assert.match(html, new RegExp(`<section id="${id}" class="khoi" data-kieu="bang"`));
   assert.match(html, /<div id="tr-loc" class="thanh-loc" role="group" aria-label="Lọc theo loại"/);
   assert.match(html, /<a class="nut" data-cap="phu" href="\/staff#quyen-xoa">Quyền xoá theo vai trò<\/a>/, "giữ chữ nút lối sang của ADR-0240 (hết tràn ngang ở 360)");
 });
@@ -180,7 +180,7 @@ test("trang «Dữ liệu đã xoá»: khối rỗng gọn khi trang còn dữ l
   assert.match(src, /toggleAttribute\("data-gon", conDuLieu && dem\[l\] === 0\)/);
   const css = tho("public/app.css");
   assert.match(css, /\.khoi\[data-gon\] \.trang-thai\[data-loai="rong"\] > \.vong \{ display: none; \}/);
-  assert.equal((src.match(/"data-nut-xuong": ""/g) ?? []).length, 3, "ba loại dòng đều đánh dấu nút xuống dưới");
+  assert.equal((src.match(/"data-nut-xuong": ""/g) ?? []).length, 7, "bảy loại dòng đều đánh dấu nút xuống dưới");
   assert.match(css, /\.ds-dong > \.dong\[data-nut-xuong\] > \.dong-chu \{ flex-basis: 100%; \}/);
   assert.match(css, /@container khoi \(min-width: 560px\) \{ body\[data-khung-goc\] \.ds-dong > \.dong\[data-nut-xuong\] > \.dong-chu \{ flex-basis: var\(--kg-cot-dai\); \}/);
 });
@@ -243,4 +243,23 @@ test("Phần 3: khối «Người có cấp riêng» — bộ lọc «Tất cả
   const dt = doc("web/hoa-hong-doi-tac.ts");
   assert.equal((dt.match(/ghepDoiTacRieng\(d\.dong, d\.mucTa\.ganRieng, d\.homNay, !loc\.chiConHieuLuc\)/g) ?? []).length, 2, "lần dựng đầu và mỗi lần đổi bộ lọc");
   assert.match(dt, /if \(hienTai\) hienTai\.ds = tatCa;/, "mở cụm / «Xem dòng ↓» tìm trên đúng danh sách đang hiện");
+});
+
+test("Phần 3 (Task 5a Bước 2): trang «Dữ liệu đã xoá» — bốn khối cấu hình đọc đúng route (bảng hoa hồng MỘT lời gọi cho ba khối), «Khôi phục» đúng route với câu hậu quả dùng chung, mức hiện thời hạn và trạng thái bằng hàm có sẵn", () => {
+  const src = doc("web/thung-rac.ts");
+  assert.match(src, /api<Api\.ThungRacDichVuResponse>\("\/api\/catalog\/thung-rac"\)/);
+  assert.equal((src.match(/api<Api\.ThungRacHoaHongResponse>\("\/api\/pricing\/thung-rac"\)/g) ?? []).length, 1, "một lời gọi cho ba khối Vai người dùng, Cấp độ đại lý, Mức hoa hồng");
+  assert.match(src, /duong: `\/api\/catalog\/\$\{encodeURIComponent\(x\.ma\)\}\/khoi-phuc`/);
+  assert.match(src, /duong: `\/api\/pricing\/loai-doi-tac\/\$\{encodeURIComponent\(x\.ma\)\}\/khoi-phuc`/);
+  assert.match(src, /duong: `\/api\/pricing\/muc-ta\/\$\{encodeURIComponent\(x\.ma\)\}\/khoi-phuc`/);
+  assert.match(src, /duong: `\/api\/pricing\/hoa-hong\/\$\{encodeURIComponent\(x\.id\)\}\/khoi-phuc`/);
+  for (const c of ["HAU_QUA_KHOI_PHUC_DICH_VU", "HAU_QUA_KHOI_PHUC_LOAI", "HAU_QUA_KHOI_PHUC_CAP", "HAU_QUA_KHOI_PHUC_MUC"]) assert.match(src, new RegExp(`hauQua: ${c},`), c);
+  assert.match(src, /nhanHieuLuc\(x\)/, "thời hạn mức: cùng hàm với bảng dòng mức");
+  assert.match(src, /x\.daHuy \? NHAN_TRANG_THAI\.DA_HUY : NHAN_TRANG_THAI\.DA_DONG/, "trạng thái mức: cùng nhãn với bảng dòng mức");
+  assert.doesNotMatch(src, /href: `\/(catalog|hoa-hong)/, "không có màn nào mở thẳng cấu hình đã xoá — dòng hiện đủ loại, mã, tên (quyết định Task 5a)");
+  const html = tho("public/thung-rac.html");
+  for (const [id, ten] of [["tr-dich-vu", "Dịch vụ"], ["tr-loai-doi-tac", "Vai người dùng"], ["tr-cap", "Cấp độ đại lý"], ["tr-muc", "Mức hoa hồng"]]) {
+    assert.match(html, new RegExp(`<h2 id="${id}-tieu-de">${ten}</h2>`), id);
+    assert.match(html, new RegExp(`<div id="${id}-trang-thai"></div>\\s*<div id="${id}-danh-sach" class="ds-dong" hidden></div>`), id);
+  }
 });
