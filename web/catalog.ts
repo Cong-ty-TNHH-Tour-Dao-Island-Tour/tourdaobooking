@@ -184,7 +184,8 @@ function huyHieuTrangThai(tt: TrangThaiDichVu, it: CatalogAdminItem, ngung: HTML
     case "ngung-ngay":
       return ngung ?? null;
     case "ghi-de":
-      return h("span", { class: "huy-hieu", "data-tong": "bien" }, icon("money", 14), "Ghi đè giá");
+      // «Đang ghi đè giá» (cùng tên mục lọc): «Ghi đè giá» đã là tên NÚT mở hộp ghi đè — mỗi tên một nghĩa (Hiến chương 5.27, ADR-0167; người soát cuối 05/12).
+      return h("span", { class: "huy-hieu", "data-tong": "bien" }, icon("money", 14), "Đang ghi đè giá");
     case "dang-ban":
       return h("span", { class: "huy-hieu", "data-tong": "la" }, icon("check", 14), "Đang bán");
   }

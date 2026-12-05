@@ -67,4 +67,14 @@ Chạy từ gốc kho (mỗi kịch bản tự dựng máy thử riêng trên D1
 ## Sau người kiểm độc lập và người chấm giao diện (05/12/2026, phiên điều phối)
 
 - `a2-smoke-order.mjs` dòng câu khoá: chờ câu mới «… số khách (bấm ⋯ rồi chọn “Sửa số khách dịch vụ”) …» — câu chỉ đường tới «⋯» (lần lưu b117abfb5). Chạy trên 6160c63fd trước khi sửa dòng này: đỏ đúng ở câu khoá (bản chép còn chờ câu cũ); các bước trước đó xanh.
-- Bốn chỗ sửa sau chấm giao diện (thẻ Doanh thu Trang chủ không là vùng cuộn; Thanh toán chỉ nhấn «Còn lại»; Khách hàng và Đưa đón kín hàng; mẩu giá ở Dịch vụ & giá không tách «₫») chạy lại ba kịch bản lô 2 ở mục dưới.
+- Bốn chỗ sửa sau chấm giao diện (thẻ Doanh thu Trang chủ không là vùng cuộn; Thanh toán chỉ nhấn «Còn lại»; Khách hàng và Đưa đón kín hàng; mẩu giá ở Dịch vụ & giá không tách «₫») chạy lại ba kịch bản lô 2 ở mục «Kết quả chạy lại» ngay dưới.
+
+## Kết quả chạy lại trên mã cuối (05/12/2026, phiên điều phối; cùng lệnh ở trên, `AXE_JS` + `CHROME_BIN`, ảnh ra thư mục tạm ngoài kho)
+
+| Lần lưu | Kịch bản | Kết quả |
+|---|---|---|
+| `6160c63fd` | `giao-dien-smoke.mjs` · `trang-chu-smoke.mjs` · `danh-muc-nhom-smoke.mjs` | 16/16 · 31/31 · 11/11 bước, thoát 0 |
+| `6160c63fd` | `a2-smoke-order.mjs` | thoát 1 — đỏ đúng ở câu khoá (bản chép còn chờ câu cũ «(nút “Sửa số khách dịch vụ”)»); các bước trước đó xanh |
+| `301d47f8d` (sau bốn chỗ sửa, câu khoá mới) | `a2-smoke-order.mjs` · `trang-chu-smoke.mjs` · `danh-muc-nhom-smoke.mjs` | 12/12 · 31/31 · 11/11 bước, thoát 0 |
+| `2999328b8` (chữ «núm» → «màu» ở khối Chủ đề) | `giao-dien-smoke.mjs` | 16/16 dòng, thoát 0 |
+| lần lưu ngay sau `2999328b8` (huy hiệu «Ghi đè giá» → «Đang ghi đè giá», ba câu Hướng dẫn) | `danh-muc-nhom-smoke.mjs` | 11/11 bước, thoát 0 (chạy trên cây làm việc trước khi lưu, cùng nội dung lần lưu) |

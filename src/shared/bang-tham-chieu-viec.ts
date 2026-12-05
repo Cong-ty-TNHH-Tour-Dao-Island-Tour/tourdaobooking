@@ -4837,7 +4837,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     nhom: "Giao diện công ty",
     manHinh: "Giao diện (đáy trang) › hộp xác nhận ngay trên trang",
     ten: "Áp dụng cho mọi người",
-    thatSuLam: "Lưu chủ đề đang chọn (Tĩnh, Biển hoặc chưa chọn — ADR-0241) cùng bản màu, phông, cỡ chữ đang chỉnh làm giao diện chung của cả công ty; mọi tài khoản thấy ở lần mở trang kế tiếp. Chỉnh thử chỉ hiện trên máy này cho tới khi bấm nút này. Máy chủ kiểm lại mọi núm đang lưu trên nền chủ đề mới: núm nào thành khó đọc thì không lưu và báo tên núm.",
+    thatSuLam: "Lưu chủ đề đang chọn (Tĩnh, Biển hoặc chưa chọn — ADR-0241) cùng bản màu, phông, cỡ chữ đang chỉnh làm giao diện chung của cả công ty; mọi tài khoản thấy ở lần mở trang kế tiếp. Chỉnh thử chỉ hiện trên máy này cho tới khi bấm nút này. Máy chủ kiểm lại mọi màu đã chỉnh riêng trên nền chủ đề mới: màu nào thành khó đọc thì không lưu và báo tên ô màu đó.",
     hoiLai: "có: Áp dụng giao diện này cho mọi người?",
     hoanTac: "được: chỉnh lại rồi Áp dụng, hoặc Về mặc định toàn bộ rồi Áp dụng",
     duongLenh: ["/api/giao-dien"],
@@ -4851,11 +4851,11 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
   },
   {
     nhom: "Giao diện công ty",
-    manHinh: "Giao diện › khối «Chủ đề» › danh sách núm màu đang che chủ đề (mỗi núm một nút); và nút trong dòng núm đã chỉnh khi đang chọn chủ đề (nút «Về mặc định» đổi chữ)",
+    manHinh: "Giao diện › khối «Chủ đề» › danh sách «Các màu sau đang chỉnh riêng nên che màu của chủ đề» (mỗi màu một nút); và nút trong dòng màu đã chỉnh khi đang chọn chủ đề (nút «Về mặc định» đổi chữ)",
     ten: "Về theo chủ đề",
-    thatSuLam: "Bỏ phần chỉnh riêng của MỘT núm trên bản đang chỉnh ở máy này, để núm lấy giá trị của chủ đề đang chọn (chủ đề không đặt núm đó thì về giá trị mặc định). Chưa lưu gì: mọi người chỉ thấy sau khi bấm «Áp dụng cho mọi người».",
+    thatSuLam: "Bỏ phần chỉnh riêng của MỘT màu trên bản đang chỉnh ở máy này, để màu đó lấy giá trị của chủ đề đang chọn (chủ đề không đặt màu đó thì về giá trị mặc định). Chưa lưu gì: mọi người chỉ thấy sau khi bấm «Áp dụng cho mọi người».",
     hoiLai: "không",
-    hoanTac: "được: chỉnh lại núm đó, hoặc «Bỏ thay đổi» để về bản đã lưu",
+    hoanTac: "được: chỉnh lại màu đó, hoặc «Bỏ thay đổi» để về bản đã lưu",
     duongLenh: [],
     maNhatKy: [],
     noiDat: [

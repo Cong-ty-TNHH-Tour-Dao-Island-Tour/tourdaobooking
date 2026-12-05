@@ -1841,7 +1841,8 @@ function nutXoa(order: Order, canModify: boolean): HTMLButtonElement | null {
   if (order.status === "draft" && order.staffId !== staff!.id) return null;
   if (!quyenXoaDon(staff!, { ownerId: order.staffId, assigned: canModify && order.staffId !== staff!.id, coTien: false }).duoc) return null;
   const coTien = order.declaredDeposit > 0 || (tien !== null && (tien.lanThu.length > 0 || tien.coc !== null || tien.daThu !== 0));
-  // Viền đỏ như «Huỷ đơn» (khung gốc: `data-cap="nguy-hiem"`) — một màn chỉ một nút nền đặc (ADR-0234); nền đỏ đặc chỉ ở nút chốt trong hộp.
+  // Viền đỏ (khung gốc: `data-cap="nguy-hiem"`) — một màn chỉ một nút nền đặc (ADR-0234); nền đỏ đặc chỉ ở nút chốt trong hộp. Từ lô 2 (CT-2) «Huỷ đơn» cùng «⋯» là
+  // nút lối chữ (bảng động từ «Huỷ» → lối chữ, trần cap-nut 25) — lệch có chủ ý chờ chủ chọn ở docs/SYSTEM-DESIGN.md §16.
   const nut = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-don" }, "Xoá");
   nut.addEventListener("click", () => {
     if (coTien && luatDonCoTienApCho(staff!)) {
