@@ -255,4 +255,6 @@ Người kiểm xác nhận cả bảy cổng nằm sau ô quyền, trước lô
 
 Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 chờ; typecheck 0 lỗi; e2e 103/103 kịch bản; bất biến D1 local đạt, chỉ có cảnh báo. ⇒ Đủ điều kiện đưa lệnh nhập. Phần lối gỡ T1-A chờ chủ quyết (ruling 40).
 
+**Dòng bổ sung ADR-0238 (Task 7 Bước 3, việc hoãn có người nhận) — xong `da44f6315`** theo nhắc của phiên lập kế hoạch trước lệnh nhập. Mục «Bổ sung sau duyệt (2026-12-05) — Phần 2» chép nguyên văn lời chủ cho P2-1, P2-2 (2026-12-03 18:17) và T1, T2 («Theo khuyến nghị A»), kèm lớp chặn khoản chờ và hệ quả của ruling 40. Cách áp (ruling 18, phần mở rộng của ruling 31 cho kho vé và đơn đã nhập phần mềm kế toán) ghi rõ là chủ duyệt bằng lượt nhập. Tờ khai Kernel 18, dòng 2, trỏ về mục này. 136 tệp bài có đọc ADR, Kernel 18 hay sổ điều phối: 2469 qua, 0 đỏ.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
