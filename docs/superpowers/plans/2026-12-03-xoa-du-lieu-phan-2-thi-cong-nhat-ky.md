@@ -247,4 +247,12 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
    Hậu quả nếu nhập như hiện nay: hồ sơ ở ca này không xoá được. Chặt hơn, không mất tiền, không chạm dữ liệu. Cần chủ quyết: giữ như vậy, hay thêm một loại dòng «cấn trừ» (luật tiền mới ⇒ ADR).
    **Còn lại, nhỏ:** chưa có bài 410 chạy thật riêng cho `coc/chuyen`, `receipt-replacements` và sáu lệnh của vòng thứ nhất (bài quét tĩnh có canh). Sửa chuyến nay bị chặn mỗi khi nhà xe đã xoá còn dòng chi phí đang hiệu lực, kể cả khi lần sửa không đảo dòng nào; trạng thái này chỉ sinh ra do ghi đua hoặc dữ liệu cũ.
 
+**Kiểm độc lập vòng sửa thứ hai (2026-12-05, HEAD `bb284ef13`, báo cáo ngoài kho): ĐẠT**, 0 nghiêm trọng, 0 quan trọng, 2 nhỏ. Hai mục nhỏ:
+- Sửa chuyến và huỷ chuyến chặn dư theo hướng an toàn (đã ghi ở ruling 40).
+- `nhaXeCuaDongMoi` trả rỗng khi chuyến chưa có dòng chi phí; lệnh sau đó tự trả 409.
+
+Người kiểm xác nhận cả bảy cổng nằm sau ô quyền, trước lô, và lấy đúng bên. Nhóm miễn còn 18 mục, không mục nào ghi dòng tiền có cột bên. `R-PTY-XOA-4` đúng nghĩa: đổi `>` thành `<` thì bài đỏ, gỡ cổng ghi phân định thì bài quét đỏ, cả hai đã hoàn nguyên. Người kiểm đồng ý «không có lối gỡ T1-A», nhưng ghi rõ chưa đọc hết mọi đường.
+
+Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 chờ; typecheck 0 lỗi; e2e 103/103 kịch bản; bất biến D1 local đạt, chỉ có cảnh báo. ⇒ Đủ điều kiện đưa lệnh nhập. Phần lối gỡ T1-A chờ chủ quyết (ruling 40).
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
