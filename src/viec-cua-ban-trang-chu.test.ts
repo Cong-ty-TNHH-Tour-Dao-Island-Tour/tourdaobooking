@@ -141,7 +141,7 @@ test("TC-8: dòng «Đang chờ bạn»: phạm vi đứng đầu dòng phụ (�
   assert.match(loi, /const nhan = h\("span", \{ class: "dash-dc-nhan" \}, t\.nhan, phamVi\);/);
   assert.match(loi, /h\("span", \{ class: "dash-dc-chu" \}, nhan, h\("span", \{ class: "dash-dc-phu", role: "status" \}, "Chưa tải được số này — bấm để thử lại"\)\)/);
   assert.match(home, /const chuDauThuong = \(s: string\): string => s\.charAt\(0\)\.toLocaleLowerCase\("vi-VN"\) \+ s\.slice\(1\);/);
-  assert.match(css, /\n  \.dash-dc-dong \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto auto;/, "cột thứ ba cho mũi tên");
+  assert.match(css, /\n  \.dash-dc-dong \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto var\(--icon-md\);/, "cột thứ ba cố định cho mũi tên: dòng lỗi (không mũi tên) vẫn giữ chỗ nên «—» thẳng cột với số các dòng khác");
   assert.match(css, /\n\.dash-mui-ten \{[^}]*color: var\(--c-text-muted\)/, "một luật mũi tên chung cho «Đang chờ bạn» và «Cần xem lại»");
 });
 

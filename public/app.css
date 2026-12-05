@@ -2195,7 +2195,7 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
   .dash-dang-cho { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
   .dash-dc-tieu-de { margin: 0; padding: var(--s3) var(--s4) var(--s1); font-size: var(--fs-step-6); font-weight: var(--fw-heading); line-height: var(--lh-24); color: var(--c-text); }
   .dash-dc-ds { margin: 0; padding: 0; list-style: none; }
-  .dash-dc-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s3); width: 100%; min-height: var(--tap-min); margin: 0; padding: var(--s2) var(--s4); font: inherit; color: var(--c-text); text-align: left; text-decoration: none; background: none; border: 0; border-top: 1px solid var(--c-border); cursor: pointer; transition: background-color var(--m-fast) ease; }
+  .dash-dc-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--icon-md); align-items: center; gap: var(--s3); width: 100%; min-height: var(--tap-min); margin: 0; padding: var(--s2) var(--s4); font: inherit; color: var(--c-text); text-align: left; text-decoration: none; background: none; border: 0; border-top: 1px solid var(--c-border); cursor: pointer; transition: background-color var(--m-fast) ease; }
   .dash-dc-dong:hover { color: var(--c-text); background: var(--c-soft-hover); }
   .dash-dc-dong:focus-visible { outline-offset: calc(-1 * var(--focus-ring)); }
   .dash-dc-chu { display: flex; flex-direction: column; gap: calc(var(--s1) / 2); min-width: 0; }
