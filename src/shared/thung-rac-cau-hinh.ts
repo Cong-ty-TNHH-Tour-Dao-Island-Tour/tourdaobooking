@@ -4,8 +4,8 @@
 // Mã chặn «còn vướng» (`DAU_VUONG_XOA`, `CAU_VUONG_XOA`) ở src/shared/thung-rac-ho-so.ts (tiền tố dv_ cho dịch vụ) — dùng lại `loaiVuongXoa`, `vuongTuDem`, `thanVuongXoa`, `vuongSauGac`.
 // KHÔNG thêm gì vào src/shared/thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte). Import kèm đuôi .ts. Test cạnh tệp: thung-rac-cau-hinh.test.ts.
 
-/** Loại cấu hình xoá được. Task 3 mở rộng (loại đối tác, cấp, mức). */
-export type LoaiCauHinhXoa = "dich_vu";
+/** Loại cấu hình xoá được: dịch vụ (Task 2); vai trò — loại đối tác của bảng hoa hồng (Task 3). */
+export type LoaiCauHinhXoa = "dich_vu" | "loai_doi_tac";
 
 /**
  * Câu 503 của cổng ghi `ctx.chanGhiCauHinhDaXoa` khi không đọc được Thùng rác (hàm tiêm thiếu / đọc lỗi / loại chưa dựng) — từ chối kín, không đoán «còn sống» (khuôn `CAU_CHUA_KIEM_HO_SO`).
@@ -13,6 +13,8 @@ export type LoaiCauHinhXoa = "dich_vu";
  */
 export const CAU_CHUA_KIEM_CAU_HINH: Readonly<Record<LoaiCauHinhXoa, string>> = {
   dich_vu: "Chưa kiểm được dịch vụ này. Thử lại sau ít phút.",
+  // ADR-0238 Phần 3, Task 3 — CHỜ CHỦ CHỌN, khai bảng tham chiếu «Câu báo của lệnh Xoá và Khôi phục vai trò, cấp độ đại lý, mức hoa hồng».
+  loai_doi_tac: "Chưa kiểm được vai trò này. Thử lại sau ít phút.",
 };
 
 /**
@@ -32,3 +34,20 @@ export const MA_CHUA_NGUNG_BAN = "chua_ngung_ban";
 export const CAU_DICH_VU_CHUA_NGUNG_BAN = "Dịch vụ này đang bán. Hãy «Ngừng bán» trước rồi mới xoá.";
 /** Lệnh Khôi phục dịch vụ không có dòng mở (đã khôi phục / chưa từng xoá). CHỜ CHỦ CHỌN. */
 export const CAU_DICH_VU_KHONG_O_THUNG_RAC = "Dịch vụ này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.";
+
+// ---- Vai trò (loại đối tác) — ADR-0238 Phần 3, Task 3. CHỜ CHỦ CHỌN (AI viết 2026-12-05), khai bảng tham chiếu «Câu báo của lệnh Xoá và Khôi phục vai trò, cấp độ đại lý, mức hoa hồng». ----
+/** Mã máy chung của 409 «chưa tắt» cho vai trò, cấp, mức (mỗi loại câu riêng). */
+export const MA_CHUA_TAT = "chua_tat";
+/**
+ * «Đã tắt» của vai trò — điều kiện bắt buộc để xoá (kế hoạch «Đã tắt là điều kiện bắt buộc»): CẢ HAI cờ cùng tắt — `pty_role_type.active` của parties (trigger `xoa_ld_trash_chua_tat`
+ * xét ở CSDL) VÀ `prc_beneficiary_role.active` của pricing (chỉ ở máy chủ: câu đọc trước lô + câu gác trong lô mang dấu `DAU_LOAI_CON_HUONG` — parties không có cạnh tới pricing, ruling 11).
+ */
+export const loaiDaTat = (l: { dangBat: boolean; huongBat: boolean }): boolean => !l.dangBat && !l.huongBat;
+export const CAU_LOAI_CHUA_TAT = "Vai trò này đang bật. Hãy «Tắt» vai trò trước rồi mới xoá.";
+/** Năm vai bên ngoài có sẵn (không cờ loại đối tác) không tắt được nên không xoá được (kế hoạch «Năm loại đối tác có sẵn»). */
+export const MA_LOAI_CO_SAN = "loai_co_san";
+export const CAU_LOAI_CO_SAN = "Đây là vai trò có sẵn của Nền tảng nên không tắt và không xoá được.";
+export const CAU_LOAI_KHONG_O_THUNG_RAC = "Vai trò này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.";
+/** Dấu câu gác «dòng được hưởng vẫn tắt» trong lô Xoá vai trò (pricing dựng): ai đó bật lại giữa lúc đọc và lúc ghi ⇒ cả lô lui, route trả 409 «chưa tắt». */
+export const DAU_LOAI_CON_HUONG = "xoa_cau_hinh_loai_con_duoc_huong";
+export const laLoiLoaiConHuong = (e: unknown): boolean => (e instanceof Error ? e.message : String(e)).includes(DAU_LOAI_CON_HUONG);

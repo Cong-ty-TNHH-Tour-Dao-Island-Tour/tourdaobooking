@@ -217,7 +217,7 @@ const GIOI_HAN_THEM = defineSql("pricing", "entry_limit_insert",
 
 // ===== Cấp cho đối tác tự đăng ký (ADR-0209; migration 0172) =====
 // MỘT đoạn «dòng hiệu lực của loại X lúc T» cho cả đọc lẫn ghi: `valid_from_at` lớn nhất ≤ T (UNIQUE theo loại + mốc nên không hoà). Đoạn nhận hai chỗ giữ tham số đặt tên ở nơi dùng.
-const HIEU_LUC = (loai: string, luc: string) =>
+export const HIEU_LUC = (loai: string, luc: string) =>
   `(SELECT e.id FROM prc_signup_tier_policy e WHERE e.role_type_code = ${loai} AND e.valid_from_at <= ${luc} ORDER BY e.valid_from_at DESC LIMIT 1)`;
 const CS_DK_HIEU_LUC = defineSql("pricing", "signup_tier_effective_all",
   `SELECT p.id, p.role_type_code, p.tier_code, p.valid_from_at FROM prc_signup_tier_policy p WHERE p.id = ${HIEU_LUC("p.role_type_code", "?1")}`);

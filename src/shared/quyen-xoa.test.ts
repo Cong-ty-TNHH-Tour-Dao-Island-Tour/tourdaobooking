@@ -2,7 +2,7 @@
 // chỉ Toàn quyền» (ô `data.restore` — không viết cứng mã quyền). Thứ tự xét cố định: khong_co_quyen_xoa → ngoai_pham_vi → don_co_tien.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, cauTuChoiXoa, quyenXoaDichVu, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan, type MaTuChoiXoa } from "./quyen-xoa.ts";
+import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA, cauTuChoiXoa, quyenXoaCauHinhHoaHong, quyenXoaDichVu, quyenXoaDon, quyenXoaHoSo, quyenXoaTaiKhoan, type MaTuChoiXoa } from "./quyen-xoa.ts";
 import { TIEN_CHI_TOAN_QUYEN_MESSAGE } from "./roles.ts";
 import type { PermissionCode } from "./permissions.ts";
 
@@ -152,4 +152,22 @@ test("dịch vụ: tài khoản lai giữ quyền Đối tác bị từ chối d
   assert.match(CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu, /dịch vụ/);
   assert.equal(cauTuChoiXoa("ngoai_pham_vi", "dich_vu"), CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu);
   assert.notEqual(CAU_NGOAI_PHAM_VI_THEO_LOAI.dich_vu, CAU_TU_CHOI_XOA.ngoai_pham_vi, "câu của dịch vụ không phải câu của đơn");
+});
+
+test("vai trò / cấp độ đại lý / mức hoa hồng (ADR-0238 Phần 3, Task 3): «Quyền xoá» + ô sửa bảng hoa hồng (partner.commission.write — Kế toán, Quản trị, Toàn quyền) → được; Quản lý bán hàng có «Quyền xoá» → ngoai_pham_vi; thiếu mã → khong_co_quyen_xoa", () => {
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("kt", "ACCOUNTING", "DATA_TRASH")), { duoc: true });
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("qt", "ADMIN", "DATA_TRASH")), { duoc: true });
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("tq", "SUPER_ADMIN")), { duoc: true });
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("ql", "SALES", "SALES_MANAGER", "DATA_TRASH")), { duoc: false, ma: "ngoai_pham_vi" });
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("bh", "SALES", "DATA_TRASH")), { duoc: false, ma: "ngoai_pham_vi" });
+  for (const v of [["ADMIN"], ["ACCOUNTING"], ["SALES", "SALES_MANAGER"], ["PARTNER"], ["HR"]] as PermissionCode[][]) {
+    assert.deepEqual(quyenXoaCauHinhHoaHong(ai("x", ...v)), { duoc: false, ma: "khong_co_quyen_xoa" }, v.join("+"));
+  }
+});
+
+test("vai trò / cấp / mức: tài khoản lai giữ quyền Đối tác bị từ chối dù có «Quyền xoá» và ô sửa bảng hoa hồng (holdsPartner); câu «ngoài phạm vi» riêng của bảng hoa hồng", () => {
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("lai", "ACCOUNTING", "PARTNER", "DATA_TRASH")), { duoc: false, ma: "ngoai_pham_vi" });
+  assert.deepEqual(quyenXoaCauHinhHoaHong(ai("lai", "ACCOUNTING", "PARTNER")), { duoc: false, ma: "khong_co_quyen_xoa" });
+  assert.match(CAU_NGOAI_PHAM_VI_THEO_LOAI.hoa_hong, /hoa hồng/);
+  assert.equal(cauTuChoiXoa("ngoai_pham_vi", "hoa_hong"), CAU_NGOAI_PHAM_VI_THEO_LOAI.hoa_hong);
 });

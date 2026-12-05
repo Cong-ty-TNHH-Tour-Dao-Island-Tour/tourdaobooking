@@ -905,6 +905,18 @@ export interface DichVuTrongThungRacDto {
 export interface ThungRacDichVuResponse {
   dichVu: DichVuTrongThungRacDto[];
 }
+/** ADR-0238 Phần 3 (Task 3): một vai trò (loại đối tác) đang ở Thùng rác — trang «Thùng rác», chỉ Toàn quyền. Tên của vai trò; `lyDo` NULL ⇒ «Không nêu lý do». */
+export interface LoaiDoiTacTrongThungRacDto {
+  ma: string;
+  ten: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+/** `GET /api/pricing/thung-rac` — khối của bảng hoa hồng ở trang «Thùng rác». */
+export interface ThungRacHoaHongResponse {
+  loaiDoiTac: LoaiDoiTacTrongThungRacDto[];
+}
 export interface TaiKhoanTrongThungRacDto {
   id: string;
   tenHienThi: string;

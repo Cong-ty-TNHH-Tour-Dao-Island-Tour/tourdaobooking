@@ -1,0 +1,368 @@
+// ADR-0238 Phần 3, Task 3 — lệnh «Xoá» và «Khôi phục» VAI TRÒ (loại đối tác), CẤP ĐỘ ĐẠI LÝ, MỨC HOA HỒNG qua ROUTE THẬT (khung tests/audit/harness.mjs — router + mọi module trên SQLite
+// dựng từ migrations; gốc lắp ráp thật nên điều kiện chặn ghép ở src/index.ts được chạy). Kế hoạch docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-3-cau-hinh.md Task 3: tiêu chí 1, 5, 7, 12
+// của ADR-0238; «đã tắt là điều kiện bắt buộc» (ruling 11); từng thứ «đang áp» ⇒ 409 nêu đúng tên việc (ruling 5, 6, 10); câu gác đứng trước câu chèn (ruling 12); Trọng tâm 4, 5.
+// Khuôn: src/thung-rac-dich-vu.test.ts (Task 2). Tên, số ở đây là dữ liệu GIẢ. Dữ liệu cấu hình con gieo qua lệnh thật hoặc bằng ĐÚNG bộ cột của câu chèn thật của module chủ.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
+import { seedStaff, world } from "../tests/audit/harness.mjs";
+import { A, ADM, PARTNER, SUP } from "../tests/audit/xac-nhan-khung.mjs";
+import { CAU_DA_XOA, CHU_KHONG_NEU_LY_DO } from "./shared/thung-rac.ts";
+import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA } from "./shared/quyen-xoa.ts";
+import { CAU_CHUA_KIEM_XOA, CAU_VUONG_XOA, MA_CON_VUONG, type MaVuongXoa } from "./shared/thung-rac-ho-so.ts";
+import { CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC } from "./shared/thung-rac-cau-hinh.ts";
+
+interface Check { code: string; sql: string; level: string; mode?: "rows"; dem?: (rows: unknown[]) => number }
+const { CHECKS, demViPham } = (await import(new URL("../scripts/audit-checks.mjs", import.meta.url).href)) as { CHECKS: Check[]; demViPham: (c: Check, rows: unknown[]) => number };
+
+const QT = "0e238361-0000-4000-8000-000000000001"; // Quản trị + Quyền xoá
+const KT = "0e238361-0000-4000-8000-000000000002"; // Kế toán + Quyền xoá
+const QL = "0e238361-0000-4000-8000-000000000003"; // Quản lý bán hàng + Quyền xoá (cấp riêng) — không có ô sửa bảng hoa hồng
+const LAI = "0e238361-0000-4000-8000-000000000004"; // Kế toán + Đối tác + Quyền xoá (tài khoản lai, hình dạng kiểu cũ)
+const AT = "2026-11-01T00:00:00.000Z";
+const T0 = "2026-01-01T00:00:00.000Z";
+const LY_DO_KP = "Xoá nhầm, lấy lại";
+
+function setup(tuyChon: Record<string, unknown> = {}) {
+  const w = world(tuyChon);
+  seedStaff(w.sqlite, { id: A, phone: "0900000001", name: "An", perms: ["SALES"] });
+  seedStaff(w.sqlite, { id: ADM, phone: "0900000003", name: "Quản trị", perms: ["ADMIN"] });
+  seedStaff(w.sqlite, { id: SUP, phone: "0900000007", name: "Chủ", perms: ["SUPER_ADMIN"] });
+  seedStaff(w.sqlite, { id: PARTNER, phone: "0900000008", name: "Đối tác", perms: ["PARTNER"] });
+  seedStaff(w.sqlite, { id: QT, phone: "0907238361", name: "Quản Trị Xoá", perms: ["ADMIN", "DATA_TRASH"] });
+  seedStaff(w.sqlite, { id: KT, phone: "0907238362", name: "Kế Toán Xoá", perms: ["ACCOUNTING", "DATA_TRASH"] });
+  seedStaff(w.sqlite, { id: QL, phone: "0907238363", name: "Quản Lý Xoá", perms: ["SALES", "SALES_MANAGER", "DATA_TRASH"], vai: "SALES_MANAGER" });
+  // ADR-0240 (R-STF-XOA-2): tài khoản có vai giữ «Quyền xoá» khi công tắc tắt phải có dòng «Cộng thêm» — đúng hình dữ liệu thật.
+  w.sqlite.prepare("INSERT INTO stf_permission_adjustment (id, staff_id, permission_type_code, direction, reason, valid_from_at, created_at, updated_at) VALUES ('adj-ql-xoa-hh', ?, 'DATA_TRASH', 'ADD', 'cấp riêng', ?, ?, ?)").run(QL, AT, AT, AT);
+  return w;
+}
+type W = ReturnType<typeof setup>;
+
+const ngayVn = (n = 0): string => new Date(Date.now() + 7 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10);
+let soMa = 0;
+const mid = (p: string) => `${p}-${++soMa}`;
+const than = (lyDo: unknown) => (lyDo === undefined ? {} : { lyDo });
+const ma = (r: { json: any }) => r.json?.error?.code;
+const nhatKy = (w: W, action: string, id: string) =>
+  (w.q("SELECT staff_id, target_type, target_id, detail FROM audit_log WHERE action = ? AND target_id = ?", action, id) as { staff_id: string; target_type: string; target_id: string; detail: string }[]).map((x) => ({ ...x }));
+function kiemDuLieu(w: W): { fail: number; loi: string[] } {
+  let fail = 0;
+  const loi: string[] = [];
+  for (const c of CHECKS) {
+    if (c.level !== "fail") continue;
+    const n = demViPham(c, w.sqlite.prepare(c.sql.replace(/\s+/g, " ").trim()).all());
+    fail += n;
+    if (n > 0) loi.push(`${c.code}: ${n}`);
+  }
+  return { fail, loi };
+}
+const cho = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+
+// ---- Vai trò (loại đối tác) ------------------------------------------------------------------------------------------------------------------------------------------
+/** Thêm vai trò QUA ROUTE (Kế toán — ô partner.commission.write). Trả mã `LD_…`. */
+async function themLoai(w: W, ten = mid("Vai thử")): Promise<string> {
+  const r = await w.call("POST", "/api/pricing/loai-doi-tac", { as: KT, body: { ten } });
+  assert.equal(r.status, 201, r.text);
+  return r.json.loai.code as string;
+}
+async function tatLoai(w: W, code: string, bat = false) {
+  const r = await w.call("POST", `/api/pricing/loai-doi-tac/${code}/${bat ? "bat" : "tat"}`, { as: KT });
+  assert.equal(r.status, 200, r.text);
+}
+const xoaLoai = (w: W, as: string, code: string, lyDo?: unknown) => w.call("POST", `/api/pricing/loai-doi-tac/${code}/xoa`, { as, body: than(lyDo) });
+const kpLoai = (w: W, as: string, code: string, lyDo: unknown) => w.call("POST", `/api/pricing/loai-doi-tac/${code}/khoi-phuc`, { as, body: than(lyDo) });
+const dongMoLoai = (w: W, code: string) => (w.q("SELECT reason, deleted_by FROM pty_role_type_trash WHERE role_type_code = ? AND restored_at IS NULL", code) as { reason: string | null; deleted_by: string }[]).map((x) => ({ ...x }));
+/** Hồ sơ cá nhân (khuôn gieo của bài 0199). */
+function hoSo(w: W): string {
+  const id = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO pty_party (id, party_kind, display_name, active, created_at, updated_at) VALUES (?, 'PERSON', 'Người Thử', 1, ?, ?)").run(id, T0, T0);
+  w.sqlite.prepare("INSERT INTO pty_person (party_id, given_name, created_at, updated_at) VALUES (?, 'Thử', ?, ?)").run(id, T0, T0);
+  return id;
+}
+/** Vai của hồ sơ — ĐÚNG bộ cột của câu `insert_role` (parties). */
+const vai = (w: W, partyId: string, code: string, tu: string, den: string | null) =>
+  w.sqlite.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, location_id, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, ?, ?, ?, 's', ?, 's')")
+    .run(crypto.randomUUID(), partyId, code, tu, den, T0, T0);
+/** Hồ sơ vào Thùng rác — ĐÚNG bộ cột của câu chèn `pty_party_trash` (parties/thung-rac-repo.ts). */
+const hoSoVaoThungRac = (w: W, partyId: string) =>
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, NULL, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), partyId, AT, SUP, AT, SUP, AT, SUP);
+/** Cấp đang mở — ĐÚNG bộ cột của câu `rate_tier_insert`. */
+function capMo(w: W): string {
+  const code = `MT_${String(++soMa).padStart(8, "0").replace(/\d/g, (c) => "ABCDEFGHIJ"[Number(c)]!)}`;
+  w.sqlite.prepare("INSERT INTO prc_rate_tier (code, name, name_key, active, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 1, ?, 's', ?, 's')").run(code, `Cấp ${code}`, code.toLowerCase(), T0, T0);
+  return code;
+}
+/** Mức hoa hồng của vai trò — ĐÚNG bộ cột của câu `rule_insert` (pricing). */
+const mucVai = (w: W, code: string, tu: string, den: string | null) => {
+  const id = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO prc_commission_rule (id, target_party_id, target_role_code, scope, catalog_code, group_code, kind, rate_bp, per_pax_amount, valid_from_date, valid_to_date, note,
+    created_at, created_by, updated_at, updated_by, target_tier_code) VALUES (?, NULL, ?, 'ALL', NULL, NULL, 'RATE', 300, NULL, ?, ?, NULL, ?, 's', ?, 's', NULL)`).run(id, code, tu, den, T0, T0);
+  return id;
+};
+/** Gắn vai trò ↔ cấp — ĐÚNG bộ cột của câu `role_tier_insert`. */
+const ganCap = (w: W, code: string, tier: string, tu: string, den: string | null) =>
+  w.sqlite.prepare("INSERT INTO prc_role_tier (id, role_type_code, tier_code, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, 's', ?, 's')")
+    .run(crypto.randomUUID(), code, tier, tu, den, T0, T0);
+/** Luật bán theo dịch vụ — ĐÚNG bộ cột của câu chèn luật bán (khuôn bài Task 2). */
+function luatBan(w: W, code: string, tu: string, den: string | null) {
+  const dv = mid("ZLB").replace("-", "");
+  w.sqlite.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES (?, 'Tour luật bán', 'perPax', 300000, 1, '2026-01-01', '2026-01-01')").run(dv);
+  w.sqlite.prepare("INSERT INTO prc_sales_block (id, role_type_code, scope, catalog_code, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'SERVICE', ?, ?, ?, ?, 's', ?, 's')")
+    .run(crypto.randomUUID(), code, dv, tu, den, T0, T0);
+}
+/** «Cấp cho đối tác tự đăng ký» — ĐÚNG bộ cột của câu `signup_tier_insert`. `tier` null = «Theo cấp của vai trò». */
+const capDangKy = (w: W, code: string, tier: string | null, luc: string) =>
+  w.sqlite.prepare("INSERT INTO prc_signup_tier_policy (id, role_type_code, tier_code, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 's', ?, 's')")
+    .run(crypto.randomUUID(), code, tier, luc, luc, luc);
+/** Phiếu đăng ký: chèn ĐANG ĐIỀN (đúng câu PHIEU_MOI), đặt loại, rồi chuyển trạng thái theo đồ thị. */
+function phieu(w: W, code: string, toi: ("CHO_XAC_MINH" | "TU_CHOI")[]) {
+  const id = `DK_${String(++soMa).padStart(8, "0").replace(/\d/g, (c) => "ABCDEFGHIJ"[Number(c)]!)}`;
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, expires_at, created_at, created_by, updated_at, updated_by) VALUES (?, 'PERSON', 'DANG_DIEN', '', ?, ?, NULL, ?, NULL)").run(id, "2030-01-01T00:00:00.000Z", AT, AT);
+  w.sqlite.prepare("UPDATE dk_registration SET role_code = ?, updated_at = ? WHERE id = ?").run(code, AT, id);
+  for (const t of toi) w.sqlite.prepare("UPDATE dk_registration SET status = ?, updated_at = ? WHERE id = ?").run(t, AT, id);
+}
+/** Danh sách mở đăng ký QUA ROUTE (Toàn quyền, «Nhận đăng ký mới» tắt — không cần chính sách riêng tư). */
+async function moDangKy(w: W, loaiMo: string[]) {
+  await cho();
+  const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
+  assert.equal(cs.status, 200, cs.text);
+  const r = await w.call("POST", "/api/dang-ky/chinh-sach", { as: SUP, body: { nhanDangKy: false, loaiMo, dangHieuLuc: cs.json.id } });
+  assert.equal(r.status, 200, r.text);
+}
+
+test("vai trò — tiêu chí 1, 5, 12: thiếu mã ⇒ 403; Quản lý bán hàng / tài khoản lai có mã ⇒ 403 ngoài phạm vi; vai có sẵn ⇒ 409; đang bật hoặc lệch cờ ⇒ 409 chưa tắt; Kế toán xoá được, reason NULL, nhật ký mã không tên; người xoá không tự khôi phục; Thùng rác chỉ Toàn quyền", async () => {
+  const w = setup();
+  seedStaff(w.sqlite, { id: LAI, phone: "0907238364", name: "Lai Kế Đối", perms: ["ACCOUNTING", "PARTNER", "DATA_TRASH"] });
+  const x = await themLoai(w, "Vai Xoá Zq9");
+  for (const as of [ADM, A]) {
+    const r = await xoaLoai(w, as, x);
+    assert.equal(r.status, 403, `${as}: ${r.text}`);
+    assert.deepEqual(r.json.error, { code: "khong_co_quyen_xoa", message: CAU_TU_CHOI_XOA.khong_co_quyen_xoa });
+  }
+  for (const as of [QL, LAI]) {
+    const r = await xoaLoai(w, as, x);
+    assert.equal(r.status, 403, `${as}: ${r.text}`);
+    assert.deepEqual(r.json.error, { code: "ngoai_pham_vi", message: CAU_NGOAI_PHAM_VI_THEO_LOAI.hoa_hong }, "Quản lý bán hàng không sửa được bảng hoa hồng; tài khoản lai giữ quyền Đối tác");
+  }
+  assert.equal((await xoaLoai(w, PARTNER, x)).status, 403, "Đối tác không qua cổng văn phòng");
+  assert.equal((await xoaLoai(w, KT, "ma bad")).status, 404);
+  assert.equal((await xoaLoai(w, KT, "LD_KHONGCO")).status, 404, "mã đúng dạng mà không có ⇒ 404");
+  const coSan = await xoaLoai(w, KT, "TRAVEL_AGENCY");
+  assert.equal(coSan.status, 409, coSan.text);
+  assert.deepEqual(coSan.json.error, { code: "loai_co_san", message: CAU_LOAI_CO_SAN });
+  // Đã tắt là điều kiện bắt buộc — CẢ HAI cờ (ruling 11).
+  const dangBat = await xoaLoai(w, KT, x);
+  assert.equal(dangBat.status, 409, dangBat.text);
+  assert.deepEqual(dangBat.json.error, { code: "chua_tat", message: CAU_LOAI_CHUA_TAT });
+  await tatLoai(w, x);
+  w.sqlite.prepare("UPDATE prc_beneficiary_role SET active = 1 WHERE role_type_code = ?").run(x); // lệch cờ (đặt tay)
+  assert.equal(ma(await xoaLoai(w, KT, x)), "chua_tat", "dòng được hưởng còn bật ⇒ chưa tắt");
+  w.sqlite.prepare("UPDATE prc_beneficiary_role SET active = 0 WHERE role_type_code = ?").run(x);
+  assert.equal((await xoaLoai(w, KT, x, "khách 0912345678 nhờ xoá")).status, 400, "lý do có số điện thoại");
+  assert.deepEqual(dongMoLoai(w, x), [], "mọi lần bị từ chối không ghi dòng Thùng rác");
+
+  const r = await xoaLoai(w, KT, x);
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json, { ok: true });
+  assert.deepEqual(dongMoLoai(w, x), [{ reason: null, deleted_by: KT }], "reason NULL khi không nêu lý do");
+  const nk = nhatKy(w, "prc_partner_type_trashed", x);
+  assert.deepEqual(nk, [{ staff_id: KT, target_type: "ledger", target_id: x, detail: CHU_KHONG_NEU_LY_DO }]);
+  assert.equal(JSON.stringify(nk).includes("Zq9"), false, "nhật ký không mang tên vai trò");
+  const lan2 = await xoaLoai(w, QT, x);
+  assert.equal(lan2.status, 409, lan2.text);
+  assert.deepEqual(lan2.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  for (const as of [KT, QT]) assert.equal((await kpLoai(w, as, x, LY_DO_KP)).status, 403, `tiêu chí 12: ${as}`);
+
+  const tr = await w.call("GET", "/api/pricing/thung-rac", { as: SUP });
+  assert.equal(tr.status, 200, tr.text);
+  assert.equal(tr.json.loaiDoiTac.length, 1);
+  assert.deepEqual({ ...tr.json.loaiDoiTac[0], xoaLuc: typeof tr.json.loaiDoiTac[0].xoaLuc }, { ma: x, ten: "Vai Xoá Zq9", nguoiXoa: "Kế Toán Xoá", xoaLuc: "string", lyDo: null });
+  for (const as of [QT, KT, QL, ADM, A]) assert.equal((await w.call("GET", "/api/pricing/thung-rac", { as })).status, 403, as);
+});
+
+test("vai trò — tiêu chí 7 + khôi phục: chỉ Toàn quyền, bắt buộc lý do; mọi dòng của vai trò y nguyên; vẫn tắt; luật fail của audit-checks = 0 trước / sau xoá / sau khôi phục; khôi phục hai lần ⇒ 409; xoá lại được", async () => {
+  const w = setup();
+  const x = await themLoai(w);
+  await tatLoai(w, x);
+  const chup = () => ({ loai: w.q("SELECT * FROM pty_role_type WHERE code = ?", x), huong: w.q("SELECT * FROM prc_beneficiary_role WHERE role_type_code = ?", x) });
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "trước khi xoá");
+  const truoc = chup();
+  assert.equal((await xoaLoai(w, QT, x, "Không dùng nữa")).status, 200);
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi xoá");
+  assert.deepEqual(chup(), truoc, "xoá không sửa dòng nào của vai trò");
+  assert.equal((await kpLoai(w, SUP, x, "")).status, 400, "khôi phục bắt buộc lý do");
+  assert.equal((await kpLoai(w, SUP, x, "khách 0912345678")).status, 400, "lý do khôi phục không mang số điện thoại");
+  const kp = await kpLoai(w, SUP, x, LY_DO_KP);
+  assert.equal(kp.status, 200, kp.text);
+  assert.deepEqual(chup(), truoc, "khôi phục: mọi dòng y nguyên — vẫn tắt");
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi khôi phục");
+  assert.deepEqual(nhatKy(w, "prc_partner_type_restored", x), [{ staff_id: SUP, target_type: "ledger", target_id: x, detail: LY_DO_KP }]);
+  const lan2 = await kpLoai(w, SUP, x, LY_DO_KP);
+  assert.equal(lan2.status, 409, lan2.text);
+  assert.deepEqual(lan2.json.error, { code: "khong_o_thung_rac", message: CAU_LOAI_KHONG_O_THUNG_RAC });
+  assert.equal((await kpLoai(w, SUP, "LD_KHONGCO", LY_DO_KP)).status, 404);
+  assert.equal((await xoaLoai(w, KT, x)).status, 200, "khôi phục (vẫn tắt) rồi xoá lại được");
+  assert.equal((w.q("SELECT count(*) AS n FROM pty_role_type_trash WHERE role_type_code = ?", x)[0] as { n: number }).n, 2, "lịch sử xoá / khôi phục giữ đủ");
+});
+
+/** Mỗi việc: gieo bản «đang áp» (hoặc sắp áp) và bản «đã hết» (không chặn) khi vai trò CÒN BẬT (trigger «đang bật» có sẵn), rồi mới tắt. */
+const VIEC_LOAI: { ma: MaVuongXoa; dangAp: (w: W, code: string) => Promise<void> | void; daHet: (w: W, code: string) => Promise<void> | void; tatBangTay?: true }[] = [
+  {
+    ma: "ld_ho_so_mang",
+    dangAp: (w, code) => { vai(w, hoSo(w), code, ngayVn(-10), null); },
+    daHet: (w, code) => { vai(w, hoSo(w), code, ngayVn(-30), ngayVn(-1)); vai(w, hoSo(w), code, ngayVn(-30), ngayVn(0)); }, // kết thúc hôm nay: `conMo` = false (gộp không chép)
+  },
+  {
+    ma: "ld_muc_hoa_hong",
+    dangAp: (w, code) => { mucVai(w, code, ngayVn(-5), null); },
+    daHet: (w, code) => {
+      mucVai(w, code, ngayVn(-60), ngayVn(-31));
+      const huy = mucVai(w, code, ngayVn(-30), ngayVn(-20));
+      w.sqlite.prepare("UPDATE prc_commission_rule SET voided_at = ?, voided_by = 's', updated_at = ? WHERE id = ?").run(AT, AT, huy);
+    },
+  },
+  { ma: "ld_gan_cap", dangAp: (w, code) => { ganCap(w, code, capMo(w), ngayVn(3), null); }, daHet: (w, code) => { ganCap(w, code, capMo(w), ngayVn(-30), ngayVn(-1)); } },
+  // Luật bán chưa hết hạn chặn chính lệnh Tắt (R-PRC-8) ⇒ chỉ có ở dữ liệu lệch cờ (đặt tay): tắt bằng SQL — điều kiện này là lưới.
+  { ma: "ld_luat_ban", dangAp: (w, code) => luatBan(w, code, ngayVn(3), null), daHet: (w, code) => luatBan(w, code, ngayVn(-30), ngayVn(-1)), tatBangTay: true },
+  {
+    ma: "ld_cap_tu_dang_ky",
+    dangAp: async (w, code) => { await cho(); capDangKy(w, code, capMo(w), new Date().toISOString()); },
+    daHet: async (w, code) => { await cho(); capDangKy(w, code, capMo(w), new Date().toISOString()); await cho(); capDangKy(w, code, null, new Date().toISOString()); }, // dòng hiện hành = «Theo cấp của vai trò»
+  },
+  { ma: "ld_phieu_dang_ky", dangAp: (w, code) => phieu(w, code, ["CHO_XAC_MINH"]), daHet: (w, code) => { phieu(w, code, []); phieu(w, code, ["TU_CHOI"]); } }, // đang điền / đã từ chối không chặn
+  { ma: "ld_mo_dang_ky", dangAp: (w, code) => moDangKy(w, [code]), daHet: async (w, code) => { await moDangKy(w, [code]); await moDangKy(w, []); } },
+];
+
+test("vai trò — từng thứ «đang áp» (hồ sơ mang vai, mức, gắn cấp, luật bán, cấp tự đăng ký, phiếu chờ văn phòng, danh sách mở đăng ký) ⇒ 409 nêu đúng tên việc; bản đã hết / đã kết thúc không chặn", async () => {
+  const w = setup();
+  for (const v of VIEC_LOAI) {
+    const x = await themLoai(w);
+    await v.dangAp(w, x);
+    if (v.tatBangTay) {
+      w.sqlite.prepare("UPDATE pty_role_type SET active = 0 WHERE code = ?").run(x);
+      w.sqlite.prepare("UPDATE prc_beneficiary_role SET active = 0 WHERE role_type_code = ?").run(x);
+    } else await tatLoai(w, x);
+    const r = await xoaLoai(w, KT, x);
+    assert.equal(r.status, 409, `${v.ma}: ${r.text}`);
+    assert.equal(r.json.error.code, MA_CON_VUONG);
+    assert.deepEqual(r.json.vuong, [{ ma: v.ma, cau: CAU_VUONG_XOA[v.ma](1) }], v.ma);
+    assert.equal(r.json.error.message, CAU_VUONG_XOA[v.ma](1));
+    assert.deepEqual(dongMoLoai(w, x), [], `${v.ma}: không dòng Thùng rác`);
+  }
+  const ok = await themLoai(w);
+  for (const v of VIEC_LOAI) await v.daHet(w, ok);
+  await tatLoai(w, ok);
+  const r = await xoaLoai(w, KT, ok);
+  assert.equal(r.status, 200, r.text);
+});
+
+test("vai trò — ruling 10: hồ sơ đã xoá vẫn tính là đang mang vai, vai có ngày kết thúc ở tương lai cũng tính (vị từ conMo); câu nói «trong đó N hồ sơ đã xoá — nhờ Toàn quyền khôi phục hồ sơ, gỡ vai rồi xoá lại»", async () => {
+  const w = setup();
+  const x = await themLoai(w);
+  const [p1, p2] = [hoSo(w), hoSo(w)];
+  vai(w, p1, x, ngayVn(-10), null);
+  vai(w, p2, x, ngayVn(-10), ngayVn(1)); // còn hạn tới mai: lô gộp hồ sơ vẫn chép dòng này (conMo)
+  hoSoVaoThungRac(w, p2);
+  await tatLoai(w, x);
+  const r = await xoaLoai(w, KT, x);
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json.vuong, [{ ma: "ld_ho_so_mang", cau: CAU_VUONG_XOA.ld_ho_so_mang(2) }, { ma: "ld_ho_so_da_xoa", cau: CAU_VUONG_XOA.ld_ho_so_da_xoa(1) }]);
+  assert.match(r.json.error.message, /Trong đó 1 hồ sơ đã xoá — hãy nhờ Toàn quyền khôi phục hồ sơ, gỡ vai rồi xoá lại\./);
+  assert.doesNotMatch(r.json.error.message, /Thùng rác/, "chữ người dùng thấy là «đã xoá»");
+});
+
+/** Câu SQL của các lô đã chạy (ghi lại trong hàm khớp của `chenTruocLo` — không đổi lô). */
+const sqlCua = (s: { sql?: string; query?: string }) => String(s.sql ?? s.query ?? s);
+const laCauGac = (sql: string) => /json_extract\('\{\}'/.test(sql);
+test("vai trò — ruling 12: mọi câu gác đứng TRƯỚC câu chèn dòng Thùng rác; việc «đang áp» chen giữa lúc đọc và lúc ghi ⇒ cả lô lui, 409 nêu đúng việc; «Bật» chen giữa (cờ được hưởng hoặc cờ của parties) ⇒ 409 chưa tắt, không giả «đã xoá»", async () => {
+  const w = setup();
+  const x = await themLoai(w);
+  await tatLoai(w, x);
+  let cau: string[] = [];
+  const loXoa = (bang: string) => (stmts: { sql?: string; query?: string }[]) => {
+    const ds = stmts.map(sqlCua);
+    if (!ds.some((s) => s.includes(`INSERT INTO ${bang}`))) return false;
+    cau = ds;
+    return true;
+  };
+  w.chenTruocLo(loXoa("pty_role_type_trash"), () => vai(w, hoSo(w), x, ngayVn(-1), null));
+  const r = await xoaLoai(w, KT, x);
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json.vuong, [{ ma: "ld_ho_so_mang", cau: CAU_VUONG_XOA.ld_ho_so_mang(1) }]);
+  assert.deepEqual(dongMoLoai(w, x), []);
+  assert.deepEqual(nhatKy(w, "prc_partner_type_trashed", x), [], "lô lui trọn — không nhật ký");
+  const viTriChen = cau.findIndex((s) => s.includes("INSERT INTO pty_role_type_trash"));
+  const gac = cau.map((s, i) => (laCauGac(s) ? i : -1)).filter((i) => i >= 0);
+  assert.ok(gac.length >= 8, `đủ câu gác (hồ sơ, mức, gắn cấp, cấp tự đăng ký, luật bán, phiếu, mở đăng ký, «vẫn tắt»): ${gac.length}`);
+  assert.ok(gac.every((i) => i < viTriChen), "mọi câu gác đứng trước câu chèn dòng Thùng rác (ruling 12)");
+  assert.ok(cau.slice(viTriChen + 1).every((s) => !/^\s*(UPDATE|DELETE)\b/i.test(s)), "sau câu chèn không có câu sửa nào");
+
+  const y = await themLoai(w);
+  await tatLoai(w, y);
+  w.chenTruocLo(loXoa("pty_role_type_trash"), () => w.sqlite.prepare("UPDATE prc_beneficiary_role SET active = 1 WHERE role_type_code = ?").run(y));
+  const r2 = await xoaLoai(w, KT, y);
+  assert.equal(r2.status, 409, r2.text);
+  assert.deepEqual(r2.json.error, { code: "chua_tat", message: CAU_LOAI_CHUA_TAT }, "câu gác «vẫn tắt» (nửa pricing — ruling 11)");
+  const z = await themLoai(w);
+  await tatLoai(w, z);
+  w.chenTruocLo(loXoa("pty_role_type_trash"), () => w.sqlite.prepare("UPDATE pty_role_type SET active = 1 WHERE code = ?").run(z));
+  const r3 = await xoaLoai(w, KT, z);
+  assert.equal(r3.status, 409, r3.text);
+  assert.deepEqual(r3.json.error, { code: "chua_tat", message: CAU_LOAI_CHUA_TAT }, "trigger xoa_ld_trash_chua_tat (nửa parties — ruling 11)");
+  assert.deepEqual([...dongMoLoai(w, y), ...dongMoLoai(w, z)], []);
+});
+
+test("vai trò — từ chối kín: điều kiện / câu gác của module khác không có ⇒ 503, không dòng nào; trang Thùng rác thiếu nhãn người xoá ⇒ 503", async () => {
+  for (const ten of ["vuongXoaCauHinh", "cauGacXoaCauHinh"]) {
+    const w = setup({ tiemNemLoi: ten });
+    const x = await themLoai(w);
+    await tatLoai(w, x);
+    const r = await xoaLoai(w, KT, x);
+    assert.equal(r.status, 503, `${ten}: ${r.text}`);
+    assert.equal(r.json.error.message, CAU_CHUA_KIEM_XOA);
+    assert.deepEqual(dongMoLoai(w, x), []);
+  }
+  const w = setup({ khongTiemNhan: true });
+  assert.equal((await w.call("GET", "/api/pricing/thung-rac", { as: SUP })).status, 503);
+});
+
+test("vai trò — Trọng tâm 5: thêm hoặc đổi tên trùng tên vai trò đã xoá ⇒ 409 câu có sẵn (loai_trung), không nói đó là bản ghi đã xoá", async () => {
+  const w = setup();
+  const song = await themLoai(w, "Vai Sống Trùng");
+  const trungSong = await w.call("POST", "/api/pricing/loai-doi-tac", { as: KT, body: { ten: "Vai Sống Trùng" } });
+  assert.equal(trungSong.status, 409, trungSong.text);
+  const x = await themLoai(w, "Vai Đã Xoá Trùng");
+  await tatLoai(w, x);
+  assert.equal((await xoaLoai(w, KT, x)).status, 200);
+  const them = await w.call("POST", "/api/pricing/loai-doi-tac", { as: KT, body: { ten: "Vai Đã Xoá Trùng" } });
+  assert.equal(them.status, 409, them.text);
+  assert.equal(them.json.error.code, "loai_trung");
+  assert.equal(them.json.error.message, trungSong.json.error.message.replace("Vai Sống Trùng", "Vai Đã Xoá Trùng"), "câu có sẵn, chỉ khác tên");
+  assert.doesNotMatch(them.text, /xoá|Thùng rác/i, "không lộ đó là bản ghi đã xoá");
+  const ds = await w.call("GET", "/api/pricing/loai-doi-tac", { as: KT });
+  const ban = ds.json.loai.find((l: { code: string }) => l.code === song);
+  const doiTen = await w.call("PATCH", `/api/pricing/loai-doi-tac/${song}`, { as: KT, body: { ten: "Vai Đã Xoá Trùng", updatedAt: ban.updatedAt } });
+  assert.equal(doiTen.status, 409, doiTen.text);
+  assert.equal(doiTen.json.error.code, "loai_trung");
+});
+
+test("vai trò — Trọng tâm 4: còn trong danh sách mở đăng ký ⇒ 409; gỡ khỏi danh sách, xoá, khôi phục, bật lại ⇒ đăng ký công khai KHÔNG tự mở cho vai trò đó", async () => {
+  const w = setup();
+  const x = await themLoai(w, "Vai Mở Đăng Ký");
+  await moDangKy(w, [x]);
+  const coMo = async () => ((await w.call("GET", "/api/dang-ky/cau-hinh")).json.loaiMo as { ma: string }[]).some((l) => l.ma === x);
+  assert.equal(await coMo(), true, "tiền đề: vai trò đang mở cho người đăng ký");
+  await tatLoai(w, x);
+  assert.equal(await coMo(), false, "vai trò tắt tự ẩn khỏi cấu hình công khai");
+  const r = await xoaLoai(w, KT, x);
+  assert.equal(r.status, 409, r.text);
+  assert.deepEqual(r.json.vuong, [{ ma: "ld_mo_dang_ky", cau: CAU_VUONG_XOA.ld_mo_dang_ky(1) }]);
+  await moDangKy(w, []);
+  assert.equal((await xoaLoai(w, KT, x)).status, 200);
+  assert.equal((await kpLoai(w, SUP, x, LY_DO_KP)).status, 200);
+  await tatLoai(w, x, true);
+  assert.equal(await coMo(), false, "bật lại sau khôi phục KHÔNG tự mở đăng ký cho vai trò đó");
+  const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
+  assert.equal(JSON.stringify(cs.json).includes(`"${x}"`) && cs.json.loaiMo?.includes?.(x), false, "danh sách mở của chính sách không có mã vai trò");
+});

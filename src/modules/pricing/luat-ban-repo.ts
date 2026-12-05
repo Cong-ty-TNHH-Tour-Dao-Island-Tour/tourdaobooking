@@ -89,3 +89,14 @@ export async function demLuatBanTheoDichVu(db: D1Database, ma: string, homNay: s
   return { dv_luat_ban: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_luat_ban: number }>())?.dv_luat_ban ?? 0 };
 }
 export const cauGacLuatBanTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, homNay);
+
+// ---- Điều kiện chặn XOÁ VAI TRÒ (ADR-0238 Phần 3, Task 3) — câu trên prc_sales_block ở ĐÚNG tệp này. ?1 = mã vai trò, ?2 = hôm nay (ngày Việt Nam). CÙNG vị từ «còn luật» với
+// `LB_DEM_CHUA_HET_HAN` (R-PRC-8 — điều kiện tắt vai trò): đi đường thường thì vai trò đã tắt không còn luật nào; điều kiện này là lưới cho dữ liệu lệch cờ (đặt tay) — siết, quyết định 4 Task 3.
+export const DEM_LUAT_BAN_THEO_LOAI = `(SELECT count(*) FROM prc_sales_block b WHERE b.role_type_code = ?1
+     AND (b.valid_to_date IS NULL OR b.valid_to_date >= ?2) AND (b.valid_to_date IS NULL OR b.valid_to_date >= b.valid_from_date))`;
+const VUONG_XOA_LOAI = defineSql("pricing", "sales_block_xoa_loai_vuong", cauDemVuongMau([["ld_luat_ban", DEM_LUAT_BAN_THEO_LOAI]]));
+const GAC_XOA_LOAI = defineSql("pricing", "sales_block_xoa_loai_gac", gacTuDem("ld_luat_ban", DEM_LUAT_BAN_THEO_LOAI));
+export async function demLuatBanTheoLoai(db: D1Database, ma: string, homNay: string): Promise<{ ld_luat_ban: number }> {
+  return { ld_luat_ban: (await db.prepare(VUONG_XOA_LOAI).bind(ma, homNay).first<{ ld_luat_ban: number }>())?.ld_luat_ban ?? 0 };
+}
+export const cauGacLuatBanTheoLoai = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_LOAI).bind(ma, homNay);

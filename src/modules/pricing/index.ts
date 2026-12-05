@@ -38,6 +38,18 @@ import { cauGacThoaThuanTheoDichVu, demThoaThuanTheoDichVu } from "./repository"
 import { cauGacLuatBanTheoDichVu, demLuatBanTheoDichVu } from "./luat-ban-repo";
 import { cauGacChuongTrinhTheoDichVu, demChuongTrinhTheoDichVu } from "./chuong-trinh-phi-don-repo";
 import { cauGacPhiDonTheoDichVu, demPhiDonTheoDichVu } from "./phi-don-repo.ts";
+import { cauGacLuatBanTheoLoai, demLuatBanTheoLoai } from "./luat-ban-repo";
+import { cauGacLoaiDoiTacGia, demVuongLoaiDoiTacGia } from "./thung-rac-repo.ts";
+import { thungRacHoaHongRoutes } from "./thung-rac-route";
+/**
+ * ADR-0238 Phần 3 (Task 3): phần của pricing trong điều kiện chặn Xoá VAI TRÒ — mức của vai trò, gắn cấp mặc định, «Cấp cho đối tác tự đăng ký», luật bán (lưới), còn hiệu lực hoặc sắp áp.
+ * Câu gác cùng hằng với câu đếm. CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.
+ */
+export async function demVuongLoaiDoiTacPricing(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<Record<"ld_muc_hoa_hong" | "ld_gan_cap" | "ld_cap_tu_dang_ky" | "ld_luat_ban", number>> {
+  const [gia, luat] = await Promise.all([demVuongLoaiDoiTacGia(db, ma, homNay, bayGio), demLuatBanTheoLoai(db, ma, homNay)]);
+  return { ...gia, ...luat };
+}
+export const cauGacLoaiDoiTacPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [...cauGacLoaiDoiTacGia(db, ma, homNay, bayGio), cauGacLuatBanTheoLoai(db, ma, homNay)];
 /**
  * ADR-0238 Phần 3 (Task 2): phần của pricing trong điều kiện chặn Xoá DỊCH VỤ — mức hoa hồng theo dịch vụ, điều khoản nhà cung cấp, luật bán, chương trình miễn phí đưa đón, mức phí đưa đón
  * theo dịch vụ, còn hiệu lực hoặc sắp áp. Câu gác cùng hằng với câu đếm (mỗi tệp repo giữ câu của bảng mình). CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.
@@ -1324,5 +1336,6 @@ export const pricingModule: AppModule = {
     }),    ...chuongTrinhPhiDonRoutes, // ADR-0218 Đ2: chương trình miễn phí đưa đón (chuong-trinh-phi-don-route.ts)
     ...giamPhiDonRoutes, // ADR-0218 Đ1.4: mức giảm phí đưa đón theo cấp (giam-phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của tests/audit/gom-route.mjs)
     ...phiDonRoutes, // ADR-0147 Đ2: bảng phí đưa đón (phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của tests/audit/gom-route.mjs)
+    ...thungRacHoaHongRoutes(), // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục / Thùng rác của vai trò, cấp độ đại lý, mức hoa hồng (thung-rac-route.ts; TEP_ROUTE_PHU)
   ],
 };

@@ -940,3 +940,23 @@ export async function demPhieuDangKyCuaTap(db: D1Database, tap: readonly string[
   return { phieu_dang_ky: (await db.prepare(VUONG_XOA).bind(JSON.stringify(tap)).first<{ phieu_dang_ky: number }>())?.phieu_dang_ky ?? 0 };
 }
 export const cauGacPhieuDangKyCuaTap = (db: D1Database, tap: readonly string[]): D1PreparedStatement => db.prepare(GAC_XOA).bind(JSON.stringify(tap));
+
+// ---- Điều kiện chặn XOÁ VAI TRÒ (loại đối tác — ADR-0238 Phần 3, Task 3; kế hoạch «không còn gì đang áp theo»: phiếu đăng ký đang mở, mã trong dk_policy.open_role_codes — Trọng tâm 4).
+// ?1 = mã vai trò, ?2 = bây giờ (ISO). CHỈ gốc lắp ráp gọi.
+//   Phiếu: CÙNG tập trạng thái văn phòng có đường đóng thật với điều kiện Xoá hồ sơ (`TRANG_THAI_PHIEU_CHAN_XOA`), xin vai trò ở phần cá nhân hoặc phần tổ chức. Phiếu ĐANG ĐIỀN / CẦN BỔ SUNG
+//   không chặn: lệnh lưu / gửi công khai chỉ nhận vai trò đang mở và đang bật (`loaiMoHienTai`) nên phiếu đó không đi tiếp được với vai trò đã tắt (quyết định 5 Task 3).
+//   Chính sách: dòng ĐANG hiệu lực (mốc lớn nhất ≤ bây giờ — cùng câu `policy_current`) hoặc dòng đặt cho tương lai; so mã bằng `instr` trên ',' || chuỗi || ',' (mã LD_… có `_`, ký tự
+//   đại diện của LIKE — khuôn trigger xoa_ld_dk_policy). Bảng chỉ-thêm: đếm lịch sử thì vai trò không bao giờ xoá được.
+export const DEM_PHIEU_THEO_LOAI = `(SELECT count(*) FROM dk_registration r WHERE r.status IN (${TRANG_THAI_PHIEU_CHAN_XOA.map((t) => `'${t}'`).join(", ")})
+     AND (r.role_code = ?1 OR r.org_role_code = ?1))`;
+export const DEM_MO_DANG_KY_THEO_LOAI = `(SELECT count(*) FROM dk_policy p
+     WHERE (p.valid_from_at > ?2 OR p.id = (SELECT e.id FROM dk_policy e WHERE e.valid_from_at <= ?2 ORDER BY e.valid_from_at DESC LIMIT 1))
+       AND instr(',' || p.open_role_codes || ',', ',' || ?1 || ',') > 0)`;
+const VUONG_XOA_LOAI = defineSql("dang-ky", "xoa_loai_vuong", cauDemVuongMau([["ld_phieu_dang_ky", DEM_PHIEU_THEO_LOAI], ["ld_mo_dang_ky", DEM_MO_DANG_KY_THEO_LOAI]]));
+const GAC_XOA_LOAI_PHIEU = defineSql("dang-ky", "xoa_loai_gac_phieu", gacTuDem("ld_phieu_dang_ky", DEM_PHIEU_THEO_LOAI));
+const GAC_XOA_LOAI_MO = defineSql("dang-ky", "xoa_loai_gac_mo_dang_ky", gacTuDem("ld_mo_dang_ky", DEM_MO_DANG_KY_THEO_LOAI));
+export async function demVuongLoaiDoiTacDangKy(db: D1Database, ma: string, bayGio: string): Promise<{ ld_phieu_dang_ky: number; ld_mo_dang_ky: number }> {
+  const r = await db.prepare(VUONG_XOA_LOAI).bind(ma, bayGio).first<{ ld_phieu_dang_ky: number; ld_mo_dang_ky: number }>();
+  return { ld_phieu_dang_ky: r?.ld_phieu_dang_ky ?? 0, ld_mo_dang_ky: r?.ld_mo_dang_ky ?? 0 };
+}
+export const cauGacLoaiDoiTacDangKy = (db: D1Database, ma: string, bayGio: string): D1PreparedStatement[] => [db.prepare(GAC_XOA_LOAI_PHIEU).bind(ma), db.prepare(GAC_XOA_LOAI_MO).bind(ma, bayGio)];

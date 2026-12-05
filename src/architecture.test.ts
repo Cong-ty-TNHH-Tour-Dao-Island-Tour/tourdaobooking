@@ -123,6 +123,7 @@ const STRICT: readonly { module: string; file: string }[] = [
   { module: "pricing", file: "modules/pricing/giam-phi-don-repo.ts" }, // ADR-0218 Đ1.4: mức giảm phí đưa đón theo cấp — nghiêm từ ngày đầu (defineSql)
   { module: "pricing", file: "modules/pricing/chuong-trinh-phi-don-repo.ts" }, // ADR-0218 Đ2: chương trình miễn phí đưa đón — nghiêm từ ngày đầu (defineSql)
   { module: "pricing", file: "modules/pricing/luat-ban-repo.ts" }, // ADR-0146 Đ6 (a) — luật bán theo loại đối tác: tệp DUY NHẤT nhắc prc_sales_block
+  { module: "pricing", file: "modules/pricing/thung-rac-repo.ts" }, // ADR-0238 Phần 3 Task 3: Thùng rác của cấp, mức + điều kiện chặn Xoá của bảng hoa hồng — nghiêm từ ngày đầu (defineSql)
   { module: "staff", file: "modules/staff/repository.ts" },
   { module: "staff", file: "modules/staff/thung-rac-repo.ts" }, // ADR-0238 Phần 2 Task 3 (Thùng rác của tài khoản, migration 0198) — nghiêm từ ngày đầu
   { module: "thongbao", file: "modules/thongbao/repository.ts" },

@@ -135,7 +135,9 @@ export const KHONG_CHAM_DON = {
   "POST /api/pricing/hoa-hong/:id/sua": CAI_DAT,
   "POST /api/pricing/loai-doi-tac": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/bat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/tat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: lô Xoá / Khôi phục vai trò chỉ ghi pty_role_type_trash + nhật ký — không chạm đơn
   "POST /api/pricing/luat-ban": CAI_DAT,
   "POST /api/pricing/luat-ban/:id/ket-thuc": CAI_DAT,
   "POST /api/pricing/muc-rieng/:id/doi": CAI_DAT,

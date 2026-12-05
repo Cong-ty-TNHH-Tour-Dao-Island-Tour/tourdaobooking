@@ -26,7 +26,7 @@ import { billingModule, cauChanXoaDonCoTien, cauGacDauTraSauTheoDichVu, demDauTr
 import { receiptModule } from "./modules/receipt";
 import { catalogModule, cauGacDichVuCatalog, danhMucChoTraSauDichVu, demVuongDichVuCatalog, dichVuTrongThungRac, runScheduledSync } from "./modules/catalog";
 import { companyModule } from "./modules/company";
-import { cauAnDanhBanKhai, cauAnDanhBanKhaiToChuc, cauGacPhieuDangKyCuaTap, demPhieuDangKyCuaTap, cauChotDuyet, cauDuyetPhieu, chuaKichHoat, dangKyModule, donPhieuDangKyDinhGio, suKienDuyetStatement, taiKhoanChuaKichHoat } from "./modules/dang-ky";
+import { cauAnDanhBanKhai, cauAnDanhBanKhaiToChuc, cauGacLoaiDoiTacDangKy, cauGacPhieuDangKyCuaTap, demPhieuDangKyCuaTap, demVuongLoaiDoiTacDangKy, cauChotDuyet, cauDuyetPhieu, chuaKichHoat, dangKyModule, donPhieuDangKyDinhGio, suKienDuyetStatement, taiKhoanChuaKichHoat } from "./modules/dang-ky";
 import { banHangNoi, cauGacPhuTrachCuaTap, demPhuTrachCuaTap, dispatchModule, handledOrderIdsOf, handlerOf, isOrderHandler, newOrderHandler, ordersWithHandler, soDonDangPhuTrachCua } from "./modules/dispatch";
 import { chinhSachChoNguoi, giaoDienModule } from "./modules/giao-dien";
 import { checkLanGuiConfig, lanGuiNoi } from "./modules/lan-gui";
@@ -38,8 +38,9 @@ import {
   LY_DO_GO_TEP_CHO, cauChuyenTepCho, cauChuyenTepChoToChuc, cauDongYTuPhieu, cauGhiGiaTriDaXacMinh, cauGhiGiaTriToChuc, cauGoTepCho, cauLienKetNguoiToChuc, cauMoHoSoDangKy, cauMoHoSoToChucDangKy, cauQuanLyToChucDangKy,
   cauQuanHeGioiThieu, cauXacMinhToChucTuPhieu, cauXacMinhTuPhieu, hanGiuPhienNgay, soNamGiuAnh, partiesModule, tcCheDo, tcQuanLyMo, tcToChucCuaNguoi, cauGacQuanHeCuaTap, cauGacTapHoSo, demQuanHeCuaTap, tapHoSoXoa, cauBoGiuChoLoiMoi, cauDungLoiMoiPhieu, cauThanhVienTuLoiMoi,
   cauHoSoTaiKhoanRaThungRac, cauHoSoTaiKhoanVaoThungRac, hoSoTrongThungRac, cauGacToChucCuaTap, demToChucCuaTap,
+  cauGacLoaiDoiTacParties, demVuongLoaiDoiTacParties, loaiDoiTacTrongThungRac,
 } from "./modules/parties";
-import { capMacDinhChoDuyet, capSeApChoDuyet, cauGacDichVuPricing, demVuongDichVuPricing, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
+import { capMacDinhChoDuyet, capSeApChoDuyet, cauGacDichVuPricing, cauGacLoaiDoiTacPricing, demVuongDichVuPricing, demVuongLoaiDoiTacPricing, cauCapMacDinhChoHoSo, cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap, kiemLuatBan, nguoiHuongCuaHoSo, pricingModule, viecDoKhiThoiVai } from "./modules/pricing";
 import { cauGacDichVuOrders, demVuongDichVuOrders, cauGacDonChoChupBuTrongKy, cauGacDonDangLam, cauGacDonGanHoSo, demDonChoChupBuTrongKy, demDonDangLam, demDonGanHoSo, demDonXacNhanTheoMaVaNgay, cauDoiNguoiDat, dichVuChoDoiChieu, dichVuChoVe, dienDoiTacCuaDon, donChoQuet, donChuaXacNhanCua, donTrongThungRac, donXacNhanTheoMa, donCuaNguoiDat, findOrderRef, locDonConSong, ngayChupGanNhat, ordersModule } from "./modules/orders";
 import { maHoacNhanDaXoa } from "./shared/thung-rac";
 import { vuongTuDem, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so";
@@ -375,19 +376,37 @@ function cauGacDichVu(db: D1Database, ma: string): D1PreparedStatement[] {
   const bayGio = new Date().toISOString();
   return [...cauGacDichVuOrders(db, ma, bayGio), ...cauGacDichVuCatalog(db, ma, homNay), ...cauGacDichVuPricing(db, ma, homNay, bayGio), cauGacDauTraSauTheoDichVu(db, ma, bayGio), cauGacLoVeTheoDichVu(db, ma, homNay)];
 }
+/**
+ * VAI TRÒ (loại đối tác — ADR-0238 Phần 3, Task 3): hồ sơ đang mang vai theo vị từ `conMo`, kể cả hồ sơ đã xoá (parties — ruling 10); mức, gắn cấp mặc định, «Cấp cho đối tác tự đăng ký»,
+ * luật bán (pricing); phiếu đang chờ văn phòng, mã trong danh sách mở đăng ký (dang-ky — Trọng tâm 4). Nửa «dòng được hưởng đã tắt» là câu gác riêng của route pricing (ruling 11).
+ */
+async function demVuongLoaiDoiTac(db: D1Database, ma: string): Promise<Partial<Record<MaVuongXoa, number>>> {
+  const homNay = vnToday(new Date());
+  const bayGio = new Date().toISOString();
+  const [hoSo, gia, dangKy] = await Promise.all([demVuongLoaiDoiTacParties(db, ma, homNay), demVuongLoaiDoiTacPricing(db, ma, homNay, bayGio), demVuongLoaiDoiTacDangKy(db, ma, bayGio)]);
+  return { ...hoSo, ...gia, ...dangKy };
+}
+function cauGacLoaiDoiTac(db: D1Database, ma: string): D1PreparedStatement[] {
+  const homNay = vnToday(new Date());
+  const bayGio = new Date().toISOString();
+  return [cauGacLoaiDoiTacParties(db, ma, homNay), ...cauGacLoaiDoiTacPricing(db, ma, homNay, bayGio), ...cauGacLoaiDoiTacDangKy(db, ma, bayGio)];
+}
 const loaiChuaDung = (loai: never): never => {
   throw new Error(`xoa_cau_hinh_loai_chua_dung:${String(loai)}`);
 };
 export async function cauHinhTrongThungRac(db: D1Database, loai: LoaiCauHinhXoa, ma: string): Promise<boolean> {
   if (loai === "dich_vu") return dichVuTrongThungRac(db, ma);
+  if (loai === "loai_doi_tac") return loaiDoiTacTrongThungRac(db, ma);
   return loaiChuaDung(loai);
 }
 export async function vuongXoaCauHinh(db: D1Database, loai: LoaiCauHinhXoa, ma: string): Promise<VuongXoa[]> {
   if (loai === "dich_vu") return vuongTuDem(await demVuongDichVu(db, ma));
+  if (loai === "loai_doi_tac") return vuongTuDem(await demVuongLoaiDoiTac(db, ma));
   return loaiChuaDung(loai);
 }
 export async function cauGacXoaCauHinh(db: D1Database, loai: LoaiCauHinhXoa, ma: string): Promise<D1PreparedStatement[]> {
   if (loai === "dich_vu") return cauGacDichVu(db, ma);
+  if (loai === "loai_doi_tac") return cauGacLoaiDoiTac(db, ma);
   return loaiChuaDung(loai);
 }
 

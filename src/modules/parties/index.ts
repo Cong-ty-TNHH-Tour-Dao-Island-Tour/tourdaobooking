@@ -103,6 +103,12 @@ export const cauHoSoTaiKhoanRaThungRac = (db: D1Database, partyId: string, v: { 
 export { hoSoTrongThungRac } from "./thung-rac-repo";
 // ADR-0238 Phần 2 (vòng sửa 1 Task 6 phần 2, soát m5): cùng định nghĩa theo TẬP cho một DANH SÁCH mã — MỘT câu đọc (billing: Sổ công nợ bỏ hàng số dư 0 của hồ sơ đã xoá).
 export { hoSoDaXoaTrongDs } from "./thung-rac-repo";
+// ADR-0238 Phần 3 (Task 3): THÙNG RÁC CỦA VAI TRÒ (loại đối tác) — dấu ở module chủ bảng pty_role_type; pricing chạy lô Xoá / Khôi phục với các câu CHƯA CHẠY này (khuôn doiTrangThaiLoai),
+// gốc lắp ráp ghép điều kiện chặn (hồ sơ đang mang vai theo vị từ conMo, kể cả hồ sơ đã xoá — ruling 10) và tiêm cổng ghi `ctx.chanGhiCauHinhDaXoa`.
+export {
+  cauChenThungRacLoaiDoiTac, cauGacLoaiDoiTacParties, cauKhoiPhucThungRacLoaiDoiTac, danhSachThungRacLoaiDoiTac, demVuongLoaiDoiTacParties, laVaDongMoThungRacLoaiDoiTac, loaiDoiTacTrongThungRac,
+  maLoaiDoiTacDaXoa, type LoaiDoiTacTrongThungRacRow,
+} from "./thung-rac-repo";
 // Lời mời vào tổ chức (ADR-0213 Đ7.5; mốc B2 Task 15): dang-ky (đường phiếu, lô duyệt, lô kết thúc, tác nhân dọn) chỉ gọi các hàm / câu chưa chạy này, không đọc bảng pty_org_invite.
 export {
   DAU_AN_DANH_LOI_MOI, LOI_GAC_LOI_MOI, lmAnDanhStatement as cauAnDanhLoiMoi, lmBoGiuStatement as cauBoGiuChoLoiMoi, lmChinhSach as chinhSachLoiMoi, lmDungPhieuStatement as cauDungLoiMoiPhieu,

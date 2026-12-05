@@ -352,7 +352,9 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/pricing/gioi-han-nhap": CAI_DAT,
   "POST /api/pricing/loai-doi-tac": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/bat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/tat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục vai trò — không ghi dòng nào trỏ hồ sơ
   "POST /api/pricing/luat-ban": CAI_DAT,
   "POST /api/pricing/luat-ban/:id/ket-thuc": CAI_DAT,
   "POST /api/pricing/muc-ta": CAI_DAT,

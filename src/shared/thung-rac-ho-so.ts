@@ -59,6 +59,16 @@ export const DAU_VUONG_XOA = {
   dv_chuong_trinh_phi: "vuong_xoa_dv_chuong_trinh_mien_phi",
   dv_phi_don: "vuong_xoa_dv_muc_phi_dua_don",
   dv_lo_ve: "vuong_xoa_dv_lo_ve_con_ve",
+  // ADR-0238 Phần 3, Task 3 — XOÁ VAI TRÒ (loại đối tác): «không còn gì đang áp theo» (kế hoạch «Quyết định»; ruling 10). Tiền tố ld_, dấu vuong_xoa_ldt_… (không lồng dấu nào).
+  // `ld_ho_so_da_xoa` CHỈ ĐẾM (tập con của `ld_ho_so_mang` — câu gác của mã đó đếm cả hồ sơ đã xoá).
+  ld_ho_so_mang: "vuong_xoa_ldt_ho_so_mang_vai",
+  ld_ho_so_da_xoa: "vuong_xoa_ldt_trong_do_ho_so_da_xoa",
+  ld_muc_hoa_hong: "vuong_xoa_ldt_muc_hoa_hong",
+  ld_gan_cap: "vuong_xoa_ldt_gan_cap_do",
+  ld_luat_ban: "vuong_xoa_ldt_luat_ban",
+  ld_cap_tu_dang_ky: "vuong_xoa_ldt_cap_tu_dang_ky",
+  ld_phieu_dang_ky: "vuong_xoa_ldt_phieu_dang_ky",
+  ld_mo_dang_ky: "vuong_xoa_ldt_mo_dang_ky",
   tap_ho_so_doi: "vuong_xoa_tap_ho_so_vua_doi",
   ho_so_tai_khoan_doi: "vuong_xoa_tai_khoan_vua_doi_ho_so",
   tra_sau_doi: "vuong_xoa_tra_sau_vua_doi",
@@ -136,6 +146,15 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   dv_chuong_trinh_phi: (n) => `Dịch vụ này còn nằm trong ${n} chương trình miễn phí đưa đón chưa kết thúc. Hãy kết thúc các chương trình đó ở mục «Chương trình miễn phí đưa đón» trước.`,
   dv_phi_don: (n) => `Còn ${n} mức phí đưa đón riêng cho dịch vụ này đang hiệu lực hoặc sắp áp. Hãy kết thúc các mức đó ở màn «Phí đưa đón» trước.`,
   dv_lo_ve: (n) => `Còn ${n} lô vé của dịch vụ này còn vé chưa dùng. Hãy bỏ lô hoặc thu hồi vé ở màn «Vé điện tử» trước.`,
+  // ADR-0238 Phần 3, Task 3 — XOÁ VAI TRÒ. CHỜ CHỦ CHỌN (AI viết 2026-12-05), khai bảng tham chiếu «Câu «còn vướng» khi xoá vai trò, cấp độ đại lý, mức hoa hồng».
+  ld_ho_so_mang: (n) => `Còn ${n} hồ sơ đang mang vai trò này (kể cả vai có ngày kết thúc ở tương lai và hồ sơ đã xoá). Hãy kết thúc vai trò đó trong từng hồ sơ ở màn «Danh bạ» trước.`,
+  ld_ho_so_da_xoa: (n) => `Trong đó ${n} hồ sơ đã xoá — hãy nhờ Toàn quyền khôi phục hồ sơ, gỡ vai rồi xoá lại.`, // ruling 10 (chữ người dùng thấy là «đã xoá», không «Thùng rác»)
+  ld_muc_hoa_hong: (n) => `Còn ${n} mức hoa hồng của vai trò này đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
+  ld_gan_cap: (n) => `Vai trò này còn ${n} lần áp dụng cấp độ đại lý đang hiệu lực hoặc sắp áp. Hãy ngừng áp dụng ở thẻ «Cấp độ đại lý» của màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
+  ld_luat_ban: (n) => `Còn ${n} luật bán của vai trò này chưa hết hạn (kể cả luật sắp áp). Hãy kết thúc các luật đó ở màn «Luật bán» trước.`,
+  ld_cap_tu_dang_ky: () => "Vai trò này đang đặt «Cấp cho đối tác tự đăng ký». Hãy bật lại vai trò, chọn «Theo cấp của vai trò» cho nó, tắt vai trò rồi xoá lại.",
+  ld_phieu_dang_ky: (n) => `Còn ${n} phiếu đăng ký đối tác đang chờ văn phòng xác minh hoặc duyệt xin vai trò này. Hãy từ chối hoặc trả các phiếu đó về cho người đăng ký bổ sung ở màn «Phiếu đăng ký đối tác» trước.`,
+  ld_mo_dang_ky: () => "Vai trò này còn nằm trong danh sách mở cho người đăng ký ở khối «Nhận đăng ký mới» (màn «Phiếu đăng ký đối tác»). Hãy bỏ chọn nó ở đó trước — khôi phục vai trò sau này sẽ không tự mở lại đăng ký.",
   tap_ho_so_doi: () => "Hồ sơ vừa có thay đổi về gộp hồ sơ. Hãy tải lại rồi thử xoá lần nữa.",
   ho_so_tai_khoan_doi: () => "Tài khoản vừa đổi hồ sơ gắn kèm. Hãy tải lại rồi thử xoá lần nữa.",
   tra_sau_doi: () => "Công nợ trả sau của hồ sơ này vừa thay đổi. Hãy tải lại rồi thử xoá lần nữa.",

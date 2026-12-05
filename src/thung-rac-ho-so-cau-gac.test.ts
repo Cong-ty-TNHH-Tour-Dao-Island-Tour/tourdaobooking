@@ -29,6 +29,11 @@ import { DEM_CHUONG_TRINH_THEO_DICH_VU } from "./modules/pricing/chuong-trinh-ph
 import { DEM_PHI_DON_THEO_DICH_VU } from "./modules/pricing/phi-don-repo.ts";
 import { DEM_DAU_TRA_SAU_THEO_DICH_VU } from "./modules/billing/tra-sau-dich-vu-repo.ts";
 import { DEM_LO_VE_CON_VE_THEO_DICH_VU } from "./modules/ve-dien-tu/repository.ts";
+// ADR-0238 Phần 3 (Task 3): điều kiện chặn Xoá VAI TRÒ, CẤP, MỨC — cùng khuôn đọc / gác.
+import { DEM_HO_SO_DA_XOA_MANG_LOAI, DEM_HO_SO_MANG_LOAI } from "./modules/parties/thung-rac-repo.ts";
+import { DEM_CAP_TU_DANG_KY_THEO_LOAI, DEM_GAN_CAP_THEO_LOAI, DEM_MUC_THEO_LOAI } from "./modules/pricing/thung-rac-repo.ts";
+import { DEM_LUAT_BAN_THEO_LOAI } from "./modules/pricing/luat-ban-repo.ts";
+import { DEM_MO_DANG_KY_THEO_LOAI, DEM_PHIEU_THEO_LOAI } from "./modules/dang-ky/repository.ts";
 
 const sqlCua = (khoa: string): string => {
   const e = registeredSql().find((x) => `${x.module}.${x.name}` === khoa);
@@ -38,7 +43,7 @@ const sqlCua = (khoa: string): string => {
 /** Một câu đọc (nhiều cột) và các câu gác của nó: [mã, hằng biểu thức, tên câu gác]. `null` = mã CHỈ ĐẾM, có tên ở CHI_DEM (tập con của một mã có câu gác). */
 interface Cap { doc: string; cot: readonly (readonly [MaVuongXoa, string, string | null])[] }
 /** Mã chỉ đếm — mỗi mã một lý do. Ruling 3 (Phần 3): «trong đó N đơn ở Thùng rác» là tập con của dv_don_chua_xong (câu gác của nó đếm cả đơn ở Thùng rác). */
-const CHI_DEM: Partial<Record<MaVuongXoa, MaVuongXoa>> = { dv_don_o_thung_rac: "dv_don_chua_xong" };
+const CHI_DEM: Partial<Record<MaVuongXoa, MaVuongXoa>> = { dv_don_o_thung_rac: "dv_don_chua_xong", ld_ho_so_da_xoa: "ld_ho_so_mang" }; // ruling 10 (Task 3): «trong đó N hồ sơ đã xoá»
 const CAP: readonly Cap[] = [
   {
     doc: "orders.thung_rac_ho_so_don_gan",
@@ -103,6 +108,17 @@ const CAP: readonly Cap[] = [
   { doc: "pricing.transfer_fee_xoa_dich_vu_vuong", cot: [["dv_phi_don", DEM_PHI_DON_THEO_DICH_VU, "pricing.transfer_fee_xoa_dich_vu_gac"]] },
   { doc: "billing.service_credit_rule_xoa_dich_vu_vuong", cot: [["dv_tra_sau", DEM_DAU_TRA_SAU_THEO_DICH_VU, "billing.service_credit_rule_xoa_dich_vu_gac"]] },
   { doc: "ve-dien-tu.xoa_dich_vu_vuong", cot: [["dv_lo_ve", DEM_LO_VE_CON_VE_THEO_DICH_VU, "ve-dien-tu.xoa_dich_vu_gac"]] },
+  // ---- ADR-0238 Phần 3, Task 3 — Xoá VAI TRÒ (loại đối tác) ----
+  { doc: "parties.xoa_loai_vuong", cot: [["ld_ho_so_mang", DEM_HO_SO_MANG_LOAI, "parties.xoa_loai_gac_ho_so"], ["ld_ho_so_da_xoa", DEM_HO_SO_DA_XOA_MANG_LOAI, null]] },
+  {
+    doc: "pricing.xoa_loai_vuong",
+    cot: [
+      ["ld_muc_hoa_hong", DEM_MUC_THEO_LOAI, "pricing.xoa_loai_gac_muc"], ["ld_gan_cap", DEM_GAN_CAP_THEO_LOAI, "pricing.xoa_loai_gac_gan_cap"],
+      ["ld_cap_tu_dang_ky", DEM_CAP_TU_DANG_KY_THEO_LOAI, "pricing.xoa_loai_gac_cap_tu_dang_ky"],
+    ],
+  },
+  { doc: "pricing.sales_block_xoa_loai_vuong", cot: [["ld_luat_ban", DEM_LUAT_BAN_THEO_LOAI, "pricing.sales_block_xoa_loai_gac"]] },
+  { doc: "dang-ky.xoa_loai_vuong", cot: [["ld_phieu_dang_ky", DEM_PHIEU_THEO_LOAI, "dang-ky.xoa_loai_gac_phieu"], ["ld_mo_dang_ky", DEM_MO_DANG_KY_THEO_LOAI, "dang-ky.xoa_loai_gac_mo_dang_ky"]] },
   {
     doc: "staff.xoa_tai_khoan_vuong",
     cot: [["toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI, "staff.xoa_tai_khoan_gac_toan_quyen"], ["quan_tri_cuoi", DEM_QUAN_TRI_CUOI, "staff.xoa_tai_khoan_gac_quan_tri"]],

@@ -162,6 +162,9 @@ export const AUDIT_ACTIONS = {
   prc_sales_block_ended: { label: "Kết thúc luật bán", group: "ledger" },
   // ADR-0117 lần 2: mức TA dùng chung — `detail` = tên mức / «tên loại → tên mức · từ … đến …» (tên đã cấm số điện thoại / email), không mã thô. Dòng của mức đi qua
   // `prc_commission_rule_added` / `_closed` (đối tượng «mức TA <tên>»).
+  // ADR-0238 Phần 3 (Task 3): Xoá / Khôi phục vai trò (loại đối tác) — targetType "ledger", targetId = mã vai trò, detail = lý do (đã chặn SĐT, email, mã vé; «Không nêu lý do» khi trống).
+  prc_partner_type_trashed: { label: "Xoá vai người dùng", group: "ledger" },
+  prc_partner_type_restored: { label: "Khôi phục vai người dùng", group: "ledger" },
   prc_rate_tier_added: { label: "Thêm cấp độ đại lý", group: "ledger" },
   prc_rate_tier_off: { label: "Khoá cấp độ đại lý", group: "ledger" },
   prc_rate_tier_on: { label: "Mở lại cấp độ đại lý", group: "ledger" },

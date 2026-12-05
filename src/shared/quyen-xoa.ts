@@ -19,6 +19,8 @@ export const CAU_NGOAI_PHAM_VI_THEO_LOAI = {
   tai_khoan: "Bạn không được sửa tài khoản này nên cũng không xoá được tài khoản này.",
   // ADR-0238 Phần 3 (Task 2) — CHỜ CHỦ CHỌN, khai bảng tham chiếu («Câu báo của lệnh Xoá và Khôi phục dịch vụ»).
   dich_vu: "Bạn không ngừng bán được dịch vụ nên cũng không xoá được dịch vụ.",
+  // ADR-0238 Phần 3 (Task 3) — MỘT câu cho ba loại của bảng hoa hồng (vai trò, cấp độ đại lý, mức). CHỜ CHỦ CHỌN, khai bảng tham chiếu («Câu báo của lệnh Xoá và Khôi phục vai trò, cấp độ đại lý, mức hoa hồng»).
+  hoa_hong: "Bạn không sửa được bảng hoa hồng nên cũng không xoá được vai trò, cấp độ đại lý hay mức hoa hồng.",
 } as const;
 
 /** Câu từ chối nói rõ lý do (tiêu chí 6) — một nguồn cho máy chủ (403) và giao diện (hộp báo). Tên «Quyền xoá», «Toàn quyền» theo bảng tham chiếu (ADR-0238 «Tên gọi», C4). */
@@ -89,5 +91,16 @@ export function quyenXoaTaiKhoan(who: PermissionHolder & { id: string }, tk: { i
 export function quyenXoaDichVu(who: PermissionHolder): KetQuaQuyenXoa {
   if (!can(who, "data.trash")) return { duoc: false, ma: "khong_co_quyen_xoa" };
   if (!can(who, "catalog.hidden.write") || holdsPartner(who)) return { duoc: false, ma: "ngoai_pham_vi" };
+  return { duoc: true };
+}
+
+/**
+ * Vai trò (loại đối tác), cấp độ đại lý, mức hoa hồng (ADR-0238 Phần 3, Task 3; Đ3 bảng: ô (ii) là ô sửa bảng hoa hồng `partner.commission.write` — Kế toán, Quản trị, Toàn quyền; Quản lý bán
+ * hàng không có ⇒ ngoài phạm vi). Thứ tự xét CỐ ĐỊNH: `data.trash` → `partner.commission.write` → tài khoản giữ quyền Đối tác (kể cả lai) bị từ chối như mọi route bảng hoa hồng hôm nay
+ * (`holdsPartner`, kiểm kê mục 4). Điều kiện dữ liệu (đã tắt / đã khoá / đã ngừng, không còn gì đang áp) do route xét SAU hàm này (cần đọc CSDL).
+ */
+export function quyenXoaCauHinhHoaHong(who: PermissionHolder): KetQuaQuyenXoa {
+  if (!can(who, "data.trash")) return { duoc: false, ma: "khong_co_quyen_xoa" };
+  if (!can(who, "partner.commission.write") || holdsPartner(who)) return { duoc: false, ma: "ngoai_pham_vi" };
   return { duoc: true };
 }
