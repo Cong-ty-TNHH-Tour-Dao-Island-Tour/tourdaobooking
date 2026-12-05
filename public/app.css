@@ -4115,8 +4115,9 @@ main select { max-width: 100%; }
 .dd-bang .o { min-width: var(--w-o-hep); } /* nhiều đặc điểm ⇒ bảng cuộn ngang trong .table-wrap, ô chọn không co tới mất chữ */
 
 /* Màn «Dịch vụ cần kiểm vé» (ADR-0136 Đ1, Đ5). Chỉ token. */
-#kv-noi-dung, .kv-ds { display: flex; flex-direction: column; gap: var(--s3); }
+#kv-noi-dung, .kv-ds { display: flex; flex-direction: column; gap: 0; }
 .kv-nhom { padding-block: var(--s2); }
+.kv-ds > .kv-nhom + .kv-nhom { border-top: 1px solid var(--c-border); } /* lô 2 DV-12: mọi nhóm chung một khối, ngăn bằng nét kẻ như dòng của khung (trước: mỗi nhóm một khối, cách s3) */
 .kv-dau { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); min-height: var(--tap-min); padding-block: var(--s2); cursor: pointer; }
 .kv-dau { list-style: none; }
 .kv-dau::-webkit-details-marker { display: none; }

@@ -64,6 +64,17 @@ test("DV-8: phần mở rộng của dòng dịch vụ giữ giá Sheet khi ghi 
   assert.match(ts, /btn\("Sửa chi tiết"/);
 });
 
+test("DV-12: màn hẹp (Quản lý bán hàng, Kế toán) gom các nhóm vào một khối, mỗi nhóm một dòng mở / đóng; nút đồng bộ lên đầu màn, cấp phụ", () => {
+  const kv = boChuThichTs(doc("web/catalog-kiem-ve.ts"));
+  assert.doesNotMatch(kv, /return h\("section", \{ class: "khoi" \}, the\)/, "mỗi nhóm không còn là một khối riêng");
+  assert.match(kv, /h\("section", \{ class: "khoi" \}, h\("div", \{ class: "thanh-loc" \}[\s\S]*?, dsEl\)/, "ô «Tìm vé» và các nhóm chung một khối");
+  assert.match(kv, /class: "nut day-phai", "data-cap": "phu", "data-action": "dong-bo" \}, "Đồng bộ ngay từ Google Sheet"\)/);
+  assert.match(kv, /h\("div", \{ class: "dau-trang" \}/);
+  assert.match(kv, /h\("summary", \{ class: "kv-dau" \}, h\("h2", \{\}, n\.ten\), h\("span", \{ class: "hint" \}, demKiemVe\(n\)\)\)/, "giữ chữ đếm vé cần kiểm của nhóm");
+  assert.match(kv, /open: moSan \|\| nhomMo\.has\(khoa\)/, "giữ tự mở và nhớ nhóm đang mở");
+  assert.match(doc("public/app.css"), /^\.kv-ds > \.kv-nhom \+ \.kv-nhom \{ border-top: 1px solid var\(--c-border\); \}/m, "các nhóm trong một khối ngăn bằng nét kẻ");
+});
+
 test("DV-14: luật CSS của bảng và dòng nhóm cũ đã gỡ; luật còn dùng (.nhom-dua-don, nhãn .nhom-so, #list .row-actions của trang tài khoản) vẫn còn", () => {
   const css = doc("public/app.css");
   for (const cu of [/^\.nhom-ds\b/m, /^\.nhom-dong\b/m, /^\.nhom-nut\b/m, /^\.price-cell\b/m, /--w-nhom-ten:/, /#list > tr\.co-dong-phu/]) assert.doesNotMatch(css, cu);

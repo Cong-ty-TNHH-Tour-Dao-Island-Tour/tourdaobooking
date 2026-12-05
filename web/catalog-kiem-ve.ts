@@ -207,12 +207,13 @@ export async function veManHep(
       ...n.dichVu.map(dongVe),
     ) as HTMLDetailsElement;
     the.addEventListener("toggle", () => (the.open ? nhomMo.add(khoa) : nhomMo.delete(khoa)));
-    return h("section", { class: "khoi" }, the);
+    return the; // kế hoạch 2026-12-05 lô 2, DV-12: mọi nhóm chung MỘT khối (dưới), mỗi nhóm một dòng mở / đóng có mũi tên — trước đây mỗi nhóm một khối riêng
   };
 
+  /** Đầu màn (DV-12, cùng kiểu đầu trang màn đủ): câu nguồn bên trái, nút «Đồng bộ ngay từ Google Sheet» cấp phụ bên phải. API màn hẹp không trả giờ đồng bộ. */
   const khoiDongBo = (): HTMLElement | null => {
     if (!thongBaoEl) return null;
-    const nut = h("button", { type: "button", class: "nut", "data-cap": "chinh", "data-action": "dong-bo" }, "Đồng bộ ngay từ Google Sheet") as HTMLButtonElement;
+    const nut = h("button", { type: "button", class: "nut day-phai", "data-cap": "phu", "data-action": "dong-bo" }, "Đồng bộ ngay từ Google Sheet") as HTMLButtonElement;
     const taiLai = async (): Promise<void> => {
       try {
         dm = await api<Api.CatalogQuanLyBanResponse>("/api/catalog/quan-ly-ban");
@@ -222,7 +223,8 @@ export async function veManHep(
       }
     };
     nut.addEventListener("click", () => void dongBoTuSheet({ nut, thongBaoEl, errorEl, sauKhi: taiLai }));
-    return h("section", { class: "khoi" }, h("p", { class: "khoi-mo-ta" }, "Nguồn chính là Google Sheet. Nền tảng tự đồng bộ mỗi 15 phút; cần lấy giá mới ngay thì bấm nút dưới."), h("div", { class: "thanh-nut" }, nut));
+    // Bỏ vế «cần lấy giá mới ngay thì bấm nút dưới»: nút nay đứng bên phải câu (màn rộng), không còn «dưới».
+    return h("div", { class: "dau-trang" }, h("p", { class: "doan-dan" }, "Nguồn chính là Google Sheet. Nền tảng tự đồng bộ mỗi 15 phút."), nut);
   };
 
   try {
@@ -233,7 +235,7 @@ export async function veManHep(
       tuKhoa = oTim.value;
       veDs();
     });
-    replaceChildren(noiDungEl, khoiDongBo(), h("div", { class: "thanh-loc" }, h("label", { class: "nhan", for: "kv-tim" }, "Tìm vé"), oTim), dsEl);
+    replaceChildren(noiDungEl, khoiDongBo(), h("section", { class: "khoi" }, h("div", { class: "thanh-loc" }, h("label", { class: "nhan", for: "kv-tim" }, "Tìm vé"), oTim), dsEl));
     veDs();
     noiDungEl.hidden = false;
   } catch (err) {
