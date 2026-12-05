@@ -278,53 +278,118 @@ test("Nhóm miễn (ruling 2; Task 2 quyết định 11): lập đơn với mã 
   assert.equal(dem(w, "SELECT count(*) AS n FROM orders"), truoc, "không đơn nào");
 });
 
-/** Cờ «còn lộ» của GET /api/dang-ky/phieu (chỉ co lại: true ⇒ false khi lọc). */
-const GET_PHIEU_CON_LO = true;
+/** Cờ «còn lộ» của GET /api/dang-ky/phieu (chỉ co lại: true ⇒ false khi lọc). Ruling 20: đã lọc — false. */
+const GET_PHIEU_CON_LO = false;
 
-test("Route công khai của người đăng ký (ruling 2; brief Task 4): phiếu ĐANG ĐIỀN đã chọn vai trò rồi vai trò bị xoá — GET phiếu (cookie đăng ký) không còn tên / mã vai trò; PUT với mã đã xoá trả GIỐNG HỆT mã chưa từng có", async () => {
-  const w = setup();
-  const at = new Date(Date.now() - 3_600_000).toISOString();
+// ---- Route công khai của người đăng ký (ruling 2, ruling 20) ---------------------------------------------------------------------------------------------------
+const PHIEU_AT = new Date(Date.now() - 3_600_000).toISOString();
+function chinhSachRiengTuThu(w: W) {
   if (w.q("SELECT 1 FROM pty_privacy_policy LIMIT 1").length === 0) {
-    w.sqlite.prepare("INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('cs-q', 1, 'mục đích', 'Toàn văn.', ?, ?, 'x', ?, 'x')").run(at, at, at);
+    w.sqlite.prepare("INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('cs-q', 1, 'mục đích', 'Toàn văn.', ?, ?, 'x', ?, 'x')").run(PHIEU_AT, PHIEU_AT, PHIEU_AT);
   }
-  const TEN = "Vai Phiếu Mzxwk";
-  const loai = await themLoai(w, TEN);
-  const datChinhSach = async (them: string[], bo: string[], nhan: boolean) => {
-    const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
-    assert.equal(cs.status, 200, cs.text);
-    const loaiMo = [...new Set([...(cs.json.loaiMo ?? []), ...them])].filter((x: string) => !bo.includes(x));
-    const r = await w.call("POST", "/api/dang-ky/chinh-sach", { as: SUP, body: { nhanDangKy: nhan, loaiMo, dangHieuLuc: cs.json.id ?? null } });
-    assert.equal(r.status, 200, r.text);
-  };
-  await datChinhSach([loai], [], true);
-  // Phiếu ĐANG ĐIỀN của một người đăng ký (đúng bộ cột câu chèn thật — khuôn src/modules/dang-ky/phieu-route.test.ts), cookie đăng ký thật.
-  const PHIEU = "DK_QWRTZXVM";
-  const IDENT = "ident-quet-cau-hinh";
-  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', '', ?, ?)").run(PHIEU, at, at);
-  w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)").run(IDENT, PHIEU, "dk-quet@example.invalid", "dk-quet@example.invalid", at, at);
-  const cookie = `${DK_COOKIE}=${await taoPhienDangKy(w.env.SESSION_SECRET, PHIEU, IDENT, Date.now())}`;
-  const luu = (ma: string) => w.call("PUT", "/api/dang-ky/phieu", { headers: { cookie }, body: { loai: ma } });
-  const xem = () => w.call("GET", "/api/dang-ky/phieu", { headers: { cookie } });
-  const chon = await luu(loai);
-  assert.equal(chon.status, 200, chon.text);
-  const song = await xem();
-  assert.equal(song.status, 200, song.text);
-  assert.ok(song.text.includes(loai), `đối chứng: phiếu đang điền mang vai trò đã chọn (${song.text.slice(0, 200)})`);
-  // Gỡ khỏi danh sách mở, tắt, Xoá bằng route thật — phiếu đang điền không chặn Xoá (Task 3 quyết định 5).
-  await datChinhSach([], [loai], true);
-  assert.equal((await w.call("POST", `/api/pricing/loai-doi-tac/${loai}/tat`, { as: KT })).status, 200);
+}
+async function datChinhSachDangKy(w: W, them: string[], bo: string[], nhan: boolean) {
+  const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
+  assert.equal(cs.status, 200, cs.text);
+  const loaiMo = [...new Set([...(cs.json.loaiMo ?? []), ...them])].filter((x: string) => !bo.includes(x));
+  const r = await w.call("POST", "/api/dang-ky/chinh-sach", { as: SUP, body: { nhanDangKy: nhan, loaiMo, dangHieuLuc: cs.json.id ?? null } });
+  assert.equal(r.status, 200, r.text);
+}
+/** Phiếu + danh tính (đúng bộ cột câu chèn thật — khuôn src/modules/dang-ky/phieu-route.test.ts) và cookie đăng ký thật. */
+async function phieuCuaNguoiDangKy(w: W, id: string, role: string) {
+  const ident = `ident-${id.toLowerCase()}`;
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', ?, ?, ?)").run(id, role, PHIEU_AT, PHIEU_AT);
+  w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)").run(ident, id, `${ident}@example.invalid`, `${ident}@example.invalid`, PHIEU_AT, PHIEU_AT);
+  const cookie = `${DK_COOKIE}=${await taoPhienDangKy(w.env.SESSION_SECRET, id, ident, Date.now())}`;
+  return { cookie, xem: () => w.call("GET", "/api/dang-ky/phieu", { headers: { cookie } }), luu: (ma: string) => w.call("PUT", "/api/dang-ky/phieu", { headers: { cookie }, body: { loai: ma } }) };
+}
+async function xoaVai(w: W, loai: string) {
+  await datChinhSachDangKy(w, [], [loai], true);
+  const tat = await w.call("POST", `/api/pricing/loai-doi-tac/${loai}/tat`, { as: KT });
+  assert.ok([200, 409].includes(tat.status), tat.text); // 409 = đã tắt (sau khôi phục vai trò vẫn tắt)
   const xoa = await w.call("POST", `/api/pricing/loai-doi-tac/${loai}/xoa`, { as: SUP, body: {} });
   assert.equal(xoa.status, 200, xoa.text);
-  const sau = await xem();
-  assert.equal(sau.status, 200, sau.text);
-  const conLo = sau.text.includes(loai) || sau.text.includes("Mzxwk");
-  // GET_PHIEU_CON_LO (khuôn «chưa lọc — chỉ co lại»): hôm nay phiếu ĐANG ĐIỀN vẫn hiện { ma, ten } của vai trò đã xoá — CHỜ TRẢ LỜI câu 2 của báo cáo Task 4 (người đăng ký thấy gì).
-  // Lọc xong mà cờ còn true ⇒ đỏ: bỏ cờ cùng lần lưu lọc.
+}
+/**
+ * ĐỐI CHỨNG «chính phiếu đó khi chưa chọn vai» (ruling 20): không lệnh nào bỏ vai đã chọn của phiếu ⇒ chỉnh dòng trực tiếp `role_code = ''` (giá trị câu PHIEU_MOI đặt cho phiếu mới).
+ * Phiếu đã gửi (`current_version > 0`) bị trigger `dk_registration_immutable` khoá cột vai ⇒ tắt trigger đó TRONG CSDL THỬ ngay trước câu sửa (chỉ dựng đối chứng; không đổi luật nào).
+ */
+function veChuaChonVai(w: W, id: string) {
+  if ((w.q("SELECT current_version AS v FROM dk_registration WHERE id = ?", id)[0] as { v: number }).v > 0) w.sqlite.exec("DROP TRIGGER dk_registration_immutable");
+  w.sqlite.prepare("UPDATE dk_registration SET role_code = '' WHERE id = ?").run(id);
+}
+function kiemPhieuKhongLo(text: string, loai: string, dauTen: string) {
+  const conLo = text.includes(loai) || text.includes(dauTen);
   if (GET_PHIEU_CON_LO) assert.ok(conLo, "GET phiếu đã hết lộ vai trò đã xoá — đặt GET_PHIEU_CON_LO = false cùng lần lưu lọc");
-  else assert.ok(!conLo, `GET phiếu sau khi xoá còn mã / tên vai trò đã xoá: ${sau.text.slice(0, 300)}`);
-  const daXoa = await luu(loai);
-  const khongCo = await luu("LD_QWRTZXVN");
-  assert.notEqual(daXoa.status, 410, daXoa.text);
-  assert.equal(daXoa.status, khongCo.status, `${daXoa.text} ≠ ${khongCo.text}`);
-  assert.equal(daXoa.text.split(loai).join("LD_QWRTZXVN"), khongCo.text, "PUT: thân giống từng byte (sau khi thay mã)");
+  else assert.ok(!conLo, `GET phiếu sau khi xoá còn mã / tên vai trò đã xoá: ${text.slice(0, 300)}`);
+}
+
+test("Ruling 20 — phiếu ĐANG ĐIỀN của người đăng ký (route công khai, cookie thật) chọn vai trò rồi vai trò bị xoá: GET giống hệt từng byte chính phiếu đó khi chưa chọn vai; Khôi phục vai trò ⇒ phiếu hiện lại vai; PUT mã đã xoá giống hệt mã chưa từng có", async () => {
+  const w = setup();
+  chinhSachRiengTuThu(w);
+  const TEN = "Vai Phiếu Mzxwk";
+  const loai = await themLoai(w, TEN);
+  await datChinhSachDangKy(w, [loai], [], true);
+  const PHIEU = "DK_QWRTZXVM";
+  const ph = await phieuCuaNguoiDangKy(w, PHIEU, "");
+  const chon = await ph.luu(loai);
+  assert.equal(chon.status, 200, chon.text);
+  const song = await ph.xem();
+  assert.equal(song.status, 200, song.text);
+  assert.ok(song.text.includes(loai) && song.text.includes("Mzxwk"), `đối chứng: phiếu đang điền mang vai trò đã chọn (${song.text.slice(0, 200)})`);
+  await xoaVai(w, loai);
+  const daXoa = await ph.xem();
+  assert.equal(daXoa.status, 200, daXoa.text);
+  kiemPhieuKhongLo(daXoa.text, loai, "Mzxwk");
+  // Khôi phục vai trò (Toàn quyền) ⇒ phiếu hiện lại như cũ (dòng phiếu giữ nguyên role_code), rồi xoá lại.
+  const kp = await w.call("POST", `/api/pricing/loai-doi-tac/${loai}/khoi-phuc`, { as: SUP, body: { lyDo: "Xoá nhầm, lấy lại" } });
+  assert.equal(kp.status, 200, kp.text);
+  const sauKp = await ph.xem();
+  assert.equal(sauKp.status, 200, sauKp.text);
+  assert.equal(sauKp.json.loai?.ma, loai, `khôi phục: phiếu hiện lại vai đã chọn (${sauKp.text.slice(0, 200)})`);
+  await xoaVai(w, loai);
+  const lan2 = await ph.xem();
+  assert.equal(lan2.text, daXoa.text, "xoá lại: thân y như lần xoá trước");
+  // PUT (miễn DANG_KY_CONG_KHAI): mã đã xoá giống hệt mã chưa từng có.
+  const putXoa = await ph.luu(loai);
+  const putKhongCo = await ph.luu("LD_QWRTZXVN");
+  assert.notEqual(putXoa.status, 410, putXoa.text);
+  assert.equal(putXoa.status, putKhongCo.status, `${putXoa.text} ≠ ${putKhongCo.text}`);
+  assert.equal(putXoa.text.split(loai).join("LD_QWRTZXVN"), putKhongCo.text, "PUT: thân giống từng byte (sau khi thay mã)");
+  // Đối chứng «chính phiếu đó khi chưa chọn vai»: so TỪNG BYTE cả thân.
+  const coVaiDaXoa = await ph.xem();
+  veChuaChonVai(w, PHIEU);
+  const chuaChon = await ph.xem();
+  assert.equal(chuaChon.json.loai, null, "đối chứng: phiếu chưa chọn vai");
+  assert.equal(coVaiDaXoa.status, chuaChon.status);
+  assert.equal(coVaiDaXoa.text, chuaChon.text, "GET phiếu có vai đã xoá ≠ chính phiếu đó khi chưa chọn vai (ruling 20)");
+});
+
+test("Ruling 20 — phiếu CẦN BỔ SUNG (đã gửi bản khai, trả lại bằng lệnh thật) mang vai trò bị xoá: GET giống hệt từng byte chính phiếu đó khi chưa chọn vai — bản khai trước và mọi trường khác y nguyên", async () => {
+  const w = setup();
+  chinhSachRiengTuThu(w);
+  const loai = await themLoai(w, "Vai Bổ Sung Qzrvk");
+  const PHIEU = "DK_QWRTZXVK";
+  const ph = await phieuCuaNguoiDangKy(w, PHIEU, loai);
+  // Bản khai 1 đã gửi, CHỜ XÁC MINH (đúng bộ cột câu chèn thật — khuôn src/modules/dang-ky/duyet-route.test.ts), rồi «Cần bổ sung» bằng lệnh thật của người xác minh.
+  w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+      expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Bổ Sung', '1990-05-06', '12 Đường Thử, Nha Trang', '0648 352 916', '0648352916', 'CCCD', '099 285 937 464', '099285937464', '2021-01-02', 'Cục thử', '2040-01-02', (SELECT id FROM pty_privacy_policy LIMIT 1), ?, ?, ?)`)
+    .run(`sub-${PHIEU}`, PHIEU, PHIEU_AT, PHIEU_AT, PHIEU_AT);
+  w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ? WHERE id = ?").run(PHIEU_AT, PHIEU);
+  w.sqlite.prepare("UPDATE dk_registration SET status = 'CHO_XAC_MINH' WHERE id = ?").run(PHIEU);
+  const bs = await w.call("POST", `/api/dang-ky/phieu/${PHIEU}/bo-sung`, { as: XM, body: { phienBan: 1, lyDo: "KHONG_DOC_DUOC" } });
+  assert.equal(bs.status, 200, bs.text);
+  const song = await ph.xem();
+  assert.equal(song.status, 200, song.text);
+  assert.equal(song.json.trangThai, "CAN_BO_SUNG", song.text);
+  assert.ok(song.json.banKhaiTruoc && song.text.includes(loai), `đối chứng: phiếu cần bổ sung mang vai và bản khai trước (${song.text.slice(0, 200)})`);
+  await xoaVai(w, loai);
+  const coVaiDaXoa = await ph.xem();
+  assert.equal(coVaiDaXoa.status, 200, coVaiDaXoa.text);
+  kiemPhieuKhongLo(coVaiDaXoa.text, loai, "Qzrvk");
+  veChuaChonVai(w, PHIEU);
+  const chuaChon = await ph.xem();
+  assert.equal(chuaChon.json.loai, null, "đối chứng: phiếu chưa chọn vai");
+  assert.ok(chuaChon.json.banKhaiTruoc, "đối chứng: bản khai trước vẫn trả");
+  assert.equal(coVaiDaXoa.text, chuaChon.text, "GET phiếu cần bổ sung có vai đã xoá ≠ chính phiếu đó khi chưa chọn vai (ruling 20)");
 });
