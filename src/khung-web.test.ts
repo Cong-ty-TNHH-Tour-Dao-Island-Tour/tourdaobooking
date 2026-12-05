@@ -175,3 +175,14 @@ test("bảng Đơn hàng: mỗi hàng vùng đủ số cột; vùng của mọi 
   assert.deepEqual(o.filter((m) => m[3]).map((m) => m[1]), ["dv"], "chỉ cột Dịch vụ chờ khuôn rộng");
   assert.deepEqual(o.filter((m) => m[4]).map((m) => m[1]), ["tien"], "chỉ cột Còn thu canh phải");
 });
+
+// Lô 2 thí điểm (DH-7, 05/12/2026): khuôn Danh sách đặt nút chính ở đầu trang, bên phải (src/shared/khung-goc.ts, KHUON["danh-sach"].nutChinh) — nút «+ Tạo đơn» của
+// trang rời cuối thanh lọc lên hàng tiêu đề. Vẫn giữ data-trung-khung: chỉ hiện khi khung chung không có nút «Tạo đơn» (thực tế là Đối tác ở máy tính).
+test("trang Đơn hàng: nút «+ Tạo đơn» trong trang đứng ở đầu trang cùng tiêu đề, không ở thanh lọc", () => {
+  const html = readFileSync(new URL("../public/orders.html", import.meta.url), "utf8");
+  const dauTrang = /<div class="dau-trang">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+  assert.match(dauTrang, /^\s*<h1>Đơn hàng<\/h1>\s*<a id="new-order" class="nut[^"]*" data-cap="chinh" data-trung-khung href="\/order-form" hidden>\+ Tạo đơn<\/a>\s*$/);
+  const thanhLoc = /<div class="thanh-loc">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+  assert.ok(thanhLoc.includes('id="q"'), "không đọc được thanh lọc");
+  assert.doesNotMatch(thanhLoc, /new-order|Tạo đơn/);
+});

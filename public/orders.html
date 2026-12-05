@@ -6,12 +6,15 @@
 <main>
   <!-- Khuôn Danh sách của khung gốc (ADR-0222): thanh tìm và lọc, rồi MỘT khối bảng. Vùng nội dung từ 800 thì danh sách thành bảng thẳng cột (hàng tiêu đề cột
        #don-dau hiện ra), từ 1040 tên dịch vụ có cột riêng (số điện thoại nằm dưới tên khách); hẹp hơn thì mỗi đơn là một thẻ. Khuôn cột khai ở src/shared/bang-don.ts, web/orders.ts đặt lên khối; hàng tiêu đề cột viết sẵn ở đây (mỗi ô khai vùng của mình, cùng tên vùng với ô của thẻ đơn).
-       Nút «+ Tạo đơn» trùng với nút của khung (thanh tab ở điện thoại, thanh trên ở máy tính): chỉ hiện khi khung không có nút đó (tài khoản Đối tác ở máy tính). -->
-  <h1>Đơn hàng</h1>
+       Nút «+ Tạo đơn» trùng với nút của khung (thanh tab ở điện thoại, thanh trên ở máy tính): chỉ hiện khi khung không có nút đó (tài khoản Đối tác ở máy tính).
+       Nút đứng ở đầu trang cùng hàng tiêu đề, bên phải (khuôn Danh sách; lô 2 thí điểm DH-7, 05/12/2026 — trước ở cuối thanh lọc). -->
+  <div class="dau-trang">
+    <h1>Đơn hàng</h1>
+    <a id="new-order" class="nut day-phai" data-cap="chinh" data-trung-khung href="/order-form" hidden>+ Tạo đơn</a>
+  </div>
   <div class="thanh-loc">
     <input id="q" class="o" type="search" placeholder="Tìm mã đơn, tên, SĐT…" autocomplete="off">
     <button id="loc-mo" class="nut" type="button" aria-haspopup="dialog">Lọc <span id="loc-dem" class="huy-hieu" data-tong="cat" hidden></span></button>
-    <a id="new-order" class="nut day-phai" data-cap="chinh" data-trung-khung href="/order-form" hidden>+ Tạo đơn</a>
   </div>
   <div id="loc-chip" class="loc-chip" hidden></div>
   <div id="error" class="alert" role="alert" hidden></div>
