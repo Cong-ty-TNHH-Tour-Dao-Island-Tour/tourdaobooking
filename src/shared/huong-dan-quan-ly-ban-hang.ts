@@ -28,7 +28,8 @@ Vé được bật phải chờ người kiểm vé báo còn vé rồi đơn m�
       tieuDe: "Ngừng bán, mở bán lại",
       noiDung: `1. Vào [[Dịch vụ & giá]], tìm dịch vụ.
 2. Bấm nút **⋯** cuối dòng rồi chọn [[Ngừng bán]]. Dòng đó hiện chữ **Đã ngừng bán**, và người lập đơn không chọn được dịch vụ này nữa.
-3. Khi bán lại được, bấm **⋯** rồi chọn [[Mở bán lại]].`,
+3. Khi bán lại được, bấm **⋯** rồi chọn [[Mở bán lại]].
+4. Không bán nữa hẳn: bấm **⋯** ở dịch vụ đã ngừng bán rồi chọn [[Xoá]] (cần «Quyền xoá»). Dịch vụ còn dùng ở đâu thì Nền tảng báo để gỡ trước. Chỉ Toàn quyền khôi phục được dịch vụ đã xoá.`,
     },
     {
       tieuDe: "Lấy bảng giá mới từ Google Sheet",

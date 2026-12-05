@@ -237,7 +237,10 @@ test("C4: kho THẬT + mọi véc-tơ đoạn trực giao câu hỏi ⇒ chỉ c
   // 2026-11-23 (gộp main lần ba vào nhánh Việc 10, ADR-0229 Giá mùa vụ): ba ô quyền giá mùa vụ thêm dòng lời thường vào kho cấu trúc ⇒ đo lại trên bản gộp: 11 / 9 / 50 (một đoạn sát ngưỡng của câu than phiền rơi xuống). Luật không đổi, trần 12 vẫn cắt.
   // 2026-11-30 (trang riêng «Cài đặt lập đơn», menu Thiết lập câu 3): bảng tham chiếu đổi nơi mười công tắc thành «Thiết lập › Cài đặt lập đơn», bài Hướng dẫn Quản trị chỉ tới trang mới
   // ⇒ đo lại bằng chính bài này: 11 / 9 / 51 (câu lập đơn thêm một đoạn chứa «lập đơn»). Số đo, luật không đổi, trần 12 vẫn cắt.
-  assert.deepEqual([dem("sao app khó dùng thế"), dem("đổi mã PIN thế nào"), dem("lập đơn mới ra sao")], [11, 9, 51]);
+  // 2026-12-05 (ADR-0238 Phần 3, Task 5b): hướng dẫn Quản trị, mục «Dịch vụ & giá (Google Sheet)», thêm câu kế hoạch đòi «Đổi mã tour trên Sheet là một dịch vụ mới; Nền tảng không
+  // chặn được» ⇒ đoạn đó có cả «đổi» lẫn «mã» nên vượt ngưỡng tương đối của câu đổi PIN; đo lại bằng chính bài này (thử riêng từng chỗ sửa trên bản sạch: chỉ câu này đổi số): 11 / 10 / 51.
+  // Số đo, luật không đổi; 10 < trần 12 nên chọn đủ, đoạn «Trang Tôi, đổi PIN, đăng xuất» vẫn có (khoá ngay dưới).
+  assert.deepEqual([dem("sao app khó dùng thế"), dem("đổi mã PIN thế nào"), dem("lập đơn mới ra sao")], [11, 10, 51]);
   // 2026-10-05 (1.81, Đợt 7): Trợ giúp thêm câu về hai ô "Xe riêng" / "Xe tối thiểu" (Bán hàng, Quản trị) và bỏ vài dòng trùng ý ⇒ hai đoạn nữa vượt ngưỡng tương đối của câu than phiền (15 → 17); luật không đổi, trần 12 vẫn cắt.
   const thanPhien = chonDoanTron("sao app khó dùng thế", mot(0), kho, vec, ["SALES"]).map((x) => x.doan.ten);
   // 2026-11-23 (gộp main vào nhánh Việc 10): số khớp mạnh đo ở trên còn 11 < trần 12 ⇒ chọn đủ cả 11 (trước đó vượt trần nên bị cắt đúng bằng trần, 2026-11-15).
@@ -251,7 +254,8 @@ test("C4: kho THẬT + mọi véc-tơ đoạn trực giao câu hỏi ⇒ chỉ c
   assert.ok(lapDon.includes("Bán hàng › Lập đơn mới"), JSON.stringify(lapDon));
   const doiPin = chonDoanTron("đổi mã PIN thế nào", mot(0), kho, vec, ["SALES"]).map((x) => x.doan.ten);
   // 2026-11-02 (đặt vé đối tác lượt 2, Đợt 5): cắt lời trùng ở Trợ giúp Kế toán / Bán hàng / Quản trị để giữ trần 30 phút ⇒ một đoạn chứa «PIN» rơi khỏi ngưỡng: đo lại 9. Luật không đổi.
-  assert.equal(doiPin.length, 9);
+  // 2026-12-05 (ADR-0238 Phần 3, Task 5b): câu «Đổi mã tour…» ở mục «Dịch vụ & giá (Google Sheet)» của hướng dẫn Quản trị thêm MỘT đoạn khớp mạnh (đo ở trên) ⇒ 10. Luật không đổi.
+  assert.equal(doiPin.length, 10);
   assert.ok(doiPin.includes("Phần chung › Trang Tôi, đổi PIN, đăng xuất"), JSON.stringify(doiPin));
   assert.deepEqual(chonDoanTron("zzqx wqpv", mot(0), kho, vec, ["SALES"]), []);
   assert.ok(dungLoiNhac("Bạn là trợ lý.", ["SALES"], xungHo(null, null), []).endsWith(`TÀI LIỆU:\n${KHONG_TIM_THAY}`));
