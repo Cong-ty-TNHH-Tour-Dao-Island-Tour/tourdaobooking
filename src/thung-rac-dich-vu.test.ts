@@ -536,6 +536,45 @@ test("Trọng tâm 3: đơn Trả sau theo dịch vụ đã xác nhận (dấu t
   assert.deepEqual({ dong: dong(), xem: await xem() }, truoc, "điều kiện Trả sau và bản chụp của đơn đã xác nhận không đổi");
 });
 
+test("Trọng tâm 3 (soát Task 2, nhỏ 3 — gọi THẬT `kiemTraSau`): đơn Trả sau theo dịch vụ ĐÃ XÁC NHẬN, chưa giao, mà dịch vụ vào Thùng rác (trạng thái đua — lệnh Xoá chặn đơn chưa xong) ⇒ sửa TĂNG số khách đi qua cổng `kiemTraSau` của gốc lắp ráp, xét danh mục ĐỦ: kết quả giống hệt thế giới dịch vụ còn sống — đạt, loại Trả sau và hạn trả y nguyên", async () => {
+  const DT = "88888888-8888-4888-8888-888888888801";
+  const theGioi = async (xoa: boolean) => {
+    const w = setup();
+    seedStaff(w.sqlite, { id: DT, phone: "0900000021", name: "Đối Tác Hưởng", perms: ["PARTNER"] });
+    dichVu(w, "ZC1", "Tour Vé Đảo");
+    w.sqlite.prepare("INSERT INTO ctl_group (code, name, sort_order, active, created_at, updated_at) VALUES ('NTD', 'Nhóm vé đảo', 1, 1, ?, ?)").run(T0, T0);
+    w.sqlite.prepare("INSERT INTO ctl_service_group (id, service_code, group_code, seq, valid_from_at, created_at, updated_at) VALUES ('g-zc1', 'ZC1', 'NTD', 1, ?, ?, ?)").run(T0, T0, T0);
+    w.sqlite.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('co-ve-zc1', 'SERVICE', 'ZC1', 1, ?, ?, ?)").run(T0, T0, T0);
+    w.sqlite.prepare("INSERT INTO ctl_service_ticket_source (id, code, source, valid_from_at, created_at, updated_at) VALUES ('nv-zc1', 'ZC1', 'TOUR_DAO', ?, ?, ?)").run(T0, T0, T0);
+    assert.equal((await w.call("POST", "/api/tra-sau/dich-vu", { as: SUP, body: { targetKind: "GROUP", targetCode: "NTD", gioTra: 48, gioAnHan: 6 } })).status, 200);
+    const lap = await w.call("POST", "/api/orders", { as: DT, body: { customerName: "Khách Thử", customerPhone: "0912345678", paymentTerm: "CREDIT", services: [svc("ZC1", inDays(3))] } });
+    assert.equal(lap.status, 201, lap.text);
+    const id = lap.json.order.id as string;
+    assert.equal((await w.xacNhanDon(id, DT)).status, 200);
+    await ngungBan(w, "ZC1");
+    // Đua: lệnh Xoá thật từ chối khi còn đơn đã xác nhận chưa giao (409 dv_don_chua_xong) ⇒ dòng Thùng rác đúng bộ cột câu chèn thật (catalog/thung-rac-repo.ts CHEN).
+    if (xoa) {
+      assert.equal((await xoaDv(w, QL, "ZC1")).status, 409, "đối chứng: lệnh Xoá thật chặn đơn chưa giao");
+      w.sqlite.prepare("INSERT INTO ctl_service_trash (id, catalog_code, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, 'ZC1', ?, ?, NULL, ?, ?, ?, ?)")
+        .run(crypto.randomUUID(), AT, QL, AT, QL, AT, QL);
+    }
+    const svId = (w.q("SELECT id FROM order_service WHERE order_id = ?", id)[0] as { id: string }).id;
+    const dong = () => ({ ...(w.q("SELECT payment_term, credit_basis, confirmed_at, credit_due_at, credit_grace_until FROM orders WHERE id = ?", id)[0] as Record<string, string>) });
+    const truoc = dong();
+    const tang = await w.call("POST", `/api/orders/${id}/money-edit`, { as: SUP, body: { lyDo: "THEM_NGUOI", services: [{ id: svId, pax: { adult: 3, child: 0, senior: 0, infant: 0 } }] } });
+    const sau = dong();
+    assert.deepEqual([sau.payment_term, sau.credit_basis, sau.credit_due_at, sau.credit_grace_until], [truoc.payment_term, truoc.credit_basis, truoc.credit_due_at, truoc.credit_grace_until], "sửa tăng không đổi loại Trả sau, hạn trả, ân hạn đã chụp");
+    // Mốc giờ của hai thế giới khác nhau (xác nhận lúc chạy) ⇒ so khoảng: hạn trả sau xác nhận, ân hạn sau hạn trả.
+    const gio = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / 3_600_000;
+    return { status: tang.status, ma: tang.json?.error?.code ?? null, loai: [sau.payment_term, sau.credit_basis], hanTraGio: gio(sau.credit_due_at!, sau.confirmed_at!), anHanGio: gio(sau.credit_grace_until!, sau.credit_due_at!) };
+  };
+  const song = await theGioi(false);
+  assert.equal(song.status, 200, `đối chứng: dịch vụ còn sống — sửa tăng đơn Trả sau theo dịch vụ đạt (${JSON.stringify(song)})`);
+  assert.deepEqual([song.loai, song.hanTraGio, song.anHanGio], [["CREDIT", "SERVICE"], 48, 6]);
+  const daXoa = await theGioi(true);
+  assert.deepEqual(daXoa, song, "dịch vụ đã xoá: cổng kiemTraSau xét danh mục ĐỦ — đơn không mất điều kiện Trả sau theo dịch vụ (không 409 tra_sau_dich_vu_khong_dau)");
+});
+
 test("ruling 1 — từ chối kín: không đọc được Thùng rác dịch vụ (hàm tiêm hỏng) ⇒ lệnh ghi trên dịch vụ SỐNG trả 503 câu riêng của dịch vụ, không ghi dòng nào", async () => {
   const { CAU_CHUA_KIEM_CAU_HINH } = await import("./shared/thung-rac-cau-hinh.ts");
   const w = setup({ tiemNemLoi: "cauHinhTrongThungRac" });
