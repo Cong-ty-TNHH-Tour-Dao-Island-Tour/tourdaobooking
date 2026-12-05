@@ -596,6 +596,21 @@ test("xoá nhiều: khoản thu chen GIỮA lúc kiểm và lúc ghi → 409 bo_
   assert.equal(soDongMo(w, d.id), 0);
 });
 
+test("xoá nhiều: nháp có lời khai đặt cọc bị bỏ qua; lời khai cọc chen GIỮA lúc kiểm và lúc ghi → 409 bo_qua_don_co_tien, cả lô lui", async () => {
+  const w = setup();
+  const coc = (id: string) => w.sqlite.prepare("UPDATE orders SET declared_deposit = 100000 WHERE id = ?").run(id);
+  const nhap = await lap(w, SUP, [svc("ZB1", inDays(3))]);
+  coc(nhap.id);
+  const r1 = await xoaNhieu(w, SUP, nhap.id);
+  assert.equal(ma(r1), "bo_qua_don_co_tien", r1.text);
+  const d = await lap(w, SUP, [svc("ZB1", inDays(3))]);
+  w.chenTruocLo(laLoXoa, () => { coc(d.id); });
+  const r2 = await xoaNhieu(w, SUP, d.id);
+  assert.equal(r2.status, 409, r2.text);
+  assert.equal(ma(r2), "bo_qua_don_co_tien");
+  assert.equal(soDongMo(w, nhap.id) + soDongMo(w, d.id), 0);
+});
+
 test("xoá nhiều: cờ không phải đúng / sai (vd chữ \"true\") → 400, không ghi gì (không âm thầm thành xoá lẻ)", async () => {
   const w = setup();
   const d = await donXacNhan(w, A);

@@ -1,6 +1,6 @@
 # Xoá nhiều đơn một lần
 
-> Đặc tả ngắn, **chờ chủ duyệt**. Chưa thi công. Ngày 2026-12-05.
+> Đặc tả ngắn, **chủ duyệt 2026-12-05** («Duyệt, làm đi»); đã thi công trên nhánh `claude/xoa-nhieu-don`.
 
 ## 1. Việc gì, cho ai, vì sao
 Người giữ quyền cao nhất đang phải mở từng đơn để xoá. Việc này cho chọn nhiều đơn ở trang «Đơn hàng», xoá một lượt, đơn nào bị chặn thì bỏ qua và báo lại.
