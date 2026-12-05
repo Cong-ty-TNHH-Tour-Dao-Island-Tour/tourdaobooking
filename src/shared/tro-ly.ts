@@ -4,7 +4,8 @@
 // ADR-0073: mẫu / giá ở tro-ly-mau.ts, bộ não + lời nhắc mặc định ở tro-ly-bo-nao.ts, lọc số tiền ở tro-ly-loc-tien.ts.
 import { HUONG_DAN, viPhamChu } from "./huong-dan.ts";
 import { BAI_VIEC, loiVao, vaiDung } from "./huong-dan-bai.ts";
-import { MA_VAI, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode } from "./permissions.ts";
+import { KHOA_TRANG, TRANG, type TrangDich } from "./muc-giao-dien.ts";
+import { MA_VAI, PERMISSION_CODES, PERMISSION_LABEL, type PermissionCode, type PermissionHolder } from "./permissions.ts";
 import { SO_DO_TRANG, type MucBoCuc, type TrangSoDo } from "./so-do-trang.ts";
 import { DIGIT_RUN, EMAIL_TRONG_CHU, MIN_LONG_DIGIT_RUN } from "./text-guards.ts";
 import { GIOI_HAN_TRO_LY as G } from "./tro-ly-gioi-han.ts";
@@ -105,6 +106,31 @@ export function dongTrang(t: TrangSoDo): string {
 }
 
 /**
+ * Đường của các trang CHỈ Toàn quyền mở được — ruling 27 của sổ điều phối ADR-0238 Phần 3 (bài C4e): đoạn «Sơ đồ trang › …» của chúng mang quyền Toàn quyền,
+ * để với vai khác đoạn đó không đứng trên đoạn đúng vai (quyền của đoạn là trọng số `heSoVai`, không phải bộ lọc: đoạn vẫn tra được). Tính bằng CHÍNH hàm mở của
+ * dòng bảng mục (`moTrang`, không khai thì `hien` — src/shared/muc-giao-dien.ts) qua ma trận quyền, không chép danh sách tay: tài khoản chỉ có Toàn quyền mở
+ * được, và không tập quyền nào thiếu Toàn quyền (2.048 tập) mở được. Dòng của trang = dòng có `duong` trùng đường trang; trang không có dòng riêng (mở từ trang
+ * khác) giữ quyền rỗng. Kho dựng lại ở mỗi câu hỏi nên tập này tính một lần cho mỗi lần nạp mã.
+ */
+let trangChiToanQuyen: ReadonlySet<string> | undefined;
+function tinhTrangChiToanQuyen(): Set<string> {
+  const khac = PERMISSION_CODES.filter((p) => p !== "SUPER_ADMIN");
+  const nguoi = (permissions: readonly PermissionCode[]): PermissionHolder => ({ id: "", permissions });
+  const out = new Set<string>();
+  for (const k of KHOA_TRANG) {
+    const t: TrangDich = TRANG[k];
+    const mo = t.moTrang ?? t.hien;
+    // Lọc nhanh bằng từng mã một; trang còn lại mới xét đủ mọi tập không có Toàn quyền (hàm mở có thể đòi hai mã cùng lúc, hay chặn khi giữ thêm mã).
+    if (!mo(nguoi(["SUPER_ADMIN"])) || khac.some((p) => mo(nguoi([p])))) continue;
+    let khacMoDuoc = false;
+    for (let m = 0; m < 1 << khac.length && !khacMoDuoc; m++) khacMoDuoc = mo(nguoi(khac.filter((_, i) => (m >> i) & 1)));
+    if (!khacMoDuoc) out.add(t.duong);
+  }
+  return out;
+}
+const laTrangChiToanQuyen = (duong: string): boolean => (trangChiToanQuyen ??= tinhTrangChiToanQuyen()).has(duong);
+
+/**
  * Chia kho: (a) hướng dẫn theo vai — mỗi mục một đoạn + "Bắt đầu nhanh" của mỗi nhóm; (b) kiến trúc lời thường; (d) cấu trúc Nền tảng tự sinh (ADR-0070 điều 1);
  * (c)+(e) sơ đồ trang và bố cục tự sinh (ADR-0066 điều 3(c), ADR-0070 điều 2) — một đoạn mỗi trang.
  */
@@ -133,7 +159,7 @@ export function chiaKho(): DoanTriThuc[] {
     // "/" và "/home" cùng tiêu đề "Trang chủ" (cùng một màn): giữ trang đầu, tên mục không được trùng.
     if (!t.tieuDe || daCo.has(t.tieuDe)) continue;
     daCo.add(t.tieuDe);
-    out.push({ ten: `Sơ đồ trang › ${tenSach(t.tieuDe)}`, quyen: [], chu: dongTrang(t) });
+    out.push({ ten: `Sơ đồ trang › ${tenSach(t.tieuDe)}`, quyen: laTrangChiToanQuyen(t.duongDan) ? ["SUPER_ADMIN"] : [], chu: dongTrang(t) });
   }
   return out;
 }
