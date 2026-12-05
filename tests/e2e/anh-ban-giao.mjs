@@ -1,7 +1,7 @@
 // ẢNH BÀN GIAO (ADR-0232) trên API THẬT (wrangler dev, D1 local tạm, kho R2 cục bộ ANH_BAN_GIAO): chưa có chính sách ghi số năm ⇒ 409 no_photo_policy → Toàn quyền
 // đăng chính sách THỬ có số năm giữ ảnh → Bán hàng gửi ảnh vào đơn đã xác nhận 201 (JPEG sạch; JPEG còn Exif 415) → Kế toán xem danh sách + ảnh lớn (no-store),
 // Đối tác / HDV không phụ trách 403 → Toàn quyền ẩn (Quản trị 403), xoá ảnh lọt giấy tờ 200, HET_HAN trước hạn 409 → nhật ký không chép khoá kho, ghi chú.
-// Đứng CUỐI danh sách (tests/e2e/danh-sach.mjs): đăng một bản chính sách riêng tư THỬ mới — các kịch bản tự khai / xoá / đăng ký tự đăng bản của mình trước khi dùng.
+// Đứng ngay trước "passkey" ở cuối danh sách (tests/e2e/danh-sach.mjs — passkey đặt lại PIN của field nên luôn cuối): đăng một bản chính sách riêng tư THỬ mới — các kịch bản tự khai / xoá / đăng ký tự đăng bản của mình trước khi dùng.
 import assert from "node:assert/strict";
 import { ACCOUNTS, call, catalogService, ensureFakeCatalog, gieoTaiKhoanLai, orderInput, session, sqlRows, vnDate } from "./lib.mjs";
 
