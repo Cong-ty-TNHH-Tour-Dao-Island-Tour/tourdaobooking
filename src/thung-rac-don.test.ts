@@ -553,3 +553,53 @@ test("m1: hàm «đơn đã có tiền» ném lỗi → người có mã nhận 
   assert.match(r3.json.error.message, /tiền/, `người có mã: ${r3.json.error.message}`);
   assert.throws(() => setup({ tiemNemLoi: "mocToiThieu" }), /chỉ được làm hỏng/, "khung thử không cho làm hỏng hàm tiêm khác");
 });
+
+// Xoá nhiều đơn (đặc tả docs/superpowers/specs/2026-12-05-xoa-nhieu-don.md): lệnh Xoá nhận cờ `nhieuDon` — chỉ SIẾT: đòi ô `data.trash.bulk` và từ chối đơn đã có tiền.
+const xoaNhieu = (w: W, as: string, id: string, nhieuDon: unknown = true) => w.call("POST", `/api/orders/${id}/xoa`, { as, body: { lyDo: LY_DO, nhieuDon } });
+const thuTien = async (w: W, id: string) => {
+  const r = await w.call("POST", `/api/orders/${id}/payments`, { as: ACC, body: { soTien: 100000, hinhThuc: "CASH", nguoiThu: "cong_ty" } });
+  assert.equal(r.status, 201, r.text);
+};
+
+test("xoá nhiều: người chỉ có «Quyền xoá» gửi cờ → 403 khong_co_quyen_xoa_nhieu, không ghi gì; không cờ thì vẫn xoá lẻ được", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  const r = await xoaNhieu(w, QT, d.id);
+  assert.equal(r.status, 403, r.text);
+  assert.equal(ma(r), "khong_co_quyen_xoa_nhieu");
+  assert.equal(soDongMo(w, d.id), 0);
+  assert.equal((await xoa(w, QT, d.id)).status, 200);
+});
+
+test("xoá nhiều: Toàn quyền — đơn sạch xoá được (một dòng nhật ký); đơn đã có tiền bị bỏ qua 409, tiền và đơn nguyên; xoá lẻ đơn đó vẫn được", async () => {
+  const w = setup();
+  const sach = await donXacNhan(w, A);
+  const tien = await donXacNhan(w, A);
+  await thuTien(w, tien.id);
+  assert.equal((await xoaNhieu(w, SUP, sach.id)).status, 200);
+  assert.equal(soNhatKy(w, sach.id, "order_trashed"), 1);
+  const r = await xoaNhieu(w, SUP, tien.id);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "bo_qua_don_co_tien");
+  assert.equal(soDongMo(w, tien.id), 0);
+  assert.equal(dem(w, "SELECT count(*) AS n FROM bil_payment_receipt WHERE order_id = ?", tien.id), 1);
+  assert.equal((await xoa(w, SUP, tien.id)).status, 200);
+});
+
+test("xoá nhiều: khoản thu chen GIỮA lúc kiểm và lúc ghi → 409 bo_qua_don_co_tien, cả lô lui", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  w.chenTruocLo(laLoXoa, () => thuTien(w, d.id));
+  const r = await xoaNhieu(w, SUP, d.id);
+  assert.equal(r.status, 409, r.text);
+  assert.equal(ma(r), "bo_qua_don_co_tien");
+  assert.equal(soDongMo(w, d.id), 0);
+});
+
+test("xoá nhiều: cờ không phải đúng / sai (vd chữ \"true\") → 400, không ghi gì (không âm thầm thành xoá lẻ)", async () => {
+  const w = setup();
+  const d = await donXacNhan(w, A);
+  const r = await xoaNhieu(w, SUP, d.id, "true");
+  assert.equal(r.status, 400, r.text);
+  assert.equal(soDongMo(w, d.id), 0);
+});

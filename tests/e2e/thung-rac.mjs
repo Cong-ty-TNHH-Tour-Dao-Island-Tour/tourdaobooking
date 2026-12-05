@@ -75,6 +75,20 @@ r = await call(SUPER, "POST", `/api/orders/${coTien.id}/khoi-phuc`, { lyDo: "L�
 assert.equal(r.status, 200, hinh(r));
 console.log("✓ đơn có tiền: người có mã 403 don_co_tien; Toàn quyền xoá 200; khoản thu mới vào đơn đã xoá 410; khôi phục 200");
 
+// 3b) Xoá nhiều đơn (đặc tả 2026-12-05): cờ `nhieuDon` — người có «Quyền xoá» bị từ chối; Toàn quyền xoá đơn sạch, đơn đã có tiền bị bỏ qua (lô đủ bốn câu gác trên D1 thật).
+const sach = await lapDon(SUPER, `Khách Xoá Nhiều ${tag}`);
+const cuaQl = await lapDon(QL, `Khách Của Quản Lý ${tag}`);
+r = await call(QL, "POST", `/api/orders/${cuaQl.id}/xoa`, { nhieuDon: true });
+assert.equal(r.status, 403, hinh(r));
+assert.equal(r.body.error.code, "khong_co_quyen_xoa_nhieu");
+r = await call(SUPER, "POST", `/api/orders/${sach.id}/xoa`, { nhieuDon: true });
+assert.equal(r.status, 200, hinh(r));
+r = await call(SUPER, "POST", `/api/orders/${coTien.id}/xoa`, { nhieuDon: true });
+assert.equal(r.status, 409, hinh(r));
+assert.equal(r.body.error.code, "bo_qua_don_co_tien");
+assert.equal((await call(SUPER, "POST", `/api/orders/${sach.id}/khoi-phuc`, { lyDo: "Lấy lại đơn thử" })).status, 200);
+console.log("✓ xoá nhiều: người có mã 403; Toàn quyền xoá đơn sạch 200, đơn có tiền 409 bo_qua_don_co_tien");
+
 // 4) Câu gác NÉM trên D1 thật (workerd, cùng bộ máy của wrangler dev): lời báo phải mang đúng dấu mà máy chủ dịch. Không tạo được đua thật qua API (câu đọc trước và câu gác
 // cùng điều kiện), nên chạy đúng khuôn câu gác với điều kiện ĐÚNG qua `wrangler d1 execute --local` trên cùng CSDL tạm.
 for (const [loai, dau] of Object.entries(DAU_CHAN_XOA)) {

@@ -456,6 +456,8 @@ export const MATRIX = {
   // luật đơn có tiền do MỘT hàm thuần `quyenXoaDon` (src/shared/quyen-xoa.ts) hỏi. «Khôi phục» và trang «Thùng rác»: chỉ Toàn quyền.
   "data.trash": { ...chiToanQuyen(), DATA_TRASH: "any" },
   "data.restore": chiToanQuyen(),
+  // Xoá nhiều đơn một lượt (đặc tả 2026-12-05-xoa-nhieu-don, chủ duyệt 5/12): chỉ Toàn quyền. CHỈ SIẾT — mỗi đơn vẫn qua đủ cổng của `data.trash` và `quyenXoaDon`.
+  "data.trash.bulk": chiToanQuyen(),
 } as const satisfies Record<string, Row>;
 
 export type OperationCode = keyof typeof MATRIX;

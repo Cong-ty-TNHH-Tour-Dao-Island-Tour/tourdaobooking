@@ -11,12 +11,14 @@ import { CAU_TU_CHOI_XOA, luatDonCoTienApCho, quyenXoaDon } from "../../shared/q
 import { route } from "../../shared/router";
 import { HTTP_DA_XOA, kiemLyDoTuyChon, kiemLyDoXoa, loaiChanXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
 import { CHI_TOAN_QUYEN, DA_XOA, lyDoCua, xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
+import { CAU_XOA_NHIEU } from "../../shared/xoa-nhieu-chu";
 import {
   cauChanLoiKhaiCoc, cauChenThungRac, cauGacKhoiPhucBenDaXoa, cauKhoiPhucThungRac, danhSachThungRac, donDeXoa, donTrongThungRac, hoSoBenCuaDon, laGacKhoiPhucBenDaXoa, laVaDongMoThungRac,
   nhapNguoiLapDaXoa,
 } from "./thung-rac-repo";
 
 const KHONG_THAY = () => error(404, "not_found", "Không tìm thấy đơn.");
+const BO_QUA_CO_TIEN = () => error(409, "bo_qua_don_co_tien", CAU_XOA_NHIEU.bo_qua_don_co_tien);
 /** ADR-0238 Phần 2 (Task 6, ruling 10c): một BÊN của đơn (COT_BEN_DON) đang ở Thùng rác ⇒ đơn khôi phục sẽ trỏ hồ sơ đã xoá. Câu chờ chủ chọn (Task 7 Bước 3 khai bảng tham chiếu). */
 const KHOI_PHUC_HO_SO_TRUOC = () => error(409, "ho_so_cua_don_da_xoa", "Một hồ sơ của đơn này (bên đặt, bên thay mặt hoặc bên trong phần đối tác) đang ở mục dữ liệu đã xoá. Hãy khôi phục hồ sơ đó trước, rồi khôi phục đơn.");
 /** 503: chỉ nhắc «tiền» khi luật «đơn có tiền chỉ Toàn quyền xoá» áp cho người gọi (`luatDonCoTienApCho`) — Toàn quyền không cần kiểm tiền để xoá (Task 8, điểm hoãn từ soát Task 3). */
@@ -65,11 +67,18 @@ export const thungRacRoutes = () => [
     const quyen = quyenXoaDon(staff, { ownerId: don.staff_id, assigned, coTien });
     if (!quyen.duoc) return error(403, quyen.ma, CAU_TU_CHOI_XOA[quyen.ma]);
     const raw = await readJson(request);
+    // Xoá nhiều đơn (đặc tả 2026-12-05): cờ `nhieuDon` CHỈ SIẾT — đòi ô `data.trash.bulk`, đơn đã có tiền bị bỏ qua kể cả với người xoá lẻ được. Sai kiểu ⇒ 400, không âm thầm coi là xoá lẻ.
+    const co = (raw as { nhieuDon?: unknown } | null)?.nhieuDon;
+    if (co !== undefined && typeof co !== "boolean") return error(400, "invalid_input", "Yêu cầu xoá không hợp lệ.");
+    const nhieu = co === true;
+    if (nhieu && !can(staff, "data.trash.bulk")) return error(403, "khong_co_quyen_xoa_nhieu", CAU_XOA_NHIEU.khong_co_quyen_xoa_nhieu);
     const loiLyDo = kiemLyDoTuyChon(lyDoCua(raw)); // chủ 3/12: Xoá không bắt buộc lý do (ADR-0238 «Bổ sung sau duyệt»)
     if (loiLyDo) return error(400, "ly_do", loiLyDo);
     const lyDo = lyDoXoaDeLuu(lyDoCua(raw));
     if (await donTrongThungRac(env.DB, id)) return DA_XOA();
-    const luatTien = luatDonCoTienApCho(staff);
+    const luatTien = nhieu || luatDonCoTienApCho(staff);
+    if (nhieu && coDongTien === null && don.declared_deposit <= 0) return CHUA_KIEM_DUOC(true); // chưa đọc được tiền: không nói «đã có tiền»
+    if (nhieu && coTien) return BO_QUA_CO_TIEN();
     // ADR-0164 Đ2 (giữ nguyên ở ADR-0238; chủ chọn C3 — hiểu HẸP): không còn khách trên chuyến chưa kết thúc, không còn vé đã cấp chưa đóng. Nói rõ còn vướng gì.
     const [khach, ve] = await Promise.all([donConKhachTrenChuyenMo(id), donConVeMo(id)]);
     if (khach === null || ve === null) return CHUA_KIEM_DUOC(luatTien);
@@ -92,7 +101,7 @@ export const thungRacRoutes = () => [
     } catch (e) {
       if (laVaDongMoThungRac(e)) return DA_XOA(); // hai lệnh Xoá cùng lúc: chỉ mục «một dòng mở mỗi đơn»
       const chan = loaiChanXoa(e);
-      if (chan === "tien") return error(403, "don_co_tien", CAU_TU_CHOI_XOA.don_co_tien);
+      if (chan === "tien") return nhieu ? BO_QUA_CO_TIEN() : error(403, "don_co_tien", CAU_TU_CHOI_XOA.don_co_tien);
       if (chan === "khach") return CON_KHACH(await donConKhachTrenChuyenMo(id)); // đọc lại để nói đúng số
       if (chan === "ve") return CON_VE(await donConVeMo(id));
       throw e;

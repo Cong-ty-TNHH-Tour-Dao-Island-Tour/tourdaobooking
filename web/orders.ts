@@ -7,6 +7,7 @@ import { dongBanHangDanhSach } from "../src/shared/ban-hang-dong";
 import { NO_HANDLER_TEXT, handlerText, hoiDuocNguoiPhuTrach, nguoiPhuTrachTuPhien } from "../src/shared/handler-view";
 import { ApiError, api, type OrderSummary, type Api, type Staff } from "./api";
 import { byId, h, replaceChildren } from "./dom";
+import { moChonNhieuDon, type DonChon } from "./xoa-nhieu";
 import { soDongCanTai, taoBoLamMoi } from "./lam-moi-logic";
 import { dienTien, orderCard } from "./order-card";
 import { datKhuonBang } from "./khung";
@@ -29,6 +30,7 @@ const errorEl = byId("error");
 const loadingEl = byId("loading");
 
 let offset = 0;
+let donDangHien: DonChon[] = []; // đúng các đơn đang vẽ trong danh sách — nguồn của «Chọn nhiều đơn»
 let loadSeq = 0; // bỏ kết quả của lần tải cũ khi người dùng gõ tiếp
 let moreLoading = false; // đang chạy "Tải thêm": làm mới theo tin đợi xong lượt này (nếu không, `loadSeq` của nó sẽ vứt kết quả của lượt "Tải thêm")
 let refreshWaiting = false;
@@ -212,6 +214,8 @@ async function load(reset: boolean, refresh = false): Promise<void> {
     loadingEl.hidden = true;
     const rows = orders.map((o, i) => row(o, base + i + 1)); // số thứ tự nối tiếp khi "Tải thêm"; tìm/lọc mới đánh lại từ 1
     const scrollY = window.scrollY; // đọc LÚC dựng (không lúc bắt đầu tải): người dùng có thể đã cuộn trong lúc chờ
+    const moi = orders.map((o) => ({ id: o.id, maDon: o.orderCode, moTa: `${o.customerName} · ${STATUS_LABEL[o.status]}` }));
+    donDangHien = reset ? moi : [...donDangHien, ...moi];
     if (reset) replaceChildren(listEl, ...rows.map((r) => r.el));
     else listEl.append(...rows.map((r) => r.el));
     if (refresh) window.scrollTo(0, scrollY);
@@ -484,6 +488,12 @@ staffDaCo = staff;
 const newOrderBtn = document.getElementById("new-order");
 if (newOrderBtn) newOrderBtn.hidden = !can(staff, "order.create");
 toiId = staff.id;
+// Xoá nhiều đơn (đặc tả 2026-12-05): nút chỉ dựng cho người giữ ô `data.trash.bulk`; máy chủ kiểm lại ở từng đơn.
+if (can(staff, "data.trash.bulk")) {
+  const nut = h("button", { type: "button", class: "nut", "data-cap": "loi", "data-action": "chon-nhieu" }, "Chọn nhiều đơn");
+  nut.addEventListener("click", () => moChonNhieuDon(donDangHien, nut, () => void load(true)));
+  locMo.after(nut);
+}
 // ADR-0067: dấu "Đơn tôi lập" nhớ từ bản cũ → mã chính mình (ghi lại dạng mới); bộ lọc nhớ của tài khoản khác trên cùng máy: ô người lập chỉ cho người xem mọi đơn.
 {
   const chot = chotLocDon(loc, staff.id, seesAllOrders(staff));

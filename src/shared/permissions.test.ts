@@ -188,6 +188,8 @@ const ADR: Record<string, [Scope, Scope, Scope, Scope, Scope, Scope, Scope, Scop
   // ADR-0238 Đ2: «Xoá» (đưa vào Thùng rác) — mười một cột vai đều none trừ Toàn quyền any; cột «Quyền xoá» (DATA_TRASH) any đọc riêng ở COT_XOA. «Khôi phục»: chỉ Toàn quyền.
   "data.trash": ["none", "none", "none", "none", "none", "any", "none", "none", "none", "none", "none"],
   "data.restore": ["none", "none", "none", "none", "none", "any", "none", "none", "none", "none", "none"],
+  // Xoá nhiều đơn (đặc tả 2026-12-05): chỉ Toàn quyền.
+  "data.trash.bulk": ["none", "none", "none", "none", "none", "any", "none", "none", "none", "none", "none"],
 };
 const ORDER: readonly PermissionCode[] = ["SALES", "ACCOUNTING", "ADMIN", "FIELD", "PARTNER", "SUPER_ADMIN", "INTERN", "DRIVER", "DRIVER_PARTNER", "HR", "SALES_MANAGER"];
 const OPS = Object.keys(ADR) as OperationCode[];
@@ -415,7 +417,7 @@ const ADMIN_NONE_OPS: readonly OperationCode[] = [
   "dispatch.refuse", // ADR-0030 điều 1: Quản trị "assigned" — chỉ đơn mình đang phụ trách (ngữ cảnh không phụ trách → không)
   "trip.transfer", // ADR-0052 D4 :84 + ADR-0111: chỉ tài xế đang lái gửi / nhận đề nghị chuyển khách — Quản trị duyệt / bác qua trip.override
   "trip.override.giay_to_cung", // ADR-0184: cho chạy dù thiếu Kiểm định, Bảo hiểm chỉ Toàn quyền — Quản trị chỉ cho chạy bốn loại giấy còn lại qua trip.override
-  "data.trash", "data.restore", // ADR-0238 Đ2: Quản trị xoá được chỉ khi Toàn quyền cấp riêng «Quyền xoá» (cột DATA_TRASH); khôi phục chỉ Toàn quyền
+  "data.trash", "data.restore", "data.trash.bulk", // ADR-0238 Đ2: Quản trị xoá được chỉ khi Toàn quyền cấp riêng «Quyền xoá» (cột DATA_TRASH); khôi phục chỉ Toàn quyền
 ];
 
 test("FIELD không xem đơn/tiền/nhật ký của đơn KHÔNG được giao; ADMIN làm mọi thao tác của bản đồ TRỪ các thao tác hẹp cố ý không mở (ADMIN_NONE_OPS)", () => {
@@ -537,7 +539,7 @@ test("ADR-0040 D3 + ADR-0049 D3: MỌI ô của Tài xế (DRIVER) — ghim nguy
     "catalog.sync": "none", "credit.due.remind": "none", "ve.kho.purge": "none", "audit.money.daily": "none", // ADR-0186 Đ2
     "catalog.seasonal.write": "none", "catalog.seasonal.approve": "none", "catalog.seasonal.cap": "none", // ADR-0229 Đ8
     "order.terms.view": "none", "order.terms.override": "none", // Task 5: tài xế không xem phần đối tác của đơn
-    "data.trash": "none", "data.restore": "none", // ADR-0238 Đ2: xoá vào Thùng rác chỉ người giữ «Quyền xoá» và Toàn quyền; khôi phục chỉ Toàn quyền
+    "data.trash": "none", "data.restore": "none", "data.trash.bulk": "none", // ADR-0238 Đ2: xoá vào Thùng rác chỉ người giữ «Quyền xoá» và Toàn quyền; khôi phục chỉ Toàn quyền
   };
   assert.deepEqual(Object.fromEntries((Object.keys(MATRIX) as OperationCode[]).map((op) => [op, MATRIX[op].DRIVER])), DRIVER_ROW);
 });
@@ -606,7 +608,7 @@ test("ADR-0048 D2: MỌI ô của Tài xế đối tác (DRIVER_PARTNER) — ghi
     "catalog.sync": "none", "credit.due.remind": "none", "ve.kho.purge": "none", "audit.money.daily": "none", // ADR-0186 Đ2
     "catalog.seasonal.write": "none", "catalog.seasonal.approve": "none", "catalog.seasonal.cap": "none", // ADR-0229 Đ8
     "order.terms.view": "none", "order.terms.override": "none", // Task 5: tài xế đối tác không thấy phần đối tác của đơn
-    "data.trash": "none", "data.restore": "none", // ADR-0238 Đ2: xoá vào Thùng rác chỉ người giữ «Quyền xoá» và Toàn quyền; khôi phục chỉ Toàn quyền
+    "data.trash": "none", "data.restore": "none", "data.trash.bulk": "none", // ADR-0238 Đ2: xoá vào Thùng rác chỉ người giữ «Quyền xoá» và Toàn quyền; khôi phục chỉ Toàn quyền
   };
   assert.deepEqual(Object.fromEntries((Object.keys(MATRIX) as OperationCode[]).map((op) => [op, MATRIX[op].DRIVER_PARTNER])), DRIVER_PARTNER_ROW);
   // NT-1 (kế hoạch A4): đúng 8 ô ≠ none sau T8 — 4 ô cũ (feedback.submit, feedback.view, party.document.view, assistant.ask) + trip.view, trip.progress,
@@ -669,7 +671,7 @@ test("ADR-0071: MỌI ô của Nhân sự (HR) — ghim nguyên dòng, chỉ ba 
     "catalog.sync": "none", "credit.due.remind": "none", "ve.kho.purge": "none", "audit.money.daily": "none", // ADR-0186 Đ2
     "catalog.seasonal.write": "none", "catalog.seasonal.approve": "none", "catalog.seasonal.cap": "none", // ADR-0229 Đ8
     "order.terms.view": "none", "order.terms.override": "none", // Task 5: Nhân sự không thấy phần đối tác của đơn
-    "data.trash": "none", "data.restore": "none", // ADR-0238 Đ2: xoá vào Thùng rác chỉ người giữ «Quyền xoá» và Toàn quyền; khôi phục chỉ Toàn quyền
+    "data.trash": "none", "data.restore": "none", "data.trash.bulk": "none", // ADR-0238 Đ2: xoá vào Thùng rác chỉ người giữ «Quyền xoá» và Toàn quyền; khôi phục chỉ Toàn quyền
   };
   assert.deepEqual(Object.fromEntries((Object.keys(MATRIX) as OperationCode[]).map((op) => [op, MATRIX[op].HR])), HR_ROW);
 });

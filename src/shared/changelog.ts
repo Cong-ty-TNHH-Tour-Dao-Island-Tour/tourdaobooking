@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Xoá nhiều đơn một lượt (đặc tả docs/superpowers/specs/2026-12-05-xoa-nhieu-don.md; chủ «Đồng ý cả 3», «Duyệt, làm đi» 5/12). Nhánh claude/xoa-nhieu-don.
+    // Không migration; thêm ô quyền `data.trash.bulk` (chỉ Toàn quyền) ⇒ cần triển khai. Số 3.68 = sau 3.67.
+    version: "3.68",
+    date: "2026-12-05",
+    items: [
+      { kind: "moi", text: "Toàn quyền bấm «Chọn nhiều đơn» ở trang Đơn hàng để xoá tối đa 50 đơn một lượt; đơn đã có tiền, còn vé hoặc còn khách trên chuyến được bỏ qua và liệt kê lý do." },
+    ],
+  },
+  {
     // Vá lỗ có từ trước Phần 2 ADR-0238 (sổ điều phối ruling 42; tiêu chí nghiệm thu 8 «không xoá được tài khoản Toàn quyền cuối cùng», nay ngưng và gỡ quyền cũng thế). Nhánh
     // claude/xoa-phan-2-ho-so-tai-khoan-d9733c. KHÔNG migration (chỉ đổi câu lệnh và luật máy chủ) ⇒ cần triển khai. Số 3.67 = sau 3.66.
     version: "3.67",
