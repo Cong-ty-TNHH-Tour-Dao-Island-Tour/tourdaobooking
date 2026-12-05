@@ -847,3 +847,65 @@ test("Bước 2: vai trò / cấp / mức đã xoá rời danh sách và ô ch�
   for (const [id, vi] of [[m, "mức đã xoá"], [mucVaiCu, "mức của vai trò đã xoá"], [mucCapCu, "mức của cấp đã xoá"]] as const) assert.equal(idMuc.includes(id), false, `danh sách mức bỏ ${vi}`);
   assert.equal(JSON.stringify(hh.json).includes("Qk3") || JSON.stringify(hh.json).includes("Qk4"), false, "không lộ tên vai trò / cấp đã xoá");
 });
+
+test("Ruling 23 — «Thử tra» mức hoa hồng chạm cấu hình đã xoá: ghế văn phòng 410 (đầu vào dịch vụ; dòng thắng ở Thùng rác; cấp dòng thắng trỏ tới; cấp riêng dùng để chọn — kể cả MISSING), Toàn quyền nhận đủ; khôi phục xong thân như trước khi xoá; chonMuc không bao giờ tính mức thay thế", async () => {
+  const w = setup();
+  const NGAY = "2025-03-15";
+  w.sqlite.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZTT1', 'Tour thử tra', 'perPax', 300000, 1, '2026-01-01', '2026-01-01'), ('ZTT2', 'Tour thử tra hai', 'perPax', 300000, 1, '2026-01-01', '2026-01-01')").run();
+  const tra = (as: string, q: string) => w.call("GET", `/api/pricing/thu-tra?${q}`, { as });
+  const kiem410 = async (q: string, nhan: string) => {
+    const r = await tra(KT, q);
+    assert.equal(r.status, 410, `${nhan}: ${r.text}`);
+    assert.deepEqual(r.json, { error: { code: "da_xoa", message: CAU_DA_XOA } }, nhan);
+  };
+  // (a) dòng thắng ở Thùng rác: mức Đại lý lữ hành (mọi dịch vụ) tháng 3/2025 — Thử tra theo vai ở ngày đó chọn đúng mức này.
+  const m = await mucDaiLy(w, 700, "2025-03-01", "2025-03-31");
+  const qA = `loai=TRAVEL_AGENCY&dichVu=ZTT1&ngay=${NGAY}`;
+  const truocA = await tra(KT, qA);
+  assert.equal(truocA.status, 200, truocA.text);
+  assert.equal(truocA.json.ketQua.muc?.id, m, `đối chứng: Thử tra ngày cũ chọn mức M (${truocA.text.slice(0, 160)})`);
+  const tqTruocA = await tra(SUP, qA);
+  assert.equal((await xoaMuc(w, KT, m)).status, 200);
+  await kiem410(qA, "(a) dòng thắng ở Thùng rác");
+  assert.equal((await tra(SUP, qA)).text, tqTruocA.text, "(a) Toàn quyền nhận đủ — thân như trước khi xoá");
+  assert.equal((await kpMuc(w, SUP, m, LY_DO_KP)).status, 200);
+  assert.equal((await tra(KT, qA)).text, truocA.text, "(a) khôi phục: thân văn phòng giống hệt trước khi xoá");
+  // (b) + (c) SET: đối tác có cấp riêng C tháng 3/2025, mức của cấp C cùng tháng — dòng thắng trỏ cấp C; cấp C vào Thùng rác.
+  const c = await themCap(w, "Cấp Thử Tra");
+  const q = await capRieng(w, c, "2025-03-01", "2025-03-31");
+  mucCap(w, c, "2025-03-01", "2025-03-31");
+  const qB = `doiTac=${q}&dichVu=ZTT1&ngay=${NGAY}`;
+  const truocB = await tra(KT, qB);
+  assert.equal(truocB.status, 200, truocB.text);
+  assert.equal(truocB.json.ketQua.trangThai, "SET", `đối chứng: chọn mức của cấp riêng (${truocB.text.slice(0, 160)})`);
+  const tqTruocB = await tra(SUP, qB);
+  await khoaCap(w, c);
+  assert.equal((await xoaCap(w, KT, c)).status, 200);
+  await kiem410(qB, "(b)/(c) cấp của dòng thắng / cấp riêng ở Thùng rác");
+  assert.equal((await tra(SUP, qB)).text, tqTruocB.text, "(b) Toàn quyền nhận đủ");
+  assert.equal((await kpCap(w, SUP, c, LY_DO_KP)).status, 200);
+  assert.equal((await tra(KT, qB)).text, truocB.text, "(b) khôi phục: thân văn phòng giống hệt trước khi xoá");
+  // (c) MISSING: đối tác có cấp riêng C2 tháng 3/2025 mà không có mức nào cho C2 — «thiếu mức»; C2 vào Thùng rác ⇒ vẫn 410 (không chỉ SET).
+  const c2 = await themCap(w, "Cấp Thử Tra Hai");
+  const q2 = await capRieng(w, c2, "2025-03-01", "2025-03-31");
+  const qC = `doiTac=${q2}&dichVu=ZTT1&ngay=${NGAY}`;
+  const truocC = await tra(KT, qC);
+  assert.equal(truocC.json?.ketQua?.trangThai, "MISSING", `đối chứng: thiếu mức (${truocC.text.slice(0, 160)})`);
+  await khoaCap(w, c2);
+  assert.equal((await xoaCap(w, KT, c2)).status, 200);
+  await kiem410(qC, "(c) MISSING — cấp riêng dùng để chọn ở Thùng rác");
+  assert.equal((await tra(SUP, qC)).text, truocC.text, "(c) Toàn quyền nhận đủ");
+  // (2) đầu vào: dịch vụ ở Thùng rác ⇒ 410 trước khi chọn; Toàn quyền vẫn chạy chọn như cũ.
+  const qD = `loai=TRAVEL_AGENCY&dichVu=ZTT2&ngay=${NGAY}`;
+  const truocD = await tra(KT, qD);
+  assert.equal(truocD.status, 200, truocD.text);
+  assert.equal((await w.call("PUT", "/api/catalog/ZTT2/ngung-ban", { as: SUP, body: { ngungBan: true } })).status, 200);
+  assert.equal((await w.call("POST", "/api/catalog/ZTT2/xoa", { as: SUP, body: {} })).status, 200);
+  await kiem410(qD, "(2) dịch vụ đầu vào ở Thùng rác");
+  assert.equal((await tra(SUP, qD)).text, truocD.text, "(2) Toàn quyền nhận đủ");
+  // Nhánh `loai` giữ nguyên (ruling 23 (2)): vai trò đã xoá ⇒ 400 «đã tắt» như trước, không 410.
+  const ld = await themLoai(w, "Vai Thử Tra");
+  await tatLoai(w, ld);
+  assert.equal((await xoaLoai(w, KT, ld)).status, 200);
+  assert.equal((await tra(KT, `loai=${ld}&dichVu=ZTT1&ngay=${NGAY}`)).status, 400);
+});

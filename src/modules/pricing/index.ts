@@ -1,7 +1,7 @@
 // Module pricing — bảng mức hoa hồng, điều khoản người bán (ADR-0077, ADR-0078 B1; đặc tả 2026-10-08 sổ đại lý đợt 1). Route: /api/pricing/*.
 // Hàm công bố cho orders: docBangChoChup (đọc mọi thứ để chụp lúc Xác nhận / đổi bên đặt), laNguoiHuong (bên đặt tổ chức có được gắn vào đơn không).
 import { auditStatement } from "../audit";
-import { danhMucConSong, getEffectiveServices, giaGocPhiDon, maDichVuDaXoa, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
+import { danhMucConSong, dichVuTrongThungRac, getEffectiveServices, giaGocPhiDon, maDichVuDaXoa, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
 import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, maLoaiDoiTacDaXoa, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
@@ -482,6 +482,23 @@ async function docMucTa(db: D1Database, homNay: string): Promise<MucTaDto[]> {
     suaLuc: m.updated_at, suaBoi: m.updated_by === null ? null : tenNv.get(m.updated_by) ?? null, updatedAt: m.updated_at,
     soLoai: gan.filter((g) => g.tier_code === m.code && dangSap(g)).length, soDoiTac: ganRieng.filter((g) => g.tier_code === m.code).length,
   }));
+}
+/**
+ * ADR-0238 Phần 3 (ruling 23 (3)): kết quả «Thử tra» có được chọn QUA cấu hình ở Thùng rác không — (a) dòng thắng ở Thùng rác; (b) dịch vụ, vai trò hoặc cấp dòng thắng trỏ tới ở Thùng
+ * rác; (c) cấp của cấp riêng / gắn vai trò↔cấp mà `chonMuc` xét ở ngày đó (đúng vị từ của `chonMuc`) ở Thùng rác — kể cả khi kết quả là «thiếu mức». Chỉ ĐỌC; không đổi cách chọn.
+ */
+async function thuTraChamCauHinhDaXoa(db: D1Database, v: { kq: ReturnType<typeof chonMuc>; nh: NguoiHuong; ngay: string; gan: readonly GanLoaiMuc[]; ganRieng: readonly GanRieng[] }): Promise<boolean> {
+  const [capXoa, loaiXoa, dvXoa] = await Promise.all([maCapDaXoa(db), maLoaiDoiTacDaXoa(db), maDichVuDaXoa(db)]);
+  const nh = v.nh;
+  if (nh.loai === "HUONG") {
+    const capRieng = v.ganRieng.find((g) => g.partyId === nh.partyId && hieuLuc(g, v.ngay))?.tierCode ?? null;
+    if (capRieng !== null && capXoa.has(capRieng)) return true;
+    if (v.gan.some((g) => nh.vai.includes(g.roleTypeCode) && hieuLuc(g, v.ngay) && capXoa.has(g.tierCode))) return true;
+  }
+  if (v.kq.trangThai !== "SET") return false;
+  const d = v.kq.dong;
+  if ((d.catalogCode !== null && dvXoa.has(d.catalogCode)) || (d.targetRoleCode !== null && loaiXoa.has(d.targetRoleCode)) || (d.targetTierCode != null && capXoa.has(d.targetTierCode))) return true;
+  return mucTrongThungRac(db, d.id);
 }
 /** Mức `code` (đã qua `can` + `holdsPartner` ở route) ⇒ DTO hiện hành, hoặc null khi mã sai dạng / không có. */
 const timMuc = async (db: D1Database, code: string): Promise<TierRow | null> => (MUC_TA_RE.test(code) ? rateTierByCode(db, code) : null);
@@ -1309,12 +1326,21 @@ export const pricingModule: AppModule = {
         if (!l || !l.dangBat) return error(400, "invalid_input", "Vai trò này không có trong danh sách được hưởng hoa hồng hoặc đã tắt.");
         theoLoai = { code: l.code, ten: l.ten };
       }
+      // ADR-0238 Phần 3 (ruling 23 (2)): mã dịch vụ đầu vào ở Thùng rác ⇒ 410 TRƯỚC khi chọn cho ghế văn phòng; Toàn quyền xem đủ (ruling 2). Nhánh `loai` giữ nguyên (vai trò đã xoá
+      // luôn đã tắt ⇒ 400 ở trên).
+      const vaoXoa = await xetMoThangDaXoa(staff, () => dichVuTrongThungRac(env.DB, dichVu));
+      if ("chan" in vaoXoa) return vaoXoa.chan;
       const [bang, tenVai] = await Promise.all([docBangChoChup(env.DB, { bookerPartyId: theoLoai ? null : doiTac, catalogCodes: [dichVu], ngay }), tenLoaiVai(env.DB)]);
       // Tra theo loại: người hưởng dựng sẵn, chuỗi rỗng không khớp hồ sơ nào ⇒ bậc 1–3 và 10–12 không bao giờ khớp; ganRieng bỏ trống. Cùng MỘT chonMuc.
       const nh: NguoiHuong = theoLoai ? { loai: "HUONG", partyId: "", vai: [theoLoai.code] } : bang.nguoiHuong;
       const nguoiHuong = theoLoai ? { loai: "HUONG" as const, vai: [theoLoai.code] } : { loai: nh.loai, vai: nh.loai === "HUONG" ? nh.vai.map((c) => tenVai.get(c) ?? c) : [] };
       const them = theoLoai ? { theoLoai } : {};
-      const kq = chonMuc({ nguoiHuong: nh, ngay, catalogCode: dichVu, groupCode: bang.nhom.get(dichVu) ?? null, dong: bang.muc, gan: bang.gan, ganRieng: theoLoai ? [] : bang.ganRieng });
+      const ganRieng = theoLoai ? [] : bang.ganRieng;
+      const kq = chonMuc({ nguoiHuong: nh, ngay, catalogCode: dichVu, groupCode: bang.nhom.get(dichVu) ?? null, dong: bang.muc, gan: bang.gan, ganRieng });
+      // Ruling 23 (1), (3): chọn trên ĐỦ ứng viên (không bỏ dòng nào, không tính mức thay thế); kết quả được chọn QUA cấu hình ở Thùng rác — dòng thắng, dịch vụ / vai trò / cấp dòng
+      // thắng trỏ tới, cấp của gắn vai trò↔cấp hay cấp riêng dùng để chọn ở ngày đó — ⇒ 410 cho ghế văn phòng, kể cả «thiếu mức»; Toàn quyền xem đủ. DTO không đổi.
+      const chamXoa = await xetMoThangDaXoa(staff, () => thuTraChamCauHinhDaXoa(env.DB, { kq, nh, ngay, gan: bang.gan, ganRieng }));
+      if ("chan" in chamXoa) return chamXoa.chan;
       if (kq.trangThai === "NONE") return json({ ngay, nguoiHuong, ...them, ketQua: { trangThai: "NONE" } } satisfies ThuTraResponse);
       if (kq.trangThai === "MISSING") return json({ ngay, nguoiHuong, ...them, ketQua: { trangThai: "MISSING", lyDo: NHAN_LY_DO_THIEU[kq.lyDo] } } satisfies ThuTraResponse);
       const dong = await ruleById(env.DB, kq.dong.id);

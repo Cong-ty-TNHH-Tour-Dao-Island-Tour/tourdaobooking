@@ -100,7 +100,7 @@ export const CHUA_LOC_CAU_HINH = [
   // Lần lưu 3 của Task 4 đã lọc và rút (đỏ trước ở lần lưu 2): GET /api/cai-dat/xac-nhan-don, GET /api/tra-luc-checkin/dich-vu, …/cho-form (orders — chỉ màn hiển thị, cổng ghi đơn đọc
   // đủ); GET /api/pricing/cung-ung, GET /api/pricing/muc-ta, GET /api/pricing/phi-don/thu-tra (pricing — mã đầu vào đã xoá như mã không có); GET /api/parties (parties — cột roleCodes);
   // GET /api/tra-sau/goi-y (billing — tập cấp đã xoá do gốc lắp ráp tiêm, ruling 19), GET /api/tra-sau/dich-vu (billing — danh mục tiêm đã bỏ dịch vụ ở Thùng rác).
-  "GET /api/pricing/thu-tra", // pricing: «Thử tra» ngày cũ chọn mức đã xoá / dòng của cấp đã xoá (qua gắn cấp riêng cũ của hồ sơ) / dòng phạm vi dịch vụ đã xoá — CHỜ TRẢ LỜI (báo cáo Task 4)
+  // Ruling 23 (P3-Q3 = B) đã lọc và rút: GET /api/pricing/thu-tra — chạm cấu hình đã xoá ⇒ 410 cho ghế văn phòng, Toàn quyền xem đủ (xét như mở thẳng). RỖNG.
 ];
 
 /**
@@ -144,7 +144,7 @@ export const TRANG_THUNG_RAC_CAU_HINH = {
 export const CHI_TIET_MO_THANG_CAU_HINH = {};
 
 /** Trần số mục hai danh sách tạm (lúc lập). Chỉ được HẠ, số mục PHẢI BẰNG trần. */
-export const TRAN_CHUA_LOC_CAU_HINH = 1; // 10 lúc lập (lần lưu 2 của Task 4); lần lưu 3: −9 (lọc ở orders, pricing, parties, billing)
+export const TRAN_CHUA_LOC_CAU_HINH = 0; // 10 lúc lập (lần lưu 2 của Task 4); lần lưu 3: −9 (lọc ở orders, pricing, parties, billing); ruling 23: −1 (thu-tra) ⇒ RỖNG
 export const TRAN_CHUA_NHAY_CAU_HINH = 0; // 10 lúc lập (lần lưu 2 của Task 4); vòng sửa 1: −8 gieo tới, −2 «không với tới» ⇒ RỖNG
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế. */
@@ -240,9 +240,10 @@ export const BYTE_NHU_TRUOC_KHI_CO = {
 /** Truy vấn thêm theo dấu / mã cấu hình (route tìm, lọc, thử tra). Mỗi dòng: { nhãn: (f) => chuỗi truy vấn } — f.ld vắng (S0) ⇒ hàm trả null thì bỏ. */
 export const TRUY_VAN_CAU_HINH = {
   // «Thử tra» mức hoa hồng ở ngày cũ (việc hoãn Task 3 «i»; quyết định 18 Task 3): theo vai trò LD (mức M), theo Đại lý lữ hành + dịch vụ DV (mức theo dịch vụ đã hết).
+  // Ruling 23: ba biến thể chạm cấu hình đã xoá (dịch vụ đầu vào; mức thắng; cấp riêng + dịch vụ) ⇒ mở thẳng (410 văn phòng, Toàn quyền đủ). Nhánh `loai` giữ 400 (vai trò đã tắt).
   "GET /api/pricing/thu-tra": {
-    loaiLd: (f) => (f.ld ? `loai=${f.ld}&dichVu=ZB1&ngay=${NGAY_CU}` : null), taDv: () => `loai=TRAVEL_AGENCY&dichVu=${DV.ma}&ngay=${NGAY_CU}`, taZb1: () => `loai=TRAVEL_AGENCY&dichVu=ZB1&ngay=${NGAY_CU}`,
-    tcCap: () => `doiTac=${TC_CAP}&dichVu=${DV.ma}&ngay=${NGAY_CU}`,
+    loaiLd: (f) => (f.ld ? `loai=${f.ld}&dichVu=ZB1&ngay=${NGAY_CU}` : null), taDv: { qs: () => `loai=TRAVEL_AGENCY&dichVu=${DV.ma}&ngay=${NGAY_CU}`, mo: true },
+    taZb1: { qs: () => `loai=TRAVEL_AGENCY&dichVu=ZB1&ngay=${NGAY_CU}`, mo: true }, tcCap: { qs: () => `doiTac=${TC_CAP}&dichVu=${DV.ma}&ngay=${NGAY_CU}`, mo: true },
   },
   // «Thử tra» phí đưa đón ở ngày cũ (ruling 16; vùng NGOAI_VUNG có sẵn từ migration): mã dịch vụ / cấp đã xoá trả GIỐNG HỆT mã không có (ruling 2; Task 2 quyết định 11 — đầu vào
   // kiểm bằng danh mục còn sống).
@@ -279,9 +280,12 @@ function loiGoi(k, f) {
       if (chuoi !== null) ds.push(chuan({ bien: ten, duong: `${path}?${chuoi}` }));
       continue;
     }
-    // { qs, doiChung, thay }: phép (b') — cùng lượt gọi thêm truy vấn đối chứng (mã không có), thay mã đối chứng bằng mã của bản ghi rồi so từng byte.
     const chuoi = qs.qs(f);
-    if (chuoi !== null) ds.push(chuan({ bien: ten, duong: `${path}?${chuoi}`, byte: true, doiChung: { duong: `${path}?${qs.doiChung(f)}`, thay: qs.thay(f) } }));
+    if (chuoi === null) continue;
+    // { qs, mo: true } (ruling 23): truy vấn chạm cấu hình đã xoá ⇒ xét như đường dẫn MỞ THẲNG (phép b: ghế thấy ở S1 ⇒ 410 câu chung; Toàn quyền xem đủ).
+    if (qs.mo) { ds.push(chuan({ bien: ten, duong: `${path}?${chuoi}`, ganCauHinh: true })); continue; }
+    // { qs, doiChung, thay }: phép (b') — cùng lượt gọi thêm truy vấn đối chứng (mã không có), thay mã đối chứng bằng mã của bản ghi rồi so từng byte.
+    ds.push(chuan({ bien: ten, duong: `${path}?${chuoi}`, byte: true, doiChung: { duong: `${path}?${qs.doiChung(f)}`, thay: qs.thay(f) } }));
   }
   // Route công khai không tham số có tên ở BYTE_NHU_TRUOC_KHI_CO: thân S2 phải BẰNG thân S0 (ruling 2 — như khi bản ghi chưa có).
   if (BYTE_NHU_TRUOC_KHI_CO[k]) ds[0].byte = true;
