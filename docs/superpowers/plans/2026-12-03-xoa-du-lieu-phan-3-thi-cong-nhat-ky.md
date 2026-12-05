@@ -31,10 +31,23 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-3
 8. **Giữ thứ tự kế hoạch (Task 4 sau Task 2, 3).** Bài quét viết sau mã lọc nên phải phá thử từng bài (kế hoạch Task 4 Bước 3: một route bỏ lọc ⇒ đỏ ⇒ hoàn nguyên). Task 2, 3 vẫn viết bài đỏ trước cho từng điểm lọc họ sửa. Sai thì một route sót lọc chỉ lộ ở Task 4, vẫn trước lệnh nhập.
 9. **Chữ mới** (câu 409, câu hộp, nhãn): khai bảng tham chiếu trạng thái «chờ chọn» ngay lần lưu viết chữ đó; gom vào báo cáo cuối cho chủ chọn.
 
+10. **Đếm «hồ sơ đang mang loại / cấp» cho điều kiện Xoá** (sau kiểm kê lại và việc hoãn c của Task 1). Phần 2 đã đổi `soHoSoTheoVai` (`v_pty_open_role`) để bỏ hồ sơ ở Thùng rác, và hàm chỉ đếm dòng vai `valid_to_date IS NULL`. Quyết định của người lập kế hoạch («hồ sơ ở Thùng rác vẫn tính là đang mang») giữ nguyên ⇒ điều kiện Xoá loại, cấp dùng **câu đếm riêng**, không dùng lại số hiển thị: đếm mọi dòng vai / gắn cấp **chưa kết thúc** theo đúng vị từ `conMo` của `src/modules/parties/gop.ts` (`valid_to IS NULL OR valid_to > hôm nay`, một định nghĩa — lô gộp chép đúng tập này, nên tập khác là gộp đổ ở trigger `xoa_ld_pty_party_role`), **kể cả** dòng của hồ sơ ở Thùng rác; câu đếm và câu gác cùng một hằng. Task 3. Sai thì một loại / cấp chưa xoá được tới khi dòng vai tương lai kết thúc hoặc hồ sơ được xử lý.
+11. **«Đã tắt mới vào được Thùng rác» đặt cả ở cơ sở dữ liệu** (thay quyết định 8 của người thi công Task 1). Kế hoạch: «đã tắt là điều kiện bắt buộc»; Hiến chương 5.1: luật phải luôn đúng nằm ở cơ sở dữ liệu lẫn máy chủ. Thêm vào 0199 (chưa lên `main`) trigger chèn dòng mở của bảng Thùng rác, mỗi bảng một: dịch vụ ⇒ có dòng `catalog_override` với `hidden = 1`; loại ⇒ `pty_role_type.active = 0`; cấp ⇒ `prc_rate_tier.active = 0`; mức ⇒ đã huỷ hoặc đã hết hạn theo đúng vị từ hết hạn của pricing (`hieuLuc` / `conApHoacSap`), ngày Việt Nam bằng `date('now', '+7 hours')` (tiền lệ migration 0030). Nửa `prc_beneficiary_role.active = 0` của loại chỉ ở máy chủ (câu gác trong lô) và bất biến `R-PRC-XOA-1`: `parties` không có cạnh tới `pricing`. Lời báo của trigger có dấu riêng để route dịch sang 409 rõ nghĩa (chỉ vấp khi đua, vì route kiểm trước). Task 2 thêm phần dịch vụ, Task 3 ba phần còn lại, mỗi phần bài đỏ trước trong `src/migrations-thung-rac-cau-hinh.test.ts`. Siết, đảo được (migration chưa áp ở đâu). Sai thì một lần xoá bị từ chối ở cơ sở dữ liệu khi máy chủ cho qua — chỉ có thể xảy ra nếu hai nơi lệch định nghĩa, bài canh hai chiều.
+12. **Thứ tự trong lô Xoá** (việc hoãn b của Task 1): câu gác (khuôn `DAU_CHAN_XOA`) đứng **trước** câu chèn dòng Thùng rác — khi dòng mở đã có, trigger khoá chặn mọi câu sửa `catalog_override`, `prc_commission_rule`, kể cả câu không đổi gì, và khuôn route Phần 2 sẽ dịch thành «đã xoá» — sai lý do. Task 2, 3.
+13. **Số phiên bản và va chạm với bản vá «ngưng Toàn quyền cuối»** (tin phiên lập kế hoạch ~13:00). Phiên Phần 2 vá lỗ đó ở phân hệ tài khoản và lên 3.67 trước Phần 3 ⇒ mục nhật ký phiên bản của Phần 3 lấy số kế tiếp sau bản có trên `main` lúc đưa lệnh nhập, không giữ cứng 3.67. Ngay trước lệnh nhập: gộp `main` mới, liệt kê lại migration mọi nhánh, kiểm va chạm ở `staff` / `accounts`. Task 5.
+
 ## Việc hoãn — task nhận
 
 | Việc | Task nhận | Đóng ở lần lưu |
 |---|---|---|
+| Cổng ghi trả 410 TRƯỚC lô ở lệnh gán nhóm dịch vụ và mọi route bắt lỗi lô chung thành 409 (Task 1, việc a) | Task 2 (dịch vụ), Task 4 quét | |
+| Lô Xoá mang câu gác «đã tắt» và «không còn gì đang áp» cùng lô, đứng trước câu chèn dòng Thùng rác (Task 1, việc b; ruling 12) | Task 2, Task 3 | |
+| Trigger «đã tắt mới vào được Thùng rác» (ruling 11): dịch vụ / loại, cấp, mức | Task 2 / Task 3 | |
+| Câu đếm riêng cho điều kiện Xoá loại, cấp theo vị từ `conMo`, kể cả hồ sơ ở Thùng rác (Task 1, việc c; ruling 10) | Task 3 | |
+| Lớp khoản chờ cho cấp / loại (ruling 5); mức dùng `DK_CHO_CHUP_BU` (ruling 6) | Task 3 | |
+| Bất biến đọc view 0199: view rỗng đứng thay ở bước dựng trước 0097 của `src/migrations-dung-lai-muc.test.ts`; dòng `docs/SO-HANG-RAO.md` cho trigger 0199 và bài quét lược đồ, ngày quan sát chặn thật 2026-12-05 (Task 1, việc d) | Task 5 | |
+| Bất biến lưới «không dòng cấu hình con tạo sau lúc gốc vào Thùng rác» (ruling 7) | Task 5 | |
+| Gộp `main` mới, liệt kê lại migration, đánh số phiên bản ngay trước lệnh nhập (ruling 13) | Task 5 | |
 
 ## Task
 
