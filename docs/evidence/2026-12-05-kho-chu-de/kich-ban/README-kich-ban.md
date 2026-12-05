@@ -26,3 +26,32 @@ Chạy từ gốc kho sau `npm run build:web`, đặt `OUT` ra ngoài kho (khôn
 4. **Bản chép đủ bước, sau Task 5 (`npm run build:web` lại):** 16/16 dòng xanh (1, 2, 3, 3a, 3b, 4, 5, 5b, 6, 7, 8, 9, 10, 11, 12, 13), thoát 0. Bước 9 axe 1040 sạch; bước 13 axe 390 sạch, không tràn ngang, ba hàng chọn chủ đề cao ≥ 44. Bước 11: «Chữ phụ trên nền trang khó đọc (4,43:1, cần ít nhất 4,5:1).» ở dòng «Chữ phụ»; PUT thẳng → 400. Bước 12 và 13: trang `/orders` nhận đúng màu ngay lần mở đầu, không phải tải lại. Không còn tiến trình `wrangler`, `workerd` hay Chrome nào của lần chạy sau khi xong.
 
 Chưa làm ở đây: trợ lý chấm giao diện (phiên điều phối gọi sau), ảnh ba trạng thái cho chủ duyệt, kịch bản đo khung `npm run do-khung`.
+
+---
+
+# Lô 2 — bốn màn thí điểm (kế hoạch 2026-12-05 Task 12, bước ghép, 05/12/2026)
+
+Phần này thêm cho lô 2; phần lô 1 ở trên giữ nguyên. Bốn màn đổi cách bày theo bản vẽ 05/12 (kế hoạch `docs/superpowers/plans/2026-12-05-kho-chu-de-va-bon-man-thi-diem.md`, lô 2; mã thay đổi TC/DH/CT/DV theo bốn bản khảo sát). Ba bản chép mới THAY bản cũ cùng tên cho các dòng của `docs/KICH-BAN-CHROME.md` khi bám bố cục đã đổi; bản gốc là hồ sơ có ngày, không sửa. Trong mỗi bản: dòng `[lô 2]` = đổi theo bố cục mới (ghi mã thay đổi), dòng `[trước lô 2]` = vá chỗ đã đỏ TỪ TRƯỚC lô 2 (không do lô 2) để kịch bản chạy tới phần lô 2 chạm.
+
+| Bản chép | Bản gốc | Màn, khổ | Đổi `[lô 2]` | Vá `[trước lô 2]` |
+|---|---|---|---|---|
+| `trang-chu-smoke.mjs` | đợt F `docs/evidence/2026-12-01-khung-goc-dot-f/kich-ban/` | Trang chủ, 1040 + 390 | dòng phụ «Đang chờ bạn» «Toàn công ty · còn phải thu 12.345.000 ₫» (TC-8, TC-9); tóm tắt « · Có 4 việc chờ bạn» chung dòng ngày (TC-2); nhãn «Doanh thu của tôi · tuần này», dòng phụ «dd/mm–dd/mm · N đơn», tuần 0 đ không còn câu rỗng, không biểu đồ (TC-11); 1040 một cột Lối tắt → Đang chờ bạn → Cần xem lại → Doanh thu → Đơn đi (TC-1, TC-6); «Cần xem lại» là h2, không biểu tượng; nhãn doanh thu không biểu tượng (TC-15, TC-11) | D-1 (danh sách thanh bên của chỉ-FIELD, «Đăng xuất») bọc cờ `TC_THANH_BEN=1` như bản F; cả phần G (khung chung 12 trang khác: thanh bên, thanh trên — đỏ ngay ô đầu ở số mục thanh bên) bọc cờ `TC_KHUNG_CHUNG=1`; H-2 ô tìm `.toolbar #q` → `.thanh-loc #q`; I: tài khoản Đối tác thử kèm `vai: "TRAVEL_AGENCY"` (ADR-0185) |
+| `a2-smoke-order.mjs` | G2 `docs/evidence/2026-12-01-go-lop-cu-g2/kich-ban/` | Chi tiết đơn, 390 (+ đo tràn 1040) | «Huỷ đơn», «Sửa số khách dịch vụ» sau nút «⋯» — kiểm danh sách việc theo vai (CT-2); huỷ qua bảng trượt: tiêu đề «Huỷ đơn này? Việc huỷ không hoàn tác được.», chọn lý do, nút chốt ở chân bảng; lỗi 409 hiện trong bảng, dải đầu trang giữ «Tải lại đơn» (CT-3); số khách đọc ở dòng đầu trang, không còn dải tóm tắt (CT-1); Lịch sử `[data-khoi="lich-su"] [role="listitem"]` (CT-8) | cặp nhãn – giá trị `.kv` → `.cap` (khung gốc 21/11), khối Thanh toán `[data-khoi="thanh-toan"]` thay `.totals`; nút chính «Xem ảnh gửi khách» đã đứng đầu thanh việc từ trước (bản G2 không đếm); đoạn tự trả lời hộp hỏi 13/11 đổi bộ chọn nút theo G1 (`.btn-danger` → `[data-tong="nguy-hiem"]`); câu không quyền «Hướng dẫn viên của đơn» (8d0aa38f6, 05/11) |
+| `danh-muc-nhom-smoke.mjs` | D2 `docs/evidence/2026-11-26-khung-goc-dot-d2/kich-ban/` | Dịch vụ & giá, 1280 + 390 | khối Nhóm dịch vụ đứng trước khối dịch vụ, tên trang «Dịch vụ & giá», nút đồng bộ ở đầu trang cấp phụ (DV-1, DV-2); chữ tóm tắt dòng nhóm «N dịch vụ · …», «Đổi tên» trong «⋯» (DV-3, DV-4); bấm dòng nhóm chọn tại chỗ: ô lọc, tên khối «Dịch vụ trong nhóm «Long Phú»», tiêu điểm ở tên khối, `aria-current`, dải công tắc của nhóm (DV-5); một danh sách dòng ở mọi bề rộng, không bảng; việc của dòng ở phần mở rộng rồi «⋯» (DV-6, DV-8); dòng «Chưa phân loại» có chữ phụ «N dịch vụ (kể cả dịch vụ đã ngừng bán)» | bước 8b: nút hộp hỏi `.btn` / `.btn-danger` (gỡ ở G1) → `button` / `[data-tong="nguy-hiem"]` |
+
+Chạy từ gốc kho (mỗi kịch bản tự dựng máy thử riêng trên D1 tạm), `OUT` ra ngoài kho:
+`AXE_JS=$PWD/node_modules/axe-core/axe.min.js CHROME_BIN=$PWD/docs/evidence/2026-09-20-a2/kich-ban/chrome-wrap.sh OUT=<thư mục tạm> node docs/evidence/2026-12-05-kho-chu-de/kich-ban/<tên>.mjs`
+
+## Kết quả 05/12/2026 (nhánh `claude/saas-ui-design-system-7ccff7`, mã `web/` + `public/` như lần lưu b498282db; wrangler dev tự `build:web` mỗi lần chạy)
+
+- `danh-muc-nhom-smoke`: **11/11 bước đạt** (1280: bước 1–9, 8b; 390: bước 10), «DANH MỤC NHÓM SMOKE OK». Chạy một lần, xanh ngay.
+- `a2-smoke-order`: **11/11 bước đạt**, «UI SMOKE ORDER OK». Đỏ trước lần cuối, theo thứ tự: bước 1 ở `.svc-facts .kv` (trước lô 2), bước 1 ở nút chính «Xem ảnh gửi khách» (trước lô 2), bước 1 ở `.history li` (lô 2, CT-8 — kịch bản), bước 2 kẹt hộp hỏi (trước lô 2, G1), bước 6 ở câu không quyền (trước lô 2). Không lần đỏ nào do màn hình sai.
+- `trang-chu-smoke`: **30/30 dòng đạt** (G bỏ qua theo cờ), «TRANG CHU SMOKE OK»; axe không vi phạm critical/serious ở Trang chủ máy tính, hộp «Tất cả chức năng», Trang chủ điện thoại và bảng trượt «Tất cả», tuần trắng 390, phần J ở 1040 và 390. Đỏ trước lần cuối: D-1 «Đăng xuất» (trước lô 2), G ô đầu (trước lô 2), H-2 `.toolbar` (trước lô 2), I tài khoản Đối tác thiếu vai (trước lô 2). Phần G CHƯA chạy (khung chung, không thuộc lô 2).
+- `giao-dien-smoke` (bản lô 1 ở trên, chạy lại sau khi ghép lô 2 vì màn Giao diện dựng thẻ đơn mẫu bằng `web/order-card.ts` mà DH-2 đổi): **16/16 dòng đạt**, thoát 0.
+
+## Chưa chép / chưa chạy (bản khảo sát nêu là còn bám bố cục cũ; ngoài phạm vi một lượt ghép)
+
+- Trang chủ: `trang-chu-a-smoke`, `trang-chu-the-smoke`, `ke-toan-trang-chu-smoke`, `thu-truoc-smoke`, `so-dai-ly-dot-2-smoke`, `xac-nhan-smoke` (`[data-khoa="donCho"]`), `ban-hang-phu-trach-smoke`, `thung-rac-smoke`, `dot-0-smoke` (thanh trên 390).
+- Chi tiết đơn: bản gốc `a2-smoke-order` 09/20 và các kịch bản bấm «Huỷ đơn» / «Sửa số khách» / đọc dải tóm tắt: `viec-8-smoke`, `hdv-viec-cua-toi-smoke`, `nhap-ke-toan-smoke`, `coc-don-huy-smoke`, `doi-tac-ve-smoke`, `sua-so-khach-smoke`, `adr-0114-smoke`, `go-lop-cu-g2/chup.mjs`, `danh-gia-thi-giac/trang-thai.mjs` (`#huy-cuoi`), `v1-nguoi-phu-trach`, `dat-gap-smoke`, `phi-don-don-smoke`, `to-chuc-b2-smoke`.
+- Dịch vụ & giá: `ngung-ban-ngay-smoke`, `dua-don-dich-vu-smoke`, `danh-muc-dua-don-smoke`, `ql-ban-hang-smoke` (màn hẹp DV-12), `dot-a-smoke`, `quyen-thieu-quan-tri-smoke`.
+- Đơn hàng: không bản chép nào; `v1-nguoi-phu-trach`, `ban-hang-phu-trach-smoke` chưa chạy. Đơn hàng có e2e `orders` (máy chủ) và lượt đo khung dưới đây.
