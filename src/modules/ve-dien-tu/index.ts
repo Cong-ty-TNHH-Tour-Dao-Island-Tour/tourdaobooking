@@ -467,7 +467,7 @@ export const veDienTuModule: AppModule = {
     }),
 
     // Thêm một đợt vé vào lô PENDING. D1 TRƯỚC (dòng vé + nhật ký), kho SAU; lỗi kho không làm hỏng yêu cầu (vé chưa lưu thì không bao giờ được giữ chỗ).
-    route("POST", "/api/ve/lo/:id/ve", "office", async ({ request, env, params, staff }) => {
+    route("POST", "/api/ve/lo/:id/ve", "office", async ({ request, env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "ve.kho.manage") && !can(staff, "ve.phat-hanh")) return KHONG_QUYEN();
       const loId = params.id ?? "";
       if (!UUID_RE.test(loId)) return KHONG_THAY();
@@ -480,6 +480,10 @@ export const veDienTuModule: AppModule = {
       const lo = await docLo(env.DB, loId);
       if (!lo) return KHONG_THAY();
       if (!coQuyenLo(staff, lo.source)) return KHONG_QUYEN();
+      // ADR-0238 Phần 3 (Task 4; việc hoãn soát Task 2, nhỏ 1; ruling 4 — mã lấy GIÁN TIẾP từ lô): lô của dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm trạng thái và lô ghi. vdt_ticket không có
+      // trigger 0199 — cổng này là lớp duy nhất.
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", lo.catalog_code);
+      if (dvXoa) return dvXoa;
       if (lo.status !== "PENDING") return error(409, "batch_closed", "Lô này đã đưa vào kho hoặc đã vô hiệu, không thêm vé được nữa.");
       const tran = await docTranLo(env.DB);
       if ((await demVeCuaLo(env.DB, loId)).tong + raw.ve.length > tran) return error(400, "batch_limit", `Một lô tối đa ${tran} vé.`);

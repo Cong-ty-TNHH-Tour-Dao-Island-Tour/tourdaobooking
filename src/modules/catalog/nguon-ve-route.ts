@@ -43,6 +43,9 @@ export const nguonVeRoutes: Route[] = [
     const ma = b?.ma;
     const nhom = b?.nhom;
     const nguon = b?.nguon;
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và MỌI lô của thân (luật thứ tự của bài quét ghi Task 4 — nhánh nhóm có lô riêng đứng trước nhánh dịch vụ).
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", nhom === undefined && coMa(ma) ? ma : null);
+    if (daXoa) return daXoa;
     if (nhom !== undefined) {
       // ADR-0230 Đ3: ô của NHÓM. So với dòng của chính nhóm (chưa đặt = vé hãng ngoài), không so với giá trị gộp của dịch vụ nào.
       if (ma !== undefined || !coMa(nhom) || !isNguonVe(nguon)) return error(400, "invalid_input", "Chọn nhóm và chọn Vé hãng ngoài hoặc Vé Tour Đảo.");
@@ -64,9 +67,6 @@ export const nguonVeRoutes: Route[] = [
       return json(await docNguonVe(env.DB));
     }
     if (!coMa(ma) || !isNguonVe(nguon)) return error(400, "invalid_input", "Chọn dịch vụ và chọn Vé hãng ngoài hoặc Vé Tour Đảo.");
-    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
-    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", ma);
-    if (daXoa) return daXoa;
     const [hien, items] = await Promise.all([nguonVeHienHanh(env.DB), loadAll(env.DB)]);
     if (!items.some((i) => i.code === ma)) return error(400, "invalid_input", "Mã dịch vụ không có trong danh mục.");
     // Chọn cho MỘT dịch vụ là đặt dòng riêng (ADR-0230 Đ3: dòng riêng thắng nhóm): chỉ bỏ qua khi chính dòng riêng đã mang đúng giá trị đó. KHÔNG so với giá trị gộp —

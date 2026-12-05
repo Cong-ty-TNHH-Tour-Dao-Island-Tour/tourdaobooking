@@ -84,12 +84,18 @@ export const phiDonRoutes: Route[] = [
     if (!can(staff, "admin.manage")) return FORBIDDEN();
     const b = await bietMa(env.DB, vungDon);
     const raw = await readJson(request);
+    // ADR-0238 Phần 3 (ruling 1): mức phí đưa đón có điều kiện «dịch vụ» / «cấp» đã ở Thùng rác ⇒ 410 TRƯỚC kiểm thân và lô (trigger 0199 là lớp hai). Task 4 (ca chạy thật): cấp đã xoá
+    // luôn đã khoá nên đặt cổng sau kiemThanMucPhiDon thì «Cấp độ đại lý không có hoặc đã khoá» (400) chặn trước — cổng đọc thẳng giá trị điều kiện của thân.
+    const dkThan = raw && typeof raw === "object" && Array.isArray((raw as Record<string, unknown>).dieuKien) ? ((raw as Record<string, unknown>).dieuKien as unknown[]) : [];
+    const giaTriDk = (khoa: string): string | null => {
+      const d = dkThan.find((x) => x !== null && typeof x === "object" && (x as Record<string, unknown>).khoa === khoa) as Record<string, unknown> | undefined;
+      return typeof d?.giaTri === "string" ? d.giaTri : null;
+    };
+    const dvXoa = (await chanGhiCauHinhDaXoa("dich_vu", giaTriDk("SERVICE"))) ?? (await chanGhiCauHinhDaXoa("cap", giaTriDk("TIER")));
+    if (dvXoa) return dvXoa;
     const kq = kiemThanMucPhiDon(raw, b.biet);
     if (!kq.ok) return error(400, "invalid_input", kq.message);
     const v = kq.value;
-    // ADR-0238 Phần 3 (ruling 1): mức phí đưa đón có điều kiện «dịch vụ» đã ở Thùng rác ⇒ 410 TRƯỚC lô (trigger 0199 là lớp hai).
-    const dvXoa = (await chanGhiCauHinhDaXoa("dich_vu", v.dieuKien.SERVICE ?? null)) ?? (await chanGhiCauHinhDaXoa("cap", v.dieuKien.TIER ?? null)); // + điều kiện «cấp» (Task 3)
-    if (dvXoa) return dvXoa;
     const rawThay = (raw as Record<string, unknown>).thayCho;
     let thay: { id: string; truocLuc: string } | null = null;
     if (rawThay !== undefined && rawThay !== null) {

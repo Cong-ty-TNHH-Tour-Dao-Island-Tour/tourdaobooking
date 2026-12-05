@@ -751,6 +751,11 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     if (!(can(staff, "catalog.confirm_flag.write") || can(staff, "settings.ops"))) return error(403, "forbidden", "Tài khoản này không đổi được cài đặt kiểm vé.");
     const b = (await readJson(request)) as Record<string, unknown> | null;
     if (!b || typeof b !== "object") return error(400, "invalid_input", "Thiếu nội dung cài đặt.");
+    // ADR-0238 Phần 3 (ruling 1): cờ của dịch vụ ở Thùng rác ⇒ 410 TRƯỚC MỌI lô của thân (luật thứ tự của bài quét ghi Task 4 — hàm lưu và nhánh công tắc đứng trước nhánh cờ). Chỉ cho
+    // đúng nhánh cờ dịch vụ và sau đúng cổng quyền của nhánh đó (ghế không đổi được cờ không dò được dịch vụ đã xoá).
+    const nhanhCoDichVu = typeof b.tuXacNhanNoiBo !== "boolean" && can(staff, "catalog.confirm_flag.write") && !holdsPartner(staff) && b.pham === "SERVICE" && typeof b.ma === "string";
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", nhanhCoDichVu ? (b.ma as string) : null);
+    if (dvXoa) return dvXoa;
     const now = new Date();
     const luu = async (cau: D1PreparedStatement, action: "confirm_flag_changed" | "confirm_policy_changed", at: string, detail: string): Promise<Response | null> => {
       try {
@@ -773,8 +778,6 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     if (!can(staff, "catalog.confirm_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không đổi được cài đặt kiểm vé.");
     const { pham, ma, canXacNhan } = b;
     if ((pham !== "SERVICE" && pham !== "GROUP") || typeof ma !== "string" || ma.trim() === "" || typeof canXacNhan !== "boolean") return error(400, "invalid_input", "Chọn dịch vụ hoặc nhóm và bật / tắt cần xác nhận.");
-    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", pham === "SERVICE" ? ma : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC lô
-    if (dvXoa) return dvXoa;
     const coThat = pham === "SERVICE" ? (await danhMucConSong(env.DB, [ma])).has(ma) : await nhomDangDung(env.DB, ma);
     if (!coThat) return error(400, "invalid_input", pham === "SERVICE" ? "Mã dịch vụ không có trong danh mục." : "Nhóm này chưa có dịch vụ nào.");
     const co = await coHienHanh(env.DB, now.toISOString());
