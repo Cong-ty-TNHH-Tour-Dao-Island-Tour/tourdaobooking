@@ -3,13 +3,13 @@
 // chỉ chứa màu/phông/cỡ, không dữ liệu cá nhân). Phụ thuộc: chỉ `audit`.
 import { auditStatement } from "../audit";
 import type { ChinhSachGiaoDienDto, ChinhSachGiaoDienTatCaDto, GiaoDienDto } from "../../shared/contracts";
-import { docTokensDaLuu, dungCss, etagCss, kiemGiaoDien } from "../../shared/giao-dien";
+import { docTokensDaLuu, kiemGiaoDien } from "../../shared/giao-dien";
 import { css, error, json, readJson } from "../../shared/http";
 import { can } from "../../shared/permissions";
 import { route, type AppModule } from "../../shared/router";
 import { MA_VAI } from "../../shared/permissions";
 import { DANH_MUC_UI, MAN_UI, giaiChinhSach, type TruongDaGiai } from "../../shared/ui-truong";
-import { chiTietChinhSach, chiTietDoi, dongHopLe, kiemYeuCauChinhSach, type DongGhi } from "./rules";
+import { chiTietChinhSach, chiTietDoi, dongHopLe, kiemYeuCauChinhSach, traLoiCss, type DongGhi } from "./rules";
 import { chinhSachHieuLuc, chinhSachMoiNhat, findGiaoDien, themChinhSach, updateGiaoDienStatement } from "./repository";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
@@ -27,14 +27,13 @@ async function docTatCa(db: D1Database): Promise<ChinhSachGiaoDienTatCaDto> {
   return { danhMuc: DANH_MUC_UI.map((m) => ({ man: m.man, truong: m.truong, loai: m.loai, anDuoc: m.anDuoc, boBatBuocDuoc: m.boBatBuocDuoc, dieuKien: [...(m.dieuKien ?? [])], khoaGui: m.khoaGui ?? null })), dong, quyen: [...MA_VAI] }; // ADR-0238 Đ2: nhóm quyền = mã vai
 }
 
-// ETag theo NỘI DUNG CSS vừa dựng (ADR-0241 Đ(e)), không theo `version`: cùng bộ đã lưu mà mã dựng ra CSS khác (một bản phát hành đổi giá trị chủ đề) thì ETag khác,
-// máy đã đệm lấy bản mới thay vì nhận 304 (bẫy z9 của docs/CHANGE-GUIDE.md). Vì vậy phải dựng CSS TRƯỚC rồi mới so If-None-Match.
+// ETag theo NỘI DUNG CSS vừa dựng (ADR-0241 Đ(e)), không theo `version` (bẫy z9 của docs/CHANGE-GUIDE.md): luật nằm ở `traLoiCss` (rules.ts, có bài đơn vị);
+// hàm này chỉ đọc D1 và đóng gói Response — bài `rules.test.ts` khoá rằng thân hàm không tự dựng CSS / ETag.
 async function phucVuCss({ env, request }: { env: Env; request: Request }): Promise<Response> {
   const row = await findGiaoDien(env.DB);
-  const than = dungCss(row ? docTokensDaLuu(row.tokens) : {});
-  const etag = await etagCss(than);
-  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag, "cache-control": "no-cache" } });
-  return css(than, 200, { etag });
+  const tl = await traLoiCss(row?.tokens ?? null, request.headers.get("if-none-match"));
+  if (tl.status === 304) return new Response(null, { status: 304, headers: { etag: tl.etag, "cache-control": "no-cache" } });
+  return css(tl.than, 200, { etag: tl.etag });
 }
 
 export const giaoDienModule: AppModule = {

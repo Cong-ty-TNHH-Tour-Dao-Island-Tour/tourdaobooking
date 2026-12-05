@@ -196,7 +196,7 @@ export function bienCss(tokens: Readonly<Record<string, string>>): [string, stri
 }
 export const dungCss = (tokens: Readonly<Record<string, string>>): string => `:root{${bienCss(tokens).map(([k, v]) => `${k}:${v};`).join("")}}`;
 
-/** Núm MÀU đang ghi đè lên chủ đề đã chọn, theo thứ tự NUM — màn chỉnh liệt kê kèm lối «Bỏ ghi đè» (ADR-0241 Đ(d)). Chưa chọn chủ đề (hay mã lạ) → []. */
+/** Núm MÀU đang ghi đè lên chủ đề đã chọn, theo thứ tự NUM — màn chỉnh liệt kê kèm nút «Về theo chủ đề» (ADR-0241 Đ(d); chữ chờ chủ chọn). Chưa chọn chủ đề (hay mã lạ) → []. */
 export function numCheChuDe(tokens: Readonly<Record<string, string>>): string[] {
   if (timChuDe(tokens[KHOA_CHU_DE]) === null) return [];
   return NUM.filter((n) => n.loai === "mau" && tokens[n.khoa] !== undefined).map((n) => n.khoa);
