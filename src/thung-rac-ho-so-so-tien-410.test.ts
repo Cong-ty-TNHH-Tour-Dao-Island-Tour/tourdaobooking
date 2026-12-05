@@ -2,8 +2,7 @@
 // (kiểm độc lập N3: «cổng gắn SAI bên» không bài nào bắt). Mỗi lệnh hai ca trên cùng một thế giới dựng bằng route thật (khuôn src/thung-rac-so-tien.test.ts):
 //   (1) ĐÚNG bên mà dòng tiền mới sẽ trỏ tới ở Thùng rác ⇒ 410 `da_xoa` (câu đã chốt), số dòng MỌI bảng bil_* trước = sau, không dòng nhật ký mới của đơn;
 //   (2) ĐỐI CHỨNG: bên KHÁC (một hồ sơ không dính lệnh) ở Thùng rác ⇒ lệnh chạy như cũ — để cổng lấy sai bên (lấy bên kia, bỏ bên này) làm bài đỏ.
-// Cách đưa hồ sơ vào Thùng rác: thử lệnh Xoá thật `POST /api/parties/:id/xoa` (Toàn quyền); nếu lệnh Xoá chặn (hồ sơ còn tiền giữ / khoản chờ / việc dở — chính là trạng thái
-// «dữ liệu đua» mà cổng canh) thì đặt dòng Thùng rác bằng tay như các bài sẵn có (src/modules/billing/phan-dinh-vong-2.test.ts, ruling 39). Hồ sơ nào đi đường nào ghi ở `DUONG`.
+// Cách đưa hồ sơ vào Thùng rác: đặt dòng Thùng rác bằng tay (lý do ở hàm `vaoThungRac`).
 // Tên người, SĐT là GIẢ.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -59,15 +58,13 @@ function demBil(w: W): Record<string, number> {
   assert.ok(bang.length >= 20, `chống bài rỗng: chỉ ${bang.length} bảng bil_*`);
   return Object.fromEntries(bang.map((t) => [t, Number(w.q(`SELECT count(*) AS n FROM "${t}"`)[0].n)]));
 }
-/** Hồ sơ vào Thùng rác: lệnh Xoá thật nếu được; bị chặn thì đặt dòng tay. Trả đường đã đi. */
-const DUONG: Record<string, "xoa-that" | "dong-tay"> = {};
-async function vaoThungRac(w: W, partyId: string, tenCa: string): Promise<void> {
-  const mastId = partyId.replace(/^pty-/, "");
-  const r = await w.call("POST", `/api/parties/${partyId}/xoa`, { as: SUP, body: { lyDo: "Xoá thử để canh cổng sổ tiền" } });
-  if (r.status === 200) { DUONG[`${tenCa}:${mastId}`] = "xoa-that"; return; }
+/**
+ * Hồ sơ vào Thùng rác bằng dòng đặt tay (khuôn phan-dinh-vong-2.test.ts, ruling 39): lệnh Xoá thật `POST /api/parties/:id/xoa` đã thử cho mọi ca và đều không xoá được (hồ sơ còn tiền giữ / khoản chờ /
+ * việc dở — đúng trạng thái «dữ liệu đua» mà cổng canh: hồ sơ bị xoá giữa lúc lệnh được soạn và lúc ghi). Nên mọi ca đặt dòng tay.
+ */
+function vaoThungRac(w: W, partyId: string): void {
   w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
-    .run(`tay-${tenCa}-${partyId}`.slice(0, 60) + Math.random().toString(16).slice(2, 10), partyId, new Date().toISOString(), SUP, "2026-09-01T00:00:00.000Z", SUP, "2026-09-01T00:00:00.000Z", SUP);
-  DUONG[`${tenCa}:${mastId}`] = "dong-tay";
+    .run(`tay-${partyId}`, partyId, new Date().toISOString(), SUP, "2026-09-01T00:00:00.000Z", SUP, "2026-09-01T00:00:00.000Z", SUP);
 }
 
 type Ca = {
@@ -187,7 +184,7 @@ for (const c of CA) {
     const w = setup();
     const t = await c.truoc(w);
     const ben = c.ben(w);
-    await vaoThungRac(w, ben, c.ten);
+    vaoThungRac(w, ben);
     assert.equal(Number(w.q("SELECT count(*) AS n FROM v_pty_party_trash WHERE party_id = ?", ben)[0].n), 1, "chống bài rỗng: bên đã ở Thùng rác");
     const truoc = demBil(w);
     const nhatKy = () => Number(w.q("SELECT count(*) AS n FROM audit_log WHERE order_id = ?", t.id)[0].n);
@@ -202,13 +199,12 @@ for (const c of CA) {
     const t2 = await c.truoc(w2);
     const khac = c.khac(w2);
     assert.notEqual(khac, c.ben(w2));
-    await vaoThungRac(w2, khac, c.ten);
+    vaoThungRac(w2, khac);
     assert.equal(Number(w2.q("SELECT count(*) AS n FROM v_pty_party_trash WHERE party_id = ?", khac)[0].n), 1, "chống bài rỗng: bên khác đã ở Thùng rác");
     const truoc2 = demBil(w2);
     const r2 = await c.lam(w2, t2.id, t2.x);
     assert.equal(r2.status, c.mong, `đối chứng: ${r2.text}`);
     const sau2 = demBil(w2);
     assert.ok(Object.keys(sau2).some((k) => sau2[k] !== truoc2[k]), "đối chứng: lệnh có ghi (chống bài rỗng)");
-    if (process.env.IN_DUONG) console.log(c.ten, JSON.stringify(Object.entries(DUONG).filter(([k]) => k.startsWith(c.ten))));
   });
 }
