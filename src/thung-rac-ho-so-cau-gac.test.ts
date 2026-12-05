@@ -37,7 +37,6 @@ import { DEM_MO_DANG_KY_THEO_LOAI, DEM_PHIEU_THEO_LOAI } from "./modules/dang-ky
 import { DEM_CAP_TU_DANG_KY_THEO_CAP, DEM_GAN_DOI_TAC_DA_XOA_THEO_CAP, DEM_GAN_DOI_TAC_THEO_CAP, DEM_GAN_LOAI_THEO_CAP, DEM_MUC_THEO_CAP } from "./modules/pricing/thung-rac-repo.ts";
 import { DEM_GIAM_PHI_THEO_CAP } from "./modules/pricing/giam-phi-don-repo.ts";
 import { DEM_PHI_DON_THEO_CAP } from "./modules/pricing/phi-don-repo.ts";
-import { DEM_GOI_Y_THEO_CAP } from "./modules/billing/tra-sau-repo.ts";
 import { DEM_DON_CHO_CHUP_BU_THEO_MUC, DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC, DK_CHO_CHUP_BU_GOC } from "./modules/orders/thuong-mai-repo.ts";
 
 const sqlCua = (khoa: string): string => {
@@ -135,7 +134,6 @@ const CAP: readonly Cap[] = [
   },
   { doc: "pricing.transfer_discount_xoa_cap_vuong", cot: [["ct_giam_phi", DEM_GIAM_PHI_THEO_CAP, "pricing.transfer_discount_xoa_cap_gac"]] },
   { doc: "pricing.transfer_fee_xoa_cap_vuong", cot: [["ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP, "pricing.transfer_fee_xoa_cap_gac"]] },
-  { doc: "billing.credit_tier_default_xoa_cap_vuong", cot: [["ct_goi_y_tra_sau", DEM_GOI_Y_THEO_CAP, "billing.credit_tier_default_xoa_cap_gac"]] },
   // ---- ADR-0238 Phần 3, Task 3 — Xoá MỨC HOA HỒNG (ruling 6: `DK_CHO_CHUP_BU`) ----
   {
     doc: "orders.thung_rac_muc_don_cho_chup_bu",

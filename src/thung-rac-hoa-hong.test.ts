@@ -428,11 +428,7 @@ const VIEC_CAP: { ma: MaVuongXoa; dangAp: (w: W, code: string) => Promise<void> 
   },
   { ma: "ct_giam_phi", dangAp: (w, code) => giamPhi(w, code, ngayVn(2), null), daHet: (w, code) => giamPhi(w, code, ngayVn(-30), ngayVn(-1)) },
   { ma: "ct_dieu_kien_phi", dangAp: (w, code) => phiTheoCap(w, code, ngayVn(-3), null), daHet: (w, code) => phiTheoCap(w, code, ngayVn(-30), ngayVn(-1)) },
-  // Số gợi ý Trả sau theo cấp: bảng không xoá, không ngày hiệu lực — không có bản «đã hết» (câu hỏi cho người điều phối ở báo cáo Task 3).
-  {
-    ma: "ct_goi_y_tra_sau",
-    dangAp: async (w, code) => { const r = await w.call("PUT", `/api/tra-sau/goi-y/${code}`, { as: SUP, body: { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 } }); assert.equal(r.status, 200, r.text); },
-  },
+  // Số gợi ý Trả sau theo cấp KHÔNG chặn (ruling 19, P3-Q2 = A) — ca riêng «cấp — ruling 19».
 ];
 
 test("cấp — tiêu chí 1, 5, 12: thiếu mã ⇒ 403; Quản lý bán hàng / tài khoản lai ⇒ 403 ngoài phạm vi; cấp đang mở ⇒ 409 chưa khoá; Kế toán xoá được, nhật ký mã không tên; khôi phục chỉ Toàn quyền, bắt buộc lý do, cấp VẪN KHOÁ; khôi phục hai lần ⇒ 409; trang Thùng rác có khối Cấp", async () => {
@@ -479,7 +475,7 @@ test("cấp — tiêu chí 1, 5, 12: thiếu mã ⇒ 403; Quản lý bán hàng 
   assert.equal((await xoaCap(w, KT, c)).status, 200, "khôi phục (vẫn khoá) rồi xoá lại được");
 });
 
-test("cấp — từng thứ «đang áp» (vai trò đang gắn kể cả sắp áp — ruling 5, cấp riêng của đối tác, mức của cấp, cấp tự đăng ký, giảm phí, phí đưa đón theo cấp, số gợi ý Trả sau) ⇒ 409 nêu đúng tên việc; bản đã hết không chặn", async () => {
+test("cấp — từng thứ «đang áp» (vai trò đang gắn kể cả sắp áp — ruling 5, cấp riêng của đối tác, mức của cấp, cấp tự đăng ký, giảm phí, phí đưa đón theo cấp) ⇒ 409 nêu đúng tên việc; bản đã hết không chặn", async () => {
   const w = setup();
   for (const v of VIEC_CAP) {
     const c = await themCap(w);
@@ -497,7 +493,7 @@ test("cấp — từng thứ «đang áp» (vai trò đang gắn kể cả sắp
   assert.equal(r.status, 200, r.text);
 });
 
-test("cấp — ruling 10: cấp riêng của hồ sơ đã xoá vẫn chặn, câu «trong đó N hồ sơ đã xoá»; ruling 12: câu gác trước câu chèn; số gợi ý Trả sau (billing, không trigger) chen giữa ⇒ cả lô lui; «Mở lại cấp» chen giữa ⇒ 409 chưa khoá", async () => {
+test("cấp — ruling 10: cấp riêng của hồ sơ đã xoá vẫn chặn, câu «trong đó N hồ sơ đã xoá»; ruling 12: câu gác trước câu chèn; mức phí đưa đón theo cấp (bảng không đòi cấp đang mở) chen giữa ⇒ cả lô lui; «Mở lại cấp» chen giữa ⇒ 409 chưa khoá", async () => {
   const w = setup();
   const c = await themCap(w);
   const p = await capRieng(w, c, ngayVn(-3), null);
@@ -516,13 +512,13 @@ test("cấp — ruling 10: cấp riêng của hồ sơ đã xoá vẫn chặn, c
     if (!ds.some((x) => x.includes("INSERT INTO prc_rate_tier_trash"))) return false;
     cau = ds;
     return true;
-  }, () => w.sqlite.prepare("INSERT INTO bil_credit_tier_default (tier_code, limit_amount, term_hours, grace_hours, created_at, created_by, updated_at, updated_by) VALUES (?, 1000000, 24, 0, ?, 's', ?, 's')").run(c2, AT, AT));
+  }, () => phiTheoCap(w, c2, ngayVn(-3), null));
   const r2 = await xoaCap(w, KT, c2);
   assert.equal(r2.status, 409, r2.text);
-  assert.deepEqual(r2.json.vuong, [{ ma: "ct_goi_y_tra_sau", cau: CAU_VUONG_XOA.ct_goi_y_tra_sau(1) }]);
+  assert.deepEqual(r2.json.vuong, [{ ma: "ct_dieu_kien_phi", cau: CAU_VUONG_XOA.ct_dieu_kien_phi(1) }]);
   const viTri = cau.findIndex((x) => x.includes("INSERT INTO prc_rate_tier_trash"));
   const gac = cau.map((x, i) => (laCauGac(x) ? i : -1)).filter((i) => i >= 0);
-  assert.ok(gac.length >= 7 && gac.every((i) => i < viTri), `mọi câu gác đứng trước câu chèn (ruling 12): ${gac.length}`);
+  assert.ok(gac.length >= 6 && gac.every((i) => i < viTri), `mọi câu gác đứng trước câu chèn (ruling 12): ${gac.length}`);
   assert.deepEqual(dongMoCap(w, c2), []);
 
   const c3 = await themCap(w);
@@ -530,6 +526,29 @@ test("cấp — ruling 10: cấp riêng của hồ sơ đã xoá vẫn chặn, c
   w.chenTruocLo((stmts: { sql?: string; query?: string }[]) => stmts.map(sqlCua).some((x) => x.includes("INSERT INTO prc_rate_tier_trash")), () => w.sqlite.prepare("UPDATE prc_rate_tier SET active = 1 WHERE code = ?").run(c3));
   const r3 = await xoaCap(w, KT, c3);
   assert.deepEqual(r3.json.error, { code: "chua_tat", message: CAU_CAP_CHUA_KHOA }, "trigger xoa_cap_trash_chua_tat");
+});
+
+test("cấp — ruling 19 (P3-Q2 = A): cấp chỉ còn số gợi ý Trả sau ⇒ Xoá qua (số gợi ý không chặn), dòng gợi ý nằm yên; PUT số gợi ý của cấp đã xoá ⇒ 410, không ghi gì; Khôi phục ⇒ số gợi ý về y nguyên", async () => {
+  const w = setup();
+  const c = await themCap(w);
+  const dat = await w.call("PUT", `/api/tra-sau/goi-y/${c}`, { as: SUP, body: { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 } });
+  assert.equal(dat.status, 200, dat.text);
+  const goiY = () => w.q("SELECT tier_code, limit_amount, term_hours, grace_hours, created_at, created_by, updated_at, updated_by FROM bil_credit_tier_default WHERE tier_code = ?", c);
+  const truoc = goiY();
+  assert.equal(truoc.length, 1, "đối chứng: cấp có đúng một dòng gợi ý");
+  await khoaCap(w, c);
+  const r = await xoaCap(w, KT, c);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(dongMoCap(w, c).length, 1, "cấp vào Thùng rác");
+  assert.deepEqual(goiY(), truoc, "lệnh Xoá không đụng dòng gợi ý");
+  const sua = await w.call("PUT", `/api/tra-sau/goi-y/${c}`, { as: SUP, body: { hanMuc: 9_000_000, gioTra: 72, gioAnHan: 12 } });
+  assert.equal(sua.status, 410, sua.text);
+  assert.deepEqual(sua.json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  assert.deepEqual(goiY(), truoc, "410: không ghi gì");
+  const kp = await kpCap(w, SUP, c, LY_DO_KP);
+  assert.equal(kp.status, 200, kp.text);
+  assert.deepEqual(dongMoCap(w, c), [], "cấp rời Thùng rác");
+  assert.deepEqual(goiY(), truoc, "khôi phục: số gợi ý về y nguyên (limit_amount, term_hours, grace_hours)");
 });
 
 test("cấp — Trọng tâm 5: thêm hoặc đổi tên trùng tên cấp đã xoá ⇒ 409 câu có sẵn (muc_trung), không nói đó là bản ghi đã xoá", async () => {

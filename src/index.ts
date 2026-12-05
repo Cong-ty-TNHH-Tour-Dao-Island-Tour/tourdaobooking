@@ -22,7 +22,7 @@ import { accountsModule } from "./modules/accounts";
 import { auditModule, auditStatement, auditToChucStatement, soatTienHangNgay } from "./modules/audit";
 import { anDanhPhienCuaTaiKhoanStatement, authModule, checkAuthConfig, clearAttempts, currentStaff, reserveAttempts } from "./modules/auth";
 import { bangtinModule, dongCua, phatChuyen, phatDon, xepHangDay } from "./modules/bangtin";
-import { billingModule, cauChanXoaDonCoTien, cauGacGoiYTraSauTheoCap, demGoiYTraSauTheoCap, cauGacDauTraSauTheoDichVu, demDauTraSauTheoDichVu, tienCuaTapDeXoa, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
+import { billingModule, cauChanXoaDonCoTien, cauGacDauTraSauTheoDichVu, demDauTraSauTheoDichVu, tienCuaTapDeXoa, donDaCoDongTien, nhacHanTraSauAnToan, cauDatCocKhiXacNhan, cauGacPhienBan, chanKhaiCocLai, daThuCuaDon, kiemTraSau, tienDonVe, nhapKeToanCuaDon, soDongNoCuaNguoi, noCuaBenDat, maDonTraSauDaXacNhan, traSauCuaDon, kenhThuHienTai, coHanMucTraSauMo, cauDongHanMucKhiHetVai } from "./modules/billing";
 import { receiptModule } from "./modules/receipt";
 import { catalogModule, cauGacDichVuCatalog, danhMucChoTraSauDichVu, demVuongDichVuCatalog, dichVuTrongThungRac, runScheduledSync } from "./modules/catalog";
 import { companyModule } from "./modules/company";
@@ -393,17 +393,16 @@ function cauGacLoaiDoiTac(db: D1Database, ma: string): D1PreparedStatement[] {
 }
 /**
  * CẤP ĐỘ ĐẠI LÝ (ADR-0238 Phần 3, Task 3): vai trò và đối tác đang gắn (kể cả sắp áp, kể cả hồ sơ đã xoá — ruling 5, 10), mức của cấp, «Cấp cho đối tác tự đăng ký», giảm phí, điều kiện phí
- * (pricing); số gợi ý Trả sau theo cấp (billing — chỉ máy chủ, billing không có cạnh tới pricing).
+ * (pricing). Số gợi ý Trả sau theo cấp (billing) KHÔNG chặn — ruling 19 (P3-Q2 = A): dòng gợi ý nằm yên, khôi phục cấp thì về y nguyên.
  */
 async function demVuongCap(db: D1Database, ma: string): Promise<Partial<Record<MaVuongXoa, number>>> {
   const homNay = vnToday(new Date());
   const bayGio = new Date().toISOString();
-  const [gia, goiY] = await Promise.all([demVuongCapPricing(db, ma, homNay, bayGio), demGoiYTraSauTheoCap(db, ma)]);
-  return { ...gia, ...goiY };
+  return demVuongCapPricing(db, ma, homNay, bayGio);
 }
 function cauGacCap(db: D1Database, ma: string): D1PreparedStatement[] {
   const homNay = vnToday(new Date());
-  return [...cauGacCapPricing(db, ma, homNay, new Date().toISOString()), cauGacGoiYTraSauTheoCap(db, ma)];
+  return cauGacCapPricing(db, ma, homNay, new Date().toISOString());
 }
 /**
  * MỨC HOA HỒNG (ADR-0238 Phần 3, Task 3; ruling 6): còn đơn chờ «Chụp bù» (CÙNG `DK_CHO_CHUP_BU` của orders) có ngày xác nhận trong thời hạn của mức — chụp bù chọn mức theo ngày đó (`rulesOn`
