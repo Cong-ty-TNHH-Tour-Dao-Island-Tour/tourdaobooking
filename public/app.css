@@ -3501,12 +3501,7 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dc-form { display: grid; gap: var(--s3); }
 
 .chon-dong { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap-min); }
-.chon-dong[hidden] { display: none; }
-/* Bảng «Chọn nhiều đơn» (web/xoa-nhieu.ts): ô tích giữ bề rộng riêng sát mép trái, chữ một mép; cả dòng bấm được. */
-body[data-khung-goc] .ds-dong > .dong.chon-dong { flex-wrap: nowrap; padding-top: var(--s3); }
-.chon-dong > input[type="checkbox"] { flex: none; width: var(--s5); height: var(--s5); margin: 0; accent-color: var(--c-primary); }
-.chon-dong > span { flex: 1; min-width: 0; }
-.dc-form[hidden] { display: none; }
+.chon-dong[hidden] { display: none; }.dc-form[hidden] { display: none; }
 
 /* ---------- Ô có NHÃN NỔI (web/o-nhan-noi.ts; bảng việc 13/10, #4) — form Tạo/sửa đơn. Nhãn nằm trong khung ô: ô trống và chưa focus thì ở giữa ô (như chữ mờ), ô có giá trị / đang gõ thì thu
    nhỏ lên trên. Ô ngày / giờ / chọn một (class o-noi-co-dinh) luôn thu nhỏ vì máy tự vẽ chữ trong ô. Chữ mờ riêng của ô (placeholder) chỉ hiện khi đang gõ. Chỉ token. ---------- */

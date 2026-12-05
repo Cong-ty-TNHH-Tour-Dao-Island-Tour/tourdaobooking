@@ -20,7 +20,7 @@ export function moChonNhieuDon(dons: readonly DonChon[], opener: HTMLElement, sa
       else chon.delete(d.id);
       ve();
     });
-    return { tich, dong: h("label", { class: "dong chon-dong" }, tich, h("span", null, `${d.maDon} · ${d.moTa}`)) };
+    return { tich, dong: h("label", { class: "dong chon-dong" }, tich, h("span", { class: "dong-chu" }, `${d.maDon} · ${d.moTa}`)) };
   });
   function ve(): void {
     dem.textContent = `Đã chọn ${chon.size} / ${TOI_DA_XOA_NHIEU} đơn.`;
@@ -33,7 +33,7 @@ export function moChonNhieuDon(dons: readonly DonChon[], opener: HTMLElement, sa
     body: [
       h("p", { class: "muted" }, dons.length === 0 ? "Danh sách đang hiện không có đơn nào." : "Chỉ gồm đơn đang hiện; muốn thêm thì đóng, bấm «Tải thêm» hoặc lọc. Đơn đã có tiền, còn vé hoặc còn khách trên chuyến sẽ được bỏ qua."),
       h("label", null, "Lý do xoá (không bắt buộc, không ghi số điện thoại)", lyDo),
-      h("div", { class: "ds-dong" }, ...o.map((x) => x.dong)),
+      h("div", { class: "khoi" }, h("div", { class: "ds-dong" }, ...o.map((x) => x.dong))), // `.khoi` + `.ds-dong` của khung lo cỡ ô tích và vạch ngăn dòng
     ],
     foot: [dem, xoa],
     opener,
