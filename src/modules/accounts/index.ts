@@ -21,7 +21,7 @@ import {
   dauXacMinhTaiKhoan, generatePin, getAccountRoleState, getStaffAccount, isValidPin, listStaffAccounts, mfaDeadlinesOf, normalizePhone, renameAccountStatements, roleChangeStatements,
   setPermissionStatements, setPinStatement, tenVaiTaiKhoan, demTaiKhoanKieuCuGiuQuyen, docChinhSachQuyenXoa, docDauVaoDoiCongTac, docNguoiCapRiengQuyenXoa, doiCongTacStatements, touchCredentialsStatement, updateStaffStatement, validateFreshPin, validateNewPin, type StaffAccount,
   MFA_ENROLL_WINDOW_MS, mfaEnrollWindowStatement, mfaGraceIfNullStatement, mfaSauDoiQuyen, mfaGraceOnReactivate, mfaGraceTheoId, datThanhDuoiStatement,
-  taiKhoanDaXoaTatCa, taiKhoanTrongThungRac,
+  taiKhoanDaXoaTatCa, taiKhoanTrongThungRac, CAU_TOAN_QUYEN_CUOI, demToanQuyenKhacHoatDong,
 } from "../staff";
 import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import type {
@@ -60,12 +60,22 @@ const MFA_LAST_FACTOR = () => error(409, "mfa_last_factor", "Tài khoản nội 
 const PHONE_TAKEN = () => error(409, "phone_taken", "Số điện thoại này đã có tài khoản.");
 const NOT_FOUND = () => error(404, "not_found", "Không tìm thấy nhân viên.");
 const LAST_ADMIN = () => error(409, "account_rule", "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.");
+const LAST_SUPER_ADMIN = () => error(409, "account_rule", CAU_TOAN_QUYEN_CUOI);
+/**
+ * Câu bảo vệ trong lô ghi báo thua (`changes() = 0`): chọn đúng câu 409. Chỉ mất Toàn quyền (không mất Quản trị) ⇒ câu Toàn quyền; mất cả hai ⇒ đếm lại Toàn quyền khác (0 ⇒ câu Toàn quyền,
+ * còn ⇒ lý do là Quản trị cuối); chỉ mất Quản trị ⇒ câu Quản trị như cũ.
+ */
+async function loiBaoVeCuoi(db: D1Database, id: string, mat: { quanTri: boolean; toanQuyen: boolean }): Promise<Response> {
+  if (mat.toanQuyen && (!mat.quanTri || (await demToanQuyenKhacHoatDong(db, id)) === 0)) return LAST_SUPER_ADMIN();
+  return LAST_ADMIN();
+}
 // ADR-0240 L6: câu chốt đầu lô báo chính sách «Quyền xoá» theo vai trò (hoặc, ở lô đổi công tắc, vai/quyền của người được chọn) đã khác bản vừa đọc ⇒ cả lô lui, không dòng nào đổi.
 const CHINH_SACH_DA_DOI = () => error(409, "chinh_sach_da_doi", "Quyền xoá theo vai trò vừa được người khác đổi — tải lại rồi thử lại.");
 /** Dịch lỗi của CÂU CHỐT đầu lô (dấu riêng mỗi lý do; ADR-0240 L6) — gọi TRƯỚC `ruleViolation` / `isUniqueViolation`. Lỗi khác ⇒ null (nơi gọi ném tiếp). */
 function loiChotQuyenXoa(e: unknown): Response | null {
   const loai = loaiChanQuyenXoa(e);
   if (loai === "quanTriKhac") return LAST_ADMIN();
+  if (loai === "toanQuyenKhac") return LAST_SUPER_ADMIN();
   if (loai === "chinhSach") return CHINH_SACH_DA_DOI();
   // Hai Toàn quyền lưu công tắc cùng lúc: dòng mới không lớn hơn dòng hiệu lực (trigger) hoặc trùng mốc (UNIQUE) — bên thua nhận 409, không 500.
   const m = e instanceof Error ? e.message : "";
@@ -218,14 +228,14 @@ export interface StaffPatch {
  */
 export function patchStaffStatements(
   db: D1Database,
-  args: { target: StaffAccount; patch: StaffPatch; adminId: string; at: string; losesAdmin: boolean; anHanKhiKichHoat?: string | null },
+  args: { target: StaffAccount; patch: StaffPatch; adminId: string; at: string; losesAdmin: boolean; /** Ngưng tài khoản đang là Toàn quyền hoạt động ⇒ câu chốt mang thêm vị từ «còn Toàn quyền hoạt động khác». */ losesSuperAdmin?: boolean; anHanKhiKichHoat?: string | null },
 ): { statements: D1PreparedStatement[]; guardIndex: number } | null {
   const { target: t, patch, adminId, at, losesAdmin } = args;
   const needsUpdate = patch.phone !== undefined || patch.active !== undefined;
   const rename = patch.fullName === undefined ? [] : renameAccountStatements(db, t, patch.fullName, adminId, at, needsUpdate);
   if (rename === null) return null;
   const stmts: D1PreparedStatement[] = [];
-  if (needsUpdate) stmts.push(updateStaffStatement(db, t.id, patch, losesAdmin));
+  if (needsUpdate) stmts.push(updateStaffStatement(db, t.id, patch, losesAdmin, args.losesSuperAdmin ?? false));
   // Chỉ ghi nhật ký nếu câu chốt thực sự áp dụng (changes() > 0), tránh ghi dấu vết cho thao tác bị chặn khi tranh chấp.
   const onlyIf = needsUpdate ? "changes() > 0" : undefined;
   const log = (action: AuditAction, detail?: string) => adminAudit(db, adminId, action, t.id, detail, onlyIf);
@@ -751,7 +761,7 @@ export const accountsModule: AppModule = {
       if (Object.keys(patch).length === 0) return json({ staff: await one(db, t.id) } satisfies StaffResponse);
       if (patch.active === true && (await ctx.chuaKichHoat(t.id))) return CHUA_KICH_HOAT(); // ADR-0207 Đ7: kích hoạt lại bằng tay không thay được «Gửi lại lời mời» — TRƯỚC mọi ghi
 
-      const problem = checkAccountChange(admin.id, t, { active: patch.active }, await countActiveAdmins(db));
+      const problem = checkAccountChange(admin.id, t, { active: patch.active }, await countActiveAdmins(db), await demToanQuyenKhacHoatDong(db, t.id));
       if (problem) return error(409, "account_rule", problem);
       // ADR-0173 Đ3 mục 5: ngưng tài khoản của hồ sơ còn đơn Trả sau chưa trả ⇒ 409 nêu mã đơn (hàm đọc nợ ném ⇒ không ngưng).
       if (patch.active === false && t.partyId) {
@@ -759,12 +769,13 @@ export const accountsModule: AppModule = {
         if (conNo.length > 0) return error(409, "con_no_tra_sau", cauConNoTraSau(conNo));
       }
       const losesAdmin = t.permissions.includes("ADMIN") && t.active && patch.active === false;
+      const losesSuperAdmin = t.permissions.includes("SUPER_ADMIN") && t.active && patch.active === false;
 
       const now = Date.now(); // MỘT mốc cho cả lần sửa: `at` (ISO) và, khi ngưng tài khoản, `credentials_changed_at` = Date.parse(at) = now
       const at = new Date(now).toISOString();
       // Kế hoạch Task 6, nhóm (b): kích hoạt lại → ân hạn 14 ngày nếu nội bộ, chưa có yếu tố, hạn đang NULL (câu ghi tự bỏ qua khi đã có hạn — còn hay đã qua).
       const anHanKhiKichHoat = patch.active === true ? mfaGraceOnReactivate(t.permissions, (await yeuToSong(db, t.id)).length > 0, now) : null;
-      const built = patchStaffStatements(db, { target: t, patch, adminId: admin.id, at, losesAdmin, anHanKhiKichHoat });
+      const built = patchStaffStatements(db, { target: t, patch, adminId: admin.id, at, losesAdmin, losesSuperAdmin, anHanKhiKichHoat });
       if (!built) return error(409, "no_party", "Tài khoản này chưa có hồ sơ (đang di trú dữ liệu). Thử lại sau ít phút.");
       let results;
       try {
@@ -773,7 +784,7 @@ export const accountsModule: AppModule = {
         if (isUniqueViolation(e)) return PHONE_TAKEN();
         throw e;
       }
-      if (built.guardIndex >= 0 && (results[built.guardIndex]!.meta.changes ?? 0) === 0) return LAST_ADMIN();
+      if (built.guardIndex >= 0 && (results[built.guardIndex]!.meta.changes ?? 0) === 0) return loiBaoVeCuoi(db, t.id, { quanTri: losesAdmin, toanQuyen: losesSuperAdmin });
       // BẢNG TIN (KN-2): tài khoản bị ngưng hoặc đổi SĐT đăng nhập — đóng các kết nối của NÓ (không phải của admin đang thao tác).
       if (patch.active === false || patch.phone !== undefined) ctx.dongBangTin({ staffId: t.id, tatThongBao: true });
       return json({ staff: await one(db, t.id) } satisfies StaffResponse);
@@ -799,7 +810,7 @@ export const accountsModule: AppModule = {
       const perms = cleanPermissions((await readJson(request))?.permissions);
       if (perms.error) return error(400, "invalid_input", perms.error);
       const next = perms.value!;
-      const problem = checkAccountChange(admin.id, t, { permissions: next }, await countActiveAdmins(db));
+      const problem = checkAccountChange(admin.id, t, { permissions: next }, await countActiveAdmins(db), await demToanQuyenKhacHoatDong(db, t.id));
       if (problem) return error(409, "account_rule", problem);
       const high = highPermissionProblem(actorIsSuper, t.permissions, next, can(admin, "admin.manage")); // LC-4 (ADR-0018 điều 5), thay luật riêng cho SUPER_ADMIN
       if (high) return problemResponse(high);
@@ -810,7 +821,7 @@ export const accountsModule: AppModule = {
       if (lai) return problemResponse(lai);
 
       const at = new Date().toISOString();
-      const plan = setPermissionStatements(db, { staffId: t.id, current: t.permissions, next, actorId: admin.id, at });
+      const plan = setPermissionStatements(db, { staffId: t.id, current: t.permissions, next, actorId: admin.id, at, active: t.active });
       if (!plan.changed) return json({ staff: await one(db, t.id) } satisfies StaffResponse);
       const detail = `${permissionsLabel(t.permissions)} → ${permissionsLabel(next)}`;
       // Khi bỏ ADMIN: câu đóng ADMIN có điều kiện đứng đầu; nhật ký chỉ ghi nếu nó thắng (changes() > 0); các câu còn lại mang cùng điều kiện.
@@ -831,7 +842,7 @@ export const accountsModule: AppModule = {
       let loPhien: D1Result[] = [];
       try {
         results = await db.batch(stmts);
-        if (plan.guarded && (results[0]!.meta.changes ?? 0) === 0) return LAST_ADMIN();
+        if (plan.guarded && (results[0]!.meta.changes ?? 0) === 0) return loiBaoVeCuoi(db, t.id, { quanTri: plan.goQuanTri, toanQuyen: plan.goToanQuyen });
         loPhien = plan.guarded ? (sauChot.length ? await db.batch(sauChot) : []) : results;
       } catch (e) {
         // Lô hai lỗi ⇒ quyền/vai đã đổi, phiên thừa sống tới lần đăng nhập sau; R-AUT-SESSION-3 thấy.
@@ -885,7 +896,7 @@ export const accountsModule: AppModule = {
       // ADR-0117 điều 4, chiều 2 — kiểm bằng hàm thuần TRƯỚC lô (câu báo rõ, không dựa vào trigger). Câu không nêu tên loại (Nhân sự gọi được route này).
       const noiBo = moNoiBoChoHoSoCoNhanProblem({ nhanDoiTac: await hoSoCoNhanDoiTac(db, t.partyId), vaiTiep: parsed.value.roles, quyenTiep: change.next });
       if (noiBo) return error(409, "account_rule", noiBo);
-      const accountProblem = checkAccountChange(admin.id, t, { permissions: change.next }, await countActiveAdmins(db));
+      const accountProblem = checkAccountChange(admin.id, t, { permissions: change.next }, await countActiveAdmins(db), await demToanQuyenKhacHoatDong(db, t.id));
       if (accountProblem) return error(409, "account_rule", accountProblem);
       // ADR-0191 mục 3(a): người không giữ Quản trị (Nhân sự) không làm tài khoản CÓ THÊM mã xem mọi khách (trước không, sau có) — luật ở route, không ở roleAssignmentProblem
       // (POST /api/staff cũng gọi hàm đó với currentRoles rỗng: đặt ở đó sẽ chặn Nhân sự tạo tài khoản Bán hàng, trái mục 1).

@@ -9,12 +9,13 @@ import {
 import { hashPin, verifyDummy, verifyPin } from "./password";
 import { isValidPin, normalizePhone } from "./phone";
 import {
-  accountIdOfParty, cauChotChinhSach, cauChotDoiCongTac, cauChotQuanTriKhac, chenChinhSachStatement, demTaiKhoanKieuCuGiuQuyen, docDauVanChinhSach, docHangChinhSach, docHangTaiKhoanCongTac, docNguoiCapRiengQuyenXoa, DAU_VAN_NGAN_CACH_DONG, DAU_VAN_NGAN_CACH_PHAN, closeAdjustmentStatement, closePermissionStatement, countActiveAdmins, findById, findByPhone, insertAdjustmentStatement, insertPermissionStatement,
+  accountIdOfParty, cauChotChinhSach, cauChotDoiCongTac, cauChotQuanTriKhac, cauChotToanQuyenKhac, chenChinhSachStatement, demTaiKhoanKieuCuGiuQuyen, docDauVanChinhSach, docHangChinhSach, docHangTaiKhoanCongTac, docNguoiCapRiengQuyenXoa, DAU_VAN_NGAN_CACH_DONG, DAU_VAN_NGAN_CACH_PHAN, closeAdjustmentStatement, closePermissionStatement, countActiveAdmins, findById, findByPhone, insertAdjustmentStatement, insertPermissionStatement,
   insertStaffInactiveStatement, insertStaffStatement, labelsByIds, listAll, mfaDeadlinesRow, mfaEnrollSetRow, mfaGraceAll, mfaGraceIfNullRow, openAdjustments, parsePermissions, partiesWithAccount, partiesWithOrgLink, phonesByParty, recordLoginRow, sessionOwnersByIds, setPinActivateStatement, setPinStatement as setPinRow, taiKhoanChoXacMinhRows, touchCredentialsStatement, updateStaffStatement, upsertThanhDuoiStatement,
+  demToanQuyenConLai as demToanQuyenConLaiRow,
   type AdjustmentRow, type StaffRow,
 } from "./repository";
 import {
-  KHONG_NHAN_VAI_NOI_BO, canManageAccount, checkAccountChange, coQuyenNoiBo, generatePin, isWeakPin, MFA_ENROLL_WINDOW_MS, mfaGraceOnCreate, mfaGraceOnReactivate, mfaKhiThanhNoiBo, mfaSauDoiQuyen, moNoiBoChoHoSoCoNhanProblem, partyAccountVerdict,
+  CAU_TOAN_QUYEN_CUOI, KHONG_NHAN_VAI_NOI_BO, canManageAccount, checkAccountChange, coQuyenNoiBo, generatePin, isWeakPin, MFA_ENROLL_WINDOW_MS, mfaGraceOnCreate, mfaGraceOnReactivate, mfaKhiThanhNoiBo, mfaSauDoiQuyen, moNoiBoChoHoSoCoNhanProblem, partyAccountVerdict,
   validateFreshPin,
 } from "./rules";
 import type { PartyMatchResponse, StaffAccount, StaffProfile } from "../../shared/contracts";
@@ -25,8 +26,10 @@ import { taiKhoanTuHang } from "../../shared/quyen-xoa-theo-vai";
 import { addDays, vnToday } from "../../shared/vn-date";
 
 export type { StaffAccount, StaffProfile };
+/** Số Toàn quyền đang hoạt động KHÁC tài khoản `id` — đầu vào của `checkAccountChange` ở các route ngưng / đổi quyền / đổi vai (CÙNG biểu thức với câu bảo vệ trong lô ghi và lệnh Xoá tài khoản). */
+export const demToanQuyenKhacHoatDong = (db: D1Database, id: string): Promise<number> => demToanQuyenConLaiRow(db, id);
 export {
-  KHONG_NHAN_VAI_NOI_BO, MFA_ENROLL_WINDOW_MS, canManageAccount, checkAccountChange, countActiveAdmins, generatePin, hashPin, isValidPin, isWeakPin, mfaKhiThanhNoiBo,
+  CAU_TOAN_QUYEN_CUOI, KHONG_NHAN_VAI_NOI_BO, MFA_ENROLL_WINDOW_MS, canManageAccount, checkAccountChange, countActiveAdmins, generatePin, hashPin, isValidPin, isWeakPin, mfaKhiThanhNoiBo,
   mfaGraceOnReactivate, mfaSauDoiQuyen, moNoiBoChoHoSoCoNhanProblem, normalizePhone, touchCredentialsStatement, updateStaffStatement, validateFreshPin,
 };
 
@@ -293,28 +296,37 @@ export function renameAccountStatements(db: D1Database, account: StaffAccount, f
  */
 export function setPermissionStatements(
   db: D1Database,
-  args: { staffId: string; current: readonly PermissionCode[]; next: readonly PermissionCode[]; actorId: string; at: string; /** Lô MỘT (ADR-0240 L6): không câu nào mang điều kiện «còn quản trị viên khác» — người gọi đặt `cauChotQuanTriKhac` ĐẦU lô. */ motLo?: boolean },
-): { guarded: D1PreparedStatement | null; rest: D1PreparedStatement[]; changed: boolean; goQuanTri: boolean } {
+  args: {
+    staffId: string; current: readonly PermissionCode[]; next: readonly PermissionCode[]; actorId: string; at: string;
+    /** Lô MỘT (ADR-0240 L6): không câu nào mang điều kiện «còn quản trị viên / Toàn quyền khác» — người gọi đặt `cauChotQuanTriKhac` / `cauChotToanQuyenKhac` ĐẦU lô. */ motLo?: boolean;
+    /** Tài khoản đang hoạt động? (mặc định có). Chỉ tài khoản ĐANG hoạt động mất SUPER_ADMIN mới là «mất một Toàn quyền hoạt động» (cùng định nghĩa `checkAccountChange`). */ active?: boolean;
+  },
+): { guarded: D1PreparedStatement | null; rest: D1PreparedStatement[]; changed: boolean; goQuanTri: boolean; goToanQuyen: boolean } {
   const { staffId, current, next, actorId, at } = args;
   const removed = current.filter((c) => !next.includes(c));
   const added = next.filter((c) => !current.includes(c));
   const revokesAdmin = removed.includes("ADMIN");
+  const revokesSuper = removed.includes("SUPER_ADMIN") && (args.active ?? true);
   if (args.motLo) {
     return {
       guarded: null,
       rest: [...removed.map((c) => closePermissionStatement(db, staffId, c, actorId, at, false)), ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, false))],
       changed: removed.length + added.length > 0,
       goQuanTri: revokesAdmin,
+      goToanQuyen: revokesSuper,
     };
   }
+  // Câu chốt đứng đầu là câu đóng ADMIN (nếu gỡ ADMIN) hoặc câu đóng SUPER_ADMIN (nếu chỉ gỡ SUPER_ADMIN); mọi câu còn lại mang CÙNG hai cờ — điều kiện bất biến trong lô nên tất cả cùng áp dụng hoặc cùng không.
+  const dauLo: PermissionCode | null = revokesAdmin ? "ADMIN" : revokesSuper ? "SUPER_ADMIN" : null;
   return {
-    guarded: revokesAdmin ? closePermissionStatement(db, staffId, "ADMIN", actorId, at, true) : null,
+    guarded: dauLo ? closePermissionStatement(db, staffId, dauLo, actorId, at, revokesAdmin, revokesSuper) : null,
     rest: [
-      ...removed.filter((c) => c !== "ADMIN").map((c) => closePermissionStatement(db, staffId, c, actorId, at, revokesAdmin)),
-      ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, revokesAdmin)),
+      ...removed.filter((c) => c !== dauLo).map((c) => closePermissionStatement(db, staffId, c, actorId, at, revokesAdmin, revokesSuper)),
+      ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, revokesAdmin, revokesSuper)),
     ],
     changed: removed.length + added.length > 0,
     goQuanTri: revokesAdmin,
+    goToanQuyen: revokesSuper,
   };
 }
 
@@ -376,6 +388,8 @@ export interface RoleChange {
   permissions: { rest: D1PreparedStatement[] };
   /** Lần đổi gỡ ADMIN (để route giữ câu chỉ đường K6 và dịch dấu `quanTriKhac` thành LAST_ADMIN). */
   goQuanTri: boolean;
+  /** Lần đổi làm tài khoản ĐANG hoạt động mất SUPER_ADMIN (câu chốt `toanQuyenKhac` đứng đầu lô; accounts dịch dấu thành «còn ít nhất một Toàn quyền»). */
+  goToanQuyen: boolean;
   next: PermissionCode[];
   dropped: PermissionCode[];
   changed: boolean;
@@ -391,7 +405,7 @@ export function roleChangeStatements(
 ): RoleChange {
   const { account, partyId, state, next, actorId, at, today, chinhSach } = args;
   const { permissions: nextPermissions, dropped } = effectivePermissions(next.roles, next, chinhSach);
-  const perm = setPermissionStatements(db, { staffId: account.id, current: account.permissions, next: nextPermissions, actorId, at, motLo: true });
+  const perm = setPermissionStatements(db, { staffId: account.id, current: account.permissions, next: nextPermissions, actorId, at, motLo: true, active: account.active });
   const guarded = false;
   const closing = state.rows.filter(
     (r) => r.validTo === null && ((isRoleCode(r.roleTypeCode) && !next.roles.includes(r.roleTypeCode)) || LEGACY_ACCOUNT_ROLES.includes(r.roleTypeCode)),
@@ -414,9 +428,10 @@ export function roleChangeStatements(
   return {
     roleStatements,
     adjustmentStatements,
-    chot: [...(perm.goQuanTri ? [cauChotQuanTriKhac(db, account.id)] : []), cauChotChinhSach(db, dauVanChinhSach(chinhSach))],
+    chot: [...(perm.goQuanTri ? [cauChotQuanTriKhac(db, account.id)] : []), ...(perm.goToanQuyen ? [cauChotToanQuyenKhac(db, account.id)] : []), cauChotChinhSach(db, dauVanChinhSach(chinhSach))],
     permissions: { rest: perm.rest },
     goQuanTri: perm.goQuanTri,
+    goToanQuyen: perm.goToanQuyen,
     next: nextPermissions,
     dropped,
     changed: perm.changed || roleStatements.length > 0 || adjustmentStatements.length > 0,
@@ -542,7 +557,7 @@ export async function accountRoleCodesOf(db: D1Database, staffId: string): Promi
 // =================================================================================================================================================
 // «Quyền xoá» THEO VAI TRÒ (ADR-0240). Chính sách nằm ở stf_role_grant_policy; hàm dưới trả CÂU LỆNH CHƯA CHẠY để accounts gộp MỘT db.batch() cùng nhật ký.
 // =================================================================================================================================================
-export { cauChotChinhSach, cauChotQuanTriKhac, demTaiKhoanKieuCuGiuQuyen, docNguoiCapRiengQuyenXoa };
+export { cauChotChinhSach, cauChotQuanTriKhac, cauChotToanQuyenKhac, demTaiKhoanKieuCuGiuQuyen, docNguoiCapRiengQuyenXoa };
 // ADR-0238 Phần 2 (Task 2): Toàn quyền / quản trị viên cuối, hồ sơ gắn kèm không đổi — điều kiện chặn Xoá tài khoản + câu gác cùng định nghĩa. CHỈ gốc lắp ráp gọi.
 export { cauGacTaiKhoan, demQuyenCuoi, demToanQuyenConLai } from "./repository";
 // ADR-0238 Phần 2 (Task 3): Thùng rác của tài khoản — câu chưa chạy cho lô Xoá / Khôi phục của accounts, trang «Thùng rác» (khối Tài khoản).
