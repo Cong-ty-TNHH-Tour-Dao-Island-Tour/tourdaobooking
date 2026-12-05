@@ -180,6 +180,8 @@ const PUSH_CHO = `git push origin ${NEW}:refs/heads/cho-kiem/${NEW}`;
 const PUSH_MAIN = `git push origin ${NEW}:refs/heads/main`;
 /** Đọc lại `main` ngay trước khi đẩy (chỉ đọc): `main` trên máy còn ở chỗ lệnh này để lại không. */
 const DOC_LAI_MAIN = "git rev-parse main";
+/** Dọn nhánh chờ kiểm (5/12/2026, scripts/nhanh-github-lib.mjs): đọc danh sách nhánh chờ kiểm trên GitHub SAU khi GitHub nhận `main`. Kịch bản mặc định: rỗng. */
+const LS_CHO = "git ls-remote --heads origin refs/heads/cho-kiem/*";
 /** Lệnh git lỗi thật (khác mã 1 của `merge-base --is-ancestor` = «không phải tổ tiên»). */
 const LOI_GIT: RunResult = { code: 128, stdout: "", stderr: "fatal: lỗi giả" };
 const CTRL_DIFF = `git diff --name-only --no-renames origin/main main -- ${TEP_DIEU_KHIEN.filter((t) => t !== "package.json").join(" ")}`;
@@ -221,6 +223,7 @@ function dayLenScript(over: KichBan = {}, coNhanh = true): KichBan {
     [RUNLIST(GOC)]: out(JSON.stringify([LUOT_GOC])),
     [PUSH_MAIN]: OK,
     "git log -1 --oneline --no-decorate origin/main": out("b1 Thêm Face ID\n"),
+    [LS_CHO]: out(""),
     ...over,
   };
 }
@@ -250,6 +253,8 @@ const DAYLEN_HAPPY = [
   DOC_LAI_MAIN,
   PUSH_MAIN,
   "git log -1 --oneline --no-decorate origin/main",
+  // Chỉ SAU khi GitHub đã nhận `main`: dọn nhánh chờ kiểm cũ (kịch bản mặc định không có nhánh nào ⇒ không có lệnh xoá).
+  LS_CHO,
 ];
 /** Đồng hồ giả: sleep(ms) làm đồng hồ tiến đúng ms (để thử hết giờ chờ mà không chờ thật). */
 function dongHoGia(batDau = Date.parse("2026-09-23T02:00:00Z")) {
@@ -818,6 +823,44 @@ test("bộ kiểm: phép nhận «đẩy main» bắt mọi kiểu viết lệnh
   assert.throws(() => assertNothingDangerous([PUSH_MAIN]), /lệnh nguy hiểm/);
   assert.throws(() => assertNothingDangerous(["git push origin main"]), /lệnh nguy hiểm/);
   assert.doesNotThrow(() => assertNothingDangerous([PUSH_CHO, DOC_LAI_MAIN]));
+});
+
+test("day-len (dọn nhánh 5/12/2026): GitHub nhận `main` xong mới dọn nhánh chờ kiểm — xoá nhánh đã nằm trong bản vừa đẩy, giữ nhánh của chính bản đó và nhánh lệnh nhập khác còn chờ", async () => {
+  const CU = "1".repeat(40);
+  const DANG_CHO = "3".repeat(40);
+  const XOA_CU = `git push origin :refs/heads/cho-kiem/${CU}`;
+  const script = dayLenScript({
+    [LS_CHO]: out(`${NEW}\trefs/heads/cho-kiem/${NEW}\n${CU}\trefs/heads/cho-kiem/${CU}\n${DANG_CHO}\trefs/heads/cho-kiem/${DANG_CHO}\n`),
+    [`git merge-base --is-ancestor ${CU} ${NEW}`]: OK,
+    [`git merge-base --is-ancestor ${DANG_CHO} ${NEW}`]: FAIL,
+    [XOA_CU]: OK,
+  });
+  for (const chon of [["c"], ["x", "c"]]) {
+    const h = dl({ ...script }, [...chon]);
+    assert.equal(await lib.dayLen({ ...h.deps, target: "worktree-x" }), 0, chon.join());
+    assert.deepEqual(h.calls.slice(h.calls.indexOf(PUSH_MAIN)), [PUSH_MAIN, "git log -1 --oneline --no-decorate origin/main", LS_CHO, `git merge-base --is-ancestor ${CU} ${NEW}`, `git merge-base --is-ancestor ${DANG_CHO} ${NEW}`, XOA_CU]);
+    assert.deepEqual(h.calls.filter(laDayMain), [PUSH_MAIN], "lệnh xoá nhánh chờ kiểm không phải lần đẩy `main`");
+    assert.ok(!h.calls.some((c) => /:refs\/heads\/main\b/.test(c) && c !== PUSH_MAIN), "không bao giờ xoá `main`");
+    assert.match(h.text(), /Đã xoá 1 nhánh chờ kiểm cũ trên GitHub/);
+    assert.equal(h.daGhi.length, 1, "bản ghi kết luận vẫn ghi đúng một lần");
+  }
+});
+
+test("day-len (dọn nhánh): dọn lỗi KHÔNG đổi kết quả lệnh nhập (main đã lên) — vẫn thoát 0, chỉ một dòng cảnh báo; không đẩy main thì không dọn", async () => {
+  const h = dlTuDong(dayLenScript({ [LS_CHO]: FAIL }));
+  assert.equal(await lib.dayLen({ ...h.deps, target: "worktree-x" }), 0);
+  assert.match(h.text(), /Chưa dọn được nhánh chờ kiểm cũ trên GitHub/);
+  assert.equal(h.lines.filter((l) => /Chưa dọn được/.test(l)).length, 1);
+  assert.match(h.thongBao.at(-1)![0], /ĐÃ đẩy lên bản chính/, "thông báo «ĐÃ đẩy» không bị việc dọn chặn");
+  // Đẩy `main` lỗi (trả lời x rồi c) / lượt kiểm đỏ rồi chọn dừng (x rồi d) ⇒ không đọc danh sách nhánh, không xoá gì.
+  for (const [over, tl] of [
+    [{ [PUSH_MAIN]: FAIL }, ["x", "c"]],
+    [{ [RUNVIEW(4242)]: viewOf({ conclusion: "failure" }) }, ["x", "d"]],
+  ] as [KichBan, string[]][]) {
+    const h2 = dl(dayLenScript(over), tl);
+    assert.notEqual(await lib.dayLen({ ...h2.deps, target: "worktree-x" }), 0, tl.join());
+    assert.ok(!h2.calls.includes(LS_CHO), "chưa đẩy được `main` thì không dọn");
+  }
 });
 
 // ─────────────────────────── trien-khai ───────────────────────────

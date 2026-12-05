@@ -771,6 +771,15 @@ export async function dayLen({ run, ask: askGoc, isTTY, log, target, now = () =>
   }
   if (tuDong) thongBao("Tour Đảo — ĐÃ đẩy lên bản chính", last);
   log(`Thời gian day-len (không tính lúc chờ trả lời): ${phut(dh.tong())} — ${dh.chang.map((c) => `${c.ten} ${phut(c.giay)}`).join("; ")}.`);
+  // Dọn nhánh chờ kiểm (chủ dự án 5/12/2026): mỗi lần nhập để lại một nhánh `cho-kiem/<mã>` trên GitHub; GitHub đã nhận `main` nên xoá các nhánh chờ kiểm đã nằm
+  // trong bản vừa đẩy, giữ nhánh của chính bản đó (trien-khai còn chạy lại được lượt kiểm). Chạy SAU dòng thời gian và thông báo: không làm chậm lời báo xong.
+  // Lỗi gì cũng chỉ cảnh báo (scripts/nhanh-github-lib.mjs): kết quả lệnh nhập không đổi.
+  try {
+    const { donNhanhChoKiem } = await import("./nhanh-github-lib.mjs");
+    await donNhanhChoKiem({ run, log, sha });
+  } catch (e) {
+    log(`Chưa dọn được nhánh chờ kiểm cũ trên GitHub (${e instanceof Error ? e.message : String(e)}). Bản vừa đẩy không bị ảnh hưởng.`);
+  }
   return 0;
 }
 

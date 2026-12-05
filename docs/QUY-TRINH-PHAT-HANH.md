@@ -95,6 +95,7 @@ Thay `<tên-nhánh>` bằng tên AI báo ở bước 2. Nếu nhánh chính đã
     - Nếu trong lúc chờ có **một lệnh `day-len` khác** nhập thêm phần của nó vào nhánh chính trên máy, lệnh này vẫn chỉ đẩy phần của mình và in «LƯU Ý: … phần nhập thêm kia CHƯA lên GitHub». Phần kia chờ lệnh của chính nó kiểm xong. Trong lúc đó `npm run trien-khai` sẽ từ chối; chờ lệnh kia xong rồi mới triển khai.
     - Nếu lệnh kia đã đẩy trước (kèm luôn phần của lệnh này), lệnh báo «đã nằm trong `main` trên GitHub» và kết thúc, không đẩy lại.
     - Ngày 21/11 từng xảy ra chuyện ngược lại: lệnh xong trước đẩy luôn phần chưa kiểm của lệnh kia. Dù đã vá, **tốt nhất vẫn chạy từng lệnh một**.
+    - Đẩy xong, lệnh **xoá các nhánh phụ `cho-kiem/…` cũ** trên GitHub (bản của chúng đã nằm trong nhánh chính), chỉ giữ nhánh phụ của bản vừa đẩy và của lệnh nhập khác còn đang chờ (từ 5/12/2026; trước đó mỗi lần nhập để lại một nhánh, tới 186 nhánh). Dọn lỗi thì lệnh chỉ in một dòng «Chưa dọn được…»: bản vừa đẩy không bị ảnh hưởng, lần nhập sau dọn tiếp. Dọn một lần mọi nhánh cũ khác: `npm run don-nhanh-github` (in kế hoạch, sao lưu vào thư mục `.git`, hỏi c/k rồi mới xoá).
 
 **Nếu lệnh dừng sau khi đã gộp**, nó in một dòng lệnh để quay nhánh chính về chỗ cũ (lệnh không tự chạy dòng này). Dòng đó **tự kiểm trước**: chỉ quay về khi nhánh chính trên máy còn đúng như lệnh để lại; nếu một lệnh nhập khác đã nhập thêm vào thì nó in «DỪNG: chưa quay về» và không đổi gì. Thường bạn không cần chạy dòng này: chạy lại đúng lệnh `day-len` là đủ.
 
