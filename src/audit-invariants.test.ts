@@ -1182,6 +1182,238 @@ test("R-STF-DAXOA-3: tài khoản ở Thùng rác ⇔ hồ sơ của nó có dò
   assert.equal(violations(db, c), 3, "tài khoản không hồ sơ: không xét");
 });
 
+// ---------------------------------------------------------------------------------------------------------------------
+// R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1, R-CH-XOA-1 (ADR-0238 Phần 3, Task 5 Bước 3; ruling 7, 11 của sổ điều phối Phần 3): dịch vụ, vai trò, cấp, mức ở Thùng rác (dòng mở — view công bố
+// `v_*_trash` của 0199). Lệnh Xoá chặn ở máy chủ (điều kiện + câu gác trong lô); trigger `xoa_*_trash_chua_tat` (ruling 11) chặn dòng Thùng rác của bản ghi chưa tắt; trigger khoá (`da_xoa:`) chặn
+// bật lại / sửa bản ghi gốc và chặn chèn dòng con. Bốn kiểm là LƯỚI cho dữ liệu sửa tay — dựng thô: gỡ mọi trigger `xoa_dv_` / `xoa_ld_` / `xoa_cap_` / `xoa_muc_` của 0199, trigger của các
+// bảng được gieo thẳng và khoá ngoại, để gieo theo mọi thứ tự như SQL gõ tay.
+// ---------------------------------------------------------------------------------------------------------------------
+const gonCau = (s: string): string => s.replace(/\s+/g, " ").trim();
+const SQL_0199 = (): string => sqlText(FILES.find((f) => f.endsWith("_thung_rac_cau_hinh.sql"))!);
+function boTrigger(db: DatabaseSync, bang: readonly string[]): void {
+  for (const t of db.prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN (${bang.map(() => "?").join(", ")})`).all(...bang) as { name: string }[]) db.exec(`DROP TRIGGER ${t.name}`);
+}
+function thoCauHinh(): DatabaseSync {
+  const db = build();
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'xoa\\_dv\\_%' ESCAPE '\\' OR name LIKE 'xoa\\_ld\\_%' ESCAPE '\\' OR name LIKE 'xoa\\_cap\\_%' ESCAPE '\\' OR name LIKE 'xoa\\_muc\\_%' ESCAPE '\\')").all() as { name: string }[]) {
+    db.exec(`DROP TRIGGER ${t.name}`);
+  }
+  boTrigger(db, ["catalog_override", "pty_role_type", "prc_beneficiary_role", "prc_rate_tier", "prc_commission_rule", "bil_service_credit_rule"]);
+  return db;
+}
+const BANG_THUNG_RAC_CH = { dich_vu: ["ctl_service_trash", "catalog_code"], loai: ["pty_role_type_trash", "role_type_code"], cap: ["prc_rate_tier_trash", "tier_code"], muc: ["prc_commission_rule_trash", "rule_id"] } as const;
+let soCh = 0;
+/** Một dòng Thùng rác của bản ghi cấu hình `ma` (mở, lúc xoá `luc` — mặc định T2) — chèn thẳng như SQL gõ tay. */
+function cauHinhVaoThungRac(db: DatabaseSync, loai: keyof typeof BANG_THUNG_RAC_CH, ma: string, luc = T2): string {
+  const [bang, cot] = BANG_THUNG_RAC_CH[loai];
+  const id = `trch-${++soCh}`;
+  db.prepare(`INSERT INTO ${bang} (id, ${cot}, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 's-admin', NULL, ?, 's-admin', ?, 's-admin')`).run(id, ma, luc, luc, luc);
+  return id;
+}
+function khoiPhucCauHinh(db: DatabaseSync, loai: keyof typeof BANG_THUNG_RAC_CH, id: string): void {
+  db.prepare(`UPDATE ${BANG_THUNG_RAC_CH[loai][0]} SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại', updated_at = ? WHERE id = ?`).run(T4, T4, id);
+}
+const dichVuTho = (db: DatabaseSync, ma: string, hidden: 0 | 1 | null = null): void => {
+  db.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES (?, ?, 'perPax', 300000, 1, '2026-01-01', '2026-01-01')").run(ma, `Tour ${ma}`);
+  if (hidden !== null) db.prepare("INSERT INTO catalog_override (code, hidden, updated_at) VALUES (?, ?, ?)").run(ma, hidden, T1);
+};
+const loaiTho = (db: DatabaseSync, ma: string, o: { bat: 0 | 1; huong: 0 | 1 }): void => {
+  db.prepare("INSERT INTO pty_role_type (code, name, role_group, is_partner_label, active, created_at, updated_at) VALUES (?, ?, 'OTHER', 1, ?, ?, ?)").run(ma, `Vai ${ma}`, o.bat, T1, T1);
+  db.prepare("INSERT INTO prc_beneficiary_role (role_type_code, active, created_at, updated_at) VALUES (?, ?, ?, ?)").run(ma, o.huong, T1, T1);
+};
+const capTho = (db: DatabaseSync, ma: string, active: 0 | 1): void => {
+  db.prepare("INSERT INTO prc_rate_tier (code, name, name_key, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(ma, `Cấp ${ma}`, ma.toLowerCase(), active, T1, T1);
+};
+const mucTho = (db: DatabaseSync, id: string, o: { tu: string; den: string | null; huy?: boolean; catalog?: string; replaces?: string; luc?: string }): void => {
+  db.prepare(`INSERT INTO prc_commission_rule (id, target_role_code, scope, catalog_code, kind, rate_bp, valid_from_date, valid_to_date, voided_at, voided_by, replaces_id, created_at, updated_at)
+      VALUES (?, 'TRAVEL_AGENCY', ?, ?, 'RATE', 100, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, o.catalog ? "SERVICE" : "ALL", o.catalog ?? null, o.tu, o.den, o.huy ? T1 : null, o.huy ? "s-admin" : null, o.replaces ?? null, o.luc ?? T1, o.luc ?? T1);
+};
+
+test("R-CTL-XOA-1: dịch vụ ở Thùng rác mà không còn dòng ghi đè «ngừng bán» (không có dòng ghi đè, hoặc dòng ghi đè hidden = 0) là vi phạm, đếm theo dịch vụ; dịch vụ còn sống, dịch vụ đã khôi phục không tính", () => {
+  const c = one("R-CTL-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = thoCauHinh();
+  dichVuTho(db, "ZXA1", 1);
+  dichVuTho(db, "ZXA2", 0); // ghi đè giá, vẫn đang bán
+  dichVuTho(db, "ZXA3"); // chỉ rời Sheet / chưa từng ghi đè
+  dichVuTho(db, "ZXA4", 0);
+  assert.equal(violations(db, c), 0, "dịch vụ còn sống: đang bán là đúng luật");
+  cauHinhVaoThungRac(db, "dich_vu", "ZXA1");
+  assert.equal(violations(db, c), 0, "dịch vụ đã ngừng bán ở Thùng rác: đúng luật");
+  const tr2 = cauHinhVaoThungRac(db, "dich_vu", "ZXA2");
+  cauHinhVaoThungRac(db, "dich_vu", "ZXA3");
+  assert.equal(violations(db, c), 2, "dòng ghi đè hidden = 0, không có dòng ghi đè — mỗi dịch vụ một vi phạm");
+  db.prepare("UPDATE catalog_override SET hidden = 0 WHERE code = 'ZXA1'").run();
+  assert.equal(violations(db, c), 3, "mở bán lại dịch vụ còn ở Thùng rác (SQL tay)");
+  khoiPhucCauHinh(db, "dich_vu", tr2);
+  assert.equal(violations(db, c), 2, "dịch vụ đã khôi phục không tính");
+});
+
+test("R-PRC-XOA-1: cấp ở Thùng rác chưa khoá; vai trò ở Thùng rác còn bật một trong hai cờ (pty_role_type, prc_beneficiary_role) hoặc là vai có sẵn; mức ở Thùng rác chưa huỷ mà ngày cuối chưa qua là vi phạm, đếm theo bản ghi; bản ghi đã tắt / đã ngừng, đã khôi phục không tính", () => {
+  const c = one("R-PRC-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = thoCauHinh();
+  capTho(db, "MT_XOAKHOA", 0);
+  capTho(db, "MT_XOAMO", 1);
+  loaiTho(db, "LD_XOATAT", { bat: 0, huong: 0 });
+  loaiTho(db, "LD_XOAHUONG", { bat: 0, huong: 1 });
+  loaiTho(db, "LD_XOABAT", { bat: 1, huong: 0 });
+  mucTho(db, "muc-huy", { tu: vnNgay(-30), den: null, huy: true });
+  mucTho(db, "muc-ngung", { tu: vnNgay(-30), den: vnNgay(-1) });
+  mucTho(db, "muc-hom-nay", { tu: vnNgay(-30), den: vnNgay(0) });
+  mucTho(db, "muc-mo", { tu: vnNgay(-30), den: null });
+  mucTho(db, "muc-sap", { tu: vnNgay(5), den: vnNgay(10) });
+  assert.equal(violations(db, c), 0, "chưa bản ghi nào ở Thùng rác");
+  const ok = [cauHinhVaoThungRac(db, "cap", "MT_XOAKHOA"), cauHinhVaoThungRac(db, "loai", "LD_XOATAT"), cauHinhVaoThungRac(db, "muc", "muc-huy"), cauHinhVaoThungRac(db, "muc", "muc-ngung")];
+  assert.equal(ok.length, 4);
+  assert.equal(violations(db, c), 0, "cấp đã khoá, vai trò tắt cả hai cờ, mức đã huỷ, mức ngày cuối hôm qua: đúng luật");
+  const capMo = cauHinhVaoThungRac(db, "cap", "MT_XOAMO");
+  assert.equal(violations(db, c), 1, "cấp chưa khoá");
+  cauHinhVaoThungRac(db, "loai", "LD_XOAHUONG");
+  assert.equal(violations(db, c), 2, "vai trò đã tắt mà dòng được hưởng còn bật (nửa chỉ ở máy chủ — ruling 11)");
+  cauHinhVaoThungRac(db, "loai", "LD_XOABAT");
+  cauHinhVaoThungRac(db, "loai", "TRAVEL_AGENCY");
+  assert.equal(violations(db, c), 4, "vai trò còn bật; vai có sẵn (không phải loại do người dùng thêm)");
+  cauHinhVaoThungRac(db, "muc", "muc-hom-nay");
+  cauHinhVaoThungRac(db, "muc", "muc-mo");
+  cauHinhVaoThungRac(db, "muc", "muc-sap");
+  assert.equal(violations(db, c), 7, "mức kết thúc HÔM NAY vẫn áp hôm nay; mức không ngày cuối; mức sắp áp");
+  db.prepare("UPDATE prc_rate_tier SET active = 1 WHERE code = 'MT_XOAKHOA'").run();
+  db.prepare("UPDATE prc_beneficiary_role SET active = 1 WHERE role_type_code = 'LD_XOATAT'").run();
+  db.prepare("UPDATE prc_commission_rule SET voided_at = NULL, voided_by = NULL WHERE id = 'muc-huy'").run();
+  assert.equal(violations(db, c), 10, "bật lại cấp, dòng được hưởng, bỏ dấu huỷ khi còn ở Thùng rác (SQL tay)");
+  khoiPhucCauHinh(db, "cap", capMo);
+  assert.equal(violations(db, c), 9, "cấp đã khôi phục không tính");
+});
+
+test("R-PRC-XOA-1 vế mức dùng ĐÚNG vị từ «đã ngừng hoặc đã huỷ» của pricing (mucDaNgungHoacHuy — hieuLuc / conApHoacSap): mỗi dòng mức ở Thùng rác là vi phạm khi và chỉ khi hàm máy chủ nói «chưa ngừng»", async () => {
+  const { mucDaNgungHoacHuy } = await import("./modules/pricing/rules.ts");
+  const c = one("R-PRC-XOA-1");
+  const ca: { tu: string; den: string | null; huy: boolean }[] = [];
+  for (const huy of [false, true]) {
+    for (const [tu, den] of [[-30, null], [-30, -1], [-30, 0], [-30, 1], [-1, -1], [0, 0], [3, null], [3, 9]] as [number, number | null][]) ca.push({ tu: vnNgay(tu), den: den === null ? null : vnNgay(den), huy });
+  }
+  for (const [i, m] of ca.entries()) {
+    const db = thoCauHinh();
+    mucTho(db, `muc-ca-${i}`, m);
+    cauHinhVaoThungRac(db, "muc", `muc-ca-${i}`);
+    const mayChu = mucDaNgungHoacHuy({ validFrom: m.tu, validTo: m.den, daHuy: m.huy }, vnNgay(0));
+    assert.equal(violations(db, c), mayChu ? 0 : 1, `dòng ${JSON.stringify(m)}: hàm máy chủ nói ${mayChu ? "đã ngừng / đã huỷ" : "chưa ngừng"}`);
+  }
+});
+
+test("R-BIL-XOA-1: dấu «Trả sau theo dịch vụ» theo DỊCH VỤ còn mở hoặc đóng ở tương lai trỏ dịch vụ ở Thùng rác là vi phạm, đếm theo dòng; dấu đã gỡ, dấu theo NHÓM, dịch vụ còn sống hay đã khôi phục không tính", () => {
+  const c = one("R-BIL-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = thoCauHinh();
+  for (const ma of ["ZXB1", "ZXB2", "ZXB3"]) dichVuTho(db, ma, 1);
+  const dau = (id: string, kind: "SERVICE" | "GROUP", ma: string, den: string | null) =>
+    db.prepare("INSERT INTO bil_service_credit_rule (id, target_kind, target_code, due_hours, grace_hours, valid_from, valid_to, created_at, updated_at) VALUES (?, ?, ?, 24, 0, ?, ?, ?, ?)").run(id, kind, ma, T1, den, T1, T1);
+  dau("ts-mo", "SERVICE", "ZXB1", null);
+  dau("ts-da-go", "SERVICE", "ZXB2", T2);
+  dau("ts-dong-sau", "SERVICE", "ZXB2", "2999-01-01T00:00:00.000Z");
+  dau("ts-nhom", "GROUP", "ZXB3", null);
+  assert.equal(violations(db, c), 0, "dịch vụ còn sống: dấu mở là đúng luật");
+  const tr1 = cauHinhVaoThungRac(db, "dich_vu", "ZXB1");
+  cauHinhVaoThungRac(db, "dich_vu", "ZXB2");
+  cauHinhVaoThungRac(db, "dich_vu", "ZXB3");
+  assert.equal(violations(db, c), 2, "dấu mở, dấu đóng ở tương lai — dấu đã gỡ và dấu theo NHÓM trùng mã không tính");
+  khoiPhucCauHinh(db, "dich_vu", tr1);
+  assert.equal(violations(db, c), 1, "dịch vụ đã khôi phục không tính");
+});
+
+test("R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1 dùng ĐÚNG định nghĩa của lớp chặn: điều kiện của trigger `xoa_*_trash_chua_tat` (0199, ruling 11), câu gác «dòng được hưởng vẫn tắt» của lô Xoá vai trò (pricing), câu đếm «Trả sau theo dịch vụ» của điều kiện Xoá dịch vụ (billing) — sửa một bên quên bên kia ⇒ đỏ", async () => {
+  const sql = SQL_0199();
+  const dieuKienTrigger = (ten: string): string => {
+    const m = new RegExp(`CREATE TRIGGER ${ten} BEFORE INSERT ON \\w+\\s+WHEN NEW\\.restored_at IS NULL AND (NOT EXISTS [^;]+?)\\s+BEGIN SELECT RAISE\\(ABORT, 'chua_tat:`).exec(sql);
+    assert.ok(m, `không thấy trigger ${ten} ở 0199 — đổi dạng thì sửa bài này`);
+    return gonCau(m[1]!.replaceAll("NEW.", "x."));
+  };
+  assert.ok(gonCau(one("R-CTL-XOA-1").sql).includes(dieuKienTrigger("xoa_dv_trash_chua_tat")), "R-CTL-XOA-1 lệch trigger «dịch vụ đã ngừng bán mới vào được Thùng rác»");
+  const prc = gonCau(one("R-PRC-XOA-1").sql);
+  for (const t of ["xoa_cap_trash_chua_tat", "xoa_ld_trash_chua_tat", "xoa_muc_trash_chua_tat"]) assert.ok(prc.includes(dieuKienTrigger(t)), `R-PRC-XOA-1 lệch trigger ${t}`);
+  const repo = readFileSync(new URL("./modules/pricing/thung-rac-repo.ts", import.meta.url), "utf8");
+  const gac = /const GAC_LOAI_CON_HUONG = defineSql\("pricing", "xoa_loai_gac_con_huong",\s*`SELECT json_extract\('\{\}', '\$\{DAU_LOAI_CON_HUONG\}'\) WHERE (EXISTS \(SELECT 1 FROM prc_beneficiary_role b WHERE [^`]+\))`\);/.exec(repo);
+  assert.ok(gac, "không thấy câu gác GAC_LOAI_CON_HUONG ở pricing/thung-rac-repo.ts — đổi dạng thì sửa bài này");
+  assert.equal(gac[1]!.split("?1").length - 1, 1, "câu gác: đúng một tham số ?1 (mã vai trò)");
+  assert.ok(prc.includes(gonCau(gac[1]!.replace("?1", "x.role_type_code"))), "R-PRC-XOA-1 lệch câu gác «dòng được hưởng vẫn tắt» (nửa chỉ ở máy chủ — ruling 11)");
+  const { DEM_DAU_TRA_SAU_THEO_DICH_VU } = await import("./modules/billing/tra-sau-dich-vu-repo.ts");
+  assert.equal(DEM_DAU_TRA_SAU_THEO_DICH_VU.split("r.target_code = ?1").length - 1, 1, "câu đếm của billing đổi dạng — sửa bài này");
+  const bil = gonCau(DEM_DAU_TRA_SAU_THEO_DICH_VU.replace("r.target_code = ?1", "r.target_code IN (SELECT t.catalog_code FROM v_ctl_service_trash t)").replaceAll("?2", "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"));
+  assert.equal(gonCau(one("R-BIL-XOA-1").sql), `SELECT ${bil}`, "R-BIL-XOA-1 lệch câu đếm «Trả sau theo dịch vụ» của điều kiện Xoá dịch vụ (tập mã ?1 ⇒ dịch vụ ở Thùng rác, bây giờ ?2 ⇒ giờ ISO UTC)");
+});
+
+test("R-CH-XOA-1 (ruling 7): dòng cấu hình con tạo SAU lúc bản ghi nó trỏ tới vào Thùng rác là vi phạm, đếm theo dòng — dịch vụ (nhóm, dấu Có vé theo DỊCH VỤ, điều kiện phí «dịch vụ», mức theo dịch vụ), vai trò (vai của hồ sơ, phiếu đăng ký phần cá nhân và phần tổ chức, chính sách mở đăng ký theo chuỗi mã), cấp (điều kiện phí «cấp»), mức (dòng thay thế, số theo loại khách); dòng tạo TRƯỚC lúc xoá, cột phân loại khác, bản ghi đã khôi phục không tính", () => {
+  const c = one("R-CH-XOA-1");
+  assert.equal(c.level, "fail");
+  const db = thoCauHinh();
+  boTrigger(db, ["ctl_service_group", "ctl_service_ticket_flag", "prc_transfer_fee_condition", "pty_party_role", "dk_registration", "dk_policy", "prc_commission_rule_pax"]);
+  dichVuTho(db, "ZXC1", 1);
+  dichVuTho(db, "ZXC2", 1);
+  loaiTho(db, "LD_XOALUOI", { bat: 0, huong: 0 });
+  capTho(db, "MT_XOALUOI", 0);
+  mucTho(db, "muc-luoi", { tu: "2025-01-01", den: "2025-06-30" });
+  const cotChinhSach = (db.prepare("PRAGMA table_info(dk_policy)").all() as { name: string }[]).map((x) => x.name);
+  const chinhSach = (id: string, ma: string, luc: string) => db.prepare(`INSERT INTO dk_policy (${cotChinhSach.join(", ")}) SELECT ${cotChinhSach.map((x) => (x === "id" ? "?" : x === "open_role_codes" ? "?" : x === "valid_from_at" || x === "created_at" || x === "updated_at" ? "?" : x)).join(", ")}
+      FROM dk_policy ORDER BY valid_from_at LIMIT 1`).run(...cotChinhSach.flatMap((x) => (x === "id" ? [id] : x === "open_role_codes" ? [ma] : x === "valid_from_at" || x === "created_at" || x === "updated_at" ? [luc] : [])));
+  /** Mỗi bảng con một dòng (một dòng cho mỗi vế của kiểm), tạo lúc `luc`; `seq` cho nhóm, hậu tố chữ cho mã phiếu. */
+  const con = (luc: string, seq: number, hau: string): void => {
+    db.prepare("INSERT INTO ctl_service_group (id, service_code, group_code, seq, valid_from_at, created_at, updated_at) VALUES (?, 'ZXC1', NULL, ?, ?, ?, ?)").run(`sg-${hau}`, seq, luc, luc, luc);
+    db.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES (?, 'SERVICE', 'ZXC1', 1, ?, ?, ?)").run(`cv-${hau}`, luc, luc, luc);
+    db.prepare("INSERT INTO prc_transfer_fee_condition (rule_id, key_code, value, created_at, updated_at) VALUES (?, 'SERVICE', 'ZXC1', ?, ?)").run(`tf-dv-${hau}`, luc, luc);
+    mucTho(db, `muc-dv-${hau}`, { tu: "2027-01-01", den: null, catalog: "ZXC1", luc });
+    db.prepare("INSERT INTO pty_party_role (id, party_id, role_type_code, valid_from_date, created_at, updated_at) VALUES (?, ?, 'LD_XOALUOI', '2026-01-01', ?, ?)").run(`vai-${hau}`, seq === 1 ? "pty-xa" : "pty-s-an", luc, luc); // một dòng vai mở mỗi hồ sơ (chỉ mục pty_party_role_open_uq)
+    db.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', 'LD_XOALUOI', ?, ?)").run(`DK_CANHANX${hau}`, luc, luc);
+    db.prepare("INSERT INTO dk_registration (id, kind, status, role_code, org_role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', '', 'LD_XOALUOI', ?, ?)").run(`DK_TOCHUCX${hau}`, luc, luc);
+    chinhSach(`cs-${hau}`, "GUIDE_FREELANCE,LD_XOALUOI", luc);
+    db.prepare("INSERT INTO prc_transfer_fee_condition (rule_id, key_code, value, created_at, updated_at) VALUES (?, 'TIER', 'MT_XOALUOI', ?, ?)").run(`tf-cap-${hau}`, luc, luc);
+    mucTho(db, `muc-thay-${hau}`, { tu: "2027-01-01", den: null, replaces: "muc-luoi", luc });
+  };
+  con(T1, 1, "A");
+  db.prepare("INSERT INTO prc_commission_rule_pax (rule_id, adult_amount, child_amount, senior_amount, created_at, updated_at) VALUES ('muc-luoi', 0, 0, 0, ?, ?)").run(T1, T1);
+  const tr = [cauHinhVaoThungRac(db, "dich_vu", "ZXC1"), cauHinhVaoThungRac(db, "loai", "LD_XOALUOI"), cauHinhVaoThungRac(db, "cap", "MT_XOALUOI"), cauHinhVaoThungRac(db, "muc", "muc-luoi")] as const;
+  assert.equal(violations(db, c), 0, "dòng con tạo TRƯỚC lúc xoá (T1 < T2): lịch sử hợp lệ");
+  // Sau lúc xoá nhưng KHÔNG trỏ bản ghi đã xoá: cột phân loại khác (dấu Có vé theo NHÓM trùng mã, điều kiện phí «khu vực» trùng chữ), dịch vụ còn sống, chuỗi mã gần giống.
+  db.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('cv-nhom', 'GROUP', 'ZXC1', 1, ?, ?, ?)").run(T3, T3, T3);
+  db.prepare("INSERT INTO prc_transfer_fee_condition (rule_id, key_code, value, created_at, updated_at) VALUES ('tf-vung', 'ZONE', 'ZXC1', ?, ?)").run(T3, T3);
+  db.prepare("INSERT INTO ctl_service_group (id, service_code, group_code, seq, valid_from_at, created_at, updated_at) VALUES ('sg-song', 'ZXC2', NULL, 1, ?, ?, ?)").run(T3, T3, T3);
+  chinhSach("cs-gan-giong", "LD_XOALUOIX", T5);
+  assert.equal(violations(db, c), 0, "cột phân loại khác, dịch vụ còn sống, mã chỉ gần giống: không tính");
+  con(T3, 2, "B");
+  assert.equal(violations(db, c), 10, "mười vế: nhóm, dấu Có vé, điều kiện phí «dịch vụ», mức theo dịch vụ; vai của hồ sơ, phiếu phần cá nhân, phần tổ chức, chính sách mở đăng ký; điều kiện phí «cấp»; dòng thay thế mức");
+  db.prepare("UPDATE prc_commission_rule_pax SET created_at = ? WHERE rule_id = 'muc-luoi'").run(T3);
+  assert.equal(violations(db, c), 11, "số theo loại khách của mức đã xoá tạo sau lúc xoá");
+  khoiPhucCauHinh(db, "dich_vu", tr[0]);
+  assert.equal(violations(db, c), 7, "dịch vụ đã khôi phục: bốn vế của dịch vụ hết tính");
+  khoiPhucCauHinh(db, "loai", tr[1]);
+  khoiPhucCauHinh(db, "cap", tr[2]);
+  khoiPhucCauHinh(db, "muc", tr[3]);
+  assert.equal(violations(db, c), 0, "mọi bản ghi đã khôi phục");
+});
+
+test("R-CH-XOA-1 lấy ĐÚNG danh sách bảng con từ trigger chặn chèn của migration 0199 (nguồn — ruling 7): mỗi trigger `xoa_<loại>_<bảng>` BEFORE INSERT báo `da_xoa:` trên bảng có cột thời điểm tạo là MỘT vế, cùng điều kiện nối và cột phân loại — thêm trigger mà quên kiểm này ⇒ đỏ", () => {
+  const db = build();
+  const coLucTao = (bang: string): boolean => (db.prepare(`PRAGMA table_info(${bang})`).all() as { name: string }[]).some((x) => x.name === "created_at");
+  const ve: string[] = [];
+  const khongLucTao: string[] = [];
+  for (const m of SQL_0199().matchAll(/CREATE TRIGGER (xoa_(?:dv|ld|cap|muc)_\w+) BEFORE INSERT ON (\w+)\s+WHEN ([^;]+?)\s+BEGIN SELECT RAISE\(ABORT, 'da_xoa:/g)) {
+    const [, ten, bang, dk] = m;
+    if (!coLucTao(bang!)) {
+      khongLucTao.push(bang!);
+      continue;
+    }
+    const p = /^(?:(NEW\.\w+ = '\w+') AND )?EXISTS \(SELECT 1 FROM (v_\w+_trash) t WHERE (.+)\)$/.exec(gonCau(dk!));
+    assert.ok(p, `${ten}: điều kiện trigger đổi dạng — sửa bài này`);
+    const [, phanLoai, view, noi] = p;
+    ve.push(`(SELECT count(*) FROM ${bang} c JOIN ${view} t ON ${noi!.replaceAll("NEW.", "c.")} WHERE ${phanLoai ? `${phanLoai.replaceAll("NEW.", "c.")} AND ` : ""}c.created_at > t.deleted_at)`);
+  }
+  assert.deepEqual(khongLucTao, ["catalog_override"], "chỉ bảng ghi đè dịch vụ không có cột thời điểm tạo — trạng thái «ngừng bán» của nó do R-CTL-XOA-1 canh");
+  assert.ok(ve.length >= 20, `đọc được ${ve.length} trigger chặn chèn của 0199 — quá ít, bộ đọc hỏng`);
+  assert.equal(gonCau(one("R-CH-XOA-1").sql), `SELECT ${ve.join(" + ")}`, "R-CH-XOA-1 lệch danh sách trigger chặn chèn của 0199 (bảng, điều kiện nối, cột phân loại, thứ tự)");
+});
+
 test("R-AUT-MFA-1: tài khoản NỘI BỘ đang hoạt động không yếu tố sống, không ân hạn, không cửa sổ bật lại là vi phạm; có một trong ba thì không", () => {
   const db = build(); // migration 0101 đặt ân hạn cho s-admin, s-an, s-cuu, s-lai (đang hoạt động, có quyền nội bộ)
   assert.equal(violations(db, one("R-AUT-MFA-1")), 0);

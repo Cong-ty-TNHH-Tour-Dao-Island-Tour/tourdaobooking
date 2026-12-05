@@ -33,7 +33,7 @@ function dungTruoc(): DatabaseSync {
   // Trừ 0126 (ADR-0148): thay trigger close_only / chồng ngày của bảng mức, đọc cột `target_tier_code` do 0097 thêm — production cũng luôn áp nó SAU 0097.
   // Trừ 0198 (ADR-0238 Phần 2): đặt trigger `xoa_hs_prc_commission_rule` trên bảng mức — production luôn áp SAU 0097 (như 0116, 0126); áp trước thì 0097 dựng lại bảng làm mất trigger.
   // Trừ 0199 (ADR-0238 Phần 3): bảng Thùng rác của mức trỏ `prc_commission_rule`, ba trigger trên bảng mức và một trên `prc_commission_rule_pax` (của 0116) — production luôn áp SAU
-  // 0097 (cùng lẽ với 0198). Chưa kiểm định kỳ nào đọc đối tượng của 0199; Task 5 thêm luật đọc view Thùng rác cấu hình thì đứng thay bằng view rỗng theo khuôn bên dưới.
+  // 0097 (cùng lẽ với 0198). Bốn kiểm của Task 5b đọc bốn view Thùng rác của 0199 — đứng thay bằng view rỗng theo khuôn bên dưới.
   for (const f of files.filter((x) => x !== FILE && !x.endsWith("_chiet_khau_theo_loai_khach.sql") && !x.endsWith("_sua_muc_huy_thay.sql") && !x.endsWith("_thung_rac_ho_so_tai_khoan.sql")
     && !x.endsWith("_thung_rac_cau_hinh.sql"))) db.exec(readFileSync(new URL(f, DIR), "utf8"));
   // Kiểm định kỳ (scripts/audit-checks.mjs) nay đọc ba số theo loại của bản chụp (ADR-0133): bảng rỗng, không khoá/trigger — để câu SQL chạy được ở trạng thái trước 0097 (0116 không áp ở đây).
@@ -44,6 +44,14 @@ function dungTruoc(): DatabaseSync {
   db.exec("CREATE VIEW v_stf_staff_trash AS SELECT NULL AS staff_id, NULL AS deleted_at WHERE 0");
   db.exec("CREATE VIEW pty_party_trash AS SELECT NULL AS party_id, NULL AS nguon, NULL AS restored_at WHERE 0");
   db.exec("CREATE VIEW v_pty_party_trash AS SELECT NULL AS party_id, NULL AS deleted_at WHERE 0");
+  // ADR-0238 Phần 3 (Task 5b, việc hoãn d của Task 1): R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1, R-CH-XOA-1 đọc bốn view Thùng rác cấu hình của 0199 (không áp ở đây) — view rỗng cùng tên cột: trước
+  // 0097 chưa cấu hình nào ở Thùng rác, tập rỗng là đúng trạng thái thật. R-CH-XOA-1 còn đọc `prc_commission_rule_pax` (0116, không áp ở đây, kể cả lượt sau): view rỗng cùng hai cột nó đọc —
+  // cũng bằng VIEW nên không vào phép đếm «mọi bảng».
+  db.exec("CREATE VIEW v_ctl_service_trash AS SELECT NULL AS catalog_code, NULL AS deleted_at WHERE 0");
+  db.exec("CREATE VIEW v_pty_role_type_trash AS SELECT NULL AS role_type_code, NULL AS deleted_at WHERE 0");
+  db.exec("CREATE VIEW v_prc_rate_tier_trash AS SELECT NULL AS tier_code, NULL AS deleted_at WHERE 0");
+  db.exec("CREATE VIEW v_prc_commission_rule_trash AS SELECT NULL AS rule_id, NULL AS deleted_at WHERE 0");
+  db.exec("CREATE VIEW prc_commission_rule_pax AS SELECT NULL AS rule_id, NULL AS created_at WHERE 0");
   db.exec("PRAGMA foreign_keys = ON");
   gieo(db);
   return db;
@@ -207,7 +215,9 @@ test("N-15: dữ liệu còn nguyên từng dòng, số dòng MỌI bảng trư�
   // R-PTY-XOA-3 (ADR-0238 Phần 2) chép nguyên câu đếm «mức riêng / cấp riêng chưa huỷ» của pricing nên cũng nhắc voided_at của prc_commission_rule / prc_party_tier (0126): cùng lý do
   // «chưa có cột thì câu lỗi», cùng chỉ bỏ ở lượt TRƯỚC; lượt sau (đã áp 0126) chạy ĐỦ mọi kiểm, kể cả kiểm này. Ở lượt trước `v_pty_party_trash` là view RỖNG đứng thay
   // (`WHERE 0`, trên) nên kiểm này bằng 0 theo cách dựng — bỏ nó không mất phép kiểm nào; chỉ bỏ ĐÚNG một mã, không bỏ cả nhóm kiểm đọc `*_trash`.
-  const canCotMoi = (c: Check) => /target_tier_code/.test(c.sql) || ((c.code.startsWith("R-PRC-") || c.code === "R-PTY-XOA-3") && /voided_at/.test(c.sql));
+  // ADR-0238 Phần 3 (Task 5b): R-PRC-XOA-1 nhắc voided_at của bảng mức ⇒ đã nằm trong vế R-PRC-* ở trên. R-CH-XOA-1 nhắc `replaces_id` của bảng mức (cột của 0126): cùng lý do «chưa có cột
+  // thì câu lỗi», cùng chỉ bỏ ở lượt TRƯỚC; lượt sau (đã áp 0126) chạy ĐỦ, trên bốn view Thùng rác rỗng đứng thay — bỏ ĐÚNG một mã.
+  const canCotMoi = (c: Check) => /target_tier_code/.test(c.sql) || ((c.code.startsWith("R-PRC-") || c.code === "R-PTY-XOA-3") && /voided_at/.test(c.sql)) || c.code === "R-CH-XOA-1";
   assert.deepEqual(auditDo(db, canCotMoi), [], "audit-invariants (mức fail) sạch trên dữ liệu gieo TRƯỚC khi dựng");
   apDungLai(db);
   // Production luôn áp 0126 (ADR-0148, dấu huỷ) SAU 0097 ⇒ áp tiếp rồi mới chạy ĐỦ mọi kiểm (câu kiểm nay đọc voided_at). 0126 chỉ thêm cột NULL + thay trigger: dữ liệu không đổi.
