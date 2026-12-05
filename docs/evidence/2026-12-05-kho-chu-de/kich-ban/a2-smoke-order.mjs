@@ -189,7 +189,7 @@ try {
   await p.ev("window.confirm = () => true; true");
   await p.ev(clickText("#actions", "Xác nhận đơn"));
   await p.waitFor("document.querySelector('#order .huy-hieu')?.textContent === 'Đã xác nhận'", "đã xác nhận");
-  assert.equal(await p.ev("document.querySelector('.lock-note').textContent"), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá. Còn sửa được số khách (nút “Sửa số khách dịch vụ”), thông tin chuyến, đưa đón và danh sách hành khách."); // phiếu kiểm A2 V-1
+  assert.equal(await p.ev("document.querySelector('.lock-note').textContent"), "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá. Còn sửa được số khách (bấm ⋯ rồi chọn “Sửa số khách dịch vụ”), thông tin chuyến, đưa đón và danh sách hành khách."); // phiếu kiểm A2 V-1; câu chỉ đường tới «⋯» (phiên điều phối 05/12, sau CT-2)
   assert.equal(await p.ev("document.querySelectorAll('#order .svc-view .lock').length"), 4, "mỗi dịch vụ: khoá ở Số khách và ở Tổng dịch vụ");
   const confirmedBtns = await p.ev("[...document.querySelectorAll('#actions .nut')].map((b) => b.textContent)");
   const confirmedViec = await viecTrongBaCham(p); // [lô 2] «Huỷ đơn», «Sửa số khách dịch vụ» trong «⋯» (CT-2)

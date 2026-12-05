@@ -2127,7 +2127,9 @@ body.login-bao-tri .maint-nut .nut[data-co="lon"] { min-height: var(--tap-min); 
 
   /* Thẻ Doanh thu tuần này (cột hẹp, trên «Đơn đi»): nhãn «Doanh thu của tôi · tuần này», số lớn, dòng «khoảng ngày · N đơn»; biểu đồ tuần (chỉ khi có tiền) xếp DƯỚI, cao từ --h-chart-min tới --h-chart-max.
      position: relative — bảng ẩn cho máy đọc màn hình của biểu đồ (.visually-hidden) lấy thẻ làm khung nên bị cắt theo thẻ, không lòi ra mép phải trang. */
-  .dash-so-mt { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  /* overflow: clip (sau hidden cho trình duyệt cũ): cắt như cũ mà KHÔNG là vùng cuộn — cuộn tới bảng ẩn của biểu đồ (trình đọc màn hình, tìm trong trang, máy đo T3)
+     từng đẩy nhãn và con số Doanh thu khỏi mép trên thẻ (người chấm giao diện 05/12). */
+  .dash-so-mt { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; overflow: clip; background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
   .dash-smt-o { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s4); min-width: 0; padding: var(--s4); color: var(--c-text); text-decoration: none; background: var(--c-card); transition: background-color var(--m-fast) ease; }
   .dash-smt-o:hover { color: var(--c-text); background: var(--c-soft-hover); }
   .dash-smt-chu { display: flex; flex: none; flex-direction: column; gap: var(--s1); min-width: 0; }

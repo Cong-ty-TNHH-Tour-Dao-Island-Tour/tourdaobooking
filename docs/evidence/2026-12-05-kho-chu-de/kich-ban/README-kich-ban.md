@@ -63,3 +63,8 @@ Chạy từ gốc kho (mỗi kịch bản tự dựng máy thử riêng trên D1
 - `trang-chu` (Tổng quan, SALES), `don-hang` (Danh sách, SALES), `chi-tiet-don` (Chi tiết, SALES, đơn đã xác nhận), `catalog` (Danh sách, Toàn quyền), `giao-dien` (Thiết lập, Toàn quyền): mỗi màn 79 bề rộng, **0 ô không đạt** (395/395 ô).
 - Mã thoát **2 = ĐO THIẾU theo thiết kế**, vì cố ý chỉ đo năm màn (`DK_CHI_MAN`); không phải «đạt cả Nền tảng». 63 màn còn lại không đo lại ở lượt này (lô 2 không đổi chúng; luật CSS dùng chung lô 2 thêm là `body[data-khung-goc] .dau-trang > h1 { margin: 0 }` và luật `display: contents` cho đầu trang khuôn Danh sách có h1 ≥ 900 — trong `public/*.html` hiện chỉ `/orders` có h1 nằm thẳng trong `.dau-trang`).
 - Không đo `do-man` (12 tiêu chí kèm axe ở 390 / 1280): việc của trợ lý chấm giao diện do phiên điều phối gọi.
+
+## Sau người kiểm độc lập và người chấm giao diện (05/12/2026, phiên điều phối)
+
+- `a2-smoke-order.mjs` dòng câu khoá: chờ câu mới «… số khách (bấm ⋯ rồi chọn “Sửa số khách dịch vụ”) …» — câu chỉ đường tới «⋯» (lần lưu b117abfb5). Chạy trên 6160c63fd trước khi sửa dòng này: đỏ đúng ở câu khoá (bản chép còn chờ câu cũ); các bước trước đó xanh.
+- Bốn chỗ sửa sau chấm giao diện (thẻ Doanh thu Trang chủ không là vùng cuộn; Thanh toán chỉ nhấn «Còn lại»; Khách hàng và Đưa đón kín hàng; mẩu giá ở Dịch vụ & giá không tách «₫») chạy lại ba kịch bản lô 2 ở mục dưới.

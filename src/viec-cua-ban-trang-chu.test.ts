@@ -47,6 +47,9 @@ test("thẻ «Đang chờ bạn» đứng đầu cột rộng, «Đơn đi» ở
   assert.doesNotMatch(html, /id="dash-viec"|dash-xuong-viec|id="dash-tl"/, "bốn thẻ «Việc của bạn» và dòng thời gian trang trí đã bỏ");
   assert.match(css, /\.dash-dai, \.dash-gap, \.dash-so-mt, \.dash-xuong-mt, \.dash-sap-toi, \.dash-loi-tat, \.dash-dang-cho \{ display: none; \}/, "mặc định (điện thoại) ẩn");
   assert.match(css, /\.dash-cot-chinh, \.dash-cot-phu \{ display: contents; \}/, "điện thoại: hai vỏ cột không đổi thứ tự đọc (chi tiết → Cần xem lại → Đơn đi)");
+  // Người chấm giao diện 05/12 (Nặng, có từ trước lô 2): thẻ Doanh thu `overflow: hidden` là vùng cuộn được bằng mã — máy đo (T3 cuộn từng số tiền vào giữa màn),
+  // trình đọc màn hình hay «tìm trong trang» cuộn tới bảng ẩn của biểu đồ làm nhãn và con số Doanh thu trượt khỏi mép trên thẻ. `clip` cắt như cũ mà không cuộn được.
+  assert.match(css, /\.dash-so-mt \{ position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; overflow: clip;/, "thẻ Doanh thu không là vùng cuộn");
   assert.match(css, /@media \(min-width: 641px\) \{[\s\S]*\n  \.dash-dang-cho \{ display: flex;/, "chỉ ≥641px mới hiện");
   assert.match(css, /@media \(min-width: 641px\) \{[\s\S]*\n  \.dash-gap \{ display: flex;/, "dải gấp chỉ ≥641px");
   assert.match(css, /@media \(min-width: 1100px\) \{\n  \.dash-grid, \.dash-xuong-mt \{ grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\); \}\n  \.dash-grid:has\(> \.dash-cot-chinh\[hidden\]\) \{ grid-template-columns: minmax\(0, 1fr\); \}/, "hai cột 2/3 – 1/3 từ 1100px (luật khung 3); cột rộng ẩn thì cột hẹp chiếm cả hàng");

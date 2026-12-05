@@ -27,10 +27,14 @@ export function trangThaiDichVu(o: { hidden: boolean; inSheet: boolean; supporte
  * DV-6: dòng phụ của dòng dịch vụ — «MÃ · đơn vị · Người lớn 450.000 ₫ · Trẻ em 320.000 ₫ · Nhóm: X». Giá chỉ hiện khi đơn vị được hỗ trợ (như dòng giá cũ), đủ bốn loại
  * khách theo thứ tự khi có giá; không có giá nào thì «—». `donVi` / `nhom` là `null` khi phần đó ẩn (Toàn quyền ẩn cột — ADR-0194; đang xem một nhóm thì không lặp tên nhóm).
  */
+/** Một mẩu «nhãn số ₫» không bao giờ xuống dòng giữa chừng: mọi dấu cách trong mẩu là dấu cách không ngắt (U+00A0) — dòng chỉ xuống ở « · » giữa các mẩu
+ *  (người chấm giao diện 05/12: ở 390 «₫» rớt xuống đầu dòng sau, tách khỏi số). */
+const mauGia = (nhan: string, gia: string): string => `${nhan} ${gia}`.replace(/ /g, " ");
+
 export function dongPhuDichVu(o: { ma: string; donVi: string | null; nhom: string | null; supported: boolean; prices: Gia }, vnd: (n: number) => string): string {
   const gia = PAX_ORDER.flatMap((c) => {
     const p = o.prices[c];
-    return o.supported && p !== null ? [`${PAX_LABEL[c]} ${vnd(p)}`] : [];
+    return o.supported && p !== null ? [mauGia(PAX_LABEL[c], vnd(p))] : [];
   });
   return [o.ma, o.donVi, ...(gia.length > 0 ? gia : ["—"]), o.nhom === null ? null : `Nhóm: ${o.nhom}`].filter((x): x is string => x !== null).join(" · ");
 }
@@ -39,7 +43,7 @@ export function dongPhuDichVu(o: { ma: string; donVi: string | null; nhom: strin
 export function giaSheetKhiGhiDe(o: { prices: Gia; sheetPrices: Gia; overridden: readonly PaxCode[] }, vnd: (n: number) => string): string[] {
   return PAX_ORDER.flatMap((c) => {
     const sheet = o.sheetPrices[c];
-    return o.overridden.includes(c) && sheet !== o.prices[c] ? [`${PAX_LABEL[c]} ${sheet === null ? "—" : vnd(sheet)}`] : [];
+    return o.overridden.includes(c) && sheet !== o.prices[c] ? [mauGia(PAX_LABEL[c], sheet === null ? "—" : vnd(sheet))] : [];
   });
 }
 

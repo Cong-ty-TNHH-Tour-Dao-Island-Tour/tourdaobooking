@@ -9,7 +9,7 @@ import { renderBanner } from "./banner";
 import { openBookerSheet } from "./booker-sheet";
 import { openConfirmationDialog } from "./confirmation-dialog";
 import { byId, h, replaceChildren } from "./dom";
-import { cap, dauTrang, haiCot, khoi as khoiKhung, luoi, thanhDay, thanhNut, thanhViec } from "./khung";
+import { cap, dauTrang, haiCot, khoi as khoiKhung, thanhDay, thanhNut, thanhViec } from "./khung";
 import { CAU_BIEN_LAI_BAT_BUOC, NHAN_O_BIEN_LAI, NHAN_XEM_BIEN_LAI, canBienLai, cauTrangThaiBienLai, duongBienLai } from "../src/shared/bien-lai";
 import { ACCEPT_ANH_PDF, chuanBiBienLai } from "./thu-nho-anh";
 import { cauXacNhanDaNhan, duocHuyKhoanSo, ghiSoNoiBo, hienNutSuaKhoanThu } from "../src/shared/nut-khoan-thu";
@@ -311,8 +311,8 @@ function khoiDuaDonDon(order: Order, vanPhong: boolean, viec: HTMLElement[], the
   // G-02: đơn nháp có dịch vụ chưa chọn Đón / Không đón thì nói «Chưa chọn đón», không «Không đưa đón».
   const nhan = order.services.some((s) => nhanDuaDonTrangDon({ status: order.status, pickupChoice: s.pickupChoice, soChang: s.legs.length }) === CHIP_CHUA_CHON_DON) ? CHIP_CHUA_CHON_DON : KHONG_DUA_DON;
   return khoiKhung(
-    // `data-cot` 6: nửa hàng cạnh khối «Khách hàng» trong lưới của cột chính (CT-5, kế hoạch 2026-12-05 lô 2); cột chính hẹp hơn 560 thì kín hàng.
-    { tieuDe: "Đưa đón", viec, thuoc: { class: "dd-card", "data-khoi": "dua-don", "data-cot": 6 } },
+    // Kín hàng, ngay dưới khối «Khách hàng» (CT-5). Không chia đôi với «Khách hàng»: ở 1280 cột chính chỉ ~620px nên số điện thoại khách gãy dòng (người chấm 05/12).
+    { tieuDe: "Đưa đón", viec, thuoc: { class: "dd-card", "data-khoi": "dua-don" } },
     coChang.length === 0 ? h("p", { class: "muted" }, nhan) : null,
     ...coChang.map((s) => h("div", { class: "dd-dv" }, h("span", { class: "dd-dv-ten" }, s.name), ...s.legs.map((l) => dongChang(l, vanPhong, doiTac)))),
     them,
@@ -664,7 +664,8 @@ function tienCard(order: Order): HTMLElement {
       ),
     );
   }
-  rows.push(kvSo("Tạm tính", vnd(order.subtotal)), kvSo("Giảm giá", vnd(order.discount)), kvSo("Tổng cộng", vnd(order.total), "strong"));
+  // Chỉ «Còn lại» (hoặc «Khách trả dư») là dòng nhấn mạnh: hai dòng cùng in to thì không biết số nào phải thu (người chấm giao diện 05/12; lô 2 đã bỏ dải tóm tắt).
+  rows.push(kvSo("Tạm tính", vnd(order.subtotal)), kvSo("Giảm giá", vnd(order.discount)), kvSo("Tổng cộng", vnd(order.total)));
   // Đặc tả 2026-11-20 (H3, chủ duyệt): tài khoản Đối tác thấy nút «Nhập khoản thu» NGAY DƯỚI dòng «Còn lại» (nút tiền đứng cạnh con số nó xử lý). -1 = đơn không có dòng đó.
   let sauConLai = -1;
   // ADR-0159 Đ1 mục 6: lời khai chỉ có trên đơn nháp (máy chủ trả 0 khi đơn rời nháp); sau xác nhận số tiền là một khoản thu trong sổ, hiện như mọi khoản thu.
@@ -1621,19 +1622,17 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
           return xe && dg ? h("div", null, xe, dg) : xe ?? dg;
         }),
 
-        luoi(
-          { "data-can": "deu" },
-          khoiKhung(
-            { tieuDe: "Khách hàng", viec: a.editTrip ? [bookerButton(order)] : [], thuoc: { "data-khoi": "khach-hang", "data-cot": 6 } },
-            // Việc 8: tên khách trùng tên bên đặt (đơn đối tác lập lúc công tắc tên, SĐT bật — tên là của chính đối tác) ⇒ bỏ dòng «Tên», dòng «Bên đặt» bên dưới đã nói.
-            order.bookerName && order.customerName.trim() === order.bookerName.trim() ? null : kv("Tên", order.customerName),
-            kv("Số điện thoại", order.customerPhone),
-            anChiTiet("customerEmail") ? null : kv("Email", order.customerEmail),
-            anChiTiet("customerNote") ? null : kv("Ghi chú", order.customerNote),
-            kv(nhanBenDat(order.bookerLaDoiTac), order.bookerName ?? NO_BOOKER_VALUE), // "Bên đặt (đối tác)" khi bên đặt là hồ sơ được hưởng hoa hồng (cờ máy chủ), còn lại "Hồ sơ khách"
-          ),
-          khoiDuaDonDon(order, suaChuyen, viecDuaDon, themDuaDon, laTaiKhoanDoiTac(staff!)),
+        // CT-5: «Khách hàng» rồi «Đưa đón», mỗi khối kín hàng (chia đôi ở 1280 làm số điện thoại khách gãy dòng — người chấm giao diện 05/12).
+        khoiKhung(
+          { tieuDe: "Khách hàng", viec: a.editTrip ? [bookerButton(order)] : [], thuoc: { "data-khoi": "khach-hang" } },
+          // Việc 8: tên khách trùng tên bên đặt (đơn đối tác lập lúc công tắc tên, SĐT bật — tên là của chính đối tác) ⇒ bỏ dòng «Tên», dòng «Bên đặt» bên dưới đã nói.
+          order.bookerName && order.customerName.trim() === order.bookerName.trim() ? null : kv("Tên", order.customerName),
+          kv("Số điện thoại", order.customerPhone),
+          anChiTiet("customerEmail") ? null : kv("Email", order.customerEmail),
+          anChiTiet("customerNote") ? null : kv("Ghi chú", order.customerNote),
+          kv(nhanBenDat(order.bookerLaDoiTac), order.bookerName ?? NO_BOOKER_VALUE), // "Bên đặt (đối tác)" khi bên đặt là hồ sơ được hưởng hoa hồng (cờ máy chủ), còn lại "Hồ sơ khách"
         ),
+        khoiDuaDonDon(order, suaChuyen, viecDuaDon, themDuaDon, laTaiKhoanDoiTac(staff!)),
         khachDon ? khoiHanhKhachDon(khachDon, viecDs, order.manifestExempt) : null,
 
         // Sổ đại lý đợt 1 (Task 11): "Phần đối tác" — ẩn cho tới khi máy chủ trả dữ liệu (404 ⇒ ẩn luôn); nội dung do web/phan-doi-tac.ts dựng.

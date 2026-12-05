@@ -24,16 +24,26 @@ test("DV-7: thứ tự ưu tiên Đã ngừng bán > Không còn trong Sheet > �
   assert.deepEqual(trangThaiDichVu({ ...THUONG, supported: false }), ["don-vi"]);
 });
 
+// Mỗi mẩu giá «nhãn số ₫» không bị xuống dòng giữa chừng (người chấm giao diện 05/12: ở 390 «₫» rớt xuống đầu dòng sau, tách khỏi số): dấu cách TRONG mẩu là
+// dấu cách không ngắt (U+00A0); dòng chỉ được xuống ở « · » giữa các mẩu. NB = U+00A0.
+const NB = " ";
+
 test("DV-6: dòng phụ = mã · đơn vị · giá có nhãn đủ theo thứ tự bốn loại khách · nhóm", () => {
   assert.equal(
     dongPhuDichVu({ ma: "T3D-S", donVi: "theo người", nhom: "Tour đảo", supported: true, prices: { adult: 450000, child: 320000, senior: null, infant: null } }, vnd),
-    "T3D-S · theo người · Người lớn 450000 ₫ · Trẻ em 320000 ₫ · Nhóm: Tour đảo",
+    `T3D-S · theo người · Người${NB}lớn${NB}450000${NB}₫ · Trẻ${NB}em${NB}320000${NB}₫ · Nhóm: Tour đảo`,
   );
   assert.equal(
     dongPhuDichVu({ ma: "X1", donVi: null, nhom: null, supported: true, prices: { infant: 4, senior: 3, child: 2, adult: 1 } }, vnd),
-    "X1 · Người lớn 1 ₫ · Trẻ em 2 ₫ · Người cao tuổi 3 ₫ · Em bé 4 ₫",
+    `X1 · Người${NB}lớn${NB}1${NB}₫ · Trẻ${NB}em${NB}2${NB}₫ · Người${NB}cao${NB}tuổi${NB}3${NB}₫ · Em${NB}bé${NB}4${NB}₫`,
     "đơn vị ẩn (Toàn quyền ẩn cột), nhóm ẩn (đang xem một nhóm); Người cao tuổi, Em bé vẫn hiện khi có giá",
   );
+});
+
+test("DV-6: mẩu giá không có dấu cách thường bên trong — số và «₫» không tách dòng", () => {
+  const dong = dongPhuDichVu({ ma: "TD101", donVi: "theo người", nhom: null, supported: true, prices: { adult: 1350000, child: 950000, senior: 1200000, infant: 0 } }, vnd);
+  for (const mau of dong.split(" · ").slice(2)) assert.doesNotMatch(mau, / /, `mẩu «${mau}» còn dấu cách thường`);
+  for (const mau of giaSheetKhiGhiDe({ prices: { ...TRONG, adult: 1 }, sheetPrices: { ...TRONG, adult: 2 }, overridden: ["adult"] }, vnd)) assert.doesNotMatch(mau, / /);
 });
 
 test("DV-6: không có giá nào, hoặc đơn vị chưa hỗ trợ, thì phần giá là «—» (như dòng giá cũ)", () => {
@@ -44,7 +54,7 @@ test("DV-6: không có giá nào, hoặc đơn vị chưa hỗ trợ, thì phầ
 test("DV-8: giá Sheet khi đang ghi đè — chỉ loại khách đang ghi đè mà giá Sheet khác giá đang bán; Sheet trống thì «—»", () => {
   assert.deepEqual(
     giaSheetKhiGhiDe({ prices: { adult: 500, child: 300, senior: null, infant: 90 }, sheetPrices: { adult: 450, child: 300, senior: 200, infant: null }, overridden: ["adult", "child", "senior", "infant"] }, vnd),
-    ["Người lớn 450 ₫", "Người cao tuổi 200 ₫", "Em bé —"],
+    [`Người${NB}lớn${NB}450${NB}₫`, `Người${NB}cao${NB}tuổi${NB}200${NB}₫`, `Em${NB}bé${NB}—`],
   );
   assert.deepEqual(giaSheetKhiGhiDe({ prices: { ...TRONG, adult: 500 }, sheetPrices: { ...TRONG, adult: 450 }, overridden: [] }, vnd), [], "không ghi đè thì không có giá Sheet riêng");
 });

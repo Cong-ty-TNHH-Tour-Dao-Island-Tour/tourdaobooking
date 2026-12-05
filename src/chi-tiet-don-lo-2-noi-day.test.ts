@@ -81,12 +81,11 @@ test("CT-3: «Huỷ đơn» mở bảng trượt chọn lý do — cùng danh s�
   assert.match(huy, /h\("button", \{ type: "button", class: "nut", "data-cap": "phu" \}, "Không huỷ"\)/);
 });
 
-test("CT-5: cột chính theo bản vẽ 1280 — Dịch vụ lên đầu, rồi Khách hàng | Đưa đón một hàng hai ô (lưới chia đều, mỗi khối 6 cột; cột chính hẹp hơn 560 thì xếp dọc), Hành khách, Phần đối tác, Vé điện tử, Ảnh bàn giao, Lịch sử", () => {
+test("CT-5: cột chính theo bản vẽ 1280 — Dịch vụ lên đầu, rồi Khách hàng, Đưa đón (mỗi khối kín hàng — chia đôi làm gãy số điện thoại ở 1280), Hành khách, Phần đối tác, Vé điện tử, Ảnh bàn giao, Lịch sử", () => {
   const hai = don.slice(don.indexOf("\n    haiCot(\n"), don.indexOf("    sendEl,\n  );"));
   assert.ok(hai.length > 0, "tìm thấy lời gọi haiCot của render");
   const thuTu = [
     "renderServices(order, a.locked",
-    "luoi(",
     'tieuDe: "Khách hàng"',
     "khoiDuaDonDon(order, suaChuyen, viecDuaDon, themDuaDon, laTaiKhoanDoiTac(staff!))",
     "khoiHanhKhachDon(khachDon",
@@ -102,10 +101,12 @@ test("CT-5: cột chính theo bản vẽ 1280 — Dịch vụ lên đầu, rồi
     return i;
   });
   assert.deepEqual([...so].sort((x, y) => x - y), so, `thứ tự khối: ${thuTu.join(" → ")}`);
-  assert.equal(hai.split("luoi(").length - 1, 1, "một lưới duy nhất ở cột chính: hàng Khách hàng | Đưa đón");
-  assert.match(hai, /luoi\(\s*\{ "data-can": "deu" \},\s*khoiKhung\(/, "lưới chia đều, ô đầu là khối Khách hàng");
-  assert.match(hai, /thuoc: \{ "data-khoi": "khach-hang", "data-cot": 6 \}/, "khối Khách hàng nửa hàng");
-  assert.match(don, /thuoc: \{ class: "dd-card", "data-khoi": "dua-don", "data-cot": 6 \}/, "khối Đưa đón nửa hàng (chữ ký lời gọi khoiDuaDonDon giữ nguyên)");
+  // Người chấm giao diện 05/12: ở 1280 (thanh bên + cột phụ) cột chính chỉ ~620px, «Khách hàng | Đưa đón» chia đôi làm số điện thoại khách gãy hai dòng («0902 345 /
+  // 678») và khối Đưa đón kéo cao rỗng. Hai khối nay kín hàng, xếp chồng (như trước lô 2), thứ tự giữ: Dịch vụ → Khách hàng → Đưa đón.
+  assert.equal(hai.split("luoi(").length - 1, 0, "cột chính không còn lưới chia đôi");
+  assert.match(hai, /thuoc: \{ "data-khoi": "khach-hang" \}/, "khối Khách hàng kín hàng");
+  assert.match(don, /thuoc: \{ class: "dd-card", "data-khoi": "dua-don" \}/, "khối Đưa đón kín hàng (chữ ký lời gọi khoiDuaDonDon giữ nguyên)");
+  assert.doesNotMatch(don, /"data-khoi": "(khach-hang|dua-don)", "data-cot"/);
 });
 
 test("CT-6: «Người phụ trách» và «Hướng dẫn viên» sang cột phụ ngay dưới «Thanh toán»; «Phần mềm kế toán» xuống cuối cột phụ", () => {
@@ -119,6 +120,10 @@ test("CT-7: khối Thanh toán — «Nhập khoản thu» đứng trước «QR 
   const ghiThu = tt.indexOf("else nut.push(ghiThu);");
   assert.ok(ghiThu >= 0, "nhánh văn phòng đẩy «Nhập khoản thu» vào thanh nút");
   assert.ok(tt.indexOf("nut.push(nutQr(") > ghiThu, "«QR thanh toán» được đẩy vào thanh nút SAU «Nhập khoản thu»");
+  // Người chấm giao diện 05/12 (Nặng): «Tổng cộng» và «Còn lại» cùng in to nên không biết số nào phải thu — nay lô 2 đã bỏ dải tóm tắt, khối này là nơi duy nhất.
+  // Chỉ «Còn lại» (hoặc «Khách trả dư») là dòng nhấn mạnh; «Tổng cộng» là dòng thường như Tạm tính, Giảm giá.
+  assert.match(tt, /kvSo\("Tổng cộng", vnd\(order\.total\)\)/, "«Tổng cộng» không nhấn mạnh");
+  assert.match(tt, /kvSo\("Khách trả dư", `\$\{vnd\(t\.du\)\} — chờ Kế toán hoàn`, "strong"\) : kvSo\("Còn lại", vnd\(t\.conLai\), "strong"\)/, "«Còn lại» là dòng nhấn mạnh");
 });
 
 test("CT-8: khối Lịch sử bày hai cột giờ | việc bằng cặp nhãn và giá trị của khung; giữ giờ đủ ngày tháng năm, tên người làm, dòng chi tiết, mục «Số khách qua các lần sửa»", () => {
