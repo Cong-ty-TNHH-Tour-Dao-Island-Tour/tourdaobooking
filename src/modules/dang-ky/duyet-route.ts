@@ -15,7 +15,7 @@ import type { Ctx } from "../../shared/router.ts";
 import { vnToday } from "../../shared/vn-date.ts";
 import { auditStatement } from "../audit";
 import {
-  canCuocThuocHoSoKhac, cauBoGiuChoLoiMoi, cauGoTepChoNeuTruocDoi, loiMoiTheoId, partySummary, tcToChucCuaNguoi, tenLoaiVai, toChucDichHopLe, trungToChucKhac, validateContact, xoaKhoTepChoDaGo,
+  canCuocThuocHoSoKhac, cauBoGiuChoLoiMoi, cauGoTepChoNeuTruocDoi, loiMoiTheoId, maLoaiDoiTacDaXoa, partySummary, tcToChucCuaNguoi, tenLoaiVai, toChucDichHopLe, trungToChucKhac, validateContact, xoaKhoTepChoDaGo,
 } from "../parties";
 import { findStaffByPhone, tenVaiTaiKhoan } from "../staff";
 import {
@@ -23,7 +23,7 @@ import {
   traVeXacMinhStatement, tuChoiDuyetStatement,
 } from "./repository.ts";
 import { maLenhThu } from "./rules.ts";
-import { kiemVaiKhiDuyet, vaiChonKhiDuyet, vaiChonToChucKhiDuyet } from "./vai.ts";
+import { kiemVaiKhiDuyet, vaiChonKhiDuyet, vaiChonToChucKhiDuyet, vaiPhieuChoVanPhong } from "./vai.ts";
 import { lienKetLoDuyet, MOI_TRUONG_MO, phanCuaVai, vaiCaNhanRongDuoc } from "../../shared/dang-ky-vai.ts";
 import { guiThuSauLo } from "./thu-bao.ts";
 import { kiemDuyet, kiemLyDoDuyet, kiemTraVe, laMaPhieu, loiDungLoDuyet, loiLoDuyet } from "./xac-minh.ts";
@@ -53,10 +53,13 @@ export async function xemDeDuyet({ env, staff, params }: Ctx<"accounts">): Promi
   const id = idPhieu(params);
   const p = id ? await phieuXet(env.DB, id) : null;
   if (!p) return KHONG_THAY();
-  const ten = await tenLoaiVai(env.DB);
-  // Vai của tổ chức đi kèm (Task 13): màn duyệt chọn lại được; phiếu «chỉ tổ chức» có `loai` rỗng.
+  const [ten, daXoa] = await Promise.all([tenLoaiVai(env.DB), maLoaiDoiTacDaXoa(env.DB)]);
+  // Vai của tổ chức đi kèm (Task 13): màn duyệt chọn lại được; phiếu «chỉ tổ chức» có `loai` rỗng. Ruling 21: phiếu còn sửa được mang vai trò ở Thùng rác ⇒ như chưa chọn vai (cả vai
+  // tổ chức); phiếu đã quyết giữ tên vai. Nhánh duyệt (chờ duyệt) bên dưới đọc vai gốc — phiếu chờ duyệt chặn Xoá vai trò.
+  const maVai = vaiPhieuChoVanPhong(p.role_code, p.status, daXoa) ?? "";
+  const maVaiTc = vaiPhieuChoVanPhong(p.org_role_code, p.status, daXoa);
   const tomTatPhieu = {
-    id: p.id, loai: p.role_code, tenLoai: ten.get(p.role_code) ?? p.role_code, loaiToChuc: p.org_role_code, tenLoaiToChuc: p.org_role_code ? (ten.get(p.org_role_code) ?? p.org_role_code) : null,
+    id: p.id, loai: maVai, tenLoai: ten.get(maVai) ?? maVai, loaiToChuc: maVaiTc, tenLoaiToChuc: maVaiTc ? (ten.get(maVaiTc) ?? maVaiTc) : null,
     trangThai: p.status, phienBan: p.current_version,
   };
   if (p.status !== "CHO_DUYET" || p.current_version < 1) return json({ ...tomTatPhieu, daXuLy: true });

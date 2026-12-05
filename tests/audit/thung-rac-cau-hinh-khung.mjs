@@ -67,6 +67,11 @@ export const TC_CAP = "0d238609-0000-4000-8000-000000000001";
 export const TC_DOI_CHUNG = "0d238609-0000-4000-8000-000000000002";
 /** Hồ sơ cá nhân mang vai LD (gắn qua Danh bạ, kết thúc trước khi xoá). */
 const HS_VAI = "0d238609-0000-4000-8000-000000000003";
+/** Vòng sửa 1 (ruling 21): hai phiếu đăng ký xin vai LD — CẦN BỔ SUNG (còn sửa được) và TỪ CHỐI (đã quyết), qua lệnh thật của người xác minh. */
+export const PHIEU_BS = "DK_WZXRQGVM";
+export const PHIEU_TC = "DK_WZXRQGVN";
+/** Vòng sửa 1: ảnh vé (byte cuối khác nhau mỗi vé). */
+const PNG_VE = (b) => Buffer.from(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 5, 5, b])).toString("base64");
 /** Mã cấu hình chưa từng có — đối chứng của route công khai / Đối tác (ruling 2). */
 export const MA_KHONG_CO = { dv: "ZWNKX", ld: "LD_QWRTZXVN", cap: "MT_QWRTZXVN", muc: "0d238609-0000-4000-8000-0000000000ff" };
 /** Khoảng ngày ĐÃ QUA, trước mọi đơn của thế giới thử (điều kiện Xoá mức theo DK_CHO_CHUP_BU không vướng; dòng «đã hết» không chặn Xoá). */
@@ -111,6 +116,15 @@ export const NGOAI_LE_CO_CHU_Y_CAU_HINH = {
   "GET /api/pricing/chuong-trinh-phi-don": { lyDo: `${LS}: chương trình phí đã qua ngày nêu dịch vụ của phạm vi (Task 2 quyết định 15; việc hoãn f)`, duoc: ["ten", "ma"] },
   "GET /api/ve/lo": { lyDo: "sổ vé (ADR-0164 Đ2; Task 2 quyết định 15): lô vé là chứng từ kho của dịch vụ, giữ tên dịch vụ", duoc: ["ten", "ma"] },
   "GET /api/ve/lo/:id/ve-trong-lo": { lyDo: "sổ vé (ADR-0164 Đ2; Task 2 quyết định 15): vé trong lô nêu tên dịch vụ của lô", duoc: ["ten", "ma"] },
+  // Vòng sửa 1 — ruling 22 (khuôn sổ vé): kho vé (lô đã kích hoạt, vé đã huỷ), lô đã huỷ, tìm vé theo số sê-ri.
+  "GET /api/ve/kho": { lyDo: "sổ vé (ruling 22; ADR-0164 Đ2): kho nêu tên dịch vụ của lô đã kích hoạt", duoc: ["ten", "ma"] },
+  "GET /api/ve/lo-da-huy": { lyDo: "sổ vé (ruling 22; ADR-0164 Đ2): lô đã huỷ nêu tên dịch vụ của lô", duoc: ["ten", "ma"] },
+  "GET /api/ve/tim": { lyDo: "sổ vé (ruling 22; ADR-0164 Đ2): tìm vé theo số sê-ri nêu tên dịch vụ của lô", duoc: ["ten", "ma"] },
+  // Vòng sửa 1 — ruling 21: phiếu ĐÃ QUYẾT (từ chối) là chứng từ cũ, giữ tên vai; phiếu còn sửa được (cần bổ sung) không được dấu nào (đã lọc).
+  "GET /api/dang-ky/phieu/:id": { lyDo: "ruling 21 (chứng từ cũ — P2-1): phiếu đăng ký đã quyết giữ tên vai đã xin", duoc: ["ten", "ma"], bienLichSu: ["tuChoi"] },
+  // Hàng chờ trộn hai phiếu gieo: TỪ CHỐI (đã quyết — giữ tên, một dòng) và CẦN BỔ SUNG (còn sửa được — phải lọc): mỗi dấu tối đa MỘT lần.
+  "GET /api/dang-ky/hang-cho": { lyDo: "ruling 21 (chứng từ cũ — P2-1): dòng phiếu đã quyết trong hàng chờ giữ tên vai; dòng phiếu còn sửa được như chưa chọn vai", duoc: ["ten", "ma"], toiDa: { ten: 1, ma: 1 } },
+  "GET /api/dang-ky/phieu/:id/xem-duyet": { lyDo: "ruling 21 (chứng từ cũ — P2-1): tóm tắt phiếu đăng ký đã quyết giữ tên vai đã xin", duoc: ["ten", "ma"], bienLichSu: ["tuChoi"] },
 };
 
 /** Route Toàn quyền ĐƯỢC thấy mọi dấu. Ghế khác vẫn quét đủ. */
@@ -131,7 +145,7 @@ export const CHI_TIET_MO_THANG_CAU_HINH = {};
 
 /** Trần số mục hai danh sách tạm (lúc lập). Chỉ được HẠ, số mục PHẢI BẰNG trần. */
 export const TRAN_CHUA_LOC_CAU_HINH = 1; // 10 lúc lập (lần lưu 2 của Task 4); lần lưu 3: −9 (lọc ở orders, pricing, parties, billing)
-export const TRAN_CHUA_NHAY_CAU_HINH = 10; // 10 lúc lập (lần lưu 2 của Task 4)
+export const TRAN_CHUA_NHAY_CAU_HINH = 0; // 10 lúc lập (lần lưu 2 của Task 4); vòng sửa 1: −8 gieo tới, −2 «không với tới» ⇒ RỖNG
 
 /** Route PHẢI thấy dấu ở lượt nhạy S1 với ít nhất một ghế. */
 export const PHAI_NHAY_CAU_HINH = [
@@ -143,22 +157,14 @@ export const PHAI_NHAY_CAU_HINH = [
   "GET /api/pricing/hoa-hong/:id/sua", "GET /api/pricing/loai-doi-tac", "GET /api/pricing/luat-ban", "GET /api/pricing/muc-ta", "GET /api/pricing/phi-don",
   "GET /api/pricing/phi-don/dich-vu-chua-co-phi", "GET /api/pricing/thu-tra", "GET /api/tra-luc-checkin/dich-vu", "GET /api/tra-luc-checkin/dich-vu/cho-form", "GET /api/tra-sau/dich-vu",
   "GET /api/tra-sau/goi-y", "GET /api/ve/lo", "GET /api/ve/lo/:id/ve-trong-lo",
+  // Vòng sửa 1: gieo tới (phiếu đăng ký, giá mùa vụ / ngừng bán theo ngày sắp áp, sổ vé).
+  "GET /api/dang-ky/hang-cho", "GET /api/dang-ky/phieu/:id", "GET /api/dang-ky/phieu/:id/xem-duyet", "GET /api/catalog/gia-mua-vu", "GET /api/catalog/ngung-ban-ngay",
+  "GET /api/ve/kho", "GET /api/ve/lo-da-huy", "GET /api/ve/tim",
 ];
 /** Route ĐỌC cấu hình mà gieo CHƯA tới (thấy dấu ở S1). Chỉ co lại. Mỗi dòng: cần gieo gì. */
-const CAN_PHIEU = "cần gieo phiếu đăng ký xin vai LD ở trạng thái không chặn Xoá (đang điền / cần bổ sung / đã duyệt / từ chối — Task 3 quyết định 5) để màn này thấy dấu ở S1";
-const CAN_VE = "cần gieo lô vé ĐÃ kích hoạt của dịch vụ có vé đã dùng / hết hạn (không chặn Xoá), lô đã huỷ, lượt quét — lô chưa kích hoạt không hiện ở màn này";
-export const CHUA_NHAY_CAU_HINH = {
-  "GET /api/dang-ky/hang-cho": CAN_PHIEU,
-  "GET /api/dang-ky/phieu/:id": CAN_PHIEU,
-  "GET /api/dang-ky/phieu/:id/xem-duyet": CAN_PHIEU,
-  "GET /api/catalog/gia-mua-vu": "màn chỉ hiện giá mùa vụ còn hiệu lực / sắp áp — cần gieo dòng sắp áp rồi kết thúc bằng lệnh thật trước khi xoá (bỏ DÒNG của dịch vụ đã xoá: bài riêng Task 2 «Bước 3, 4»)",
-  "GET /api/catalog/ngung-ban-ngay": "màn chỉ hiện ngừng bán theo ngày chưa kết thúc — cần gieo dòng rồi kết thúc bằng lệnh thật trước khi xoá (bài riêng Task 2 «Bước 3, 4»)",
-  "GET /api/ve/doi-chieu": CAN_VE,
-  "GET /api/ve/kho": CAN_VE,
-  "GET /api/ve/lo-da-huy": CAN_VE,
-  "GET /api/ve/luot-quet": CAN_VE,
-  "GET /api/ve/tim": CAN_VE,
-};
+// Vòng sửa 1 (Task 4): RỖNG — mười route đã gieo tới bằng lệnh thật (phiếu đăng ký cần bổ sung / từ chối; giá mùa vụ, ngừng bán theo ngày sắp áp rồi kết thúc; lô vé đã kích hoạt, lô đã
+// huỷ, tìm vé) hoặc xếp «không với tới» có lý do (đối chiếu vé, lượt quét).
+export const CHUA_NHAY_CAU_HINH = {};
 /** Route ĐÃ ĐỌC mã và KHÔNG trả tên / mã cấu hình — ghi tay, CHỈ cho route máy không tự xếp được. */
 const THAM_GIA = "tham số giả của khung thử ⇒ 404 / 403 / 409 mọi ghế — byte ảnh / tệp hay bản ghi không thuộc cấu hình, không tên / mã cấu hình";
 export const KHONG_DOC_CAU_HINH = {
@@ -191,6 +197,9 @@ export const KHONG_VOI_TOI_CAU_HINH = {
   "POST /api/parties/:id/merge/preview": "xem trước gộp hai hồ sơ của thế giới Phần 1 — không hồ sơ nào mang vai LD; vai đã kết thúc của hồ sơ là dòng lịch sử như GET /api/parties/:id",
   "GET /api/ve/don/:orderId": "vé của đơn Y (dịch vụ ZV1 sống) — tên dịch vụ trên vé của đơn là bản chụp của đơn (ngoại lệ có chủ ý), không gieo đơn mang dịch vụ đã xoá",
   "GET /ve/:token": "trang vé của khách theo token (token giả ⇒ 404) — tên dịch vụ trên vé là bản chụp của đơn",
+  // Vòng sửa 1: lô vé kích hoạt (vé huỷ) và lô đã huỷ gieo bằng lệnh thật mà hai màn không thấy dấu ở S1.
+  "GET /api/ve/doi-chieu": "đối chiếu vé ĐÃ CẤP cho đơn — vé của dịch vụ đã xoá không được cấp cho đơn nào còn cần vé (đơn chưa xong chặn Xoá dịch vụ — dv_don_chua_xong); lô gieo (kích hoạt, vé huỷ) không hiện",
+  "GET /api/ve/luot-quet": "lượt quét vé — lượt quét gieo bằng lệnh thật trên vé chưa cấp cho đơn không sinh dòng hiện ở màn này; vé của dịch vụ đã xoá chỉ có lượt quét hiện khi từng cấp cho đơn (đơn chưa xong chặn Xoá dịch vụ)",
 };
 
 // ---- Route: tham số, truy vấn ---------------------------------------------------------------------------------------------------------------------------------
@@ -217,6 +226,9 @@ export const THAM_SO_CAU_HINH = {
   "GET /api/pricing/ho-so/:id/hoa-hong": (f) => (f.ld ? [{ bien: "tcCap", duong: `/api/pricing/ho-so/${TC_CAP}/hoa-hong` }, { bien: "hsVai", duong: `/api/pricing/ho-so/${HS_VAI}/hoa-hong` }] : []),
   "GET /api/parties/:id": (f) => (f.ld ? [{ bien: "tcCap", duong: `/api/parties/${TC_CAP}` }, { bien: "hsVai", duong: `/api/parties/${HS_VAI}` }] : []),
   "GET /api/pricing/muc-rieng/:id/sua": (f) => (f.ld ? [{ bien: "capRieng", duong: `/api/pricing/muc-rieng/${f.capRieng}/sua` }] : []),
+  // Vòng sửa 1 (ruling 21): phiếu cần bổ sung (còn sửa được) và phiếu từ chối (đã quyết) xin vai LD.
+  "GET /api/dang-ky/phieu/:id": (f) => (f.ld ? [{ bien: "boSung", duong: `/api/dang-ky/phieu/${PHIEU_BS}` }, { bien: "tuChoi", duong: `/api/dang-ky/phieu/${PHIEU_TC}` }] : []),
+  "GET /api/dang-ky/phieu/:id/xem-duyet": (f) => (f.ld ? [{ bien: "boSung", duong: `/api/dang-ky/phieu/${PHIEU_BS}/xem-duyet` }, { bien: "tuChoi", duong: `/api/dang-ky/phieu/${PHIEU_TC}/xem-duyet` }] : []),
   // Lô vé của dịch vụ (lệnh thật, chưa kích hoạt, không vé).
   "GET /api/ve/lo/:id/ve-trong-lo": (f) => (f.ld ? [{ bien: "loDv", duong: `/api/ve/lo/${f.lo}/ve-trong-lo` }] : []),
   "GET /api/ve/lo/:id/xem-truoc-huy": (f) => (f.ld ? [{ bien: "loDv", duong: `/api/ve/lo/${f.lo}/xem-truoc-huy` }] : []),
@@ -242,6 +254,7 @@ export const TRUY_VAN_CAU_HINH = {
     },
   },
   "GET /api/pricing/cap-mac-dinh/se-ap": { loaiLd: (f) => (f.ld ? `loai=${f.ld}` : null) },
+  "GET /api/ve/tim": { seriA: (f) => (f.ld ? `soSeri=${f.loA.soSeri}` : null), seriB: (f) => (f.ld ? `soSeri=${f.loB.soSeri}` : null) }, // vòng sửa 1
 };
 
 /** Dữ kiện theo hình của Phần 1 (THAM_SO / THAN_GUI / TRUY_VAN của khung Phần 1): đơn = đơn Y của Phần 1 (có từ trước S0), chuyến = chuyến gián đoạn. */
@@ -471,15 +484,48 @@ export async function gieoCauHinhSeXoa(w, cookie, nen) {
   await goi(w, "POST", "/api/tra-sau/dich-vu", tq, { targetKind: "SERVICE", targetCode: DV2.ma, gioTra: 24, gioAnHan: 0 }, [200, 201], "Trả sau theo dịch vụ DV2");
   await goi(w, "POST", "/api/tra-luc-checkin/dich-vu", tq, { targetKind: "SERVICE", targetCode: DV2.ma, allowed: true }, [200, 201], "Trả lúc check-in DV2");
   await goi(w, "POST", "/api/cai-dat/xac-nhan-don", tq, { pham: "SERVICE", ma: DV2.ma, canXacNhan: true }, [200, 201], "Cần xác nhận đơn DV2");
+  // Vòng sửa 1 — phiếu đăng ký xin LD (ruling 21): bản khai 1 đã gửi, CHỜ XÁC MINH (đúng bộ cột câu chèn thật — khuôn src/modules/dang-ky/duyet-route.test.ts), rồi lệnh thật
+  // «Cần bổ sung» / «Từ chối» của người xác minh (Quản lý bán hàng). Phiếu cần bổ sung / từ chối không chặn Xoá vai trò (Task 3 quyết định 5).
+  for (const [id, lenh, lyDo, so] of [[PHIEU_BS, "bo-sung", "KHONG_DOC_DUOC", "2"], [PHIEU_TC, "tu-choi", "KHONG_THUOC_DIEN", "3"]]) {
+    w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', ?, ?, ?)").run(id, ld, AT, AT);
+    w.sqlite.prepare("INSERT INTO dk_identity (id, registration_id, provider, subject, contact_email, created_at, updated_at) VALUES (?, ?, 'EMAIL', ?, ?, ?, ?)").run(`ident-${id}`, id, `${id.toLowerCase()}@example.invalid`, `${id.toLowerCase()}@example.invalid`, AT, AT);
+    w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+      expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Quét Phiếu', '1990-05-06', '12 Đường Thử, Nha Trang', ?, ?, 'CCCD', ?, ?, '2021-01-02', 'Cục thử', '2040-01-02', (SELECT id FROM pty_privacy_policy LIMIT 1), ?, ?, ?)`)
+      .run(`sub-${id}`, id, `0648 352 92${so}`, `064835292${so}`, `099 285 937 46${so}`, `09928593746${so}`, AT, AT, AT);
+    w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ? WHERE id = ?").run(AT, id);
+    w.sqlite.prepare("UPDATE dk_registration SET status = 'CHO_XAC_MINH' WHERE id = ?").run(id);
+    await goi(w, "POST", `/api/dang-ky/phieu/${id}/${lenh}`, cookie.SALES_MANAGER, { phienBan: 1, lyDo }, [200], `phiếu ${lenh}`);
+  }
+  // Vòng sửa 1 — giá mùa vụ và ngừng bán theo ngày SẮP ÁP qua lệnh thật (màn chỉ hiện dòng còn hiệu lực / sắp áp); kết thúc bằng lệnh thật trước khi xoá.
+  await goi(w, "POST", "/api/catalog/gia-mua-vu", tq, { phamVi: "SERVICE", ma: DV.ma, tuNgay: ngayVn(20), denNgay: ngayVn(25), phanTram: 10, soTien: 0 }, [200, 201], "giá mùa vụ sắp áp");
+  await goi(w, "POST", "/api/catalog/ngung-ban-ngay", tq, { phamVi: "SERVICE", ma: DV.ma, tuNgay: ngayVn(30), denNgay: ngayVn(31) }, [200, 201], "ngừng bán theo ngày sắp áp");
+  // Vòng sửa 1 — sổ vé của dịch vụ qua lệnh thật: lô A kích hoạt (vé huỷ trước khi xoá — không còn vé chưa dùng), lô B bỏ ngay; một lượt quét vé của lô A.
+  const loVe = async (c, b) => {
+    const r = (await goi(w, "POST", "/api/ve/lo", tq, { catalogCode: DV.ma, nhomKhach: "ADULT", tenSanPham: "Vé quét kho", nguon: "TOUR_DAO", soVeDuKien: 1 }, [201], "lô vé có vé")).json;
+    const ma = `TD1.${c.repeat(26)}`;
+    await goi(w, "POST", `/api/ve/lo/${r.loId}/ve`, tq, { ve: [{ noiDung: PNG_VE(b), maVe: ma, tuNgay: "2026-01-01", denNgay: "2099-12-31", soSeri: r.soSeri[0] }] }, [200, 201], "thêm vé vào lô");
+    return { loId: r.loId, soSeri: r.soSeri[0], ma };
+  };
+  const loA = await loVe("W", 31);
+  await goi(w, "POST", `/api/ve/lo/${loA.loId}/xac-nhan`, tq, {}, [200], "kích hoạt lô A");
+  const loB = await loVe("X", 32);
+  await goi(w, "POST", `/api/ve/lo/${loB.loId}/bo`, tq, { lyDo: "Nhà cung cấp thu hồi lô" }, [200], "bỏ lô B"); // lô đã huỷ có từ S1 (màn lô đã huỷ nhạy)
+  await goi(w, "POST", "/api/ve/quet", cookie.ADMIN, { ma: loA.ma }, [200, 400, 404, 409], "quét vé của lô A");
   // Lô vé của dịch vụ (lệnh thật): chưa kích hoạt, chưa có vé — không thuộc «đang áp» (điều kiện Xoá chỉ đếm lô còn vé chưa dùng).
   const lo = (await goi(w, "POST", "/api/ve/lo", tq, { catalogCode: DV.ma, nhomKhach: "ADULT", tenSanPham: "Vé tour thử quét" }, [200, 201], "tạo lô vé")).json;
-  return { nen, ld, cap, capSong, muc, capRieng, cs0, lo: lo.id ?? lo.lo?.id ?? lo.loId };
+  return { nen, ld, cap, capSong, muc, capRieng, cs0, lo: lo.id ?? lo.lo?.id ?? lo.loId, loA, loB };
 }
 
 /** Tắt / kết thúc bằng lệnh thật, rồi XOÁ bằng route Xoá thật (Toàn quyền). */
 export async function xoaCauHinh(w, cookie, f) {
   const tq = cookie[GHE_TOAN_QUYEN];
   const homQua = ngayVn(-1);
+  // Vòng sửa 1: kết thúc giá mùa vụ / ngừng bán theo ngày sắp áp, huỷ vé lô A — bằng lệnh thật.
+  const mv = w.q("SELECT id FROM ctl_seasonal_price WHERE catalog_code = ? AND ended_at IS NULL AND from_date > ?", DV.ma, ngayVn(0))[0].id;
+  await goi(w, "POST", `/api/catalog/gia-mua-vu/${mv}/ket-thuc`, tq, {}, [200], "kết thúc giá mùa vụ");
+  const np = w.q("SELECT id FROM ctl_sales_pause WHERE catalog_code = ? AND ended_at IS NULL", DV.ma)[0].id;
+  await goi(w, "POST", `/api/catalog/ngung-ban-ngay/${np}/ket-thuc`, tq, {}, [200], "kết thúc ngừng bán theo ngày");
+  await goi(w, "POST", "/api/ve/huy-ve", tq, { soSeri: f.loA.soSeri, lyDo: "Khách đổi ý không đi nữa", xacNhanBonCuoi: f.loA.soSeri.slice(-4) }, [200], "huỷ vé lô A");
   // Dịch vụ: gỡ hai dấu mở, ngừng bán, xoá.
   await goi(w, "POST", "/api/tra-sau/dich-vu/go", tq, { targetKind: "SERVICE", targetCode: DV.ma }, [200], "gỡ Trả sau theo dịch vụ");
   await goi(w, "POST", "/api/tra-luc-checkin/dich-vu/go", tq, { targetKind: "SERVICE", targetCode: DV.ma }, [200], "gỡ Trả lúc check-in");
@@ -553,6 +599,8 @@ export async function kiemPhanCauHinh(phan) {
     assert.equal(r.status, 200, `đọc ghế ${g}: ${r.text.slice(0, 200)}`);
     ghe[g] = { ngoai: r.json.staff.permissions.some((p) => p === "PARTNER" || p === "DRIVER_PARTNER") };
   }
+  // Vòng sửa 1: chính sách riêng tư (phiếu đăng ký gieo ở bước sau cần policy_id) có từ TRƯỚC S0 — không làm thân trang đăng ký công khai đổi giữa S0 và S2 (phép b').
+  w.sqlite.prepare("INSERT INTO pty_privacy_policy (id, version, purposes, body, valid_from_at, created_at, created_by, updated_at, updated_by) VALUES ('cs-quet', 1, 'mục đích', 'Toàn văn.', ?, ?, 'x', ?, 'x')").run(AT, AT, AT);
   const s0 = await luot(w, cookie, routes, { nen });
   const f = await gieoCauHinhSeXoa(w, cookie, nen);
   const s1 = await luot(w, cookie, routes, f);
@@ -583,6 +631,15 @@ export async function kiemPhanCauHinh(phan) {
     const vet2 = vetMoi(r2.text, goc, ds);
     const lo = vet2.filter((v) => !duoc.has(v.split(":")[0]));
     if (lo.length) ghiLoi(k, `${ten}: thân có dấu ${lo.join(", ")}`);
+    // `toiDa` (vòng sửa 1): ngoại lệ trên route trộn dòng lịch sử với dòng phải lọc (hàng chờ: phiếu đã quyết giữ tên, phiếu còn sửa được thì không) — mỗi dấu của lớp kê chỉ được
+    // xuất hiện THÊM (so S0) tối đa n lần; dòng phải lọc mà lộ lại thì vượt.
+    if (ngoaiLe?.toiDa) {
+      for (const [lop, re, nhanDau] of ds) {
+        const tran = ngoaiLe.toiDa[lop];
+        const them = demKhop(re, r2.text) - (goc === undefined ? 0 : demKhop(re, goc));
+        if (tran !== undefined && them > tran) ghiLoi(k, `${ten}: ngoại lệ cho tối đa ${tran} lần «${nhanDau}» mà thân có ${them}`);
+      }
+    }
     if (ngoaiLe && ngoaiLe.giuTen !== false && lopCua(vet1).includes("ten") && la2xx(r2.status) && !lopCua(vet2).includes("ten")) ghiLoi(k, `${ten}: ngoại lệ giữ tên mà thân mất tên (P2-1)`);
     if (r2.ganCauHinh && !ngoaiLeGoc && !tqMoThang) {
       if (thay1 && r2.status !== 410) ghiLoi(k, `${ten}: đường dẫn của bản ghi đã xoá trả ${r2.status} (ghế này thấy khi còn sống — cần 410)`);
@@ -726,6 +783,7 @@ function kiemTinh() {
       assert.ok(typeof v.lyDo === "string" && v.lyDo.length > 10, `${k}: thiếu lý do`);
       assert.ok(Array.isArray(v.duoc) && v.duoc.length > 0 && v.duoc.every((d) => d === "ten" || d === "ma"), `${k}: duoc chỉ nhận «ten» / «ma»`);
       assert.ok(v.giuTen === undefined || typeof v.giuTen === "boolean", `${k}: giuTen sai dạng`);
+      assert.ok(v.toiDa === undefined || Object.entries(v.toiDa).every(([l, n]) => (l === "ten" || l === "ma") && Number.isInteger(n) && n >= 0), `${k}: toiDa chỉ nhận «ten» / «ma» → số nguyên ≥ 0`);
       if (v.bienLichSu !== undefined) {
         const coThat = (THAM_SO_CAU_HINH[k]?.({ ld: "LD_X", cap: "MT_X", muc: "m", capRieng: "c", lo: "l" }) ?? []).map((t) => t.bien).concat(Object.keys({ ...TRUY_VAN[k], ...TRUY_VAN_CAU_HINH[k] }));
         assert.ok(Array.isArray(v.bienLichSu) && v.bienLichSu.length > 0 && v.bienLichSu.every((b) => coThat.includes(b)), `${k}: bienLichSu phải kê biến thể có thật (${coThat.join(", ")})`);
@@ -739,7 +797,7 @@ function kiemTinh() {
     for (const k of Object.keys(TRANG_THUNG_RAC_CAU_HINH)) assert.ok(TQ_DUOC_THAY_CAU_HINH[k] !== undefined, `${k}: phải có tên ở TQ_DUOC_THAY_CAU_HINH`);
     assert.ok(ROUTE_QUET.length >= 230, `chống bài rỗng: chỉ ${ROUTE_QUET.length} route quét`);
     assert.ok(TRAN_CHUA_LOC_CAU_HINH <= 10, `TRAN_CHUA_LOC_CAU_HINH ${TRAN_CHUA_LOC_CAU_HINH} chỉ được hạ (10 lúc lập)`);
-    assert.ok(TRAN_CHUA_NHAY_CAU_HINH <= 10, `TRAN_CHUA_NHAY_CAU_HINH ${TRAN_CHUA_NHAY_CAU_HINH} chỉ được hạ (10 lúc lập)`);
+    assert.ok(TRAN_CHUA_NHAY_CAU_HINH <= 0, `TRAN_CHUA_NHAY_CAU_HINH ${TRAN_CHUA_NHAY_CAU_HINH} chỉ được hạ (10 lúc lập; 0 từ vòng sửa 1)`);
     assert.equal(CHUA_LOC_CAU_HINH.length, TRAN_CHUA_LOC_CAU_HINH, `CHUA_LOC_CAU_HINH ${CHUA_LOC_CAU_HINH.length} mục ≠ trần ${TRAN_CHUA_LOC_CAU_HINH} — gỡ mục thì hạ trần trong CÙNG lần lưu`);
     assert.equal(Object.keys(CHUA_NHAY_CAU_HINH).length, TRAN_CHUA_NHAY_CAU_HINH, `CHUA_NHAY_CAU_HINH ≠ trần ${TRAN_CHUA_NHAY_CAU_HINH}`);
   });
