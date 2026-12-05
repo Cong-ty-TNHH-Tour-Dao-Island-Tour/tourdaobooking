@@ -37,7 +37,7 @@
 //   - Dòng con «đã hết» gieo bằng câu chèn thật của module chủ (không lệnh nào tạo được dòng ở ngày đã qua); lệnh tạo / gắn / dùng khi còn sống thì qua route.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ROOT, openDb } from "./harness.mjs";
@@ -105,7 +105,8 @@ export const CHUA_LOC_CAU_HINH = [
 
 /**
  * Ngoại lệ CÓ CHỦ Ý (P2-1: bản chụp đơn cũ, dòng lịch sử) — từng route, không dùng mẫu. `duoc`: lớp dấu được phép (["ten"], ["ten","ma"]); `giuTen` (mặc định true): phép (c);
- * `chiNoiBo` (tuỳ chọn): ghế bên ngoài không được dấu nào.
+ * `chiNoiBo` (tuỳ chọn): ghế bên ngoài không được dấu nào. `dongLichSu` (tuỳ chọn — route TRỘN dòng lịch sử với dòng phải lọc): `{ mang, khoa, giaTri }` — dấu chỉ được nằm ở các phần
+ * tử của mảng `mang` (gốc thân) có `khoa` thuộc `giaTri`; bỏ các phần tử đó đi mà thân còn dấu (so S0) ⇒ lộ. Gắn dấu theo DÒNG, không chỉ đếm số lần (`toiDa`).
  */
 const LS = "dòng lịch sử (P2-1)";
 export const NGOAI_LE_CO_CHU_Y_CAU_HINH = {
@@ -122,8 +123,12 @@ export const NGOAI_LE_CO_CHU_Y_CAU_HINH = {
   "GET /api/ve/tim": { lyDo: "sổ vé (ruling 22; ADR-0164 Đ2): tìm vé theo số sê-ri nêu tên dịch vụ của lô", duoc: ["ten", "ma"] },
   // Vòng sửa 1 — ruling 21: phiếu ĐÃ QUYẾT (từ chối) là chứng từ cũ, giữ tên vai; phiếu còn sửa được (cần bổ sung) không được dấu nào (đã lọc).
   "GET /api/dang-ky/phieu/:id": { lyDo: "ruling 21 (chứng từ cũ — P2-1): phiếu đăng ký đã quyết giữ tên vai đã xin", duoc: ["ten", "ma"], bienLichSu: ["tuChoi"] },
-  // Hàng chờ trộn hai phiếu gieo: TỪ CHỐI (đã quyết — giữ tên, một dòng) và CẦN BỔ SUNG (còn sửa được — phải lọc): mỗi dấu tối đa MỘT lần.
-  "GET /api/dang-ky/hang-cho": { lyDo: "ruling 21 (chứng từ cũ — P2-1): dòng phiếu đã quyết trong hàng chờ giữ tên vai; dòng phiếu còn sửa được như chưa chọn vai", duoc: ["ten", "ma"], toiDa: { ten: 1, ma: 1 } },
+  // Hàng chờ trộn hai phiếu gieo: TỪ CHỐI (đã quyết — giữ tên, một dòng) và CẦN BỔ SUNG (còn sửa được — phải lọc): mỗi dấu tối đa MỘT lần, và chỉ ở DÒNG phiếu từ chối (đợt sửa cuối,
+  // n2 của soát Task 4: lọc nhầm dòng từ chối mà lộ dòng cần bổ sung vẫn ra «một lần» — `toiDa` một mình không bắt).
+  "GET /api/dang-ky/hang-cho": {
+    lyDo: "ruling 21 (chứng từ cũ — P2-1): dòng phiếu đã quyết trong hàng chờ giữ tên vai; dòng phiếu còn sửa được như chưa chọn vai", duoc: ["ten", "ma"], toiDa: { ten: 1, ma: 1 },
+    dongLichSu: { mang: "phieu", khoa: "id", giaTri: [PHIEU_TC] },
+  },
   "GET /api/dang-ky/phieu/:id/xem-duyet": { lyDo: "ruling 21 (chứng từ cũ — P2-1): tóm tắt phiếu đăng ký đã quyết giữ tên vai đã xin", duoc: ["ten", "ma"], bienLichSu: ["tuChoi"] },
 };
 
@@ -197,9 +202,10 @@ export const KHONG_VOI_TOI_CAU_HINH = {
   "POST /api/parties/:id/merge/preview": "xem trước gộp hai hồ sơ của thế giới Phần 1 — không hồ sơ nào mang vai LD; vai đã kết thúc của hồ sơ là dòng lịch sử như GET /api/parties/:id",
   "GET /api/ve/don/:orderId": "vé của đơn Y (dịch vụ ZV1 sống) — tên dịch vụ trên vé của đơn là bản chụp của đơn (ngoại lệ có chủ ý), không gieo đơn mang dịch vụ đã xoá",
   "GET /ve/:token": "trang vé của khách theo token (token giả ⇒ 404) — tên dịch vụ trên vé là bản chụp của đơn",
-  // Vòng sửa 1: lô vé kích hoạt (vé huỷ) và lô đã huỷ gieo bằng lệnh thật mà hai màn không thấy dấu ở S1.
-  "GET /api/ve/doi-chieu": "đối chiếu vé đã cấp cho ĐƠN — chỉ tới được qua một đơn có vé của dịch vụ; khung thử không gieo đơn mang dịch vụ đã xoá (quyết định 5) nên lô gieo (kích hoạt, vé huỷ) không hiện; nếu có (đơn đã giao không chặn Xoá — Task 2 quyết định 6) thì màn này là sổ vé (ruling 22)",
-  "GET /api/ve/luot-quet": "lượt quét vé — chỉ tới được qua vé đã cấp cho một ĐƠN (lượt quét gieo trên vé chưa cấp không sinh dòng ở màn này); khung thử không gieo đơn mang dịch vụ đã xoá (quyết định 5); nếu có (đơn đã giao không chặn Xoá — Task 2 quyết định 6) thì là sổ vé (ruling 22)",
+  // Vòng sửa 1: lô vé kích hoạt (vé huỷ) và lô đã huỷ gieo bằng lệnh thật mà hai màn không thấy dấu ở S1. Đợt sửa cuối (n3 của soát Task 4): phần «chỉ tới được qua đơn… nếu có thì là sổ vé»
+  // của hai lý do dưới CHỈ DỰA VÀO ĐỌC MÃ — chưa có ca chạy (lệnh quét gieo nhận 200 / 400 / 404 / 409, không gieo đơn đã giao có vé của dịch vụ đã xoá); phần «lô gieo không hiện» là quan sát.
+  "GET /api/ve/doi-chieu": "đối chiếu vé đã cấp cho ĐƠN — quan sát: lô gieo (kích hoạt, vé huỷ) không hiện ở S1; đọc mã (chưa có ca chạy): chỉ tới được qua một đơn có vé của dịch vụ, khung thử không gieo đơn mang dịch vụ đã xoá (quyết định 5); nếu có (đơn đã giao không chặn Xoá — Task 2 quyết định 6) thì màn này là sổ vé (ruling 22)",
+  "GET /api/ve/luot-quet": "lượt quét vé — quan sát: màn này không thấy dấu ở S1 dù có một lượt quét gieo trên vé lô A (lệnh quét nhận 200 / 400 / 404 / 409); đọc mã (chưa có ca chạy): chỉ tới được qua vé đã cấp cho một ĐƠN, khung thử không gieo đơn mang dịch vụ đã xoá (quyết định 5); nếu có (đơn đã giao không chặn Xoá — Task 2 quyết định 6) thì là sổ vé (ruling 22)",
 };
 
 // ---- Route: tham số, truy vấn ---------------------------------------------------------------------------------------------------------------------------------
@@ -577,7 +583,7 @@ async function luot(w, cookie, routes, f) {
       for (const ghe of CONG_KHAI.has(k) ? [KHACH] : TAT_CA_GHE) {
         const { r, cau } = await goiMot(g, ghe, g.duong);
         const nguon = nguonDaDoc(cau);
-        const ban = { k, bien: g.bien, ghe, duong: g.duong, ganCauHinh: g.ganCauHinh, s1ThayDuoc: g.s1ThayDuoc ?? [], byte: g.byte, status: r.status, text: r.text, json: r.json, docCh: nguon.length > 0, nguon, doiChung: null, ...(process.env.QUET_CAU_HINH_SQL ? { cau } : {}) };
+        const ban = { k, bien: g.bien, ghe, duong: g.duong, ganCauHinh: g.ganCauHinh, s1ThayDuoc: g.s1ThayDuoc ?? [], byte: g.byte, status: r.status, text: r.text, json: r.json, docCh: nguon.length > 0, nguon, doiChung: null };
         if (g.byte && g.doiChung) {
           const dc = await goiMot(g, ghe, g.doiChung.duong);
           ban.doiChung = { status: dc.r.status, text: dc.r.text.split(g.doiChung.thay[0]).join(g.doiChung.thay[1]) };
@@ -644,6 +650,16 @@ export async function kiemPhanCauHinh(phan) {
         if (tran !== undefined && them > tran) ghiLoi(k, `${ten}: ngoại lệ cho tối đa ${tran} lần «${nhanDau}» mà thân có ${them}`);
       }
     }
+    // `dongLichSu` (đợt sửa cuối, n2): dấu chỉ được nằm ở dòng lịch sử kê theo khoá — bỏ các dòng đó khỏi thân rồi so lại với S0; còn dấu ⇒ dòng phải lọc đã lộ.
+    if (ngoaiLe?.dongLichSu && la2xx(r2.status)) {
+      const { mang, khoa: khoaDong, giaTri } = ngoaiLe.dongLichSu;
+      const dsDong = r2.json?.[mang];
+      if (!Array.isArray(dsDong)) ghiLoi(k, `${ten}: ngoại lệ theo dòng mà thân không có mảng «${mang}»`);
+      else {
+        const conLai = vetMoi(JSON.stringify({ ...r2.json, [mang]: dsDong.filter((d) => !giaTri.includes(d?.[khoaDong])) }), goc, ds);
+        if (conLai.length) ghiLoi(k, `${ten}: dấu ${conLai.join(", ")} nằm ngoài dòng lịch sử (${mang}.${khoaDong} ∈ ${giaTri.join(", ")})`);
+      }
+    }
     if (ngoaiLe && ngoaiLe.giuTen !== false && lopCua(vet1).includes("ten") && la2xx(r2.status) && !lopCua(vet2).includes("ten")) ghiLoi(k, `${ten}: ngoại lệ giữ tên mà thân mất tên (P2-1)`);
     if (r2.ganCauHinh && !ngoaiLeGoc && !tqMoThang) {
       if (thay1 && r2.status !== 410) ghiLoi(k, `${ten}: đường dẫn của bản ghi đã xoá trả ${r2.status} (ghế này thấy khi còn sống — cần 410)`);
@@ -661,15 +677,8 @@ export async function kiemPhanCauHinh(phan) {
   }
   const s1Cua = (k) => [...s1.values()].filter((r) => r.k === k);
   const tuXep = routes.filter((k) => !nhay.has(k) && s1Cua(k).some((r) => la2xx(r.status)) && !s1Cua(k).some((r) => r.docCh));
-  if (process.env.QUET_CAU_HINH_IN) {
-    // Chỉ để người thi công dựng danh sách (không dùng trong bài): ghi kết quả thô của phần này ra tệp `<QUET_CAU_HINH_IN>-<phần>.json`.
-    writeFileSync(`${process.env.QUET_CAU_HINH_IN}-${phan + 1}.json`, JSON.stringify({ phan, gio, loi: Object.fromEntries([...loi].map(([k, v]) => [k, v.slice(0, 4)])), nhay: Object.fromEntries([...nhay].map(([k, v]) => [k, [...v]])), tuXep,
-      chuaXep: routes.filter((k) => !nhay.has(k) && !tuXep.includes(k)).map((k) => [k, [...new Set(s1Cua(k).map((r) => r.status))], [...new Set(s1Cua(k).flatMap((r) => r.nguon))]]) }, null, 1));
-    for (const khoa of (process.env.QUET_CAU_HINH_SQL ?? "").split(",").filter(Boolean)) console.log(`SQL ${khoa}: ${JSON.stringify((s1.get(khoa)?.cau ?? []).filter((x) => tenNguonCua(x).length))}`);
-    for (const khoa of (process.env.QUET_CAU_HINH_XEM ?? "").split(",").filter(Boolean)) {
-      for (const [lt, l] of [["S1", s1], ["S2", s2]]) console.log(`XEM ${lt} ${khoa}: ${l.get(khoa)?.status} ${l.get(khoa)?.text}`);
-    }
-  }
+  // Đợt sửa cuối (m3 của soát Task 4): đã gỡ mã dựng danh sách lúc lập (ghi tệp, in câu SQL / thân theo biến môi trường) — khung kiểm chỉ kiểm. Cần soi một route: đọc `loi`, `nhay`,
+  // `tuXep`, `s1` / `s2` mà `kiemPhanCauHinh` trả về.
 
   test(`${nhan} khung thử: gieo đủ, ${routes.length} route × ${TAT_CA_GHE.length} ghế × 3 lượt (${gio} ms)`, () => {
     assert.ok(routes.length > 0, "phần này không có route");
@@ -788,6 +797,9 @@ function kiemTinh() {
       assert.ok(Array.isArray(v.duoc) && v.duoc.length > 0 && v.duoc.every((d) => d === "ten" || d === "ma"), `${k}: duoc chỉ nhận «ten» / «ma»`);
       assert.ok(v.giuTen === undefined || typeof v.giuTen === "boolean", `${k}: giuTen sai dạng`);
       assert.ok(v.toiDa === undefined || Object.entries(v.toiDa).every(([l, n]) => (l === "ten" || l === "ma") && Number.isInteger(n) && n >= 0), `${k}: toiDa chỉ nhận «ten» / «ma» → số nguyên ≥ 0`);
+      const dl = v.dongLichSu;
+      assert.ok(dl === undefined || (typeof dl.mang === "string" && typeof dl.khoa === "string" && Array.isArray(dl.giaTri) && dl.giaTri.length > 0 && dl.giaTri.every((x) => typeof x === "string" && x.length > 0)),
+        `${k}: dongLichSu = { mang, khoa, giaTri: [mã dòng lịch sử] }`);
       if (v.bienLichSu !== undefined) {
         const coThat = (THAM_SO_CAU_HINH[k]?.({ ld: "LD_X", cap: "MT_X", muc: "m", capRieng: "c", lo: "l" }) ?? []).map((t) => t.bien).concat(Object.keys({ ...TRUY_VAN[k], ...TRUY_VAN_CAU_HINH[k] }));
         assert.ok(Array.isArray(v.bienLichSu) && v.bienLichSu.length > 0 && v.bienLichSu.every((b) => coThat.includes(b)), `${k}: bienLichSu phải kê biến thể có thật (${coThat.join(", ")})`);

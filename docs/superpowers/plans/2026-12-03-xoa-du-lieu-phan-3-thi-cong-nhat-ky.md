@@ -378,3 +378,14 @@ Quyết định người thi công Task 5b tự đưa (lần lưu 2):
 
 6. *Bài D2 dựng trạng thái ĐUA* (đơn đã xác nhận CHƯA giao + dòng Thùng rác chèn đúng bộ cột câu chèn thật, sau khi lệnh Xoá thật trả 409): đơn có dịch vụ đã xoá theo đường thường luôn đã giao, mà mọi lệnh sửa đơn đã giao trả 409 «đã ở bước Khách đã trả đủ» — không lệnh nào gọi `kiemTraSau` trên nó. Trạng thái đua là chỗ duy nhất cổng xét đơn có dịch vụ đã xoá. Sai thì bài canh một trạng thái không xảy ra — vẫn vô hại, gỡ một ca.
 7. *Bài D3 dùng phiếu cá nhân kèm phần tổ chức* (vai cá nhân còn sống, chỉ vai tổ chức bị xoá) thay phiếu «chỉ tổ chức»: tách được lọc vai tổ chức khỏi lọc vai cá nhân (ca Task 4 đã phủ). Hàng chờ và tóm tắt xem phiếu vốn không nêu vai tổ chức ⇒ ca khẳng định «giống hệt trước khi xoá». Sai thì thêm một ca phiếu «chỉ tổ chức» (khuôn ca ruling 24).
+
+**Lần lưu 3 — khung quét đọc cấu hình (việc 5b D6 = m3, D8 = n2, D9 = n3; `tests/audit/thung-rac-cau-hinh-khung.mjs`).**
+- n2: ngoại lệ có chủ ý nhận tuỳ chọn mới `dongLichSu: { mang, khoa, giaTri }` — dấu chỉ được nằm ở các phần tử của mảng `mang` có khoá thuộc `giaTri`; bỏ chúng khỏi thân mà còn dấu (so S0) ⇒ lộ. Hàng chờ (`GET /api/dang-ky/hang-cho`) giữ `toiDa` và thêm `dongLichSu` = dòng của phiếu từ chối `PHIEU_TC`. Bài tĩnh kiểm dạng tuỳ chọn. Phá thử ở cả hai phía: TRƯỚC khi sửa, đảo lọc ở hàng chờ (`xac-minh-route.ts`: phiếu từ chối bị lọc, phiếu cần bổ sung lộ) ⇒ hai phần quét vẫn xanh 20 / 20 (đúng lỗ n2); SAU khi sửa, cùng phép đảo ⇒ phần 1 đỏ «dấu tên vai trò, mã vai trò nằm ngoài dòng lịch sử (phieu.id ∈ DK_WZXRQGVN)»; hoàn nguyên, `cmp` khớp từng byte. Xanh: hai phần 20 / 20.
+- m3: gỡ mã dựng danh sách lúc lập (ghi tệp `QUET_CAU_HINH_IN`, in câu SQL `QUET_CAU_HINH_SQL`, in thân `QUET_CAU_HINH_XEM`, `writeFileSync`) — khung chỉ kiểm.
+- n3: hai lý do «không với tới» (`GET /api/ve/doi-chieu`, `ve/luot-quet`) viết lại tách phần QUAN SÁT (màn không thấy dấu ở S1 dù có lô / lượt quét gieo) khỏi phần CHỈ ĐỌC MÃ, chưa có ca chạy («chỉ tới được qua đơn có vé; nếu có thì là sổ vé»).
+
+Quyết định người thi công Task 5b tự đưa (lần lưu 3):
+
+8. *m3 chọn GỠ, không tách ra kịch bản riêng*: không bài nào dùng; muốn soi một route thì đọc `loi`, `nhay`, `tuXep`, `s1`, `s2` mà `kiemPhanCauHinh` trả về. Khung Phần 2 (`thung-rac-ho-so-khung.mjs`, `QUET_HO_SO_IN`) giữ mã tương tự — ngoài phạm vi việc giao. Sai thì dựng lại kịch bản riêng ngoài khung.
+9. *n2 thêm tuỳ chọn theo DÒNG, giữ `toiDa`* (siết, không nới: dòng ngoại lệ chỉ hẹp lại). Sai thì bỏ một tuỳ chọn.
+10. *n3 chọn «ghi rõ lý do chỉ là đọc mã»*, không gieo đơn đã giao có vé của dịch vụ đã xoá: gieo tới thì hai route thành «nhạy» và phải thêm mục sổ vé vào `NGOAI_LE_CO_CHU_Y_CAU_HINH` (ràng buộc chung cấm nới danh sách miễn) và tăng giờ quét. Sai thì gieo đơn đã giao có vé, chuyển hai route sang ngoại lệ sổ vé (ruling 22) — trình người điều phối vì là thêm mục miễn.
