@@ -1561,6 +1561,9 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   // ADR-0063 D1: người lập đơn (Bán hàng), Kế toán, Quản trị, Toàn quyền sửa số khách đơn đã xác nhận, chưa Đã giao — cùng luật ẩn/hiện với máy chủ
   // (`duocSuaSoKhachVanPhong`, hỏi bảng quyền) VÀ máy chủ phải gửi loại khách sửa được (`suaSoKhach`); không dịch vụ nào sửa được thì không có nút.
   const nguonSoKhach = duocSuaSoKhachVanPhong(staff!, order) && !daXoaDon ? nguonBangSuaSoKhach(order.services, suaSoKhach) : null;
+  // MỘT điều kiện cho nút «Sửa số khách dịch vụ» trong «⋯» và cho hai câu chỉ đường tới nút đó (câu khoá, câu cho Kế toán / Quản trị): Đối tác có đơn đã mở vé
+  // (ADR-0171 Đ1) thấy câu CAU_DON_DA_MO_VE_SUA_KHACH thay nút, nên không câu nào được bảo họ «bấm ⋯ rồi chọn …».
+  const coNutSuaSoKhach = nguonSoKhach !== null && !coVeDaMo;
   // Nút sửa của hai khối mới: đơn đã xác nhận → bảng trượt (M4, M5); đơn nháp → về biểu mẫu đơn (M1, M2).
   const formHref = `/order-form?id=${encodeURIComponent(order.id)}`;
   // Nút của khối đứng ở chỗ «việc của khối» (đầu khối khi khối rộng, cuối khối khi hẹp); câu nhắc của đơn nháp ở lại cuối thân khối.
@@ -1603,9 +1606,8 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
     order.deliveredAt
       ? h("p", { class: "lock-note" }, icon("lock", 18), order.completedAt ? "Đơn đã Hoàn thành — đơn đã khoá." : "Đơn đã ở bước Khách đã trả đủ — đơn đã khoá, không sửa, huỷ hay đổi người phụ trách được nữa.")
       : a.locked
-        // D5 (bản vẽ M3): câu khoá theo những gì người xem còn sửa được. Số khách: chỉ khi nút thật có trong «⋯» (cùng điều kiện với nutViecDong bên dưới) —
-        // Đối tác có đơn đã mở vé thấy câu CAU_DON_DA_MO_VE_SUA_KHACH thay nút, câu khoá không được hứa điều ngược lại.
-        ? h("p", { class: "lock-note" }, icon("lock", 18), cauKhoaXacNhan(a.editTrip, suaKhach, nguonSoKhach !== null && !coVeDaMo))
+        // D5 (bản vẽ M3): câu khoá theo những gì người xem còn sửa được; số khách chỉ khi nút thật có trong «⋯» (`coNutSuaSoKhach`).
+        ? h("p", { class: "lock-note" }, icon("lock", 18), cauKhoaXacNhan(a.editTrip, suaKhach, coNutSuaSoKhach))
         : null,
     actions,
 
@@ -1685,7 +1687,7 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   const btns: HTMLElement[] = [];
   // Quyền sửa/xác nhận/huỷ do MÁY CHỦ quyết (`canModify`, kể cả người phụ trách — ADR-0009); câu này chỉ giải thích cho người không có quyền.
   // Hướng dẫn viên LÀ người phụ trách mà không sửa được (order.modify FIELD = none) → câu riêng, không nói "người phụ trách đơn … mới được sửa" (`khongQuyenSuaText`).
-  if (a.noPermission && !order.deliveredAt && !daXoaDon) btns.push(h("p", { class: "muted" }, khongQuyenSuaText({ ownerName: order.staffName, status: order.status, viewer: staff!, suaSoKhach: nguonSoKhach !== null })));
+  if (a.noPermission && !order.deliveredAt && !daXoaDon) btns.push(h("p", { class: "muted" }, khongQuyenSuaText({ ownerName: order.staffName, status: order.status, viewer: staff!, suaSoKhach: coNutSuaSoKhach })));
   if (a.edit) btns.push(h("a", { class: "nut", "data-cap": "phu", href: `/order-form?id=${encodeURIComponent(order.id)}` }, "Sửa"));
   const xoa = daXoaDon ? null : nutXoa(order, canModify); // CT-2: vào «⋯» bên dưới (bản vẽ vẽ cho người không giữ Quyền xoá — đưa vào «⋯» là giả định bề mặt, đảo ngược được)
   // Bản vẽ 7a / 7b: còn chặng phải đặt gấp → nút Xác nhận khoá + dòng nói vì sao (`tomTatChanXacNhan` — người có ô đặt gấp: "Đặt gấp xong thì xác nhận được."; Đối tác, Thực tập: "Cần văn phòng đặt gấp").
@@ -1734,7 +1736,7 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   // CT-2 (kế hoạch 2026-12-05 lô 2, bản vẽ chủ duyệt): việc ít dùng vào «⋯» ở cuối thanh việc — «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá». Mỗi nút giữ đúng điều kiện
   // ẩn / hiện cũ, chỉ đổi chỗ; vẫn dựng bằng h("button") ở tệp này để máy quét bảng tham chiếu đọc được chữ nút. Không còn việc nào thì không có «⋯».
   // «Xem ảnh gửi khách» / «Tạo biên nhận cho khách» là MỘT nút đổi chữ theo vai (ADR-0182 Đ2 mục 1): giữ là nút chính, không vào «⋯».
-  const viecKhac = nutViecDong(order.orderCode, [nguonSoKhach && !coVeDaMo ? nutSuaSoKhach(order, nguonSoKhach) : null, huyDuoc ? nutHuyDon() : null, xoa]);
+  const viecKhac = nutViecDong(order.orderCode, [coNutSuaSoKhach && nguonSoKhach ? nutSuaSoKhach(order, nguonSoKhach) : null, huyDuoc ? nutHuyDon() : null, xoa]);
   if (viecKhac) {
     viecKhac.classList.add("day-phai"); // mép phải thanh việc từ 560 (phần khung); điện thoại: luật canh ở khối Chi tiết đơn của public/app.css
     viecKhac.dataset.action = "viec-khac"; // chỗ bám của kịch bản kiểm và của tiêu điểm sau khi lưu số khách

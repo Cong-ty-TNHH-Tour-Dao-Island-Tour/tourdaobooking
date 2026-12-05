@@ -32,7 +32,12 @@ test("CT-4: vùng nội dung từ 560 dòng đầu trang đứng TRÊN thanh vi�
 
 test("CT-2: «⋯» cuối thanh việc gom «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá» qua nutViecDong (web/viec-dong.ts); mỗi nút giữ điều kiện cũ và vẫn dựng bằng h(\"button\") trong web/order.ts", () => {
   assert.match(don, /import \{ nutViecDong \} from "\.\/viec-dong";/, "dùng thành phần chung của Task 7, không nhập thẳng catalog-kiem-ve.ts");
-  assert.match(don, /nutViecDong\(order\.orderCode, \[nguonSoKhach && !coVeDaMo \? nutSuaSoKhach\(order, nguonSoKhach\) : null, huyDuoc \? nutHuyDon\(\) : null, xoa\]\)/, "thứ tự trong «⋯»: Sửa số khách, Huỷ đơn, Xoá");
+  assert.match(don, /nutViecDong\(order\.orderCode, \[coNutSuaSoKhach && nguonSoKhach \? nutSuaSoKhach\(order, nguonSoKhach\) : null, huyDuoc \? nutHuyDon\(\) : null, xoa\]\)/, "thứ tự trong «⋯»: Sửa số khách, Huỷ đơn, Xoá");
+  // MỘT điều kiện cho nút sửa số khách trong «⋯» và hai câu chỉ đường tới nó (câu khoá đơn đã xác nhận, câu cho Kế toán / Quản trị): Đối tác có đơn đã mở vé không có
+  // nút, nên câu không được bảo «bấm ⋯ rồi chọn …» (phiên điều phối 05/12, sau khi câu đổi sang chỉ đường tới «⋯»).
+  assert.match(don, /const coNutSuaSoKhach = nguonSoKhach !== null && !coVeDaMo;/);
+  assert.match(don, /cauKhoaXacNhan\(a\.editTrip, suaKhach, coNutSuaSoKhach\)/);
+  assert.match(don, /khongQuyenSuaText\(\{ ownerName: order\.staffName, status: order\.status, viewer: staff!, suaSoKhach: coNutSuaSoKhach \}\)/);
   // Máy quét bảng tham chiếu (ADR-0167) đọc chữ nút ở chính chỗ dựng: ba nút phải còn là h("button", …, "chữ") trong tệp này.
   assert.match(don, /h\("button", \{ type: "button", class: "nut", "data-cap": "phu", "data-action": "sua-so-khach" \}, "Sửa số khách dịch vụ"\)/);
   assert.match(don, /h\("button", \{ type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-don" \}, "Xoá"\)/);
