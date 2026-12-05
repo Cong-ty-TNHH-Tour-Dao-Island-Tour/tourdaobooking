@@ -224,4 +224,3 @@ const TAI_KHOAN_CUA_BEN = defineSql(
 );
 export const taiKhoanCuaBen = async (db: D1Database, partyIds: readonly string[]): Promise<{ id: string; party_id: string }[]> =>
   partyIds.length === 0 ? [] : (await db.prepare(TAI_KHOAN_CUA_BEN).bind(JSON.stringify([...new Set(partyIds)])).all<{ id: string; party_id: string }>()).results;
-
