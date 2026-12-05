@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // ADR-0241 (chủ duyệt 05/12): kho chủ đề, lô 1 — lô 2 (bốn màn thí điểm) thêm mục vào CÙNG phiên bản này. Nhánh claude/saas-ui-design-system-7ccff7.
+    // KHÔNG migration (khoá `chu-de` nằm trong JSON gd_setting.tokens) ⇒ chỉ cần triển khai mã. Số 3.67 = sau 3.66, mục đầu trên nhánh lúc viết (05/12); kiểm lại số trước khi gộp.
+    version: "3.67",
+    date: "2026-12-05",
+    items: [
+      { kind: "moi", text: "Toàn quyền chọn được chủ đề giao diện Tĩnh hoặc Biển ở màn Giao diện; chưa chọn thì mọi thứ giữ như cũ." },
+    ],
+  },
+  {
     // ADR-0238 Phần 2 (hồ sơ và tài khoản; chủ nói «bắt đầu Phần 2» 4/12). Nhánh claude/xoa-phan-2-ho-so-tai-khoan-d9733c. Có MỘT migration (0198 — bảng Thùng rác của hồ sơ,
     // tài khoản và trigger; không gieo, không sửa dòng nào) ⇒ cần triển khai. Số 3.66 = sau 3.65 đang chạy thật (đọc `main` 4/12).
     version: "3.66",

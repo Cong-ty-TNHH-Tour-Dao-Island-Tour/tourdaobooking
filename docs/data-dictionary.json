@@ -724,7 +724,8 @@
     {
       "name": "gd_setting",
       "module": "giao-dien",
-      "kind": "table"
+      "kind": "table",
+      "note": "giao diện công ty (ADR-0087, migration 0069): một dòng id = 'default'. `tokens` = JSON phẳng gồm các khoá núm ĐÃ ĐỔI so với mặc định ở public/app.css (`{ khoá núm: giá trị }`) cộng khoá dành riêng `chu-de` = mã chủ đề đang chọn trong kho đóng src/shared/chu-de.ts (ADR-0241, không migration: `tinh` hoặc `bien`; vắng = chưa chọn chủ đề). Khoá và giá trị kiểm ở mã (kiemGiaoDien, src/shared/giao-dien.ts); khi đọc, khoá lạ và mã chủ đề lạ bị bỏ (docTokensDaLuu: như chưa chọn, núm giữ nguyên). `'{}'` = giao diện mặc định; lệnh tắt khẩn đặt `'{}'` nên xoá cả chủ đề. `version` là khoá lạc quan; lịch sử ở audit_log (`giao_dien_changed`, chi tiết ghi «Chủ đề: … → …» theo tên chủ đề). Không dữ liệu cá nhân."
     },
     {
       "name": "gd_field_policy",
