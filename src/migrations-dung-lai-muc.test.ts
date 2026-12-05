@@ -32,7 +32,10 @@ function dungTruoc(): DatabaseSync {
   // Trừ 0116 (ADR-0133): bảng phụ của nó trỏ `prc_commission_rule`, mà trên production luôn áp SAU 0097 — áp trước 0097 thì DROP bảng cha làm trigger của nó hỏng.
   // Trừ 0126 (ADR-0148): thay trigger close_only / chồng ngày của bảng mức, đọc cột `target_tier_code` do 0097 thêm — production cũng luôn áp nó SAU 0097.
   // Trừ 0198 (ADR-0238 Phần 2): đặt trigger `xoa_hs_prc_commission_rule` trên bảng mức — production luôn áp SAU 0097 (như 0116, 0126); áp trước thì 0097 dựng lại bảng làm mất trigger.
-  for (const f of files.filter((x) => x !== FILE && !x.endsWith("_chiet_khau_theo_loai_khach.sql") && !x.endsWith("_sua_muc_huy_thay.sql") && !x.endsWith("_thung_rac_ho_so_tai_khoan.sql"))) db.exec(readFileSync(new URL(f, DIR), "utf8"));
+  // Trừ 0199 (ADR-0238 Phần 3): bảng Thùng rác của mức trỏ `prc_commission_rule`, ba trigger trên bảng mức và một trên `prc_commission_rule_pax` (của 0116) — production luôn áp SAU
+  // 0097 (cùng lẽ với 0198). Chưa kiểm định kỳ nào đọc đối tượng của 0199; Task 5 thêm luật đọc view Thùng rác cấu hình thì đứng thay bằng view rỗng theo khuôn bên dưới.
+  for (const f of files.filter((x) => x !== FILE && !x.endsWith("_chiet_khau_theo_loai_khach.sql") && !x.endsWith("_sua_muc_huy_thay.sql") && !x.endsWith("_thung_rac_ho_so_tai_khoan.sql")
+    && !x.endsWith("_thung_rac_cau_hinh.sql"))) db.exec(readFileSync(new URL(f, DIR), "utf8"));
   // Kiểm định kỳ (scripts/audit-checks.mjs) nay đọc ba số theo loại của bản chụp (ADR-0133): bảng rỗng, không khoá/trigger — để câu SQL chạy được ở trạng thái trước 0097 (0116 không áp ở đây).
   db.exec("CREATE TABLE ord_service_terms_pax (terms_id TEXT, adult_amount INTEGER, child_amount INTEGER, senior_amount INTEGER)");
   // Kiểm R-STF-XOA-2, R-STF-DAXOA-* đọc view `v_stf_staff_trash` của 0198 (không áp ở đây): view rỗng cùng tên cột — trước 0097 chưa có tài khoản nào ở Thùng rác, tập rỗng là đúng trạng thái
