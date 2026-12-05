@@ -288,6 +288,6 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
      - Có câu bảo vệ trong lô ghi, dựng từ cùng hằng «Toàn quyền còn lại» (`DEM_TOAN_QUYEN_CON_LAI`).
    - **Căn cứ:** ADR-0238 tiêu chí 8 đã cấm xoá Toàn quyền cuối; luật quản trị viên cuối đã có cùng khuôn. Đây là siết thêm, đảo ngược được, không có migration, nên không cần ADR mới.
    - Việc về quyền ⇒ cần người kiểm độc lập. Có đổi máy chủ ⇒ cần mục nhật ký phiên bản 3.67 và triển khai.
-   - **Sai thì:** một Toàn quyền không ngưng được người Toàn quyền khác khi chỉ còn hai người, và hai người cùng ngưng nhau thì một lệnh trả 409. Không chạm dữ liệu.
+   - **Sai thì:** chỉ ca «hai Toàn quyền cùng ngưng / gỡ quyền nhau một lúc» có một lệnh trả 409; ngưng khi còn Toàn quyền khác vẫn được như cũ. Không chạm dữ liệu.
 
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
