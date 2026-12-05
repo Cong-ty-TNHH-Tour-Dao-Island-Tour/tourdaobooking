@@ -127,7 +127,7 @@ const PHIEU_XET = defineSql(
 );
 export const phieuXet = (db: D1Database, id: string): Promise<PhieuXetRow | null> => db.prepare(PHIEU_XET).bind(id).first<PhieuXetRow>();
 
-export interface HangChoRow { id: string; status: string; role_code: string; current_version: number; submitted_at: string | null; created_at: string; thu: string | null }
+export interface HangChoRow { id: string; status: string; role_code: string; org_role_code: string | null; current_version: number; submitted_at: string | null; created_at: string; thu: string | null }
 /** Số dòng tối đa hàng chờ trả về; câu đọc lấy THÊM một dòng để biết «còn nữa» (rà soát cuối I-4). */
 export const TRAN_HANG_CHO = 200;
 // Hàng chờ dựng theo NĂNG LỰC của người xem (không theo «thiếu party.view»): xác minh được (registration.verify + party.view — ADR-0219) ⇒ phiếu ĐÃ GỬI chưa kết thúc (CHỜ XÁC MINH, CẦN BỔ SUNG, CHỜ DUYỆT —
@@ -140,8 +140,8 @@ export const TRAN_HANG_CHO = 200;
 const HANG_CHO = defineSql(
   "dang-ky",
   "queue_by_capability",
-  `SELECT id, status, role_code, current_version, submitted_at, created_at, thu FROM (
-     SELECT r.id, r.status, r.role_code, r.current_version, r.submitted_at, r.created_at, r.activated_at,
+  `SELECT id, status, role_code, org_role_code, current_version, submitted_at, created_at, thu FROM (
+     SELECT r.id, r.status, r.role_code, r.org_role_code, r.current_version, r.submitted_at, r.created_at, r.activated_at,
             (SELECT e.command FROM dk_event e WHERE e.registration_id = r.id AND e.command GLOB 'THU_*' ORDER BY e.at DESC, e.rowid DESC LIMIT 1) AS thu,
             EXISTS (SELECT 1 FROM dk_identity i WHERE i.registration_id = r.id AND i.contact_email IS NOT NULL) AS con_email
      FROM dk_registration r

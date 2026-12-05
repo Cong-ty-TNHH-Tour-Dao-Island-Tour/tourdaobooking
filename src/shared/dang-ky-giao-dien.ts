@@ -96,6 +96,12 @@ export const CHU_HANG_CHO_DK = {
   conNua: "Còn phiếu khác chưa hiện. Hãy xử lý bớt các phiếu trên rồi tải lại.",
 } as const;
 
+/**
+ * Cột vai của một dòng hàng chờ (ADR-0238 Phần 3, ruling 24): có tên vai ⇒ tên; vai rỗng mà máy chủ nói phiếu ĐÚNG là chỉ làm cho tổ chức (`chiToChuc`, tính từ cấu trúc phiếu) ⇒
+ * «Chỉ làm cho tổ chức»; vai rỗng còn lại (phiếu cá nhân còn sửa được mà vai trò đã xoá — ruling 21) ⇒ «—» như ô trống ở các bảng khác, không chữ mới (ADR-0167).
+ */
+export const nhanVaiHangCho = (p: { tenLoai: string; chiToChuc: boolean }): string => p.tenLoai || (p.chiToChuc ? CHU_HANG_CHO_DK.chiToChuc : "—");
+
 /** Câu ở khung chi tiết khi phiếu đang ở bước của người khác: nói phiếu đang chờ ai (rà 18/11/2026 — thay câu chung «không thuộc việc của bạn»). */
 const CAU_BUOC_KHAC: Readonly<Record<string, string>> = {
   CHO_XAC_MINH: "Phiếu đang chờ người xác minh.",

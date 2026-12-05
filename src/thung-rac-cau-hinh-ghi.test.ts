@@ -418,3 +418,41 @@ test("Ruling 20 (quyết định 12 — vai của phần TỔ CHỨC): phiếu �
   assert.equal(chuaChon.json.loaiToChuc, null);
   assert.equal(coVaiDaXoa.text, chuaChon.text, "GET phiếu có vai tổ chức đã xoá ≠ chính phiếu đó khi chưa chọn vai tổ chức");
 });
+
+test("Ruling 24 — hàng chờ văn phòng: phiếu CÁ NHÂN cần bổ sung có vai trò đã xoá ⇒ dòng `chiToChuc: false` (vai rỗng — giao diện «—»); phiếu chỉ làm cho tổ chức ⇒ `chiToChuc: true`; trường tính từ cột thô nên giống hệt trước và sau khi xoá", async () => {
+  const w = setup();
+  chinhSachRiengTuThu(w);
+  const loai = await themLoai(w, "Vai Hàng Chờ Qzvwk");
+  const CA_NHAN = "DK_QWRTZXVH";
+  const CHI_TO_CHUC = "DK_QWRTZXVG";
+  await phieuCuaNguoiDangKy(w, CA_NHAN, loai);
+  w.sqlite.prepare("INSERT INTO dk_registration (id, kind, status, role_code, created_at, updated_at) VALUES (?, 'PERSON', 'DANG_DIEN', '', ?, ?)").run(CHI_TO_CHUC, PHIEU_AT, PHIEU_AT);
+  w.sqlite.prepare("UPDATE dk_registration SET org_role_code = 'TRAVEL_AGENCY' WHERE id = ?").run(CHI_TO_CHUC); // vai của tổ chức đặt trước lần gửi đầu (trigger khoá sau đó)
+  // Bản khai 1 đã gửi, CHỜ XÁC MINH (đúng bộ cột câu chèn thật — khuôn ruling 20); phiếu cá nhân rồi «Cần bổ sung» bằng lệnh thật của người xác minh.
+  for (const [id, so] of [[CA_NHAN, "915"], [CHI_TO_CHUC, "914"]] as const) {
+    w.sqlite.prepare(`INSERT INTO dk_submission (id, registration_id, version, family_name, given_name, birth_date, address_value, phone_value, phone_key, document_type_code, document_number, number_key, issued_date, issued_place,
+        expiry_date, policy_id, consented_at, created_at, updated_at) VALUES (?, ?, 1, 'Phạm', 'Hàng Chờ', '1990-05-06', '12 Đường Thử, Nha Trang', ?, ?, 'CCCD', ?, ?, '2021-01-02', 'Cục thử', '2040-01-02', (SELECT id FROM pty_privacy_policy LIMIT 1), ?, ?, ?)`)
+      .run(`sub-${id}`, id, `0648 352 ${so}`, `0648352${so}`, `099 285 937 ${so}`, `099285937${so}`, PHIEU_AT, PHIEU_AT, PHIEU_AT);
+    w.sqlite.prepare("UPDATE dk_registration SET current_version = 1, submitted_at = ? WHERE id = ?").run(PHIEU_AT, id);
+    w.sqlite.prepare("UPDATE dk_registration SET status = 'CHO_XAC_MINH' WHERE id = ?").run(id);
+  }
+  const bs = await w.call("POST", `/api/dang-ky/phieu/${CA_NHAN}/bo-sung`, { as: XM, body: { phienBan: 1, lyDo: "KHONG_DOC_DUOC" } });
+  assert.equal(bs.status, 200, bs.text);
+  const dong = async (id: string) => {
+    const r = await w.call("GET", "/api/dang-ky/hang-cho", { as: XM });
+    assert.equal(r.status, 200, r.text);
+    const d = r.json.phieu.find((x: { id: string }) => x.id === id);
+    assert.ok(d, `hàng chờ thiếu ${id}: ${r.text.slice(0, 300)}`);
+    return d as { loai: string; tenLoai: string; chiToChuc: unknown; trangThai: string };
+  };
+  const truocCn = await dong(CA_NHAN);
+  assert.deepEqual([truocCn.trangThai, truocCn.loai, truocCn.tenLoai, truocCn.chiToChuc], ["CAN_BO_SUNG", loai, "Vai Hàng Chờ Qzvwk", false], "đối chứng: phiếu cá nhân còn vai sống");
+  const truocTc = await dong(CHI_TO_CHUC);
+  assert.deepEqual([truocTc.loai, truocTc.tenLoai, truocTc.chiToChuc], ["", "", true], "phiếu chỉ làm cho tổ chức: vai cá nhân rỗng, trường đúng");
+  await xoaVai(w, loai);
+  const sauCn = await dong(CA_NHAN);
+  assert.deepEqual([sauCn.loai, sauCn.tenLoai], ["", ""], "ruling 21: phiếu còn sửa được mang vai trò đã xoá ⇒ như chưa chọn vai");
+  assert.equal(sauCn.chiToChuc, false, "ruling 24: phiếu CÁ NHÂN có vai đã xoá KHÔNG phải «chỉ làm cho tổ chức»");
+  assert.equal(sauCn.chiToChuc, truocCn.chiToChuc, "trường tính từ cột thô: giống hệt trước khi xoá (không lộ gì về dữ liệu đã xoá)");
+  assert.equal((await dong(CHI_TO_CHUC)).chiToChuc, true);
+});

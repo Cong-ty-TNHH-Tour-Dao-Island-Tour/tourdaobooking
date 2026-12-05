@@ -25,7 +25,7 @@ import {
 import { kiemDat, kiemKetLuan, kiemLyDo, laMaPhieu, laMaTep, loiLoXacMinh, mucBatBuoc, mucChuaDat, type KetQuaMuc } from "./xac-minh.ts";
 import { TRANG_THAI_CUA_THU, docLenhThu, maLenhThu } from "./rules.ts";
 import { guiThuSauLo } from "./thu-bao.ts";
-import { kiemVaiKhiDuyet, vaiPhieuChoVanPhong } from "./vai.ts";
+import { kiemVaiKhiDuyet, laPhieuChiToChuc, vaiPhieuChoVanPhong } from "./vai.ts";
 
 type Staff = Ctx<"office">["staff"];
 
@@ -72,9 +72,10 @@ export async function xemHangCho({ env, staff }: Ctx<"staff">): Promise<Response
   // `thu` = thư báo mới nhất của phiếu (loại + chờ / đã gửi / lỗi — ADR-0206 Đ13); `conNua` = còn phiếu ngoài trần (rà soát cuối I-4).
   const { ds, conNua } = await hangCho(env.DB, { xacMinh: can(staff, "registration.verify") && can(staff, "party.view"), duyet: can(staff, "registration.approve") });
   const [ten, daXoa] = await Promise.all([tenLoaiVai(env.DB), maLoaiDoiTacDaXoa(env.DB)]);
-  // Ruling 21: phiếu còn sửa được mang vai trò ở Thùng rác ⇒ như chưa chọn vai (`loai` rỗng như phiếu «chỉ tổ chức»).
+  // Ruling 21: phiếu còn sửa được mang vai trò ở Thùng rác ⇒ như chưa chọn vai (`loai` rỗng như phiếu «chỉ tổ chức»). Ruling 24: `chiToChuc` tính từ CỘT THÔ (vai cá nhân rỗng, có vai
+  // tổ chức) — giao diện chỉ ghi «Chỉ làm cho tổ chức» khi trường này đúng; trường cộng thêm, trang cũ không đọc vẫn chạy.
   const vai = (r: { role_code: string; status: string }) => vaiPhieuChoVanPhong(r.role_code, r.status, daXoa) ?? "";
-  return json({ phieu: ds.map((r) => ({ id: r.id, trangThai: r.status, loai: vai(r), tenLoai: ten.get(vai(r)) ?? vai(r), phienBan: r.current_version, guiLuc: r.submitted_at, thu: thuCuaDong(r) })), conNua });
+  return json({ phieu: ds.map((r) => ({ id: r.id, trangThai: r.status, loai: vai(r), tenLoai: ten.get(vai(r)) ?? vai(r), chiToChuc: laPhieuChiToChuc(r), phienBan: r.current_version, guiLuc: r.submitted_at, thu: thuCuaDong(r) })), conNua });
 }
 
 /**
