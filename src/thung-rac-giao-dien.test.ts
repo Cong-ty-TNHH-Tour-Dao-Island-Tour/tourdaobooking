@@ -185,6 +185,10 @@ test("trang «Dữ liệu đã xoá»: khối rỗng gọn khi trang còn dữ l
   assert.match(css, /@container khoi \(min-width: 560px\) \{ body\[data-khung-goc\] \.ds-dong > \.dong\[data-nut-xuong\] > \.dong-chu \{ flex-basis: var\(--kg-cot-dai\); \}/);
 });
 
-test("Quản lý tài khoản: ô nút cuối dòng của bảng đủ rộng cho hai hàng cân (không nút lẻ ở hàng thứ ba) khi khối hẹp hơn 1040", () => {
-  assert.match(tho("public/app.css"), /@container khoi \(min-width: 800px\) \{ body\[data-khung-goc="danh-sach"\] \.bang td > \.hang\[data-mot-hang\] \{ min-width: calc\(var\(--kg-cot-dai\) \* 2\); \}/);
+// Ô nút cuối dòng KHÔNG đặt bề rộng tối thiểu: luật «hai cột chuẩn từ khối 800» (f96943e6a, 92f9ade65) đẩy bảng /staff và /sessions thò ra ngoài khối ở
+// cửa sổ 860–1180 — lượt kiểm GitHub 47465670412 (đo khung gốc mảnh 2, 3) đỏ khi nhập. Trả về luật của bản chính; nút lẻ hàng ba ở /staff là việc riêng.
+test("bảng danh sách: ô nút cuối dòng không có bề rộng tối thiểu (bảng không thò ra ngoài khối ở khối 800–1039)", () => {
+  const css = tho("public/app.css");
+  assert.doesNotMatch(css, /\.bang td > \.hang\[data-mot-hang\] \{[^}]*min-width/);
+  assert.match(css, /@container khoi \(min-width: 1040px\) \{ body\[data-khung-goc="danh-sach"\] \.bang td > \.hang\[data-mot-hang\] \{ flex-wrap: nowrap; \} \}/);
 });

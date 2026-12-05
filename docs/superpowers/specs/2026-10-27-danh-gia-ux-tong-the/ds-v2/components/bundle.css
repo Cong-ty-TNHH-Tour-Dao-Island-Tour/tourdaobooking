@@ -853,9 +853,7 @@ body[data-khung-goc="danh-sach"] .bang[data-cot-phu="an"] [data-manh] { display:
 body[data-khung-goc="danh-sach"] .bang [data-manh] > * { white-space: nowrap; }
 body[data-khung-goc="danh-sach"] .bang td[data-co] { width: 1%; }
 body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { justify-content: flex-end; white-space: nowrap; }
-/* Khối hẹp hơn 1040: ô nút đủ rộng cho hai hàng cân (không để một nút lẻ ở hàng thứ ba — sửa sau đánh giá giao diện 5/12/2026, /staff). */
-@container khoi (min-width: 800px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { min-width: calc(var(--kg-cot-dai) * 2); } }
-@container khoi (min-width: 1040px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { flex-wrap: nowrap; min-width: 0; } }
+@container khoi (min-width: 1040px) { body[data-khung-goc="danh-sach"] .bang td > .hang[data-mot-hang] { flex-wrap: nowrap; } }
 /* .thanh-loc[data-o-deu] (thanh lọc có nhãn trên ô, như Danh bạ): mọi ô cùng một bề rộng cơ sở (điện thoại: mỗi ô kín hàng), nút canh đáy ngang ô nhập;
    vùng nội dung hẹp hơn 560 thì ô tích đứng riêng một hàng, các nút chung hàng dưới. */
 body[data-khung-goc="danh-sach"] .thanh-loc[data-o-deu] { align-items: flex-end; }
