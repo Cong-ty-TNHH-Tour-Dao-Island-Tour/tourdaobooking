@@ -13,13 +13,15 @@ import { can } from "../../shared/permissions";
 import { cauTuChoiXoa, CAU_TU_CHOI_XOA, quyenXoaCauHinhHoaHong } from "../../shared/quyen-xoa";
 import { route, type Route } from "../../shared/router";
 import { kiemLyDoTuyChon, kiemLyDoXoa, lyDoXoaDeLuu } from "../../shared/thung-rac";
-import { CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC, laLoiChuaTat, laLoiLoaiConHuong, loaiDaTat, MA_CHUA_TAT, MA_LOAI_CO_SAN } from "../../shared/thung-rac-cau-hinh";
+import {
+  CAU_CAP_CHUA_KHOA, CAU_CAP_KHONG_O_THUNG_RAC, CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC, capDaKhoa, laLoiChuaTat, laLoiLoaiConHuong, loaiDaTat, MA_CHUA_TAT, MA_LOAI_CO_SAN,
+} from "../../shared/thung-rac-cau-hinh";
 import {
   CAU_CHUA_KIEM_XOA, CHI_TOAN_QUYEN, DA_XOA, HTTP_TU_CHOI_XOA_BAN_GHI, laLoiDaXoa, loaiVuongXoa, lyDoCotThungRac, lyDoCua, thanVuongXoa, vuongSauGac,
 } from "../../shared/thung-rac-ho-so";
-import { beneficiaryRolesAll } from "./repository";
-import { MA_RE } from "./rules";
-import { cauGacLoaiConHuong } from "./thung-rac-repo";
+import { beneficiaryRolesAll, rateTierByCode } from "./repository";
+import { MA_RE, MUC_TA_RE } from "./rules";
+import { capTrongThungRac, cauChenThungRacCap, cauGacLoaiConHuong, cauKhoiPhucThungRacCap, danhSachThungRacCap, laVaDongMoThungRacCap } from "./thung-rac-repo";
 
 const CHUA_KIEM_DUOC = () => error(503, "unavailable", CAU_CHUA_KIEM_XOA);
 // Cùng câu với khối Hồ sơ, Dịch vụ — CHỜ CHỦ CHỌN ở Task 5 cùng các câu của trang.
@@ -27,6 +29,11 @@ const CHUA_DOC_DUOC_NGUOI_XOA = () => error(503, "unavailable", "Chưa đọc đ
 const LOAI_KHONG_CO = () => error(404, "not_found", "Không tìm thấy vai trò này.");
 const LOAI_CHUA_TAT = () => error(409, MA_CHUA_TAT, CAU_LOAI_CHUA_TAT);
 const LOAI_KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", CAU_LOAI_KHONG_O_THUNG_RAC);
+const CAP_KHONG_CO = () => error(404, "not_found", "Không tìm thấy cấp độ đại lý này.");
+const CAP_CHUA_KHOA = () => error(409, MA_CHUA_TAT, CAU_CAP_CHUA_KHOA);
+const CAP_KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", CAU_CAP_KHONG_O_THUNG_RAC);
+/** Cấp theo mã (kể cả cấp đã xoá — dòng giữ nguyên); mã sai dạng / không có ⇒ null (404, khuôn `timMuc`). */
+const capTheoMa = (db: D1Database, code: string) => (MUC_TA_RE.test(code) ? rateTierByCode(db, code) : Promise.resolve(null));
 
 /**
  * Một vai trò của DANH SÁCH ĐƯỢC HƯỞNG (năm vai có sẵn + loại do Kế toán thêm — cùng tập của màn «Vai người dùng»), kể cả vai trò đã xoá (danh sách không lọc ở đây). Hai cờ riêng:
@@ -44,11 +51,14 @@ export const thungRacHoaHongRoutes = (): Route[] => [
   // Trang «Thùng rác» — khối của bảng hoa hồng (Đ6): chỉ Toàn quyền (ô `data.restore`). Tên, ai xoá, lúc nào, lý do (NULL ⇒ giao diện hiện «Không nêu lý do»).
   route("GET", "/api/pricing/thung-rac", "office", async ({ env, staff, nhanNhanVien }) => {
     if (!can(staff, "data.restore")) return CHI_TOAN_QUYEN();
-    const loai = await danhSachThungRacLoaiDoiTac(env.DB);
-    const nhan = await nhanNhanVien([...new Set(loai.map((r) => r.deleted_by))]);
+    const [loai, cap] = await Promise.all([danhSachThungRacLoaiDoiTac(env.DB), danhSachThungRacCap(env.DB)]);
+    const nhan = await nhanNhanVien([...new Set([...loai, ...cap].map((r) => r.deleted_by))]);
     if (nhan === null) return CHUA_DOC_DUOC_NGUOI_XOA();
     const dong = (r: { deleted_by: string; deleted_at: string; reason: string | null }) => ({ nguoiXoa: nhan.get(r.deleted_by) ?? "", xoaLuc: r.deleted_at, lyDo: r.reason });
-    return json({ loaiDoiTac: loai.map((r) => ({ ma: r.code, ten: r.name, ...dong(r) })) } satisfies ThungRacHoaHongResponse);
+    return json({
+      loaiDoiTac: loai.map((r) => ({ ma: r.code, ten: r.name, ...dong(r) })),
+      cap: cap.map((r) => ({ ma: r.code, ten: r.name, ...dong(r) })),
+    } satisfies ThungRacHoaHongResponse);
   }),
 
   // XOÁ một vai trò. Thứ tự mã CỐ ĐỊNH (khuôn POST /api/catalog/:code/xoa): 403 thiếu mã (trước mọi câu đọc) → 404 → 403 ngoài phạm vi → 409 vai trò có sẵn → 400 lý do (để trống thì qua)
@@ -108,6 +118,62 @@ export const thungRacHoaHongRoutes = (): Route[] => [
       auditStatement(env.DB, { staffId: staff.id, action: "prc_partner_type_restored", at, targetType: "ledger", targetId: code, detail: lyDo }, "changes() > 0"),
     ]);
     if ((kq[0]?.meta?.changes ?? 0) === 0) return LOAI_KHONG_O_THUNG_RAC(); // người khác vừa khôi phục
+    return json({ ok: true });
+  }),
+
+  // XOÁ một cấp độ đại lý. Thứ tự mã CỐ ĐỊNH (khuôn vai trò): 403 thiếu mã → 404 → 403 ngoài phạm vi → 400 lý do → 409 đã ở Thùng rác → 409 chưa khoá → 503 → 409 còn vướng → lô ghi (câu gác
+  // → chèn dòng Thùng rác → nhật ký; ruling 12). «Khoá cấp» không dừng gắn đang áp: mọi gắn còn hiệu lực / sắp áp là điều kiện «còn vướng».
+  route("POST", "/api/pricing/muc-ta/:code/xoa", "office", async (ctx) => {
+    const { env, request, params, staff } = ctx;
+    if (!can(staff, "data.trash")) return error(403, "khong_co_quyen_xoa", CAU_TU_CHOI_XOA.khong_co_quyen_xoa);
+    const cap = await capTheoMa(env.DB, params.code ?? "");
+    if (!cap) return CAP_KHONG_CO();
+    const quyen = quyenXoaCauHinhHoaHong(staff);
+    if (!quyen.duoc) return error(HTTP_TU_CHOI_XOA_BAN_GHI(quyen.ma), quyen.ma, cauTuChoiXoa(quyen.ma, "hoa_hong"));
+    const raw = await readJson(request);
+    const loiLyDo = kiemLyDoTuyChon(lyDoCua(raw));
+    if (loiLyDo) return error(400, "ly_do", loiLyDo);
+    if (await capTrongThungRac(env.DB, cap.code)) return DA_XOA();
+    if (!capDaKhoa(cap)) return CAP_CHUA_KHOA();
+    const vuong = await ctx.vuongXoaCauHinh("cap", cap.code);
+    if (vuong === null) return CHUA_KIEM_DUOC();
+    if (vuong.length > 0) return json(thanVuongXoa(vuong), 409);
+    const cauGac = await ctx.cauGacXoaCauHinh("cap", cap.code);
+    if (cauGac === null) return CHUA_KIEM_DUOC();
+    const at = new Date().toISOString();
+    try {
+      await env.DB.batch([
+        ...cauGac,
+        cauChenThungRacCap(env.DB, { code: cap.code, at, by: staff.id, lyDo: lyDoCotThungRac(lyDoCua(raw)) }),
+        auditStatement(env.DB, { staffId: staff.id, action: "prc_rate_tier_trashed", at, targetType: "ledger", targetId: cap.code, detail: lyDoXoaDeLuu(lyDoCua(raw)) }),
+      ]);
+    } catch (e) {
+      if (laVaDongMoThungRacCap(e) || laLoiDaXoa(e)) return DA_XOA();
+      if (laLoiChuaTat(e)) return CAP_CHUA_KHOA(); // «Mở lại cấp» chen giữa lúc kiểm và lúc ghi (trigger ruling 11)
+      const ma = loaiVuongXoa(e);
+      if (ma !== null) return json(thanVuongXoa(vuongSauGac((await ctx.vuongXoaCauHinh("cap", cap.code)) ?? [], ma)), 409);
+      throw e;
+    }
+    return json({ ok: true });
+  }),
+
+  // KHÔI PHỤC cấp (Đ6): chỉ Toàn quyền, bắt buộc lý do; cấp trở lại VẪN KHOÁ (ADR-0164 Đ5).
+  route("POST", "/api/pricing/muc-ta/:code/khoi-phuc", "office", async ({ env, request, params, staff }) => {
+    if (!can(staff, "data.restore")) return CHI_TOAN_QUYEN();
+    const code = params.code ?? "";
+    if (!MUC_TA_RE.test(code)) return CAP_KHONG_CO();
+    const raw = await readJson(request);
+    const loiLyDo = kiemLyDoXoa(lyDoCua(raw));
+    if (loiLyDo) return error(400, "ly_do", loiLyDo);
+    const lyDo = String(lyDoCua(raw)).trim();
+    if (!(await capTheoMa(env.DB, code))) return CAP_KHONG_CO();
+    if (!(await capTrongThungRac(env.DB, code))) return CAP_KHONG_O_THUNG_RAC();
+    const at = new Date().toISOString();
+    const kq = await env.DB.batch([
+      cauKhoiPhucThungRacCap(env.DB, { code, at, by: staff.id, lyDo }),
+      auditStatement(env.DB, { staffId: staff.id, action: "prc_rate_tier_restored", at, targetType: "ledger", targetId: code, detail: lyDo }, "changes() > 0"),
+    ]);
+    if ((kq[0]?.meta?.changes ?? 0) === 0) return CAP_KHONG_O_THUNG_RAC();
     return json({ ok: true });
   }),
 ];

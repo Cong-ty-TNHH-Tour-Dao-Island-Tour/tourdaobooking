@@ -10,7 +10,7 @@ import { A, ADM, PARTNER, SUP } from "../tests/audit/xac-nhan-khung.mjs";
 import { CAU_DA_XOA, CHU_KHONG_NEU_LY_DO } from "./shared/thung-rac.ts";
 import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA } from "./shared/quyen-xoa.ts";
 import { CAU_CHUA_KIEM_XOA, CAU_VUONG_XOA, MA_CON_VUONG, type MaVuongXoa } from "./shared/thung-rac-ho-so.ts";
-import { CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC } from "./shared/thung-rac-cau-hinh.ts";
+import { CAU_CAP_CHUA_KHOA, CAU_CAP_KHONG_O_THUNG_RAC, CAU_LOAI_CHUA_TAT, CAU_LOAI_CO_SAN, CAU_LOAI_KHONG_O_THUNG_RAC } from "./shared/thung-rac-cau-hinh.ts";
 
 interface Check { code: string; sql: string; level: string; mode?: "rows"; dem?: (rows: unknown[]) => number }
 const { CHECKS, demViPham } = (await import(new URL("../scripts/audit-checks.mjs", import.meta.url).href)) as { CHECKS: Check[]; demViPham: (c: Check, rows: unknown[]) => number };
@@ -365,4 +365,184 @@ test("vai trò — Trọng tâm 4: còn trong danh sách mở đăng ký ⇒ 409
   assert.equal(await coMo(), false, "bật lại sau khôi phục KHÔNG tự mở đăng ký cho vai trò đó");
   const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
   assert.equal(JSON.stringify(cs.json).includes(`"${x}"`) && cs.json.loaiMo?.includes?.(x), false, "danh sách mở của chính sách không có mã vai trò");
+});
+
+// ---- Cấp độ đại lý -----------------------------------------------------------------------------------------------------------------------------------------------------
+/** Thêm cấp QUA ROUTE (Kế toán). Trả mã `MT_…`. */
+async function themCap(w: W, ten = mid("Cấp thử")): Promise<string> {
+  const r = await w.call("POST", "/api/pricing/muc-ta", { as: KT, body: { ten } });
+  assert.equal(r.status, 201, r.text);
+  return r.json.muc.code as string;
+}
+async function khoaCap(w: W, code: string, mo = false) {
+  const r = await w.call("POST", `/api/pricing/muc-ta/${code}/${mo ? "bat" : "tat"}`, { as: KT });
+  assert.equal(r.status, 200, r.text);
+}
+const xoaCap = (w: W, as: string, code: string, lyDo?: unknown) => w.call("POST", `/api/pricing/muc-ta/${code}/xoa`, { as, body: than(lyDo) });
+const kpCap = (w: W, as: string, code: string, lyDo: unknown) => w.call("POST", `/api/pricing/muc-ta/${code}/khoi-phuc`, { as, body: than(lyDo) });
+const dongMoCap = (w: W, code: string) => (w.q("SELECT reason, deleted_by FROM prc_rate_tier_trash WHERE tier_code = ? AND restored_at IS NULL", code) as { reason: string | null; deleted_by: string }[]).map((x) => ({ ...x }));
+/** Cấp riêng của một hồ sơ mang vai được hưởng — ĐÚNG bộ cột của câu `party_tier_insert`. Trả mã hồ sơ. */
+async function capRieng(w: W, tier: string, tu: string, den: string | null): Promise<string> {
+  const p = hoSo(w);
+  vai(w, p, await themLoai(w), ngayVn(-60), null);
+  w.sqlite.prepare("INSERT INTO prc_party_tier (id, party_id, tier_code, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, 's', ?, 's')")
+    .run(crypto.randomUUID(), p, tier, tu, den, T0, T0);
+  return p;
+}
+/** Mức của cấp — ĐÚNG bộ cột của câu `rule_insert` (đích = cấp). */
+const mucCap = (w: W, tier: string, tu: string, den: string | null) => {
+  const id = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO prc_commission_rule (id, target_party_id, target_role_code, scope, catalog_code, group_code, kind, rate_bp, per_pax_amount, valid_from_date, valid_to_date, note,
+    created_at, created_by, updated_at, updated_by, target_tier_code) VALUES (?, NULL, NULL, 'ALL', NULL, NULL, 'RATE', 300, NULL, ?, ?, NULL, ?, 's', ?, 's', ?)`).run(id, tu, den, T0, T0, tier);
+  return id;
+};
+/** Mức giảm phí đưa đón theo cấp — câu `transfer_discount_insert` (mở), rồi `transfer_discount_close` khi cần ngày cuối. */
+function giamPhi(w: W, tier: string, tu: string, den: string | null) {
+  const id = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO prc_transfer_fee_tier_discount (id, tier_code, amount, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 10000, ?, NULL, ?, 's', ?, 's')").run(id, tier, tu, T0, T0);
+  if (den !== null) w.sqlite.prepare("UPDATE prc_transfer_fee_tier_discount SET valid_to_date = ?, updated_at = ?, updated_by = 's' WHERE id = ? AND updated_at = ? AND valid_to_date IS NULL").run(den, AT, id, T0);
+}
+/** Mức phí đưa đón có điều kiện «cấp» — đúng bộ cột của hai câu chèn (khuôn bài Task 2). */
+function phiTheoCap(w: W, tier: string, tu: string, den: string | null) {
+  const id = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO prc_transfer_fee_rule (id, kind, amount, valid_from_date, valid_to_date, condition_sig, note, created_at, created_by, updated_at, updated_by) VALUES (?, 'PER_PAX', 50000, ?, ?, ?, NULL, ?, 's', ?, 's')").run(id, tu, den, `sig-${id}`, T0, T0);
+  w.sqlite.prepare("INSERT INTO prc_transfer_fee_condition (rule_id, key_code, value, created_at, created_by, updated_at, updated_by) VALUES (?, 'TIER', ?, ?, 's', ?, 's')").run(id, tier, T0, T0);
+}
+const VIEC_CAP: { ma: MaVuongXoa; dangAp: (w: W, code: string) => Promise<void> | void; daHet?: (w: W, code: string) => Promise<void> | void }[] = [
+  { ma: "ct_gan_loai", dangAp: async (w, code) => { ganCap(w, await themLoai(w), code, ngayVn(3), null); }, daHet: async (w, code) => { ganCap(w, await themLoai(w), code, ngayVn(-30), ngayVn(-1)); } },
+  { ma: "ct_gan_doi_tac", dangAp: async (w, code) => { await capRieng(w, code, ngayVn(-3), null); }, daHet: async (w, code) => { await capRieng(w, code, ngayVn(-30), ngayVn(-1)); } },
+  {
+    ma: "ct_muc_hoa_hong",
+    dangAp: (w, code) => { mucCap(w, code, ngayVn(-5), null); },
+    daHet: (w, code) => {
+      mucCap(w, code, ngayVn(-60), ngayVn(-31));
+      const huy = mucCap(w, code, ngayVn(-30), null);
+      w.sqlite.prepare("UPDATE prc_commission_rule SET voided_at = ?, voided_by = 's', updated_at = ? WHERE id = ?").run(AT, AT, huy);
+    },
+  },
+  {
+    ma: "ct_cap_tu_dang_ky",
+    dangAp: async (w, code) => { const l = await themLoai(w); await cho(); capDangKy(w, l, code, new Date().toISOString()); },
+    daHet: async (w, code) => { const l = await themLoai(w); await cho(); capDangKy(w, l, code, new Date().toISOString()); await cho(); capDangKy(w, l, null, new Date().toISOString()); },
+  },
+  { ma: "ct_giam_phi", dangAp: (w, code) => giamPhi(w, code, ngayVn(2), null), daHet: (w, code) => giamPhi(w, code, ngayVn(-30), ngayVn(-1)) },
+  { ma: "ct_dieu_kien_phi", dangAp: (w, code) => phiTheoCap(w, code, ngayVn(-3), null), daHet: (w, code) => phiTheoCap(w, code, ngayVn(-30), ngayVn(-1)) },
+  // Số gợi ý Trả sau theo cấp: bảng không xoá, không ngày hiệu lực — không có bản «đã hết» (câu hỏi cho người điều phối ở báo cáo Task 3).
+  {
+    ma: "ct_goi_y_tra_sau",
+    dangAp: async (w, code) => { const r = await w.call("PUT", `/api/tra-sau/goi-y/${code}`, { as: SUP, body: { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 } }); assert.equal(r.status, 200, r.text); },
+  },
+];
+
+test("cấp — tiêu chí 1, 5, 12: thiếu mã ⇒ 403; Quản lý bán hàng / tài khoản lai ⇒ 403 ngoài phạm vi; cấp đang mở ⇒ 409 chưa khoá; Kế toán xoá được, nhật ký mã không tên; khôi phục chỉ Toàn quyền, bắt buộc lý do, cấp VẪN KHOÁ; khôi phục hai lần ⇒ 409; trang Thùng rác có khối Cấp", async () => {
+  {
+    // Tài khoản lai dựng ở thế giới riêng: hình dạng kiểu cũ của nó vi phạm sẵn R-LC-1c (bài dưới so luật fail = 0).
+    const wl = setup();
+    seedStaff(wl.sqlite, { id: LAI, phone: "0907238364", name: "Lai Kế Đối", perms: ["ACCOUNTING", "PARTNER", "DATA_TRASH"] });
+    const cl = await themCap(wl);
+    assert.deepEqual((await xoaCap(wl, LAI, cl)).json.error, { code: "ngoai_pham_vi", message: CAU_NGOAI_PHAM_VI_THEO_LOAI.hoa_hong });
+  }
+  const w = setup();
+  const c = await themCap(w, "Cấp Xoá Zq8");
+  for (const as of [ADM, A]) assert.equal(ma(await xoaCap(w, as, c)), "khong_co_quyen_xoa", as);
+  const ql = await xoaCap(w, QL, c);
+  assert.equal(ql.status, 403, ql.text);
+  assert.deepEqual(ql.json.error, { code: "ngoai_pham_vi", message: CAU_NGOAI_PHAM_VI_THEO_LOAI.hoa_hong });
+  assert.equal((await xoaCap(w, KT, "MT_KHONGCOX")).status, 404);
+  assert.equal((await xoaCap(w, KT, "sai dạng")).status, 404);
+  const dangMo = await xoaCap(w, KT, c);
+  assert.equal(dangMo.status, 409, dangMo.text);
+  assert.deepEqual(dangMo.json.error, { code: "chua_tat", message: CAU_CAP_CHUA_KHOA });
+  await khoaCap(w, c);
+  const chup = () => w.q("SELECT * FROM prc_rate_tier WHERE code = ?", c);
+  const truoc = chup();
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "trước khi xoá");
+  const r = await xoaCap(w, KT, c);
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(dongMoCap(w, c), [{ reason: null, deleted_by: KT }]);
+  assert.deepEqual(chup(), truoc, "xoá không sửa dòng nào của cấp");
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi xoá");
+  const nk = nhatKy(w, "prc_rate_tier_trashed", c);
+  assert.deepEqual(nk, [{ staff_id: KT, target_type: "ledger", target_id: c, detail: CHU_KHONG_NEU_LY_DO }]);
+  assert.equal(JSON.stringify(nk).includes("Zq8"), false);
+  assert.deepEqual((await xoaCap(w, QT, c)).json, { error: { code: "da_xoa", message: CAU_DA_XOA } });
+  const tr = await w.call("GET", "/api/pricing/thung-rac", { as: SUP });
+  assert.deepEqual(tr.json.cap.map((x: { ma: string; ten: string; nguoiXoa: string }) => [x.ma, x.ten, x.nguoiXoa]), [[c, "Cấp Xoá Zq8", "Kế Toán Xoá"]]);
+  for (const as of [KT, QT]) assert.equal((await kpCap(w, as, c, LY_DO_KP)).status, 403, `tiêu chí 12: ${as}`);
+  assert.equal((await kpCap(w, SUP, c, "")).status, 400);
+  assert.equal((await kpCap(w, SUP, c, LY_DO_KP)).status, 200);
+  assert.deepEqual(chup(), truoc, "khôi phục: y nguyên, vẫn khoá");
+  assert.deepEqual(nhatKy(w, "prc_rate_tier_restored", c), [{ staff_id: SUP, target_type: "ledger", target_id: c, detail: LY_DO_KP }]);
+  assert.deepEqual((await kpCap(w, SUP, c, LY_DO_KP)).json.error, { code: "khong_o_thung_rac", message: CAU_CAP_KHONG_O_THUNG_RAC });
+  assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi khôi phục");
+  assert.equal((await xoaCap(w, KT, c)).status, 200, "khôi phục (vẫn khoá) rồi xoá lại được");
+});
+
+test("cấp — từng thứ «đang áp» (vai trò đang gắn kể cả sắp áp — ruling 5, cấp riêng của đối tác, mức của cấp, cấp tự đăng ký, giảm phí, phí đưa đón theo cấp, số gợi ý Trả sau) ⇒ 409 nêu đúng tên việc; bản đã hết không chặn", async () => {
+  const w = setup();
+  for (const v of VIEC_CAP) {
+    const c = await themCap(w);
+    await v.dangAp(w, c);
+    await khoaCap(w, c);
+    const r = await xoaCap(w, KT, c);
+    assert.equal(r.status, 409, `${v.ma}: ${r.text}`);
+    assert.deepEqual(r.json.vuong, [{ ma: v.ma, cau: CAU_VUONG_XOA[v.ma](1) }], v.ma);
+    assert.deepEqual(dongMoCap(w, c), [], `${v.ma}: không dòng Thùng rác`);
+  }
+  const ok = await themCap(w);
+  for (const v of VIEC_CAP) await v.daHet?.(w, ok);
+  await khoaCap(w, ok);
+  const r = await xoaCap(w, KT, ok);
+  assert.equal(r.status, 200, r.text);
+});
+
+test("cấp — ruling 10: cấp riêng của hồ sơ đã xoá vẫn chặn, câu «trong đó N hồ sơ đã xoá»; ruling 12: câu gác trước câu chèn; số gợi ý Trả sau (billing, không trigger) chen giữa ⇒ cả lô lui; «Mở lại cấp» chen giữa ⇒ 409 chưa khoá", async () => {
+  const w = setup();
+  const c = await themCap(w);
+  const p = await capRieng(w, c, ngayVn(-3), null);
+  await capRieng(w, c, ngayVn(-3), ngayVn(1));
+  hoSoVaoThungRac(w, p);
+  await khoaCap(w, c);
+  const r = await xoaCap(w, KT, c);
+  assert.deepEqual(r.json.vuong, [{ ma: "ct_gan_doi_tac", cau: CAU_VUONG_XOA.ct_gan_doi_tac(2) }, { ma: "ct_doi_tac_da_xoa", cau: CAU_VUONG_XOA.ct_doi_tac_da_xoa(1) }]);
+  assert.doesNotMatch(r.json.error.message, /Thùng rác/);
+
+  const c2 = await themCap(w);
+  await khoaCap(w, c2);
+  let cau: string[] = [];
+  w.chenTruocLo((stmts: { sql?: string; query?: string }[]) => {
+    const ds = stmts.map(sqlCua);
+    if (!ds.some((x) => x.includes("INSERT INTO prc_rate_tier_trash"))) return false;
+    cau = ds;
+    return true;
+  }, () => w.sqlite.prepare("INSERT INTO bil_credit_tier_default (tier_code, limit_amount, term_hours, grace_hours, created_at, created_by, updated_at, updated_by) VALUES (?, 1000000, 24, 0, ?, 's', ?, 's')").run(c2, AT, AT));
+  const r2 = await xoaCap(w, KT, c2);
+  assert.equal(r2.status, 409, r2.text);
+  assert.deepEqual(r2.json.vuong, [{ ma: "ct_goi_y_tra_sau", cau: CAU_VUONG_XOA.ct_goi_y_tra_sau(1) }]);
+  const viTri = cau.findIndex((x) => x.includes("INSERT INTO prc_rate_tier_trash"));
+  const gac = cau.map((x, i) => (laCauGac(x) ? i : -1)).filter((i) => i >= 0);
+  assert.ok(gac.length >= 7 && gac.every((i) => i < viTri), `mọi câu gác đứng trước câu chèn (ruling 12): ${gac.length}`);
+  assert.deepEqual(dongMoCap(w, c2), []);
+
+  const c3 = await themCap(w);
+  await khoaCap(w, c3);
+  w.chenTruocLo((stmts: { sql?: string; query?: string }[]) => stmts.map(sqlCua).some((x) => x.includes("INSERT INTO prc_rate_tier_trash")), () => w.sqlite.prepare("UPDATE prc_rate_tier SET active = 1 WHERE code = ?").run(c3));
+  const r3 = await xoaCap(w, KT, c3);
+  assert.deepEqual(r3.json.error, { code: "chua_tat", message: CAU_CAP_CHUA_KHOA }, "trigger xoa_cap_trash_chua_tat");
+});
+
+test("cấp — Trọng tâm 5: thêm hoặc đổi tên trùng tên cấp đã xoá ⇒ 409 câu có sẵn (muc_trung), không nói đó là bản ghi đã xoá", async () => {
+  const w = setup();
+  const c = await themCap(w, "Cấp Trùng Đã Xoá");
+  await khoaCap(w, c);
+  assert.equal((await xoaCap(w, KT, c)).status, 200);
+  const them = await w.call("POST", "/api/pricing/muc-ta", { as: KT, body: { ten: "Cấp Trùng Đã Xoá" } });
+  assert.equal(them.status, 409, them.text);
+  assert.deepEqual(them.json.error, { code: "muc_trung", message: "Đã có cấp độ đại lý với tên này." });
+  const song = await themCap(w, "Cấp Sống Khác");
+  const ds = await w.call("GET", "/api/pricing/muc-ta", { as: KT });
+  const ban = ds.json.muc.find((m: { code: string }) => m.code === song);
+  const doiTen = await w.call("PATCH", `/api/pricing/muc-ta/${song}`, { as: KT, body: { ten: "Cấp Trùng Đã Xoá", updatedAt: ban.updatedAt } });
+  assert.equal(doiTen.status, 409, doiTen.text);
+  assert.deepEqual(doiTen.json.error, { code: "muc_trung", message: "Đã có cấp độ đại lý với tên này." });
 });

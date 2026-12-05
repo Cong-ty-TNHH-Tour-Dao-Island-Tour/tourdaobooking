@@ -1280,6 +1280,8 @@ export { nhacHanTraSau, nhacHanTraSauAnToan } from "./tra-sau-nhac";
 export { dauTraSauDichVu } from "./tra-sau-dich-vu-route";
 // ADR-0238 Phần 3 (Task 2): dấu «Trả sau theo dịch vụ» còn mở chặn Xoá dịch vụ + câu gác cùng hằng — CHỈ gốc lắp ráp gọi.
 export { cauGacDauTraSauTheoDichVu, demDauTraSauTheoDichVu } from "./tra-sau-dich-vu-repo";
+// ADR-0238 Phần 3 (Task 3): số gợi ý Trả sau theo cấp chặn Xoá cấp độ đại lý (chỉ máy chủ — billing không có cạnh tới pricing). CHỈ gốc lắp ráp gọi.
+export { cauGacGoiYTraSauTheoCap, demGoiYTraSauTheoCap } from "./tra-sau-repo";
 // ADR-0182 Đ2 mục 2: số của phiếu công nợ MỘT đơn (phần nghiệp vụ «Công nợ đại lý»). KHÔNG tự kiểm quyền — route của receipt hỏi `xemDuocPhieuCongNo` trước.
 export { phieuCongNoCuaDon } from "./cong-no-dai-ly";
 // ADR-0182 phần B: số của phiếu kèm phần khoản nộp + DTO khoản nộp — route phiếu của receipt gọi SAU `xemDuocPhieuCongNo`. KHÔNG tự kiểm quyền.

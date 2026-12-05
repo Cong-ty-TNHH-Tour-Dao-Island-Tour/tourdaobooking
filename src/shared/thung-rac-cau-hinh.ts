@@ -4,8 +4,8 @@
 // Mã chặn «còn vướng» (`DAU_VUONG_XOA`, `CAU_VUONG_XOA`) ở src/shared/thung-rac-ho-so.ts (tiền tố dv_ cho dịch vụ) — dùng lại `loaiVuongXoa`, `vuongTuDem`, `thanVuongXoa`, `vuongSauGac`.
 // KHÔNG thêm gì vào src/shared/thung-rac.ts: tệp đó nằm trong gói trang Đơn hàng (trần dư 0 byte). Import kèm đuôi .ts. Test cạnh tệp: thung-rac-cau-hinh.test.ts.
 
-/** Loại cấu hình xoá được: dịch vụ (Task 2); vai trò — loại đối tác của bảng hoa hồng (Task 3). */
-export type LoaiCauHinhXoa = "dich_vu" | "loai_doi_tac";
+/** Loại cấu hình xoá được: dịch vụ (Task 2); vai trò — loại đối tác của bảng hoa hồng, cấp độ đại lý (Task 3). */
+export type LoaiCauHinhXoa = "dich_vu" | "loai_doi_tac" | "cap";
 
 /**
  * Câu 503 của cổng ghi `ctx.chanGhiCauHinhDaXoa` khi không đọc được Thùng rác (hàm tiêm thiếu / đọc lỗi / loại chưa dựng) — từ chối kín, không đoán «còn sống» (khuôn `CAU_CHUA_KIEM_HO_SO`).
@@ -15,6 +15,7 @@ export const CAU_CHUA_KIEM_CAU_HINH: Readonly<Record<LoaiCauHinhXoa, string>> = 
   dich_vu: "Chưa kiểm được dịch vụ này. Thử lại sau ít phút.",
   // ADR-0238 Phần 3, Task 3 — CHỜ CHỦ CHỌN, khai bảng tham chiếu «Câu báo của lệnh Xoá và Khôi phục vai trò, cấp độ đại lý, mức hoa hồng».
   loai_doi_tac: "Chưa kiểm được vai trò này. Thử lại sau ít phút.",
+  cap: "Chưa kiểm được cấp độ đại lý này. Thử lại sau ít phút.",
 };
 
 /**
@@ -51,3 +52,9 @@ export const CAU_LOAI_KHONG_O_THUNG_RAC = "Vai trò này không còn trong dữ 
 /** Dấu câu gác «dòng được hưởng vẫn tắt» trong lô Xoá vai trò (pricing dựng): ai đó bật lại giữa lúc đọc và lúc ghi ⇒ cả lô lui, route trả 409 «chưa tắt». */
 export const DAU_LOAI_CON_HUONG = "xoa_cau_hinh_loai_con_duoc_huong";
 export const laLoiLoaiConHuong = (e: unknown): boolean => (e instanceof Error ? e.message : String(e)).includes(DAU_LOAI_CON_HUONG);
+
+// ---- Cấp độ đại lý — ADR-0238 Phần 3, Task 3. CHỜ CHỦ CHỌN (AI viết 2026-12-05), cùng khái niệm bảng tham chiếu với vai trò. ----
+/** «Đã khoá» của cấp — điều kiện bắt buộc để xoá: `prc_rate_tier.active = 0` (nút «Khoá cấp»); trigger `xoa_cap_trash_chua_tat` (ruling 11) xét cùng định nghĩa ở CSDL. */
+export const capDaKhoa = (c: { active: number }): boolean => c.active === 0;
+export const CAU_CAP_CHUA_KHOA = "Cấp độ đại lý này đang mở. Hãy «Khoá cấp» trước rồi mới xoá.";
+export const CAU_CAP_KHONG_O_THUNG_RAC = "Cấp độ đại lý này không còn trong dữ liệu đã xoá (có thể vừa được khôi phục). Tải lại để xem.";

@@ -166,6 +166,9 @@ export const AUDIT_ACTIONS = {
   prc_partner_type_trashed: { label: "Xoá vai người dùng", group: "ledger" },
   prc_partner_type_restored: { label: "Khôi phục vai người dùng", group: "ledger" },
   prc_rate_tier_added: { label: "Thêm cấp độ đại lý", group: "ledger" },
+  // ADR-0238 Phần 3 (Task 3): Xoá / Khôi phục cấp độ đại lý — targetType "ledger", targetId = mã cấp, detail = lý do (như vai trò).
+  prc_rate_tier_trashed: { label: "Xoá cấp độ đại lý", group: "ledger" },
+  prc_rate_tier_restored: { label: "Khôi phục cấp độ đại lý", group: "ledger" },
   prc_rate_tier_off: { label: "Khoá cấp độ đại lý", group: "ledger" },
   prc_rate_tier_on: { label: "Mở lại cấp độ đại lý", group: "ledger" },
   // Mã định danh 5.26: mọi dòng `prc_rate_tier_*` từ bản này ghi `target_type = 'ledger'`, `target_id` = mã cấp (`MT_…`).

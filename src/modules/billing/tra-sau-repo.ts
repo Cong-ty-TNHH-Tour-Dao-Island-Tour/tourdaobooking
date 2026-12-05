@@ -2,7 +2,7 @@
 // Module NGHIÊM: mọi câu qua `defineSql` (câu TĨNH, tham số ?N), chịu bài EXPLAIN. Hạn mức chỉ-thêm; chỉ câu đóng dòng mới UPDATE bảng này.
 // Import kèm đuôi .ts (bài kiểm kiến trúc nạp tệp này thẳng bằng Node).
 import { defineSql } from "../../shared/sql-registry.ts";
-import { cauGacVuongMau } from "../../shared/thung-rac-ho-so.ts";
+import { cauDemVuongMau, cauGacVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import { soNgayTuongThich } from "../../shared/tra-sau.ts";
 
 export interface HanMucRow { id: string; party_id: string; limit_amount: number; term_days: number; term_hours: number | null; grace_hours: number; valid_from_date: string; valid_to_date: string | null }
@@ -224,3 +224,14 @@ const TAI_KHOAN_CUA_BEN = defineSql(
 );
 export const taiKhoanCuaBen = async (db: D1Database, partyIds: readonly string[]): Promise<{ id: string; party_id: string }[]> =>
   partyIds.length === 0 ? [] : (await db.prepare(TAI_KHOAN_CUA_BEN).bind(JSON.stringify([...new Set(partyIds)])).all<{ id: string; party_id: string }>()).results;
+
+// ---- Điều kiện chặn XOÁ CẤP ĐỘ ĐẠI LÝ (ADR-0238 Phần 3, Task 3; kế hoạch «gợi ý Trả sau») — billing không có cạnh tới pricing: chỉ máy chủ (câu đọc + câu gác trong lô Xoá do gốc lắp ráp ghép),
+// không trigger. ?1 = mã cấp. Bảng chỉ có số gợi ý MỚI NHẤT mỗi cấp, không xoá, không có ngày hiệu lực (ADR-0172 Đ2: chỉ để điền sẵn bảng bật Trả sau — không cổng nào đọc) ⇒ HÔM NAY một cấp
+// từng có số gợi ý KHÔNG BAO GIỜ xoá được. Làm theo kế hoạch (phía an toàn) và hỏi người điều phối có bỏ điều kiện này không (báo cáo Task 3, câu hỏi). CHỈ gốc lắp ráp gọi.
+export const DEM_GOI_Y_THEO_CAP = "(SELECT count(*) FROM bil_credit_tier_default g WHERE g.tier_code = ?1)";
+const VUONG_XOA_CAP = defineSql("billing", "credit_tier_default_xoa_cap_vuong", cauDemVuongMau([["ct_goi_y_tra_sau", DEM_GOI_Y_THEO_CAP]]));
+const GAC_XOA_CAP = defineSql("billing", "credit_tier_default_xoa_cap_gac", gacTuDem("ct_goi_y_tra_sau", DEM_GOI_Y_THEO_CAP));
+export async function demGoiYTraSauTheoCap(db: D1Database, ma: string): Promise<{ ct_goi_y_tra_sau: number }> {
+  return { ct_goi_y_tra_sau: (await db.prepare(VUONG_XOA_CAP).bind(ma).first<{ ct_goi_y_tra_sau: number }>())?.ct_goi_y_tra_sau ?? 0 };
+}
+export const cauGacGoiYTraSauTheoCap = (db: D1Database, ma: string): D1PreparedStatement => db.prepare(GAC_XOA_CAP).bind(ma);

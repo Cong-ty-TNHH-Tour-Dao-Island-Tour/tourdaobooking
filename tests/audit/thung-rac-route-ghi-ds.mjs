@@ -146,7 +146,9 @@ export const KHONG_CHAM_DON = {
   "POST /api/pricing/muc-ta": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/bat": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/dong": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/tat": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: lô Xoá / Khôi phục cấp chỉ ghi prc_rate_tier_trash + nhật ký — không chạm đơn
   "POST /api/pricing/muc-ta/gan": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/doi": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/ket-thuc": CAI_DAT,

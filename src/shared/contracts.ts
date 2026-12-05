@@ -913,9 +913,12 @@ export interface LoaiDoiTacTrongThungRacDto {
   xoaLuc: string;
   lyDo: string | null;
 }
+/** ADR-0238 Phần 3 (Task 3): một cấp độ đại lý đang ở Thùng rác — cùng dạng với vai trò. */
+export type CapTrongThungRacDto = LoaiDoiTacTrongThungRacDto;
 /** `GET /api/pricing/thung-rac` — khối của bảng hoa hồng ở trang «Thùng rác». */
 export interface ThungRacHoaHongResponse {
   loaiDoiTac: LoaiDoiTacTrongThungRacDto[];
+  cap: CapTrongThungRacDto[];
 }
 export interface TaiKhoanTrongThungRacDto {
   id: string;

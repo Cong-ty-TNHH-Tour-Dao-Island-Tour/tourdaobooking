@@ -360,7 +360,9 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/pricing/muc-ta": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/bat": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/dong": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/tat": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục cấp — không ghi dòng nào trỏ hồ sơ
   "POST /api/pricing/muc-ta/gan": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/doi": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/ket-thuc": CAI_DAT,

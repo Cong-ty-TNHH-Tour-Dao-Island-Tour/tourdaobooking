@@ -39,7 +39,9 @@ import { cauGacLuatBanTheoDichVu, demLuatBanTheoDichVu } from "./luat-ban-repo";
 import { cauGacChuongTrinhTheoDichVu, demChuongTrinhTheoDichVu } from "./chuong-trinh-phi-don-repo";
 import { cauGacPhiDonTheoDichVu, demPhiDonTheoDichVu } from "./phi-don-repo.ts";
 import { cauGacLuatBanTheoLoai, demLuatBanTheoLoai } from "./luat-ban-repo";
-import { cauGacLoaiDoiTacGia, demVuongLoaiDoiTacGia } from "./thung-rac-repo.ts";
+import { capTrongThungRac, cauGacCapGia, cauGacLoaiDoiTacGia, demVuongCapGia, demVuongLoaiDoiTacGia } from "./thung-rac-repo.ts";
+import { cauGacGiamPhiTheoCap, demGiamPhiTheoCap } from "./giam-phi-don-repo";
+import { cauGacPhiDonTheoCap, demPhiDonTheoCap } from "./phi-don-repo.ts";
 import { thungRacHoaHongRoutes } from "./thung-rac-route";
 /**
  * ADR-0238 Phần 3 (Task 3): phần của pricing trong điều kiện chặn Xoá VAI TRÒ — mức của vai trò, gắn cấp mặc định, «Cấp cho đối tác tự đăng ký», luật bán (lưới), còn hiệu lực hoặc sắp áp.
@@ -50,6 +52,19 @@ export async function demVuongLoaiDoiTacPricing(db: D1Database, ma: string, homN
   return { ...gia, ...luat };
 }
 export const cauGacLoaiDoiTacPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [...cauGacLoaiDoiTacGia(db, ma, homNay, bayGio), cauGacLuatBanTheoLoai(db, ma, homNay)];
+/**
+ * ADR-0238 Phần 3 (Task 3): phần của pricing trong điều kiện chặn Xoá CẤP ĐỘ ĐẠI LÝ — vai trò và đối tác đang gắn (kể cả sắp áp, kể cả hồ sơ đã xoá), mức của cấp, «Cấp cho đối tác tự đăng ký»,
+ * mức giảm phí đưa đón, mức phí đưa đón theo cấp. Câu gác cùng hằng với câu đếm. CHỈ gốc lắp ráp gọi.
+ */
+export async function demVuongCapPricing(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<Record<string, number>> {
+  const [gia, giam, phi] = await Promise.all([demVuongCapGia(db, ma, homNay, bayGio), demGiamPhiTheoCap(db, ma, homNay), demPhiDonTheoCap(db, ma, homNay)]);
+  return { ...gia, ...giam, ...phi };
+}
+export const cauGacCapPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [
+  ...cauGacCapGia(db, ma, homNay, bayGio), cauGacGiamPhiTheoCap(db, ma, homNay), cauGacPhiDonTheoCap(db, ma, homNay),
+];
+/** Cổng ghi cấu hình đã xoá (ruling 1): cấp đang ở Thùng rác. CHỈ gốc lắp ráp gọi (tiêm `cauHinhTrongThungRac`). */
+export { capTrongThungRac };
 /**
  * ADR-0238 Phần 3 (Task 2): phần của pricing trong điều kiện chặn Xoá DỊCH VỤ — mức hoa hồng theo dịch vụ, điều khoản nhà cung cấp, luật bán, chương trình miễn phí đưa đón, mức phí đưa đón
  * theo dịch vụ, còn hiệu lực hoặc sắp áp. Câu gác cùng hằng với câu đếm (mỗi tệp repo giữ câu của bảng mình). CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.

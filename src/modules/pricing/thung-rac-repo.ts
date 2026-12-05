@@ -39,3 +39,61 @@ export const cauGacLoaiDoiTacGia = (db: D1Database, ma: string, homNay: string, 
 const GAC_LOAI_CON_HUONG = defineSql("pricing", "xoa_loai_gac_con_huong",
   `SELECT json_extract('{}', '${DAU_LOAI_CON_HUONG}') WHERE EXISTS (SELECT 1 FROM prc_beneficiary_role b WHERE b.role_type_code = ?1 AND b.active <> 0)`);
 export const cauGacLoaiConHuong = (db: D1Database, ma: string): D1PreparedStatement => db.prepare(GAC_LOAI_CON_HUONG).bind(ma);
+
+// ---- Điều kiện chặn XOÁ CẤP ĐỘ ĐẠI LÝ — phần của pricing (kế hoạch: vai trò và đối tác đang gắn, dòng mức còn áp, chính sách đăng ký; giảm phí, điều kiện phí ở tệp repo của bảng đó).
+// ?1 = mã cấp, ?2 = hôm nay (ngày Việt Nam), ?3 = bây giờ (ISO). «Khoá cấp» không dừng gắn đang áp (kiểm kê mục 3). Gắn: chưa huỷ, ngày cuối chưa qua (ngày cuối tính cả ngày đó — `hieuLuc`), KỂ
+// CẢ gắn sắp có hiệu lực (ruling 5) — đúng vế `dangSap` của số «soLoai» và câu `party_tiers_current` của số «soDoiTac», là tập CHA của vị từ `conMo` (ruling 10; không lô gộp nào chép gắn cấp).
+// Cấp riêng của hồ sơ đã xoá vẫn tính (ruling 10) — dòng chỉ đếm «trong đó N hồ sơ đã xoá» (view công bố v_pty_party_trash). CHỈ gốc lắp ráp gọi.
+export const DEM_GAN_LOAI_THEO_CAP = `(SELECT count(*) FROM prc_role_tier g WHERE g.tier_code = ?1 AND g.voided_at IS NULL AND (g.valid_to_date IS NULL OR g.valid_to_date >= ?2))`;
+export const DEM_GAN_DOI_TAC_THEO_CAP = `(SELECT count(DISTINCT g.party_id) FROM prc_party_tier g WHERE g.tier_code = ?1 AND g.voided_at IS NULL
+     AND (g.valid_to_date IS NULL OR g.valid_to_date >= ?2))`;
+export const DEM_GAN_DOI_TAC_DA_XOA_THEO_CAP = `(SELECT count(DISTINCT g.party_id) FROM prc_party_tier g WHERE g.tier_code = ?1 AND g.voided_at IS NULL
+     AND (g.valid_to_date IS NULL OR g.valid_to_date >= ?2) AND g.party_id IN (SELECT t.party_id FROM v_pty_party_trash t))`;
+export const DEM_MUC_THEO_CAP = `(SELECT count(*) FROM prc_commission_rule r WHERE r.target_tier_code = ?1 AND r.voided_at IS NULL
+     AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))`;
+/** Vai trò mà «Cấp cho đối tác tự đăng ký» đang (hoặc sắp) chọn cấp này — dòng hiện hành của từng vai trò (đoạn `HIEU_LUC`) hoặc dòng đặt cho tương lai. */
+export const DEM_CAP_TU_DANG_KY_THEO_CAP = `(SELECT count(DISTINCT p.role_type_code) FROM prc_signup_tier_policy p WHERE p.tier_code = ?1
+     AND (p.valid_from_at > ?3 OR p.id = ${HIEU_LUC("p.role_type_code", "?3")}))`;
+const VUONG_CAP = defineSql("pricing", "xoa_cap_vuong", cauDemVuongMau([
+  ["ct_gan_loai", DEM_GAN_LOAI_THEO_CAP], ["ct_gan_doi_tac", DEM_GAN_DOI_TAC_THEO_CAP], ["ct_doi_tac_da_xoa", DEM_GAN_DOI_TAC_DA_XOA_THEO_CAP], ["ct_muc_hoa_hong", DEM_MUC_THEO_CAP],
+  ["ct_cap_tu_dang_ky", DEM_CAP_TU_DANG_KY_THEO_CAP],
+]));
+const GAC_CAP_GAN_LOAI = defineSql("pricing", "xoa_cap_gac_gan_loai", gacTuDem("ct_gan_loai", DEM_GAN_LOAI_THEO_CAP));
+const GAC_CAP_GAN_DOI_TAC = defineSql("pricing", "xoa_cap_gac_gan_doi_tac", gacTuDem("ct_gan_doi_tac", DEM_GAN_DOI_TAC_THEO_CAP));
+const GAC_CAP_MUC = defineSql("pricing", "xoa_cap_gac_muc", gacTuDem("ct_muc_hoa_hong", DEM_MUC_THEO_CAP));
+const GAC_CAP_DANG_KY = defineSql("pricing", "xoa_cap_gac_cap_tu_dang_ky", gacTuDem("ct_cap_tu_dang_ky", DEM_CAP_TU_DANG_KY_THEO_CAP));
+type DemCap = { ct_gan_loai: number; ct_gan_doi_tac: number; ct_doi_tac_da_xoa: number; ct_muc_hoa_hong: number; ct_cap_tu_dang_ky: number };
+export async function demVuongCapGia(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<DemCap> {
+  const r = await db.prepare(VUONG_CAP).bind(ma, homNay, bayGio).first<DemCap>();
+  return { ct_gan_loai: r?.ct_gan_loai ?? 0, ct_gan_doi_tac: r?.ct_gan_doi_tac ?? 0, ct_doi_tac_da_xoa: r?.ct_doi_tac_da_xoa ?? 0, ct_muc_hoa_hong: r?.ct_muc_hoa_hong ?? 0, ct_cap_tu_dang_ky: r?.ct_cap_tu_dang_ky ?? 0 };
+}
+export const cauGacCapGia = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [
+  db.prepare(GAC_CAP_GAN_LOAI).bind(ma, homNay), db.prepare(GAC_CAP_GAN_DOI_TAC).bind(ma, homNay), db.prepare(GAC_CAP_MUC).bind(ma, homNay), db.prepare(GAC_CAP_DANG_KY).bind(ma, homNay, bayGio),
+];
+
+// ---- Thùng rác của CẤP (prc_rate_tier_trash, view v_prc_rate_tier_trash). Câu chèn không lính gác «chưa có dòng mở» (chỉ mục duy nhất một phần ⇒ cả lô lui); cấp chưa khoá ⇒ trigger
+// `xoa_cap_trash_chua_tat` ném `chua_tat:`.
+const CAP_TRONG_THUNG_RAC = defineSql("pricing", "thung_rac_cap_da_xoa", "SELECT EXISTS (SELECT 1 FROM v_prc_rate_tier_trash t WHERE t.tier_code = ?1) AS co");
+export async function capTrongThungRac(db: D1Database, code: string): Promise<boolean> {
+  return ((await db.prepare(CAP_TRONG_THUNG_RAC).bind(code).first<{ co: number }>())?.co ?? 0) !== 0;
+}
+const MA_CAP_DA_XOA = defineSql("pricing", "thung_rac_cap_ma_da_xoa", "SELECT t.tier_code FROM v_prc_rate_tier_trash t");
+/** Mọi mã cấp đang ở Thùng rác — lọc ĐỌC của danh sách cấp (dòng `prc_rate_tier` giữ nguyên; tên vẫn tra được cho lịch sử). */
+export async function maCapDaXoa(db: D1Database): Promise<Set<string>> {
+  return new Set((await db.prepare(MA_CAP_DA_XOA).all<{ tier_code: string }>()).results.map((r) => r.tier_code));
+}
+const CHEN_CAP = defineSql("pricing", "thung_rac_cap_chen",
+  `INSERT INTO prc_rate_tier_trash (id, tier_code, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5, ?3, ?4, ?3, ?4)`);
+export const cauChenThungRacCap = (db: D1Database, v: { code: string; at: string; by: string; lyDo: string | null }): D1PreparedStatement =>
+  db.prepare(CHEN_CAP).bind(crypto.randomUUID(), v.code, v.at, v.by, v.lyDo);
+export const laVaDongMoThungRacCap = (e: unknown): boolean => /UNIQUE constraint failed: prc_rate_tier_trash\.tier_code/.test(e instanceof Error ? e.message : String(e));
+const KHOI_PHUC_CAP = defineSql("pricing", "thung_rac_cap_khoi_phuc",
+  `UPDATE prc_rate_tier_trash SET restored_at = ?2, restored_by = ?3, restore_reason = ?4, updated_at = ?2, updated_by = ?3 WHERE tier_code = ?1 AND restored_at IS NULL`);
+export const cauKhoiPhucThungRacCap = (db: D1Database, v: { code: string; at: string; by: string; lyDo: string }): D1PreparedStatement => db.prepare(KHOI_PHUC_CAP).bind(v.code, v.at, v.by, v.lyDo);
+export interface CapTrongThungRacRow { code: string; name: string; deleted_by: string; deleted_at: string; reason: string | null }
+const DANH_SACH_CAP = defineSql("pricing", "thung_rac_cap_danh_sach",
+  `SELECT t.tier_code AS code, m.name, t.deleted_by, t.deleted_at, t.reason FROM prc_rate_tier_trash t JOIN prc_rate_tier m ON m.code = t.tier_code
+   WHERE t.restored_at IS NULL ORDER BY t.deleted_at DESC, t.tier_code`);
+export async function danhSachThungRacCap(db: D1Database): Promise<CapTrongThungRacRow[]> {
+  return (await db.prepare(DANH_SACH_CAP).all<CapTrongThungRacRow>()).results;
+}

@@ -122,3 +122,13 @@ export async function demPhiDonTheoDichVu(db: D1Database, ma: string, homNay: st
   return { dv_phi_don: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_phi_don: number }>())?.dv_phi_don ?? 0 };
 }
 export const cauGacPhiDonTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, homNay);
+
+// ---- Điều kiện chặn XOÁ CẤP ĐỘ ĐẠI LÝ (ADR-0238 Phần 3, Task 3) — CÙNG vế với `DEM_PHI_DON_THEO_DICH_VU` (mức chưa hết hạn), điều kiện khoá TIER. ?1 = mã cấp, ?2 = hôm nay.
+export const DEM_PHI_DON_THEO_CAP = `(SELECT count(*) FROM prc_transfer_fee_rule r WHERE (r.valid_to_date IS NULL OR r.valid_to_date >= ?2)
+     AND EXISTS (SELECT 1 FROM prc_transfer_fee_condition c WHERE c.rule_id = r.id AND c.key_code = 'TIER' AND c.value = ?1))`;
+const VUONG_XOA_CAP = defineSql("pricing", "transfer_fee_xoa_cap_vuong", cauDemVuongMau([["ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP]]));
+const GAC_XOA_CAP = defineSql("pricing", "transfer_fee_xoa_cap_gac", gacTuDem("ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP));
+export async function demPhiDonTheoCap(db: D1Database, ma: string, homNay: string): Promise<{ ct_dieu_kien_phi: number }> {
+  return { ct_dieu_kien_phi: (await db.prepare(VUONG_XOA_CAP).bind(ma, homNay).first<{ ct_dieu_kien_phi: number }>())?.ct_dieu_kien_phi ?? 0 };
+}
+export const cauGacPhiDonTheoCap = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_CAP).bind(ma, homNay);
