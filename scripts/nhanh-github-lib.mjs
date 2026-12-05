@@ -95,8 +95,9 @@ function nhanGioVN(d) {
 }
 
 /**
- * Dọn một lần mọi nhánh trên GitHub (chủ gõ: scripts/don-nhanh-github.mjs). Giữ `main` và nhánh chờ kiểm của bản chính hiện tại. Xoá nhánh đã nằm trong bản
- * chính; xoá cả nhánh CHƯA nhập nhưng chỉ sau khi đã gói các lần lưu đó vào tệp sao lưu và kiểm lại được tệp. Nhánh không so được thì giữ, nêu lý do.
+ * Dọn một lần mọi nhánh trên GitHub (chủ gõ: scripts/don-nhanh-github.mjs). Giữ `main`, nhánh chờ kiểm của bản chính hiện tại, và nhánh đã gộp vào `main`
+ * trên máy mà chưa lên GitHub (lần nhập còn dở). Xoá nhánh đã nằm trong bản chính; xoá cả nhánh CHƯA nhập nhưng chỉ sau khi đã gói các lần lưu đó vào tệp sao
+ * lưu và kiểm lại được tệp. Nhánh không so được thì giữ, nêu lý do.
  * Thứ tự: không TTY ⇒ dừng; đang có day-len / trien-khai ⇒ dừng (nhánh chờ kiểm của nó có thể bị xoá nhầm); lấy trạng thái mới (fetch --prune) → phân loại →
  * ghi danh sách tên → mã vào thư mục .git → gói sao lưu → in kế hoạch → hỏi c/k (chỉ đúng `c` thường) → xoá theo đợt → đọc lại danh sách trên GitHub.
  * @param ghiTep (duongDan, noiDung) — ghi tệp (bài kiểm truyền bản giả). Trả mã thoát: 0 xong / không còn gì để xoá, 1 dừng.
@@ -132,11 +133,19 @@ export async function donNhanhGitHub({ run, ask, isTTY, log, now = () => new Dat
     else {
       const tt = await run("git", ["merge-base", "--is-ancestor", n.dinh, dinhMain]);
       if (tt.code === 0) daNhap.push(n);
-      else if (tt.code === 1) {
-        const dem = await run("git", ["rev-list", "--count", `${dinhMain}..${n.dinh}`]);
-        const tren = await run("git", ["branch", "--points-at", n.dinh, "--format=%(refname:short)"]);
-        chuaNhap.push({ ...n, soLan: dem.code === 0 ? String(dem.stdout).trim() : "?", trenMay: tren.code === 0 ? String(tren.stdout).trim().split("\n").filter(Boolean) : [] });
-      } else giu.push({ ...n, ly: "không so được với bản chính (`git merge-base` lỗi) — giữ lại" });
+      else if (tt.code !== 1) giu.push({ ...n, ly: "không so được với bản chính (`git merge-base` lỗi) — giữ lại" });
+      else {
+        // Chưa vào bản chính trên GitHub. Đã gộp vào `main` TRÊN MÁY thì đây là lần nhập dừng giữa chừng chưa đẩy (5/12/2026 gặp thật: day-len gộp ở máy rồi
+        // dừng) — nhánh chờ kiểm của nó còn dùng khi chạy lại, nên giữ.
+        const may = await run("git", ["merge-base", "--is-ancestor", n.dinh, "refs/heads/main"]);
+        if (may.code === 0) giu.push({ ...n, ly: "đã gộp vào nhánh chính trên máy nhưng chưa lên GitHub (lần nhập còn dở) — giữ lại" });
+        else if (may.code !== 1) giu.push({ ...n, ly: "không so được với nhánh chính trên máy (`git merge-base` lỗi) — giữ lại" });
+        else {
+          const dem = await run("git", ["rev-list", "--count", `${dinhMain}..${n.dinh}`]);
+          const tren = await run("git", ["branch", "--points-at", n.dinh, "--format=%(refname:short)"]);
+          chuaNhap.push({ ...n, soLan: dem.code === 0 ? String(dem.stdout).trim() : "?", trenMay: tren.code === 0 ? String(tren.stdout).trim().split("\n").filter(Boolean) : [] });
+        }
+      }
     }
   }
 

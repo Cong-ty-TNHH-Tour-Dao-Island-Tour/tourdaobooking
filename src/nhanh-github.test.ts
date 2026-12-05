@@ -179,6 +179,8 @@ const TEP_DS = `/kho/.git/nhanh-github-truoc-don-${NHAN}.txt`;
 const TEP_GOI = `/kho/.git/sao-luu-nhanh-github-${NHAN}.bundle`;
 const GOI = `git bundle create ${TEP_GOI} refs/remotes/origin/claude/viec-do --not refs/remotes/origin/main`;
 const KIEM_GOI = `git bundle verify ${TEP_GOI}`;
+/** Nhánh chưa vào bản chính trên GitHub: so tiếp với `main` TRÊN MÁY — đã gộp ở máy mà chưa đẩy (lệnh nhập đang dở) thì GIỮ. */
+const mbMay = (dinh: string) => `git merge-base --is-ancestor ${dinh} refs/heads/main`;
 const DEM = `git rev-list --count ${MAIN}..${CHUA_NHAP}`;
 const TREN_MAY = `git branch --points-at ${CHUA_NHAP} --format=%(refname:short)`;
 const XOA_HET = XOA(`cho-kiem/${CU1}`, "claude/da-nhap", "claude/viec-do");
@@ -202,6 +204,7 @@ function donMotLanScript(over: KichBan = {}): KichBan {
     [mb(CU1)]: OK,
     [mb(DA_NHAP)]: OK,
     [mb(CHUA_NHAP)]: KHONG,
+    [mbMay(CHUA_NHAP)]: KHONG,
     [DEM]: out("3\n"),
     [TREN_MAY]: out("claude/viec-do\n"),
     [GIT_DIR]: out("/kho/.git\n"),
@@ -212,7 +215,7 @@ function donMotLanScript(over: KichBan = {}): KichBan {
     ...over,
   };
 }
-const DON_MOT_LAN = [PGREP, FETCH, DOC_MAIN, FOR_EACH, mb(CU1), mb(DA_NHAP), mb(CHUA_NHAP), DEM, TREN_MAY, GIT_DIR, GOI, KIEM_GOI, XOA_HET, LS_SAU];
+const DON_MOT_LAN = [PGREP, FETCH, DOC_MAIN, FOR_EACH, mb(CU1), mb(DA_NHAP), mb(CHUA_NHAP), mbMay(CHUA_NHAP), DEM, TREN_MAY, GIT_DIR, GOI, KIEM_GOI, XOA_HET, LS_SAU];
 
 test("dọn một lần: giữ main + nhánh chờ kiểm của bản chính; sao lưu danh sách và gói nhánh chưa nhập TRƯỚC câu hỏi; trả lời c thì xoá, đọc lại từ GitHub", async () => {
   const h = harness(donMotLanScript(), ["c"]);
@@ -280,6 +283,19 @@ test("dọn một lần: nhánh không so được với bản chính (merge-bas
   assert.equal(await lib.donNhanhGitHub(h.deps), 0);
   assert.ok(h.calls.includes(XOA(`cho-kiem/${CU1}`, "claude/viec-do")));
   assert.match(h.text(), /claude\/da-nhap — không so được với bản chính/);
+});
+
+test("dọn một lần: nhánh chưa lên bản chính GitHub nhưng ĐÃ gộp vào `main` trên máy (lệnh nhập dừng giữa chừng, chưa đẩy) → GIỮ, không gói, không xoá", async () => {
+  const h = harness(donMotLanScript({ [mbMay(CHUA_NHAP)]: OK, [XOA(`cho-kiem/${CU1}`, "claude/da-nhap")]: OK }), ["c"]);
+  assert.equal(await lib.donNhanhGitHub(h.deps), 0);
+  assert.ok(!h.calls.includes(GOI), "không còn nhánh chưa nhập nào để gói");
+  assert.ok(h.calls.includes(XOA(`cho-kiem/${CU1}`, "claude/da-nhap")));
+  assert.ok(!h.calls.some((c) => laLenhXoa(c) && c.includes("claude/viec-do")));
+  assert.match(h.text(), /claude\/viec-do — đã gộp vào nhánh chính trên máy nhưng chưa lên GitHub/);
+  // So với `main` trên máy lỗi ⇒ cũng giữ.
+  const h2 = harness(donMotLanScript({ [mbMay(CHUA_NHAP)]: LOI, [XOA(`cho-kiem/${CU1}`, "claude/da-nhap")]: OK }), ["c"]);
+  assert.equal(await lib.donNhanhGitHub(h2.deps), 0);
+  assert.match(h2.text(), /claude\/viec-do — không so được với nhánh chính trên máy/);
 });
 
 test("dọn một lần: không còn gì để xoá → nói rõ, không hỏi, thoát 0", async () => {
