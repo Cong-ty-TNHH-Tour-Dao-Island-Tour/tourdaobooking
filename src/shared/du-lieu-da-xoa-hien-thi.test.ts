@@ -118,6 +118,7 @@ test("Phần 3: nút «Xoá» vai trò, cấp độ đại lý — chỉ khi đ�
 test("Phần 3 (Task 5a Bước 2): câu hậu quả của hộp «Khôi phục» bốn loại cấu hình — khôi phục KHÔNG tự bật lại (ADR-0164 Đ5); dịch vụ mang giá đang có trên Google Sheet (P3-1); chữ người dùng thấy, không «Thùng rác», không mã thô", () => {
   assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /vẫn ngừng bán/);
   assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /giá đang có trên Google Sheet/);
+  assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /giá ghi đè, nếu đã đặt, vẫn giữ/);
   assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /«Mở bán lại»/);
   assert.match(HAU_QUA_KHOI_PHUC_LOAI, /vẫn tắt/);
   assert.match(HAU_QUA_KHOI_PHUC_LOAI, /«Bật»/);

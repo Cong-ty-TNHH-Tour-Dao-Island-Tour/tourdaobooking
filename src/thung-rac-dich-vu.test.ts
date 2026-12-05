@@ -118,6 +118,8 @@ test("tiêu chí 7 + khôi phục: chỉ Toàn quyền, bắt buộc lý do; m�
   dichVu(w, "ZD1");
   w.sqlite.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('cv-zd1', 'SERVICE', 'ZD1', 1, ?, ?, ?)").run(AT, AT, AT);
   await ngungBan(w, "ZD1");
+  // M3 (đợt sửa cuối): dịch vụ từng ghi đè giá — hộp «Khôi phục» hứa «giá ghi đè, nếu đã đặt, vẫn giữ»; bài canh đúng lời hứa đó.
+  w.sqlite.prepare("UPDATE catalog_override SET prices_json = '{\"adult\":450000}', base_json = '{\"adult\":500000}' WHERE code = 'ZD1'").run();
   const chup = () => ({
     item: w.q("SELECT * FROM catalog_item WHERE code = 'ZD1'"),
     ghiDe: w.q("SELECT * FROM catalog_override WHERE code = 'ZD1'"),
@@ -135,6 +137,7 @@ test("tiêu chí 7 + khôi phục: chỉ Toàn quyền, bắt buộc lý do; m�
   assert.equal(kp.status, 200, kp.text);
   assert.deepEqual(chup(), truoc, "khôi phục: mọi dòng y nguyên — vẫn ngừng bán (dòng ghi đè hidden = 1 không đổi)");
   assert.equal((w.q("SELECT hidden FROM catalog_override WHERE code = 'ZD1'")[0] as { hidden: number }).hidden, 1);
+  assert.deepEqual({ ...w.q("SELECT prices_json, base_json FROM catalog_override WHERE code = 'ZD1'")[0] }, { prices_json: '{"adult":450000}', base_json: '{"adult":500000}' }, "M3: giá ghi đè giữ nguyên qua Xoá / Khôi phục");
   assert.deepEqual(kiemDuLieu(w), { fail: 0, loi: [] }, "sau khi khôi phục");
   assert.deepEqual(nhatKy(w, "service_restored", "ZD1"), [{ staff_id: SUP, target_type: "catalog", target_id: "ZD1", detail: LY_DO_KP }]);
   const lan2 = await kpDv(w, SUP, "ZD1", LY_DO_KP);
