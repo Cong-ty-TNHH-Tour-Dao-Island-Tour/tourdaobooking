@@ -187,4 +187,86 @@ Tên hiện: «Tĩnh» — «Gần như một màu, nền trắng xám, một m�
 
 ## Lô 2 — Bốn màn thí điểm
 
-(Bổ sung sau khi bốn trợ lý khảo sát báo về; không khởi công lô 2 trước khi phần này được viết.)
+**Nguồn chi tiết:** bốn bản khảo sát chỉ đọc ngày 05/12 ở `~/tourdao-hop-dong-thiet-ke-2026-12-05/khao-sat/` (`trangChu.md`, `donHang.md`, `chiTietDon.md`, `dichVuGia.md`): mỗi thay đổi có mã (TC-n, DH-n, DV-n), tệp và hàm, dữ liệu, chữ, bài vướng; mỗi bản có bảng kiểm kê «mọi khối, nút đang có và nơi nó đi». **Người thi công phải đọc bản khảo sát của màn mình trước, làm đúng các mã liệt kê dưới đây, giữ đủ mọi mục trong bảng kiểm kê.** Riêng màn Chi tiết đơn, bản khảo sát dùng mã «DH-n» (trùng tiền tố với Đơn hàng): trong kế hoạch này gọi là «CT-n».
+
+**Không làm lô này** (đi ngược quyết định cũ đã duyệt, cần dữ liệu mới, hoặc cần chủ đặt tên; liệt kê cho chủ ở báo cáo cuối): TC-10, TC-12, TC-13, TC-17, TC-18 (Trang chủ điện thoại giữ thẻ số 2×2 và luật lưới ô bản 1.73); DH-4, DH-6, DH-10…DH-16 (chip lọc, «Đủ tiền», «⋯» có việc trên dòng); CT-10…CT-15 (gom khối điện thoại, rút gọn khối Dịch vụ và Phần đối tác); DV-13, DV-15, DV-16 (trang nhóm riêng).
+
+**Luật riêng lô 2 (thêm vào Global Constraints):**
+- Không đổi phép tính tiền, không thêm trường API; chỉ đổi cách bày.
+- Không thêm chữ mới cho người dùng ngoài các chỗ ghi «cho-chon» dưới đây; chỗ đó dùng tên khuyến nghị của bản khảo sát và khai dòng `cho-chon` trong bảng tham chiếu (nút) hoặc ghi vào danh sách «chữ chờ chủ chọn» ở báo cáo (nhãn, tiêu đề).
+- Không sửa tệp nằm trong gói Đơn hàng trừ khi task ghi rõ: `web/icons.ts`, `web/shell.ts`, `web/format.ts`, `web/dom.ts`, `web/bang-truot.ts`, `web/khung.ts`, `src/shared/muc-giao-dien.ts`, `src/shared/permissions.ts`, `src/shared/hoa-hong-hien-thi.ts`, `src/shared/order-lines.ts`, `src/shared/vn-date.ts`.
+- Bốn task màn (8–11) chạy song song trong CÙNG worktree: mỗi task chỉ sửa tệp của màn mình và khối CSS của màn mình trong `public/app.css`; lưu bằng `git commit -m … -- <đường các tệp của mình>`; gặp `index.lock` thì chờ vài giây rồi thử lại. KHÔNG sửa trần ở `src/khung-goc.test.ts` / `src/ngon-ngu-thi-giac.test.ts` (Task 12 hạ trần), KHÔNG chạy `npm run build:web`, kịch bản Chrome hay e2e (Task 12 chạy một lần), chỉ chạy bài `node --test` của màn mình và `npm run typecheck`.
+- Bố cục mới dựng bằng thành phần khung có sẵn (`khoi`, `dsDong`, `luoi`, `haiCot`, `cap`, `thanhViec`, `dauTrang` ở `web/khung.ts`; lớp `.ds-dong`, `.dong`, `.dong-chu`, `.o-phu`, `button.dong[aria-current]`) để GỠ được luật CSS riêng của màn; luật bố cục riêng (đếm ở `src/khung-goc.test.ts`) chỉ được giảm.
+
+### Task 7: Nút «⋯» dùng chung `web/viec-dong.ts`
+
+**Files:**
+- Create: `web/viec-dong.ts`
+- Modify: `web/catalog-kiem-ve.ts` (bỏ hai hàm, nhập từ tệp mới), `web/catalog.ts` (nhập `nutViecDong` từ tệp mới)
+- Test: `src/bang-tham-chieu.test.ts`, `src/goi-trang-nhe.test.ts`, `npm run typecheck`
+
+**Interfaces:**
+- Produces: `export function nutViecDong(tenDong: string, viec: readonly (HTMLButtonElement | null | false | undefined)[]): HTMLButtonElement | null` — chép nguyên thân từ `web/catalog-kiem-ve.ts` (kèm `traTieuDiemVe` nội bộ), hành vi không đổi: bỏ nút ẩn hoặc null, không còn nút thì trả `null`, mở bảng trượt bằng `nutViecKhac`/`moBangTruot`, trả tiêu điểm về «⋯» khi đóng.
+
+- [ ] **Step 1:** Tạo `web/viec-dong.ts` theo Interfaces; `web/catalog-kiem-ve.ts` xuất lại (`export { nutViecDong } from "./viec-dong"`) hoặc sửa nơi nhập — chọn cách để mọi nơi nhập cũ vẫn chạy.
+- [ ] **Step 2:** Chạy `npm run typecheck` (0 lỗi) và `node --test src/bang-tham-chieu.test.ts src/goi-trang-nhe.test.ts` → PASS (gói Đơn hàng không đổi byte vì `web/orders.ts` không nhập tệp này).
+- [ ] **Step 3:** Lưu (thông điệp: «Tách nút ⋯ dùng chung ra web/viec-dong.ts cho Chi tiết đơn và Dịch vụ & giá»).
+
+### Task 8: Trang chủ (`/`)
+
+**Files:** `web/home.ts`, `public/index.html`, khối «Trang chủ» của `public/app.css`; tệp thuần chỉ Trang chủ nhập (`src/shared/viec-cua-ban.ts`, `src/shared/viec-gap.ts`, `src/shared/trang-chu-may-tinh.ts`…) khi mã đòi. Bài: các `src/*home*.test.ts`, `src/viec-cua-ban*.test.ts`, `src/trang-chu*.test.ts` đang có (tra `grep -l "home\|trang-chu\|viec-cua-ban" src/*.test.ts`).
+- Làm: TC-1, TC-2, TC-3, TC-4, TC-5, TC-6, TC-7, TC-8, TC-9, TC-11, TC-14, TC-15, TC-16 theo bản khảo sát.
+- TC-3: nút «Xem đơn chờ xác nhận» đổi từ tông san hô sang cấp chính; giữ dòng phụ «đi hôm nay hoặc ngày mai».
+- TC-14: giữ dòng ngày · vai, nút Hướng dẫn, nút Trợ lý ở đầu trang điện thoại.
+- Biến thể vai phải còn đủ (Kế toán, Quản trị, Toàn quyền, Bán hàng + Quản lý bán hàng) theo bảng kiểm kê; trạng thái tải, lỗi, trống giữ như mục «Trạng thái phải giữ» của bản khảo sát.
+- [ ] **Step 1:** Sửa bài kiểm đang khoá DOM/chữ của Trang chủ cho khớp bố cục mới TRƯỚC (đỏ), rồi sửa mã (xanh).
+- [ ] **Step 2:** `node --test <các bài Trang chủ>` và `npm run typecheck` → PASS.
+- [ ] **Step 3:** Lưu theo nhóm thay đổi (máy tính; điện thoại; khung xương).
+
+### Task 9: Đơn hàng (`/orders`)
+
+**Files:** `web/orders.ts`, `web/order-card.ts`, `src/shared/bang-don.ts`, `public/orders.html`, khối Đơn hàng của `public/app.css`. Bài: `src/khung-web.test.ts` (khuôn cột), `src/goi-trang-nhe.test.ts` (trần gói, KHÔNG nới), các bài nhắc `order-card`/`orders` (`grep -l "order-card\|orders.html\|bang-don" src/*.test.ts`).
+- Làm: DH-1 (cột «Dịch vụ», SĐT dưới tên), DH-2, DH-3, DH-5 (tiền đủ ở điện thoại; bỏ `vndShort` khỏi `order-card.ts` để bù byte), DH-7, DH-8 (giữ nút ▾, đổi dáng), DH-9 (bỏ hai dòng trùng trong phần xổ, để bù byte).
+- Chữ «Dịch vụ» ở đầu cột: dùng đúng chữ khối Dịch vụ của Chi tiết đơn (không phải chữ mới).
+- [ ] **Step 1:** Bài đỏ: `src/khung-web.test.ts` (hoặc bài khuôn cột tương ứng) đòi vùng `dv` trong `BANG_DON.rong` và `BANG_DON.vua`, và `VUNG_O_DON.dichVu === "dv"`.
+- [ ] **Step 2:** Sửa mã → `node --test src/khung-web.test.ts src/goi-trang-nhe.test.ts <bài orders>` và `npm run typecheck` → PASS; gói Đơn hàng ≤ 120.499 byte.
+- [ ] **Step 3:** Lưu.
+
+### Task 10: Chi tiết đơn (`/order?id=`) — MÀN CÓ TIỀN
+
+**Files:** `web/order.ts`, `web/order-services.ts` khi cần, `public/order.html`, khối Chi tiết đơn của `public/app.css`. Bài: `src/shared/order-view.test.ts`, các bài nhắc `web/order.ts` (`grep -l "web/order.ts\|order.html" src/*.test.ts`).
+- Làm: CT-1 (bỏ dải tóm tắt nền xanh đậm; dòng đầu trang nền sáng gồm huy hiệu trạng thái, ngày đi và giờ đón, số khách viết đủ chữ, dòng «Lập … bởi … · Xác nhận …» — KHÔNG thêm nhãn chữ mới, chỉ ghép giá trị bằng « · »), CT-2 («⋯» gom «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá» qua `nutViecDong` của Task 7; nút vẫn dựng bằng `h("button")` trong `web/order.ts` để máy quét chữ nút thấy), CT-3 («Huỷ đơn» mở bảng trượt chọn lý do, cùng lệnh, cùng thân gửi máy chủ, cùng hộp hỏi lại), CT-4, CT-5, CT-6, CT-7, CT-8, CT-9.
+- «Xem ảnh gửi khách» / «Tạo biên nhận cho khách» là MỘT nút đổi chữ theo vai: KHÔNG gom vào «⋯».
+- Giữ mọi khối bản vẽ thiếu (Vé điện tử, Ảnh bàn giao, Ghi chú thanh toán, Phí đưa đón, Hình thức thanh toán, danh sách khoản thu, khối Kế toán, Tiền của đơn huỷ, phân định, các nút của đơn nháp, dải Thùng rác, dải Chờ xác nhận, Xe đón, đặt gấp) — đối chiếu bảng kiểm kê của bản khảo sát.
+- Đơn mọi trạng thái (nháp, chờ xác nhận, đã xác nhận, đã huỷ) và mọi vai (văn phòng, Kế toán, Đối tác, Thực tập, HDV) vẫn ra đúng nút như trước, chỉ đổi chỗ.
+- [ ] **Step 1:** Bài đỏ cho hàm thuần nào thay đổi (ví dụ chọn nút cho «⋯» theo trạng thái nếu tách ra `src/shared/order-view.ts`); sửa bài đang khoá DOM của dải tóm tắt.
+- [ ] **Step 2:** Sửa mã → `node --test src/shared/order-view.test.ts <bài order>` và `npm run typecheck` → PASS.
+- [ ] **Step 3:** Lưu theo nhóm (đầu trang và «⋯»; huỷ đơn bằng bảng trượt; sắp lại khối).
+
+### Task 11: Dịch vụ & giá (`/catalog`)
+
+**Files:** `web/catalog.ts`, `web/catalog-kiem-ve.ts` và các tệp `web/catalog-*.ts` khi cần, `public/catalog.html`, khối Dịch vụ & giá của `public/app.css`. Bài: các bài nhắc `catalog` (`grep -l "catalog" src/*.test.ts`), `src/bang-tham-chieu.test.ts`.
+- Làm: DV-1, DV-2, DV-3, DV-4 (dùng `nutViecDong` của Task 7; «⋯» của nhóm gồm cả «Trả lúc check-in»), DV-5 (chọn nhóm tại chỗ, không thêm trang), DV-6, DV-7, DV-8, DV-9, DV-10, DV-11, DV-12, DV-14 (gỡ CSS hết dùng; KHÔNG tự hạ trần — ghi số luật đã gỡ vào báo cáo cho Task 12).
+- DV-2 đảo thứ tự «nhóm trước, dịch vụ sau» (khác đợt D2): chỉ làm khi dòng nhóm đã gọn theo DV-3; ghi vào báo cáo để chủ biết.
+- Chữ cho-chon: tiêu đề khối «Dịch vụ trong nhóm ‹tên›» (DV-5), huy hiệu «Đang bán» (DV-7) — ghi vào danh sách chữ chờ chủ chọn.
+- Giữ màn hẹp (Quản lý bán hàng, Kế toán) và khác biệt của Quản trị theo ghi chú bản khảo sát.
+- [ ] **Step 1:** Sửa bài đang khoá DOM của khối nhóm và bảng dịch vụ cho bố cục mới (đỏ), rồi sửa mã (xanh).
+- [ ] **Step 2:** `node --test <bài catalog> src/bang-tham-chieu.test.ts` và `npm run typecheck` → PASS.
+- [ ] **Step 3:** Lưu theo nhóm (nhóm dịch vụ; danh sách dịch vụ; màn hẹp; gỡ CSS).
+
+### Task 12: Ghép và kiểm cả hai lô
+
+**Files:** `src/khung-goc.test.ts`, `src/ngon-ngu-thi-giac.test.ts` (chỉ HẠ trần theo số đo mới), `src/shared/changelog.ts` (thêm mục lô 2 vào bản 3.67), kịch bản Chrome theo `docs/KICH-BAN-CHROME.md` cho bốn màn và màn Giao diện.
+- [ ] **Step 1:** `npm run typecheck` 0 lỗi; `npm run build:web`.
+- [ ] **Step 2:** Hạ trần: chạy `node --test src/khung-goc.test.ts src/ngon-ngu-thi-giac.test.ts src/cap-nut.test.ts`, đặt trần bằng số đo mới khi số giảm (không bao giờ tăng).
+- [ ] **Step 3:** `npm test` MỘT lần → xanh (ghi dòng tổng kết). Đỏ thì sửa đúng chỗ, chạy lại bài đỏ, rồi chạy lại `npm test` một lần.
+- [ ] **Step 4:** `npm run test:e2e -- giao-dien orders` (cần mạng) → PASS.
+- [ ] **Step 5:** Kịch bản Chrome của bốn màn và màn Giao diện (bảng `docs/KICH-BAN-CHROME.md`), ở 390 và 1280; sửa kịch bản nào bám DOM cũ (chép sang `docs/evidence/2026-12-05-kho-chu-de/kich-ban/`, ghi `README-kich-ban.md`). Ảnh không vào kho.
+- [ ] **Step 6:** `node scripts/giao-dien/do-khung-goc.mjs` (hoặc lệnh đo khung theo `scripts/giao-dien/README.md`) cho bốn màn → đạt.
+- [ ] **Step 7:** Lưu (thông điệp: «Ghép lô 1 và lô 2, hạ trần, nhật ký thay đổi 3.67»).
+
+### Kiểm sau Task 12 (phiên điều phối gọi)
+
+- `nguoi-kiem-doc-lap`: lô 1 (luật, dữ liệu đã lưu) và Chi tiết đơn (màn có tiền, luồng huỷ đơn).
+- `nguoi-danh-gia-giao-dien`: bốn màn ở 390 và 1280. Phát hiện mức Nặng trở lên: sửa hoặc nêu rõ cho chủ.
+- Ảnh trước–sau bốn màn ở 390 và 1280 cho ba trạng thái chủ đề (chưa chọn, Tĩnh, Biển); Chi tiết đơn duyệt riêng từng ảnh.
