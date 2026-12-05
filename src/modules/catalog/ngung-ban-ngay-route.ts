@@ -12,6 +12,7 @@ import { cauKetThucKhoang, cauThemKhoang, khoangConChan, khoangTheoId, thanhKhoa
 import { docKhoangMoi, trungNgungBanNgay, type TrungNgungBan } from "./ngung-ban-ngay-rules";
 import { danhSachNhom, nhomHienHanhTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const CAM = () => error(403, "forbidden", "Tài khoản này không đặt được Ngừng bán theo ngày.");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -44,8 +45,9 @@ export const ngungBanNgayRoutes: Route[] = [
   // Khoảng còn chặn và chưa qua ngày cuối (khoảng đã qua, đã kết thúc: xem ở Nhật ký).
   route("GET", "/api/catalog/ngung-ban-ngay", "office", async ({ env, staff }) => {
     if (!can(staff, "catalog.hidden.write") || holdsPartner(staff)) return CAM();
-    const [rows, ten] = await Promise.all([khoangConChan(env.DB, vnToday(new Date())), tenTheoMa(env.DB)]);
-    return json({ khoang: rows.map((r) => thanhDto(r, ten)) } satisfies CatalogNgungBanNgayListResponse);
+    const [rows, ten, daXoa] = await Promise.all([khoangConChan(env.DB, vnToday(new Date())), tenTheoMa(env.DB), maDichVuDaXoa(env.DB)]);
+    // ADR-0238 Phần 3: bỏ DÒNG của dịch vụ ở Thùng rác (không chỉ tên — tên thiếu sẽ lùi về mã).
+    return json({ khoang: rows.filter((r) => r.scope !== "SERVICE" || r.catalog_code === null || !daXoa.has(r.catalog_code)).map((r) => thanhDto(r, ten)) } satisfies CatalogNgungBanNgayListResponse);
   }),
 
   route("POST", "/api/catalog/ngung-ban-ngay", "office", async ({ env, request, staff, demDonTrongKhoangNgay, chanGhiCauHinhDaXoa }) => {

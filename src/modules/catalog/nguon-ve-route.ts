@@ -12,6 +12,7 @@ import type { CatalogNguonVeResponse } from "../../shared/contracts";
 import { cauThemNguonVe, cauThemNguonVeNhom, nguonVeHienHanh, nguonVeMoiNhat, nguonVeNhomMoiNhat } from "./nguon-ve-repo";
 import { nhomHienHanhTheoMa, nhomTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 const NHAN = { HANG_NGOAI: "Vé hãng ngoài", TOUR_DAO: "Vé Tour Đảo" } as const;
@@ -20,7 +21,8 @@ const laUnique = (e: unknown): boolean => /UNIQUE/i.test(String((e as Error)?.me
 const CU = (): Response => error(409, "stale", "Ô Vé do ai phát vừa được đổi. Hãy tải lại rồi thử lại.");
 
 async function docNguonVe(db: D1Database): Promise<CatalogNguonVeResponse> {
-  const [hien, items, nhomCua] = await Promise.all([nguonVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db)]);
+  const [hien, tatCa, nhomCua, daXoa] = await Promise.all([nguonVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db), maDichVuDaXoa(db)]);
+  const items = tatCa.filter((i) => !daXoa.has(i.code)); // ADR-0238 Phần 3: dịch vụ ở Thùng rác rời danh sách
   return {
     dichVu: items.map((i) => {
       const g = nguonVeCua(i.code, nhomCua.get(i.code) ?? null, hien);

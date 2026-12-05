@@ -40,6 +40,7 @@ const DICH_VU_CHUA_CO_GIA = defineSql(
    JOIN v_ctl_service_transfer t ON t.catalog_code = i.code AND t.transfer_enabled = 1
    LEFT JOIN v_ctl_service_transfer_price p ON p.catalog_code = i.code
    WHERE i.in_sheet = 1 AND p.per_pax_price IS NULL
+     AND i.code NOT IN (SELECT x.catalog_code FROM v_ctl_service_trash x)
    ORDER BY i.code`,
 );
 /** Dịch vụ còn trên Sheet, đang bật đưa đón, mà chưa có giá gốc đi chung (ô trống hoặc chưa có cột). Ô 0 thì không nằm đây. */

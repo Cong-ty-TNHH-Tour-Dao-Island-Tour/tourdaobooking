@@ -588,7 +588,7 @@ const APP_OPTIONS: AppOptions = {
       return new Set((await kiemLuatBan(env.DB, { bookerPartyId: ben.partyId, catalogCodes: codes, ngay: vnToday(new Date()) })).map((t) => t.catalogCode));
     },
     // DANH MỤC CHO DẤU «TRẢ SAU THEO DỊCH VỤ» (ADR-0178 Đ2, ADR-0230 Đ1): billing không import catalog — gốc lắp ráp nối. Route billing kiểm quyền trước khi gọi.
-    danhMucTraSauDichVu: (env) => danhMucChoTraSauDichVu(env.DB),
+    danhMucTraSauDichVu: (env) => danhMucChoTraSauDichVu(env.DB, { boDaXoa: true }), // ADR-0238 Phần 3: danh sách / chọn mới bỏ dịch vụ ở Thùng rác; cổng kiemTraSau dưới dùng bản đủ
     // NGƯỜI ĐI KÈM (lời chủ 2026-10-01 — "Chỉ hướng dẫn viên"): van-chuyen không import staff — gốc lắp ráp đọc tài khoản FIELD đang hoạt động, chỉ tên.
     huongDanVien: async (env) => {
       const ds = (await listStaffAccounts(env.DB)).filter((a) => a.active && a.partyId !== null && a.permissions.includes("FIELD"));

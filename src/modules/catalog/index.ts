@@ -120,8 +120,10 @@ export async function nguonVeTheoMa(db: D1Database, codes: readonly string[]): P
  * ADR-0178 Đ2, ADR-0230 Đ1: danh mục cho dấu «Trả sau theo dịch vụ» của `billing` (gốc lắp ráp tiêm — billing không import catalog). Mọi dịch vụ trong danh mục (kể cả đang ẩn):
  * tên hiển thị, nhóm hiện tại (kể cả nhóm tắt), «Có vé» và «Vé do ai phát» ĐÃ GỘP bằng cùng luật thuần với `coVeTheoMa` / `nguonVeTheoMa`; mọi nhóm: tên + cờ bật. KHÔNG tự kiểm quyền.
  */
-export async function danhMucChoTraSauDichVu(db: D1Database): Promise<DanhMucTraSauDichVu> {
-  const [dv, co, nguon, nhomCua, nhoms] = await Promise.all([getEffectiveServices(db), coVeHienHanh(db), nguonVeHienHanh(db), nhomHienHanhTheoMa(db), danhSachNhom(db)]);
+export async function danhMucChoTraSauDichVu(db: D1Database, tuyChon: { boDaXoa?: boolean } = {}): Promise<DanhMucTraSauDichVu> {
+  // ADR-0238 Phần 3 (Task 2; Trọng tâm 3): `boDaXoa` cho danh sách và chọn MỚI (màn Trả sau / Trả lúc check-in theo dịch vụ, «còn được dùng»); cổng `kiemTraSau` của đơn ĐÃ CÓ gọi bản đủ —
+  // đơn Trả sau theo dịch vụ đã xác nhận xét lại theo danh mục đủ, dịch vụ bị xoá sau đó không làm đơn mất điều kiện.
+  const [dv, co, nguon, nhomCua, nhoms] = await Promise.all([tuyChon.boDaXoa ? danhMucConSong(db) : getEffectiveServices(db), coVeHienHanh(db), nguonVeHienHanh(db), nhomHienHanhTheoMa(db), danhSachNhom(db)]);
   return {
     dichVu: new Map([...dv.values()].map((s) => {
       const nhom = nhomCua.get(s.code) ?? null;
@@ -273,7 +275,8 @@ async function catalogForOrderForm(
   } catch {
     /* Sheet lỗi ở lần đầu: vẫn trả danh mục rỗng + cảnh báo bên dưới */
   }
-  const [items, state, nhomTheoDichVu, nhoms, quyTac, chiTiet] = await Promise.all([loadAll(env.DB), getSyncState(env.DB), nhomHienHanhTheoMa(env.DB), danhSachNhom(env.DB), quyTacDuaDonTheoMa(env.DB), chiTietHienHanh(env.DB)]);
+  const [tatCa, state, nhomTheoDichVu, nhoms, quyTac, chiTiet, daXoa] = await Promise.all([loadAll(env.DB), getSyncState(env.DB), nhomHienHanhTheoMa(env.DB), danhSachNhom(env.DB), quyTacDuaDonTheoMa(env.DB), chiTietHienHanh(env.DB), maDichVuDaXoaNoi(env.DB)]);
+  const items = tatCa.filter((s) => !daXoa.has(s.code)); // ADR-0238 Phần 3: dịch vụ ở Thùng rác rời danh mục lập đơn (vốn đã ngừng bán — lớp hai)
   // ADR-0201 Đ1: tên hiển thị thắng tên Sheet ở danh mục lập đơn (văn phòng và Đối tác).
   const dangHien = items.map((s) => ({ ...toEffective(s), name: tenHieuLuc(s.name, chiTiet.get(s.code)) })).filter((e) => e.visible);
   const bo = biChan ? await biChan(dangHien.map((e) => e.code)) : new Set<string>();
@@ -347,16 +350,19 @@ export const catalogModule: AppModule = {
     // `admin.manage`, cùng phép đếm (`conflicts.length > 0` của `adminItem`) — bài `dem-xung-dot.test.ts` ép. Khai TRƯỚC mọi route `/api/catalog/:code…`.
     route("GET", "/api/catalog/dem-xung-dot", "admin", async ({ env, staff }) => {
       if (!can(staff, "admin.manage")) return error(403, "forbidden", "Chỉ quản trị viên được thực hiện thao tác này.");
-      const items = await loadAll(env.DB);
+      const [tatCa, daXoa] = await Promise.all([loadAll(env.DB), maDichVuDaXoaNoi(env.DB)]);
+      const items = tatCa.filter((s) => !daXoa.has(s.code)); // ADR-0238 Phần 3: dịch vụ đã xoá không tính vào huy hiệu
       return json({ conflictCount: items.filter((s) => adminItem(s, null, "GROUP").conflicts.length > 0).length } satisfies CatalogConflictCountResponse);
     }),
 
     route("GET", "/api/catalog/admin", "admin", async ({ env, staff }) => {
       if (!can(staff, "admin.manage")) return error(403, "forbidden", "Chỉ quản trị viên được thực hiện thao tác này.");
-      const [items, state, nhomTheoDichVu, nhoms, quyTac, chiTiet] = await Promise.all([loadAll(env.DB), getSyncState(env.DB), nhomHienHanhTheoMa(env.DB), danhSachNhom(env.DB), quyTacDuaDonTheoMa(env.DB), chiTietHienHanh(env.DB)]);
+      const [tatCa, state, nhomTheoDichVu, nhoms, quyTac, chiTiet, daXoa] = await Promise.all([loadAll(env.DB), getSyncState(env.DB), nhomHienHanhTheoMa(env.DB), danhSachNhom(env.DB), quyTacDuaDonTheoMa(env.DB), chiTietHienHanh(env.DB), maDichVuDaXoaNoi(env.DB)]);
+      // ADR-0238 Phần 3: dịch vụ ở Thùng rác rời màn Danh mục (Toàn quyền thấy ở «Thùng rác»), kể cả vấn đề đồng bộ đã lưu trước lúc xoá.
+      const items = tatCa.filter((s) => !daXoa.has(s.code));
       return json({
         items: items.map((s) => adminItem(s, nhomTheoDichVu.get(s.code) ?? null, quyTac.get(s.code) ?? "GROUP", chiTiet.get(s.code))),
-        sync: state,
+        sync: { ...state, problems: state.problems.filter((p) => p.code === undefined || !daXoa.has(p.code)) },
         groups: nhoms.map((g) => nhomDto(g, g.service_count)),
       } satisfies CatalogAdminResponse);
     }),
@@ -366,7 +372,8 @@ export const catalogModule: AppModule = {
     // (trigger `ctl_group_inactive` nổ cả khi mã nhóm không tồn tại). Lỗi CSDL còn lại (đua `seq`, đua tên) → 409. Dữ liệu + nhật ký MỘT `db.batch`.
     route("GET", "/api/catalog/groups", "admin", async ({ env, staff }) => {
       if (!can(staff, "admin.manage")) return error(403, "forbidden", "Chỉ quản trị viên được thực hiện thao tác này.");
-      const [nhoms, nhomTheoDichVu, items] = await Promise.all([danhSachNhom(env.DB), nhomHienHanhTheoMa(env.DB), loadAll(env.DB)]);
+      const [nhoms, nhomTheoDichVu, tatCa, daXoa] = await Promise.all([danhSachNhom(env.DB), nhomHienHanhTheoMa(env.DB), loadAll(env.DB), maDichVuDaXoaNoi(env.DB)]);
+      const items = tatCa.filter((s) => !daXoa.has(s.code)); // ADR-0238 Phần 3: «Chưa phân loại» không đếm dịch vụ đã xoá (số trên nhóm cũng vậy — nhom-repo)
       // "Chưa phân loại" cùng gốc với cột Nhóm của màn Danh mục: mọi dịch vụ của danh mục (kể cả ẩn / đã rời Sheet) không có nhóm hiện hành.
       const chuaPhanLoai = items.filter((s) => (nhomTheoDichVu.get(s.code) ?? null) === null).length;
       return json({ groups: nhoms.map((g) => nhomDto(g, g.service_count)), chuaPhanLoai } satisfies CatalogGroupsResponse);

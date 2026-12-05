@@ -14,6 +14,7 @@ import {
 } from "./gia-mua-vu-repo";
 import { danhSachNhom } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const CAM = () => error(403, "forbidden", "Tài khoản này không đặt được giá mùa vụ.");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -51,7 +52,8 @@ export const giaMuaVuRoutes: Route[] = [
   // Quy tắc chưa kết thúc, chưa qua ngày cuối (chờ duyệt và đang áp) + trần %. Đã kết thúc / đã qua: xem ở Nhật ký.
   route("GET", "/api/catalog/gia-mua-vu", "office", async ({ env, staff }) => {
     if (!can(staff, "catalog.seasonal.write") || holdsPartner(staff)) return CAM();
-    const [rows, ten, tran] = await Promise.all([quyTacChuaKetThuc(env.DB, vnToday(new Date())), tenTheoMa(env.DB), tranHienHanh(env.DB)]);
+    const [tatCa, ten, tran, daXoa] = await Promise.all([quyTacChuaKetThuc(env.DB, vnToday(new Date())), tenTheoMa(env.DB), tranHienHanh(env.DB), maDichVuDaXoa(env.DB)]);
+    const rows = tatCa.filter((r) => r.scope !== "SERVICE" || r.catalog_code === null || !daXoa.has(r.catalog_code)); // ADR-0238 Phần 3: bỏ DÒNG của dịch vụ ở Thùng rác
     return json({ quyTac: rows.map((r) => thanhDto(r, ten, staff.id)), tranPhanTram: tran } satisfies CatalogGiaMuaVuListResponse);
   }),
 

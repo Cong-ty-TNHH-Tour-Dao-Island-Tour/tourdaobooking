@@ -10,12 +10,13 @@ import { chuanHoaSoHoTro } from "../../shared/so-ho-tro";
 import type { CatalogSoHoTroResponse } from "../../shared/contracts";
 import { cauThemSoHoTro, soHoTroHienHanh, soHoTroMoiNhat } from "./so-ho-tro-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 
 async function docSoHoTro(db: D1Database): Promise<CatalogSoHoTroResponse> {
-  const hienHanh = await soHoTroHienHanh(db);
-  return { dichVu: [...hienHanh].map(([ma, so]) => ({ ma, so })).sort((a, b) => a.ma.localeCompare(b.ma)) };
+  const [hienHanh, daXoa] = await Promise.all([soHoTroHienHanh(db), maDichVuDaXoa(db)]);
+  return { dichVu: [...hienHanh].filter(([ma]) => !daXoa.has(ma)).map(([ma, so]) => ({ ma, so })).sort((a, b) => a.ma.localeCompare(b.ma)) };
 }
 
 export const soHoTroRoutes: Route[] = [

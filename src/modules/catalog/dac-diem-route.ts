@@ -18,6 +18,7 @@ import {
 import { MA_DAC_DIEM_RE, MA_GIA_TRI_RE, chuaKhai, kiemTenDacDiem, kiemTenGiaTri, maDacDiemMoi, maGiaTriMoi, moiTheoNhom, type DichVuDacDiem } from "./dac-diem-rules";
 import { danhSachNhom, nhomHienHanhTheoMa, nhomTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 import { chiTietHienHanh } from "./chi-tiet-repo";
 import { tenHieuLuc } from "../../shared/chi-tiet-dich-vu";
 
@@ -46,7 +47,7 @@ const dichVuXet = async (db: D1Database): Promise<DichVuDacDiem[]> =>
 async function docManDacDiem(db: D1Database): Promise<CatalogDacDiemResponse> {
   const homNay = vnToday(new Date());
   const [dd, gt, hl, dv, items, nhomCuaDv, nhoms, ganNhom, chiTiet] = await Promise.all([
-    danhSachDacDiem(db), danhSachGiaTri(db), giaTriHieuLucTatCa(db), dichVuXet(db), loadAll(db), nhomHienHanhTheoMa(db), danhSachNhom(db), giaTriTheoNhomDangMo(db), chiTietHienHanh(db),
+    danhSachDacDiem(db), danhSachGiaTri(db), giaTriHieuLucTatCa(db), dichVuXet(db), loadAll(db).then(conSong(db)), nhomHienHanhTheoMa(db), danhSachNhom(db), giaTriTheoNhomDangMo(db), chiTietHienHanh(db),
   ]);
   const hieuLuc = hl.map((r) => ({ catalogCode: r.catalog_code, attributeCode: r.attribute_code, source: r.source }));
   const theoDv = new Map<string, Record<string, { valueCode: string; nguon: "SERVICE" | "GROUP" }>>();
@@ -99,11 +100,17 @@ async function chayGan(db: D1Database, lo: D1PreparedStatement[], chot: number):
   }
 }
 
+/** ADR-0238 Phần 3: bỏ dịch vụ ở Thùng rác khỏi danh sách của màn (dịch vụ đã xoá vốn đã ngừng bán nên «chưa khai» — chỉ đếm dịch vụ đang bán — không đổi). */
+const conSong = (db: D1Database) => async <T extends { code: string }>(ds: T[]): Promise<T[]> => {
+  const daXoa = await maDichVuDaXoa(db);
+  return ds.filter((d) => !daXoa.has(d.code));
+};
+
 export const dacDiemRoutes: Route[] = [
   // ADR-0169 Đ5: danh sách hẹp cho màn của Quản lý bán hàng: mã, tên, nhóm, còn bán hay không; KHÔNG giá. Dịch vụ đã rời Sheet không bán lại được nên không trả.
   route("GET", "/api/catalog/quan-ly-ban", "office", async ({ env, staff }) => {
     if (!(can(staff, "admin.manage") || dungManHepDichVu(staff))) return error(403, "forbidden", "Tài khoản này không xem được danh sách này.");
-    const [dv, items, nhomCuaDv, nhoms, chiTiet] = await Promise.all([dichVuXet(env.DB), loadAll(env.DB), nhomHienHanhTheoMa(env.DB), danhSachNhom(env.DB), chiTietHienHanh(env.DB)]);
+    const [dv, items, nhomCuaDv, nhoms, chiTiet] = await Promise.all([dichVuXet(env.DB), loadAll(env.DB).then(conSong(env.DB)), nhomHienHanhTheoMa(env.DB), danhSachNhom(env.DB), chiTietHienHanh(env.DB)]);
     const theoMa = new Map(dv.map((d) => [d.code, d]));
     return json({
       dichVu: items.filter((i) => theoMa.get(i.code)?.inSheet === true).map((i) => ({ code: i.code, ten: tenHieuLuc(i.name, chiTiet.get(i.code)), dangBan: theoMa.get(i.code)?.hidden === false, groupCode: nhomCuaDv.get(i.code) ?? null })),

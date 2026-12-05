@@ -9,11 +9,13 @@ import type { CatalogCoVeResponse } from "../../shared/contracts";
 import { cauThemCoVe, coVeHienHanh, coVeMoiNhat } from "./co-ve-repo";
 import { nhomHienHanhTheoMa, nhomTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 
 async function docCoVe(db: D1Database): Promise<CatalogCoVeResponse> {
-  const [co, items, nhomCua] = await Promise.all([coVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db)]);
+  const [co, tatCa, nhomCua, daXoa] = await Promise.all([coVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db), maDichVuDaXoa(db)]);
+  const items = tatCa.filter((i) => !daXoa.has(i.code)); // ADR-0238 Phần 3: dịch vụ ở Thùng rác rời danh sách
   return {
     dichVu: items.map((i) => ({ code: i.code, ...coVeCua(i.code, nhomCua.get(i.code) ?? null, co) })),
     nhom: [...co.coNhom].map(([code, coVe]) => ({ code, coVe })),

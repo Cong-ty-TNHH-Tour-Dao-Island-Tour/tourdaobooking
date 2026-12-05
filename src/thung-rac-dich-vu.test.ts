@@ -474,3 +474,62 @@ test("ruling 2: mở thẳng chi tiết / lịch sử nhóm / ảnh của dịch
   assert.equal((await w.call("GET", "/api/catalog/ZD1/anh", { as: ADM })).status, 410);
   assert.equal((await w.call("GET", "/api/catalog/ZKHONGCO/chi-tiet", { as: ADM })).status, 404);
 });
+
+// ---- Đường đọc (Bước 3, 4 của brief) -------------------------------------------------------------------------------------------------------------------------------
+test("Bước 3, 4: dịch vụ đã xoá rời danh mục quản trị, màn nhóm (số dịch vụ, «Chưa phân loại»), Có vé, Vé do ai phát, màn hẹp của Quản lý bán hàng, Đặc điểm, danh sách mức hoa hồng; nhóm chỉ còn dịch vụ đã xoá thì tắt được", async () => {
+  const w = setup();
+  for (const dv of ["ZD1", "ZS1"]) dichVu(w, dv);
+  const nhom = await w.call("POST", "/api/catalog/groups", { as: ADM, body: { name: "Nhóm thử xoá" } });
+  assert.equal(nhom.status, 201, nhom.text);
+  const maNhom = nhom.json.group.code as string;
+  assert.equal((await w.call("PUT", "/api/catalog/group-assignments", { as: ADM, body: { codes: ["ZD1"], groupCode: maNhom } })).status, 200);
+  w.sqlite.prepare("INSERT INTO prc_commission_rule (id, target_role_code, scope, catalog_code, kind, rate_bp, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by) VALUES ('mh-cu-zd1', 'TRAVEL_AGENCY', 'SERVICE', 'ZD1', 'RATE', 500, ?, ?, ?, 's', ?, 's')").run(inDays(-30), inDays(-1), T0, T0);
+  await ngungBan(w, "ZD1");
+  assert.equal((await xoaDv(w, QL, "ZD1")).status, 200);
+  const ma = (xs: { code?: string; ma?: string }[]) => xs.map((x) => x.code ?? x.ma);
+  const admin = await w.call("GET", "/api/catalog/admin", { as: ADM });
+  assert.deepEqual(ma(admin.json.items), ["ZS1"]);
+  const nhoms = await w.call("GET", "/api/catalog/groups", { as: ADM });
+  assert.equal(nhoms.json.groups.find((g: { code: string }) => g.code === maNhom).soDichVu, 0, "số dịch vụ của nhóm không đếm dịch vụ đã xoá");
+  assert.equal(nhoms.json.chuaPhanLoai, 1, "«Chưa phân loại» chỉ ZS1");
+  assert.deepEqual(ma((await w.call("GET", "/api/catalog/co-ve", { as: SUP })).json.dichVu), ["ZS1"]);
+  assert.deepEqual(ma((await w.call("GET", "/api/catalog/nguon-ve", { as: SUP })).json.dichVu), ["ZS1"]);
+  assert.deepEqual(ma((await w.call("GET", "/api/catalog/quan-ly-ban", { as: QL })).json.dichVu), ["ZS1"]);
+  assert.deepEqual(ma((await w.call("GET", "/api/catalog/dac-diem", { as: SUP })).json.dichVu), ["ZS1"]);
+  const hh = await w.call("GET", "/api/pricing/hoa-hong", { as: SUP });
+  assert.equal(hh.status, 200, hh.text);
+  assert.equal(hh.text.includes("ZD1"), false, "danh sách mức bỏ dòng của dịch vụ đã xoá");
+  // Danh mục chọn dấu Trả sau / Trả lúc check-in (`boDaXoa`) là lớp HAI sau cổng 410 — màn chỉ liệt kê dấu MỞ (điều kiện Xoá đòi không còn) nên không quan sát riêng được ở đây (phá thử B11).
+  // Nhóm chỉ còn dịch vụ đã xoá ⇒ tắt được (dịch vụ đã xoá không chuyển nhóm được — đếm nó thì nhóm kẹt mãi).
+  const g = (await w.call("GET", "/api/catalog/groups", { as: ADM })).json.groups.find((x: { code: string }) => x.code === maNhom);
+  const tat = await w.call("PATCH", `/api/catalog/groups/${maNhom}`, { as: ADM, body: { active: false, expectedUpdatedAt: g.updatedAt } });
+  assert.equal(tat.status, 200, tat.text);
+});
+
+test("Trọng tâm 3: đơn Trả sau theo dịch vụ đã xác nhận (dấu theo NHÓM — không chặn Xoá dịch vụ) mà dịch vụ bị xoá sau đó ⇒ loại Trả sau, hạn trả, ân hạn, tổng tiền của đơn y nguyên; xem đơn y nguyên", async () => {
+  const w = setup();
+  const DT = "88888888-8888-4888-8888-888888888801";
+  seedStaff(w.sqlite, { id: DT, phone: "0900000021", name: "Đối Tác Hưởng", perms: ["PARTNER"] });
+  dichVu(w, "ZC1", "Tour Vé Đảo");
+  w.sqlite.prepare("INSERT INTO ctl_group (code, name, sort_order, active, created_at, updated_at) VALUES ('NTD', 'Nhóm vé đảo', 1, 1, ?, ?)").run(T0, T0);
+  w.sqlite.prepare("INSERT INTO ctl_service_group (id, service_code, group_code, seq, valid_from_at, created_at, updated_at) VALUES ('g-zc1', 'ZC1', 'NTD', 1, ?, ?, ?)").run(T0, T0, T0);
+  w.sqlite.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES ('co-ve-zc1', 'SERVICE', 'ZC1', 1, ?, ?, ?)").run(T0, T0, T0);
+  w.sqlite.prepare("INSERT INTO ctl_service_ticket_source (id, code, source, valid_from_at, created_at, updated_at) VALUES ('nv-zc1', 'ZC1', 'TOUR_DAO', ?, ?, ?)").run(T0, T0, T0);
+  assert.equal((await w.call("POST", "/api/tra-sau/dich-vu", { as: SUP, body: { targetKind: "GROUP", targetCode: "NTD", gioTra: 48, gioAnHan: 6 } })).status, 200);
+  const lap = await w.call("POST", "/api/orders", { as: DT, body: { customerName: "Khách Thử", customerPhone: "0912345678", paymentTerm: "CREDIT", services: [svc("ZC1", inDays(3))] } });
+  assert.equal(lap.status, 201, lap.text);
+  const id = lap.json.order.id as string;
+  assert.equal((await w.xacNhanDon(id, DT)).status, 200);
+  w.sqlite.prepare("UPDATE orders SET delivered_at = ?, delivered_by = ?, updated_at = ? WHERE id = ?").run(AT, SUP, AT, id);
+  const dong = () => ({ ...(w.q("SELECT payment_term, credit_basis, credit_due_at, credit_grace_until, total FROM orders WHERE id = ?", id)[0] as object) });
+  const xem = async () => {
+    const o = (await w.call("GET", `/api/orders/${id}`, { as: SUP })).json.order;
+    return { paymentTerm: o.paymentTerm, total: o.total, services: o.services.map((s: any) => ({ name: s.name, items: s.items })) };
+  };
+  const truoc = { dong: dong(), xem: await xem() };
+  assert.equal((truoc.dong as { credit_basis: string }).credit_basis, "SERVICE");
+  await ngungBan(w, "ZC1");
+  const r = await xoaDv(w, QL, "ZC1");
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual({ dong: dong(), xem: await xem() }, truoc, "điều kiện Trả sau và bản chụp của đơn đã xác nhận không đổi");
+});

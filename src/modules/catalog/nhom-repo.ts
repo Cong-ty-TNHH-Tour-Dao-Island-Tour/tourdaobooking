@@ -29,17 +29,22 @@ export interface LichSuNhomRow { seq: number; valid_from_at: string; created_by:
 
 /** Dòng gán MỚI NHẤT (seq lớn nhất) của mỗi dịch vụ = nhóm hiện hành. */
 const LATEST = `s.seq = (SELECT MAX(m.seq) FROM ctl_service_group m WHERE m.service_code = s.service_code)`;
+/**
+ * ADR-0238 Phần 3 (Task 2): dịch vụ KHÔNG ở Thùng rác. Số dịch vụ của nhóm (màn Nhóm), số trong câu 409 «Nhóm còn N dịch vụ» và điều kiện tắt nhóm trong câu UPDATE cùng bỏ dịch vụ đã xoá —
+ * dịch vụ đã xoá không chuyển nhóm được (410), nếu còn đếm thì nhóm không bao giờ tắt được. Khôi phục rồi thì dịch vụ về nhóm cũ (kể cả nhóm đã tắt — ADR-0058 Đ5 đã xử lý).
+ */
+const CON_SONG = `s.service_code NOT IN (SELECT t.catalog_code FROM v_ctl_service_trash t)`;
 
 const GROUP_LIST_ALL = defineSql(
   "catalog",
   "group_list_all",
   `SELECT g.code, g.name, g.sort_order, g.active, g.transfer_enabled, g.created_at, g.updated_at,
-     (SELECT COUNT(*) FROM ctl_service_group s WHERE s.group_code = g.code AND ${LATEST}) AS service_count
+     (SELECT COUNT(*) FROM ctl_service_group s WHERE s.group_code = g.code AND ${LATEST} AND ${CON_SONG}) AS service_count
    FROM ctl_group g ORDER BY g.sort_order, g.name`,
 );
 const GROUP_CURRENT_BY_SERVICE = defineSql("catalog", "group_current_by_service", `SELECT s.service_code, s.group_code FROM ctl_service_group s WHERE ${LATEST}`);
 const GROUP_GET = defineSql("catalog", "group_get", `SELECT code, name, sort_order, active, transfer_enabled, created_at, updated_at FROM ctl_group WHERE code = ?1`);
-const GROUP_COUNT_SERVICES = defineSql("catalog", "group_count_services", `SELECT COUNT(*) AS n FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST}`);
+const GROUP_COUNT_SERVICES = defineSql("catalog", "group_count_services", `SELECT COUNT(*) AS n FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST} AND ${CON_SONG}`);
 const GROUP_INSERT = defineSql(
   "catalog",
   "group_insert",
@@ -53,7 +58,7 @@ const GROUP_UPDATE = defineSql(
   "catalog",
   "group_update",
   `UPDATE ctl_group SET name = ?2, sort_order = ?3, active = ?4, transfer_enabled = COALESCE(?8, transfer_enabled), updated_at = ?5, updated_by = ?6 WHERE code = ?1 AND updated_at = ?7
-     AND (?4 = 1 OR NOT EXISTS (SELECT 1 FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST}))`,
+     AND (?4 = 1 OR NOT EXISTS (SELECT 1 FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST} AND ${CON_SONG}))`,
 );
 const SERVICE_GROUP_LATEST = defineSql(
   "catalog",
