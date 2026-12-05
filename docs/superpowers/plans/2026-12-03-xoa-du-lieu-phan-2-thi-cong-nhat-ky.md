@@ -306,4 +306,14 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
    - Kèm sửa ba điểm nhỏ của người kiểm: tên bài «ba đường» chỉ có hai kịch bản; thêm ca «Toàn quyền ở Thùng rác không tính»; ghi giới hạn «cấp SUPER_ADMIN chen giữa đọc và ghi» vào sổ hàng rào.
    - *Sai thì:* đường gỡ Toàn quyền báo 409 bằng câu chốt thay cho câu đóng có điều kiện; người dùng thấy cùng một câu 409.
 
-**Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
+**Kết quả ruling 43 (vòng sửa H5)** — lần lưu `d8dc92d2c`.
+- **Kiểm lại có phạm vi: ĐẠT**, 0 nghiêm trọng, 0 quan trọng, 1 nhỏ. Nhỏ là giới hạn cờ tính từ lần đọc; chấp nhận, đã ghi ở ô «Giới hạn» của dòng sổ hàng rào.
+  - Người kiểm xác nhận: chỉ gỡ Toàn quyền thì một lô; gỡ Quản trị giữ đúng hành vi của bản chính.
+  - Đột biến: bỏ câu chốt, `chiSoChot = 0`, hay bỏ nhánh bắt lỗi — lần nào cũng đỏ đúng bài.
+- **Bộ kiểm trên `d8dc92d2c`:**
+  - `npm test` 11277 qua / 0 đỏ / 4 chờ; typecheck 0 lỗi.
+  - E2e tám kịch bản có gọi đổi quyền (admin, admin-race, hai-lop, permissions, phien, roles, tai-xe-doi-tac, thongbao): 11/11 xanh, kể cả H5.
+  - E2e đủ bộ đã chạy trên `29c3a73b0`: 102/103, chỉ đỏ H5, lỗi nay đã sửa.
+- ⇒ Đủ điều kiện đưa lệnh nhập 3.67; sau đó cần triển khai.
+
+**Lỗ có từ trước Phần 2 (đã vá ở ruling 42–43, giữ dòng dưới làm hồ sơ):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
