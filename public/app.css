@@ -3193,7 +3193,6 @@ label.check > input.o-tick { display: inline; width: auto; margin: 0 var(--s2) 0
 .dd-nhac { font-size: var(--fs-label); color: var(--c-sand-text); }
 .dd-card .dd-nut { margin-top: var(--s3); align-items: center; }
 .dd-nut-nhap .hint { margin: 0; }
-.khoi.hk-card-don > .hk-dem { margin-bottom: var(--s2); } /* viết đủ nặng để thắng luật «con trực tiếp của khối không lề» của khung gốc: đúng hình chủ duyệt 21/11 */
 .hk-nhac-don { display: flex; align-items: center; gap: var(--s1); margin: 0 0 var(--s2); font-size: var(--fs-label); font-weight: var(--fw-semibold); }
 .hk-xem { margin: 0; padding: 0; list-style: none; }
 .hk-xem li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--c-border); }

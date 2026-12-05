@@ -70,3 +70,63 @@ test("CT-3: «Huỷ đơn» mở bảng trượt chọn lý do — cùng danh s�
   assert.match(huy, /h\("button", \{ type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true \}, "Huỷ đơn"\)/, "nút chốt đỏ đặc ở chân bảng");
   assert.match(huy, /h\("button", \{ type: "button", class: "nut", "data-cap": "phu" \}, "Không huỷ"\)/);
 });
+
+test("CT-5: cột chính theo bản vẽ 1280 — Dịch vụ lên đầu, rồi Khách hàng | Đưa đón một hàng hai ô (lưới chia đều, mỗi khối 6 cột; cột chính hẹp hơn 560 thì xếp dọc), Hành khách, Phần đối tác, Vé điện tử, Ảnh bàn giao, Lịch sử", () => {
+  const hai = don.slice(don.indexOf("\n    haiCot(\n"), don.indexOf("    sendEl,\n  );"));
+  assert.ok(hai.length > 0, "tìm thấy lời gọi haiCot của render");
+  const thuTu = [
+    "renderServices(order, a.locked",
+    "luoi(",
+    'tieuDe: "Khách hàng"',
+    "khoiDuaDonDon(order, suaChuyen, viecDuaDon, themDuaDon, laTaiKhoanDoiTac(staff!))",
+    "khoiHanhKhachDon(khachDon",
+    'id: "phan-doi-tac"',
+    'id: "ve-don"',
+    'id: "anh-ban-giao"',
+    'tieuDe: "Lịch sử"',
+    "[tienCard(order)",
+  ];
+  const so = thuTu.map((mau) => {
+    const i = hai.indexOf(mau);
+    assert.ok(i >= 0, `thiếu «${mau}» trong haiCot`);
+    return i;
+  });
+  assert.deepEqual([...so].sort((x, y) => x - y), so, `thứ tự khối: ${thuTu.join(" → ")}`);
+  assert.equal(hai.split("luoi(").length - 1, 1, "một lưới duy nhất ở cột chính: hàng Khách hàng | Đưa đón");
+  assert.match(hai, /luoi\(\s*\{ "data-can": "deu" \},\s*khoiKhung\(/, "lưới chia đều, ô đầu là khối Khách hàng");
+  assert.match(hai, /thuoc: \{ "data-khoi": "khach-hang", "data-cot": 6 \}/, "khối Khách hàng nửa hàng");
+  assert.match(don, /thuoc: \{ class: "dd-card", "data-khoi": "dua-don", "data-cot": 6 \}/, "khối Đưa đón nửa hàng (chữ ký lời gọi khoiDuaDonDon giữ nguyên)");
+});
+
+test("CT-6: «Người phụ trách» và «Hướng dẫn viên» sang cột phụ ngay dưới «Thanh toán»; «Phần mềm kế toán» xuống cuối cột phụ", () => {
+  assert.match(don, /\[tienCard\(order\), \.\.\.phuTrach, nhapKt \? khoiNhapKeToan\(order\.id, nhapKt, hangXacNhan\) : null\]/);
+  assert.doesNotMatch(don, /\.\.\.phuTrach\) : phuTrach\[0\]/, "hai khối không còn chia lưới ở cột chính");
+  assert.doesNotMatch(don, /"handler-card", "data-khoi": "ban-hang-phu-trach", "data-cot": 6|"handler-card", "data-cot": 6/, "bỏ data-cot 6 không còn dùng");
+});
+
+test("CT-7: khối Thanh toán — «Nhập khoản thu» đứng trước «QR thanh toán»; dòng dựng QR giữ nguyên điều kiện", () => {
+  const tt = don.slice(don.indexOf("function tienCard("), don.indexOf("function hangXacNhan("));
+  const ghiThu = tt.indexOf("else nut.push(ghiThu);");
+  assert.ok(ghiThu >= 0, "nhánh văn phòng đẩy «Nhập khoản thu» vào thanh nút");
+  assert.ok(tt.indexOf("nut.push(nutQr(") > ghiThu, "«QR thanh toán» được đẩy vào thanh nút SAU «Nhập khoản thu»");
+});
+
+test("CT-8: khối Lịch sử bày hai cột giờ | việc bằng cặp nhãn và giá trị của khung; giữ giờ đủ ngày tháng năm, tên người làm, dòng chi tiết, mục «Số khách qua các lần sửa»", () => {
+  const ls = don.slice(don.indexOf('tieuDe: "Lịch sử"'), don.indexOf("khoiLichSuSoKhach(dongLichSuHienThi("));
+  assert.ok(ls.length > 0);
+  assert.match(ls, /cap\(\s*dateTime\(e\.at\),/, "cột giờ: đủ ngày tháng năm (dateTime), không bỏ năm như bản vẽ");
+  assert.match(ls, /`\$\{actionLabel\(e\.action\)\}\$\{e\.staffName \? ` · \$\{e\.staffName\}` : ""\}`/, "tên người làm (chỉ Toàn quyền nhận) giữ như cũ");
+  assert.match(ls, /e\.detail \? h\("span", \{ class: "o-phu history-detail" \}, e\.detail\) : null/, "dòng chi tiết giữ xuống dòng (history-detail)");
+  assert.match(ls, /role: "list"/);
+  assert.match(ls, /role: "listitem"/);
+  assert.match(don, /khoiLichSuSoKhach\(dongLichSuHienThi\(lichSuSoKhach, vnd\)\)/);
+});
+
+test("CT-9: khối Hành khách — «x/y khách đã có tên» lên đầu khối, cạnh tên khối (tên khối vẫn là «Hành khách»)", () => {
+  const hk = don.slice(don.indexOf("function khoiHanhKhachDon("), don.indexOf("async function layDiemChon("));
+  assert.ok(hk.length > 0);
+  assert.match(hk, /tieuDe: "Hành khách"/);
+  assert.match(hk, /\.querySelector\("\.khoi-dau"\)\?\.append\(dem\)/, "số đếm đứng trong đầu khối, sau h2");
+  assert.match(hk, /"khách đã có tên"/, "giữ chữ sẵn có");
+  assert.doesNotMatch(css, /\.khoi\.hk-card-don > \.hk-dem/, "luật lề của số đếm khi còn là con trực tiếp của khối đã gỡ");
+});
