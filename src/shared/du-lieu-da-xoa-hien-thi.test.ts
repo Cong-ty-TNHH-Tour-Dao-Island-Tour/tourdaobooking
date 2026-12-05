@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import type { PermissionCode } from "./permissions.ts";
 import { CHU_KHONG_NEU_LY_DO } from "./thung-rac.ts";
 import {
-  CAU_KHOI_PHUC_QUA_TAI_KHOAN, HAU_QUA_KHOI_PHUC_HO_SO, LOAI_DA_XOA, NHAN_LOAI_DA_XOA, cachKhoiPhucHoSo, cachXoaHoSo, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa,
+  CAU_KHOI_PHUC_QUA_TAI_KHOAN, HAU_QUA_KHOI_PHUC_HO_SO, LOAI_DA_XOA, NHAN_LOAI_DA_XOA, cachKhoiPhucHoSo, cachXoaHoSo, chuLyDoDaXoa, coNutXoaCap, coNutXoaDichVu, coNutXoaLoai, hienKhoiDaXoa,
+  locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa,
 } from "./du-lieu-da-xoa-hien-thi.ts";
 
 const ai = (id: string, ...permissions: PermissionCode[]) => ({ id, permissions });
@@ -78,4 +79,32 @@ test("dải hồ sơ đã xoá (đợt sửa cuối Task 7b mục 16): «Khôi p
   assert.equal(cachKhoiPhucHoSo(ai("qt", "ADMIN", "DATA_TRASH"), { ganTaiKhoan: false, daGop: false }), null, "«Quyền xoá» không cho khôi phục");
   assert.match(CAU_KHOI_PHUC_QUA_TAI_KHOAN, /khôi phục tài khoản/);
   assert.match(HAU_QUA_KHOI_PHUC_HO_SO, /^Hồ sơ trở lại y nguyên/);
+});
+
+// ---- ADR-0238 Phần 3 (Task 5a Bước 1): nút «Xoá» của bốn loại cấu hình — hiện khi bản ghi ĐÃ TẮT và CHÍNH hàm quyền của máy chủ cho phép ------------------------------------
+test("Phần 3: nút «Xoá» dịch vụ — chỉ khi đã ngừng bán VÀ CHÍNH quyenXoaDichVu cho phép (ô ngừng bán, không giữ quyền Đối tác)", () => {
+  assert.equal(coNutXoaDichVu(ai("qt", "ADMIN", "DATA_TRASH"), true), true);
+  assert.equal(coNutXoaDichVu(ai("ql", "SALES_MANAGER", "SALES", "DATA_TRASH"), true), true, "Quản lý bán hàng giữ ô ngừng bán");
+  assert.equal(coNutXoaDichVu(ai("tq", "SUPER_ADMIN"), true), true, "Toàn quyền");
+  assert.equal(coNutXoaDichVu(ai("qt", "ADMIN", "DATA_TRASH"), false), false, "đang bán: phải «Ngừng bán» trước");
+  assert.equal(coNutXoaDichVu(ai("qt", "ADMIN"), true), false, "thiếu «Quyền xoá»");
+  assert.equal(coNutXoaDichVu(ai("kt", "ACCOUNTING", "DATA_TRASH"), true), false, "Kế toán không giữ ô ngừng bán");
+  assert.equal(coNutXoaDichVu(ai("lai", "ADMIN", "PARTNER", "DATA_TRASH"), true), false, "tài khoản lai giữ quyền Đối tác");
+});
+
+test("Phần 3: nút «Xoá» vai trò, cấp độ đại lý — chỉ khi đã tắt / đã khoá, không phải vai có sẵn, VÀ CHÍNH quyenXoaCauHinhHoaHong cho phép (ô sửa bảng hoa hồng)", () => {
+  const vai = (o: { coSan?: boolean; dangBat?: boolean } = {}) => ({ coSan: o.coSan ?? false, dangBat: o.dangBat ?? false });
+  assert.equal(coNutXoaLoai(ai("kt", "ACCOUNTING", "DATA_TRASH"), vai()), true);
+  assert.equal(coNutXoaLoai(ai("qt", "ADMIN", "DATA_TRASH"), vai()), true);
+  assert.equal(coNutXoaLoai(ai("tq", "SUPER_ADMIN"), vai()), true, "Toàn quyền");
+  assert.equal(coNutXoaLoai(ai("kt", "ACCOUNTING", "DATA_TRASH"), vai({ dangBat: true })), false, "đang bật: phải «Tắt» trước");
+  assert.equal(coNutXoaLoai(ai("tq", "SUPER_ADMIN"), vai({ coSan: true })), false, "năm vai có sẵn không tắt, không xoá được");
+  assert.equal(coNutXoaLoai(ai("ql", "SALES_MANAGER", "SALES", "DATA_TRASH"), vai()), false, "Quản lý bán hàng không sửa được bảng hoa hồng");
+  assert.equal(coNutXoaLoai(ai("kt", "ACCOUNTING"), vai()), false, "thiếu «Quyền xoá»");
+  assert.equal(coNutXoaLoai(ai("lai", "ACCOUNTING", "PARTNER", "DATA_TRASH"), vai()), false, "tài khoản lai giữ quyền Đối tác");
+  assert.equal(coNutXoaCap(ai("kt", "ACCOUNTING", "DATA_TRASH"), { dangBat: false }), true);
+  assert.equal(coNutXoaCap(ai("tq", "SUPER_ADMIN"), { dangBat: false }), true);
+  assert.equal(coNutXoaCap(ai("kt", "ACCOUNTING", "DATA_TRASH"), { dangBat: true }), false, "cấp đang mở: phải «Khoá cấp» trước");
+  assert.equal(coNutXoaCap(ai("ql", "SALES_MANAGER", "SALES", "DATA_TRASH"), { dangBat: false }), false);
+  assert.equal(coNutXoaCap(ai("qt", "ADMIN"), { dangBat: false }), false, "thiếu «Quyền xoá»");
 });

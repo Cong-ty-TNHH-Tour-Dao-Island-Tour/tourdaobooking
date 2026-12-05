@@ -477,6 +477,22 @@ test("§3.1 viecDongMuc", () => {
   assert.deepEqual(HT.viecDongMuc(muc({ daHuy: true }), v), []);
 });
 
+test("ADR-0238 Phần 3 (Task 5a): viecDongMuc — «Xoá» chỉ cho dòng ĐÃ NGỪNG hoặc ĐÃ HUỶ khi nơi gọi báo người xem xoá được mức (cùng điều kiện máy chủ: ngày cuối trước hôm nay, hoặc đã huỷ); cấp khoá vẫn xoá được; không cờ ⇒ không «Xoá»", () => {
+  const v = { homNay: HOM_NAY, capDangBat: true, ghi: true, sua: true, xoa: true };
+  const DA_NGUNG = muc({ tuNgay: "2026-01-01", denNgay: "2026-10-08", conHieuLuc: false });
+  const NGUNG_HOM_NAY = muc({ tuNgay: "2026-01-01", denNgay: HOM_NAY, conHieuLuc: true });
+  assert.deepEqual(HT.viecDongMuc(DA_NGUNG, v), ["XOA"]);
+  assert.deepEqual(HT.viecDongMuc(muc({ daHuy: true, conHieuLuc: false }), v), ["XOA"], "dòng đã huỷ (đã thay bằng mức mới)");
+  assert.deepEqual(HT.viecDongMuc(DA_NGUNG, { ...v, capDangBat: false }), ["XOA"], "cấp đang khoá: dòng đã ngừng vẫn xoá được");
+  assert.ok(!HT.viecDongMuc(NGUNG_HOM_NAY, v).includes("XOA"), "ngày cuối là hôm nay: còn áp hôm nay — máy chủ từ chối (mucDaNgungHoacHuy)");
+  assert.deepEqual(HT.viecDongMuc(DONG_AP, v), ["DOI", "SUA", "NGUNG"], "dòng đang áp: không «Xoá»");
+  assert.deepEqual(HT.viecDongMuc(DONG_SAP, v), ["SUA"], "dòng sắp áp: không «Xoá»");
+  assert.deepEqual(HT.viecDongMuc(DA_NGUNG, { ...v, xoa: false }), [], "người xem không xoá được mức");
+  assert.deepEqual(HT.viecDongMuc(DA_NGUNG, { homNay: HOM_NAY, capDangBat: true, ghi: true, sua: true }), [], "bảng nhập không truyền cờ ⇒ không «Xoá»");
+  assert.deepEqual(HT.viecDongMuc(DA_NGUNG, { ...v, ghi: false, sua: false }), [], "người chỉ xem");
+  assert.equal(HT.nhanViec("XOA", "dong"), "Xoá");
+});
+
 test("§3.1 viecLanGan: không lọc theo cấp khoá", () => {
   const v = { homNay: HOM_NAY, ghi: true, sua: true, coDoi: true };
   const ap = { tuNgay: "2026-01-01", denNgay: null, conHieuLuc: true };

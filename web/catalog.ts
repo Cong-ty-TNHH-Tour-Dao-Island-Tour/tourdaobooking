@@ -27,6 +27,8 @@ import { taoGiaMuaVu, type GiaMuaVu, type QuyenGiaMuaVu } from "./gia-mua-vu";
 import { dongBoTuSheet, nutViecDong, taoKiemVe, veManHep } from "./catalog-kiem-ve";
 import { icon } from "./icons";
 import { initShell, showError } from "./shell";
+import { coNutXoaDichVu } from "../src/shared/du-lieu-da-xoa-hien-thi";
+import { hopXoaCauHinh } from "./xoa-cau-hinh";
 import { CHINH_SACH_DAY_DU, taiChinhSach, type ChinhSachUi } from "./chinh-sach-giao-dien";
 
 const errorEl = byId("error");
@@ -203,7 +205,8 @@ const cauLechSheet = (it: CatalogAdminItem): HTMLElement | null => {
 
 /**
  * Việc của một dòng dịch vụ (khung gốc, đợt D2): «Sửa chi tiết» (phụ) đứng trên dòng; các việc còn lại (Ghi đè giá, Đưa đón, Giữ / Bỏ ghi đè giá, Ngừng bán /
- * Mở bán lại, Ngừng bán theo ngày, Trả sau theo dịch vụ, Giá mùa vụ) nằm trong bảng «⋯» — trước đây mỗi dòng có tới mười nút chữ đậm.
+ * Mở bán lại, Ngừng bán theo ngày, Trả sau theo dịch vụ, Giá mùa vụ, «Xoá» — ADR-0238 Phần 3: chỉ dịch vụ đã ngừng bán, theo CHÍNH hàm quyền của máy chủ) nằm trong bảng «⋯» — trước đây
+ * mỗi dòng có tới mười nút chữ đậm.
  * Ở bảng, cột «Sửa chi tiết» chỉ hiện khi khối rộng từ 1.040 (cột phụ của khung): hẹp hơn, bảng tám cột tràn khối, nên «Sửa chi tiết» đứng đầu bảng «⋯».
  */
 function viecDong(it: CatalogAdminItem, noi: "bang" | "the"): { sua: HTMLButtonElement; mo: HTMLButtonElement | null } {
@@ -224,6 +227,9 @@ function viecDong(it: CatalogAdminItem, noi: "bang" | "the"): { sua: HTMLButtonE
     ngungNgay.nut("SERVICE", it.code, tenCua(it), "nut"),
     traSauDv.nut("SERVICE", it.code, tenCua(it), "nut"), traLucCheckinDv.nut("SERVICE", it.code, tenCua(it), "nut"),
     giaMuaVu.nut("SERVICE", it.code, tenCua(it), "nut"),
+    coNutXoaDichVu(staff, it.hidden) && btn("Xoá", () => hopXoaCauHinh({
+      tieuDe: `Xoá dịch vụ ${tenCua(it)}?`, duong: `/api/catalog/${encodeURIComponent(it.code)}/xoa`, baoXong: `Đã xoá dịch vụ ${tenCua(it)}.`, opener: mo, sauKhiXoa: load, // dịch vụ đã xoá rời danh sách
+    }), "nguy-hiem"),
   ]);
   return { sua, mo };
 }
@@ -1096,6 +1102,7 @@ if (!can(staff, "admin.manage")) {
     await veManHep(byId("man-hep"), errorEl, can(staff, "catalog.sync") ? noticeEl : null, quyenGiaMuaVu(staff), {
       ngungBan: can(staff, "catalog.hidden.write"), kiemVe: can(staff, "catalog.confirm_flag.write"),
       checkinXem: can(staff, "checkin.service_rule.view") && !holdsPartner(staff), checkinSua: can(staff, "checkin.service_rule.write") && !holdsPartner(staff),
+      xoa: (daNgungBan: boolean) => coNutXoaDichVu(staff, daNgungBan),
     });
   } else showError(errorEl, "Tài khoản này không vào được trang này.");
 } else {

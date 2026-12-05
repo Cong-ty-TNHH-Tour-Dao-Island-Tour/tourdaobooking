@@ -2,6 +2,8 @@
 // Khổ ≥ 900: BẢNG NHẬP cấp × dịch vụ (mọi nhóm, mọi dịch vụ, giá bán lẻ; khung cuộn hai chiều riêng, đầu cột dính; ô tìm, nhóm, «Còn thiếu mức»), bấm ô để thêm / đổi / sửa / ngừng, bấm tên cấp ở đầu cột để mở chi tiết.
 // Khổ < 900: chọn cấp bằng `.tab-phu[data-kieu="vien"]`, chi tiết cấp chính là danh sách mức của cấp đó. Ô ma trận chỉ là dòng có thật của đúng phạm vi (`maTranCap`), không có thì «—»; trang không chọn mức, không suy con số.
 // Nút ghi chỉ dựng cho người có `partner.commission.write` (Sửa: `coQuyenSua`); máy chủ kiểm lại. Việc của dòng theo `viecDongMuc` / `viecLanGan` (cấp đang khoá: dòng mức chỉ còn Ngừng).
+// ADR-0238 Phần 3 (Task 5a): «Xoá» cấp đã khoá (`coNutXoaCap`) và dòng mức đã ngừng / đã huỷ («Xoá» trong «⋯» của dòng — `viecDongMuc` với cờ `xoa` = `quyenXoaCauHinhHoaHong`), hộp chung
+// web/xoa-cau-hinh.ts; chi tiết cấp có bộ lọc «Trạng thái» như hai danh sách mức kia, không thì dòng đã ngừng của cấp không hiện. Bảng nhập (ô ma trận) không có «Xoá».
 import { khoiCapDangKy } from "./cap-dang-ky";
 import {
   CAU_CAP_CHUA_AP_LOAI,
@@ -52,8 +54,10 @@ import {
   type OMaTran,
   type Viec,
 } from "../src/shared/hoa-hong-hien-thi";
+import { coNutXoaCap } from "../src/shared/du-lieu-da-xoa-hien-thi";
 import { dichVuThieuCuaCap, phuMucCap } from "../src/shared/hoa-hong-phu-muc";
 import { can } from "../src/shared/permissions";
+import { quyenXoaCauHinhHoaHong } from "../src/shared/quyen-xoa";
 import type { Api } from "./api";
 import { hoiXacNhan } from "./bang-truot";
 import { h, replaceChildren, type Child } from "./dom";
@@ -63,9 +67,10 @@ import { dongMa, thamSuaCap, type MoHop } from "./hoa-hong-hop";
 import { huyHieuTrangThai, khoiLichSuGan } from "./hoa-hong-lich-su";
 import { moViecKhac, nutViecKhac } from "./hoa-hong-menu";
 import { icon } from "./icons";
-import { dsDong, khoi, luoi, thanhNut, truong } from "./khung";
+import { dsDong, khoi, luoi, thanhLoc, thanhNut, truong } from "./khung";
 import { chuanTim } from "./so-dai-ly-ui";
 import { trangThaiHeThong } from "./trang-thai-he-thong";
+import { hopXoaCauHinh } from "./xoa-cau-hinh";
 
 /** Bố cục điện thoại của trang (Q-11: dưới 900, gồm 641–899). Đọc lúc bấm, không lúc vẽ. */
 const DIEN_THOAI = "(max-width: 899px)";
@@ -74,6 +79,8 @@ const CAP_TOI_DA_KHONG_CUON = 5;
 
 // Giữ qua các lần vẽ lại (ghi xong trang nạp lại và vẽ lại; cấp đang mở phải còn).
 let capChon: string | null = null;
+/** Bộ lọc «Trạng thái» của bảng dòng mức ở chi tiết cấp (ADR-0238 Phần 3): true = «Đang và sắp áp dụng» (mặc định), false = «Tất cả» (cả dòng đã ngừng, đã huỷ). Giữ qua các lần vẽ lại. */
+let locMucCap = true;
 /** Bộ lọc của bảng nhập (ô tìm, nhóm, «Còn thiếu mức») giữ qua các lần vẽ lại: Kế toán nhập liên tiếp nhiều ô mà không phải lọc lại. Lọc chạy trên máy, không gọi máy chủ. */
 const locBang: { tim: string; nhom: string | null; chiThieu: boolean } = { tim: "", nhom: null, chiThieu: false };
 /** Khoá ô (`cấp|phạm vi|mã`) vừa bấm: hộp đóng thì `document.activeElement` đã mất, nên sau khi ghi xong và trang vẽ lại, tiêu điểm trả về đúng ô này. */
@@ -109,6 +116,15 @@ export function oViec(tenDong: string, viec: readonly Viec[], loai: "dong" | "ga
 }
 
 const khoaO = (cap: string, x: HangMaTran): string => `${cap}|${x.phamVi}|${x.code ?? ""}`;
+/**
+ * «Xoá» một dòng mức đã ngừng / đã huỷ (ADR-0238 Phần 3): hộp chung, xong thì nạp lại trang. Việc chạy SAU khi bảng «⋯» đóng và trả tiêu điểm về nút «⋯» của dòng (web/hoa-hong-menu.ts),
+ * nên nút mở của hộp là phần tử đang có tiêu điểm.
+ */
+const xoaMuc = (r: Api.CommissionRuleDto, tenDong: string, mo: MoHop): void =>
+  hopXoaCauHinh({
+    tieuDe: `Xoá mức hoa hồng «${tenDong}»?`, duong: `/api/pricing/hoa-hong/${encodeURIComponent(r.id)}/xoa`, baoXong: "Đã xoá mức hoa hồng.",
+    opener: document.activeElement instanceof HTMLElement ? document.activeElement : null, sauKhiXoa: () => mo.napLai(),
+  });
 /** Chữ của ô ngắt được SAU dấu «/» («50.000đ/» rồi «khách») bằng `<wbr>` — không đổi chữ đọc ra (innerText, đọc màn hình); cột cấp hẹp nên «50.000đ/khách» không bị cắt giữa chữ «khách». */
 const ngatSauGach = (chu: string): Child[] => chu.split("/").flatMap((phan, i, ds): Child[] => (i < ds.length - 1 ? [`${phan}/`, h("wbr", null)] : [phan]));
 
@@ -279,8 +295,9 @@ export function bangDongMuc(tatCa: readonly Api.CommissionRuleDto[], capDangBat:
       ...dong.map((r) => {
         const pv = nhanPhamVi(r, d.ten);
         const cot = cotMucCap(r);
-        const viec = viecDongMuc(r, { homNay: d.homNay, capDangBat, ghi, sua });
-        const o = oViec(`${pv} · ${nhanMucTheoDonVi(r, cachGhiTienCuaDong(r, d.dm.dichVu).donVi)}`, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)) });
+        const viec = viecDongMuc(r, { homNay: d.homNay, capDangBat, ghi, sua, xoa: quyenXoaCauHinhHoaHong(d.nguoiDung).duoc });
+        const ten = `${pv} · ${nhanMucTheoDonVi(r, cachGhiTienCuaDong(r, d.dm.dichVu).donVi)}`;
+        const o = oViec(ten, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)), XOA: () => xoaMuc(r, ten, mo) });
         return h(
           "tr",
           { "data-dong-id": r.id },
@@ -299,8 +316,6 @@ export function bangDongMuc(tatCa: readonly Api.CommissionRuleDto[], capDangBat:
   );
 }
 
-const bangMucCap = (m: Api.MucTaDto, d: DuLieuHoaHong, ghi: boolean, mo: MoHop): HTMLElement | null => bangDongMuc(m.dong, m.dangBat, d, ghi, mo);
-
 /**
  * Danh sách dòng thay bảng (khung gốc: `.ds-dong[data-thay-bang]`, hiện khi khối bảng hẹp hơn 800) cho cùng các dòng của `bangDongMuc`: tên phạm vi, cách tính, mức, thời gian áp
  * dụng, trạng thái, nút việc. Chữ và số lấy nguyên từ cùng các hàm của bảng (`cotMucCap`, `nhanHieuLuc`) — không tính lại gì. Null khi không có dòng.
@@ -316,8 +331,9 @@ export function dsDongMuc(tatCa: readonly Api.CommissionRuleDto[], capDangBat: b
     ...dong.map((r) => {
       const pv = nhanPhamVi(r, d.ten);
       const cot = cotMucCap(r);
-      const viec = viecDongMuc(r, { homNay: d.homNay, capDangBat, ghi, sua });
-      const o = oViec(`${pv} · ${nhanMucTheoDonVi(r, cachGhiTienCuaDong(r, d.dm.dichVu).donVi)}`, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)) });
+      const viec = viecDongMuc(r, { homNay: d.homNay, capDangBat, ghi, sua, xoa: quyenXoaCauHinhHoaHong(d.nguoiDung).duoc });
+      const ten = `${pv} · ${nhanMucTheoDonVi(r, cachGhiTienCuaDong(r, d.dm.dichVu).donVi)}`;
+      const o = oViec(ten, viec, "dong", { DOI: () => mo.doi(r), SUA: () => mo.sua(r), NGUNG: () => mo.ngung(r, urlNgung(r)), XOA: () => xoaMuc(r, ten, mo) });
       return h(
         "div",
         { class: "dong", "data-dong-id": r.id },
@@ -397,8 +413,27 @@ function chiTietCap(m: Api.MucTaDto, d: DuLieuHoaHong, mo: MoHop): HTMLElement {
       nut.append(ad, gd, them);
     }
     nut.append(nutKhoaCap(m, mo, loiEl));
+    if (coNutXoaCap(d.nguoiDung, m)) {
+      const xoa = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-cap", "aria-label": `Xoá: ${m.ten}` }, "Xoá");
+      xoa.addEventListener("click", () => hopXoaCauHinh({
+        tieuDe: `Xoá cấp độ đại lý ${m.ten}?`, duong: `/api/pricing/muc-ta/${encodeURIComponent(m.code)}/xoa`, baoXong: `Đã xoá cấp độ đại lý ${m.ten}.`, opener: xoa, sauKhiXoa: () => mo.napLai(),
+      }));
+      nut.append(xoa);
+    }
   }
-  const bang = bangMucCap(m, d, ghi, mo);
+  // Bộ lọc «Trạng thái» của bảng dòng mức (ADR-0238 Phần 3): như hai danh sách mức của thẻ «Vai người dùng». Đổi thì vẽ lại chi tiết cấp, tiêu điểm trở về ô lọc.
+  const tt = h("select", { id: "hh-loc-tt-cap", class: "o", "aria-label": "Trạng thái" }, h("option", { value: "ap" }, "Đang và sắp áp dụng"), h("option", { value: "tat-ca" }, "Tất cả"));
+  tt.value = locMucCap ? "ap" : "tat-ca";
+  tt.addEventListener("change", () => {
+    locMucCap = tt.value !== "tat-ca";
+    const cu = tt.closest<HTMLElement>("#hh-cap-ct");
+    if (!cu) return;
+    const moi = chiTietCap(m, d, mo);
+    cu.replaceWith(moi);
+    moi.querySelector<HTMLSelectElement>("#hh-loc-tt-cap")?.focus();
+  });
+  const bang = bangDongMuc(m.dong, m.dangBat, d, ghi, mo, locMucCap);
+  const tieuDeMuc = { tieuDe: "Hoa hồng của cấp theo dịch vụ", idTieuDe: "hh-cap-ct-muc" };
   const ten = document.createDocumentFragment();
   ten.append(m.ten, m.dangBat ? huyHieu("la", "checkCircle", NHAN_TRANG_THAI.DANG_AP) : huyHieu("cat", "lock", NHAN_CAP_DA_KHOA));
   return h(
@@ -414,9 +449,11 @@ function chiTietCap(m: Api.MucTaDto, d: DuLieuHoaHong, mo: MoHop): HTMLElement {
       // Các lần xếp vai vào cấp: mục con của khối cấp (nhãn mờ thay tiêu đề riêng — ADR-0234 nguyên tắc 1, mỗi khối một thứ đậm).
       h("div", { class: "muc-con" }, h("p", { class: "khoi-mo-ta", id: "hh-cap-ct-vai" }, "Vai người dùng đang theo cấp này"), ...lanXepLoai(m, d, ghi, mo)),
     ),
-    bang
-      ? khoi({ tieuDe: "Hoa hồng của cấp theo dịch vụ", idTieuDe: "hh-cap-ct-muc", kieu: "bang" }, bang, dsDongMuc(m.dong, m.dangBat, d, ghi, mo))
-      : khoi({ tieuDe: "Hoa hồng của cấp theo dịch vụ", idTieuDe: "hh-cap-ct-muc" }, trangThaiHeThong("rong", { cau: CAU_KHONG_CO_MUC })),
+    m.dong.length === 0
+      ? khoi(tieuDeMuc, trangThaiHeThong("rong", { cau: CAU_KHONG_CO_MUC }))
+      : bang
+        ? khoi({ ...tieuDeMuc, kieu: "bang" }, thanhLoc(null, truong("Trạng thái", tt)), bang, dsDongMuc(m.dong, m.dangBat, d, ghi, mo, locMucCap))
+        : khoi(tieuDeMuc, thanhLoc(null, truong("Trạng thái", tt)), trangThaiHeThong("rong", { cau: CAU_KHONG_KHOP_LOC })),
   );
 }
 

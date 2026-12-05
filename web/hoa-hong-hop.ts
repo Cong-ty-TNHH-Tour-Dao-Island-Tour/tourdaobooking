@@ -89,6 +89,8 @@ export interface MoHop {
   suaDanhMuc(t: ThamSuaDanhMuc): void;
   /** ADR-0151: đổi cấp riêng một lô, `POST /api/pricing/muc-rieng/:id/doi` thân { muc, tuNgay }; cấp cũ khoá thì hộp nói trước giới hạn Đ8. */
   doiCapRieng(g: Api.GanRiengLichSuDto, partyId: string): void;
+  /** ADR-0238 Phần 3: nạp lại và vẽ lại trang — sau «Xoá» vai trò, cấp, dòng mức (hộp chung web/xoa-cau-hinh.ts báo xong bằng tin ngắn). */
+  napLai(): Promise<void>;
 }
 
 /** Hàng của bảng nhập đã chọn sẵn cho hộp «Thêm mức» (xem `HangMaTran` ở src/shared/hoa-hong-hien-thi.ts). `ten` = tên hàng như bảng hiện («Mọi dịch vụ», «Nhóm Đảo», tên dịch vụ). */
@@ -1018,6 +1020,6 @@ export function taoMoHop(ctx: NguCanhHop): MoHop {
 
   return {
     themMuc, doi, sua: (x) => void sua(x), suaApDung: (x) => void suaApDung(x), ngung, ngungApDung, doiChinhSach, apDungChinhSach, themLoai, themChinhSach, guiNhanh, suaDanhMuc,
-    datCapRieng, suaCapRieng: (g, partyId) => void suaCapRieng(g, partyId), ngungCapRieng, doiCapRieng,
+    datCapRieng, suaCapRieng: (g, partyId) => void suaCapRieng(g, partyId), ngungCapRieng, doiCapRieng, napLai: () => ctx.napLai(),
   };
 }

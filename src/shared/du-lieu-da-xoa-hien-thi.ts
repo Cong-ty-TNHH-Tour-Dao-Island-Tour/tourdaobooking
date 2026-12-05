@@ -3,7 +3,7 @@
 // Tệp riêng, không gộp vào thung-rac.ts / thung-rac-ho-so.ts: giữ các tệp đó gọn cho gói trang khác; trang Đơn hàng (trần dư 0 byte) không nạp tệp này.
 // Chữ người dùng thấy (nhãn lọc, kiểu hồ sơ): tên khái niệm có sẵn ở bảng tham chiếu («Đơn hàng», «Hồ sơ», «Tài khoản», «Cá nhân», «Tổ chức», «Tất cả»).
 import { can, type PermissionHolder } from "./permissions.ts";
-import { quyenXoaHoSo } from "./quyen-xoa.ts";
+import { quyenXoaCauHinhHoaHong, quyenXoaDichVu, quyenXoaHoSo } from "./quyen-xoa.ts";
 import { CHU_KHONG_NEU_LY_DO } from "./thung-rac.ts";
 
 /** Ba loại bản ghi của trang, đúng thứ tự khối trên trang. */
@@ -44,6 +44,15 @@ export function cachXoaHoSo(who: PermissionHolder, hs: { ganTaiKhoan: boolean; c
   if (q.duoc) return "xoa";
   return q.ma === "ho_so_gan_tai_khoan" && can(who, "account.view") ? "sang-tai-khoan" : null;
 }
+
+// ---- Nút «Xoá» của bốn loại cấu hình (ADR-0238 Phần 3, Task 5a Bước 1): hiện khi bản ghi ĐÃ TẮT (cùng định nghĩa máy chủ) VÀ CHÍNH hàm quyền của máy chủ cho phép. -----------------
+// Điều kiện «không còn gì đang áp theo» chỉ máy chủ biết ⇒ hộp hiện nguyên câu 409 «còn vướng» / 503 máy chủ trả. Mức hoa hồng: luật việc của dòng (`viecDongMuc`, hoa-hong-hien-thi.ts).
+/** Dịch vụ: đã ngừng bán (có ghi đè «ngừng bán» — `daNgungBan` của máy chủ; dịch vụ chỉ rời Sheet mà chưa ngừng bán thì không) VÀ `quyenXoaDichVu`. */
+export const coNutXoaDichVu = (who: PermissionHolder, daNgungBan: boolean): boolean => daNgungBan && quyenXoaDichVu(who).duoc;
+/** Vai trò (thẻ «Vai người dùng»): không phải vai có sẵn, đã tắt (`dangBat` = cả hai cờ; lệch một cờ máy chủ trả 409 «chưa tắt») VÀ `quyenXoaCauHinhHoaHong`. */
+export const coNutXoaLoai = (who: PermissionHolder, l: { coSan: boolean; dangBat: boolean }): boolean => !l.coSan && !l.dangBat && quyenXoaCauHinhHoaHong(who).duoc;
+/** Cấp độ đại lý: đã khoá VÀ `quyenXoaCauHinhHoaHong`. */
+export const coNutXoaCap = (who: PermissionHolder, c: { dangBat: boolean }): boolean => !c.dangBat && quyenXoaCauHinhHoaHong(who).duoc;
 
 // ---- Dải «Hồ sơ này đã bị xoá.» trên màn hồ sơ (đợt sửa cuối Task 7b mục 16; ADR-0238 Đ1, Đ6 — Toàn quyền mở thẳng hồ sơ đã xoá; khuôn dải trên đơn đã xoá của Phần 1) -----------------
 /** Hậu quả trong hộp «Khôi phục hồ sơ <tên>?» — MỘT bản cho trang «Dữ liệu đã xoá» và dải trên hồ sơ. */

@@ -15,6 +15,7 @@ import { icon } from "./icons";
 import { h, replaceChildren } from "./dom";
 import { showError } from "./shell";
 import { hienBaoNgan } from "./toast";
+import { hopXoaCauHinh } from "./xoa-cau-hinh";
 
 const URL_CAI_DAT = "/api/cai-dat/xac-nhan-don";
 const lyDo = (err: unknown): string => (err instanceof ApiError ? err.message : "Không kết nối được máy chủ.");
@@ -176,7 +177,11 @@ export async function dongBoTuSheet(o: { nut: HTMLButtonElement; thongBaoEl: HTM
 export async function veManHep(
   noiDungEl: HTMLElement, errorEl: HTMLElement, thongBaoEl: HTMLElement | null, quyenMuaVu: QuyenGiaMuaVu,
   /** ADR-0229 (chủ 23/11): màn hẹp mở cả cho người chỉ giữ ô giá mùa vụ (Kế toán) — nút Ngừng bán, Ngừng bán theo ngày, Cần kiểm vé chỉ hiện khi giữ ô tương ứng (trang hỏi bảng quyền). */
-  quyenMan: { ngungBan: boolean; kiemVe: boolean; /** ADR-0237: ô xem / ô bật-tắt dấu «Trả lúc check-in» (Quản lý bán hàng dùng màn này). */ checkinXem: boolean; checkinSua: boolean },
+  quyenMan: {
+    ngungBan: boolean; kiemVe: boolean; /** ADR-0237: ô xem / ô bật-tắt dấu «Trả lúc check-in» (Quản lý bán hàng dùng màn này). */ checkinXem: boolean; checkinSua: boolean;
+    /** ADR-0238 Phần 3: có nút «Xoá» dịch vụ không — CHÍNH `coNutXoaDichVu` của người xem (đã ngừng bán + hàm quyền của máy chủ). */
+    xoa: (daNgungBan: boolean) => boolean;
+  },
 ): Promise<void> {
   let dm: Api.CatalogQuanLyBanResponse | null = null;
   let tuKhoa = "";
@@ -214,9 +219,18 @@ export async function veManHep(
 
   const dongVe = (d: DongDichVuKiemVe): HTMLElement => {
     const nutBan = h("button", { type: "button", class: "nut", "data-cap": d.dangBan ? "nguy-hiem" : "phu", "data-action": "ngung-ban" }, d.dangBan ? "Ngừng bán" : "Mở bán lại") as HTMLButtonElement;
-    const viec = nutViecDong(d.ten, [quyenMan.ngungBan && nutBan, ngungNgay.nut("SERVICE", d.ma, d.ten, "nut"), giaMuaVu.nut("SERVICE", d.ma, d.ten, "nut"), checkin.nut("SERVICE", d.ma, d.ten, "nut")]);
+    // ADR-0238 Phần 3: «Xoá» chỉ dịch vụ đã ngừng bán (dịch vụ rời Sheet mà chưa ngừng bán không có ở màn này — kế hoạch: chỉ Quản trị xoá được loại đó).
+    const nutXoa = quyenMan.xoa(!d.dangBan) ? (h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-dich-vu" }, "Xoá") as HTMLButtonElement) : null;
+    const viec = nutViecDong(d.ten, [quyenMan.ngungBan && nutBan, ngungNgay.nut("SERVICE", d.ma, d.ten, "nut"), giaMuaVu.nut("SERVICE", d.ma, d.ten, "nut"), checkin.nut("SERVICE", d.ma, d.ten, "nut"), nutXoa]);
     // Nút nằm trong bảng «⋯» đã đóng khi việc chạy: hộp hỏi lấy nút «⋯» của dòng làm nút mở.
     nutBan.addEventListener("click", () => void doiBan(d, viec ?? nutBan));
+    nutXoa?.addEventListener("click", () => hopXoaCauHinh({
+      tieuDe: `Xoá dịch vụ ${d.ten}?`, duong: `/api/catalog/${encodeURIComponent(d.ma)}/xoa`, baoXong: `Đã xoá dịch vụ ${d.ten}.`, opener: viec ?? nutXoa,
+      sauKhiXoa: () => {
+        dm = dm && { ...dm, dichVu: dm.dichVu.filter((x) => x.code !== d.ma) }; // dịch vụ đã xoá rời màn (máy chủ cũng không trả nó nữa)
+        veDs();
+      },
+    }));
     return h(
       "div",
       { class: "kv-dong kv-dong-ve", "data-ngung": d.dangBan ? undefined : "", "data-ma": d.ma },

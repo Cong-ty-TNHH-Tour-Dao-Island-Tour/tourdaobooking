@@ -192,3 +192,49 @@ test("bảng danh sách: ô nút cuối dòng không có bề rộng tối thi�
   assert.doesNotMatch(css, /\.bang td > \.hang\[data-mot-hang\] \{[^}]*min-width/);
   assert.match(css, /@container khoi \(min-width: 1040px\) \{ body\[data-khung-goc="danh-sach"\] \.bang td > \.hang\[data-mot-hang\] \{ flex-wrap: nowrap; \} \}/);
 });
+
+// ---- ADR-0238 Phần 3 (Task 5a Bước 1): nút «Xoá» của bốn loại cấu hình — canh QUÊN (quét mã nguồn), hành vi ở kịch bản Chrome thung-rac-cau-hinh-smoke.mjs -----------------------------
+test("Phần 3: hộp «Xoá» cấu hình — MỘT hàm (web/xoa-cau-hinh.ts) dựng trên hopCoLyDo, hộp gọn theo lời chủ 3/12; mọi trang cấu hình gọi hàm đó, không tự dựng hộp thứ hai", () => {
+  const src = doc("web/xoa-cau-hinh.ts");
+  assert.match(src, /export function hopXoaCauHinh\(/);
+  assert.match(src, HOP_XOA_GON);
+  assert.match(src, /api\(o\.duong, \{ method: "POST", body: \{ lyDo \} \}\)/);
+  assert.doesNotMatch(src, /innerHTML/);
+  for (const tep of ["web/catalog.ts", "web/catalog-kiem-ve.ts", "web/hoa-hong-loai.ts", "web/hoa-hong-cap.ts"]) {
+    const s = doc(tep);
+    assert.match(s, /hopXoaCauHinh\(\{/, `${tep} gọi hộp chung`);
+    assert.doesNotMatch(s, /CAU_HOI_XOA|batBuocLyDo/, `${tep} không tự dựng hộp «Xoá»`);
+  }
+});
+
+test("Phần 3: «Xoá» dịch vụ — màn của Quản trị (bảng «⋯») và màn hẹp (Quản lý bán hàng) hiện theo CHÍNH coNutXoaDichVu (đã ngừng bán + quyenXoaDichVu); gọi đúng route", () => {
+  const src = doc("web/catalog.ts");
+  assert.match(src, /coNutXoaDichVu\(staff, it\.hidden\) && btn\("Xoá", /, "bảng «⋯» của dòng: chỉ khi đã ngừng bán và hàm quyền cho phép");
+  assert.match(src, /duong: `\/api\/catalog\/\$\{encodeURIComponent\(it\.code\)\}\/xoa`/);
+  assert.match(src, /xoa: \(daNgungBan: boolean\) => coNutXoaDichVu\(staff, daNgungBan\)/, "màn hẹp nhận CHÍNH hàm chung");
+  const hep = doc("web/catalog-kiem-ve.ts");
+  assert.match(hep, /quyenMan\.xoa\(!d\.dangBan\)/);
+  assert.match(hep, /duong: `\/api\/catalog\/\$\{encodeURIComponent\(d\.ma\)\}\/xoa`/);
+});
+
+test("Phần 3: «Xoá» vai trò, cấp độ đại lý, mức hoa hồng — hiện theo CHÍNH hàm chung (coNutXoaLoai, coNutXoaCap, viecDongMuc với quyenXoaCauHinhHoaHong); gọi đúng route; nạp lại trang", () => {
+  const loai = doc("web/hoa-hong-loai.ts");
+  assert.match(loai, /if \(coNutXoaLoai\(d\.nguoiDung, loai\)\)/);
+  assert.match(loai, /duong: `\/api\/pricing\/loai-doi-tac\/\$\{encodeURIComponent\(loai\.code\)\}\/xoa`/);
+  const cap = doc("web/hoa-hong-cap.ts");
+  assert.match(cap, /if \(coNutXoaCap\(d\.nguoiDung, m\)\)/);
+  assert.match(cap, /duong: `\/api\/pricing\/muc-ta\/\$\{encodeURIComponent\(m\.code\)\}\/xoa`/);
+  assert.match(cap, /duong: `\/api\/pricing\/hoa-hong\/\$\{encodeURIComponent\(r\.id\)\}\/xoa`/);
+  assert.equal((cap.match(/xoa: quyenXoaCauHinhHoaHong\(d\.nguoiDung\)\.duoc/g) ?? []).length, 2, "bảng dòng mức và danh sách dòng (thay bảng) cùng truyền cờ «Xoá»");
+  assert.equal((cap.match(/XOA: \(\) => xoaMuc\(/g) ?? []).length, 2, "hai nơi dựng dòng mức cùng gắn việc «Xoá»");
+  assert.doesNotMatch(cap.slice(cap.indexOf("function veMaTran("), cap.indexOf("function veChonCap(")), /xoa:/, "bảng nhập (ô ma trận) không có «Xoá» — chỉ dòng đang và sắp áp");
+  for (const tep of ["web/hoa-hong-loai.ts", "web/hoa-hong-cap.ts"]) assert.match(doc(tep), /sauKhiXoa: \(\) => mo\.napLai\(\)/, `${tep}: xoá xong nạp lại trang`);
+  assert.match(doc("web/hoa-hong-hop.ts"), /napLai: \(\) => ctx\.napLai\(\)/);
+});
+
+test("Phần 3: chi tiết cấp có bộ lọc trạng thái như hai danh sách mức kia («Đang và sắp áp dụng» / «Tất cả») — không có thì dòng đã ngừng của cấp không hiện, không ai bấm «Xoá» được", () => {
+  const cap = doc("web/hoa-hong-cap.ts");
+  assert.match(cap, /h\("select", \{ id: "hh-loc-tt-cap", class: "o", "aria-label": "Trạng thái" \}, h\("option", \{ value: "ap" \}, "Đang và sắp áp dụng"\), h\("option", \{ value: "tat-ca" \}, "Tất cả"\)\)/);
+  assert.match(cap, /bangDongMuc\(m\.dong, m\.dangBat, d, ghi, mo, locMucCap\)/);
+  assert.match(cap, /dsDongMuc\(m\.dong, m\.dangBat, d, ghi, mo, locMucCap\)/);
+});
