@@ -282,4 +282,12 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
 - **TC-GB-9:** dò năm sinh sau khi bỏ mã ngẫu nhiên, có câu tự kiểm với chuỗi `legId` "f461990e-…"; chèn năm sinh thật vào DTO thì bài đỏ.
 - Vòng này không cần người kiểm độc lập (chỉ thêm bài, CLAUDE.md §3) và không cần triển khai.
 
+42. **Vá lỗ «ngưng Toàn quyền cuối» ngay ở phiên này** (2026-12-05 ~13:00). Chủ nói nguyên văn «tiếp tục phiên đi» sau khi Phần 2 đã vào main `6788430fa`. Thẻ việc riêng (task_6f149bcd) đã gỡ, làm ở đây.
+   - **Luật:** mọi đường làm mất Toàn quyền đang hoạt động cuối cùng — ngưng, gỡ `SUPER_ADMIN` qua đổi quyền hay đổi vai — bị chặn 409 `account_rule`.
+     - Câu báo theo khuôn `LAST_ADMIN`: «Hệ thống phải còn ít nhất một Toàn quyền đang hoạt động.» (chữ chờ chủ chọn).
+     - Có câu bảo vệ trong lô ghi, dựng từ cùng hằng «Toàn quyền còn lại» (`DEM_TOAN_QUYEN_CON_LAI`).
+   - **Căn cứ:** ADR-0238 tiêu chí 8 đã cấm xoá Toàn quyền cuối; luật quản trị viên cuối đã có cùng khuôn. Đây là siết thêm, đảo ngược được, không có migration, nên không cần ADR mới.
+   - Việc về quyền ⇒ cần người kiểm độc lập. Có đổi máy chủ ⇒ cần mục nhật ký phiên bản 3.67 và triển khai.
+   - **Sai thì:** một Toàn quyền không ngưng được người Toàn quyền khác khi chỉ còn hai người, và hai người cùng ngưng nhau thì một lệnh trả 409. Không chạm dữ liệu.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
