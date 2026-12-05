@@ -703,7 +703,7 @@ test("mức — ruling 12: mọi câu gác đứng TRƯỚC câu chèn dòng Th�
 });
 
 // ---- Cổng ghi cấu hình đã xoá (ruling 1) và mở thẳng (ruling 2) ------------------------------------------------------------------------------------------------------
-test("ruling 1: mọi lệnh ghi nhận mã vai trò / cấp / mức đã xoá ⇒ 410 «Dữ liệu này đã bị xoá» TRƯỚC lô, kể cả Toàn quyền, không dòng nào đổi — gồm Danh bạ (gắn vai), đăng ký (danh sách mở), Trả sau (số gợi ý theo cấp: billing không trigger, cổng là lớp duy nhất)", async () => {
+test("ruling 1: mọi lệnh ghi nhận mã vai trò / cấp / mức đã xoá (25 lệnh) ⇒ 410 «Dữ liệu này đã bị xoá» TRƯỚC lô, kể cả Toàn quyền, không dòng nào đổi — gồm Danh bạ (gắn vai), đăng ký (danh sách mở), Trả sau (số gợi ý theo cấp: billing không trigger, cổng là lớp duy nhất)", async () => {
   const w = setup();
   const x = await themLoai(w, "Vai Cổng Xoá");
   await tatLoai(w, x);
@@ -717,6 +717,11 @@ test("ruling 1: mọi lệnh ghi nhận mã vai trò / cấp / mức đã xoá �
   const c2 = await themCap(w, "Cấp Cổng Sống");
   const p = hoSo(w);
   vai(w, p, y, ngayVn(-30), null);
+  // Gắn vai trò ↔ cấp và cấp riêng SỐNG (cấp sống) — «Đổi» / «Sửa» sang cấp đã xoá phải 410.
+  ganCap(w, y, c2, ngayVn(-10), null);
+  const ganId = (w.q("SELECT id FROM prc_role_tier WHERE role_type_code = ? AND tier_code = ?", y, c2)[0] as { id: string }).id;
+  const pRieng = await capRieng(w, c2, ngayVn(-10), null);
+  const riengId = (w.q("SELECT id FROM prc_party_tier WHERE party_id = ?", pRieng)[0] as { id: string }).id;
   const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
   const homNay = ngayVn(0);
   const LENH: [string, string, string, unknown][] = [
@@ -740,6 +745,10 @@ test("ruling 1: mọi lệnh ghi nhận mã vai trò / cấp / mức đã xoá �
     [KT, "POST", "/api/pricing/giam-phi-don", { tierCode: c, amount: 10000, validFromDate: homNay }],
     [SUP, "POST", "/api/pricing/cap-mac-dinh", { loai: y, muc: c, dangHieuLuc: null }],
     [SUP, "PUT", `/api/tra-sau/goi-y/${c}`, { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 }],
+    [KT, "POST", `/api/pricing/muc-ta/gan/${ganId}/doi`, { muc: c, tuNgay: ngayVn(1) }],
+    [KT, "POST", `/api/pricing/muc-ta/gan/${ganId}/sua`, { muc: c, tuNgay: ngayVn(-10), lyDo: "Chọn nhầm cấp" }],
+    [KT, "POST", `/api/pricing/muc-rieng/${riengId}/doi`, { muc: c, tuNgay: ngayVn(1) }],
+    [KT, "POST", `/api/pricing/muc-rieng/${riengId}/sua`, { muc: c, tuNgay: ngayVn(-10), lyDo: "Chọn nhầm cấp" }],
     // mức đã xoá
     [KT, "POST", `/api/pricing/hoa-hong/${m}/dong`, { denNgay: "2026-10-20" }],
     [SUP, "POST", `/api/pricing/hoa-hong/${m}/doi`, { kieu: "RATE", tyLeBp: 900, tuNgay: ngayVn(1) }],
@@ -765,7 +774,7 @@ test("ruling 1: mọi lệnh ghi nhận mã vai trò / cấp / mức đã xoá �
   assert.notEqual((await w.call("GET", `/api/pricing/hoa-hong/${m}/sua`, { as: SUP })).status, 410, "Toàn quyền mở thẳng được");
   // Đối chứng: cùng lệnh trên bản ghi sống vẫn chạy.
   assert.equal((await w.call("PUT", `/api/tra-sau/goi-y/${c2}`, { as: SUP, body: { hanMuc: 5_000_000, gioTra: 48, gioAnHan: 6 } })).status, 200);
-  assert.equal((await w.call("POST", "/api/pricing/muc-ta/gan", { as: KT, body: { loai: y, muc: c2, tuNgay: ngayVn(1) } })).status, 201);
+  assert.equal((await w.call("POST", "/api/pricing/muc-ta/gan", { as: KT, body: { loai: await themLoai(w), muc: c2, tuNgay: ngayVn(1) } })).status, 201);
 });
 
 test("ruling 1 — từ chối kín: không đọc được Thùng rác của cấp (hàm tiêm hỏng) ⇒ lệnh ghi trên cấp SỐNG trả 503 câu riêng của cấp, không ghi dòng nào", async () => {
