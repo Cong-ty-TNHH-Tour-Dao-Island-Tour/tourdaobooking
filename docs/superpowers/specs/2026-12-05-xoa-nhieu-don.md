@@ -22,7 +22,7 @@ Không tự huỷ đơn, không tự bỏ lượt quét, không xoá hẳn khỏ
 - **Ô quyền mới `data.trash.bulk`**, chỉ `SUPER_ADMIN`. Chỉ siết: không ai được thêm quyền.
 - **Lệnh xoá đơn (`POST /api/orders/:id/xoa`) nhận thêm cờ «xoá trong lượt nhiều đơn»**: có cờ thì máy chủ đòi ô quyền trên và từ chối đơn đã có tiền (cùng định nghĩa «có tiền» và câu gác trong lô như hôm nay). Không cờ thì y như cũ.
 - Cần ADR: không (chỉ siết, đơn xoá vẫn khôi phục được).
-- Kernel 18: chưa soát tờ khai; soát khi thi công.
+- Kernel 18: chạm dòng 4 (quyền) và 12 (nhật ký); soát khi thi công 2026-12-05: tờ khai vẫn đúng, không sửa (ô mới nằm trong cùng bản đồ quyền, số mã quyền không đổi; mỗi đơn vẫn một dòng `order_trashed`).
 
 ## 5. Câu hỏi cho chủ
 Không còn. Duyệt cả trang là đủ để làm.
