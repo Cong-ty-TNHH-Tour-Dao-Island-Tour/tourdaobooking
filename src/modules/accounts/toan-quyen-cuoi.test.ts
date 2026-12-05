@@ -146,7 +146,7 @@ test("đổi vai: chỉnh tay «bớt» SUPER_ADMIN của Toàn quyền cuối c
   assert.notEqual(bh.status, 409, bh.text);
 });
 
-test("còn đúng một Toàn quyền hoạt động mà quyền cuối bị đua ở cả ba đường: Toàn quyền hoạt động không bao giờ về 0", async () => {
+test("còn đúng một Toàn quyền hoạt động mà quyền cuối bị đua ở cả ba đường (ngưng, đường cũ, đổi vai): Toàn quyền hoạt động không bao giờ về 0", async () => {
   for (const kich of [
     (w: W) => { w.chenTruocLo(laLoGhi(/UPDATE staff SET phone = COALESCE/), ngungNguoi(w, A)); return w.call("PATCH", `/api/staff/${B}`, { as: A, body: { active: false } }); },
     (w: W) => { w.chenTruocLo(laLoGhi(/UPDATE stf_permission SET valid_to_at/), ngungNguoi(w, A)); return w.call("PUT", `/api/staff/${B}/permissions`, { as: A, body: { permissions: ["SALES"] } }); },
@@ -155,4 +155,58 @@ test("còn đúng một Toàn quyền hoạt động mà quyền cuối bị đu
     await kich(w);
     assert.equal(toanQuyenHoatDong(w), 1);
   }
+  const w = setupVai();
+  w.chenTruocLo(laLoGhi(/INSERT INTO pty_party_role|UPDATE pty_party_role/), ngungNguoi(w, I1));
+  await w.call("PUT", `/api/staff/${I2}/roles`, { as: I1, body: { roles: ["DIRECTOR"], adds: [], removes: [] } });
+  assert.equal(toanQuyenHoatDong(w), 1);
+});
+
+test("đường cũ: chỉ gỡ Toàn quyền (không gỡ ADMIN) ⇒ route chạy ĐÚNG MỘT lô ghi (R-WRITE-GUARD: route không có trong GHI_NHIEU_LAN); gỡ cả ADMIN thì giữ hai lô như bản chính", async () => {
+  const dem = (w: W, vaoDay: { n: number }) => w.chenTruocLo((stmts: { sql: string }[]) => { if (stmts.some((s) => /INSERT INTO audit_log/.test(s.sql))) vaoDay.n++; return false; }, () => {});
+  const w = setup(["C"]);
+  const loGhi = { n: 0 };
+  dem(w, loGhi);
+  const r = await w.call("PUT", `/api/staff/${B}/permissions`, { as: A, body: { permissions: ["SALES"] } });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(quyenMo(w, B), ["SALES"]);
+  assert.equal(loGhi.n, 1, "một lô ghi (có nhật ký permission_changed)");
+  assert.equal(nhatKy(w, "permission_changed"), 1);
+  // Gỡ ADMIN + SUPER_ADMIN cùng lúc: câu chốt Toàn quyền đứng ĐẦU lô một, câu đóng ADMIN lùi một chỗ nhưng vẫn là câu chốt của nhật ký (changes() > 0) — thắng thì đủ nhật ký.
+  const w2 = setupVai();
+  seedStaff(w2.sqlite, { id: C, phone: "0907250004", name: "Toàn Quyền C", perms: ["ADMIN", "SUPER_ADMIN"] });
+  const ok = await w2.call("PUT", `/api/staff/${C}/permissions`, { as: I1, body: { permissions: ["SALES"] } });
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual(quyenMo(w2, C), ["SALES"]);
+  assert.equal(nhatKy(w2, "permission_changed"), 1);
+  // Cùng ca nhưng chỉ còn một Toàn quyền (bên kia vừa ngưng người thao tác): thua, không nhật ký, quyền nguyên.
+  const w3 = setupVai();
+  seedStaff(w3.sqlite, { id: C, phone: "0907250004", name: "Toàn Quyền C", perms: ["ADMIN", "SUPER_ADMIN"] });
+  w3.chenTruocLo(laLoGhi(/UPDATE stf_permission SET valid_to_at/), () => { w3.sqlite.prepare("UPDATE staff SET active = 0 WHERE id IN (?, ?)").run(I1, I2); });
+  const thua = await w3.call("PUT", `/api/staff/${C}/permissions`, { as: I1, body: { permissions: ["SALES"] } });
+  assert.equal(thua.status, 409, thua.text);
+  assert.equal(thua.json.error.message, CAU);
+  assert.deepEqual(quyenMo(w3, C), ["ADMIN", "SUPER_ADMIN"]);
+  assert.equal(nhatKy(w3, "permission_changed"), 0);
+});
+
+test("Toàn quyền đang ở Thùng rác không tính là «còn lại»: ngưng và gỡ quyền vẫn bị chặn khi người kia chỉ còn là Toàn quyền đã xoá", async () => {
+  const trongThungRac = (w: W, id: string) => w.sqlite.prepare(
+    "INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(`tr-${id}`, id, NOW_THUNG, A, NOW_THUNG, A, NOW_THUNG, A);
+  const NOW_THUNG = "2026-12-05T00:00:00.000Z";
+  // Ngưng: A thao tác, C (Toàn quyền, hoạt động, nhưng ở Thùng rác) không tính; B bị ngưng chen A ⇒ hết người thật ⇒ thua.
+  const w = setup(["C"]);
+  trongThungRac(w, C);
+  w.chenTruocLo(laLoGhi(/UPDATE staff SET phone = COALESCE/), ngungNguoi(w, A));
+  const r = await w.call("PATCH", `/api/staff/${B}`, { as: A, body: { active: false } });
+  assert.equal(r.status, 409, r.text);
+  assert.equal(r.json.error.message, CAU);
+  assert.equal(hoatDong(w, B), 1);
+  // Gỡ quyền đường cũ: cùng ca.
+  const w2 = setup(["C"]);
+  trongThungRac(w2, C);
+  w2.chenTruocLo(laLoGhi(/UPDATE stf_permission SET valid_to_at/), ngungNguoi(w2, A));
+  const r2 = await w2.call("PUT", `/api/staff/${B}/permissions`, { as: A, body: { permissions: ["SALES"] } });
+  assert.equal(r2.status, 409, r2.text);
+  assert.deepEqual(quyenMo(w2, B), ["SUPER_ADMIN"]);
 });

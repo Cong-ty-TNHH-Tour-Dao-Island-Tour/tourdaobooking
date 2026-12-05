@@ -156,13 +156,13 @@ const INSERT_PERMISSION = defineSql(
   "staff",
   "insert_permission",
   `INSERT OR IGNORE INTO stf_permission (id, staff_id, permission_type_code, valid_from_at, created_at, created_by, updated_at, updated_by)
-   SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?4, ?5 WHERE (?6 = 0 OR ${OTHER_ADMIN(2)}) AND (?7 = 0 OR ${OTHER_SUPER_ADMIN(2)})`,
+   SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?4, ?5 WHERE (?6 = 0 OR ${OTHER_ADMIN(2)})`,
 );
 const CLOSE_PERMISSION = defineSql(
   "staff",
   "close_permission",
   `UPDATE stf_permission SET valid_to_at = ?3, updated_at = ?3, updated_by = ?4
-   WHERE staff_id = ?1 AND permission_type_code = ?2 AND valid_to_at IS NULL AND (?5 = 0 OR ${OTHER_ADMIN(1)}) AND (?6 = 0 OR ${OTHER_SUPER_ADMIN(1)})`,
+   WHERE staff_id = ?1 AND permission_type_code = ?2 AND valid_to_at IS NULL AND (?5 = 0 OR ${OTHER_ADMIN(1)})`,
 );
 
 export const findByPhone = (db: D1Database, phone: string): Promise<StaffAuthRow | null> => db.prepare(FIND_BY_PHONE).bind(phone).first<StaffAuthRow>();
@@ -196,11 +196,11 @@ export const setPinStatement = (db: D1Database, id: string, pinHash: string, at:
 export const touchCredentialsStatement = (db: D1Database, id: string, at: number, onlyIfPreviousChanged: boolean): D1PreparedStatement =>
   db.prepare(onlyIfPreviousChanged ? TOUCH_CREDENTIALS_IF_CHANGED : TOUCH_CREDENTIALS).bind(id, at);
 
-export const insertPermissionStatement = (db: D1Database, staffId: string, code: PermissionCode, actorId: string | null, at: string, guarded: boolean, superGuarded = false): D1PreparedStatement =>
-  db.prepare(INSERT_PERMISSION).bind(crypto.randomUUID(), staffId, code, at, actorId, guarded ? 1 : 0, superGuarded ? 1 : 0);
+export const insertPermissionStatement = (db: D1Database, staffId: string, code: PermissionCode, actorId: string | null, at: string, guarded: boolean): D1PreparedStatement =>
+  db.prepare(INSERT_PERMISSION).bind(crypto.randomUUID(), staffId, code, at, actorId, guarded ? 1 : 0);
 
-export const closePermissionStatement = (db: D1Database, staffId: string, code: PermissionCode, actorId: string, at: string, guarded: boolean, superGuarded = false): D1PreparedStatement =>
-  db.prepare(CLOSE_PERMISSION).bind(staffId, code, at, actorId, guarded ? 1 : 0, superGuarded ? 1 : 0);
+export const closePermissionStatement = (db: D1Database, staffId: string, code: PermissionCode, actorId: string, at: string, guarded: boolean): D1PreparedStatement =>
+  db.prepare(CLOSE_PERMISSION).bind(staffId, code, at, actorId, guarded ? 1 : 0);
 
 // ---- Chỉnh quyền tay (ADR-0018 điều 3) — bảng stf_permission_adjustment ------------------------------------------------------------------------------
 export interface AdjustmentRow { id: string; permission_type_code: string; direction: string; reason: string }

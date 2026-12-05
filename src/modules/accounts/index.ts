@@ -21,7 +21,7 @@ import {
   dauXacMinhTaiKhoan, generatePin, getAccountRoleState, getStaffAccount, isValidPin, listStaffAccounts, mfaDeadlinesOf, normalizePhone, renameAccountStatements, roleChangeStatements,
   setPermissionStatements, setPinStatement, tenVaiTaiKhoan, demTaiKhoanKieuCuGiuQuyen, docChinhSachQuyenXoa, docDauVaoDoiCongTac, docNguoiCapRiengQuyenXoa, doiCongTacStatements, touchCredentialsStatement, updateStaffStatement, validateFreshPin, validateNewPin, type StaffAccount,
   MFA_ENROLL_WINDOW_MS, mfaEnrollWindowStatement, mfaGraceIfNullStatement, mfaSauDoiQuyen, mfaGraceOnReactivate, mfaGraceTheoId, datThanhDuoiStatement,
-  taiKhoanDaXoaTatCa, taiKhoanTrongThungRac, CAU_TOAN_QUYEN_CUOI, demToanQuyenKhacHoatDong,
+  taiKhoanDaXoaTatCa, taiKhoanTrongThungRac, CAU_TOAN_QUYEN_CUOI, demToanQuyenKhacHoatDong, cauChotToanQuyenKhac,
 } from "../staff";
 import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import type {
@@ -834,17 +834,23 @@ export const accountsModule: AppModule = {
       // lô THỨ HAI, chỉ khi câu chốt thắng (chỉ dữ liệu lệch mới có yếu tố email ở đây — trước đó đã giữ ADMIN).
       const haiLop = await haiLopSauDoiQuyen(db, t, next, at, admin.id);
       const sauChot = [...haiLop.statements, ...phien.statements];
+      // Gỡ SUPER_ADMIN của tài khoản đang hoạt động: câu chốt NÉM LỖI «còn Toàn quyền khác» đứng ĐẦU lô một (khuôn ADR-0240 L6 của đường đổi vai) — hỏng ⇒ cả lô lui, bắt ở catch bằng loiChotQuyenXoa.
+      // Chỉ gỡ Toàn quyền (không gỡ ADMIN) ⇒ `plan.guarded` null ⇒ vẫn MỘT lô (R-WRITE-GUARD: route không có trong GHI_NHIEU_LAN). Có câu chốt thì câu đóng ADMIN lùi một chỗ (`chiSoChot`).
+      const chotToanQuyen = plan.goToanQuyen ? [cauChotToanQuyenKhac(db, t.id)] : [];
+      const chiSoChot = chotToanQuyen.length;
       const stmts = [
-        ...(plan.guarded ? [plan.guarded] : []), adminAudit(db, admin.id, "permission_changed", t.id, detail, plan.guarded ? "changes() > 0" : undefined), ...plan.rest,
+        ...chotToanQuyen, ...(plan.guarded ? [plan.guarded] : []), adminAudit(db, admin.id, "permission_changed", t.id, detail, plan.guarded ? "changes() > 0" : undefined), ...plan.rest,
         ...(plan.guarded ? [] : sauChot),
       ];
       let results: D1Result[];
       let loPhien: D1Result[] = [];
       try {
         results = await db.batch(stmts);
-        if (plan.guarded && (results[0]!.meta.changes ?? 0) === 0) return loiBaoVeCuoi(db, t.id, { quanTri: plan.goQuanTri, toanQuyen: plan.goToanQuyen });
+        if (plan.guarded && (results[chiSoChot]!.meta.changes ?? 0) === 0) return LAST_ADMIN();
         loPhien = plan.guarded ? (sauChot.length ? await db.batch(sauChot) : []) : results;
       } catch (e) {
+        const chot = loiChotQuyenXoa(e); // câu chốt Toàn quyền ném lỗi ⇒ 409 (dấu riêng, TRƯỚC ruleViolation)
+        if (chot) return chot;
         // Lô hai lỗi ⇒ quyền/vai đã đổi, phiên thừa sống tới lần đăng nhập sau; R-AUT-SESSION-3 thấy.
         const rule = ruleViolation(e); // lưới cuối: lỗi trigger (LC-1b…) thành 409, không 500
         if (rule) return rule;

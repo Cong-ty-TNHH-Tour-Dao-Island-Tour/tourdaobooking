@@ -316,13 +316,12 @@ export function setPermissionStatements(
       goToanQuyen: revokesSuper,
     };
   }
-  // Câu chốt đứng đầu là câu đóng ADMIN (nếu gỡ ADMIN) hoặc câu đóng SUPER_ADMIN (nếu chỉ gỡ SUPER_ADMIN); mọi câu còn lại mang CÙNG hai cờ — điều kiện bất biến trong lô nên tất cả cùng áp dụng hoặc cùng không.
-  const dauLo: PermissionCode | null = revokesAdmin ? "ADMIN" : revokesSuper ? "SUPER_ADMIN" : null;
+  // Chỉ ADMIN dùng câu đóng có điều kiện (`guarded`). Toàn quyền KHÔNG: gỡ SUPER_ADMIN đi qua câu chốt NÉM LỖI `cauChotToanQuyenKhac` do route đặt ĐẦU lô (`goToanQuyen`), nên lô vẫn MỘT lô.
   return {
-    guarded: dauLo ? closePermissionStatement(db, staffId, dauLo, actorId, at, revokesAdmin, revokesSuper) : null,
+    guarded: revokesAdmin ? closePermissionStatement(db, staffId, "ADMIN", actorId, at, true) : null,
     rest: [
-      ...removed.filter((c) => c !== dauLo).map((c) => closePermissionStatement(db, staffId, c, actorId, at, revokesAdmin, revokesSuper)),
-      ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, revokesAdmin, revokesSuper)),
+      ...removed.filter((c) => c !== "ADMIN").map((c) => closePermissionStatement(db, staffId, c, actorId, at, revokesAdmin)),
+      ...added.map((c) => insertPermissionStatement(db, staffId, c, actorId, at, revokesAdmin)),
     ],
     changed: removed.length + added.length > 0,
     goQuanTri: revokesAdmin,
