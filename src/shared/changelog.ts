@@ -17,6 +17,15 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 /** Mới nhất ở ĐẦU. */
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
+    // Vá lỗ có từ trước Phần 2 ADR-0238 (sổ điều phối ruling 42; tiêu chí nghiệm thu 8 «không xoá được tài khoản Toàn quyền cuối cùng», nay ngưng và gỡ quyền cũng thế). Nhánh
+    // claude/xoa-phan-2-ho-so-tai-khoan-d9733c. KHÔNG migration (chỉ đổi câu lệnh và luật máy chủ) ⇒ cần triển khai. Số 3.67 = sau 3.66.
+    version: "3.67",
+    date: "2026-12-05",
+    items: [
+      { kind: "sua", text: "Không ngưng hay gỡ quyền được tài khoản Toàn quyền cuối cùng đang hoạt động; hai Toàn quyền làm vậy với nhau cùng lúc thì chỉ một bên được." },
+    ],
+  },
+  {
     // ADR-0238 Phần 2 (hồ sơ và tài khoản; chủ nói «bắt đầu Phần 2» 4/12). Nhánh claude/xoa-phan-2-ho-so-tai-khoan-d9733c. Có MỘT migration (0198 — bảng Thùng rác của hồ sơ,
     // tài khoản và trigger; không gieo, không sửa dòng nào) ⇒ cần triển khai. Số 3.66 = sau 3.65 đang chạy thật (đọc `main` 4/12).
     version: "3.66",

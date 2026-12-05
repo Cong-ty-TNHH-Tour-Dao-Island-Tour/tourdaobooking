@@ -39,27 +39,35 @@ function randomBelow(max: number): number {
   }
 }
 
+/** Câu 409 khi lần đổi làm hết Toàn quyền đang hoạt động (khuôn nguyên văn câu «quản trị viên cuối»); route `accounts` dùng lại đúng chữ này cho câu bảo vệ trong lô ghi. */
+export const CAU_TOAN_QUYEN_CUOI = "Hệ thống phải còn ít nhất một Toàn quyền đang hoạt động.";
+
 const sameSet = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
 
 /**
  * Kiểm tra một thay đổi tài khoản do `actorId` thực hiện. Trả thông báo lỗi, hoặc null nếu hợp lệ.
  * - Không tự ngưng hoặc tự đổi quyền của chính mình (tránh tự khoá).
  * - Không để hệ thống hết quản trị viên hoạt động (không còn ai vào bảng Admin để sửa) — quản trị viên = tài khoản đang hoạt động có quyền ADMIN.
+ * - Không để hệ thống hết Toàn quyền đang hoạt động: `otherActiveSuperAdminCount` = số Toàn quyền hoạt động KHÁC `target` (cùng định nghĩa với lệnh Xoá tài khoản —
+ *   `demToanQuyenConLai` của repository). Bỏ qua tham số = không kiểm (chỉ các bài cũ); mọi route ghi đều truyền.
  */
 export function checkAccountChange(
   actorId: string,
   target: { id: string; permissions: readonly PermissionCode[]; active: boolean },
   next: { permissions?: readonly PermissionCode[]; active?: boolean },
   activeAdminCount: number,
+  otherActiveSuperAdminCount: number = Number.POSITIVE_INFINITY,
 ): string | null {
   const nextPermissions = next.permissions ?? target.permissions;
   const nextActive = next.active ?? target.active;
   const permissionsChanged = next.permissions !== undefined && !sameSet(next.permissions, target.permissions);
   const losesAdmin = target.permissions.includes("ADMIN") && target.active && (!nextPermissions.includes("ADMIN") || !nextActive);
+  const losesSuperAdmin = target.permissions.includes("SUPER_ADMIN") && target.active && (!nextPermissions.includes("SUPER_ADMIN") || !nextActive);
   if (target.id === actorId && (nextActive === false || permissionsChanged)) {
     return "Không thể tự ngưng hoặc tự đổi quyền của chính mình. Hãy nhờ một quản trị viên khác.";
   }
   if (losesAdmin && activeAdminCount <= 1) return "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.";
+  if (losesSuperAdmin && otherActiveSuperAdminCount <= 0) return CAU_TOAN_QUYEN_CUOI;
   return null;
 }
 

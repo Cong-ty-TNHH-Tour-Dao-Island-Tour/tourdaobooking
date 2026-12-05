@@ -10,6 +10,8 @@ export const DAU_CHAN_QUYEN_XOA = {
   chinhSach: "chan_chinh_sach_da_doi",
   /** Nhánh gỡ Quản trị: không còn quản trị viên đang hoạt động nào khác ⇒ LAST_ADMIN (409 `account_rule`). */
   quanTriKhac: "chan_con_quan_tri_khac",
+  /** Nhánh làm mất SUPER_ADMIN của tài khoản đang hoạt động: không còn Toàn quyền hoạt động nào khác ⇒ 409 `account_rule` «còn ít nhất một Toàn quyền». */
+  toanQuyenKhac: "chan_con_toan_quyen_khac",
 } as const;
 export type LoaiChanQuyenXoa = keyof typeof DAU_CHAN_QUYEN_XOA;
 

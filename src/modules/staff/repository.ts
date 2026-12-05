@@ -65,6 +65,14 @@ const COUNT_ACTIVE_ADMINS = defineSql(
 const OTHER_ADMIN = (n: number): string =>
   `(SELECT count(*) FROM staff s2 JOIN stf_permission p2 ON p2.staff_id = s2.id AND p2.permission_type_code = 'ADMIN' AND p2.valid_to_at IS NULL WHERE s2.active = 1 AND s2.id <> ?${n}) >= 1`;
 
+// «Toàn quyền CÒN LẠI» — MỘT định nghĩa cho ba chỗ: câu đếm + câu gác của lệnh Xoá tài khoản (DEM_TOAN_QUYEN_CON_LAI, ?1), và câu bảo vệ trong lô ngưng / gỡ quyền (OTHER_SUPER_ADMIN).
+// Đang hoạt động (`staff.active = 1` — view v_stf_toan_quyen KHÔNG lọc active), không ở Thùng rác (v_stf_staff_trash), khác `?n`, giữ SUPER_ADMIN đang mở.
+const TOAN_QUYEN_CON_LAI = (n: number): string =>
+  `(SELECT count(*) FROM staff s WHERE s.active = 1 AND s.id <> ?${n} AND s.id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)
+     AND EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = s.id AND p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL))`;
+// Câu bảo vệ «còn Toàn quyền hoạt động KHÁC tài khoản ?N» — đứng trong câu ghi như OTHER_ADMIN: hai Toàn quyền ngưng / gỡ quyền của nhau cùng lúc thì lô sau thua (D1 tuần tự hoá các batch).
+const OTHER_SUPER_ADMIN = (n: number): string => `${TOAN_QUYEN_CON_LAI(n)} >= 1`;
+
 // role/full_name là cột CHẾT (ADR-0005): ghi hằng để thoả NOT NULL, không ai đọc. full_name ghi '' (không sao chép tên hồ sơ để khỏi lệch).
 // ?6 = hạn ân hạn bảo mật hai lớp (ADR-0074 điều 1; `mfaGraceOnCreate` của rules.ts) — NULL với tài khoản chỉ có quyền bên ngoài.
 const INSERT_STAFF = defineSql(
@@ -101,11 +109,11 @@ export const mfaGraceIfNullRow = (db: D1Database, id: string, until: string): D1
 // Cửa sổ bật lại 24 giờ sau khi Quản trị/Toàn quyền tắt lớp hai (ADR-0074 điều 5); NULL = không mở (tài khoản bên ngoài — ADR-G1 chưa duyệt) hoặc đã bật xong.
 const MFA_ENROLL_SET = defineSql("staff", "mfa_enroll_set", "UPDATE staff SET mfa_enroll_until = ?2 WHERE id = ?1");
 export const mfaEnrollSetRow = (db: D1Database, id: string, until: string | null): D1PreparedStatement => db.prepare(MFA_ENROLL_SET).bind(id, until);
-// phone/active tuỳ chọn (COALESCE); ?4 = 1 khi thay đổi này có thể làm mất một quản trị viên (ngưng tài khoản đang là ADMIN).
+// phone/active tuỳ chọn (COALESCE); ?4 = 1 khi thay đổi này có thể làm mất một quản trị viên (ngưng tài khoản đang là ADMIN); ?5 = 1 khi có thể làm mất một Toàn quyền (ngưng tài khoản đang là SUPER_ADMIN).
 const UPDATE_STAFF = defineSql(
   "staff",
   "update",
-  `UPDATE staff SET phone = COALESCE(?2, phone), active = COALESCE(?3, active) WHERE id = ?1 AND (?4 = 0 OR ${OTHER_ADMIN(1)})`,
+  `UPDATE staff SET phone = COALESCE(?2, phone), active = COALESCE(?3, active) WHERE id = ?1 AND (?4 = 0 OR ${OTHER_ADMIN(1)}) AND (?5 = 0 OR ${OTHER_SUPER_ADMIN(1)})`,
 );
 const RECORD_LOGIN = defineSql("staff", "record_login", "UPDATE staff SET last_login_at = ?2 WHERE id = ?1");
 /** Tên HIỂN THỊ theo id tài khoản (view công bố của chính module) — ruling R-P20: CHỈ id + nhãn, không SĐT, không email, không quyền. */
@@ -178,8 +186,8 @@ export const insertStaffInactiveStatement = (
 
 export const setPinActivateStatement = (db: D1Database, id: string, pinHash: string, at: number): D1PreparedStatement => db.prepare(SET_PIN_ACTIVATE).bind(id, pinHash, at);
 
-export const updateStaffStatement = (db: D1Database, id: string, patch: { phone?: string; active?: boolean }, losesAdmin: boolean): D1PreparedStatement =>
-  db.prepare(UPDATE_STAFF).bind(id, patch.phone ?? null, patch.active === undefined ? null : patch.active ? 1 : 0, losesAdmin ? 1 : 0);
+export const updateStaffStatement = (db: D1Database, id: string, patch: { phone?: string; active?: boolean }, losesAdmin: boolean, losesSuperAdmin = false): D1PreparedStatement =>
+  db.prepare(UPDATE_STAFF).bind(id, patch.phone ?? null, patch.active === undefined ? null : patch.active ? 1 : 0, losesAdmin ? 1 : 0, losesSuperAdmin ? 1 : 0);
 
 export const recordLoginRow = (db: D1Database, id: string, at: string): Promise<D1Result> => db.prepare(RECORD_LOGIN).bind(id, at).run();
 
@@ -364,11 +372,14 @@ export const DIEU_KIEN_HONG_QUAN_TRI_KHAC = `NOT (${OTHER_ADMIN(1)})`;
 const CHOT_QUAN_TRI_KHAC = defineSql("staff", "quyen_xoa_chot_quan_tri_khac", cauChotMau("quanTriKhac", DIEU_KIEN_HONG_QUAN_TRI_KHAC));
 export const cauChotQuanTriKhac = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(CHOT_QUAN_TRI_KHAC).bind(staffId);
 
+/** Nhánh làm mất SUPER_ADMIN của lô đổi vai: tài khoản `?1` đang hoạt động mà không còn Toàn quyền hoạt động nào KHÁC ⇒ ném lỗi mang dấu `toanQuyenKhac` (accounts dịch ra câu «còn ít nhất một Toàn quyền»). Chỉ đặt khi lô thật sự gỡ SUPER_ADMIN. */
+export const DIEU_KIEN_HONG_TOAN_QUYEN_KHAC = `EXISTS (SELECT 1 FROM staff t WHERE t.id = ?1 AND t.active = 1) AND NOT (${OTHER_SUPER_ADMIN(1)})`;
+const CHOT_TOAN_QUYEN_KHAC = defineSql("staff", "quyen_xoa_chot_toan_quyen_khac", cauChotMau("toanQuyenKhac", DIEU_KIEN_HONG_TOAN_QUYEN_KHAC));
+export const cauChotToanQuyenKhac = (db: D1Database, staffId: string): D1PreparedStatement => db.prepare(CHOT_TOAN_QUYEN_KHAC).bind(staffId);
 // ---- Điều kiện chặn XOÁ TÀI KHOẢN (ADR-0238 Phần 2, Task 2; kế hoạch 2026-12-03 «Quyết định», Trọng tâm soát 2) ------------------------------------------------------------
 // ?1 = tài khoản bị xoá. CHỈ gốc lắp ráp gọi. Câu đếm và câu gác dựng từ CÙNG hằng; câu gác đứng đầu lô Xoá (hai Toàn quyền xoá lẫn nhau cùng lúc ⇒ lô sau vấp câu gác).
-/** Toàn quyền CÒN LẠI: đang hoạt động (`staff.active = 1` — view v_stf_toan_quyen KHÔNG lọc active), không ở Thùng rác (v_stf_staff_trash), khác `?1`, giữ SUPER_ADMIN đang mở. */
-export const DEM_TOAN_QUYEN_CON_LAI = `(SELECT count(*) FROM staff s WHERE s.active = 1 AND s.id <> ?1 AND s.id NOT IN (SELECT x.staff_id FROM v_stf_staff_trash x)
-     AND EXISTS (SELECT 1 FROM stf_permission p WHERE p.staff_id = s.id AND p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL))`;
+/** Toàn quyền CÒN LẠI (định nghĩa ở TOAN_QUYEN_CON_LAI, đầu tệp — dùng chung với câu bảo vệ ngưng / gỡ quyền): khác `?1`. */
+export const DEM_TOAN_QUYEN_CON_LAI = TOAN_QUYEN_CON_LAI(1);
 const DEM_TQ = defineSql("staff", "xoa_dem_toan_quyen_con_lai", `SELECT ${DEM_TOAN_QUYEN_CON_LAI} AS n`);
 export async function demToanQuyenConLai(db: D1Database, tru: string): Promise<number> {
   return (await db.prepare(DEM_TQ).bind(tru).first<{ n: number }>())?.n ?? 0;

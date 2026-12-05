@@ -172,8 +172,10 @@ test("nợ Trả sau (đếm bằng hàm TypeScript, không có biểu thức SQ
 test("staff: «Toàn quyền cuối» dùng ĐÚNG biểu thức của demToanQuyenConLai; «quản trị viên cuối» dùng câu bảo vệ OTHER_ADMIN có sẵn (cùng chữ với câu UPDATE_STAFF); câu gác hồ sơ gắn kèm theo khuôn", () => {
   assert.equal(sqlCua("staff.xoa_dem_toan_quyen_con_lai"), `SELECT ${DEM_TOAN_QUYEN_CON_LAI} AS n`);
   assert.ok(DEM_TOAN_QUYEN_CUOI.includes(`${DEM_TOAN_QUYEN_CON_LAI} = 0`));
-  const otherAdmin = /AND \(\?4 = 0 OR (.*)\)$/s.exec(sqlCua("staff.update"))?.[1];
+  const ve = /AND \(\?4 = 0 OR (.*?)\) AND \(\?5 = 0 OR (.*)\)$/s.exec(sqlCua("staff.update"));
+  const otherAdmin = ve?.[1];
   assert.ok(otherAdmin, "câu UPDATE_STAFF còn vế OTHER_ADMIN");
+  assert.equal(ve?.[2], `${DEM_TOAN_QUYEN_CON_LAI} >= 1`, "vế «còn Toàn quyền khác» của lô ngưng = CHÍNH biểu thức đếm của lệnh Xoá (ruling 42)");
   assert.ok(DEM_QUAN_TRI_CUOI.includes(`NOT ${otherAdmin}`), "cùng câu OTHER_ADMIN với lô ngưng tài khoản");
   assert.equal(sqlCua("staff.xoa_tai_khoan_gac_ho_so"), cauGacVuongMau("ho_so_tai_khoan_doi", DK_HO_SO_TAI_KHOAN_DOI));
 });

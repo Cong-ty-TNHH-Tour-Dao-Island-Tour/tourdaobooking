@@ -77,6 +77,21 @@ test("không để hết admin đang hoạt động", () => {
   assert.equal(checkAccountChange("x", admin, { active: false }, 2), null);
 });
 
+const toanQuyen = { id: "t1", permissions: ["SUPER_ADMIN"] as const, active: true };
+const toanQuyenVaAdmin = { id: "t2", permissions: ["ADMIN", "SUPER_ADMIN"] as const, active: true };
+
+test("không để hết Toàn quyền đang hoạt động (tham số thứ năm = số Toàn quyền hoạt động KHÁC tài khoản)", () => {
+  const CAU = "Hệ thống phải còn ít nhất một Toàn quyền đang hoạt động.";
+  assert.equal(checkAccountChange("x", toanQuyen, { active: false }, 2, 0), CAU);
+  assert.equal(checkAccountChange("x", toanQuyen, { permissions: ["SALES"] }, 2, 0), CAU);
+  assert.equal(checkAccountChange("x", toanQuyenVaAdmin, { permissions: ["ADMIN"] }, 2, 0), CAU, "gỡ SUPER_ADMIN nhưng giữ ADMIN vẫn là mất Toàn quyền");
+  assert.equal(checkAccountChange("x", toanQuyen, { active: false }, 2, 1), null, "còn một Toàn quyền khác");
+  assert.equal(checkAccountChange("x", toanQuyenVaAdmin, { permissions: ["SUPER_ADMIN", "SALES"] }, 2, 0), null, "vẫn giữ SUPER_ADMIN thì không mất");
+  assert.equal(checkAccountChange("x", { id: "z", permissions: ["SUPER_ADMIN"] as const, active: false }, { permissions: ["SALES"] }, 2, 0), null, "Toàn quyền đã ngưng không tính là mất");
+  assert.equal(checkAccountChange("x", sales, { active: false }, 1, 0), null, "tài khoản không giữ SUPER_ADMIN không bị ảnh hưởng");
+  assert.equal(checkAccountChange("x", admin, { active: false }, 2, 0), null, "Quản trị không phải Toàn quyền");
+});
+
 test("sửa nhân viên thường luôn được (không phải admin cuối)", () => {
   assert.equal(checkAccountChange("a1", sales, { active: false }, 1), null);
   assert.equal(checkAccountChange("a1", sales, { permissions: ["SALES", "ADMIN"] }, 1), null);
