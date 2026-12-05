@@ -2,7 +2,23 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.66 ĐÃ LÊN PRODUCTION (ADR-0238 Phần 2: nút «Xoá» hồ sơ khách, đại lý, đối tác và tài khoản; trang «Dữ liệu đã xoá» thêm khối Hồ sơ, Tài khoản; chặn xoá khi còn công nợ từng cột, khoản chờ; mọi lệnh ghi tiền mới cho bên đã xoá trả 410) — migration 0198 — triển khai 2026-12-05 09:54 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.67 ĐÃ LÊN PRODUCTION (vá lỗ Toàn quyền cuối: không ngưng hay gỡ quyền được tài khoản Toàn quyền cuối cùng đang hoạt động; hai Toàn quyền làm vậy với nhau cùng lúc thì chỉ một bên được) — không migration — triển khai 2026-12-05 14:31 giờ Việt Nam
+
+Chủ tự chạy `day-len` rồi `trien-khai`. Khối dưới do phiên điều phối chép từ khối «DÁN VÀO docs/HANDOFF-N1.md» mà `trien-khai` in ra rồi chuyển lại; phiên ghi mục này không đọc được ô Terminal đó. Điều phiên ghi tự kiểm ở dòng cuối.
+
+- Ngày giờ: 2026-12-05 14:31 (giờ Việt Nam)
+- Commit: 53631c4f4 Sổ điều phối Phần 2: vòng sửa H5 kiểm lại đạt, bộ kiểm xanh — sẵn sàng nhập 3.67
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-05T07:17:52Z
+- Lượt kiểm: https://github.com/Cong-ty-TNHH-Tour-Dao-Island-Tour/tourdaobooking/actions/runs/47492225423 (kho đã chuyển sang tổ chức `Cong-ty-TNHH-Tour-Dao-Island-Tour`; địa chỉ cũ ở các mục dưới GitHub vẫn chuyển tiếp)
+- Đổi quy trình kiểm — lý do của chủ: «Vá lỗ ngưng được tài khoản Toàn quyền cuối cùng, thêm luật kiểm tương ứng» (`scripts/audit-checks.mjs`)
+- Migration đã áp: không có
+- Worker Version ID: c33553da-3c1d-4302-b0a0-5b8b134bbf41
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT, 2 cảnh báo vận hành (R-VC-14, R-ORD-9)
+- Phiên bản: 3.67; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian: tổng 13 phút 45 giây (vượt mục tiêu ~10 phút, ADR-0179 Đ1.1 — không chặn); bản chuyển lại không có số chia day-len / trien-khai.
+- Phiên ghi mục này tự kiểm (05/12 ~14:50): `origin/main` = 53631c4f4; lượt kiểm GitHub trên đúng lần lưu đó `success` (`gh run view`); GET công khai `/api/auth/config` báo 3.67, bảo trì BẬT tới 2026-12-06 20:23 giờ Việt Nam. **Chưa kiểm:** chưa bấm thử ngưng / gỡ quyền tài khoản Toàn quyền cuối trên production (đang bảo trì).
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.66 ĐÃ LÊN PRODUCTION (ADR-0238 Phần 2: nút «Xoá» hồ sơ khách, đại lý, đối tác và tài khoản; trang «Dữ liệu đã xoá» thêm khối Hồ sơ, Tài khoản; chặn xoá khi còn công nợ từng cột, khoản chờ; mọi lệnh ghi tiền mới cho bên đã xoá trả 410) — migration 0198 — triển khai 2026-12-05 09:54 giờ Việt Nam
 
 Chủ tự chạy `day-len` rồi `trien-khai` trong ô Terminal của ứng dụng; phiên thi công «go-lop-cu-g4» đọc ô Terminal của `trien-khai` và chép khối dưới.
 
