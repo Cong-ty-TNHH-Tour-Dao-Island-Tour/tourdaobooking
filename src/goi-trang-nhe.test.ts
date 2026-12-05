@@ -151,7 +151,9 @@ const CHO_PHEP_NHAT_KY = new Set(["web/help.ts"]);
 // trần = đúng số đo». Chủ dự án duyệt 02/12/2026 (chat trực tiếp ở phiên serene-wilbur), nguyên văn «Duyệt trần +280 byte, theo khuyến nghị cả ba câu». Trần = đúng số đo.
 // Nới 120.479 → 120.499 (+20, ADR-0240): nhãn menu «Thùng rác» đổi thành «Dữ liệu đã xoá» ở `muc-giao-dien.ts` (chữ có dấu thành \uXXXX); không thêm mã nghiệp vụ.
 // Chủ dự án duyệt 04/12/2026 (chat ở phiên thi công ADR-0240), nguyên văn «Duyệt ảnh, nới trần trang Đơn hàng thêm 20 byte». Trần = đúng số đo.
-const TRAN_ORDERS = 120_499;
+// Nới 120.499 → 124.971 (+4.472, đặc tả 2026-12-05-xoa-nhieu-don): bảng «Chọn nhiều đơn», hộp xác nhận, bảng kết quả (`web/xoa-nhieu.ts`, `src/shared/xoa-nhieu*.ts`) và ô `data.trash.bulk`.
+// Chủ dự án duyệt 05/12/2026 (chat ở phiên thi công), nguyên văn «Duyệt nới». Trần = đúng số đo.
+const TRAN_ORDERS = 124_971;
 
 function dung(trang: string) {
   const r = buildSync({
