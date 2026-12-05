@@ -66,9 +66,16 @@ export function serviceView(s: OrderServiceDto, orderDate: string | null = null)
   };
 }
 
-/** Số khách viết đủ chữ cho dải đầu trang đơn (bản 1.39): "8 người lớn, 1 trẻ em"; bỏ loại 0 khách; không khách → "". Danh sách đơn vẫn viết tắt. */
+/** Số khách viết đủ chữ cho đầu trang đơn (bản 1.39): "8 người lớn, 1 trẻ em"; bỏ loại 0 khách; không khách → "". Danh sách đơn vẫn viết tắt. */
 export function paxFullText(pax: PaxCounts): string {
   return PAX_ORDER.filter((c) => pax[c] > 0).map((c) => `${pax[c]} ${PAX_LABEL[c].toLowerCase()}`).join(", ");
+}
+
+/** Số khách của CẢ đơn ở dòng đầu trang Chi tiết đơn (kế hoạch 2026-12-05 lô 2, CT-1): cộng mọi dịch vụ rồi viết đủ chữ (`paxFullText`). Đơn nháp mới tạo chưa có dịch vụ → "". */
+export function soKhachDon(services: readonly { readonly pax: PaxCounts }[]): string {
+  const tong: PaxCounts = { adult: 0, child: 0, senior: 0, infant: 0 };
+  for (const s of services) for (const c of PAX_ORDER) tong[c] += s.pax[c];
+  return paxFullText(tong);
 }
 
 /**

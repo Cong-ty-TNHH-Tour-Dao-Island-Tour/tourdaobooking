@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { OrderItemDto, OrderServiceDto } from "./contracts.ts";
-import { banHangSuaDuoc, catalogTag, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, serviceView, suaChuyenDuoc, suaKhachDuoc, type OrderActions, cauChuaCoNgay, lyDoKhongSuaBieuMau, CAU_SUA_DON_THUNG_RAC } from "./order-view.ts";
+import { banHangSuaDuoc, catalogTag, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, serviceView, soKhachDon, suaChuyenDuoc, suaKhachDuoc, type OrderActions, cauChuaCoNgay, lyDoKhongSuaBieuMau, CAU_SUA_DON_THUNG_RAC } from "./order-view.ts";
 import { can, PERMISSION_CODES, type PermissionCode } from "./permissions.ts";
 import { duocGiaoTheoO } from "./ban-hang-phu-trach.ts";
 
@@ -64,6 +64,14 @@ test("paxFullText (bản 1.39): số khách viết đủ chữ cho dải đầu 
   assert.equal(paxFullText({ adult: 8, child: 1, senior: 0, infant: 0 }), "8 người lớn, 1 trẻ em");
   assert.equal(paxFullText({ adult: 2, child: 0, senior: 1, infant: 1 }), "2 người lớn, 1 người cao tuổi, 1 em bé");
   assert.equal(paxFullText({ adult: 0, child: 0, senior: 0, infant: 0 }), "");
+});
+
+test("soKhachDon (kế hoạch 2026-12-05 lô 2, CT-1): số khách của cả đơn ở dòng đầu trang — cộng mọi dịch vụ, viết đủ chữ; đơn chưa có dịch vụ → \"\"", () => {
+  const dv = (adult: number, child: number, senior: number, infant: number) => ({ pax: { adult, child, senior, infant } });
+  assert.equal(soKhachDon([dv(2, 0, 0, 1), dv(1, 1, 0, 0)]), "3 người lớn, 1 trẻ em, 1 em bé");
+  assert.equal(soKhachDon([dv(8, 1, 0, 0)]), paxFullText({ adult: 8, child: 1, senior: 0, infant: 0 }));
+  assert.equal(soKhachDon([]), "", "đơn nháp mới tạo chưa có dịch vụ: không văng lỗi, không chữ");
+  assert.equal(soKhachDon([dv(0, 0, 0, 0)]), "");
 });
 
 test("catalogTag: chỉ hai trạng thái có nhãn; ok/null không nhãn; serviceView mang nhãn theo catalogStatus", () => {

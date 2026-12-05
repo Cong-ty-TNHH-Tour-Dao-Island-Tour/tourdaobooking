@@ -9,7 +9,7 @@ import { renderBanner } from "./banner";
 import { openBookerSheet } from "./booker-sheet";
 import { openConfirmationDialog } from "./confirmation-dialog";
 import { byId, h, replaceChildren } from "./dom";
-import { cap, haiCot, khoi as khoiKhung, luoi, thanhDay, thanhNut, thanhViec } from "./khung";
+import { cap, dauTrang, haiCot, khoi as khoiKhung, luoi, thanhDay, thanhNut, thanhViec } from "./khung";
 import { CAU_BIEN_LAI_BAT_BUOC, NHAN_O_BIEN_LAI, NHAN_XEM_BIEN_LAI, canBienLai, cauTrangThaiBienLai, duongBienLai } from "../src/shared/bien-lai";
 import { ACCEPT_ANH_PDF, chuanBiBienLai } from "./thu-nho-anh";
 import { cauXacNhanDaNhan, duocHuyKhoanSo, ghiSoNoiBo, hienNutSuaKhoanThu } from "../src/shared/nut-khoan-thu";
@@ -67,10 +67,9 @@ import { tuChoiQuaMuon } from "../src/shared/trip-rules";
 import { vnToday } from "../src/shared/vn-date";
 import { moHopTuChoi } from "./tu-choi-sheet";
 import { HANDLER_HIDDEN } from "../src/shared/order-confirmation";
-import { type PaxCounts } from "../src/shared/order-lines";
 import { LOI_409_KHONG_CU, banner, classifyOrderError, type Banner } from "../src/shared/order-errors";
 import { cauDongBoChuyen } from "../src/shared/dong-bo-chuyen-cau";
-import { banHangSuaDuoc, cauChuaCoNgay, cauKhoaXacNhan, khongQuyenSuaText, orderActions, paxFullText, suaChuyenDuoc, suaKhachDuoc, type ChoXacNhan } from "../src/shared/order-view";
+import { banHangSuaDuoc, cauChuaCoNgay, cauKhoaXacNhan, khongQuyenSuaText, orderActions, soKhachDon, suaChuyenDuoc, suaKhachDuoc, type ChoXacNhan } from "../src/shared/order-view";
 import { bangXacNhanDon, daiChoXacNhan, nutGuiDon, nutGuiXacNhan, nutRutLai, type BoiCanhXacNhan } from "./xac-nhan-don-ui";
 import { nutThanhVien, nutTraLai } from "./thanh-vien-don-ui";
 import { cauLoiGuiDon } from "../src/shared/xac-nhan-hien-thi";
@@ -608,46 +607,24 @@ function banHangCard(order: Order): HTMLElement | null {
 }
 
 /**
- * Dải tóm tắt đầu trang (Bước 2 Đợt B): mã đơn + trạng thái, chuyến (của DỊCH VỤ ĐẦU TIÊN — cùng quy ước
- * "dịch vụ đầu quyết định trip" dùng ở trang Đơn hàng, `OrderSummaryTripDto`), khách, tổng số khách (cộng dồn
- * mọi dịch vụ), còn lại phải thu. Phải chạy được khi đơn CHƯA có dịch vụ nào (đơn nháp mới tạo, `services` rỗng):
- * mọi trường của dịch vụ đọc qua `?.`, không văng lỗi.
+ * Dòng đầu trang của đơn (kế hoạch 2026-12-05 lô 2, CT-1 — thay dải tóm tắt nền xanh đậm của Bước 2 Đợt B): huy hiệu trạng thái; ngày đi · giờ đón của DỊCH VỤ ĐẦU
+ * (cùng quy ước «dịch vụ đầu quyết định chuyến» của trang Đơn hàng; `tripRows` bỏ dòng «Khởi hành» của dịch vụ cùng ngày với đơn nên ngày PHẢI còn ở đây); số khách
+ * cộng mọi dịch vụ, viết đủ chữ (bản 1.39); rồi dòng phụ «Lập … bởi … · Xác nhận …». Chỉ ghép giá trị bằng « · », không thêm nhãn chữ. Tiền không lên đây: mọi số
+ * tiền của dải cũ đã có ở khối Thanh toán (Còn lại / Khách trả dư, «Tiền của đơn huỷ», «Chưa tải được»); tên dịch vụ có ở khối Dịch vụ.
+ * Chạy được khi đơn CHƯA có dịch vụ nào (đơn nháp mới tạo, `services` rỗng): mọi trường của dịch vụ đọc qua `?.`, không văng lỗi.
  */
-function summaryBand(order: Order): HTMLElement {
-  const firstSvc = order.services[0];
-  const when = firstSvc?.departDate ? `${ngayNganHomNay(firstSvc.departDate)}${firstSvc.pickupTime ? ` · ${firstSvc.pickupTime}` : ""}` : "Chưa có ngày khởi hành"; // bản 1.39: cùng chữ với dòng cảnh báo ở thẻ dịch vụ (trước: "Chưa có ngày đón")
-  const totalPax = order.services.reduce<PaxCounts>(
-    (sum, s) => ({ adult: sum.adult + s.pax.adult, child: sum.child + s.pax.child, senior: sum.senior + s.pax.senior, infant: sum.infant + s.pax.infant }),
-    { adult: 0, child: 0, senior: 0, infant: 0 },
-  );
-  const pax = paxFullText(totalPax); // bản 1.39: viết đủ chữ ("8 người lớn, 1 trẻ em"); danh sách đơn vẫn viết tắt
-  // Cùng công thức rút gọn tên dịch vụ dùng ở trang Đơn hàng (`web/orders.ts`, `serviceLine`): tổng số khách phía trên CỘNG DỒN mọi
-  // dịch vụ, nên dòng phụ này không được chỉ ghi tên dịch vụ đầu tiên (I2) — phải phản ánh đơn có bao nhiêu dịch vụ.
-  const serviceNames = order.services.map((s) => s.name);
-  const serviceLine = serviceNames.length === 0 ? "—" : serviceNames.length === 1 ? serviceNames[0] : `${serviceNames[0]} +${serviceNames.length - 1} dịch vụ`;
-  const stat = (label: string, value: string, sub?: string, due = false) =>
-    h("div", null, h("div", { class: "label" }, label), h("div", { class: due ? "value due" : "value" }, value), sub ? h("div", { class: "sub" }, sub) : null);
-  return h(
-    "div",
-    { class: "order-summary-band" },
+function dauDon(order: Order): HTMLElement {
+  const dvDau = order.services[0];
+  const ngay = dvDau?.departDate ? `${ngayNganHomNay(dvDau.departDate)}${dvDau.pickupTime ? ` · ${dvDau.pickupTime}` : ""}` : "Chưa có ngày khởi hành"; // bản 1.39: cùng chữ với dòng cảnh báo ở thẻ dịch vụ
+  const khach = soKhachDon(order.services);
+  return dauTrang(
+    { "data-khoi": "dau-don" },
     h(
       "div",
-      null,
-      h("div", { class: "label" }, "MÃ ĐƠN"),
-      h("div", { class: "value" }, order.orderCode, " ", badgeTrangThai(order)),
-    ),
-    h("div", { class: "sep" }),
-    h(
-      "div",
-      { class: "grid4" },
-      // Việc 8 (ADR-0228, phần bề mặt): dải chỉ giữ điều không lặp ngay bên dưới — bỏ ô «Khách» (khối Khách hàng là khối đầu cột chính) và nơi đón (khối Đưa đón).
-      stat("ĐÓN", when),
-      stat("SỐ KHÁCH", pax || "—", serviceLine),
-      tien?.coc
-        ? stat(tien.coc.nhan.toUpperCase(), vnd(tien.coc.daTra), tien.coc.nhanPhu ?? `Tổng ${vnd(order.total)}`)
-        : tien
-          ? stat(tien.du > 0 ? "KHÁCH TRẢ DƯ" : "CÒN LẠI", vnd(tien.du > 0 ? tien.du : tien.conLai), `Tổng ${vnd(order.total)} · ${nhanTienDaTra(order).nhan.toLowerCase()} ${vnd(tien.daThu)}`, tien.conLai > 0 || tien.du > 0)
-          : stat("CÒN LẠI", "—", `Tổng ${vnd(order.total)}`),
+      { class: "dong-chu" },
+      h("div", { class: "hang" }, badgeTrangThai(order), h("span", null, khach ? `${ngay} · ${khach}` : ngay)),
+      // ADR-0195: tên người lập theo chính sách ẩn hiển thị của màn này.
+      h("span", { class: "o-phu" }, anChiTiet("staffName") ? `Lập ${dateTime(order.createdAt)}` : `Lập ${dateTime(order.createdAt)} bởi ${order.staffName}`, order.confirmedAt && ` · Xác nhận ${dateTime(order.confirmedAt)}`),
     ),
   );
 }
@@ -1604,19 +1581,19 @@ function render(order: Order, history: AuditEntry[], canModify: boolean, handler
   const duocDatGap = can(staff!, "order.leg.short_notice") && !daXoaDon;
   document.title = `${order.orderCode} — Island Booking System`;
   setBarTitle(order.orderCode);
-  // Khuôn Chi tiết của khung gốc (ADR-0222; chủ dự án duyệt hình 21/11/2026). THỨ TỰ TRONG MÃ LÀ THỨ TỰ CỦA ĐIỆN THOẠI: tóm tắt, ghi chú khoá, thanh việc,
-  // hai cột (tệp kiểu đưa cột phụ lên trước khi vùng nội dung hẹp), «Huỷ đơn» cuối trang, nút chính dính đáy. Vùng nội dung từ 560: thanh việc lên đầu trang;
-  // từ 800: hai cột 7/5, từ 1040: 8/4. Hai khối «ai lo đơn này» đứng cạnh nhau khi cột chính đủ rộng. «Lịch sử» nằm cuối cột chính.
+  // Khuôn Chi tiết của khung gốc (ADR-0222; chủ dự án duyệt hình 21/11/2026). THỨ TỰ TRONG MÃ LÀ THỨ TỰ CỦA ĐIỆN THOẠI: dòng đầu trang, các dải, ghi chú khoá,
+  // thanh việc, hai cột (tệp kiểu đưa cột phụ lên trước khi vùng nội dung hẹp), «Huỷ đơn» cuối trang, nút chính dính đáy. Vùng nội dung từ 560: thanh việc lên đầu
+  // trang, ngay dưới dòng đầu trang (CT-4, luật `order` ở khối Chi tiết đơn của public/app.css); từ 800: hai cột 7/5, từ 1040: 8/4. Hai khối «ai lo đơn này» đứng
+  // cạnh nhau khi cột chính đủ rộng. «Lịch sử» nằm cuối cột chính.
   const phuTrach = [banHangCard(order), handlerCard(order, handler)].filter((x): x is HTMLElement => x !== null);
   replaceChildren(
     root,
-    // Mã đơn + trạng thái đã hiện nổi bật ở dải tóm tắt ngay dưới đây; h1 ở đây chỉ còn phục vụ trình đọc màn hình (axe page-has-heading-one), ẩn khỏi mắt (CSS `.detail-head h1`).
+    // Mã đơn nằm ở thanh trên (khung gốc); h1 ở đây chỉ còn phục vụ trình đọc màn hình (axe page-has-heading-one), ẩn khỏi mắt (CSS `.detail-head h1`).
     // `gop`: phần tử bọc không tham gia bố cục (không chiếm một nhịp của trang).
     h("header", { class: "detail-head gop" }, h("h1", null, order.orderCode)),
-    summaryBand(order),
+    dauDon(order),
     daXoaDon ? daiThungRac(order) : null,
     cho?.dangCho && xacNhan?.yeuCau ? daiChoXacNhan(xacNhan.yeuCau, Date.now()) : null,
-    h("p", { class: "muted" }, anChiTiet("staffName") ? `Lập ${dateTime(order.createdAt)}` : `Lập ${dateTime(order.createdAt)} bởi ${order.staffName}`, order.confirmedAt && ` · Xác nhận ${dateTime(order.confirmedAt)}`),
     order.deliveredAt
       ? h("p", { class: "lock-note" }, icon("lock", 18), order.completedAt ? "Đơn đã Hoàn thành — đơn đã khoá." : "Đơn đã ở bước Khách đã trả đủ — đơn đã khoá, không sửa, huỷ hay đổi người phụ trách được nữa.")
       : a.locked

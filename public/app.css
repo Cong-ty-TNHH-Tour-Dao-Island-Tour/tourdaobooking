@@ -839,7 +839,7 @@ textarea { min-height: 72px; resize: vertical; }
 
 /* chi tiết */
 .detail-head { display: flex; align-items: center; gap: var(--s3); }
-/* Bước 2 Đợt B: mã đơn + huy hiệu trạng thái nay hiện nổi bật ở dải tóm tắt (.order-summary-band) ở MỌI khổ màn hình — h1 chỉ còn phục vụ trình đọc màn hình, ẩn khỏi mắt luôn (không chỉ ở điện thoại như trước). */
+/* Chi tiết đơn: mã đơn nằm ở thanh trên, huy hiệu trạng thái ở dòng đầu trang (kế hoạch 2026-12-05 lô 2, CT-1; trước đó ở dải tóm tắt) ở MỌI khổ màn hình — h1 chỉ còn phục vụ trình đọc màn hình, ẩn khỏi mắt luôn (không chỉ ở điện thoại như trước). */
 .detail-head h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .table-wrap { overflow-x: auto; }
 table.items { width: 100%; border-collapse: collapse; }
@@ -1592,23 +1592,12 @@ body.login-page::before { content: ""; display: block; height: env(safe-area-ins
 .line-view .line-calc { grid-column: 1 / -1; white-space: nowrap; }
 .line-view .line-flag { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 
-/* ---------- Bước 2 Đợt B: trang Chi tiết đơn — dải tóm tắt + bố cục 2 cột — chỉ token ---------- */
-/* 1.70: dải tóm tắt = mảng màu thương hiệu (biển đậm → ngọc đậm), chữ trắng; "Còn lại" vàng nhạt. Trước đó (1.65) nền xanh nhạt làm "Còn lại" màu cát chỉ 1,67:1. */
-.order-summary-band { display: flex; align-items: center; gap: var(--s7); padding: var(--s5) var(--s6); color: var(--c-on-summary); background: var(--c-summary-bg); background-image: var(--grad-summary); border-radius: var(--radius-md); box-shadow: var(--shadow-btn-solid); }
-.order-summary-band .label { font-size: var(--fs-badge); font-weight: var(--fw-bold); opacity: .72; }
-.order-summary-band .value { font-family: var(--font-display); font-size: var(--fs-title); font-weight: var(--fw-bold); color: var(--c-on-summary); letter-spacing: var(--ls-tight); }
-.order-summary-band .value.due { color: var(--c-summary-due); }
-.order-summary-band .sub { font-size: var(--fs-label); opacity: .72; }
-.order-summary-band .sep { align-self: stretch; width: 1px; background: var(--c-on-summary); opacity: .18; } /* chiều cao tự khớp hàng flex (align-self: stretch) — không cần số px cứng */
-.order-summary-band .grid4 { flex: 1; display: grid; grid-template-columns: repeat(3, auto); gap: var(--s5) var(--s6); } /* việc 8: dải còn ba ô (Đón, Số khách, tiền) — tên lớp giữ nguyên */
-@media (max-width: 899px) {
-  .order-summary-band { flex-direction: column; align-items: stretch; gap: var(--s3); padding: var(--s4); }
-  .order-summary-band .sep { display: none; }
-  .order-summary-band .grid4 { grid-template-columns: 1fr 1fr; }
-}
-@media (max-width: 640px) {
-  .order-summary-band .grid4 > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* việc 8: lưới hai cột, ô lẻ cuối trải hết hàng (từ 641px lưới ba cột — khối min-width 641px) */
-}
+/* ---------- Chi tiết đơn (kế hoạch 2026-12-05 lô 2, Task 10) — chỉ token ----------
+   Dải tóm tắt nền xanh đậm (Bước 2 Đợt B) đã bỏ (CT-1): trạng thái, ngày đi · giờ đón, số khách nằm ở dòng đầu trang dựng bằng dauTrang của khung; mọi số tiền ở khối
+   Thanh toán. Token --c-summary-* vẫn khai ở :root (bài src/token-giao-dien.test.ts đòi) tới lần dọn bộ token. Luật mới của lô này chỉ đặt thứ tự và canh, không đặt bề
+   rộng, cột hay khoảng cách (không tính vào trần bố cục của src/khung-goc.test.ts). */
+/* CT-4: vùng nội dung từ 560 thanh việc lên đầu trang (order -1 của phần khung) — dòng đầu trang đứng trên nó. Điện thoại giữ thứ tự trong mã. */
+@container trang (min-width: 560px) { #order > .dau-trang { order: -2; } }
 @media (min-width: 900px) {
   .cot-phu .pay-form .grid.two { grid-template-columns: minmax(0, 1fr); } /* hàng Kế toán (Công ty đã nhận / Thay / Ghi lần thu / Ghi bù) nằm trong cột phụ hẹp của khuôn Chi tiết (khung gốc): `.grid.two` chia theo KHUNG NHÌN nên ô mã bị bóp còn vài ký tự — trong cột hẹp xếp một cột */
 }
@@ -4057,14 +4046,7 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
   body.has-sidebar #topbar:has(> .bar-duong) .vc-crumb-pre { display: none; }
 }
 
-/* [1] Chi tiết đơn — dải tóm tắt: mã đơn + trạng thái thành hàng trên; bốn cột chia đều (trước: `repeat(4, auto)` co cột về bề rộng một từ). */
-@media (min-width: 641px) {
-  .order-summary-band { flex-wrap: wrap; row-gap: var(--s3); }
-  .order-summary-band > div:first-child { flex: 1 1 100%; }
-  .order-summary-band > div:first-child > .label { display: none; }
-  .order-summary-band .sep { display: none; }
-  .order-summary-band .grid4 { flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+/* [1] Chi tiết đơn — dải tóm tắt: đã bỏ cùng dải (kế hoạch 2026-12-05 lô 2, CT-1). */
 
 /* [2] Thẻ đơn (mọi nơi dùng `web/order-card.ts`: danh sách Đơn hàng khi vùng chứa hẹp hơn mốc bảng của khối [14], «Việc của tôi», ô xem trước của màn Giao diện): ba hàng — (số thứ tự) ngày ·
    giờ đón + trạng thái / tên khách đầy đủ / điện thoại · số khách · còn thu (được xuống hàng). Luật 6: không cắt tên, số khách, số tiền — thay quyết định «đúng 2
