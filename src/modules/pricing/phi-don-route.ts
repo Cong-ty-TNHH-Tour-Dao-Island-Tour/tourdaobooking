@@ -10,7 +10,7 @@ import { route, type Route } from "../../shared/router";
 import { addDays, ngayDayDu, vnToday } from "../../shared/vn-date";
 import { nhanDong } from "../../shared/so-dai-ly-nhan";
 import { batDauApMoiNhat, cauDatBatDauAp, cauDongMucPhiDon, cauThemMucPhiDon, docMucPhiDonTu, quyTacTheoId, type DongMucPhiDon } from "./phi-don-repo";
-import { canhBaoCapCaoHon, chonMucPhiDon, chuKyDieuKien, kiemThanMucPhiDon, tinhPhiDonThuan, vungThieuDongChung } from "./phi-don-rules";
+import { canhBaoCapCaoHon, chonMucPhiDon, chuKyDieuKien, docCapDieuKien, kiemThanMucPhiDon, tinhPhiDonThuan, vungThieuDongChung } from "./phi-don-rules";
 import { groupsOf, rateTiers } from "./repository";
 import { maCapDaXoa } from "./thung-rac-repo.ts";
 import { laNgay } from "./rules";
@@ -85,11 +85,12 @@ export const phiDonRoutes: Route[] = [
     const b = await bietMa(env.DB, vungDon);
     const raw = await readJson(request);
     // ADR-0238 Phần 3 (ruling 1): mức phí đưa đón có điều kiện «dịch vụ» / «cấp» đã ở Thùng rác ⇒ 410 TRƯỚC kiểm thân và lô (trigger 0199 là lớp hai). Task 4 (ca chạy thật): cấp đã xoá
-    // luôn đã khoá nên đặt cổng sau kiemThanMucPhiDon thì «Cấp độ đại lý không có hoặc đã khoá» (400) chặn trước — cổng đọc thẳng giá trị điều kiện của thân.
-    const dkThan = raw && typeof raw === "object" && Array.isArray((raw as Record<string, unknown>).dieuKien) ? ((raw as Record<string, unknown>).dieuKien as unknown[]) : [];
+    // luôn đã khoá nên đặt cổng sau kiemThanMucPhiDon thì «Cấp độ đại lý không có hoặc đã khoá» (400) chặn trước — cổng đọc thẳng giá trị điều kiện của thân, bằng CHÍNH cách đọc của
+    // validator (`docCapDieuKien`: dạng danh sách và dạng đối tượng — đợt sửa cuối m1). Thân sai dạng ⇒ cổng không có gì để chặn, validator trả 400.
+    const capThan = docCapDieuKien(raw && typeof raw === "object" ? (raw as Record<string, unknown>).dieuKien : undefined);
     const giaTriDk = (khoa: string): string | null => {
-      const d = dkThan.find((x) => x !== null && typeof x === "object" && (x as Record<string, unknown>).khoa === khoa) as Record<string, unknown> | undefined;
-      return typeof d?.giaTri === "string" ? d.giaTri : null;
+      const v = capThan.ok ? capThan.value.find(([k]) => k === khoa)?.[1] : undefined;
+      return typeof v === "string" ? v : null;
     };
     const dvXoa = (await chanGhiCauHinhDaXoa("dich_vu", giaTriDk("SERVICE"))) ?? (await chanGhiCauHinhDaXoa("cap", giaTriDk("TIER")));
     if (dvXoa) return dvXoa;

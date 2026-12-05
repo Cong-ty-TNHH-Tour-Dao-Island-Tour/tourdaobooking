@@ -202,6 +202,25 @@ test("Task 3 việc hoãn «o»: điều kiện «cấp» của mức phí đưa
   assert.equal((await w.call("POST", "/api/pricing/phi-don", { as: SUP, body: than(capSong) })).status, 201);
 });
 
+test("Đợt sửa cuối (m1 của soát Task 4): điều kiện mức phí đưa đón ở DẠNG ĐỐI TƯỢNG ({ ZONE, TIER } — validator nhận cả hai dạng) cũng qua cổng: cấp / dịch vụ đã xoá ⇒ 410 câu chung, không dòng mức nào; cấp sống thì thêm được", async () => {
+  const w = setup();
+  const cap = await themCap(w, "Cấp Phí Đối Tượng");
+  assert.equal((await w.call("POST", `/api/pricing/muc-ta/${cap}/tat`, { as: KT })).status, 200);
+  assert.equal((await w.call("POST", `/api/pricing/muc-ta/${cap}/xoa`, { as: SUP, body: {} })).status, 200);
+  dichVu(w, "ZQX5");
+  await xoaDichVu(w, "ZQX5");
+  const capSong = await themCap(w, "Cấp Phí Đối Tượng Sống");
+  const than = (dieuKien: Record<string, string>) => ({ kind: "PER_PAX", amount: 5000, validFrom: ngayVn(30), validTo: null, note: null, dieuKien });
+  const truoc = dem(w, "SELECT count(*) AS n FROM prc_transfer_fee_rule");
+  for (const dk of [{ ZONE: "NGOAI_VUNG", TIER: cap }, { ZONE: "NGOAI_VUNG", SERVICE: "ZQX5" }]) {
+    const r = await w.call("POST", "/api/pricing/phi-don", { as: SUP, body: than(dk) });
+    assert.equal(r.status, 410, `${JSON.stringify(dk)}: ${r.text}`);
+    assert.deepEqual(r.json, DA_XOA);
+  }
+  assert.equal(dem(w, "SELECT count(*) AS n FROM prc_transfer_fee_rule"), truoc, "không dòng mức nào");
+  assert.equal((await w.call("POST", "/api/pricing/phi-don", { as: SUP, body: than({ ZONE: "NGOAI_VUNG", TIER: capSong }) })).status, 201, "đối chứng: cấp sống ở dạng đối tượng thêm được");
+});
+
 test("Task 3 việc hoãn «o»: «Đổi» / «Sửa» một mức mà dòng thay thế chép VAI TRÒ / CẤP đã xoá (dữ liệu đua: bản ghi vào Thùng rác khi mức còn áp) ⇒ 410 câu chung, không dòng mức mới", async () => {
   const w = setup();
   const loai = await themLoai(w, "Vai Đổi Mức");
