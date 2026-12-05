@@ -4861,7 +4861,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     noiDat: [
       { tep: "web/giao-dien.ts", chu: "Về theo chủ đề" },
     ],
-    trangThai: "da-chot",
+    trangThai: "cho-chon",
     nguonTen: "ADR-0241 Đ(d) và mục 6 (nhãn «Về theo chủ đề» của dòng núm khi đã chọn chủ đề). Nút ở danh sách «núm đang che chủ đề» dùng CÙNG nhãn thay chữ «Bỏ ghi đè» mà ADR-0241 Đ(d) nêu, vì «Bỏ ghi đè» không kèm «giá» là chữ đã loại (chủ 2026-11-04, ADR-0166 câu 2; src/shared/bang-tu-giao-dien.ts) — người thi công Task 5 ngày 2026-12-05 nêu cho chủ xác nhận lúc duyệt ảnh",
   },
   {
