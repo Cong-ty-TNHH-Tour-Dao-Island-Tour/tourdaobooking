@@ -53,7 +53,7 @@ export const thungRacRoutes = () => [
   }),
 
   // XOÁ (Đ1, Đ3, Đ4): thứ tự mã CỐ ĐỊNH — 403 thiếu mã (trước mọi câu đọc) → 404 (mã sai / không có đơn / nháp của người khác) → 403 phạm vi / đơn có tiền (quyenXoaDon)
-  // → (cờ `nhieuDon`: 400 sai kiểu → 403 thiếu `data.trash.bulk`; sau khi đọc tiền: 503 / 409 bỏ qua đơn có tiền) → 400 lý do có số điện thoại / quá dài (để trống thì qua) → 409 đã ở Thùng rác → 503 không kiểm được → 409 còn khách trên chuyến chưa kết thúc → 409 còn vé đã cấp chưa đóng → lô ghi (câu gác → chèn → nhật ký).
+  // → (cờ `nhieuDon`: 400 sai kiểu → 403 thiếu `data.trash.bulk`) → 400 lý do có số điện thoại / quá dài (để trống thì qua) → 409 đã ở Thùng rác → (cờ `nhieuDon`: 503 chưa đọc được tiền / 409 bỏ qua đơn có tiền) → 503 không kiểm được → 409 còn khách trên chuyến chưa kết thúc → 409 còn vé đã cấp chưa đóng → lô ghi (câu gác → chèn → nhật ký).
   route("POST", "/api/orders/:id/xoa", "office", async ({ env, request, params, staff, isAssigned, donDaCoTien, donConKhachTrenChuyenMo, donConVeMo, cauChanKhachTrenChuyen, cauChanVeMo, cauChanDonCoTien }) => {
     if (!can(staff, "data.trash")) return error(403, "khong_co_quyen_xoa", CAU_TU_CHOI_XOA.khong_co_quyen_xoa);
     const id = params.id!;
