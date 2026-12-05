@@ -83,13 +83,18 @@ const capDaiLy = (db: Db, ma: string, bat: boolean): string => {
   run(db, "INSERT INTO prc_rate_tier (code, name, name_key, active, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 's', ?, 's')", ma, `Cấp ${ma}`, ma.toLowerCase(), bat ? 1 : 0, T, T);
   return ma;
 };
-/** Dòng mức hoa hồng cho «Đại lý lữ hành» (vai bên ngoài có sẵn, đang hưởng), mọi dịch vụ, mỗi dòng một tháng riêng, ngày 01–20 (trigger chồng ngày). */
+/**
+ * Dòng mức hoa hồng cho «Đại lý lữ hành» (vai bên ngoài có sẵn, đang hưởng), mọi dịch vụ, mỗi dòng một tháng riêng, ngày 01–20 (trigger chồng ngày). Mặc định năm 2030+ (sắp áp — «sống»);
+ * `daHet: true` ⇒ năm 2020+ (ngày kết thúc đã qua): chỉ mức đã ngừng hoặc đã huỷ mới vào được Thùng rác (ruling 11, trigger xoa_muc_trash_chua_tat).
+ */
 let thang = 0;
+let thangCu = 0;
 const KHOANG = new Map<string, { tu: string; den: string }>();
-const mucHoaHong = (db: Db, x: { kind?: "RATE" | "PER_PAX" } = {}): string => {
+const mucHoaHong = (db: Db, x: { kind?: "RATE" | "PER_PAX"; daHet?: boolean } = {}): string => {
   const id = nid("muc");
-  const nam = 2030 + Math.floor(++thang / 12);
-  const tu = `${nam}-${String((thang % 12) + 1).padStart(2, "0")}-01`;
+  const so = x.daHet ? ++thangCu : ++thang;
+  const nam = (x.daHet ? 2020 : 2030) + Math.floor(so / 12);
+  const tu = `${nam}-${String((so % 12) + 1).padStart(2, "0")}-01`;
   const den = `${tu.slice(0, 8)}20`;
   KHOANG.set(id, { tu, den });
   const pp = x.kind === "PER_PAX";
@@ -364,7 +369,7 @@ test("khảo sát câu ghi cấu hình: đúng danh sách CAU_GHI_CAU_HINH — c
 // ---- View và dòng Thùng rác -------------------------------------------------------------------------------------------------------------------------------------
 test("bốn view = dòng mở; khôi phục ⇒ rỗng; bản ghi gốc không đổi byte nào khi vào Thùng rác", () => {
   const { d } = moi();
-  const goc = { dv: dichVu(d, "ZV1", true), ld: loaiDoiTac(d, "LD_V1", false), cap: capDaiLy(d, "CAP_V1", false), muc: mucHoaHong(d) };
+  const goc = { dv: dichVu(d, "ZV1", true), ld: loaiDoiTac(d, "LD_V1", false), cap: capDaiLy(d, "CAP_V1", false), muc: mucHoaHong(d, { daHet: true }) };
   const truoc = (l: Loai) => all(d, `SELECT * FROM ${LOAI[l].goc} WHERE ${LOAI[l].cotGoc} = ?`, goc[l]);
   for (const l of LOAIS) {
     const anh = truoc(l);
@@ -378,7 +383,7 @@ test("bốn view = dòng mở; khôi phục ⇒ rỗng; bản ghi gốc không �
 
 test("dòng Thùng rác (bốn bảng): dòng mở thứ hai ⇒ UNIQUE; xoá dòng, sửa dòng mở, khôi phục hai lần ⇒ thung_rac (không da_xoa); lý do NULL được, chữ trắng thì không", () => {
   const { d } = moi();
-  const goc = { dv: dichVu(d, "ZR1", true), ld: loaiDoiTac(d, "LD_R1", false), cap: capDaiLy(d, "CAP_R1", false), muc: mucHoaHong(d) };
+  const goc = { dv: dichVu(d, "ZR1", true), ld: loaiDoiTac(d, "LD_R1", false), cap: capDaiLy(d, "CAP_R1", false), muc: mucHoaHong(d, { daHet: true }) };
   const chanDong = (fn: () => unknown, msg: string) => assert.throws(fn, THUNG_RAC_LOI, msg);
   for (const l of LOAIS) {
     const { bang, khoa } = LOAI[l];
@@ -433,9 +438,65 @@ test("ruling 11 — dịch vụ: dòng MỞ của ctl_service_trash chỉ chèn 
   assert.notEqual(xoa(d, "dv", an), tr, "khôi phục (vẫn ngừng bán) rồi xoá lại ⇒ được");
 });
 
+/** Ngày Việt Nam hôm nay ± `n` ngày — CÙNG mốc với `date('now', '+7 hours')` của trigger (tiền lệ migration 0030) và `vnToday` của máy chủ. */
+const ngayVn = (n = 0): string => new Date(Date.now() + 7 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const loiCua = (fn: () => unknown): string | null => { try { fn(); return null; } catch (e) { return (e as Error).message; } };
+const chanChuaTat = (fn: () => unknown, vi: string) => {
+  const loi = loiCua(fn);
+  assert.match(String(loi), CHUA_TAT, `${vi}: phải bị chặn với lời báo chua_tat:`);
+  assert.doesNotMatch(String(loi), DA_XOA, `${vi}: không giả «đã xoá»`);
+};
+test("ruling 11 — loại, cấp, mức: dòng MỞ chỉ chèn được khi loại đã tắt (và là loại do người dùng thêm), cấp đã khoá, mức đã huỷ hoặc ngày kết thúc đã qua (giờ Việt Nam); không thì chua_tat (không da_xoa), cả lô lui; khôi phục rồi xoá lại ⇒ được", async () => {
+  const { d, D } = moi();
+  const m = triggerMap(d);
+  for (const t of ["xoa_ld_trash_chua_tat", "xoa_cap_trash_chua_tat", "xoa_muc_trash_chua_tat"]) assert.ok(m.has(t), `thiếu trigger ${t}`);
+  // Loại: đang bật; vai có sẵn đã ngưng nhưng không phải loại do người dùng thêm (OWNER_COMPANY gieo active = 0 — kế hoạch «năm loại có sẵn không xoá được»).
+  chanChuaTat(() => xoa(d, "ld", loaiDoiTac(d, "LD_DANG_BAT", true)), "loại đang bật");
+  assert.equal(one<{ a: number; n: number }>(d, "SELECT active AS a, is_partner_label AS n FROM pty_role_type WHERE code = 'OWNER_COMPANY'").a, 0, "tiền đề: vai công ty chủ gieo đã ngưng");
+  chanChuaTat(() => xoa(d, "ld", "OWNER_COMPANY"), "vai có sẵn đã ngưng (không cờ loại đối tác)");
+  const ldTat = loaiDoiTac(d, "LD_DA_TAT", false);
+  // Cấp: đang mở.
+  chanChuaTat(() => xoa(d, "cap", capDaiLy(d, "CAP_DANG_MO", true)), "cấp đang mở");
+  const capKhoa = capDaiLy(d, "CAP_DA_KHOA", false);
+  // Mức: theo vị từ hết hạn của pricing (`hieuLuc` — ngày kết thúc tính cả ngày đó; `conApHoacSap` — «Đã ngừng» là ngày kết thúc < hôm nay; «Đã huỷ» trước mọi ca).
+  // Mỗi dòng một dịch vụ riêng (trigger chồng ngày xét cùng đích + cùng phạm vi).
+  const mucNgay = (tu: string, den: string | null, huy = false): string => {
+    const id = nid("mn");
+    const dv = dichVu(d, `ZMN${n}`);
+    run(d, `INSERT INTO prc_commission_rule (id, target_role_code, scope, catalog_code, kind, rate_bp, valid_from_date, valid_to_date, created_at, created_by, updated_at, updated_by)
+      VALUES (?, 'TRAVEL_AGENCY', 'SERVICE', ?, 'RATE', 300, ?, ?, ?, 's', ?, 's')`, id, dv, tu, den, T, T);
+    if (huy) run(d, "UPDATE prc_commission_rule SET voided_at = ?, voided_by = 's', updated_at = ? WHERE id = ?", T, T, id);
+    return id;
+  };
+  chanChuaTat(() => xoa(d, "muc", mucNgay(ngayVn(-30), null)), "mức đang áp, chưa có ngày kết thúc");
+  chanChuaTat(() => xoa(d, "muc", mucNgay(ngayVn(-60), ngayVn(0))), "mức kết thúc HÔM NAY (hôm nay vẫn áp)");
+  chanChuaTat(() => xoa(d, "muc", mucNgay(ngayVn(400), ngayVn(430))), "mức sắp áp");
+  const daNgung = mucNgay(ngayVn(-90), ngayVn(-1));
+  const daHuy = mucNgay(ngayVn(500), null, true);
+  // Trong lô của D1 (đúng đường lô Xoá): câu chèn vấp ⇒ cả lô lui.
+  const conAp = mucNgay(ngayVn(-120), ngayVn(5));
+  await assert.rejects(lo(D, [
+    D.prepare("UPDATE prc_rate_tier SET note = 'đổi tạm' WHERE code = ?").bind(capKhoa),
+    D.prepare(`INSERT INTO prc_commission_rule_trash (id, rule_id, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by)
+      VALUES ('tr-lo-muc', ?, ?, 'nguoi-xoa', NULL, ?, 'nguoi-xoa', ?, 'nguoi-xoa')`).bind(conAp, XOA, XOA, XOA),
+  ]), CHUA_TAT, "lô Xoá trên mức còn áp");
+  assert.equal(one<{ n: string | null }>(d, "SELECT note AS n FROM prc_rate_tier WHERE code = ?", capKhoa).n, null, "cả lô lui");
+  for (const l of ["ld", "cap", "muc"] as const) assert.deepEqual(all(d, `SELECT ${LOAI[l].khoa} FROM ${LOAI[l].bang}`), [], `${LOAI[l].bang}: không dòng nào cho bản ghi chưa tắt`);
+  // Được: loại do người dùng thêm đã tắt, cấp đã khoá, mức đã ngừng (kết thúc hôm qua), mức đã huỷ (dù ngày còn ở tương lai).
+  const goc: [Loai, string][] = [["ld", ldTat], ["cap", capKhoa], ["muc", daNgung], ["muc", daHuy]];
+  for (const [l, k] of goc) {
+    const tr = xoa(d, l, k);
+    assert.equal(khoiPhuc(d, l, tr).changes, 1);
+    assert.notEqual(xoa(d, l, k), tr, `${l}: khôi phục (vẫn tắt / vẫn hết hạn) rồi xoá lại ⇒ được`);
+  }
+  // Dòng chèn sẵn trạng thái đã khôi phục (không phải dòng mở) không bị trigger xét — như phần dịch vụ.
+  run(d, `INSERT INTO prc_rate_tier_trash (id, tier_code, deleted_at, deleted_by, reason, created_at, created_by, updated_at, updated_by, restored_at, restored_by, restore_reason)
+    VALUES ('tr-da-kp', 'CAP_DANG_MO', ?, 'x', NULL, ?, 'x', ?, 'x', ?, 'x', 'nhập lịch sử')`, XOA, XOA, XOA, KP);
+});
+
 test("bốn trigger khôi phục-một-lần phủ MỌI cột ngoài nhóm khôi phục (đổi kèm câu khôi phục ⇒ thung_rac); tự kiểm: cột thêm tạm ⇒ lọt", () => {
   const { d } = moi();
-  const goc = { dv: dichVu(d, "ZK1", true), ld: loaiDoiTac(d, "LD_K1", false), cap: capDaiLy(d, "CAP_K1", false), muc: mucHoaHong(d) };
+  const goc = { dv: dichVu(d, "ZK1", true), ld: loaiDoiTac(d, "LD_K1", false), cap: capDaiLy(d, "CAP_K1", false), muc: mucHoaHong(d, { daHet: true }) };
   d.exec("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON");
   for (const l of LOAIS) {
     const { bang } = LOAI[l];
@@ -699,8 +760,8 @@ test("cấp ở Thùng rác: bật lại, đổi tên (đúng câu của pricing
 test("mức ở Thùng rác: rút ngắn (đúng câu rule_close), huỷ, dòng thay thế trỏ nó, số theo loại khách mới ⇒ da_xoa; mức sống ⇒ được; khôi phục ⇒ rút ngắn được", async () => {
   const { d, D } = moi();
   const song = mucHoaHong(d);
-  const x = mucHoaHong(d);
-  const pp = mucHoaHong(d, { kind: "PER_PAX" });
+  const x = mucHoaHong(d, { daHet: true });
+  const pp = mucHoaHong(d, { kind: "PER_PAX", daHet: true });
   const ppSong = mucHoaHong(d, { kind: "PER_PAX" });
   const huy = mucHoaHong(d);
   const huySong = mucHoaHong(d);

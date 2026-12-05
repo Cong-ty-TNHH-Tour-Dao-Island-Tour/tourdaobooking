@@ -33,8 +33,11 @@
 --       khi Task 3 thêm phần loại / cấp / mức. Lỗi trả về là mã cũ (prc_tier_inactive…), 410 do cổng máy chủ.
 -- (3) «ĐÃ TẮT MỚI VÀO ĐƯỢC THÙNG RÁC» (ruling 11 của sổ điều phối, thay quyết định 8 của Task 1; kế hoạch «Đã tắt là điều kiện bắt buộc»; HC 5.1 — luật ở cả CSDL lẫn máy chủ):
 --     trigger chèn DÒNG MỞ của bảng Thùng rác, mỗi bảng một. Dịch vụ (Task 2): phải có dòng catalog_override với hidden = 1 — cùng định nghĩa «đã ngừng bán» của route Xoá
---     (dịch vụ chỉ rời Sheet mà hidden = 0 cũng bị chặn: khôi phục xong, dòng quay lại Sheet là bán ngay). Loại / cấp / mức: Task 3 thêm. Lời báo «chua_tat: » (KHÁC «da_xoa: »):
---     route Xoá dịch sang 409 rõ nghĩa; chỉ vấp khi đua (route kiểm trước, cùng định nghĩa).
+--     (dịch vụ chỉ rời Sheet mà hidden = 0 cũng bị chặn: khôi phục xong, dòng quay lại Sheet là bán ngay). Task 3: loại ⇒ pty_role_type.active = 0 VÀ is_partner_label = 1 (năm vai
+--     có sẵn và vai cũ không tắt được nên không xoá được — kế hoạch; OWNER_COMPANY gieo active = 0 nên «chỉ active = 0» là không đủ); nửa prc_beneficiary_role.active = 0 chỉ ở câu gác
+--     máy chủ (parties không có cạnh tới pricing — ruling 11). Cấp ⇒ prc_rate_tier.active = 0. Mức ⇒ đã huỷ (voided_at) HOẶC ngày kết thúc < hôm nay giờ Việt Nam
+--     (date('now', '+7 hours') — tiền lệ 0030): đúng vị từ hết hạn của pricing (`hieuLuc`: ngày kết thúc tính cả ngày đó; `conApHoacSap`: «Đã ngừng» / «Đã huỷ»). Lời báo «chua_tat: »
+--     (KHÁC «da_xoa: »): route Xoá dịch sang 409 rõ nghĩa; chỉ vấp khi đua (route kiểm trước, cùng định nghĩa).
 --     Bài src/migrations-thung-rac-cau-hinh.test.ts quét lược đồ: cột trỏ bốn loại mới mà không có trigger / không phủ / không miễn ⇒ đỏ.
 --
 -- MIỄN (lý do đủ ở MIEN của bài):
@@ -175,6 +178,11 @@ WHEN OLD.restored_at IS NOT NULL
   OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
 BEGIN SELECT RAISE(ABORT, 'thung_rac: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
 
+-- (3) Loại đối tác chỉ vào Thùng rác khi đã Tắt và là loại do người dùng thêm (ruling 11; nửa «được hưởng» ở câu gác máy chủ).
+CREATE TRIGGER xoa_ld_trash_chua_tat BEFORE INSERT ON pty_role_type_trash
+WHEN NEW.restored_at IS NULL AND NOT EXISTS (SELECT 1 FROM pty_role_type t WHERE t.code = NEW.role_type_code AND t.active = 0 AND t.is_partner_label = 1)
+BEGIN SELECT RAISE(ABORT, 'chua_tat: loại đối tác chưa tắt hoặc là vai có sẵn — phải Tắt trước khi xoá'); END;
+
 CREATE TRIGGER xoa_cap_trash_no_delete BEFORE DELETE ON prc_rate_tier_trash
 BEGIN SELECT RAISE(ABORT, 'thung_rac: không xoá được dòng Thùng rác, lịch sử xoá và khôi phục được giữ mãi'); END;
 
@@ -185,6 +193,11 @@ WHEN OLD.restored_at IS NOT NULL
   OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
 BEGIN SELECT RAISE(ABORT, 'thung_rac: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
 
+-- (3) Cấp chỉ vào Thùng rác khi đã Khoá (ruling 11).
+CREATE TRIGGER xoa_cap_trash_chua_tat BEFORE INSERT ON prc_rate_tier_trash
+WHEN NEW.restored_at IS NULL AND NOT EXISTS (SELECT 1 FROM prc_rate_tier t WHERE t.code = NEW.tier_code AND t.active = 0)
+BEGIN SELECT RAISE(ABORT, 'chua_tat: cấp đại lý chưa khoá — phải Khoá trước khi xoá'); END;
+
 CREATE TRIGGER xoa_muc_trash_no_delete BEFORE DELETE ON prc_commission_rule_trash
 BEGIN SELECT RAISE(ABORT, 'thung_rac: không xoá được dòng Thùng rác, lịch sử xoá và khôi phục được giữ mãi'); END;
 
@@ -194,6 +207,12 @@ WHEN OLD.restored_at IS NOT NULL
   OR NEW.id IS NOT OLD.id OR NEW.rule_id IS NOT OLD.rule_id OR NEW.deleted_at IS NOT OLD.deleted_at OR NEW.deleted_by IS NOT OLD.deleted_by
   OR NEW.reason IS NOT OLD.reason OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
 BEGIN SELECT RAISE(ABORT, 'thung_rac: dòng Thùng rác chỉ khôi phục được một lần, các cột khác không đổi'); END;
+
+-- (3) Mức chỉ vào Thùng rác khi đã huỷ hoặc đã ngừng — ngày kết thúc trước hôm nay giờ Việt Nam (ruling 11; mức kết thúc HÔM NAY vẫn áp hôm nay).
+CREATE TRIGGER xoa_muc_trash_chua_tat BEFORE INSERT ON prc_commission_rule_trash
+WHEN NEW.restored_at IS NULL AND NOT EXISTS (SELECT 1 FROM prc_commission_rule r WHERE r.id = NEW.rule_id
+  AND (r.voided_at IS NOT NULL OR (r.valid_to_date IS NOT NULL AND r.valid_to_date < date('now', '+7 hours'))))
+BEGIN SELECT RAISE(ABORT, 'chua_tat: mức còn hiệu lực hoặc sắp áp — phải Ngừng (ngày kết thúc đã qua) trước khi xoá'); END;
 
 -- (1) Khoá ghi đè của dịch vụ đã xoá (catalog). Chèn / upsert, sửa, xoá dòng.
 CREATE TRIGGER xoa_dv_catalog_override BEFORE INSERT ON catalog_override
