@@ -55,3 +55,11 @@ Chạy từ gốc kho (mỗi kịch bản tự dựng máy thử riêng trên D1
 - Chi tiết đơn: bản gốc `a2-smoke-order` 09/20 và các kịch bản bấm «Huỷ đơn» / «Sửa số khách» / đọc dải tóm tắt: `viec-8-smoke`, `hdv-viec-cua-toi-smoke`, `nhap-ke-toan-smoke`, `coc-don-huy-smoke`, `doi-tac-ve-smoke`, `sua-so-khach-smoke`, `adr-0114-smoke`, `go-lop-cu-g2/chup.mjs`, `danh-gia-thi-giac/trang-thai.mjs` (`#huy-cuoi`), `v1-nguoi-phu-trach`, `dat-gap-smoke`, `phi-don-don-smoke`, `to-chuc-b2-smoke`.
 - Dịch vụ & giá: `ngung-ban-ngay-smoke`, `dua-don-dich-vu-smoke`, `danh-muc-dua-don-smoke`, `ql-ban-hang-smoke` (màn hẹp DV-12), `dot-a-smoke`, `quyen-thieu-quan-tri-smoke`.
 - Đơn hàng: không bản chép nào; `v1-nguoi-phu-trach`, `ban-hang-phu-trach-smoke` chưa chạy. Đơn hàng có e2e `orders` (máy chủ) và lượt đo khung dưới đây.
+
+## Đo khung gốc năm màn (05/12/2026, cùng mã)
+
+`DK_CHI_MAN=trang-chu,don-hang,chi-tiet-don,catalog,giao-dien node scripts/giao-dien/do-khung-ci.mjs --song-song 2 --ket-qua <tệp ngoài kho>` (tự dựng D1 tạm + `wrangler dev`, gieo dữ liệu như lượt kiểm GitHub; tám điều đo của `do-khung-goc.mjs`, bề rộng 360–1.920 bước 20):
+
+- `trang-chu` (Tổng quan, SALES), `don-hang` (Danh sách, SALES), `chi-tiet-don` (Chi tiết, SALES, đơn đã xác nhận), `catalog` (Danh sách, Toàn quyền), `giao-dien` (Thiết lập, Toàn quyền): mỗi màn 79 bề rộng, **0 ô không đạt** (395/395 ô).
+- Mã thoát **2 = ĐO THIẾU theo thiết kế**, vì cố ý chỉ đo năm màn (`DK_CHI_MAN`); không phải «đạt cả Nền tảng». 63 màn còn lại không đo lại ở lượt này (lô 2 không đổi chúng; luật CSS dùng chung lô 2 thêm là `body[data-khung-goc] .dau-trang > h1 { margin: 0 }` và luật `display: contents` cho đầu trang khuôn Danh sách có h1 ≥ 900 — trong `public/*.html` hiện chỉ `/orders` có h1 nằm thẳng trong `.dau-trang`).
+- Không đo `do-man` (12 tiêu chí kèm axe ở 390 / 1280): việc của trợ lý chấm giao diện do phiên điều phối gọi.
