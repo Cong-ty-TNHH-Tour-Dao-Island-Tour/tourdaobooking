@@ -758,8 +758,9 @@ export interface AppOptions {
     /** ADR-0238 Phần 3 (Task 2, 3). BẮT BUỘC trong mã chạy thật (`src/index.ts`); thiếu (khung thử cố ý) / ném lỗi / loại chưa dựng → `null` (route chặn 503). */
     vuongXoaCauHinh: (env: Env, loai: LoaiCauHinhXoa, ma: string) => Promise<VuongXoa[]>;
     cauGacXoaCauHinh: (env: Env, loai: LoaiCauHinhXoa, ma: string) => Promise<D1PreparedStatement[]>;
-    /** ADR-0238 Phần 3 (Task 4): tập mã cấu hình đã xoá theo loại (`src/index.ts`: catalog / parties / pricing). Thiếu / ném lỗi / loại chưa dựng → `null` (route chặn 503). */
-    maCauHinhDaXoa?: (env: Env, loai: LoaiCauHinhXoa) => Promise<ReadonlySet<string>>;
+    /** ADR-0238 Phần 3 (Task 4): tập mã cấu hình đã xoá theo loại (`src/index.ts`: catalog / parties / pricing). BẮT BUỘC trong mã chạy thật (đợt sửa cuối m2 — như hai hàm kề trên:
+     *  typecheck bắt gốc lắp ráp quên khai); ném lỗi / loại chưa dựng → `null` (route chặn 503). */
+    maCauHinhDaXoa: (env: Env, loai: LoaiCauHinhXoa) => Promise<ReadonlySet<string>>;
     /** Vòng sửa 1 (I-1): câu gác CHƯA CHẠY của lô Xoá. BẮT BUỘC trong mã chạy thật (`src/index.ts`: van-chuyen / ve-dien-tu / billing); thiếu (khung thử cố ý) hoặc ném lỗi → `null` (route chặn 503). */
     cauChanKhachTrenChuyen: (env: Env, orderId: string) => D1PreparedStatement;
     cauChanVeMo: (env: Env, orderId: string) => D1PreparedStatement;
