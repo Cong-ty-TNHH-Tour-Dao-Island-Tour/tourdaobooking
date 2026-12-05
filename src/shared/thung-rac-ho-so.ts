@@ -29,6 +29,9 @@ export const DAU_VUONG_XOA = {
   so_du: "vuong_xoa_so_du_cong_no",
   tra_sau_con_no: "vuong_xoa_tra_sau_con_no",
   han_muc_tra_sau: "vuong_xoa_han_muc_tra_sau",
+  dieu_chinh_cho_duyet: "vuong_xoa_dieu_chinh_cho_duyet", // bổ sung ruling 38 — lớp chặn khoản chờ
+  khoan_thu_cho_xac_nhan: "vuong_xoa_khoan_thu_cho_xac_nhan",
+  khoan_nop_cho_xac_nhan: "vuong_xoa_khoan_nop_cho_xac_nhan",
   dieu_khoan_cung_ung: "vuong_xoa_dieu_khoan_cung_ung",
   don_cho_chup_bu: "vuong_xoa_don_cho_chup_bu",
   muc_hoa_hong_rieng: "vuong_xoa_muc_hoa_hong_rieng",
@@ -87,6 +90,10 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   so_du: (n) => `Hồ sơ này còn khoản công nợ chưa quyết toán với ${n} bên: trên ít nhất một đơn còn tiền «đang giữ», «công ty nợ» hoặc «phân định» khác 0 (kể cả khi các khoản bù nhau thành số dư 0). Hãy quyết toán từng khoản ở màn «Sổ công nợ» (chi tiết của bên này) trước.`,
   tra_sau_con_no: (n) => `Còn ${n} đơn trả sau chưa trả hết nợ (kể cả đơn đã xoá). Hãy thu cho hết nợ ở màn «Sổ công nợ» trước.`,
   han_muc_tra_sau: () => `Hồ sơ này còn hạn mức trả sau đang mở. Quản trị hoặc Toàn quyền bấm «Đóng hạn mức» ở màn «Cấp độ đại lý» trước.`,
+  // Bổ sung ruling 38 («lớp chặn khoản chờ») — CHỜ CHỦ CHỌN: ba câu mới (AI viết 2026-12-05).
+  dieu_chinh_cho_duyet: (n) => `Còn ${n} yêu cầu điều chỉnh công nợ đang chờ duyệt có hồ sơ này là bên nợ hoặc bên được nợ. Hãy duyệt hoặc từ chối (người tạo có thể rút) ở màn «Điều chỉnh công nợ» trước.`,
+  khoan_thu_cho_xac_nhan: (n) => `Còn ${n} khoản thu đã khai mà Kế toán chưa xác nhận, có hồ sơ này là người thu hoặc người đang giữ tiền (khoản «Công ty thu», khách trả cho đại lý hoặc tại quầy nhà cung cấp). Hãy xác nhận hoặc huỷ khoản thu đó ở màn «Sổ công nợ» (mục khoản chờ xác nhận) trước.`,
+  khoan_nop_cho_xac_nhan: (n) => `Còn ${n} khoản nộp của đại lý đang chờ Kế toán xác nhận. Hãy xác nhận hoặc từ chối các khoản đó ở màn «Sổ công nợ» (mục khoản nộp chờ xác nhận) trước.`,
   dieu_khoan_cung_ung: (n) => `Hồ sơ này còn ${n} điều khoản nhà cung cấp đang hiệu lực hoặc sắp áp. Hãy ngừng các điều khoản đó ở màn «Nhà cung cấp»; ${QUA_NGAY}.`,
   don_cho_chup_bu: (n) => `Còn ${n} đơn đã xác nhận chưa có bản chụp phần đối tác, có ngày xác nhận nằm trong thời hạn điều khoản nhà cung cấp của hồ sơ này — «Chụp bù» theo ngày đó sẽ chép hồ sơ này vào đơn. Hãy chụp bù các đơn đó ở màn «Chụp bù mức» trước (đơn nào chụp bù ghi hồ sơ này làm nhà cung cấp thì thành đơn gắn với hồ sơ).`,
   muc_hoa_hong_rieng: (n) => `Hồ sơ này còn ${n} mức hoa hồng riêng đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,

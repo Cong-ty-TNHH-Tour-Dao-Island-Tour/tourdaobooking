@@ -921,7 +921,15 @@ export async function xoaHoSo(w, cookieTq) {
   await goi(w, "POST", `/api/parties/${HS.id}/xoa`, cookieTq, {}, [200], "xoá hồ sơ HS bằng route Xoá");
   await goi(w, "POST", `/api/staff/${TK2.id}/xoa`, cookieTq, {}, [200], "xoá tài khoản TK2 bằng route Xoá"); // Task 5 vòng 2
   await goi(w, "POST", `/api/parties/${ORG_Q}/xoa`, cookieTq, {}, [200], "xoá tổ chức ORG_Q bằng route Xoá"); // Task 5 vòng 2
-  await goi(w, "POST", `/api/parties/${TC.id}/xoa`, cookieTq, {}, [200], "xoá tổ chức TC bằng route Xoá"); // Task 5 vòng 4
+  // Task 5 vòng 4: TC xoá bằng route Xoá. Bổ sung ruling 38 («lớp chặn khoản chờ»): TC còn khoản nộp CHỜ và khoản khai «khách trả cho bên đặt» CHỜ (gieo (p), ruling 31) ⇒ lệnh Xoá
+  // thật nay 409 đúng hai điều đó. Hồ sơ đã xoá mà còn khoản chờ chỉ còn ở dữ liệu ĐUA (lệnh Xoá chen giữa lúc khai và lúc đọc của lệnh đó) ⇒ đặt dòng Thùng rác bằng tay đúng hình
+  // dòng của lô Xoá hồ sơ (khuôn «dữ liệu cũ / đua» của Phần 2), để bài quét vẫn canh các danh sách chờ GIỮ TÊN bên đã xoá (ruling 31).
+  const xTc = await goi(w, "POST", `/api/parties/${TC.id}/xoa`, cookieTq, {}, [409], "lệnh Xoá tổ chức TC bị lớp chặn khoản chờ từ chối");
+  assert.deepEqual(xTc.json.vuong.map((v) => v.ma), ["khoan_thu_cho_xac_nhan", "khoan_nop_cho_xac_nhan"], "TC: lệnh Xoá chỉ vướng hai khoản chờ");
+  const luc = new Date().toISOString();
+  const nguoiXoa = w.q("SELECT p.staff_id AS id FROM stf_permission p WHERE p.permission_type_code = 'SUPER_ADMIN' AND p.valid_to_at IS NULL ORDER BY p.staff_id LIMIT 1")[0].id;
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), TC.id, luc, nguoiXoa, luc, nguoiXoa, luc, nguoiXoa);
   assert.equal(w.q("SELECT count(*) AS n FROM aut_session WHERE staff_id = ? AND ended_at IS NULL", TK.id)[0].n, 0, "xoá: phiên của TK đóng cùng lô");
   assert.deepEqual(w.q("SELECT nguon FROM pty_party_trash WHERE party_id IN (?, ?) AND restored_at IS NULL ORDER BY nguon", TK.party, HS.id).map((x) => x.nguon), ["HO_SO", "TAI_KHOAN"]);
   assert.deepEqual(w.q("SELECT id, active FROM v_pty_party_label WHERE id IN (?, ?, ?) ORDER BY id", TK.party, HS.id, HP.id).map((x) => x.active), [0, 0, 0], "xoá: nhãn hồ sơ (kể cả hồ sơ phụ) phải ngưng");

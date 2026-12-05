@@ -49,13 +49,15 @@ export const yeuCauTheoId = (db: D1Database, id: string) => db.prepare(YEU_CAU_T
 const YEU_CAU_GAN_DAY = defineSql("billing", "adjreq_recent", `SELECT ${COT_YEU_CAU} ${TU_YEU_CAU} WHERE q.kind_code = 'REQUEST' ORDER BY q.rowid DESC LIMIT ?1`);
 export const yeuCauGanDay = async (db: D1Database, gioiHan: number): Promise<YeuCauDbRow[]> => (await db.prepare(YEU_CAU_GAN_DAY).bind(gioiHan).all<YeuCauDbRow>()).results;
 
+/**
+ * MỘT định nghĩa «yêu cầu điều chỉnh CHỜ DUYỆT còn hạn» (dòng REQUEST `q`, chưa có quyết định nào trỏ nó, tạo từ mốc `moc` trở đi — quá hạn thì không ai duyệt được nữa, trigger
+ * `adjreq_expired`): danh sách chờ duyệt bên dưới và điều kiện chặn Xoá hồ sơ «còn yêu cầu điều chỉnh chờ duyệt» (repository.ts — bổ sung ruling 38, lớp chặn khoản chờ) dùng chung.
+ */
+export const dkYeuCauConCho = (q: string, moc: string): string =>
+  `${q}.kind_code = 'REQUEST' AND ${q}.created_at >= ${moc}
+     AND NOT EXISTS (SELECT 1 FROM bil_adjustment_request d WHERE d.target_id = ${q}.id)`;
 /** Yêu cầu CHỜ DUYỆT còn hạn (chưa có quyết định, tạo từ mốc ?1 trở đi), mới nhất trước, trần ?2 — lọc ở SQL để yêu cầu chờ cũ không rơi khỏi danh sách khi sau nó có nhiều yêu cầu đã quyết. */
-const YEU_CAU_CHO_DUYET = defineSql(
-  "billing",
-  "adjreq_pending",
-  `SELECT ${COT_YEU_CAU} ${TU_YEU_CAU} WHERE q.kind_code = 'REQUEST' AND q.created_at >= ?1
-     AND NOT EXISTS (SELECT 1 FROM bil_adjustment_request d WHERE d.target_id = q.id) ORDER BY q.rowid DESC LIMIT ?2`,
-);
+const YEU_CAU_CHO_DUYET = defineSql("billing", "adjreq_pending", `SELECT ${COT_YEU_CAU} ${TU_YEU_CAU} WHERE ${dkYeuCauConCho("q", "?1")} ORDER BY q.rowid DESC LIMIT ?2`);
 export const yeuCauChoDuyet = async (db: D1Database, taoTu: string, gioiHan: number): Promise<YeuCauDbRow[]> => (await db.prepare(YEU_CAU_CHO_DUYET).bind(taoTu, gioiHan).all<YeuCauDbRow>()).results;
 
 /**

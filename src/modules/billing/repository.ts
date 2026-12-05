@@ -9,6 +9,8 @@
 import { defineSql } from "../../shared/sql-registry.ts";
 import { DAU_CHAN_XOA } from "../../shared/thung-rac.ts";
 import { cauDemVuongMau, gacTuDem, trongTap } from "../../shared/thung-rac-ho-so.ts";
+import { dkYeuCauConCho } from "./dieu-chinh-repo.ts";
+import { dkNopCho } from "./khoan-nop-repo.ts";
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Đọc
@@ -168,14 +170,12 @@ export const earliestLedgerMonth = async (db: D1Database): Promise<string | null
  * số giữ hộ CHỈ cộng `b.kind_code IN (…)` = `LOAI_DONG_GIU_HO` (HAI NƠI với `soDuGiuHo` và trigger `bil_debt_line_held_once` — bài ben-kia.test.ts);
  * khoản MỚI — dấu DECLARED (`bil_receipt_recon`, 0099) chưa có CONFIRMED, khoản thu còn hiệu lực: «Công ty thu» chuyển khoản, khách trả cho bên đặt, khách trả tại
  * quầy nhà cung cấp (ADR-0132). `collector_role_code` để màn Kế toán phân loại; `ben_kia` = tên người thu khi là bên đặt / nhà cung cấp. `ngay_khai` = ngày
- * dân sự khai (gốc tính "quá 3 ngày").
+ * dân sự khai (gốc tính "quá 3 ngày"). `ben` = hồ sơ mà lệnh xác nhận sẽ ghi dòng tiền trỏ tới: người khai còn giữ hộ (khoản CŨ), người thu (khoản MỚI) — MỘT định nghĩa cho danh sách
+ * chờ và điều kiện chặn Xoá «còn khoản thu chờ xác nhận» (`DEM_KHOAN_THU_CHO_CUA_TAP` — bổ sung ruling 38, lớp chặn khoản chờ).
  */
-const PENDING_COMPANY = defineSql(
-  "billing",
-  "pending_company",
-  `SELECT t.receipt_id, t.order_id, t.order_code, t.amount, t.occurred_date, t.nguoi_khai, t.ngay_khai, t.collector_role_code, t.ben_kia FROM (
+const KHOAN_CHO_XAC_NHAN = `
      SELECT r.rowid AS ord, r.id AS receipt_id, r.order_id, ol.order_code, r.amount, r.occurred_date, pl.display_name AS nguoi_khai, r.occurred_date AS ngay_khai,
-       r.collector_role_code, NULL AS ben_kia
+       r.collector_role_code, NULL AS ben_kia, l.debtor_party_id AS ben
      FROM bil_payment_receipt r JOIN bil_debt_line l ON l.receipt_id = r.id AND l.kind_code = 'HELD' AND l.reverses_line_id IS NULL
      LEFT JOIN v_ord_order_label ol ON ol.id = r.order_id LEFT JOIN v_pty_party_label pl ON pl.id = l.debtor_party_id
      WHERE r.collector_role_code = 'COMPANY' AND r.reverses_id IS NULL
@@ -187,13 +187,17 @@ const PENDING_COMPANY = defineSql(
                 OR (b.debtor_party_id = l.creditor_party_id AND b.creditor_party_id = l.debtor_party_id))) >= l.amount
      UNION ALL
      SELECT r.rowid, r.id, r.order_id, ol.order_code, r.amount, r.occurred_date, sl.label, d.occurred_date, r.collector_role_code,
-       CASE WHEN r.collector_role_code IN ('BOOKER', 'SUPPLIER') THEN pl.display_name END
+       CASE WHEN r.collector_role_code IN ('BOOKER', 'SUPPLIER') THEN pl.display_name END, r.collector_party_id
      FROM bil_payment_receipt r JOIN bil_receipt_recon d ON d.receipt_id = r.id AND d.kind_code = 'DECLARED'
      LEFT JOIN v_ord_order_label ol ON ol.id = r.order_id LEFT JOIN v_stf_staff_label sl ON sl.id = r.created_by
      LEFT JOIN v_pty_party_label pl ON pl.id = r.collector_party_id
      WHERE r.reverses_id IS NULL
        AND NOT EXISTS (SELECT 1 FROM bil_payment_receipt y WHERE y.reverses_id = r.id)
-       AND NOT EXISTS (SELECT 1 FROM bil_receipt_recon c WHERE c.receipt_id = r.id AND c.kind_code = 'CONFIRMED')
+       AND NOT EXISTS (SELECT 1 FROM bil_receipt_recon c WHERE c.receipt_id = r.id AND c.kind_code = 'CONFIRMED')`;
+const PENDING_COMPANY = defineSql(
+  "billing",
+  "pending_company",
+  `SELECT t.receipt_id, t.order_id, t.order_code, t.amount, t.occurred_date, t.nguoi_khai, t.ngay_khai, t.collector_role_code, t.ben_kia FROM (${KHOAN_CHO_XAC_NHAN}
    ) t ORDER BY t.ord`,
 );
 export const pendingCompany = async (db: D1Database) =>
@@ -645,12 +649,37 @@ export const DEM_SO_DU_CUA_TAP = `(SELECT count(DISTINCT c.ben_kia) FROM (
    ) c)`;
 /** Hạn mức Trả sau còn hiệu lực hoặc sắp áp (ngày cuối chưa qua) — «Đóng hạn mức» đặt ngày cuối là hôm qua nên hết vướng ngay. */
 export const DEM_HAN_MUC_MO_CUA_TAP = `(SELECT count(*) FROM bil_credit_limit c WHERE ${trongTap("c.party_id")} AND (c.valid_to_date IS NULL OR c.valid_to_date >= ?2))`;
-const VUONG_XOA = defineSql("billing", "xoa_ho_so_vuong", cauDemVuongMau([["so_du", DEM_SO_DU_CUA_TAP], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP]]));
+// ---- Khoản tiền ĐANG CHỜ trỏ tập hồ sơ (bổ sung ruling 38 — «lớp chặn khoản chờ», theo chủ chọn T2-A; soát Task 7b, nhỏ 5). Lớp 1 của T2-A: lệnh duyệt / xác nhận sẽ ghi dòng tiền
+// MỚI trỏ bên đó; bên đó ở Thùng rác thì lệnh trả 410 (lớp 2) và khoản kẹt tới khi khôi phục — nên chặn Xoá khi còn khoản chờ. Mỗi điều MỘT định nghĩa dùng chung với danh sách chờ.
+/** Yêu cầu điều chỉnh CHỜ DUYỆT còn hạn (`dkYeuCauConCho`, mốc còn hạn ?3) có hồ sơ của tập là bên nợ hoặc bên được nợ. */
+export const DEM_DIEU_CHINH_CHO_CUA_TAP = `(SELECT count(*) FROM bil_adjustment_request q WHERE ${dkYeuCauConCho("q", "?3")}
+     AND (${trongTap("q.debtor_party_id")} OR ${trongTap("q.creditor_party_id")}))`;
+/** Khoản thu đã khai CHỜ Kế toán xác nhận (`KHOAN_CHO_XAC_NHAN` — cùng danh sách «khoản chờ xác nhận» của Sổ công nợ) mà người giữ hộ / người thu thuộc tập. */
+export const DEM_KHOAN_THU_CHO_CUA_TAP = `(SELECT count(*) FROM (${KHOAN_CHO_XAC_NHAN}) t WHERE ${trongTap("t.ben")})`;
+/** Khoản nộp của đại lý CHỜ Kế toán xác nhận (`dkNopCho` — cùng danh sách «Khoản nộp chờ xác nhận») mà đại lý thuộc tập. */
+export const DEM_KHOAN_NOP_CHO_CUA_TAP = `(SELECT count(*) FROM bil_agent_remittance a WHERE ${dkNopCho("a")} AND ${trongTap("a.agent_party_id")})`;
+const VUONG_XOA = defineSql("billing", "xoa_ho_so_vuong", cauDemVuongMau([
+  ["so_du", DEM_SO_DU_CUA_TAP], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP], ["dieu_chinh_cho_duyet", DEM_DIEU_CHINH_CHO_CUA_TAP],
+  ["khoan_thu_cho_xac_nhan", DEM_KHOAN_THU_CHO_CUA_TAP], ["khoan_nop_cho_xac_nhan", DEM_KHOAN_NOP_CHO_CUA_TAP],
+]));
 const GAC_SO_DU = defineSql("billing", "xoa_ho_so_gac_so_du", gacTuDem("so_du", DEM_SO_DU_CUA_TAP));
 const GAC_HAN_MUC = defineSql("billing", "xoa_ho_so_gac_han_muc", gacTuDem("han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP));
-export async function demTienCuaTap(db: D1Database, tap: readonly string[], homNay: string): Promise<{ so_du: number; han_muc_tra_sau: number }> {
-  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap), homNay).first<{ so_du: number; han_muc_tra_sau: number }>();
-  return { so_du: r?.so_du ?? 0, han_muc_tra_sau: r?.han_muc_tra_sau ?? 0 };
+const GAC_DIEU_CHINH_CHO = defineSql("billing", "xoa_ho_so_gac_dieu_chinh_cho", gacTuDem("dieu_chinh_cho_duyet", DEM_DIEU_CHINH_CHO_CUA_TAP));
+const GAC_KHOAN_THU_CHO = defineSql("billing", "xoa_ho_so_gac_khoan_thu_cho", gacTuDem("khoan_thu_cho_xac_nhan", DEM_KHOAN_THU_CHO_CUA_TAP));
+const GAC_KHOAN_NOP_CHO = defineSql("billing", "xoa_ho_so_gac_khoan_nop_cho", gacTuDem("khoan_nop_cho_xac_nhan", DEM_KHOAN_NOP_CHO_CUA_TAP));
+export interface DemTienCuaTap { so_du: number; han_muc_tra_sau: number; dieu_chinh_cho_duyet: number; khoan_thu_cho_xac_nhan: number; khoan_nop_cho_xac_nhan: number }
+/** `mocChoDuyet` = mốc sớm nhất của yêu cầu điều chỉnh còn hạn (ISO — `mocConHan` của dieu-chinh.ts), cùng mốc với danh sách chờ duyệt. */
+export async function demTienCuaTap(db: D1Database, tap: readonly string[], homNay: string, mocChoDuyet: string): Promise<DemTienCuaTap> {
+  const r = await db.prepare(VUONG_XOA).bind(JSON.stringify(tap), homNay, mocChoDuyet).first<DemTienCuaTap>();
+  return {
+    so_du: r?.so_du ?? 0, han_muc_tra_sau: r?.han_muc_tra_sau ?? 0, dieu_chinh_cho_duyet: r?.dieu_chinh_cho_duyet ?? 0,
+    khoan_thu_cho_xac_nhan: r?.khoan_thu_cho_xac_nhan ?? 0, khoan_nop_cho_xac_nhan: r?.khoan_nop_cho_xac_nhan ?? 0,
+  };
 }
-export const cauGacTienCuaTap = (db: D1Database, tap: readonly string[], homNay: string): D1PreparedStatement[] =>
-  [db.prepare(GAC_SO_DU).bind(JSON.stringify(tap)), db.prepare(GAC_HAN_MUC).bind(JSON.stringify(tap), homNay)];
+export const cauGacTienCuaTap = (db: D1Database, tap: readonly string[], homNay: string, mocChoDuyet: string): D1PreparedStatement[] => {
+  const t = JSON.stringify(tap);
+  return [
+    db.prepare(GAC_SO_DU).bind(t), db.prepare(GAC_HAN_MUC).bind(t, homNay), db.prepare(GAC_DIEU_CHINH_CHO).bind(t, homNay, mocChoDuyet),
+    db.prepare(GAC_KHOAN_THU_CHO).bind(t), db.prepare(GAC_KHOAN_NOP_CHO).bind(t),
+  ];
+};

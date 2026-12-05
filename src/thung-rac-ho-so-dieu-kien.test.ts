@@ -2,11 +2,11 @@
 // Gọi thẳng bốn hàm ghép ở gốc lắp ráp (src/index.ts: vuongXoaHoSo / cauGacXoaHoSo / vuongXoaTaiKhoan / cauGacXoaTaiKhoan — route Xoá là Task 3). Mỗi ca kiểm HAI phía: danh sách
 // còn vướng (câu đọc) và lô câu gác (chạy trên cùng dữ liệu: vướng ⇒ lô ném đúng dấu, không vướng ⇒ lô qua). Trạng thái «đã xoá» gieo thẳng như lô Xoá sẽ làm (khuôn
 // tests/audit/thung-rac-ho-so-khung.mjs). Định nghĩa: kế hoạch 2026-12-03 mục «Quyết định»; ruling 6 của sổ điều phối. Tên, số điện thoại là dữ liệu GIẢ.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 // tệp .mjs không có khai kiểu; typecheck không phủ *.test.ts
 import { app } from "../tests/audit/harness.mjs";
-import { A, ADM, B, inDays, lap, setup, svc } from "../tests/audit/xac-nhan-khung.mjs";
+import { A, ACC, ADM, B, PARTNER, SUP, inDays, lap, setup, svc } from "../tests/audit/xac-nhan-khung.mjs";
 import { loaiVuongXoa, type MaVuongXoa, type VuongXoa } from "./shared/thung-rac-ho-so.ts";
 
 type W = ReturnType<typeof setup>;
@@ -821,4 +821,114 @@ test("ruling 37(a): chi phí xe thuê CHƯA CHỐT — phí huỷ muộn ghi cho
   } finally {
     tat();
   }
+});
+
+// ---- Khoản tiền ĐANG CHỜ trỏ hồ sơ (bổ sung ruling 38 — «lớp chặn khoản chờ»; soát Task 7b, nhỏ 5) ----------------------------------------------------------------------
+// Lớp 1 của T2-A: không cho Xoá khi còn yêu cầu điều chỉnh chờ duyệt, khoản thu đã khai chưa xác nhận, khoản nộp chờ xác nhận trỏ tập hồ sơ — nếu không, khoản chờ của người đã xoá kẹt ở
+// 410 (lớp 2) tới khi khôi phục. Mỗi loại: còn chờ ⇒ vướng (câu đọc + câu gác riêng, hàm `kiem`); lệnh thật đóng khoản chờ ⇒ hết vướng.
+const congTyCua = (w: W): string => (w.q("SELECT party_id FROM v_pty_owner_company")[0] as { party_id: string }).party_id;
+const xoaTk = (w: W, id: string) => w.call("POST", `/api/staff/${id}/xoa`, { as: SUP, body: { lyDo: "Nhân viên nghỉ việc" } });
+/** Đơn ĐÃ GIAO, khách trả đủ cho công ty (lệnh thật). */
+async function donDaGiao(w: W): Promise<string> {
+  const d = await lap(w, A, [svc("ZB1", inDays(0))]);
+  await xacNhan(w, d.id);
+  const tong = (w.q("SELECT total AS t FROM orders WHERE id = ?", d.id)[0] as { t: number }).t;
+  assert.equal((await w.call("POST", `/api/orders/${d.id}/payments`, { as: ACC, body: { soTien: tong, hinhThuc: "CASH", nguoiThu: "cong_ty" } })).status, 201);
+  const g = await w.call("POST", `/api/orders/${d.id}/delivered`, { as: ADM, body: {} });
+  assert.equal(g.status, 200, g.text);
+  return d.id;
+}
+/** Đơn của đại lý (tài khoản Đối tác), trả trước, «Gửi đơn» ⇒ đã xác nhận; đại lý được hưởng hoa hồng theo vai (khuôn src/khoan-nop-dai-ly.test.ts). */
+async function donDaiLy(w: W): Promise<string> {
+  const m = await w.call("POST", "/api/pricing/hoa-hong", { as: ACC, body: { doiTuong: { loai: "VAI", code: "TRAVEL_AGENCY" }, phamVi: "ALL", kieu: "PER_PAX", moiKhach: 100_000, tuNgay: "2026-01-01" } });
+  assert.equal(m.status, 201, m.text);
+  const r = await w.call("POST", "/api/orders", { as: PARTNER, body: { customerName: "Khách Thử", customerPhone: "0912345678", services: [svc("ZA1", inDays(3))], paymentTerm: "PREPAID" } });
+  assert.equal(r.status, 201, r.text);
+  const id = r.json.order.id as string;
+  const g = await w.call("POST", `/api/orders/${id}/gui-don`, { as: PARTNER, body: {} });
+  assert.equal(g.status, 200, g.text);
+  return id;
+}
+const nopVeCongTy = async (w: W, ben: string, orderId: string, so: number) => {
+  const r = await w.call("POST", "/api/ledger/settlements", { as: ACC, body: { chieu: "nop", partyId: ben, phanBo: [{ orderId, soTien: so }] } });
+  assert.equal(r.status, 201, r.text);
+};
+
+test("bổ sung ruling 38 (a): yêu cầu điều chỉnh CHỜ DUYỆT có hồ sơ là bên nợ / bên được nợ ⇒ lệnh Xoá 409 nêu màn «Điều chỉnh công nợ»; từ chối (lệnh thật) ⇒ hết vướng, Xoá 200; duyệt ⇒ khoản thành số dư; yêu cầu quá hạn 7 ngày (không duyệt được nữa) không vướng", async () => {
+  const dieuChinh = async (w: W, orderId: string, ben: string): Promise<string> => {
+    const r = await w.call("POST", "/api/ledger/adjustments", {
+      as: ACC, body: { loai: "dieu_chinh", loaiDong: "HOA_HONG", orderId, benNo: congTyCua(w), benDuocNo: ben, soTien: 100_000, lyDo: "Bổ sung hoa hồng còn thiếu của đơn" },
+    });
+    assert.equal(r.status, 201, r.text);
+    return r.json.yeuCauId as string;
+  };
+  {
+    const w = setup();
+    const y = await dieuChinh(w, await donDaGiao(w), `pty-${B}`);
+    await kiem(w, "tk", B, ["dieu_chinh_cho_duyet"], "yêu cầu chờ duyệt (bên được nợ)");
+    await kiem(w, "hs", `pty-${B}`, ["dieu_chinh_cho_duyet"], "cùng điều kiện theo hồ sơ");
+    const x1 = await xoaTk(w, B);
+    assert.equal(x1.status, 409, x1.text);
+    assert.deepEqual(x1.json.vuong.map((v: { ma: string }) => v.ma), ["dieu_chinh_cho_duyet"]);
+    assert.match(x1.json.error.message, /«Điều chỉnh công nợ»/);
+    const tc = await w.call("POST", `/api/ledger/adjustment-requests/${y}/reject`, { as: ADM, body: { lyDo: "Đơn này không có hoa hồng cho người này" } });
+    assert.equal(tc.status, 201, tc.text);
+    await kiem(w, "tk", B, [], "đã từ chối");
+    const x2 = await xoaTk(w, B);
+    assert.equal(x2.status, 200, `hết khoản chờ ⇒ xoá được: ${x2.text}`);
+  }
+  {
+    const w = setup();
+    const y = await dieuChinh(w, await donDaGiao(w), `pty-${B}`);
+    const d = await w.call("POST", `/api/ledger/adjustment-requests/${y}/approve`, { as: ADM, body: {} });
+    assert.equal(d.status, 201, d.text);
+    await kiem(w, "tk", B, ["so_du"], "đã duyệt: hết chờ, thành khoản công ty nợ");
+  }
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    const w = setup();
+    await dieuChinh(w, await donDaGiao(w), `pty-${B}`);
+    await kiem(w, "tk", B, ["dieu_chinh_cho_duyet"], "trong hạn 7 ngày");
+    mock.timers.tick(8 * 86_400_000);
+    await kiem(w, "tk", B, [], "quá hạn 7 ngày: không ai duyệt được nữa ⇒ không vướng");
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("bổ sung ruling 38 (b): khoản thu ĐÃ KHAI chờ Kế toán xác nhận (khách trả cho đại lý) có hồ sơ là người thu ⇒ vướng, kể cả khi Toàn quyền đã xoá đơn; «Bên kia đã nhận» (lệnh thật) ⇒ hết chờ, thành số dư; quyết toán ⇒ hết vướng", async () => {
+  const w = setup();
+  const ben = `pty-${PARTNER}`;
+  const d = await donDaiLy(w);
+  const t = await w.call("POST", `/api/orders/${d}/payments`, { as: ADM, body: { soTien: 100_000, hinhThuc: "CASH", nguoiThu: "ben_dat" } });
+  assert.equal(t.status, 201, t.text);
+  const rid = String(w.q("SELECT r.id FROM bil_payment_receipt r JOIN bil_receipt_recon d ON d.receipt_id = r.id AND d.kind_code = 'DECLARED' WHERE r.order_id = ?", d)[0].id);
+  xoaDon(w, d); // Toàn quyền xoá đơn có tiền (Phần 1) — đơn không còn chặn Xoá hồ sơ bên đặt
+  await kiem(w, "hs", ben, ["khoan_thu_cho_xac_nhan"], "khách trả cho đại lý, chờ xác nhận");
+  const c = await w.call("POST", `/api/ledger/counterparty-receipts/${rid}/confirm`, { as: ACC, body: {} });
+  assert.equal(c.status, 200, c.text);
+  await kiem(w, "hs", ben, ["so_du"], "đã xác nhận: đại lý đang giữ tiền");
+  await nopVeCongTy(w, ben, d, 100_000);
+  await kiem(w, "hs", ben, [], "đã quyết toán");
+});
+
+test("bổ sung ruling 38 (c): khoản nộp của đại lý CHỜ Kế toán xác nhận ⇒ vướng (kèm số dư tiền khách đã trả đại lý); xác nhận (lệnh thật) ⇒ hết chờ; quyết toán phần còn giữ ⇒ hết vướng", async () => {
+  const w = setup();
+  const ben = `pty-${PARTNER}`;
+  const tk = await w.call("PUT", `/api/parties/${congTyCua(w)}/tai-khoan-nhan-tien`, { as: SUP, body: { maNganHang: "VCB", soTaiKhoan: "0011001234567", chuTaiKhoan: "CONG TY TNHH TOUR DAO", truocDo: null } });
+  assert.equal(tk.status, 200, tk.text);
+  const d = await donDaiLy(w);
+  const png = Buffer.from(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 7, 7, 7])).toString("base64");
+  const n = await w.call("POST", `/api/orders/${d}/khoan-nop`, { as: PARTNER, body: { soTien: 800_000, ngayChuyen: inDays(0), khachDaTra: 1_000_000, bienLai: { noiDung: png } } });
+  assert.equal(n.status, 201, n.text);
+  const nid = String(w.q("SELECT id FROM bil_agent_remittance WHERE order_id = ?", d)[0].id);
+  xoaDon(w, d);
+  await kiem(w, "hs", ben, ["so_du", "khoan_nop_cho_xac_nhan"], "khoản nộp chờ xác nhận");
+  const xn = await w.call("POST", `/api/orders/${d}/khoan-nop/${nid}/xac-nhan`, { as: ACC, body: { maGiaoDich: "MAKN000901", soThucChuyen: 800_000 } });
+  assert.equal(xn.status, 200, xn.text);
+  await kiem(w, "hs", ben, ["so_du"], "đã xác nhận: còn giữ phần hoa hồng chưa tính");
+  const con = Number(w.q(`SELECT COALESCE(SUM(CASE WHEN debtor_party_id = ? THEN amount ELSE -amount END), 0) AS n FROM bil_debt_line WHERE order_id = ? AND (debtor_party_id = ? OR creditor_party_id = ?)`, ben, d, ben, ben)[0].n);
+  assert.ok(con > 0, `đại lý còn giữ ${con}`);
+  await nopVeCongTy(w, ben, d, con);
+  await kiem(w, "hs", ben, [], "đã quyết toán");
 });

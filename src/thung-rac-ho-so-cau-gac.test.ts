@@ -14,7 +14,7 @@ import { DEM_PHIEU_DANG_KY_CUA_TAP, TRANG_THAI_PHIEU_CHAN_XOA } from "./modules/
 import { TRANG_THAI_KET_THUC } from "./modules/dang-ky/rules.ts";
 import { DEM_PHIEU_HO_TRO_DANG_GIU } from "./modules/feedback/repository.ts";
 import { DEM_QUAN_TRI_CUOI, DEM_TOAN_QUYEN_CON_LAI, DEM_TOAN_QUYEN_CUOI, DK_HO_SO_TAI_KHOAN_DOI } from "./modules/staff/repository.ts";
-import { DEM_HAN_MUC_MO_CUA_TAP, DEM_SO_DU_CUA_TAP } from "./modules/billing/repository.ts";
+import { DEM_DIEU_CHINH_CHO_CUA_TAP, DEM_HAN_MUC_MO_CUA_TAP, DEM_KHOAN_NOP_CHO_CUA_TAP, DEM_KHOAN_THU_CHO_CUA_TAP, DEM_SO_DU_CUA_TAP } from "./modules/billing/repository.ts";
 import { DK_TRA_SAU_DOI } from "./modules/billing/tra-sau-repo.ts";
 import { DEM_CAP_RIENG_CUA_TAP, DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DK_KY_DIEU_KHOAN_CUA_TAP } from "./modules/pricing/repository.ts";
 import { DEM_DON_CHO_CHUP_BU_TRONG_KY, DK_CHO_CHUP_BU, NGAY_CHUP_BU } from "./modules/orders/thuong-mai-repo.ts";
@@ -45,7 +45,15 @@ const CAP: readonly Cap[] = [
     ],
   },
   { doc: "orders.thung_rac_ho_so_don_cho_chup_bu", cot: [["don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_TRONG_KY, "orders.thung_rac_ho_so_gac_don_cho_chup_bu"]] },
-  { doc: "billing.xoa_ho_so_vuong", cot: [["so_du", DEM_SO_DU_CUA_TAP, "billing.xoa_ho_so_gac_so_du"], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP, "billing.xoa_ho_so_gac_han_muc"]] },
+  {
+    doc: "billing.xoa_ho_so_vuong",
+    cot: [
+      ["so_du", DEM_SO_DU_CUA_TAP, "billing.xoa_ho_so_gac_so_du"], ["han_muc_tra_sau", DEM_HAN_MUC_MO_CUA_TAP, "billing.xoa_ho_so_gac_han_muc"],
+      // Bổ sung ruling 38 — lớp chặn khoản chờ.
+      ["dieu_chinh_cho_duyet", DEM_DIEU_CHINH_CHO_CUA_TAP, "billing.xoa_ho_so_gac_dieu_chinh_cho"], ["khoan_thu_cho_xac_nhan", DEM_KHOAN_THU_CHO_CUA_TAP, "billing.xoa_ho_so_gac_khoan_thu_cho"],
+      ["khoan_nop_cho_xac_nhan", DEM_KHOAN_NOP_CHO_CUA_TAP, "billing.xoa_ho_so_gac_khoan_nop_cho"],
+    ],
+  },
   {
     doc: "pricing.xoa_ho_so_vuong",
     cot: [
