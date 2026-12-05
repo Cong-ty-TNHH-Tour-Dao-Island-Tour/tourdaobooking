@@ -70,6 +70,11 @@ test("CT-3: «Huỷ đơn» mở bảng trượt chọn lý do — cùng danh s�
   assert.match(huy, /api<Api\.OrderResponse>\(`\/api\/orders\/\$\{encodeURIComponent\(id!\)\}\/status`, \{\n\s*method: "POST",\n\s*body: chon === "OTHER" \? \{ status: "cancelled", lyDo: chon, ghiChu: ghiChu\.value\.trim\(\) \} : \{ status: "cancelled", lyDo: chon \},\n\s*\}\)/);
   assert.equal(don.split("/status`").length - 1, 2, "vẫn đúng hai lời gọi đổi trạng thái: Xác nhận đơn (change) và Huỷ đơn");
   assert.match(huy, /bang\.setBusy\(b\)/, "đang gửi thì bảng không đóng được (lỗi máy chủ còn chỗ hiện)");
+  // Người kiểm độc lập 05/12 (phát hiện TRUNG 1): nút chốt ở chân bảng, NGOÀI form, nên Enter trong ô «Lý do khác» vẫn gửi form khi nút đã khoá — gửi lệnh huỷ
+  // lần hai. Bản cũ không bị vì nút gửi nằm trong form và bị khoá. Cờ `dangGui` chặn ngay đầu `gui()`; chỉ thả khi máy chủ báo lỗi (huỷ xong thì bảng đóng).
+  assert.match(huy, /const gui = async \(\): Promise<void> => \{\n\s*if \(dangGui \|\| chon === null/, "gui() chặn lần gửi thứ hai trước mọi việc khác");
+  assert.match(huy, /dangGui = true;\n\s*khoa\(true\);/);
+  assert.match(huy, /\} catch \(err\) \{\n\s*dangGui = false;/);
   assert.match(huy, /if \(errorBanner\(err\)\.action === "reload_order"\) show\(errorBanner\(err\)\);/, "lỗi cần «Tải lại đơn» thì dải đầu trang còn nút đó khi đóng bảng");
   assert.match(huy, /bang\.close\(false\);\n\s*await load\(\);\n\s*baoSauLenh\("Đã huỷ đơn\.", null, \[r\.dongBoChuyen\]\);/);
   assert.match(huy, /h\("button", \{ type: "button", class: "nut", "data-cap": "nguy-hiem", "data-tong": "nguy-hiem", disabled: true \}, "Huỷ đơn"\)/, "nút chốt đỏ đặc ở chân bảng");

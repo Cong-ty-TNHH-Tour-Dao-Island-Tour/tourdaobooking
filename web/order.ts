@@ -1957,8 +1957,12 @@ function moBangHuyDon(opener: HTMLElement): void {
     if (b) nut.disabled = true;
     else capNhat();
   };
+  // Nút chốt ở chân bảng, NGOÀI form: Enter trong ô «Lý do khác» vẫn gửi form khi nút đã khoá. Cờ này chặn lần gửi thứ hai (người kiểm độc lập 05/12);
+  // chỉ thả khi máy chủ báo lỗi — huỷ xong thì bảng đóng.
+  let dangGui = false;
   const gui = async (): Promise<void> => {
-    if (chon === null || (chon === "OTHER" && ghiChu.value.trim() === "")) return;
+    if (dangGui || chon === null || (chon === "OTHER" && ghiChu.value.trim() === "")) return;
+    dangGui = true;
     khoa(true);
     show(null);
     let r: Api.OrderResponse;
@@ -1968,6 +1972,7 @@ function moBangHuyDon(opener: HTMLElement): void {
         body: chon === "OTHER" ? { status: "cancelled", lyDo: chon, ghiChu: ghiChu.value.trim() } : { status: "cancelled", lyDo: chon },
       });
     } catch (err) {
+      dangGui = false;
       khoa(false);
       loi.textContent = loiCua(err);
       loi.hidden = false;
