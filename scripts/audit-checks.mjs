@@ -2350,7 +2350,8 @@ export const CHECKS = [
   },
   // DAXOA-2: chỉ xét khi hệ thống ĐÃ TỪNG có Toàn quyền (có dòng SUPER_ADMIN, mở hay đã đóng, của bất kỳ tài khoản nào) — dữ liệu thử chưa từng có Toàn quyền không đỏ oan. Đợt sửa cuối
   // Task 7b mục 19 (soát Task 7a, nhỏ 1): trước đây đòi «còn dòng mở», nên đóng tay MỌI dòng Toàn quyền làm kiểm im lặng đúng lúc hệ thống không còn Toàn quyền nào.
-  // Giới hạn đã biết: lệnh «Ngưng» không chặn ngưng Toàn quyền cuối (chỉ chặn quản trị viên cuối — OTHER_ADMIN), nên kiểm này cũng đỏ khi Toàn quyền cuối bị NGƯNG, không chỉ khi bị xoá.
+  // Giới hạn (đã vá 2026-12-05, ruling 42): trước đây lệnh «Ngưng», đổi quyền kiểu cũ và đổi vai không chặn mất Toàn quyền cuối, nên kiểm này đỏ cả khi Toàn quyền cuối bị NGƯNG. Nay ba đường đó
+  // mang câu bảo vệ «còn Toàn quyền hoạt động khác» (OTHER_SUPER_ADMIN, cùng biểu thức với câu đếm của lệnh Xoá); kiểm này đỏ ⇒ dữ liệu bị sửa ngoài cổng hoặc có đường ghi mới chưa gác.
   {
     code: "R-STF-DAXOA-2",
     what: "còn ít nhất một Toàn quyền đang hoạt động, không ở Thùng rác",
