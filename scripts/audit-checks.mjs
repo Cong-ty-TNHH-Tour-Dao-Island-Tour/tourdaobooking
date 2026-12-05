@@ -2359,15 +2359,15 @@ export const CHECKS = [
   // còn mở (view công bố v_pty_party_trash — gồm hồ sơ phụ đã gộp; tài khoản đã xoá thì hồ sơ của nó có dòng nguồn TAI_KHOAN). Dòng tiền: dòng nợ sổ (bil_debt_line — mọi quyết toán,
   // hoàn, điều chỉnh đã duyệt, phân định đã ghi, khoản nộp đã xác nhận đều đổ về đây), khoản thu (người thu tiền, «thu cho»), yêu cầu điều chỉnh (bên nợ, bên được nợ), dòng chi phí chuyến
   // (nhà xe). Không đọc bil_attribution (0135), bil_agent_remittance (0159): tiền của chúng nằm ở bil_debt_line, và hai bảng chưa có ở lượt kiểm TRƯỚC 0097 của bài dựng lại bảng mức
-  // (src/migrations-dung-lai-muc.test.ts) — giữ kiểm chạy được ở mọi lượt, không thêm mã bỏ qua. Mốc so chuỗi ISO UTC (created_at, deleted_at đều do máy chủ `toISOString()`).
+  // (src/migrations-dung-lai-muc.test.ts) — giữ kiểm chạy được ở mọi lượt, không thêm mã bỏ qua. Mốc so bằng `julianday(...)` hai vế (máy chủ ghi ISO UTC có `T`; dòng gõ tay bằng `datetime('now')` có dấu cách — so chữ bỏ sót dòng cùng ngày).
   // Đua «cổng đọc → Xoá → lô ghi» chỉ cho dòng có created_at TRƯỚC deleted_at nên kiểm này không đỏ oan; dòng SAU lúc xoá chỉ do SQL gõ tay hoặc lệnh thiếu cổng.
   {
     code: "R-PTY-XOA-4",
     what: "không dòng tiền nào (dòng nợ sổ, khoản thu, yêu cầu điều chỉnh, dòng chi phí chuyến) tạo sau lúc hồ sơ mà nó trỏ tới vào Thùng rác",
-    sql: `SELECT (SELECT count(*) FROM bil_debt_line l JOIN v_pty_party_trash t ON t.party_id IN (l.debtor_party_id, l.creditor_party_id) WHERE l.created_at > t.deleted_at)
-      + (SELECT count(*) FROM bil_payment_receipt r JOIN v_pty_party_trash t ON t.party_id IN (r.collector_party_id, r.collected_for_party_id) WHERE r.created_at > t.deleted_at)
-      + (SELECT count(*) FROM bil_adjustment_request q JOIN v_pty_party_trash t ON t.party_id IN (q.debtor_party_id, q.creditor_party_id) WHERE q.created_at > t.deleted_at)
-      + (SELECT count(*) FROM vc_trip_cost_line c JOIN v_pty_party_trash t ON t.party_id = c.carrier_party_id WHERE c.created_at > t.deleted_at)`,
+    sql: `SELECT (SELECT count(*) FROM bil_debt_line l JOIN v_pty_party_trash t ON t.party_id IN (l.debtor_party_id, l.creditor_party_id) WHERE julianday(l.created_at) > julianday(t.deleted_at))
+      + (SELECT count(*) FROM bil_payment_receipt r JOIN v_pty_party_trash t ON t.party_id IN (r.collector_party_id, r.collected_for_party_id) WHERE julianday(r.created_at) > julianday(t.deleted_at))
+      + (SELECT count(*) FROM bil_adjustment_request q JOIN v_pty_party_trash t ON t.party_id IN (q.debtor_party_id, q.creditor_party_id) WHERE julianday(q.created_at) > julianday(t.deleted_at))
+      + (SELECT count(*) FROM vc_trip_cost_line c JOIN v_pty_party_trash t ON t.party_id = c.carrier_party_id WHERE julianday(c.created_at) > julianday(t.deleted_at))`,
     level: "fail",
     note: "ruling 38, 39 (T2-A): dòng tiền mới trỏ bên đã xoá — trình chủ dự án; không tự sửa dữ liệu (Toàn quyền khôi phục bên đó rồi Kế toán xử lý dòng)",
   },
@@ -2446,7 +2446,7 @@ export const CHECKS = [
   {
     code: "R-CH-XOA-1",
     what: "không dòng cấu hình con nào (bảng có trigger chặn chèn của migration 0199) tạo sau lúc dịch vụ, vai trò, cấp hay mức mà nó trỏ tới vào Thùng rác",
-    sql: `SELECT ${CON_CAU_HINH_0199.map(([bang, view, noi, phanLoai]) => `(SELECT count(*) FROM ${bang} c JOIN ${view} t ON ${noi} WHERE ${phanLoai ? `${phanLoai} AND ` : ""}c.created_at > t.deleted_at)`).join("\n      + ")}`,
+    sql: `SELECT ${CON_CAU_HINH_0199.map(([bang, view, noi, phanLoai]) => `(SELECT count(*) FROM ${bang} c JOIN ${view} t ON ${noi} WHERE ${phanLoai ? `${phanLoai} AND ` : ""}julianday(c.created_at) > julianday(t.deleted_at))`).join("\n      + ")}`,
     level: "fail",
     note: "ruling 7 (ADR-0238 Phần 3): dòng cấu hình mới trỏ bản ghi đã xoá — lệnh thiếu cổng hoặc SQL gõ tay; trình chủ dự án, không tự sửa dữ liệu (Toàn quyền khôi phục bản ghi rồi xử lý dòng)",
   },

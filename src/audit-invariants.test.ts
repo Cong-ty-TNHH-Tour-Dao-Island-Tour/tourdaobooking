@@ -1090,6 +1090,19 @@ test("R-PTY-XOA-4 (ruling 38, 39 — T2-A): dòng tiền (dòng nợ, khoản th
   assert.equal(violations(db, c), 0, "hồ sơ đã khôi phục: dòng Thùng rác đóng ⇒ không tính");
 });
 
+test("R-PTY-XOA-4 (N1 — đợt sửa cuối): dòng gõ tay bằng datetime('now') (có dấu cách, không có T) cùng ngày SAU lúc xoá vẫn là vi phạm — so mốc bằng julianday, không so chữ", () => {
+  const c = one("R-PTY-XOA-4");
+  const db = thoXoa();
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('bil_debt_line', 'bil_posting')").all() as { name: string }[]) db.exec(`DROP TRIGGER ${t.name}`);
+  hoSoVaoThungRac(db, "pty-xa"); // deleted_at = T2 = 2026-09-21T02:00:00.000Z
+  const dong = (id: string, luc: string) => db.prepare(`INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at)
+      VALUES (?, 'ps-n1', 'pty-xa', 'pty-cong-ty-x4', 1000, 'HOA_HONG', 'don-n1', ?, ?)`).run(id, luc, luc);
+  dong("dn-n1-truoc", "2026-09-21 01:00:00");
+  assert.equal(violations(db, c), 0, "dòng dạng datetime('now') TRƯỚC lúc xoá: hợp lệ");
+  dong("dn-n1-sau", "2026-09-21 03:00:00");
+  assert.equal(violations(db, c), 1, "dòng dạng datetime('now') cùng ngày SAU lúc xoá ⇒ vi phạm (so chữ: ' ' < 'T' nên bỏ sót)");
+});
+
 test("R-PTY-XOA-2, R-PTY-XOA-3 dùng ĐÚNG câu đếm điều kiện Xoá của máy chủ (DEM_DON_GAN_HO_SO của orders; DEM_DIEU_KHOAN / MUC_RIENG / CAP_RIENG của pricing; DEM_HAN_MUC_MO của billing), chỉ đổi tham số — sửa một bên quên bên kia ⇒ đỏ", async () => {
   const { DEM_DON_GAN_HO_SO } = await import("./modules/orders/thung-rac-repo.ts");
   const { DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DEM_CAP_RIENG_CUA_TAP } = await import("./modules/pricing/repository.ts");
@@ -1393,6 +1406,19 @@ test("R-CH-XOA-1 (ruling 7): dòng cấu hình con tạo SAU lúc bản ghi nó 
   assert.equal(violations(db, c), 0, "mọi bản ghi đã khôi phục");
 });
 
+test("R-CH-XOA-1 (N1 — đợt sửa cuối): dòng con gõ tay bằng datetime('now') (có dấu cách, không có T) cùng ngày SAU lúc xoá vẫn là vi phạm — so mốc bằng julianday, không so chữ", () => {
+  const c = one("R-CH-XOA-1");
+  const db = thoCauHinh();
+  boTrigger(db, ["ctl_service_ticket_flag"]);
+  dichVuTho(db, "ZXN1", 1);
+  cauHinhVaoThungRac(db, "dich_vu", "ZXN1"); // deleted_at = T2 = 2026-09-21T02:00:00.000Z
+  const co = (id: string, luc: string) => db.prepare("INSERT INTO ctl_service_ticket_flag (id, scope, code, has_ticket, valid_from_at, created_at, updated_at) VALUES (?, 'SERVICE', 'ZXN1', 1, ?, ?, ?)").run(id, luc, luc, luc);
+  co("cv-n1-truoc", "2026-09-21 01:00:00");
+  assert.equal(violations(db, c), 0, "dòng dạng datetime('now') TRƯỚC lúc xoá: hợp lệ");
+  co("cv-n1-sau", "2026-09-21 03:00:00");
+  assert.equal(violations(db, c), 1, "dòng dạng datetime('now') cùng ngày SAU lúc xoá ⇒ vi phạm (so chữ bỏ sót)");
+});
+
 test("R-CH-XOA-1 lấy ĐÚNG danh sách bảng con từ trigger chặn chèn của migration 0199 (nguồn — ruling 7): mỗi trigger `xoa_<loại>_<bảng>` BEFORE INSERT báo `da_xoa:` trên bảng có cột thời điểm tạo là MỘT vế, cùng điều kiện nối và cột phân loại — thêm trigger mà quên kiểm này ⇒ đỏ", () => {
   const db = build();
   const coLucTao = (bang: string): boolean => (db.prepare(`PRAGMA table_info(${bang})`).all() as { name: string }[]).some((x) => x.name === "created_at");
@@ -1407,7 +1433,7 @@ test("R-CH-XOA-1 lấy ĐÚNG danh sách bảng con từ trigger chặn chèn c�
     const p = /^(?:(NEW\.\w+ = '\w+') AND )?EXISTS \(SELECT 1 FROM (v_\w+_trash) t WHERE (.+)\)$/.exec(gonCau(dk!));
     assert.ok(p, `${ten}: điều kiện trigger đổi dạng — sửa bài này`);
     const [, phanLoai, view, noi] = p;
-    ve.push(`(SELECT count(*) FROM ${bang} c JOIN ${view} t ON ${noi!.replaceAll("NEW.", "c.")} WHERE ${phanLoai ? `${phanLoai.replaceAll("NEW.", "c.")} AND ` : ""}c.created_at > t.deleted_at)`);
+    ve.push(`(SELECT count(*) FROM ${bang} c JOIN ${view} t ON ${noi!.replaceAll("NEW.", "c.")} WHERE ${phanLoai ? `${phanLoai.replaceAll("NEW.", "c.")} AND ` : ""}julianday(c.created_at) > julianday(t.deleted_at))`);
   }
   assert.deepEqual(khongLucTao, ["catalog_override"], "chỉ bảng ghi đè dịch vụ không có cột thời điểm tạo — trạng thái «ngừng bán» của nó do R-CTL-XOA-1 canh");
   assert.ok(ve.length >= 20, `đọc được ${ve.length} trigger chặn chèn của 0199 — quá ít, bộ đọc hỏng`);
