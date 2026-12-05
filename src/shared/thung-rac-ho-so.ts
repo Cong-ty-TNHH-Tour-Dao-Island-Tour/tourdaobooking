@@ -159,8 +159,8 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   dv_phi_don: (n) => `Còn ${n} mức phí đưa đón riêng cho dịch vụ này đang hiệu lực hoặc sắp áp. Hãy kết thúc các mức đó ở màn «Phí đưa đón» trước.`,
   dv_lo_ve: (n) => `Còn ${n} lô vé của dịch vụ này còn vé chưa dùng. Hãy bỏ lô hoặc thu hồi vé ở màn «Vé điện tử» trước.`,
   // ADR-0238 Phần 3, Task 3 — XOÁ VAI TRÒ. CHỜ CHỦ CHỌN (AI viết 2026-12-05), khai bảng tham chiếu «Câu «còn vướng» khi xoá vai trò, cấp độ đại lý, mức hoa hồng».
-  ld_ho_so_mang: (n) => `Còn ${n} hồ sơ đang mang vai trò này (kể cả vai có ngày kết thúc ở tương lai và hồ sơ đã xoá). Hãy kết thúc vai trò đó trong từng hồ sơ ở màn «Danh bạ» trước.`,
-  ld_ho_so_da_xoa: (n) => `Trong đó ${n} hồ sơ đã xoá — hãy nhờ Toàn quyền khôi phục hồ sơ, gỡ vai rồi xoá lại.`, // ruling 10 (chữ người dùng thấy là «đã xoá», không «Thùng rác»)
+  ld_ho_so_mang: (n) => `Còn ${n} hồ sơ đang mang vai trò này (kể cả vai trò có ngày kết thúc ở tương lai và hồ sơ đã xoá). Hãy kết thúc vai trò đó trong từng hồ sơ ở màn «Danh bạ» trước.`,
+  ld_ho_so_da_xoa: (n) => `Trong đó ${n} hồ sơ đã xoá — hãy nhờ Toàn quyền khôi phục hồ sơ, gỡ vai trò rồi xoá lại.`, // ruling 10 (chữ người dùng thấy là «đã xoá», không «Thùng rác»); «vai trò», không «vai» đứng một mình (bảng từ ADR-0130)
   ld_muc_hoa_hong: (n) => `Còn ${n} mức hoa hồng của vai trò này đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
   ld_gan_cap: (n) => `Vai trò này còn ${n} lần áp dụng cấp độ đại lý đang hiệu lực hoặc sắp áp. Hãy ngừng áp dụng ở thẻ «Cấp độ đại lý» của màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
   ld_luat_ban: (n) => `Còn ${n} luật bán của vai trò này chưa hết hạn (kể cả luật sắp áp). Hãy kết thúc các luật đó ở màn «Luật bán» trước.`,
