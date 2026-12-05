@@ -281,7 +281,7 @@ test("đơn chưa xong có mã (nháp, chờ, đã xác nhận chưa giao) ⇒ 4
   const r2 = await xoaDv(w, QL, "ZD1");
   assert.equal(r2.status, 409, r2.text);
   assert.deepEqual(r2.json.vuong, [{ ma: "dv_don_chua_xong", cau: CAU_VUONG_XOA.dv_don_chua_xong(2) }, { ma: "dv_don_o_thung_rac", cau: CAU_VUONG_XOA.dv_don_o_thung_rac(1) }]);
-  assert.match(r2.json.error.message, /Trong đó 1 đơn đang ở Thùng rác — hãy nhờ Toàn quyền/);
+  assert.match(r2.json.error.message, /Trong đó 1 đơn đã xoá — hãy nhờ Toàn quyền/);
   // Toàn quyền huỷ… ở đây: đơn đã xác nhận được giao (đúng bộ cột của câu `dat_giao`), nháp khôi phục rồi người lập huỷ bằng cách bỏ dịch vụ — gieo thẳng: đơn nháp đổi sang dịch vụ khác.
   w.sqlite.prepare("UPDATE orders SET delivered_at = ?, delivered_by = ?, updated_at = ? WHERE id = ?").run(AT, A, AT, xacNhan);
   const r3 = await xoaDv(w, QL, "ZD1");
@@ -476,7 +476,7 @@ test("ruling 2: mở thẳng chi tiết / lịch sử nhóm / ảnh của dịch
 });
 
 // ---- Đường đọc (Bước 3, 4 của brief) -------------------------------------------------------------------------------------------------------------------------------
-test("Bước 3, 4: dịch vụ đã xoá rời danh mục quản trị, màn nhóm (số dịch vụ, «Chưa phân loại»), Có vé, Vé do ai phát, màn hẹp của Quản lý bán hàng, Đặc điểm, danh sách mức hoa hồng; nhóm chỉ còn dịch vụ đã xoá thì tắt được", async () => {
+test("Bước 3, 4: dịch vụ đã xoá rời danh mục quản trị, màn nhóm (số dịch vụ, «Chưa phân loại»), Có vé, Vé do ai phát, màn hẹp của Quản lý bán hàng, Đặc điểm, danh sách mức hoa hồng; nhóm chỉ còn dịch vụ đã xoá: luật tắt nhóm giữ nguyên (câu hỏi mở)", async () => {
   const w = setup();
   for (const dv of ["ZD1", "ZS1"]) dichVu(w, dv);
   const nhom = await w.call("POST", "/api/catalog/groups", { as: ADM, body: { name: "Nhóm thử xoá" } });
@@ -500,10 +500,12 @@ test("Bước 3, 4: dịch vụ đã xoá rời danh mục quản trị, màn nh
   assert.equal(hh.status, 200, hh.text);
   assert.equal(hh.text.includes("ZD1"), false, "danh sách mức bỏ dòng của dịch vụ đã xoá");
   // Danh mục chọn dấu Trả sau / Trả lúc check-in (`boDaXoa`) là lớp HAI sau cổng 410 — màn chỉ liệt kê dấu MỞ (điều kiện Xoá đòi không còn) nên không quan sát riêng được ở đây (phá thử B11).
-  // Nhóm chỉ còn dịch vụ đã xoá ⇒ tắt được (dịch vụ đã xoá không chuyển nhóm được — đếm nó thì nhóm kẹt mãi).
+  // Nhóm chỉ còn dịch vụ đã xoá: HÔM NAY vẫn chưa tắt được (409 group_not_empty) — giữ luật cũ tới khi người điều phối trả lời câu hỏi mở của báo cáo Task 2 (nới thì dịch vụ khôi phục về nhóm
+  // đã tắt; cờ đưa đón và giá mùa vụ theo nhóm đọc nhóm đó).
   const g = (await w.call("GET", "/api/catalog/groups", { as: ADM })).json.groups.find((x: { code: string }) => x.code === maNhom);
   const tat = await w.call("PATCH", `/api/catalog/groups/${maNhom}`, { as: ADM, body: { active: false, expectedUpdatedAt: g.updatedAt } });
-  assert.equal(tat.status, 200, tat.text);
+  assert.equal(tat.status, 409, tat.text);
+  assert.equal(tat.json.error.code, "group_not_empty");
 });
 
 test("Trọng tâm 3: đơn Trả sau theo dịch vụ đã xác nhận (dấu theo NHÓM — không chặn Xoá dịch vụ) mà dịch vụ bị xoá sau đó ⇒ loại Trả sau, hạn trả, ân hạn, tổng tiền của đơn y nguyên; xem đơn y nguyên", async () => {
@@ -532,4 +534,14 @@ test("Trọng tâm 3: đơn Trả sau theo dịch vụ đã xác nhận (dấu t
   const r = await xoaDv(w, QL, "ZC1");
   assert.equal(r.status, 200, r.text);
   assert.deepEqual({ dong: dong(), xem: await xem() }, truoc, "điều kiện Trả sau và bản chụp của đơn đã xác nhận không đổi");
+});
+
+test("ruling 1 — từ chối kín: không đọc được Thùng rác dịch vụ (hàm tiêm hỏng) ⇒ lệnh ghi trên dịch vụ SỐNG trả 503 câu riêng của dịch vụ, không ghi dòng nào", async () => {
+  const { CAU_CHUA_KIEM_CAU_HINH } = await import("./shared/thung-rac-cau-hinh.ts");
+  const w = setup({ tiemNemLoi: "cauHinhTrongThungRac" });
+  dichVu(w, "ZS1");
+  const r = await w.call("POST", "/api/catalog/co-ve", { as: SUP, body: { pham: "SERVICE", ma: "ZS1", coVe: true } });
+  assert.equal(r.status, 503, r.text);
+  assert.equal(r.json.error.message, CAU_CHUA_KIEM_CAU_HINH.dich_vu);
+  assert.equal((w.q("SELECT count(*) AS n FROM ctl_service_ticket_flag WHERE code = 'ZS1'")[0] as { n: number }).n, 0);
 });

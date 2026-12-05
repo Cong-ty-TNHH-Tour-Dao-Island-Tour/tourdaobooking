@@ -123,8 +123,8 @@ export const CAU_VUONG_XOA: Readonly<Record<MaVuongXoa, (n: number) => string>> 
   toan_quyen_cuoi: () => "Đây là Toàn quyền cuối cùng đang hoạt động nên không xoá được.",
   quan_tri_cuoi: () => "Hệ thống phải còn ít nhất một quản trị viên đang hoạt động.", // nguyên văn LAST_ADMIN của accounts
   // ADR-0238 Phần 3, Task 2 — XOÁ DỊCH VỤ. CHỜ CHỦ CHỌN (AI viết 2026-12-05), khai bảng tham chiếu «Câu «còn vướng» khi xoá dịch vụ». Mỗi câu nêu đúng tên việc và chỗ xử lý.
-  dv_don_chua_xong: (n) => `Còn ${n} đơn có dịch vụ này chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»), kể cả đơn ở Thùng rác. Hãy xử lý các đơn đó ở màn «Đơn hàng» trước.`,
-  dv_don_o_thung_rac: (n) => `Trong đó ${n} đơn đang ở Thùng rác — hãy nhờ Toàn quyền xử lý các đơn đó.`, // ruling 3
+  dv_don_chua_xong: (n) => `Còn ${n} đơn có dịch vụ này chưa xong (nháp, chờ xác nhận, hoặc đã xác nhận mà chưa tới bước «Khách đã trả đủ»), kể cả đơn đã xoá. Hãy xử lý các đơn đó ở màn «Đơn hàng» trước.`,
+  dv_don_o_thung_rac: (n) => `Trong đó ${n} đơn đã xoá — hãy nhờ Toàn quyền xử lý các đơn đó.`, // ruling 3 (chữ người dùng thấy là «đã xoá», không «Thùng rác» — src/khong-con-chu-thung-rac.test.ts)
   dv_muc_hoa_hong: (n) => `Còn ${n} mức hoa hồng theo dịch vụ này đang hiệu lực hoặc sắp áp. Hãy ngừng các mức đó ở màn «Hoa hồng đối tác»; ${QUA_NGAY}.`,
   dv_dieu_khoan: (n) => `Còn ${n} điều khoản nhà cung cấp cho dịch vụ này đang hiệu lực hoặc sắp áp. Hãy ngừng các điều khoản đó ở màn «Nhà cung cấp»; ${QUA_NGAY}.`,
   dv_luat_ban: (n) => `Còn ${n} luật bán chặn dịch vụ này chưa hết hạn (kể cả luật sắp áp). Hãy kết thúc các luật đó ở màn «Luật bán» trước.`,
