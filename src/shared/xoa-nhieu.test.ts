@@ -53,6 +53,13 @@ test("mất quyền giữa chừng ⇒ dừng, đơn đó chưa xoá nên nằm 
   assert.equal(kq.viSaoDung, "Chỉ Toàn quyền.");
 });
 
+test("cổng chung từ chối (mất vai giữa chừng) ⇒ dừng, không lặp cùng một câu cho mọi đơn", async () => {
+  let n = 0;
+  const kq = await chayXoaNhieu(don("A", "B", "C"), async () => { n++; throw loi(403, "forbidden", "Không có quyền."); });
+  assert.equal(n, 1);
+  assert.deepEqual(kq.chuaThu, ["A", "B", "C"]);
+});
+
 test("báo tiến độ trước mỗi đơn", async () => {
   const moc: string[] = [];
   await chayXoaNhieu(don("A", "B"), async () => {}, (i, n) => moc.push(`${i}/${n}`));

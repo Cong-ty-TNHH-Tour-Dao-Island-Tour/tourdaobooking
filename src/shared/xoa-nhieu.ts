@@ -15,7 +15,7 @@ export interface KetQuaXoaNhieu {
 }
 
 /** Từ chối áp cho MỌI đơn của lượt: đi tiếp chỉ lặp lại cùng câu. */
-const DUNG_CA_LUOT = new Set(["khong_co_quyen_xoa", "khong_co_quyen_xoa_nhieu", "ly_do", "unauthenticated"]);
+const DUNG_CA_LUOT = new Set(["khong_co_quyen_xoa", "khong_co_quyen_xoa_nhieu", "ly_do", "forbidden"]);
 const LOI_DI: Partial<Record<string, string>> = { don_con_ve_mo: " Huỷ đơn trước rồi mới xoá." };
 
 export async function chayXoaNhieu(dons: readonly DonXoa[], gui: (id: string) => Promise<unknown>, tien?: (thu: number, tong: number) => void): Promise<KetQuaXoaNhieu> {

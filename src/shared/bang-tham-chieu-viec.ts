@@ -6414,7 +6414,7 @@ export const VIEC_QUAN_TRONG: readonly ViecQuanTrong[] = [
     manHinh: "Đơn hàng › bảng «Chọn nhiều đơn»",
     ten: "Xoá đơn đã chọn",
     thatSuLam: "Hỏi lại rồi gọi lần lượt lệnh Xoá đơn cho từng đơn đã tick. Đơn đã có tiền, còn vé đã cấp, còn khách trên chuyến chưa chạy xong hoặc bị máy chủ từ chối vì lý do khác thì bỏ qua, kết quả liệt kê mã đơn và lý do. Không rõ kết quả (mất mạng) thì dừng. Mỗi đơn xoá được có một dòng nhật ký riêng.",
-    hoiLai: "có: hộp «Xoá <số> đơn?»",
+    hoiLai: "có: hộp «Xoá <số> đơn?» hỏi «Bạn có chắc chắn muốn xoá hay không? Đây là thao tác không thể đảo ngược.» (câu chung của hộp Xoá, chủ 2026-12-03), nút «Thôi» / «Xoá»",
     hoanTac: "được: chỉ Toàn quyền, bằng «Khôi phục» từng đơn ở trang «Dữ liệu đã xoá»",
     duongLenh: ["/api/orders/:x/xoa"],
     maNhatKy: ["order_trashed"],
