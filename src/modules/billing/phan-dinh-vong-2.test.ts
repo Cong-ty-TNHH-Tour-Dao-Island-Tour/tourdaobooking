@@ -583,3 +583,34 @@ test("ADR-0155 Đ1.5: phiếu phân định cờ benChiuKhongTaiKhoan — true k
   w.sqlite.prepare("UPDATE staff SET active = 1 WHERE id = ?").run(TT);
   assert.equal((await cua(id4)).benChiuKhongTaiKhoan, false, "bật lại");
 });
+
+test("ruling 39 (T2-A): ghi sổ và huỷ khoản phân định mà bên chịu ở Thùng rác ⇒ 410 «Dữ liệu này đã bị xoá», không dòng sổ / phân định / khoản thu mới; bên chịu còn sống ⇒ 201", async () => {
+  const demTien = (w: W) => ["bil_debt_line", "bil_attribution", "bil_payment_receipt", "bil_posting"].map((b) => dem(w, `SELECT count(*) AS n FROM ${b}`));
+  // Hồ sơ HDV vào Thùng rác giữa lúc phân định và lúc ghi (dữ liệu đua — lệnh Xoá thật bị việc dở / số dư chặn): đặt dòng Thùng rác bằng tay.
+  const vaoThungRac = (w: W) => w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+    .run(uuid(), hdv, new Date().toISOString(), SA, AT, SA, AT, SA);
+  for (const daXoa of [true, false]) {
+    // Ghi sổ: bên chịu của phân định đang ghi.
+    const w = setup();
+    const id = await daGiao(w);
+    const { r } = await deNghiVaQuyet(w, id, 100_000, { truongHop: "T6", benChiuPartyId: hdv, coTienRa: true });
+    if (daXoa) vaoThungRac(w);
+    const truoc = demTien(w);
+    const g = await ghi(w, r, { hinhThuc: "CASH" });
+    if (daXoa) {
+      assert.equal(g.status, 410, g.text);
+      assert.equal(g.json.error.code, "da_xoa");
+      assert.deepEqual(demTien(w), truoc, "ghi sổ: không dòng mới");
+    } else assert.equal(g.status, 201, g.text);
+    // Huỷ khoản: bên chịu hiện tại của khoản đã ghi.
+    const w2 = setup();
+    const k = await khoanHdv(w2);
+    if (daXoa) vaoThungRac(w2);
+    const truoc2 = demTien(w2);
+    const h = await w2.call("POST", pd(k.goc, "huy"), { as: KT, body: { soTien: 50_000, lyDo: "Đòi được khách số tiền này", moi: [{ soTien: 50_000, hinhThuc: "CASH", nguoiThu: "cong_ty" }], boQuaTrung: { ma: "lan_thu_tien_mat", lyDo: "Khách trả thêm lần thật" } } });
+    if (daXoa) {
+      assert.equal(h.status, 410, h.text);
+      assert.deepEqual(demTien(w2), truoc2, "huỷ khoản: không dòng mới");
+    } else assert.equal(h.status, 201, h.text);
+  }
+});

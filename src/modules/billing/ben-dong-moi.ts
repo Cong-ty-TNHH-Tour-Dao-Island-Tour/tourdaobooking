@@ -5,6 +5,9 @@
 import { lineById, linesOfReceipt, lineReversed, receiptById } from "./repository";
 import { yeuCauTheoId } from "./dieu-chinh-repo";
 import { nopTheoId } from "./khoan-nop-repo";
+import { phanDinhTheoDon, phanDinhTheoId } from "./phan-dinh-repo";
+import { khoanCua } from "./phan-dinh";
+import { UUID_RE } from "../../shared/http";
 
 const chu = (x: unknown): string | null => (typeof x === "string" && x !== "" ? x : null);
 /** Mã hồ sơ của ô dạng `{ partyId }` (người trả, người giữ); "cong_ty" hay dạng khác ⇒ null. */
@@ -58,3 +61,48 @@ export async function benXacNhanKhoanNop(db: D1Database, orderId: string, nopId:
 export const benQuyetToan = (raw: unknown): string[] => [chu(thanCua(raw).partyId)].filter((x): x is string => x !== null);
 /** Hoàn khách, chi hoàn cọc: người trả của thân (`nguoiTra: { partyId }`; Công ty ⇒ rỗng). */
 export const benNguoiTra = (raw: unknown): string[] => [maTrongO(thanCua(raw).nguoiTra)].filter((x): x is string => x !== null);
+/** Chuyển cọc sang đơn mới (ruling 39): người đang cầm tiền của thân (`nguoiGiu: { partyId }`). */
+export const benNguoiGiu = (raw: unknown): string[] => [maTrongO(thanCua(raw).nguoiGiu)].filter((x): x is string => x !== null);
+/** Người thu tiền / «thu cho» của các khoản thu MỚI trong thân (`moi` của lô Thay, lô huỷ phân định): `nguoiThu.partyId`, `nguoiThu.nhaCungCapPartyId`, `thuChoNhaCungCapPartyId`. */
+function benThuMoi(moi: unknown): string[] {
+  const out: string[] = [];
+  for (const x of Array.isArray(moi) ? moi : []) {
+    const b = thanCua(x);
+    const nt = thanCua(b.nguoiThu);
+    for (const v of [nt.partyId, nt.nhaCungCapPartyId, b.thuChoNhaCungCapPartyId]) if (chu(v)) out.push(v as string);
+  }
+  return out;
+}
+/** «Sửa khoản thu đã ghi» (ruling 39): người thu tiền + «thu cho» của từng khoản CŨ bị đảo (`cu`), và người thu của khoản MỚI (`moi`). */
+export async function benThayLanThu(db: D1Database, raw: unknown): Promise<string[]> {
+  const b = thanCua(raw);
+  const out = benThuMoi(b.moi);
+  for (const id of Array.isArray(b.cu) ? b.cu : []) out.push(...(await benDaoKhoanThu(db, id)));
+  return out;
+}
+/**
+ * Ghi sổ theo phân định (ruling 39): bên chịu của phân định đang ghi; phân định ĐỔI bên chịu thì thêm bên chịu hiện tại của khoản (dòng ngược chiều); người trả khách (`nguoiTra`); người thu của
+ * lô Thay (`thay.moi`). Cùng cách đọc của `ghiTheoPhanDinh`.
+ */
+export async function benGhiPhanDinh(db: D1Database, rulingId: string, raw: unknown): Promise<string[]> {
+  const b = thanCua(raw);
+  const out = [...benNguoiTra(b), ...benThuMoi(thanCua(b.thay).moi)];
+  const r = UUID_RE.test(rulingId) ? await phanDinhTheoId(db, rulingId) : null;
+  if (!r || r.step_code !== "RULING") return out;
+  if (r.liable_party_id) out.push(r.liable_party_id);
+  const dongDon = await phanDinhTheoDon(db, r.order_id);
+  if (dongDon.find((d) => d.id === r.target_id)?.step_code !== "REQUEST") {
+    const goc = dongDon.find((d) => d.id === r.root_id);
+    const ben = goc ? khoanCua(dongDon, goc).benChiu : null;
+    if (ben) out.push(ben);
+  }
+  return out;
+}
+/** Huỷ khoản phân định (ruling 39): bên chịu hiện tại của khoản (dòng ngược chiều) và người thu của khoản thu mới (`moi`). Cùng cách đọc của `daoKhoan`. */
+export async function benHuyPhanDinh(db: D1Database, rootId: string, raw: unknown): Promise<string[]> {
+  const out = benThuMoi(thanCua(raw).moi);
+  const goc = UUID_RE.test(rootId) ? await phanDinhTheoId(db, rootId) : null;
+  if (!goc || goc.step_code !== "POSTED") return out;
+  const ben = khoanCua(await phanDinhTheoDon(db, goc.order_id), goc).benChiu;
+  return ben ? [...out, ben] : out;
+}

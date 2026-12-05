@@ -22,7 +22,7 @@ import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThung
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
-import { benDieuChinh, benDuyetYeuCau, benNguoiTra, benQuyetToan, benXacNhanBenKia, benXacNhanCongTyNhan, benXacNhanKhoanNop } from "./ben-dong-moi";
+import { benDieuChinh, benDuyetYeuCau, benGhiPhanDinh, benHuyPhanDinh, benNguoiGiu, benNguoiTra, benQuyetToan, benThayLanThu, benXacNhanBenKia, benXacNhanCongTyNhan, benXacNhanKhoanNop } from "./ben-dong-moi";
 import { danhSachYeuCau, duyetYeuCau, ruYeuCau, taoYeuCau, tuChoiYeuCau } from "./dieu-chinh";
 import { donChoNhapKeToan, docNhapKeToan, ghiNhapKeToan } from "./nhap-ke-toan";
 import { chiNguoiLapGhiNhap, donDaGuiLen, ketQuaXemDon } from "../../shared/xem-don-nhap";
@@ -497,13 +497,16 @@ export const billingModule: AppModule = {
 
     // Chuyển tiền sang đơn mới (đ6): ô `ledger.write` (Kế toán, Toàn quyền); người chuyển ≠ người duyệt; MỘT lô hai đơn. Thân { duyetId, soTien, nguoiGiu, ngayPhatSinh? }.
     // Bảng tin: báo CẢ hai đơn (một lời gọi trong vòng lặp — hàng rào đếm lời gọi theo văn bản).
-    route("POST", "/api/orders/:id/coc/chuyen", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/coc/chuyen", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const info = await thongTinGiaoDon(env.DB, id);
       if (!info) return NOT_FOUND();
-      const kq = await ghiChuyen(env.DB, { orderId: id, raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
+      const raw = await readJson(request);
+      const daXoa = await chanGhiHoSoDaXoa(...benNguoiGiu(raw)); // ruling 39 (T2-A): người cầm tiền ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
+      const kq = await ghiChuyen(env.DB, { orderId: id, raw, ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       for (const orderId of [id, kq.value.donNhanId]) baoThayDoi({ orderId, thayDoi: "tien" });
       // ADR-0187 Đ3 mức (a): đơn gốc hoặc đơn nhận do chính người gọi lập ⇒ dấu.
@@ -907,13 +910,15 @@ export const billingModule: AppModule = {
 
     // "Sửa khoản thu đã ghi" (ADR-0088 đ2): N khoản thu cũ → M khoản thu mới, MỘT lô; ô `ledger.write` (Kế toán, Toàn quyền — không thêm mã quyền). Đường sửa sai DUY NHẤT
     // của khoản thu sau Đã giao (đảo đơn lẻ bị chặn — đ3).
-    route("POST", "/api/ledger/receipt-replacements", "office", async ({ env, request, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/receipt-replacements", "office", async ({ env, request, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       // Người kiểm I-1 (19/10): tài khoản giữ quyền Đối tác (kể cả lai) không sửa khoản thu — kẻo đổi người thu khoản mình đang giữ sang Công ty, không ai duyệt.
       if (!ghiSoNoiBo(staff, "ledger.write")) return DOI_TAC_KHONG_GHI_SO();
       const raw = await readJson(request);
       const orderId = raw && typeof raw === "object" ? (raw as Record<string, unknown>).orderId : undefined;
       if (typeof orderId !== "string" || !UUID_RE.test(orderId)) return error(400, "invalid_input", "Mã đơn không hợp lệ.");
+      const daXoa = await chanGhiHoSoDaXoa(...(await benThayLanThu(env.DB, raw))); // ruling 39 (T2-A): người thu tiền của khoản cũ bị đảo / khoản mới ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       // Sổ đại lý đợt 2 Task 5 (Ruling R-22): bản chụp quyết bên đặt / nhà cung cấp của lần thu mới — đọc SAU `can(` (src/orders-cong-bo.test.ts).
       const phan = await phanThuongMaiCuaDon(env.DB, orderId);
       const tuGhi = await dauTuGhi(env.DB, [orderId], staff.id); // ADR-0187 Đ3 mức (a)
@@ -949,10 +954,12 @@ export const billingModule: AppModule = {
       return json({ id: kq.value.id }, 201, { location: trangDon(kq.value.orderId) });
     }),
     // Ghi sổ: `:id` = dòng phân định. Hàm đọc phần thương mại của `orders` KHÔNG tự kiểm quyền nên chỉ gọi SAU `can(` (src/orders-cong-bo.test.ts) — đơn lấy theo id phiếu trong hàm.
-    route("POST", "/api/ledger/phan-dinh/:id/ghi", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/phan-dinh/:id/ghi", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       if (!ghiSoNoiBo(staff, "ledger.write")) return DOI_TAC_KHONG_GHI_SO();
       const raw = await readJson(request);
+      const daXoa = await chanGhiHoSoDaXoa(...(await benGhiPhanDinh(env.DB, params.id!, raw))); // ruling 39 (T2-A): bên chịu, người trả, người thu ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       const orderId = await donCuaPhieu(env.DB, params.id!);
       const phan = orderId ? await phanThuongMaiCuaDon(env.DB, orderId) : null;
       const tuGhi = await dauTuGhi(env.DB, [orderId], staff.id); // ADR-0187 Đ3 mức (a)
@@ -961,10 +968,12 @@ export const billingModule: AppModule = {
       baoThayDoi({ orderId: kq.value.orderId, thayDoi: "tien" });
       return json({ ok: true, ...dauTuGhiThan(tuGhi) }, 201, { location: trangDon(kq.value.orderId) });
     }),
-    route("POST", "/api/ledger/phan-dinh/:id/huy", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/phan-dinh/:id/huy", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       if (!ghiSoNoiBo(staff, "ledger.write")) return DOI_TAC_KHONG_GHI_SO();
       const raw = await readJson(request);
+      const daXoa = await chanGhiHoSoDaXoa(...(await benHuyPhanDinh(env.DB, params.id!, raw))); // ruling 39 (T2-A): bên chịu, người thu ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       const orderId = await donCuaPhieu(env.DB, params.id!);
       const phan = orderId ? await phanThuongMaiCuaDon(env.DB, orderId) : null;
       const tuGhi = await dauTuGhi(env.DB, [orderId], staff.id); // ADR-0187 Đ3 mức (a)

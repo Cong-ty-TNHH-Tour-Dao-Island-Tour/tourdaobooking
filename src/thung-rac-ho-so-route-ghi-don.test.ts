@@ -313,7 +313,7 @@ test("van-chuyen (Task 6; ruling 1) — xe, dòng giá thuê, chuyến, người
   }
 });
 
-test("van-chuyen (Task 6; ruling 25, 32; vòng sửa 1 m1) — lệnh chi phí chuyến xe thuê của NHÀ XE ở Thùng rác: trên chuyến ĐÃ CHẠY điều chỉnh, đảo dòng là lệnh SỔ TIỀN không chặn (ADR-0165 Đ3) — Kế toán / Quản trị điều chỉnh, đảo dòng điều chỉnh (201, dòng mang nhà xe đã xoá); trên chuyến ĐÃ HUỶ (chưa chạy) điều chỉnh, đảo dòng qua cổng nhà xe / tài xế của chuyến ⇒ 410, không dòng mới; phí huỷ muộn cho nhà xe cũ của chuyến đã đổi sang xe công ty vẫn 201 (chờ người điều phối); lấy lại giá bảng / giá thoả thuận (lưới chỉ với chuyến chưa xuất bến, ruling 32) trả ĐÚNG mã của nhà xe còn sống trên chuyến đã chạy; không 500", async () => {
+test("van-chuyen (Task 6; ruling 32, 39 — ruling 39 thay phần «chuyến đã chạy thì miễn» của ruling 25) — lệnh chi phí chuyến xe thuê của NHÀ XE ở Thùng rác: điều chỉnh, đảo dòng trên chuyến ĐÃ CHẠY, ĐÃ HUỶ và phí huỷ muộn cho nhà xe CŨ của chuyến đã đổi sang xe công ty ⇒ Kế toán / Quản trị 410, không dòng mới trỏ nhà xe đã xoá; sinh đôi còn sống 201; lấy lại giá bảng / giá thoả thuận (lưới chỉ với chuyến chưa xuất bến, ruling 32) trả ĐÚNG mã của nhà xe còn sống trên chuyến đã chạy; không 500", async () => {
   const tat = batDongHo();
   try {
     const w = setupVc();
@@ -361,6 +361,13 @@ test("van-chuyen (Task 6; ruling 25, 32; vòng sửa 1 m1) — lệnh chi phí c
       assert.equal(p.status, 201, `phí huỷ muộn trước khi xoá: ${p.text}`);
       dongHuy[b] = w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", daHuy[b])[0].id as string;
     }
+    // Ruling 39: một dòng điều chỉnh trên chuyến ĐÃ CHẠY của mỗi nhà xe, ghi TRƯỚC khi xoá (đích của «đảo dòng» sau khi xoá).
+    const dongTruoc: Record<string, string> = {};
+    for (const b of ["x", "y"] as const) {
+      const r = await ghiCp(ACC, daChay[b]!, "dieu-chinh", { soTien: 40_000, lyDo: "CPX_CAU_DUONG", ghiChu: null });
+      assert.equal(r.status, 201, `điều chỉnh trước khi xoá: ${r.text}`);
+      dongTruoc[b] = w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", daChay[b])[0].id as string;
+    }
     // Đủ điều kiện lệnh Xoá (không nới điều kiện): xe của nhà xe X ngừng dùng, quan hệ «Tài xế của» đóng; rồi xoá nhà xe X và tài xế của nó bằng route Xoá thật.
     w.sqlite.prepare("UPDATE vc_vehicle SET status = 'retired', valid_to_date = '2027-03-11', updated_at = ? WHERE id = ?").run(new Date().toISOString(), xeNx.x);
     w.sqlite.prepare("UPDATE pty_party_relationship SET valid_to_date = '2027-03-10', updated_at = ? WHERE from_party_id = ? AND to_party_id = ? AND valid_to_date IS NULL").run(new Date().toISOString(), tx.x, nx.x);
@@ -369,20 +376,22 @@ test("van-chuyen (Task 6; ruling 25, 32; vòng sửa 1 m1) — lệnh chi phí c
       assert.equal(r.status, 200, `xoá hồ sơ bằng route Xoá: ${r.text}`);
     }
     const loi: string[] = [];
-    const nhaXeDongCuoi = (chuyen: string) => w.q("SELECT carrier_party_id c FROM vc_trip_cost_line WHERE trip_id = ? ORDER BY rowid DESC LIMIT 1", chuyen)[0].c as string;
     const soDong = (chuyen: string) => w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE trip_id = ?", chuyen)[0].n as number;
+    const dongCuaNx = () => w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE carrier_party_id = ?", nx.x)[0].n as number;
     for (const ghe of [ACC, ADM]) {
       const kq: Record<string, Record<string, Res>> = { x: {}, y: {} };
+      const truocNx = dongCuaNx();
       for (const b of ["x", "y"] as const) {
+        // Ruling 39 (T2-A; thay phần «chuyến đã chạy thì miễn» của ruling 25): dòng MỚI trỏ nhà xe đã xoá ⇒ 410 trên MỌI chuyến — điều chỉnh (nhà xe chịu chi phí), đảo dòng (nhà xe của dòng gốc).
         kq[b]!.dieuChinh = await ghiCp(ghe, daChay[b]!, "dieu-chinh", { soTien: 50_000, lyDo: "CPX_CAU_DUONG", ghiChu: null });
-        const dongDc = w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", daChay[b])[0]?.id as string;
-        kq[b]!.dao = await ghiCp(ghe, daChay[b]!, "dao", { dongId: dongDc, lyDo: "CPX_NHAP_SAI", ghiChu: null });
+        const dongDao = b === "x" ? dongTruoc.x! : w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", daChay[b])[0]?.id as string;
+        kq[b]!.dao = await ghiCp(ghe, daChay[b]!, "dao", { dongId: dongDao, lyDo: "CPX_NHAP_SAI", ghiChu: null });
         kq[b]!.chupLai = await ghiCp(ghe, daChay[b]!, "chup-lai", {});
         kq[b]!.giaThoaThuan = await ghiCp(ghe, daChay[b]!, "gia-thoa-thuan", { soTien: 1_350_000, ghiChu: "đã chốt với nhà xe" });
-        // Chuyến đã đổi sang XE CÔNG TY (khuôn 4.7): nhà xe / tài xế của chuyến là của công ty chủ (còn sống) ⇒ cổng (theo nhà xe, tài xế của CHUYẾN — lời giao vòng sửa 1) không chặn; dòng
-        // phí huỷ muộn vẫn trỏ nhà xe CŨ đã xoá (nhaXeChiuChiPhi). Ghi nhận như hiện trạng — CHỜ người điều phối quyết có cổng theo nhà xe chịu chi phí hay không (báo cáo vòng sửa 1).
+        // Chuyến đã đổi sang XE CÔNG TY (khuôn 4.7): dòng phí huỷ muộn trỏ nhà xe CŨ (nhaXeChiuChiPhi) — nhà xe cũ đã xoá ⇒ 410 (T2-A, câu chờ chủ T2 đã chốt A).
         kq[b]!.phiHuyMuon = await ghiCp(ghe, doiXe[b]!, "dieu-chinh", PHI_HUY);
       }
+      if (dongCuaNx() !== truocNx) loi.push(`${ghe}: có dòng chi phí MỚI trỏ nhà xe đã xoá`);
       // Vòng sửa 1 (soát m1; ruling 25 «miễn chỉ cho chuyến ĐÃ CHẠY»): chuyến ĐÃ HUỶ của nhà xe đã xoá — điều chỉnh, đảo dòng qua cổng hồ sơ trên nhà xe / tài xế của chuyến ⇒ 410 câu
       // chung, không dòng mới; sinh đôi còn sống ⇒ 201.
       const truocX = soDong(daHuy.x!);
@@ -396,14 +405,12 @@ test("van-chuyen (Task 6; ruling 25, 32; vòng sửa 1 m1) — lệnh chi phí c
       const dongY = w.q("SELECT id FROM vc_trip_cost_line WHERE trip_id = ? AND kind = 'ADJUSTMENT' ORDER BY rowid DESC LIMIT 1", daHuy.y)[0].id as string;
       const dy = await ghiCp(ghe, daHuy.y!, "dao", { dongId: dongY, lyDo: "CPX_NHAP_SAI", ghiChu: null });
       if (hy.status !== 201 || dy.status !== 201) loi.push(`chuyến đã huỷ · ${ghe}: còn sống phí huỷ muộn ${hy.status}, đảo dòng ${dy.status} (mong 201) — ${hy.text.slice(0, 80)} ${dy.text.slice(0, 80)}`);
-      for (const [lenh, mong] of [["dieuChinh", 201], ["dao", 201], ["chupLai", 409], ["giaThoaThuan", 409], ["phiHuyMuon", 201]] as const) {
+      for (const [lenh, mongX, mongY] of [["dieuChinh", 410, 201], ["dao", 410, 201], ["chupLai", 409, 409], ["giaThoaThuan", 409, 409], ["phiHuyMuon", 410, 201]] as const) {
         const [rx, ry] = [kq.x![lenh]!, kq.y![lenh]!];
-        if (rx.status !== mong || rx.status !== ry.status || rx.json?.error?.code !== ry.json?.error?.code) {
-          loi.push(`${lenh} · ${ghe}: nhà xe đã xoá ${rx.status} ${rx.json?.error?.code ?? ""} ≠ còn sống ${ry.status} ${ry.json?.error?.code ?? ""} (mong ${mong}) — ${rx.text.slice(0, 160)}`);
+        if (rx.status !== mongX || ry.status !== mongY || (mongX === 410 && JSON.stringify(rx.json) !== JSON.stringify(DA_XOA)) || (mongX === mongY && rx.json?.error?.code !== ry.json?.error?.code)) {
+          loi.push(`${lenh} · ${ghe}: nhà xe đã xoá ${rx.status} ${rx.json?.error?.code ?? ""} (mong ${mongX}), còn sống ${ry.status} ${ry.json?.error?.code ?? ""} (mong ${mongY}) — ${rx.text.slice(0, 160)}`);
         }
       }
-      if (nhaXeDongCuoi(daChay.x!) !== nx.x) loi.push(`chuyến đã chạy · ${ghe}: dòng đảo không mang nhà xe đã xoá`);
-      if (nhaXeDongCuoi(doiXe.x!) !== nx.x) loi.push(`phí huỷ muộn · ${ghe}: dòng không mang nhà xe cũ đã xoá`);
     }
     assert.deepEqual(loi, []);
     assert.equal(w.q("SELECT count(*) n FROM v_pty_party_trash WHERE party_id IN (?, ?)", nx.x, tx.x)[0].n, 2, "hai hồ sơ vẫn ở Thùng rác");
@@ -516,6 +523,45 @@ test("van-chuyen (ruling 37(a); kiểm bổ sung I-2) — phí huỷ muộn ghi 
     const h = await w.call("POST", `/api/van-chuyen/chuyen/${chuyen}/huy`, { as: BH_VC, body: { version: await version(), requestId: uuid(), lyDo: "HUY_KHAC" } });
     assert.equal(h.status, 200, `huỷ chuyến: ${h.text}`);
     assert.equal(dongCuaNx(), truoc, "huỷ chuyến: không dòng chi phí mới trỏ nhà xe đã xoá");
+  } finally {
+    tat();
+  }
+});
+
+test("van-chuyen (ruling 39, T2-A) — sửa chuyến đổi NGÀY và huỷ chuyến khi nhà xe của dòng chi phí còn hiệu lực ở Thùng rác (dữ liệu đua — lệnh Xoá thật bị «chi phí chưa chốt» chặn): ghế điều phối ⇒ 410, không dòng chi phí mới; sinh đôi còn sống ⇒ 200", async () => {
+  const tat = batDongHo();
+  try {
+    const w = setupVc();
+    const tuyen = (await w.call("POST", "/api/van-chuyen/tuyen", { as: ACC, body: { ten: "Tuyến thử ruling 39" } })).json.tuyen.find((t: any) => t.ten === "Tuyến thử ruling 39").ma as string;
+    const coXe = (await w.call("POST", "/api/van-chuyen/co-xe", { as: ACC, body: { tuSoKhach: 10, denSoKhach: 16 } })).json.coXe.find((c: any) => c.tuSoKhach === 10 && c.dangDung).ma as string;
+    const chuyen: Record<string, string> = {};
+    const nx: Record<string, string> = {};
+    for (const [b, gio] of [["x", "16:00"], ["y", "18:00"]] as const) {
+      nx[b] = nhaXeKhung(w, b === "x" ? `${DAU} Nhà Xe Ruling 39` : "Nhà Xe Ruling 39 Sống");
+      const g = await w.call("POST", "/api/van-chuyen/bang-gia", { as: ACC, body: { requestId: uuid(), nhaXePartyId: nx[b], tuyen, coXe, soTien: 1_200_000, tuNgay: "2027-03-01", denNgay: null, ghiChu: null, thayDongId: null } });
+      assert.equal(g.status, 201, g.text);
+      const c = await w.call("POST", "/api/van-chuyen/chuyen", { as: BH_VC, body: { requestId: uuid(), xeId: xeNhaXe(w, nx[b]!, 16), taiXePartyId: taiXeNhaXe(w, nx[b]!), tuyen, batDau: { ngay: NGAY, gio }, ketThuc: { ngay: NGAY, gio: `${Number(gio.slice(0, 2)) + 1}:00` } } });
+      assert.equal(c.status, 201, c.text);
+      chuyen[b] = c.json.chuyen.id as string;
+    }
+    const at = new Date().toISOString();
+    w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'HO_SO', ?, ?, ?, ?, ?, ?)")
+      .run(crypto.randomUUID(), nx.x, at, SUP, at, SUP, at, SUP);
+    const version = async (c: string) => (await w.call("GET", `/api/van-chuyen/chuyen/${c}`, { as: BH_VC })).json.chuyen.version as number;
+    const soDong = (c: string) => w.q("SELECT count(*) n FROM vc_trip_cost_line WHERE trip_id = ?", c)[0].n as number;
+    const loi: string[] = [];
+    for (const b of ["x", "y"] as const) {
+      const truoc = soDong(chuyen[b]!);
+      const su = await w.call("PUT", `/api/van-chuyen/chuyen/${chuyen[b]}`, { as: BH_VC, body: { version: await version(chuyen[b]!), requestId: uuid(), batDau: { ngay: NGAY_SAU, gio: "08:00" }, ketThuc: { ngay: NGAY_SAU, gio: "09:00" } } });
+      const mong = b === "x" ? 410 : 200;
+      if (su.status !== mong || (b === "x" && JSON.stringify(su.json) !== JSON.stringify(DA_XOA))) loi.push(`sửa chuyến ${b}: ${su.status} ${su.text.slice(0, 140)} (mong ${mong})`);
+      if (b === "x" && soDong(chuyen[b]!) !== truoc) loi.push("sửa chuyến x: có dòng chi phí mới");
+      const truocH = soDong(chuyen[b]!);
+      const h = await w.call("POST", `/api/van-chuyen/chuyen/${chuyen[b]}/huy`, { as: BH_VC, body: { version: await version(chuyen[b]!), requestId: uuid(), lyDo: "HUY_KHAC" } });
+      if (h.status !== mong || (b === "x" && JSON.stringify(h.json) !== JSON.stringify(DA_XOA))) loi.push(`huỷ chuyến ${b}: ${h.status} ${h.text.slice(0, 140)} (mong ${mong})`);
+      if (b === "x" && soDong(chuyen[b]!) !== truocH) loi.push("huỷ chuyến x: có dòng chi phí mới");
+    }
+    assert.deepEqual(loi, []);
   } finally {
     tat();
   }

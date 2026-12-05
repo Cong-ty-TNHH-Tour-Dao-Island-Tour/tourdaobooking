@@ -100,7 +100,7 @@ import { MA_TUYEN_CO_RE, docCoXeMoi, docKetThucGia, docSuaCoXe, docSuaTuyen, doc
 const CAN_GIA = () => error(403, "forbidden", "Chỉ Kế toán, Quản trị, Toàn quyền xem và nhập bảng giá thuê xe.");
 // ADR-0057 T2 C9 (kế hoạch Đợt 4 Task 10): chi phí chuyến xe thuê + bảng kê — chỉ route hỏi transport.cost.*; thân mỏng, xử lý ở tien-xe-chi-phi.ts.
 import type { ChiPhiChuyenResponse, NhomBangKeDto } from "../../shared/contracts";
-import { docBangKe, docChiPhiChuyen, lenhChupLai, lenhDaoDong, lenhDieuChinh, lenhGiaThoaThuan } from "./tien-xe-chi-phi";
+import { docBangKe, docChiPhiChuyen, lenhChupLai, lenhDaoDong, lenhDieuChinh, lenhGiaThoaThuan, nhaXeCuaDongMoi } from "./tien-xe-chi-phi";
 import { BANG_KE_TOI_DA_NGAY, NHOM_BANG_KE, docChupLai, docDaoDong, docDieuChinh, docGiaThoaThuan } from "./tien-xe-than";
 const CAN_CHI_PHI = () => error(403, "forbidden", "Chỉ Kế toán, Quản trị, Toàn quyền xem và sửa chi phí xe thuê.");
 const ID_CHUYEN_RE = /^[A-Za-z0-9-]{3,64}$/;
@@ -1243,6 +1243,9 @@ export const vanChuyenModule: AppModule = {
           if (daXoa) return daXoa;
         }
       }
+      // Ruling 39 (T2-A; thay phần «chuyến đã chạy thì miễn» của ruling 25): nhà xe mà dòng MỚI trỏ tới (nhà xe chịu chi phí — kể cả nhà xe CŨ) ở Thùng rác ⇒ 410 trên MỌI chuyến.
+      const nhaXeMoi = t ? await chanGhiHoSoDaXoa(...(await nhaXeCuaDongMoi(env.DB, t.id, "dieu_chinh"))) : null;
+      if (nhaXeMoi) return nhaXeMoi;
       const now = new Date();
       return phanHoiChiPhi(env.DB, id, nhanNhanVien, ID_CHUYEN_RE.test(id) ? await lenhDieuChinh(env.DB, id, than.value, staff, now) : null);
     }),
@@ -1258,6 +1261,9 @@ export const vanChuyenModule: AppModule = {
           if (daXoa) return daXoa;
         }
       }
+      // Ruling 39 (T2-A): dòng đảo mang nhà xe của dòng GỐC — nhà xe đó ở Thùng rác ⇒ 410 trên MỌI chuyến.
+      const nhaXeGoc = t ? await chanGhiHoSoDaXoa(...(await nhaXeCuaDongMoi(env.DB, t.id, { dongId: than.value.dongId }))) : null;
+      if (nhaXeGoc) return nhaXeGoc;
       const now = new Date();
       return phanHoiChiPhi(env.DB, id, nhanNhanVien, ID_CHUYEN_RE.test(id) ? await lenhDaoDong(env.DB, id, than.value, staff, now, vnToday(now)) : null);
     }),
@@ -1428,6 +1434,9 @@ export const vanChuyenModule: AppModule = {
       const quyenVuot: QuyenVuot = (lop) => (lop === "KHAN_CAP" ? can(staff, "trip.urgent_adjust") : can(staff, "trip.override")); // ADR-0104 Đ1: lớp → ô
       const nen = await docNen(env.DB, params.id ?? "");
       if (!nen) return KHONG_CO_CHUYEN();
+      // Ruling 39 (T2-A): lô sửa chuyến đảo mọi dòng chi phí còn hiệu lực, dòng đảo mang nhà xe của dòng gốc (kể cả nhà xe CŨ) — nhà xe đó ở Thùng rác ⇒ 410.
+      const nhaXeCu = await chanGhiHoSoDaXoa(...(await nhaXeCuaDongMoi(env.DB, nen.trip.id, "dao_tat_ca")));
+      if (nhaXeCu) return nhaXeCu;
       const bayGioMs = Date.now();
       const ra: { nhacGioLai?: CanhBaoGioLai[] } = {}; // ADR-0055 VK2-B B3: nhắc giờ lái của chuyến sau sửa (chỉ lần đầu)
       const lap = await traLenhLap(env.DB, b.requestId, { tripId: nen.trip.id, loai: ["UPDATED"] });
@@ -1691,7 +1700,7 @@ export const vanChuyenModule: AppModule = {
       return json(await chiTietChuyen(env.DB, nen2, lich2.chang, hk, false, nhanNhanVien, quyenGoiBaoCua(staff, giaoChoGoiBao(isAssigned, isSalesOwner)), bayGioMs, can(staff, "trip.dispatch")) satisfies ChuyenChiTietResponse);
     }),
 
-    route("POST", "/api/van-chuyen/chuyen/:id/huy", "office", async ({ env, request, params, staff, nhanNhanVien, isAssigned, isSalesOwner, baoThayDoiChuyen }) => {
+    route("POST", "/api/van-chuyen/chuyen/:id/huy", "office", async ({ env, request, params, staff, nhanNhanVien, isAssigned, isSalesOwner, baoThayDoiChuyen, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "trip.dispatch")) return CAN_DIEU_PHOI();
       const than = docHuy(await readJson(request));
       if (!than.ok) return error(400, "invalid_input", than.message);
@@ -1699,6 +1708,9 @@ export const vanChuyenModule: AppModule = {
       const quyenVuot: QuyenVuot = (lop) => (lop === "KHAN_CAP" ? can(staff, "trip.urgent_adjust") : can(staff, "trip.override")); // ADR-0104 Đ1: lớp → ô
       const nen = await docNen(env.DB, params.id ?? "");
       if (!nen) return KHONG_CO_CHUYEN();
+      // Ruling 39 (T2-A): lô huỷ đảo mọi dòng chi phí còn hiệu lực, dòng đảo mang nhà xe của dòng gốc — nhà xe đó ở Thùng rác ⇒ 410.
+      const nhaXeCu = await chanGhiHoSoDaXoa(...(await nhaXeCuaDongMoi(env.DB, nen.trip.id, "dao_tat_ca")));
+      if (nhaXeCu) return nhaXeCu;
       const bayGioMs = Date.now();
       const lap = await traLenhLap(env.DB, b.requestId, { tripId: nen.trip.id, loai: ["CANCELLED"] });
       if (lap instanceof Response) return lap;
