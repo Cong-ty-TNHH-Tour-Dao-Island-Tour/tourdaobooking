@@ -2,7 +2,7 @@
 // Tạo = MỘT `db.batch` (chương trình + các dòng phạm vi + nhật ký); kết thúc = đặt `ended_at`, không xoá, không sửa tại chỗ. Có hiệu lực ngay khi tạo; chỉ ảnh hưởng đơn CHƯA xác nhận (Đợt 2).
 // Nhật ký ghi tên chương trình, khoảng ngày đi, số dịch vụ / đối tác trong phạm vi — không tên khách, SĐT, email, MST.
 import { auditStatement } from "../audit";
-import { danhMucConSong, getEffectiveServices } from "../catalog";
+import { danhMucConSong, tenDichVuLichSu } from "../catalog";
 import { error, json, kemLocation, readJson } from "../../shared/http";
 import type { ChuongTrinhPhiDonDto, ChuongTrinhPhiDonGhiResponse, ChuongTrinhPhiDonResponse } from "../../shared/contracts";
 import { can } from "../../shared/permissions";
@@ -17,10 +17,10 @@ const SAI = (m: string) => error(400, "invalid_input", m);
 
 async function dto(db: D1Database, cs: readonly DongChuongTrinh[]): Promise<ChuongTrinhPhiDonDto[]> {
   const ma = [...new Set(cs.flatMap((c) => c.services))];
-  const dv = ma.length ? await getEffectiveServices(db, ma) : new Map<string, { name: string }>();
+  const dv = ma.length ? await tenDichVuLichSu(db, ma) : new Map<string, string>(); // tên cho lịch sử: chương trình đã qua ngày của dịch vụ đã xoá giữ tên (ruling 22)
   return cs.map((c) => ({
     id: c.id, ten: c.name, phamVi: c.scope, tuNgay: c.tripFrom, denNgay: c.tripTo, gomXeRieng: c.includePrivate,
-    dichVu: c.services.map((code) => ({ code, name: dv.get(code)?.name ?? code })), doiTac: c.doiTac, taoLuc: c.createdAt, ketThucLuc: c.ketThucLuc,
+    dichVu: c.services.map((code) => ({ code, name: dv.get(code) ?? code })), doiTac: c.doiTac, taoLuc: c.createdAt, ketThucLuc: c.ketThucLuc,
   }));
 }
 

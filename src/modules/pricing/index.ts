@@ -1,7 +1,7 @@
 // Module pricing — bảng mức hoa hồng, điều khoản người bán (ADR-0077, ADR-0078 B1; đặc tả 2026-10-08 sổ đại lý đợt 1). Route: /api/pricing/*.
 // Hàm công bố cho orders: docBangChoChup (đọc mọi thứ để chụp lúc Xác nhận / đổi bên đặt), laNguoiHuong (bên đặt tổ chức có được gắn vào đơn không).
 import { auditStatement } from "../audit";
-import { danhMucConSong, dichVuTrongThungRac, getEffectiveServices, giaGocPhiDon, maDichVuDaXoa, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
+import { danhMucConSong, dichVuTrongThungRac, getEffectiveServices, giaGocPhiDon, maDichVuDaXoa, tenCacNhom, tenDichVuLichSu, tenDacDiemTheoMa } from "../catalog";
 import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, maLoaiDoiTacDaXoa, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
@@ -557,7 +557,7 @@ async function dtoLuatBan(db: D1Database, rows: readonly LuatBanRow[], homNay: s
   const maDichVu = rows.flatMap((r) => (r.catalog_code ? [r.catalog_code] : []));
   const coNhom = rows.some((r) => r.group_code !== null);
   const [tenVai, dichVu, nhom, tenDD, co] = await Promise.all([
-    tenLoaiVai(db), maDichVu.length ? getEffectiveServices(db, maDichVu) : Promise.resolve(new Map<string, { name: string }>()),
+    tenLoaiVai(db), maDichVu.length ? tenDichVuLichSu(db, maDichVu) : Promise.resolve(new Map<string, string>()), // tên cho lịch sử: luật đã hết hạn của dịch vụ đã xoá giữ tên (ruling 22)
     coNhom ? tenCacNhom(db) : Promise.resolve(new Map<string, string>()),
     giaTri.length ? tenDacDiemTheoMa(db, giaTri) : Promise.resolve(new Map<string, { dacDiem: string; giaTri: string }>()), coCacGiaTri(db, giaTri),
   ]);
@@ -565,7 +565,7 @@ async function dtoLuatBan(db: D1Database, rows: readonly LuatBanRow[], homNay: s
     const f = r.value_code ? co.get(r.value_code) : undefined;
     return {
       id: r.id, loai: r.role_type_code, tenLoai: tenVai.get(r.role_type_code) ?? r.role_type_code, phamVi: r.scope,
-      catalogCode: r.catalog_code, tenDichVu: r.catalog_code ? (dichVu.get(r.catalog_code)?.name ?? null) : null,
+      catalogCode: r.catalog_code, tenDichVu: r.catalog_code ? (dichVu.get(r.catalog_code) ?? null) : null,
       groupCode: r.group_code, tenNhom: r.group_code ? (nhom.get(r.group_code) ?? null) : null,
       attributeCode: r.attribute_code, valueCode: r.value_code,
       tenDacDiem: r.value_code ? (tenDD.get(r.value_code)?.dacDiem ?? null) : null, tenGiaTri: r.value_code ? (tenDD.get(r.value_code)?.giaTri ?? null) : null,
