@@ -895,6 +895,18 @@ test("Ruling 23 — «Thử tra» mức hoa hồng chạm cấu hình đã xoá:
   assert.equal((await xoaCap(w, KT, c2)).status, 200);
   await kiem410(qC, "(c) MISSING — cấp riêng dùng để chọn ở Thùng rác");
   assert.equal((await tra(SUP, qC)).text, truocC.text, "(c) Toàn quyền nhận đủ");
+  // (c) theo GẮN VAI TRÒ ↔ CẤP: vai R gắn cấp C3 tháng 3/2025, không mức nào cho C3 — chỉ vế `gan` của (c) bắt được (SET đi qua `gan` thì (b) cũng bắt).
+  const r = await themLoai(w, "Vai Gắn Thử Tra");
+  const c3 = await themCap(w, "Cấp Gắn Thử Tra");
+  ganCap(w, r, c3, "2025-03-01", "2025-03-31");
+  const qG = `loai=${r}&dichVu=ZTT1&ngay=${NGAY}`;
+  const truocG = await tra(KT, qG);
+  assert.equal(truocG.status, 200, truocG.text);
+  const tqTruocG = await tra(SUP, qG);
+  await khoaCap(w, c3);
+  assert.equal((await xoaCap(w, KT, c3)).status, 200);
+  await kiem410(qG, "(c) cấp của gắn vai trò↔cấp dùng để chọn ở Thùng rác");
+  assert.equal((await tra(SUP, qG)).text, tqTruocG.text, "(c gắn) Toàn quyền nhận đủ");
   // (2) đầu vào: dịch vụ ở Thùng rác ⇒ 410 trước khi chọn; Toàn quyền vẫn chạy chọn như cũ.
   const qD = `loai=TRAVEL_AGENCY&dichVu=ZTT2&ngay=${NGAY}`;
   const truocD = await tra(KT, qD);

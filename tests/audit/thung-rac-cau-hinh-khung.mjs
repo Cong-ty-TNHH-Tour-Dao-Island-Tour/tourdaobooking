@@ -198,8 +198,8 @@ export const KHONG_VOI_TOI_CAU_HINH = {
   "GET /api/ve/don/:orderId": "vé của đơn Y (dịch vụ ZV1 sống) — tên dịch vụ trên vé của đơn là bản chụp của đơn (ngoại lệ có chủ ý), không gieo đơn mang dịch vụ đã xoá",
   "GET /ve/:token": "trang vé của khách theo token (token giả ⇒ 404) — tên dịch vụ trên vé là bản chụp của đơn",
   // Vòng sửa 1: lô vé kích hoạt (vé huỷ) và lô đã huỷ gieo bằng lệnh thật mà hai màn không thấy dấu ở S1.
-  "GET /api/ve/doi-chieu": "đối chiếu vé ĐÃ CẤP cho đơn — vé của dịch vụ đã xoá không được cấp cho đơn nào còn cần vé (đơn chưa xong chặn Xoá dịch vụ — dv_don_chua_xong); lô gieo (kích hoạt, vé huỷ) không hiện",
-  "GET /api/ve/luot-quet": "lượt quét vé — lượt quét gieo bằng lệnh thật trên vé chưa cấp cho đơn không sinh dòng hiện ở màn này; vé của dịch vụ đã xoá chỉ có lượt quét hiện khi từng cấp cho đơn (đơn chưa xong chặn Xoá dịch vụ)",
+  "GET /api/ve/doi-chieu": "đối chiếu vé đã cấp cho ĐƠN — chỉ tới được qua một đơn có vé của dịch vụ; khung thử không gieo đơn mang dịch vụ đã xoá (quyết định 5) nên lô gieo (kích hoạt, vé huỷ) không hiện; nếu có (đơn đã giao không chặn Xoá — Task 2 quyết định 6) thì màn này là sổ vé (ruling 22)",
+  "GET /api/ve/luot-quet": "lượt quét vé — chỉ tới được qua vé đã cấp cho một ĐƠN (lượt quét gieo trên vé chưa cấp không sinh dòng ở màn này); khung thử không gieo đơn mang dịch vụ đã xoá (quyết định 5); nếu có (đơn đã giao không chặn Xoá — Task 2 quyết định 6) thì là sổ vé (ruling 22)",
 };
 
 // ---- Route: tham số, truy vấn ---------------------------------------------------------------------------------------------------------------------------------
