@@ -93,7 +93,7 @@ function dungKhoiChuDe(): HTMLElement {
     oChuDe.set(ma, o);
     return [h("label", { for: id }, o, h("span", null, ten)), moTa === null ? null : h("p", { id: `${id}-mo-ta` }, moTa)];
   };
-  return khoi({ tieuDe: "Chủ đề", idTieuDe: "gd-nhom-chu-de", moTa: "Chủ đề là bộ màu và độ bo góc làm sẵn cho cả công ty. Núm nào đã chỉnh riêng ở dưới thì vẫn giữ màu đã chỉnh.", thuoc: { id: "gd-chu-de" } },
+  return khoi({ tieuDe: "Chủ đề", idTieuDe: "gd-nhom-chu-de", moTa: "Chủ đề là bộ màu và độ bo góc làm sẵn cho cả công ty. Màu nào đã chỉnh riêng ở dưới thì vẫn giữ như đã chỉnh.", thuoc: { id: "gd-chu-de" } },
     h("fieldset", { class: "nhom-chon", "aria-labelledby": "gd-nhom-chu-de" },
       ...luaChon("", "Chưa chọn chủ đề (giao diện hiện tại)", null), // ADR-0241 Đ(f): tên trạng thái chưa chọn
       ...CHU_DE.flatMap((c) => luaChon(c.ma, c.ten, c.moTa))),
@@ -110,7 +110,7 @@ function veChe(): void {
   cheEl.hidden = che.length === 0;
   if (che.length === 0) { replaceChildren(cheEl); return; }
   replaceChildren(cheEl,
-    h("p", null, "Các núm màu sau đang chỉnh riêng nên che màu của chủ đề:"),
+    h("p", null, "Các màu sau đang chỉnh riêng nên che màu của chủ đề:"),
     dsDong(null, ...che.map((k, i) => h("div", { class: "dong" },
       h("span", { id: `gd-che-${k}` }, NHAN_NUM.get(k) ?? k),
       h("button", { type: "button", class: "nut", "data-cap": "phu", "aria-describedby": `gd-che-${k}`, onclick: () => veTheoChuDe(k, i) }, "Về theo chủ đề")))));
