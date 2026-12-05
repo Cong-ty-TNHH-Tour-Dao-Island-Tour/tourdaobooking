@@ -1,6 +1,6 @@
 # Đặc tả ngắn — làm mới giao diện và hợp đồng thiết kế (05/12/2026)
 
-> Theo mẫu `MAU-DAC-TA-NGAN.md`. Đề bài: `DE-BAI.md` cùng thư mục. Trạng thái: **chờ chủ duyệt**. Chưa sửa mã.
+> Theo mẫu `MAU-DAC-TA-NGAN.md`. Đề bài: `DE-BAI.md` cùng thư mục. Trạng thái: **chủ đã duyệt 05/12/2026** (nguyên văn: «chốt kế hoạch, nếu được thì làm các phiên song song với các tác tử Agent độc lập»).
 
 ## 1. Việc gì, cho ai, vì sao
 Chủ thấy Nền tảng chưa giống một sản phẩm SaaS chuyên nghiệp, dù năm lượt sửa trước (2/10 tới 2/12) đã làm khung ngoài ngay ngắn. Lý do: các lượt đó giữ nguyên màu, phông, dáng thành phần; còn phần ruột mỗi màn bày một kiểu (mở hồ sơ có 5 cách, tạo/sửa 4 cách, tường nút lọc, mỗi dòng nhiều nút). Việc này làm mới diện mạo trên vài màn thật trước, rồi rút ra khuôn mẫu và «bản khai» để gần 100 màn tự khớp nhau mà không cần soát từng màn bằng mắt.
