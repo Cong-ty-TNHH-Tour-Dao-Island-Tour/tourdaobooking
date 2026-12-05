@@ -364,8 +364,8 @@ test("vai trò — Trọng tâm 4: còn trong danh sách mở đăng ký ⇒ 409
   assert.equal((await kpLoai(w, SUP, x, LY_DO_KP)).status, 200);
   await tatLoai(w, x, true);
   assert.equal(await coMo(), false, "bật lại sau khôi phục KHÔNG tự mở đăng ký cho vai trò đó");
-  const cs = await w.call("GET", "/api/dang-ky/chinh-sach", { as: SUP });
-  assert.equal(JSON.stringify(cs.json).includes(`"${x}"`) && cs.json.loaiMo?.includes?.(x), false, "danh sách mở của chính sách không có mã vai trò");
+  const moiNhat = w.q("SELECT open_role_codes FROM dk_policy ORDER BY valid_from_at DESC LIMIT 1")[0] as { open_role_codes: string };
+  assert.equal(moiNhat.open_role_codes.split(",").includes(x), false, "danh sách mở của chính sách hiện hành không có mã vai trò");
 });
 
 // ---- Cấp độ đại lý -----------------------------------------------------------------------------------------------------------------------------------------------------
