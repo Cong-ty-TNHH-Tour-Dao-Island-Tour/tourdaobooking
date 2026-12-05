@@ -32,10 +32,10 @@ Kết quả chạy thử `kiemGiaoDien` trên phần núm của hai chủ đề 
 | Chữ / chữ phụ | `--c-text` / `--c-text-muted` | #18181b / #5f5f68 | #0f172a / #526077 |
 | Viền | `--c-border` | #ececef | #e2e8f0 |
 | Nhấn / nhấn nhạt | `--c-primary` / `--c-primary-soft` | #0c4a6e / #eaf2f8 | #0c4a6e / #e3eef6 |
-| Nút chốt | `--c-accent` (nen-nut-chot), kèm `--c-accent-strong`, `--c-accent-soft` | #0c4a6e (đậm, nhạt: chọn lúc thi công) | #c0392b / #96271a / #fef2f0 (như nay) |
+| Nút chốt | `--c-accent` (nen-nut-chot), kèm `--c-accent-strong`, `--c-accent-soft` | #0c4a6e / #083a57 / #eaf2f8 (đậm, nhạt: giá trị đề nghị, chốt bằng ảnh duyệt, qua bài kiểm 5) | #c0392b / #96271a / #fef2f0 (như nay) |
 | Thanh bên | `--c-sidebar-bg`, `--c-sidebar-item`, `--c-sidebar-hover` | #ffffff, chữ phụ, rê chuột xám nhạt | #f7fafc, chữ phụ, như nay |
 | Mục đang chọn | `--c-sidebar-active` / `--c-sidebar-text-on` | #f1f1f3 / #18181b | #e3eef6 / #0c4a6e |
-| Bo khối / bo nút | `--radius-md`, `--radius-lg` (kéo `--kg-bo`) / `--radius-sm`, `--radius-xs` (kéo `--kg-bo-nho`) | 10 / 8 | 16 / 12 |
+| Bo khối / bo nút | `--radius-md`, `--radius-lg`, `--radius-tile` / `--radius-sm`, `--radius-xs` (`--kg-bo`, `--kg-bo-nho` đã là `var()` của hai token gốc nên tự theo) | 10 / 8 | 16 / 12 |
 | Ô biểu tượng Trang chủ | **token mới** `--c-tile-bg`, `--c-tile` (mặc định `var(--c-primary-soft)`, `var(--c-primary)`; `.dash-o-hop` trỏ vào) | #f4f4f5 / #3f3f46 | #e3eef6 / #0c4a6e |
 
 Các token đang viết thẳng mã màu thì chủ đề phải khai giá trị, nếu không chúng giữ sắc xanh xám của bộ hiện tại trên nền Tĩnh trung tính. Đó là `--c-primary-soft-hover`, `--c-soft-hover`, `--c-input-border`, `--c-btn-primary-hover-bg`, `--c-tile-all-bg`, `--c-ntf-unread`, `--c-card`. Lúc thi công có thể đổi một phần trong số này thành `var()` của token gốc nếu ảnh cho thấy không khác. `--c-status-bar` **giữ #ffffff** ở mọi chủ đề vì phải khớp thẻ meta `theme-color` và manifest (bài `tests/e2e/pwa.mjs`). Màu nghĩa trạng thái (đỏ, lá, cát, ngọc tiêu điểm) không thuộc chủ đề. Phông và độ đậm không thuộc chủ đề, vẫn là núm.
@@ -49,7 +49,7 @@ Có hai giá trị của bản vẽ **không lấy**. Thứ nhất là cỡ tiê
 - Giá trị hiệu lực khi kiểm (`giaTriHieuLuc`) đi theo đúng thứ tự CSS: núm tự đặt, rồi giá trị chủ đề nếu chủ đề khai, rồi núm cha (`CHA`), rồi `MAC_DINH`. Chủ đề khai thẳng giá trị cho núm con (ví dụ thanh bên) thì núm con thôi đi theo cha, giống như khi `/giao-dien.css` ghi thẳng token đó.
 - Đổi chủ đề thì máy chủ kiểm lại toàn bộ núm đang lưu trên nền chủ đề mới. Có cặp dưới 4,5:1 thì trả 400 và nêu tên núm vướng. Màn chỉnh liệt kê các núm màu đang che chủ đề, kèm lối «Bỏ ghi đè» cho từng núm.
 
-**(e) `/giao-dien.css` dựng thế nào.** Máy chủ dựng **một** khối `:root{…}`: token của chủ đề trước, token của núm sau (khai sau thì thắng), chỉ từ giá trị đã kiểm, không chép chuỗi thô. **ETag đổi từ `"v<version>"` sang băm ngắn nội dung CSS vừa dựng** (SHA-256 cắt 16 ký tự). Cách này gỡ tận gốc bẫy ở `docs/CHANGE-GUIDE.md` công thức z9: hôm nay, nếu cùng bộ đã lưu mà mã dựng ra CSS khác (ví dụ phát hành đổi một mã màu của Biển), máy đã đệm vẫn nhận 304 và giữ bản cũ. Đổi ETag theo nội dung thì máy đã đệm tự lấy bản mới. Service worker giữ cách «dùng ngay bản có sẵn, làm mới ở nền» của ADR-0102: người khác thấy chủ đề mới sau một đến hai lần chuyển trang, còn máy Toàn quyền làm mới bản đệm ngay khi bấm «Áp dụng». Đường cũ `/api/giao-dien.css` giữ cùng thân.
+**(e) `/giao-dien.css` dựng thế nào.** CSS dựng ở máy chủ là cơ chế sẵn có của ADR-0087, không phải «máy chủ sinh giao diện» mà đặc tả mục 5 loại trừ. Máy chủ dựng **một** khối `:root{…}`: token của chủ đề trước, token của núm sau (khai sau thì thắng), chỉ từ giá trị đã kiểm, không chép chuỗi thô. **ETag đổi từ `"v<version>"` sang băm ngắn nội dung CSS vừa dựng** (SHA-256 cắt 16 ký tự). Cách này gỡ tận gốc bẫy ở `docs/CHANGE-GUIDE.md` công thức z9: hôm nay, nếu cùng bộ đã lưu mà mã dựng ra CSS khác (ví dụ phát hành đổi một mã màu của Biển), máy đã đệm vẫn nhận 304 và giữ bản cũ. Đổi ETag theo nội dung thì máy đã đệm tự lấy bản mới. Service worker giữ cách «dùng ngay bản có sẵn, làm mới ở nền» của ADR-0102: người khác thấy chủ đề mới sau một đến hai lần chuyển trang, còn máy Toàn quyền làm mới bản đệm ngay khi bấm «Áp dụng». Đường cũ `/api/giao-dien.css` giữ cùng thân. Lưu ý thi công: với ETag theo băm, đường trả 304 phải dựng CSS trước rồi mới so ETag (hàm `phucVuCss` hiện so trước khi dựng).
 
 **(f) Mặc định khi chưa chọn:** không có khoá `chu-de` thì giữ đúng `app.css` hiện tại cộng núm. Tức là ngày phát hành **không ai thấy đổi gì** cho tới khi Toàn quyền bấm chọn. Màn chỉnh ghi trạng thái này là «Chưa chọn chủ đề (giao diện hiện tại)». Trang Đăng nhập, màn bảo trì và lúc mất mạng (không có `/giao-dien.css`) vẫn hiện bằng `app.css`.
 
@@ -63,19 +63,18 @@ Có hai giá trị của bản vẽ **không lấy**. Thứ nhất là cỡ tiê
 - Ảnh biên nhận gửi khách và biểu tượng Nền tảng.
 
 **(i) Quyết định cũ bị thay** (ghi đúng câu):
-- *ADR-0234 Đ2 và «Ghi lúc chép» mục 1:* câu «một bộ giá trị» thành «một bộ giá trị **cho mỗi chủ đề** trong danh sách đóng». Các con số bo 8 / 12, nền `#f4f6f8`, viền `#e3e7ec` thành giá trị của trạng thái «chưa chọn». Tĩnh dùng bo 10 / 8, Biển dùng bo 16 / 12, vẫn đúng **hai bậc** bo cộng một bậc tròn. Các phần còn giữ: thang chữ, vai màu, nguyên tắc 1–7, trần đếm của `src/ngon-ngu-thi-giac.test.ts`.
-- *ADR-0234 nguyên tắc 2 và Đ4, riêng chủ đề Tĩnh:* nút chốt cùng màu nút chính, tức không có san hô. Nút chốt khi đó phân biệt bằng vị trí và chữ, không bằng màu. Xem câu hỏi 2.
+- *ADR-0234 Đ2 và «Ghi lúc chép» mục 1:* câu «một bộ giá trị» thành «một bộ giá trị **cho mỗi chủ đề** trong danh sách đóng». Các con số bo 8 / 12, nền `#f4f6f8`, viền `#e3e7ec` thành giá trị của trạng thái «chưa chọn». Tĩnh dùng bo 10 / 8, Biển dùng bo 16 / 12, vẫn đúng **hai bậc** bo cộng một bậc tròn (ô biểu tượng `--radius-tile` lấy bậc khối của chủ đề). Các phần còn giữ: thang chữ, vai màu, nguyên tắc 1–7.
+- *ADR-0234 Đ5(a) (trần đếm của `src/ngon-ngu-thi-giac.test.ts`, chỉ đọc `app.css`):* nay chỉ áp cho `app.css`. Giá trị chủ đề nằm ở `src/shared/chu-de.ts` nên có **trần riêng, chỉ được hạ**: số màu khác nhau trong mỗi chủ đề và số bậc bo (bài kiểm 4 và 10). Không có câu này thì thêm chủ đề sẽ lọt qua mọi trần.
+- *ADR-0234 nguyên tắc 2 và Đ4, riêng chủ đề Tĩnh:* nút chốt cùng màu nút chính, tức không có san hô. Nút chốt khi đó phân biệt bằng vị trí và chữ, không bằng màu. Xem giả định 2 ở mục 3.
 - *ADR-0194 đợt 4* («chọn chủ đề, đổi `data-theme`»): đổi cơ chế thành chủ đề dựng ở máy chủ trong `/giao-dien.css`. Lý do: không nháy màu khi mở trang, trang Đăng nhập theo được (chưa có phiên), giá trị chủ đề kiểm được bằng cùng `kiemGiaoDien`, và không thêm khối CSS làm vượt trần đếm.
 - *Lời chủ 2/10 (Đợt 4 G5) «thanh bên cùng màu nền trang»:* cả hai chủ đề đều tách thanh bên khỏi nền (Tĩnh trắng trên #fafafa, Biển #f7fafc trên #eef3f7). Lời này vẫn đúng cho trạng thái «chưa chọn». Bài `giao-dien-mac-dinh.test.ts` giữ phép kiểm cho `MAC_DINH` và không áp cho chủ đề.
 
-## 3. Điều cần chủ trả lời
+## 3. Giả định đã áp (chủ bác được)
 
-1. **Chủ đề chọn cho cả công ty hay cho từng người?** Hỏi vì câu trả lời quyết định có cần thêm bảng, thêm quyền hay không, và màn Đăng nhập hiện ra sao.
-   - **Cả công ty: Toàn quyền chọn một chủ đề (khuyến nghị).** Không migration, không quyền mới, một tệp CSS chung đệm được, Đăng nhập cùng màu, đúng lời 05/12 «trong bảng điều khiển của Super Admin». Cái giá: người lớn tuổi không tự chọn được tông dễ nhìn.
-   - **Từng người tự chọn trong kho** (ý chủ ngày 1/10). Cái giá: thêm bảng hoặc cột ở phân hệ tài khoản kèm migration, thêm ô quyền «tự đổi cho mình». CSS phải theo người nên bị đệm theo máy, dễ nháy màu cũ lúc mở trang. Trang Đăng nhập chưa biết là ai nên phải nhớ trên máy (đụng ADR-0035). Việc này cần trang ghép và một lượt kiểm độc lập dài hơn. Có thể làm sau như lớp đè mà không phá lớp công ty.
-2. **Ở chủ đề Tĩnh, nút chốt có đổi sang màu nhấn không?** Hỏi vì `--c-accent` không chỉ tô nút «Tạo đơn» trên thanh trên mà tô cả Xác nhận đơn, nút tròn «+» ở thanh dưới và ô «Tạo đơn» Trang chủ.
-   - **Đổi cả nhóm sang màu nhấn #0c4a6e, kèm màu đậm và nhạt tương ứng (khuyến nghị).** Đúng bản vẽ Tĩnh, mỗi chủ đề một nghĩa màu nhất quán, không thêm token. Cái giá: ở Tĩnh nút chốt trông như nút chính.
-   - Giữ san hô cho Xác nhận đơn và nút «+», chỉ «Tạo đơn» trên thanh trên theo màu nhấn. Cái giá: thêm một token riêng cho đúng một nút, trái nguyên tắc «mỗi màu một việc».
+Không có câu hỏi chặn; hai điều dưới đây áp theo lời chủ và theo bản vẽ, ghi lại để chủ bác nếu muốn.
+
+1. **Chủ đề chọn cho cả công ty**, Toàn quyền chọn một chủ đề ở màn Giao diện công ty. Căn cứ: lời chủ 05/12 «trong bảng điều khiển của Super Admin». Không migration, không quyền mới, trang Đăng nhập cùng màu. *Nhắc một lần (P18):* ngày 1/10 chủ từng muốn mỗi người tự chọn tông (cho người lớn tuổi dễ nhìn). Ý đó vẫn làm được sau, như một lớp đè lên lớp công ty, nhưng sẽ cần thêm bảng, migration và một ô quyền «tự đổi cho mình».
+2. **Ở chủ đề Tĩnh, cả nhóm nút chốt đổi sang màu nhấn #0c4a6e** (Tạo đơn trên thanh trên, Xác nhận đơn, nút tròn «+» ở thanh dưới, ô «Tạo đơn» Trang chủ), vì `--c-accent` tô chung cả nhóm. Đúng bản vẽ Tĩnh và nguyên tắc «mỗi màu một việc». Cái giá: ở Tĩnh nút chốt trông giống nút chính, phân biệt bằng vị trí và chữ. Phương án bị bỏ: thêm token riêng cho một nút «Tạo đơn».
 
 ## 4. Đối chiếu
 
@@ -108,18 +107,19 @@ Có hai giá trị của bản vẽ **không lấy**. Thứ nhất là cỡ tiê
 - `src/modules/giao-dien/index.ts` (ETag theo băm, kiểm lại núm khi đổi chủ đề) và `rules.ts` (`chiTietDoi`).
 - `web/giao-dien.ts`: khối Chủ đề, xem trước, «núm đang che chủ đề», nhãn «Về theo chủ đề».
 - `public/app.css`: token mới `--c-tile-bg`, `--c-tile`; `.dash-o-hop` trỏ vào.
-- `docs/data-dictionary.json` và `docs/CHANGE-GUIDE.md` (công thức z9 thêm cách thêm chủ đề).
+- `docs/data-dictionary.json` và `docs/CHANGE-GUIDE.md` (công thức z9 thêm cách thêm chủ đề; ghi rằng lệnh «Tắt khẩn» `UPDATE gd_setting SET tokens='{}'` nay xoá cả chủ đề, tức về trạng thái chưa chọn).
 - Mục nhật ký phiên bản.
 
 **Bài kiểm thêm (đỏ trước, xanh sau):**
 1. Phần núm của mọi chủ đề qua `kiemGiaoDien` không lỗi, cả khi kèm bộ núm đang chạy.
 2. Mọi token trong chủ đề có khai ở `:root` của `app.css`.
 3. Mọi chủ đề khai đủ cùng một danh sách token (không chủ đề nào thiếu).
-4. Giá trị chủ đề thuộc tập đóng: màu `#rrggbb`, bo góc chỉ hai bậc trong mỗi chủ đề, không có `color-mix()`.
-5. Cặp chữ trên ô biểu tượng ≥ 4,5:1.
+4. Giá trị chủ đề thuộc tập đóng: màu `#rrggbb`, bo góc chỉ hai bậc trong mỗi chủ đề (tính cả `--radius-tile`), không có `color-mix()`.
+5. Cặp chữ trên ô biểu tượng và chữ trắng trên `--c-accent` / `--c-accent-strong` của mọi chủ đề ≥ 4,5:1.
 6. `--c-status-bar` không nằm trong chủ đề nào.
 7. ETag đổi khi CSS dựng ra đổi mà `version` giữ nguyên.
 8. Đổi chủ đề làm một núm đang lưu thành khó đọc thì trả 400.
 9. Lui bản: mã cũ đọc JSON có `chu-de` vẫn giữ núm.
+10. Trần riêng của chủ đề (chỉ được hạ): số màu khác nhau mỗi chủ đề và số chủ đề trong kho; thay cho Đ5(a) của ADR-0234 vốn chỉ đọc `app.css`.
 
 Việc lớn nên phải có người kiểm độc lập, trợ lý chấm giao diện chấm trước, và chủ duyệt ảnh ba trạng thái trên bản thử.
