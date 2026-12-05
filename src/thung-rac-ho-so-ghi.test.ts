@@ -142,7 +142,8 @@ test("CONG_HO_SO_DA_XOA: ba danh sách không thừa, rời nhau — mục là r
   // (sửa lại chỗ thu quá tay ở Task 7b mục 13, không phải nới; vẫn dưới 45 trước đó).
   // + 1 (ruling 37(a), kiểm bổ sung I-2): POST /api/van-chuyen/chuyen/:id/huy rời «không chạm» — dòng đảo chi phí mang nhà xe lấy gián tiếp từ dòng cũ của chuyến — chờ T2.
   //   PUT /api/van-chuyen/chuyen/:id ở «qua cổng» (một nhóm), chỉ đánh dấu «chờ T2» ở bảng cổng — không tính vào trần.
-  assert.ok(TRAN_MIEN_HO_SO <= 31, "TRAN_MIEN_HO_SO chỉ được giảm (+ 1 ruling 37(a): POST /api/van-chuyen/chuyen/:id/huy;39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19; bốn lệnh sổ chi phí chuyến của ruling 25 đã sang «qua cổng» — ruling 32, vòng sửa 1 m1; − 19 route không nhận mã sang «không chạm» — Task 7b mục 13)");
+  // − 8 (ruling 38, T2-A): tám lệnh sổ tiền ghi dòng tiền mới sang «qua cổng».
+  assert.ok(TRAN_MIEN_HO_SO <= 23, "TRAN_MIEN_HO_SO chỉ được giảm (− 8 ruling 38: lệnh sổ tiền sang «qua cổng»; + 1 ruling 37(a): POST /api/van-chuyen/chuyen/:id/huy;39 lúc lập 04/12/2026 + 4 route Xoá / Khôi phục hồ sơ, tài khoản của Task 3 — ruling 10a + 1 POST /api/dang-ky/phieu/gui — ruling 17 + 1 POST /api/dang-ky/phieu/rut — ruling 19; bốn lệnh sổ chi phí chuyến của ruling 25 đã sang «qua cổng» — ruling 32, vòng sửa 1 m1; − 19 route không nhận mã sang «không chạm» — Task 7b mục 13)");
   assert.ok(TRAN_CHUA_GAN_CONG_HO_SO <= 77, "TRAN_CHUA_GAN_CONG_HO_SO chỉ được giảm (77 lúc lập 04/12/2026; 0 ở cuối Task 6)");
   // 77 lúc lập − 1 (ruling 17: POST /api/dang-ky/phieu/gui không cần cổng — xếp lúc lập là sai, nay miễn) − 1 (ruling 19: POST /api/dang-ky/phieu/rut, cùng lý do)
   // − 4 (ruling 25: bốn lệnh chi phí chuyến xe thuê là lệnh sổ tiền, thân không nhận mã hồ sơ — xếp lúc lập là sai, nay miễn) + 2 (ruling 32: hai lệnh đặt giá qua cổng làm lưới)
@@ -154,7 +155,7 @@ test("CONG_HO_SO_DA_XOA: bộ gom thấy route đã biết ở đúng nhóm (ch�
   const nhomCua = (k: string) => (k in KHONG_CHAM ? "không chạm" : k in MIEN ? "miễn" : k in CHUA ? "chưa gắn cổng" : congDaDung(maskSource(ghiTheoKhoa.get(k)?.body ?? "")).length ? "qua cổng" : "chưa xếp");
   const biet: [string, string][] = [
     ["POST /api/account/change-pin", "không chạm"], ["PUT /api/catalog/:code/chi-tiet", "không chạm"], ["POST /api/van-chuyen/chuyen/:id/xuat-ben", "không chạm"],
-    ["POST /api/parties/phieu-xoa/:pid/thuc-hien", "miễn"], ["POST /api/auth/login", "miễn"], ["POST /api/ledger/settlements", "miễn"],
+    ["POST /api/parties/phieu-xoa/:pid/thuc-hien", "miễn"], ["POST /api/auth/login", "miễn"], ["POST /api/ledger/receipt-replacements", "miễn"], ["POST /api/ledger/settlements", "qua cổng"],
     ["PATCH /api/staff/:id", "qua cổng"], ["PUT /api/parties/:id", "qua cổng"], ["POST /api/van-chuyen/chuyen", "qua cổng"], ["POST /api/orders", "qua cổng"],
   ];
   for (const [k, n] of biet) {

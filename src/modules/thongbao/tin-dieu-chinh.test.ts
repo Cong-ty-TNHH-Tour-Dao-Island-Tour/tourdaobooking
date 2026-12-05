@@ -206,10 +206,22 @@ test("kiểm bổ sung M-1 (ruling 37): tài khoản ở THÙNG RÁC không nh�
     assert.equal(r.status, 201, r.text);
     yc[b] = r.json.yeuCauId as string;
   }
+  // Bổ sung ruling 38 (lớp chặn khoản chờ): yêu cầu đang chờ nay CHẶN lệnh Xoá thật ⇒ trạng thái «tài khoản đã xoá còn yêu cầu chờ» chỉ còn ở dữ liệu đua — đặt hai dòng Thùng rác bằng tay.
   const xoa = await w.call("POST", `/api/staff/${X}/xoa`, { as: SA, body: { lyDo: "Nhân viên nghỉ việc" } });
-  assert.equal(xoa.status, 200, xoa.text);
+  assert.equal(xoa.status, 409, xoa.text);
+  assert.deepEqual(xoa.json.vuong.map((v: { ma: string }) => v.ma), ["dieu_chinh_cho_duyet"]);
+  const luc = new Date().toISOString();
+  w.sqlite.prepare("INSERT INTO stf_staff_trash (id, staff_id, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), X, luc, SA, luc, SA, luc, SA);
+  w.sqlite.prepare("INSERT INTO pty_party_trash (id, party_id, nguon, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'TAI_KHOAN', ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomUUID(), `pty-${X}`, luc, SA, luc, SA, luc, SA);
   const tinCho = (nv: string) => (w.q("SELECT count(*) n FROM audit_log WHERE target_type = 'staff' AND target_id = ? AND action = 'ledger_adjustment_affected'", nv)[0] as { n: number }).n;
-  for (const b of ["x", "y"] as const) assert.equal((await w.call("POST", `/api/ledger/adjustment-requests/${yc[b]}/approve`, { as: KT2 })).status, 201, `duyệt ${b}`);
+  const dongNo = () => (w.q("SELECT count(*) n FROM bil_debt_line WHERE debtor_party_id = ?1 OR creditor_party_id = ?1", `pty-${X}`)[0] as { n: number }).n;
+  // Ruling 38 (T2-A): duyệt yêu cầu trỏ hồ sơ đã xoá ⇒ 410, không dòng nợ, không dòng tin; sinh đôi còn sống ⇒ 201 và nhận tin.
+  const truoc = dongNo();
+  const dx = await w.call("POST", `/api/ledger/adjustment-requests/${yc.x}/approve`, { as: KT2 });
+  assert.equal(dx.status, 410, dx.text);
+  assert.equal(dongNo(), truoc, "không dòng nợ mới trỏ hồ sơ đã xoá");
+  assert.equal((await w.call("POST", `/api/ledger/adjustment-requests/${yc.y}/approve`, { as: KT2 })).status, 201, "duyệt y");
   assert.equal(tinCho(Y), 1, "sinh đôi còn sống nhận tin «số dư của bạn đổi»");
   assert.equal(tinCho(X), 0, "tài khoản đã xoá: không dòng tin nào");
 });

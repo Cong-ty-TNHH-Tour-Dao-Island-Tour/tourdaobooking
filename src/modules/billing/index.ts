@@ -22,6 +22,7 @@ import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThung
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
+import { benDieuChinh, benDuyetYeuCau, benNguoiTra, benQuyetToan, benXacNhanBenKia, benXacNhanCongTyNhan, benXacNhanKhoanNop } from "./ben-dong-moi";
 import { danhSachYeuCau, duyetYeuCau, ruYeuCau, taoYeuCau, tuChoiYeuCau } from "./dieu-chinh";
 import { donChoNhapKeToan, docNhapKeToan, ghiNhapKeToan } from "./nhap-ke-toan";
 import { chiNguoiLapGhiNhap, donDaGuiLen, ketQuaXemDon } from "../../shared/xem-don-nhap";
@@ -409,12 +410,14 @@ export const billingModule: AppModule = {
     }),
     // Kế toán xác nhận / từ chối khoản nộp (Đ2 mục 8, 13): cổng `office`, ô `dai-ly.nop.xac-nhan` (Kế toán, Toàn quyền; KHÔNG tài khoản giữ quyền Đối tác). Người quyết ≠ người ghi
     // (máy chủ + CHECK). Xác nhận kiểm lại trần và sinh phiếu SETTLEMENT bằng đúng hàm của quyết toán «nộp»; từ chối bắt buộc lý do.
-    route("POST", "/api/orders/:id/khoan-nop/:nopId/xac-nhan", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/khoan-nop/:nopId/xac-nhan", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "dai-ly.nop.xac-nhan") || holdsPartner(staff)) return KHONG_QUYET_NOP();
       const id = params.id!;
       if (!UUID_RE.test(id) || !UUID_RE.test(params.nopId!)) return NOP_NOT_FOUND();
       const don = await donNop(env.DB, id);
       if (!don) return NOP_NOT_FOUND();
+      const daXoa = await chanGhiHoSoDaXoa(...(await benXacNhanKhoanNop(env.DB, don.id, params.nopId!))); // ruling 38 (T2-A): đại lý của khoản nộp ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       const kq = await xacNhanKhoanNop(env.DB, { don, nopId: params.nopId!, raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: id, thayDoi: "tien" });
@@ -476,14 +479,17 @@ export const billingModule: AppModule = {
     }),
 
     // Ghi chi hoàn theo khoản duyệt (đ4b, đ4c): ô `payment.refund` (Kế toán, Toàn quyền); người chi ≠ người duyệt. Thân { duyetId, soTien, hinhThuc, nguoiTra, ngayPhatSinh?, ghiChu? }.
-    route("POST", "/api/orders/:id/coc/chi", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/orders/:id/coc/chi", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "payment.refund")) return CANNOT_REFUND();
       const id = params.id!;
       if (!UUID_RE.test(id)) return NOT_FOUND();
       const info = await thongTinGiaoDon(env.DB, id);
       if (!info) return NOT_FOUND();
       const tuGhi = tuGhiDonMinhLap(info.ownerId, staff.id); // ADR-0187 Đ3 mức (a)
-      const kq = await ghiChiHoan(env.DB, { orderId: id, raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
+      const raw = await readJson(request);
+      const daXoa = await chanGhiHoSoDaXoa(...benNguoiTra(raw)); // ruling 38 (T2-A): người trả ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
+      const kq = await ghiChiHoan(env.DB, { orderId: id, raw, ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: id, thayDoi: "tien" });
       return json({ ok: true, ...dauTuGhiThan(tuGhi) }, 201, { location: trangDon(id) });
@@ -784,9 +790,11 @@ export const billingModule: AppModule = {
     }),
 
     // Kế toán bấm "Công ty đã nhận" (H3): khoản "Công ty thu" do người khác khai hết tính vào nợ người khai. Ô `ledger.write`.
-    route("POST", "/api/ledger/company-receipts/:receiptId/confirm", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/company-receipts/:receiptId/confirm", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       if (!UUID_RE.test(params.receiptId!)) return error(404, "not_found", "Không tìm thấy khoản thu.");
+      const daXoa = await chanGhiHoSoDaXoa(...(await benXacNhanCongTyNhan(env.DB, params.receiptId!))); // ruling 38 (T2-A): người khai còn giữ hộ ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       const kq = await xacNhanCongTyNhan(env.DB, { receiptId: params.receiptId!, raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: kq.value.orderId, thayDoi: "tien" });
@@ -795,9 +803,11 @@ export const billingModule: AppModule = {
 
     // Kế toán bấm "Bên kia đã nhận" (ADR-0132 điều 2): khoản khách trả cho bên đặt / tại quầy nhà cung cấp do người khác khai thành nợ giữ hộ của bên kia (một phiếu,
     // một dòng). Ô `ledger.write` (Kế toán, Toàn quyền). Không mã giao dịch (điều 4).
-    route("POST", "/api/ledger/counterparty-receipts/:receiptId/confirm", "office", async ({ env, request, params, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/counterparty-receipts/:receiptId/confirm", "office", async ({ env, request, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       if (!UUID_RE.test(params.receiptId!)) return error(404, "not_found", "Không tìm thấy khoản thu.");
+      const daXoa = await chanGhiHoSoDaXoa(...(await benXacNhanBenKia(env.DB, params.receiptId!))); // ruling 38 (T2-A): người thu của khoản khai ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       const kq = await xacNhanBenKia(env.DB, { receiptId: params.receiptId!, raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: kq.value.orderId, thayDoi: "tien" });
@@ -805,22 +815,28 @@ export const billingModule: AppModule = {
     }),
 
     // Nộp về công ty / công ty trả (ADR-0026 đ5), phân bổ theo đơn. Ô `ledger.write`.
-    route("POST", "/api/ledger/settlements", "office", async ({ env, request, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/settlements", "office", async ({ env, request, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       // Người kiểm I-1 (19/10, probe route thật: lai Kế toán + Đối tác ghi chính mình «đã nộp» 300.000 ⇒ 201 trước vá): tài khoản giữ quyền Đối tác không ghi nộp / công ty trả.
       if (!ghiSoNoiBo(staff, "ledger.write")) return DOI_TAC_KHONG_GHI_SO();
-      const kq = await ghiQuyetToan(env.DB, { raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
+      const raw = await readJson(request);
+      const daXoa = await chanGhiHoSoDaXoa(...benQuyetToan(raw)); // ruling 38 (T2-A): bên nộp / bên nhận ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
+      const kq = await ghiQuyetToan(env.DB, { raw, ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       for (const orderId of kq.value.orderIds) baoThayDoi({ orderId, thayDoi: "tien" });
       return json({ ok: true, ...dauTuGhiThan(await dauTuGhi(env.DB, kq.value.orderIds, staff.id)) }, 201, { location: kq.value.orderIds.length === 1 ? trangDon(kq.value.orderIds[0]!) : "/orders" });
     }),
 
     // Hoàn khách (ADR-0026 đ5, M2): ô `payment.refund` — Kế toán, Toàn quyền (Quản trị không — H4).
-    route("POST", "/api/ledger/refunds", "office", async ({ env, request, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/refunds", "office", async ({ env, request, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "payment.refund")) return CANNOT_REFUND();
       // Người kiểm I-1 (19/10, probe route thật: lai ghi chính mình đã hoàn khách 100.000 từ tiền đang giữ ⇒ 201 trước vá, khoản giữ giảm): tài khoản giữ quyền Đối tác không ghi hoàn.
       if (!ghiSoNoiBo(staff, "payment.refund")) return DOI_TAC_KHONG_GHI_SO();
-      const kq = await ghiHoanKhach(env.DB, { raw: await readJson(request), ai: nguoiGoi(staff, { ghiTien: true }) });
+      const raw = await readJson(request);
+      const daXoa = await chanGhiHoSoDaXoa(...benNguoiTra(raw)); // ruling 38 (T2-A): người trả ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
+      const kq = await ghiHoanKhach(env.DB, { raw, ai: nguoiGoi(staff, { ghiTien: true }) });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: kq.value.orderId, thayDoi: "tien" });
       return json({ ok: true, ...dauTuGhiThan(await dauTuGhi(env.DB, [kq.value.orderId], staff.id)) }, 201, { location: trangDon(kq.value.orderId) });
@@ -830,11 +846,15 @@ export const billingModule: AppModule = {
     // ADR-0115: lệnh `dieu_chinh` KHÔNG đổi số dư ngay — tạo một YÊU CẦU CHỜ DUYỆT (201 `TaoYeuCauDieuChinhResponse`, không `baoThayDoi` vì tiền chưa đổi); người thứ hai có ô
     // `ledger.adjust.approve` duyệt ở route bên dưới. `dao_lan_thu` / `dao_dong` vẫn ghi ngay (đảo một dòng gốc, ADR-0115 điều 3) nhưng có hai cổng (BL-SDL2-DAO-DONG-TM, 19/10):
     // tài khoản giữ quyền Đối tác ⇒ 403 cả hai lệnh (`duocHuyKhoanSo`); `dao_dong` trên dòng hoa hồng / giá vốn / giảm giá bên đặt ⇒ 409 (`ghiDieuChinh`, service.ts).
-    route("POST", "/api/ledger/adjustments", "office", async ({ env, request, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/adjustments", "office", async ({ env, request, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.write")) return CANNOT_LEDGER();
       const raw = await readJson(request);
-      if (raw && typeof raw === "object" && (raw as Record<string, unknown>).loai === "dieu_chinh") {
-        if (holdsPartner(staff)) return DOI_TAC_KHONG_DIEU_CHINH();
+      const laYeuCau = raw && typeof raw === "object" && (raw as Record<string, unknown>).loai === "dieu_chinh";
+      // Ruling 38 (T2-A): bên của dòng tiền mới (bên nợ / bên được nợ của yêu cầu; người thu và hai bên của dòng bị đảo) ở Thùng rác ⇒ 410 — sau cổng quyền riêng của từng loại lệnh.
+      if (laYeuCau ? holdsPartner(staff) : !duocHuyKhoanSo(staff)) return laYeuCau ? DOI_TAC_KHONG_DIEU_CHINH() : DOI_TAC_KHONG_DAO();
+      const daXoa = await chanGhiHoSoDaXoa(...(await benDieuChinh(env.DB, raw)));
+      if (daXoa) return daXoa;
+      if (laYeuCau) {
         const yc = await taoYeuCau(env.DB, { raw, ai: nguoiGoi(staff) });
         if (!yc.ok) return yc.res;
         return json({ ok: true, choDuyet: true, yeuCauId: yc.value.yeuCauId } satisfies TaoYeuCauDieuChinhResponse, 201, { location: "/dieu-chinh-cong-no" });
@@ -858,9 +878,11 @@ export const billingModule: AppModule = {
       return json((await danhSachYeuCau(env.DB, { staffId: staff.id, xemDayDu: can(staff, "ledger.view"), coTheDuyetO, coTheTaoO })) satisfies YeuCauDieuChinhListResponse);
     }),
     // Duyệt: ô `ledger.adjust.approve`; người duyệt ≠ người tạo (so theo tài khoản — máy chủ + trigger 0094). MỘT lô: dòng quyết định → nhật ký → phiếu ADJUSTMENT → dòng nợ.
-    route("POST", "/api/ledger/adjustment-requests/:requestId/approve", "office", async ({ env, params, staff, baoThayDoi }) => {
+    route("POST", "/api/ledger/adjustment-requests/:requestId/approve", "office", async ({ env, params, staff, baoThayDoi, chanGhiHoSoDaXoa }) => {
       if (!can(staff, "ledger.adjust.approve")) return CANNOT_APPROVE_ADJUSTMENT();
       if (holdsPartner(staff)) return DOI_TAC_KHONG_DIEU_CHINH();
+      const daXoa = await chanGhiHoSoDaXoa(...(await benDuyetYeuCau(env.DB, params.requestId!))); // ruling 38 (T2-A): bên của yêu cầu ở Thùng rác ⇒ 410
+      if (daXoa) return daXoa;
       const kq = await duyetYeuCau(env.DB, { yeuCauId: params.requestId!, ai: nguoiGoi(staff) });
       if (!kq.ok) return kq.res;
       baoThayDoi({ orderId: kq.value.orderId, thayDoi: "tien" });

@@ -942,10 +942,16 @@ export async function xoaHoSo(w, cookieTq) {
  */
 export async function sauKhiXoa(w, cookie, f) {
   const ct = w.q("SELECT party_id FROM v_pty_owner_company")[0].party_id;
-  const yc = (await goi(w, "POST", "/api/ledger/adjustments", cookie.ACCOUNTING, {
+  // Ruling 38 (T2-A): lệnh tạo yêu cầu điều chỉnh với bên ở Thùng rác nay 410, không ghi gì. Hồ sơ đã xoá mà có số dư khác 0 chỉ còn ở dữ liệu ĐUA / cũ ⇒ đặt một dòng sổ bằng tay
+  // (phiếu + dòng nợ, khuôn src/thung-rac-ho-so-dieu-kien.test.ts) để bài quét vẫn canh hàng số dư của bên đã xoá (ruling 33(a)).
+  await goi(w, "POST", "/api/ledger/adjustments", cookie.ACCOUNTING, {
     loai: "dieu_chinh", loaiDong: "HELD", orderId: f.donCu.id, benNo: HS.id, benDuocNo: ct, soTien: 10_000, lyDo: "Ghi bổ sung tiền HS còn giữ của đơn cũ",
-  }, [201], "yêu cầu điều chỉnh HS sau khi xoá")).json.yeuCauId;
-  await goi(w, "POST", `/api/ledger/adjustment-requests/${yc}/approve`, cookie.ADMIN, {}, [200, 201], "duyệt điều chỉnh của HS sau khi xoá");
+  }, [410], "yêu cầu điều chỉnh HS sau khi xoá bị cổng hồ sơ đã xoá từ chối");
+  const luc = new Date().toISOString();
+  const phieu = crypto.randomUUID();
+  w.sqlite.prepare("INSERT INTO bil_posting (id, kind_code, order_id, occurred_date, created_at, updated_at) VALUES (?, 'SETTLEMENT', ?, ?, ?, ?)").run(phieu, f.donCu.id, luc.slice(0, 10), luc, luc);
+  w.sqlite.prepare("INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at) VALUES (?, ?, ?, ?, 10000, 'HOA_HONG', ?, ?, ?)")
+    .run(crypto.randomUUID(), phieu, HS.id, ct, f.donCu.id, luc, luc);
   assert.notDeepEqual(soDuTheoCap(w, HS.id), [], "sau khi xoá: HS có số dư khác 0");
 }
 

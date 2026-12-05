@@ -91,7 +91,7 @@ export const LOAI_CONG = ["hồ sơ", "tài khoản", "cả hai"];
  * Trần số mục miễn — chỉ được GIẢM; số mục PHẢI BẰNG trần (gỡ mục thì hạ trần cùng lần lưu). Thêm mục miễn = nới hàng rào, phải nâng trần ở đây VÀ số lúc lập ở bài,
  * trình người điều phối; Task 3 Bước 1 đã biết trước: +4.
  */
-export const TRAN_MIEN_HO_SO = 31; // ruling 37(a): + 1 POST /api/van-chuyen/chuyen/:id/huy rời «không chạm» (dòng đảo chi phí mang nhà xe lấy gián tiếp — chờ T2). PUT /api/van-chuyen/chuyen/:id KHÔNG vào đây: route đó «qua cổng» (DA_GAN_CONG_HO_SO), một route chỉ ở một nhóm, bỏ cổng là nới — đánh dấu «chờ T2» ở dòng của nó. Trước đó 30 — ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2 (sửa lại chỗ thu quá tay, không phải nới; vẫn dưới 45 trước đó). Trước đó 26: đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
+export const TRAN_MIEN_HO_SO = 23; // ruling 38 (T2-A): − 8 lệnh sổ tiền sang «qua cổng» (adjustments, approve, hai lệnh xác nhận khoản thu, xác nhận khoản nộp, settlements, refunds, coc/chi). Trước đó 31 — ruling 37(a): + 1 POST /api/van-chuyen/chuyen/:id/huy rời «không chạm» (dòng đảo chi phí mang nhà xe lấy gián tiếp — chờ T2). PUT /api/van-chuyen/chuyen/:id KHÔNG vào đây: route đó «qua cổng» (DA_GAN_CONG_HO_SO), một route chỉ ở một nhóm, bỏ cổng là nới — đánh dấu «chờ T2» ở dòng của nó. Trước đó 30 — ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2 (sửa lại chỗ thu quá tay, không phải nới; vẫn dưới 45 trước đó). Trước đó 26: đợt sửa cuối Task 7b mục 13: − 19 (anh-can-xoa/xoa và mười tám lệnh sổ tiền không nhận mã hồ sơ / tài khoản sang «không chạm» — SO_TIEN_THEO_DONG). Trước đó 45 = 39 lúc lập + 4 (ruling 10a, Task 3): POST /api/parties/:id/xoa, …/khoi-phuc, POST /api/staff/:id/xoa, …/khoi-phuc; + 1 (ruling 17, Task 5 vòng 2): POST /api/dang-ky/phieu/gui; + 1 (ruling 19, Task 5 vòng 3): POST /api/dang-ky/phieu/rut; + 4 (ruling 25, Task 6 phần 2): POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh, …/dao, …/chup-lai, …/gia-thoa-thuan; − 2 (ruling 32): …/chup-lai, …/gia-thoa-thuan sang «qua cổng»; − 2 (vòng sửa 1 Task 6 phần 2, soát m1): …/dieu-chinh, …/dao sang «qua cổng» trên chuyến chưa chạy xong
 /** Trần nhóm tạm «chưa gắn cổng» — chỉ được GIẢM; số mục PHẢI BẰNG trần (gắn cổng, gỡ mục thì hạ trần cùng lần lưu); rỗng (0) ở cuối Task 6. */
 export const TRAN_CHUA_GAN_CONG_HO_SO = 0; // 77 lúc lập; Task 5 Bước 4: −8 route /api/staff* (accounts), −28 route của parties (hồ sơ, giấy tờ, tổ chức, phiếu tự khai), −3 dang-ky; vòng 2: −2 (ruling 16), −1 (ruling 17); vòng 3: −1 (ruling 19); Task 6: −8 pricing, −3 billing, −3 dispatch, −4 feedback, −7 van-chuyen, −5 orders; Task 6 phần 2: −4 (ruling 25: bốn lệnh chi phí chuyến sang miễn) ⇒ RỖNG
 /**
@@ -212,6 +212,15 @@ export const DA_GAN_CONG_HO_SO = {
   // Giới hạn đã báo người điều phối: chuyến đã đổi sang xe công ty — nhà xe chịu chi phí là nhà xe CŨ, cổng theo chuyến không chạm nhà xe đó.
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dieu-chinh": "hồ sơ",
   "POST /api/van-chuyen/chuyen/:id/chi-phi/dao": "hồ sơ",
+  // Ruling 38 (T2-A — chủ chọn 2026-12-05): lệnh ghi dòng tiền MỚI mà bên trả / bên nhận (lấy đúng như hàm ghi — src/modules/billing/ben-dong-moi.ts) ở Thùng rác ⇒ 410; sau cổng quyền.
+  "POST /api/ledger/adjustments": "hồ sơ",
+  "POST /api/ledger/adjustment-requests/:requestId/approve": "hồ sơ",
+  "POST /api/ledger/counterparty-receipts/:receiptId/confirm": "hồ sơ",
+  "POST /api/ledger/company-receipts/:receiptId/confirm": "hồ sơ",
+  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": "hồ sơ",
+  "POST /api/ledger/settlements": "hồ sơ",
+  "POST /api/ledger/refunds": "hồ sơ",
+  "POST /api/orders/:id/coc/chi": "hồ sơ",
 };
 
 export const MIEN_GHI_HO_SO = {
@@ -225,20 +234,14 @@ export const MIEN_GHI_HO_SO = {
   "POST /api/parties/phieu-xoa/:pid/thuc-hien": PHIEU_XOA_DLCN,
   "POST /api/parties/phieu-xoa/:pid/tu-choi": PHIEU_XOA_DLCN,
   "POST /api/parties/:id/merge/preview": CHI_DOC_CO_MA,
-  "POST /api/ledger/adjustments": SO_TIEN_NHAN_MA_T2, // ruling 37(b): chờ T2 (mục có sẵn, chỉ đổi lý do — trần không đổi)
+  // Ruling 38 (T2-A): adjustments, adjustment-requests/:requestId/approve, counterparty-receipts / company-receipts confirm, khoan-nop xác nhận, settlements, refunds, coc/chi
+  // sang «qua cổng» (DA_GAN_CONG_HO_SO) — TRAN_MIEN_HO_SO −8. Bốn mục dưới CHƯA gắn cổng ở lượt này (ghi ở báo cáo t1-t2-a-report.md).
   "POST /api/ledger/phan-dinh/:id/doi-ben-chiu": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/ghi": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/huy": SO_TIEN,
   "POST /api/ledger/phan-dinh/:id/quyet": SO_TIEN,
-  "POST /api/ledger/adjustment-requests/:requestId/approve": SO_TIEN_LAY_GIAN_TIEP_T2, // ruling 35: bốn lệnh tạo dòng tiền mới trỏ bên lấy gián tiếp — chờ T2
-  "POST /api/ledger/counterparty-receipts/:receiptId/confirm": SO_TIEN_LAY_GIAN_TIEP_T2,
-  "POST /api/ledger/company-receipts/:receiptId/confirm": SO_TIEN_LAY_GIAN_TIEP_T2_T1,
-  "POST /api/orders/:id/khoan-nop/:nopId/xac-nhan": SO_TIEN_LAY_GIAN_TIEP_T2_T1,
   "POST /api/van-chuyen/chuyen/:id/huy": CHUYEN_DAO_CHI_PHI_T2, // ruling 37(a): rời «không chạm» — chờ T2
   "POST /api/ledger/receipt-replacements": SO_TIEN,
-  "POST /api/ledger/refunds": SO_TIEN,
-  "POST /api/ledger/settlements": SO_TIEN,
-  "POST /api/orders/:id/coc/chi": SO_TIEN,
   "POST /api/orders/:id/coc/chuyen": SO_TIEN,
   "POST /api/parties/:id/xoa": XOA,
   "POST /api/parties/:id/khoi-phuc": KHOI_PHUC,
