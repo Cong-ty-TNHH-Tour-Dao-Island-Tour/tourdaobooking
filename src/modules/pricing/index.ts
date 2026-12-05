@@ -22,7 +22,7 @@ import { ngayDayDu, vnToday } from "../../shared/vn-date";
 import { cauApCsDangKy, cauThemCsDangKy, coCapRiengTuNgay, csDangKyCuaLoai, csDangKyHieuLuc, cauThemGioiHanNhap, gioiHanNhapMoiNhat, type GioiHanNhapRow, cauDoiCapRieng, cauDoiChinhSach, cauSuaGanLoai, cauSuaGanRieng, cauSuaMuc, partyTiersCurrent, cauDoiMuc, allRules, allTerms, beneficiaryRoles, beneficiaryRolesAll, closeRoleTierStatement, closeRuleStatement, closeTermStatement, findBeneficiaries, findBeneficiariesAmong, groupsOf, huongCuaHoSo, insertBeneficiaryStatement,
   insertRateTierStatement, insertRoleTierStatement, insertRulePaxStatement, insertRuleStatement, insertTermStatement, isBeneficiary, hoSoCapDaiLy, openBeneficiaryRolesAll, openRolesOf, partyTiersHistory, partyTiersOf, partyTierById, insertPartyTierStatement, closePartyTierStatement, rateTierByCode, rateTiers, roleRulesForTierLink, roleTierById, roleTiersAll,
   roleTiersOn, ruleById, rulesOn, setBeneficiaryActiveStatement, setRateTierActiveStatement, soHoSoTheoVai, suaMucTaStatement, suppliers, tenNhanVienTheoId, termById, termsOn, type PartyTierRow, type RoleTierRow, type RuleRow, type TermRow, type TierRow, type XuLyDongCu , viecDoKhiThoiVai as viecDoKhiThoiVaiRepo } from "./repository";
-import { CAU_KHONG_NGUNG_MOI_DICH_VU, MA_RE, MUC_TA_RE, PARTY_RE, cachNgungDieuKhoan, ngaySau, capHienHanhCuaHoSo, chonMuc, cungMuc, hieuLuc, tomTatHoaHongHoSo, kiemDoi, kiemNgayDong, kiemNgung, kiemSua, xemTruocSua, kiemThanDoiChinhSach, kiemThanDieuKhoan, kiemThanDoiMuc, kiemThanDongMucTa, kiemThanGan, kiemThanGanRieng, kiemThanMuc, kiemTenMucTa, laNgay, maMucTa, moTaMuc, nguoiHuongCua,
+import { CAU_KHONG_NGUNG_MOI_DICH_VU, MA_RE, MUC_TA_RE, PARTY_RE, cachNgungDieuKhoan, ngaySau, capDungDeChon, capHienHanhCuaHoSo, chonMuc, cungMuc, hieuLuc, tomTatHoaHongHoSo, kiemDoi, kiemNgayDong, kiemNgung, kiemSua, xemTruocSua, kiemThanDoiChinhSach, kiemThanDieuKhoan, kiemThanDoiMuc, kiemThanDongMucTa, kiemThanGan, kiemThanGanRieng, kiemThanMuc, kiemTenMucTa, laNgay, maMucTa, moTaMuc, nguoiHuongCua,
   type DongDieuKhoan, type DongMuc, type GanLoaiMuc, type GanRieng, type KieuMuc, type MucTheoLoai, type NguoiHuong, type PhamVi } from "./rules";
 
 import { coCacGiaTri, coGiaTri, danhSachLuatBan, demLuatBanChuaHetHan, giaTriDacDiemCua, ketThucLuatBanStatement, luatBanHieuLuc, luatBanTheoId, themLuatBanStatement, type LuatBanRow } from "./luat-ban-repo";
@@ -485,16 +485,12 @@ async function docMucTa(db: D1Database, homNay: string): Promise<MucTaDto[]> {
 }
 /**
  * ADR-0238 Phần 3 (ruling 23 (3)): kết quả «Thử tra» có được chọn QUA cấu hình ở Thùng rác không — (a) dòng thắng ở Thùng rác; (b) dịch vụ, vai trò hoặc cấp dòng thắng trỏ tới ở Thùng
- * rác; (c) cấp của cấp riêng / gắn vai trò↔cấp mà `chonMuc` xét ở ngày đó (đúng vị từ của `chonMuc`) ở Thùng rác — kể cả khi kết quả là «thiếu mức». Chỉ ĐỌC; không đổi cách chọn.
+ * rác; (c) cấp của cấp riêng / gắn vai trò↔cấp mà `chonMuc` DÙNG ĐỂ CHỌN kết quả này ở ngày đó (`capDungDeChon` — đúng nhánh `chonMuc` đã đi; đợt sửa cuối n1: trước đây xét mọi cấp riêng /
+ * gắn hiệu lực, nên kết quả ở bậc 1–6 nhận 410 thừa) ở Thùng rác — kể cả khi kết quả là «thiếu mức». Chỉ ĐỌC; không đổi cách chọn.
  */
-async function thuTraChamCauHinhDaXoa(db: D1Database, v: { kq: ReturnType<typeof chonMuc>; nh: NguoiHuong; ngay: string; gan: readonly GanLoaiMuc[]; ganRieng: readonly GanRieng[] }): Promise<boolean> {
+async function thuTraChamCauHinhDaXoa(db: D1Database, v: { kq: ReturnType<typeof chonMuc>; chon: Parameters<typeof chonMuc>[0] }): Promise<boolean> {
   const [capXoa, loaiXoa, dvXoa] = await Promise.all([maCapDaXoa(db), maLoaiDoiTacDaXoa(db), maDichVuDaXoa(db)]);
-  const nh = v.nh;
-  if (nh.loai === "HUONG") {
-    const capRieng = v.ganRieng.find((g) => g.partyId === nh.partyId && hieuLuc(g, v.ngay))?.tierCode ?? null;
-    if (capRieng !== null && capXoa.has(capRieng)) return true;
-    if (v.gan.some((g) => nh.vai.includes(g.roleTypeCode) && hieuLuc(g, v.ngay) && capXoa.has(g.tierCode))) return true;
-  }
+  if (capDungDeChon(v.chon, v.kq).some((c) => capXoa.has(c))) return true;
   if (v.kq.trangThai !== "SET") return false;
   const d = v.kq.dong;
   if ((d.catalogCode !== null && dvXoa.has(d.catalogCode)) || (d.targetRoleCode !== null && loaiXoa.has(d.targetRoleCode)) || (d.targetTierCode != null && capXoa.has(d.targetTierCode))) return true;
@@ -1336,10 +1332,11 @@ export const pricingModule: AppModule = {
       const nguoiHuong = theoLoai ? { loai: "HUONG" as const, vai: [theoLoai.code] } : { loai: nh.loai, vai: nh.loai === "HUONG" ? nh.vai.map((c) => tenVai.get(c) ?? c) : [] };
       const them = theoLoai ? { theoLoai } : {};
       const ganRieng = theoLoai ? [] : bang.ganRieng;
-      const kq = chonMuc({ nguoiHuong: nh, ngay, catalogCode: dichVu, groupCode: bang.nhom.get(dichVu) ?? null, dong: bang.muc, gan: bang.gan, ganRieng });
+      const chon = { nguoiHuong: nh, ngay, catalogCode: dichVu, groupCode: bang.nhom.get(dichVu) ?? null, dong: bang.muc, gan: bang.gan, ganRieng };
+      const kq = chonMuc(chon);
       // Ruling 23 (1), (3): chọn trên ĐỦ ứng viên (không bỏ dòng nào, không tính mức thay thế); kết quả được chọn QUA cấu hình ở Thùng rác — dòng thắng, dịch vụ / vai trò / cấp dòng
       // thắng trỏ tới, cấp của gắn vai trò↔cấp hay cấp riêng dùng để chọn ở ngày đó — ⇒ 410 cho ghế văn phòng, kể cả «thiếu mức»; Toàn quyền xem đủ. DTO không đổi.
-      const chamXoa = await xetMoThangDaXoa(staff, () => thuTraChamCauHinhDaXoa(env.DB, { kq, nh, ngay, gan: bang.gan, ganRieng }));
+      const chamXoa = await xetMoThangDaXoa(staff, () => thuTraChamCauHinhDaXoa(env.DB, { kq, chon }));
       if ("chan" in chamXoa) return chamXoa.chan;
       if (kq.trangThai === "NONE") return json({ ngay, nguoiHuong, ...them, ketQua: { trangThai: "NONE" } } satisfies ThuTraResponse);
       if (kq.trangThai === "MISSING") return json({ ngay, nguoiHuong, ...them, ketQua: { trangThai: "MISSING", lyDo: NHAN_LY_DO_THIEU[kq.lyDo] } } satisfies ThuTraResponse);

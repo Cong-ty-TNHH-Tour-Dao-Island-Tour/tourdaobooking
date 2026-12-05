@@ -921,3 +921,53 @@ test("Ruling 23 — «Thử tra» mức hoa hồng chạm cấu hình đã xoá:
   assert.equal((await xoaLoai(w, KT, ld)).status, 200);
   assert.equal((await tra(KT, `loai=${ld}&dichVu=ZTT1&ngay=${NGAY}`)).status, 400);
 });
+
+test("Đợt sửa cuối (n1 của soát Task 4 — ruling 23 (3)(c) «dùng để chọn»): «Thử tra» ở ngày cũ mà dòng thắng là mức theo vai (bậc 4–6) hay mức riêng của đối tác (bậc 1–3) ⇒ ghế văn phòng nhận kết quả, KHÔNG 410, dù cấp của gắn vai trò↔cấp / cấp riêng ở ngày đó đã xoá — chonMuc không dùng các cấp đó để chọn; thân giống hệt trước khi xoá", async () => {
+  const w = setup();
+  const NGAY = "2025-03-15";
+  w.sqlite.prepare("INSERT INTO catalog_item (code, name, unit, price_adult, in_sheet, first_seen_at, updated_at) VALUES ('ZTN1', 'Tour thử tra bậc', 'perPax', 300000, 1, '2026-01-01', '2026-01-01')").run();
+  const tra = (q: string) => w.call("GET", `/api/pricing/thu-tra?${q}`, { as: KT });
+  const xoaCapDaKhoa = async (c: string) => {
+    await khoaCap(w, c);
+    assert.equal((await xoaCap(w, KT, c)).status, 200);
+  };
+  // (1) Bậc 4–6: vai R có mức riêng của vai tháng 3/2025 VÀ gắn cấp C tháng 3/2025 — mức của vai thắng trước bậc 7–9, gắn cấp không được xét.
+  const r = await themLoai(w, "Vai Thử Tra Bậc Bốn");
+  const mR = mucVai(w, r, "2025-03-01", "2025-03-31");
+  const c = await themCap(w, "Cấp Gắn Không Dùng");
+  ganCap(w, r, c, "2025-03-01", "2025-03-31");
+  const q1 = `loai=${r}&dichVu=ZTN1&ngay=${NGAY}`;
+  const truoc1 = await tra(q1);
+  assert.equal(truoc1.status, 200, truoc1.text);
+  assert.deepEqual([truoc1.json.ketQua.trangThai, truoc1.json.ketQua.muc?.id], ["SET", mR], `đối chứng: mức của vai thắng (${truoc1.text.slice(0, 200)})`);
+  await xoaCapDaKhoa(c);
+  const sau1 = await tra(q1);
+  assert.equal(sau1.status, 200, `(1) gắn vai trò↔cấp không dùng để chọn — không 410: ${sau1.text}`);
+  assert.equal(sau1.text, truoc1.text, "(1) thân giống hệt trước khi xoá cấp");
+  // (2) Bậc 1–3: đối tác P có mức riêng (đích = hồ sơ) tháng 3/2025 VÀ cấp riêng C2 tháng 3/2025 — mức riêng của đối tác thắng, cấp riêng không được xét.
+  const c2 = await themCap(w, "Cấp Riêng Không Dùng");
+  const p = await capRieng(w, c2, "2025-03-01", "2025-03-31");
+  const mP = crypto.randomUUID();
+  w.sqlite.prepare(`INSERT INTO prc_commission_rule (id, target_party_id, target_role_code, scope, catalog_code, group_code, kind, rate_bp, per_pax_amount, valid_from_date, valid_to_date, note,
+    created_at, created_by, updated_at, updated_by, target_tier_code) VALUES (?, ?, NULL, 'ALL', NULL, NULL, 'RATE', 450, NULL, '2025-03-01', '2025-03-31', NULL, ?, 's', ?, 's', NULL)`).run(mP, p, T0, T0);
+  const q2 = `doiTac=${p}&dichVu=ZTN1&ngay=${NGAY}`;
+  const truoc2 = await tra(q2);
+  assert.equal(truoc2.status, 200, truoc2.text);
+  assert.deepEqual([truoc2.json.ketQua.trangThai, truoc2.json.ketQua.muc?.id], ["SET", mP], `đối chứng: mức riêng của đối tác thắng (${truoc2.text.slice(0, 200)})`);
+  await xoaCapDaKhoa(c2);
+  const sau2 = await tra(q2);
+  assert.equal(sau2.status, 200, `(2) cấp riêng không dùng để chọn — không 410: ${sau2.text}`);
+  assert.equal(sau2.text, truoc2.text, "(2) thân giống hệt trước khi xoá cấp");
+  // (3) Cấp riêng C3 KHÔNG có dòng mức, vai của đối tác có mức (bậc 4–6) ⇒ mức theo vai thắng; cấp riêng không quyết kết quả (khác ca MISSING của ruling 23: không vai nào có mức).
+  const c3 = await themCap(w, "Cấp Riêng Trống");
+  const p3 = await capRieng(w, c3, "2025-03-01", "2025-03-31");
+  const vai3 = (w.q("SELECT role_type_code AS ma FROM pty_party_role WHERE party_id = ?", p3)[0] as { ma: string }).ma;
+  const m3 = mucVai(w, vai3, "2025-03-01", "2025-03-31");
+  const q3 = `doiTac=${p3}&dichVu=ZTN1&ngay=${NGAY}`;
+  const truoc3 = await tra(q3);
+  assert.deepEqual([truoc3.status, truoc3.json?.ketQua?.trangThai, truoc3.json?.ketQua?.muc?.id], [200, "SET", m3], `đối chứng: mức theo vai thắng (${truoc3.text.slice(0, 200)})`);
+  await xoaCapDaKhoa(c3);
+  const sau3 = await tra(q3);
+  assert.equal(sau3.status, 200, `(3) cấp riêng trống không quyết kết quả — không 410: ${sau3.text}`);
+  assert.equal(sau3.text, truoc3.text, "(3) thân giống hệt trước khi xoá cấp");
+});
