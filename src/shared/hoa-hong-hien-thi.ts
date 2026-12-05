@@ -313,12 +313,18 @@ export function xepLoai<T extends { ten: string; coMuc: boolean }>(ds: readonly 
   return [...ds].sort((a, b) => Number(a.coMuc) - Number(b.coMuc) || a.ten.localeCompare(b.ten, "vi"));
 }
 
-/** Mỗi đối tác một dòng: có mức riêng đang HOẶC sắp áp dụng (dòng `DOI_TAC`, bỏ dòng đã ngừng — khớp bộ lọc «Đang và sắp áp dụng») và/hoặc cấp đại lý gắn riêng; xếp theo tên. */
-export function ghepDoiTacRieng(dong: readonly CommissionRuleDto[], ganRieng: MucTaListResponse["ganRieng"], homNay: string): { partyId: string; ten: string; mucRieng: boolean; chinhSach: string | null }[] {
+/**
+ * Mỗi đối tác một dòng: có mức riêng đang HOẶC sắp áp dụng (dòng `DOI_TAC`, bỏ dòng đã ngừng — khớp bộ lọc «Đang và sắp áp dụng») và/hoặc cấp đại lý gắn riêng; xếp theo tên.
+ * `caDaNgung` (bộ lọc «Tất cả» — ADR-0238 Phần 3): thêm đối tác chỉ còn mức đã ngừng / đã thay, để «Xoá» được các mức đó; `mucRieng` (huy hiệu «Mức riêng») vẫn chỉ khi còn mức đang / sắp áp.
+ */
+export function ghepDoiTacRieng(dong: readonly CommissionRuleDto[], ganRieng: MucTaListResponse["ganRieng"], homNay: string, caDaNgung = false): { partyId: string; ten: string; mucRieng: boolean; chinhSach: string | null }[] {
   const m = new Map<string, { partyId: string; ten: string; mucRieng: boolean; chinhSach: string | null }>();
   for (const d of dong) {
-    if (d.doiTuong.loai !== "DOI_TAC" || !conApHoacSap(d, homNay)) continue;
-    m.set(d.doiTuong.partyId, { partyId: d.doiTuong.partyId, ten: d.doiTuong.ten, mucRieng: true, chinhSach: null });
+    if (d.doiTuong.loai !== "DOI_TAC") continue;
+    const ap = conApHoacSap(d, homNay);
+    if (!ap && !caDaNgung) continue;
+    const cu = m.get(d.doiTuong.partyId);
+    m.set(d.doiTuong.partyId, { partyId: d.doiTuong.partyId, ten: d.doiTuong.ten, mucRieng: (cu?.mucRieng ?? false) || ap, chinhSach: null });
   }
   for (const g of ganRieng) {
     const cu = m.get(g.partyId);

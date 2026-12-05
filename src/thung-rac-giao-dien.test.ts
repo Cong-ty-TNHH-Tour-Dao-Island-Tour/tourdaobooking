@@ -238,3 +238,9 @@ test("Phần 3: chi tiết cấp có bộ lọc trạng thái như hai danh sác
   assert.match(cap, /bangDongMuc\(m\.dong, m\.dangBat, d, ghi, mo, locMucCap\)/);
   assert.match(cap, /dsDongMuc\(m\.dong, m\.dangBat, d, ghi, mo, locMucCap\)/);
 });
+
+test("Phần 3: khối «Người có cấp riêng» — bộ lọc «Tất cả» liệt kê cả đối tác chỉ còn mức đã ngừng / đã thay (ghepDoiTacRieng với cờ của bộ lọc), không thì không ai xoá được mức của họ", () => {
+  const dt = doc("web/hoa-hong-doi-tac.ts");
+  assert.equal((dt.match(/ghepDoiTacRieng\(d\.dong, d\.mucTa\.ganRieng, d\.homNay, !loc\.chiConHieuLuc\)/g) ?? []).length, 2, "lần dựng đầu và mỗi lần đổi bộ lọc");
+  assert.match(dt, /if \(hienTai\) hienTai\.ds = tatCa;/, "mở cụm / «Xem dòng ↓» tìm trên đúng danh sách đang hiện");
+});

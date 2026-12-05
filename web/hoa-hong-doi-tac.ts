@@ -184,13 +184,16 @@ export function veTheDoiTac(goc: HTMLElement, d: DuLieuHoaHong, mo: MoHop): void
     dat.addEventListener("click", () => mo.datCapRieng());
     viec.push(dat);
   }
-  const tatCa = ghepDoiTacRieng(d.dong, d.mucTa.ganRieng, d.homNay);
+  // ADR-0238 Phần 3 (Task 5a): «Tất cả» liệt kê cả đối tác chỉ còn mức đã ngừng / đã thay — không thì không ai bấm «Xoá» được các mức đó. Danh sách tính lại mỗi lần đổi bộ lọc.
+  let tatCa = ghepDoiTacRieng(d.dong, d.mucTa.ganRieng, d.homNay, !loc.chiConHieuLuc);
   const o = h("input", { id: "hh-loc-tim-doi-tac", class: "o", type: "search", autocomplete: "off", placeholder: "Tìm đối tác, cấp hoặc dịch vụ", "aria-label": "Tìm đối tác, cấp hoặc dịch vụ", value: loc.tim });
   const tt = h("select", { id: "hh-loc-tt-doi-tac", class: "o", "aria-label": "Trạng thái" }, h("option", { value: "ap" }, "Đang và sắp áp dụng"), h("option", { value: "tat-ca" }, "Tất cả"));
   const noi = h("div", null);
   const ve = (): void => {
     o.value = loc.tim;
     tt.value = loc.chiConHieuLuc ? "ap" : "tat-ca";
+    tatCa = ghepDoiTacRieng(d.dong, d.mucTa.ganRieng, d.homNay, !loc.chiConHieuLuc);
+    if (hienTai) hienTai.ds = tatCa;
     const tim = chuanTim(loc.tim);
     const ds = tatCa.filter((x) => tim === "" || chuanTim(x.ten).includes(tim) || chuanTim(x.chinhSach ?? "").includes(tim) || dongRiengDoiTac(d.dong, x.partyId, loc, d.homNay, d.ten).length > 0);
     replaceChildren(noi, tatCa.length === 0 ? trangThaiHeThong("rong", { cau: CAU_KHONG_CO_DOI_TAC_RIENG }) : ds.length === 0 ? trangThaiHeThong("rong", { cau: CAU_KHONG_KHOP_LOC }) : h("div", { class: "hh-bang" }, ...ds.map((x) => cumDoiTac(x, d, mo))));
