@@ -24,13 +24,15 @@ export interface CoVe {
   oNhom(ma: string, ten: string): HTMLElement | null;
   /** ADR-0230 Đ3: «Vé do ai phát» của cả nhóm; không có quyền thì null. */
   oNguonVeNhom(ma: string, ten: string): HTMLElement | null;
+  /** Chữ phụ của dòng nhóm (kế hoạch 2026-12-05 lô 2, DV-3): «Có vé» và nguồn vé của nhóm, chỉ đọc dữ liệu đã tải (không gọi máy chủ); không có quyền thì null. */
+  tomTatNhom(ma: string): { coVe: boolean; nguon: string } | null;
 }
 
 export function taoCoVe(errorEl: HTMLElement, coQuyen: boolean, sauKhiDoi: () => void): CoVe {
   let duLieu: Api.CatalogCoVeResponse = { dichVu: [], nhom: [] };
   let nguonVe: Api.CatalogNguonVeResponse = { dichVu: [], nhom: [] };
   let soHoTro: Api.CatalogSoHoTroResponse = { dichVu: [] };
-  let demO = 0; // mỗi lần dựng ô một id riêng: cùng dịch vụ được dựng hai lần (bảng và danh sách thẻ), id trùng làm nhãn gắn nhầm ô ẩn (người chấm giao diện M3, 22/11/2026)
+  let demO = 0; // mỗi lần dựng ô một id riêng: id trùng làm nhãn gắn nhầm ô ẩn (người chấm giao diện M3, 22/11/2026 — khi đó mỗi dịch vụ dựng hai lần, bảng và thẻ; từ lô 2 ngày 5/12 chỉ còn một danh sách dòng)
 
   const luuCoVe = async (nut: HTMLButtonElement, than: Api.CatalogCoVeInput, cauBao: string): Promise<void> => {
     errorEl.hidden = true;
@@ -185,5 +187,7 @@ export function taoCoVe(errorEl: HTMLElement, coQuyen: boolean, sauKhiDoi: () =>
       });
       return h("div", { class: "nhom-dua-don" }, h("span", { class: "nhom-so", "aria-hidden": "true" }, "Vé do ai phát"), h("div", { class: "vc-seg", role: "radiogroup", "aria-label": `Vé do ai phát của cả nhóm: ${ten}` }, ...lua));
     },
+    tomTatNhom: (ma) =>
+      coQuyen ? { coVe: duLieu.nhom.find((x) => x.code === ma)?.coVe === true, nguon: NHAN_NGUON_VE[nguonVe.nhom.find((x) => x.ma === ma)?.nguon ?? "HANG_NGOAI"] } : null,
   };
 }
