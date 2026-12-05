@@ -156,7 +156,7 @@ Mục "Giờ hẹn đổi — gọi báo khách" ở [[Cần xử lý]]: gọi k
 
 Sau xác nhận, dịch vụ và tiền **bị khoá**. Số khách của đơn **bạn lập** thì sửa được cho đến bước **Khách đã trả đủ**, kể cả sau ngày đi:
 
-1. Trên trang đơn, bấm [[Sửa số khách dịch vụ]].
+1. Trên trang đơn, bấm **⋯** → [[Sửa số khách dịch vụ]].
 2. Bấm **+** hoặc **−**; dịch vụ nhập tay chỉ để xem.
 3. Chọn lý do ([[Khách thêm người]], [[Khách bớt người]], [[Đổi dịch vụ]], [[Khác]]) rồi bấm [[Lưu số khách]].
 
@@ -178,7 +178,7 @@ Nền tảng tự tính lại tiền (giảm giá giữ nguyên), ghi [[Lịch s
 
 ### Khách huỷ
 
-1. Mở đơn → bấm [[Huỷ đơn]].
+1. Mở đơn → bấm **⋯** → [[Huỷ đơn]].
 2. Chọn lý do (bắt buộc) → bấm [[Huỷ đơn]]. Không hoàn tác được.
 3. Đơn thành [[Đã huỷ]]; khách đặt lại thì lập đơn mới.
 

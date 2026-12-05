@@ -97,7 +97,7 @@ Tìm: gõ tên hoặc số điện thoại, lọc theo loại, công việc, nơ
 3. Nền tảng hỏi vì Sheet thiếu nhiều dịch vụ: chỉ đồng ý khi chắc Sheet đúng.
 
 ### Ghi đè giá (không ghi vào Sheet)
-1. Tìm theo mã hoặc tên, bấm **⋯** → [[Ghi đè giá]], gõ giá loại khách cần đổi, [[Lưu ghi đè]].
+1. Tìm theo mã hoặc tên, bấm dòng → **⋯** → [[Ghi đè giá]], gõ giá loại khách cần đổi, [[Lưu ghi đè]].
 2. Về giá Sheet: [[Bỏ ghi đè giá]].
 3. Sheet đổi giá sau khi bạn ghi đè: dòng có cảnh báo; giữ giá của bạn: [[Giữ ghi đè]].
 4. Tạm ngưng bán: [[Ngừng bán]]. Bán lại: [[Mở bán lại]]. Việc của dòng nằm trong nút **⋯**.

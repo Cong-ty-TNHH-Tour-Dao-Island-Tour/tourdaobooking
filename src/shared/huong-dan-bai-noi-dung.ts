@@ -163,7 +163,8 @@ export const BAI_VIEC: readonly BaiViec[] = [
     noiDung: `### Các bước
 1. Mở **Dịch vụ & giá**.
 2. Tìm vé ở ô tìm, ví dụ gõ «buffet».
-3. Gạt công tắc **Cần kiểm vé** ở dòng vé đó. Muốn áp cho mọi vé của một nhóm thì gạt công tắc **Cần kiểm vé** ở dòng nhóm.
+3. Gạt công tắc **Cần kiểm vé** của vé đó. Quản trị, Toàn quyền bấm vào dòng vé trước: công tắc nằm ở phần mở ra bên dưới dòng.
+4. Muốn áp cho mọi vé của một nhóm: Quản trị, Toàn quyền bấm dòng nhóm ở khối **Nhóm dịch vụ** rồi gạt công tắc **Cần kiểm vé** ở đầu khối dịch vụ; Quản lý bán hàng mở nhóm rồi gạt công tắc **Cả nhóm cần kiểm vé**.
 
 ### Điều dễ sai
 - Vé đã gạt riêng không đổi theo nhóm nữa. Ví dụ nhóm đang bật mà một vé gạt tắt thì vé đó không cần kiểm vé.
@@ -242,7 +243,7 @@ Khách xin thêm thời gian: mở đơn, ở khối Thanh toán bấm [[Ân h�
     neo: ["web/giao-dien.ts", "public/giao-dien.html"],
     moDau: "Màn này đổi màu và cỡ chữ cho mọi người dùng Nền tảng, nên xem trước kỹ rồi mới áp dụng.",
     noiDung: `### Các bước
-1. Mở **Giao diện**, đổi các ô cần đổi và xem phần xem trước trên cùng màn.
+1. Mở **Giao diện**. Muốn đổi cả bộ màu và độ bo góc một lần thì chọn một chủ đề ở khối **Chủ đề** đầu trang. Muốn đổi riêng một ô thì đổi ở ô đó. Xem phần xem trước trên cùng màn.
 2. Không ưng thì bấm [[Bỏ thay đổi]].
 3. Ưng rồi thì bấm [[Áp dụng cho mọi người]], đọc câu hỏi lại rồi bấm [[Áp dụng]].
 
@@ -250,7 +251,7 @@ Khách xin thêm thời gian: mở đơn, ở khối Thanh toán bấm [[Ân h�
 | Gặp | Làm gì |
 | --- | --- |
 | Áp dụng xong thấy chữ nhạt, đọc không rõ | Bấm [[Về mặc định toàn bộ]]. |
-| Chỉ muốn trả một ô về như cũ | Bấm [[Về mặc định]] ngay ô đó. |`,
+| Chỉ muốn trả một ô về như cũ | Bấm [[Về mặc định]] ngay ô đó. Đang chọn chủ đề thì nút ghi [[Về theo chủ đề]]: ô đó lấy lại màu của chủ đề. |`,
   },
   {
     id: "phi-don",
