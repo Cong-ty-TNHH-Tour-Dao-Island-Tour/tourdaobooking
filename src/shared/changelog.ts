@@ -18,9 +18,10 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // ADR-0241 (chủ duyệt 05/12): kho chủ đề, lô 1 — lô 2 (bốn màn thí điểm) thêm mục vào CÙNG phiên bản này. Nhánh claude/saas-ui-design-system-7ccff7.
-    // KHÔNG migration (khoá `chu-de` nằm trong JSON gd_setting.tokens) ⇒ chỉ cần triển khai mã. Số 3.67 = sau 3.66, mục đầu trên nhánh lúc viết (05/12); kiểm lại số trước khi gộp.
+    // KHÔNG migration (khoá `chu-de` nằm trong JSON gd_setting.tokens) ⇒ chỉ cần triển khai mã. Số 3.68 = sau 3.67 đang chạy thật (vá Toàn quyền cuối, main 859e401ac,
+    // nhập vào nhánh 05/12). Phần 3 ADR-0238 cũng định lấy 3.68: bên nào nhập sau thì đổi số của mình.
     // Lô 2 (kế hoạch 2026-12-05, Task 8–11): Trang chủ, Đơn hàng, Chi tiết đơn, Dịch vụ & giá bày theo bản vẽ — chỉ đổi cách bày, không đổi phép tính tiền, không thêm trường dữ liệu.
-    version: "3.67",
+    version: "3.68",
     date: "2026-12-05",
     items: [
       { kind: "moi", text: "Toàn quyền chọn được chủ đề giao diện Tĩnh hoặc Biển ở màn Giao diện; chưa chọn thì mọi thứ giữ như cũ.", bai: { id: "viec/giao-dien", ten: "Đổi giao diện công ty" } },
@@ -31,6 +32,15 @@ export const CHANGELOG: readonly ReleaseNote[] = [
       { kind: "doi", text: "Trang đơn: «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá» nằm trong nút ⋯; bấm «Huỷ đơn» thì chọn lý do trong bảng riêng, việc huỷ vẫn như cũ." },
       { kind: "doi", text: "Dịch vụ & giá: mỗi nhóm, mỗi dịch vụ một dòng gọn. Bấm dòng nhóm để xem dịch vụ và công tắc của nhóm; bấm dòng dịch vụ để mở công tắc vé và nút sửa.", bai: { id: "viec/dich-vu-can-kiem-ve", ten: "Đánh dấu vé cần kiểm vé" } },
       { kind: "doi", text: "Dịch vụ & giá: nút «Đồng bộ ngay từ Google Sheet» lên đầu trang, khối Nhóm dịch vụ đứng trước danh sách dịch vụ." },
+    ],
+  },
+  {
+    // Vá lỗ có từ trước Phần 2 ADR-0238 (sổ điều phối ruling 42; tiêu chí nghiệm thu 8 «không xoá được tài khoản Toàn quyền cuối cùng», nay ngưng và gỡ quyền cũng thế). Nhánh
+    // claude/xoa-phan-2-ho-so-tai-khoan-d9733c. KHÔNG migration (chỉ đổi câu lệnh và luật máy chủ) ⇒ cần triển khai. Số 3.67 = sau 3.66.
+    version: "3.67",
+    date: "2026-12-05",
+    items: [
+      { kind: "sua", text: "Không ngưng hay gỡ quyền được tài khoản Toàn quyền cuối cùng đang hoạt động; hai Toàn quyền làm vậy với nhau cùng lúc thì chỉ một bên được." },
     ],
   },
   {

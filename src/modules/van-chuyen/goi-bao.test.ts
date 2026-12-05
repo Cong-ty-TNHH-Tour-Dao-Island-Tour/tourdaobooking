@@ -208,13 +208,23 @@ test("TC-GB-9 / 9b: danh sách nhắc đúng tập khoá, không tên khách / n
     assert.deepEqual(Object.keys(ds).sort(), ["den", "muc", "tu"]);
     assert.deepEqual(Object.keys(ds.muc[0]).sort(), ["chieu", "gioHenDoi", "legId", "ngayChuyen", "noiDon", "orderCode"]);
     assert.deepEqual(Object.keys(ds.muc[0].gioHenDoi).sort(), ["baoDuoc", "cu", "maChuyen", "moi", "phienBan"]);
-    const CAM = /Khách Dò Tìm|199[01]|0912345678|Khách Liên Hệ|"(nguoi|fullName|birthYear|hoTen|namSinh|staffId|nguoiLap)"|\b[LT]:[0-9a-f-]{8,}/;
-    assert.doesNotMatch(JSON.stringify(ds), CAM);
+    // Năm sinh dò RIÊNG: mã ngẫu nhiên (uuid, vd legId "f461990e-…") có thể chứa chuỗi 1990 / 1991 — bỏ uuid rồi mới dò số đứng riêng (không dính chữ số khác). Mẫu `\b[LT]:…` đòi chữ «L:» / «T:» ghi liền
+    // nên uuid thường không khớp được (không đổi).
+    const CAM = /Khách Dò Tìm|0912345678|Khách Liên Hệ|"(nguoi|fullName|birthYear|hoTen|namSinh|staffId|nguoiLap)"|\b[LT]:[0-9a-f-]{8,}/;
+    const NAM_SINH = /(?<![0-9])199[01](?![0-9])/;
+    const BO_UUID = (s: string) => s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "");
+    const khongLo = (s: string) => { assert.doesNotMatch(s, CAM); assert.doesNotMatch(BO_UUID(s), NAM_SINH); };
+    // Tự kiểm mẫu: mã ngẫu nhiên KHÔNG khớp; năm sinh thật (số đứng riêng, hay trong ngày sinh) VẪN khớp.
+    assert.doesNotMatch(BO_UUID('{"legId":"f461990e-dbe2-4132-892b-3d0bfddb8c2f"}'), NAM_SINH);
+    assert.doesNotMatch(BO_UUID('{"legId":"f461990e-dbe2-4132-892b-3d0bfddb8c2f"}'), CAM);
+    assert.match(BO_UUID('{"legId":"f461990e-dbe2-4132-892b-3d0bfddb8c2f","namSinh":1990}'), NAM_SINH);
+    assert.match(BO_UUID('{"x":"1991-05-01"}'), NAM_SINH);
+    khongLo(JSON.stringify(ds));
     await baoGoi(w, a.don.legId, { phienBan: 1, gioMoi: { ngay: NGAY, gio: "13:15" } });
     const ct = await chiTiet(w, a.id);
-    assert.doesNotMatch(JSON.stringify(ct.goiBao), CAM);
+    khongLo(JSON.stringify(ct.goiBao));
     assert.deepEqual(Object.keys(ct.goiBao[0].daGoiBao).sort(), ["boDuoc", "cu", "luc", "moi", "nguoiBam", "phienBan"]);
-    for (const d of w.q("SELECT detail FROM audit_log WHERE action LIKE 'trip_appt_%'")) assert.doesNotMatch(d.detail, CAM);
+    for (const d of w.q("SELECT detail FROM audit_log WHERE action LIKE 'trip_appt_%'")) khongLo(d.detail);
     const tx = (await w.call("GET", `/api/van-chuyen/cuoc-cua-toi/${a.id}`, { as: DRIVER })).text;
     assert.doesNotMatch(tx, /gioHenDoi|daGoiBao|phienBan|goiBao/, "tài xế không có khoá mới");
   } finally {

@@ -263,4 +263,57 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
 - Mảnh 5 «Chrome không lên» ở lần đầu là đỏ giả, lần chạy lại xanh.
 - 34 tệp bài có đọc CSS hay danh sách e2e: 289 qua, 0 đỏ.
 
-**Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
+**3.66 lên production 2026-12-05 09:54** (main `0b4fc412c`; sổ và HANDOFF vào main `6c7cf8ee1`).
+
+41. **Vòng việc còn lại sau khi lên 3.66** (2026-12-05 ~11:30). Chủ nói nguyên văn: «không sao cả, lý do là phần mềm đang có tất cả dữ liệu là demo, khkoong có dữ liệu thật, nên ta có thể thi công mà không ngịa mất hoặc sai dữ liệu», rồi «vậy phiên còn gì thi công thì hãy tiếp tục».
+   - ⇒ Ca ruling 40 (hoa hồng và phân định bù nhau trên cùng đơn, hồ sơ không xoá được) **giữ như hiện nay**; «cấn trừ» để thành ADR riêng khi cần.
+   - Vòng này chỉ làm phần thuộc Phần 2 mà không cần chủ chọn, và CHỈ là bài kiểm (không cần triển khai):
+     - bài chạy thật 410 cho các lệnh T2-A mới chỉ có bài quét tĩnh (N3 của kiểm độc lập: bắt «cổng gắn sai bên»);
+     - sửa bài đỏ giả TC-GB-9 (`goi-bao.test.ts`), vì nó suýt chặn lượt nhập 3.66.
+   - **Không làm** «nút Xoá lẻ hàng ba» ở `/staff`. Ô nút có tới bảy nút (Sửa, Đặt lại PIN, Mở khoá, Tắt bảo mật hai lớp, Gỡ Face ID, Ngưng / Kích hoạt lại, Xoá), và việc bọc dòng là khuôn chung của bảng. Lần sửa bằng bề rộng tối thiểu đã làm tràn bảng (lượt kiểm 47465670412); sửa đúng cần quyết định khuôn bảng nhiều nút (ví dụ nút «Thêm…»), ngoài Phần 2.
+   - Cũng không làm câu 409 «xem chi tiết của bên này» khi bên không có hàng trên danh sách Sổ công nợ (số ròng 0). Đó là đổi bộ lọc màn tiền, cần việc riêng.
+   - Sai thì: hai điểm nhỏ còn đó, không chạm dữ liệu.
+
+**Kết quả vòng ruling 41 (chỉ bài kiểm, 2026-12-05):** ba lần lưu `b6218d77c`, `75cfe655a`, `9476a79c0`; chỉ hai tệp bài, không đổi mã chạy.
+- **Tệp mới `src/thung-rac-ho-so-so-tien-410.test.ts`:** 12 ca chạy thật cho các lệnh T2-A chỉ có bài quét tĩnh — xác nhận khoản thu bên kia, xác nhận khoản công ty nhận, xác nhận khoản nộp, quyết toán, hoàn khách, chi hoàn cọc, chuyển cọc, thay khoản thu (hai vế), tạo điều chỉnh (ba loại).
+  - Mỗi ca gồm hai nửa: bên đúng ở Thùng rác thì ⇒ 410 và số dòng `bil_*` không đổi; bên khác ở Thùng rác thì lệnh chạy như cũ.
+  - Đột biến từng hàm lấy bên trong `ben-dong-moi.ts`, kể cả ca trả nhầm hồ sơ, làm đỏ đúng 12/12 ca; đã hoàn nguyên.
+  - Hồ sơ vào Thùng rác bằng dòng đặt tay, vì mọi ca đều bị điều kiện Xoá chặn (còn tiền giữ, khoản chờ, việc dở) — có ghi chú trong tệp.
+- **TC-GB-9:** dò năm sinh sau khi bỏ mã ngẫu nhiên, có câu tự kiểm với chuỗi `legId` "f461990e-…"; chèn năm sinh thật vào DTO thì bài đỏ.
+- Vòng này không cần người kiểm độc lập (chỉ thêm bài, CLAUDE.md §3) và không cần triển khai.
+
+42. **Vá lỗ «ngưng Toàn quyền cuối» ngay ở phiên này** (2026-12-05 ~13:00). Chủ nói nguyên văn «tiếp tục phiên đi» sau khi Phần 2 đã vào main `6788430fa`. Thẻ việc riêng (task_6f149bcd) đã gỡ, làm ở đây.
+   - **Luật:** mọi đường làm mất Toàn quyền đang hoạt động cuối cùng — ngưng, gỡ `SUPER_ADMIN` qua đổi quyền hay đổi vai — bị chặn 409 `account_rule`.
+     - Câu báo theo khuôn `LAST_ADMIN`: «Hệ thống phải còn ít nhất một Toàn quyền đang hoạt động.» (chữ chờ chủ chọn).
+     - Có câu bảo vệ trong lô ghi, dựng từ cùng hằng «Toàn quyền còn lại» (`DEM_TOAN_QUYEN_CON_LAI`).
+   - **Căn cứ:** ADR-0238 tiêu chí 8 đã cấm xoá Toàn quyền cuối; luật quản trị viên cuối đã có cùng khuôn. Đây là siết thêm, đảo ngược được, không có migration, nên không cần ADR mới.
+   - Việc về quyền ⇒ cần người kiểm độc lập. Có đổi máy chủ ⇒ cần mục nhật ký phiên bản 3.67 và triển khai.
+   - **Sai thì:** chỉ ca «hai Toàn quyền cùng ngưng / gỡ quyền nhau một lúc» có một lệnh trả 409; ngưng khi còn Toàn quyền khác vẫn được như cũ. Không chạm dữ liệu.
+
+**Kết quả vá Toàn quyền cuối (ruling 42).**
+- Lần lưu `4def10221` (mã và bài), `29c3a73b0` (tài liệu, nhật ký 3.67). Người thi công tự khai trượt quy trình: một lần sửa `src/modules/staff/rules.ts` bằng python.
+- **Kiểm độc lập trên `29c3a73b0`: ĐẠT**, 0 nghiêm trọng, 0 quan trọng, 3 nhỏ.
+  - Người kiểm xác nhận đủ bốn đường (ngưng, đổi quyền kiểu cũ, đổi vai, xoá), một hằng `TOAN_QUYEN_CON_LAI`, bên thua không ghi gì.
+  - Đột biến: `OTHER_SUPER_ADMIN` → `1 = 1` thì đỏ 5/9; bỏ `active` thì đỏ 5.
+  - Diff phần sửa bằng python sạch. Báo cáo nằm ngoài kho.
+- **Bộ kiểm:** `npm test` 11275 qua / 0 đỏ / 4 chờ; typecheck 0 lỗi.
+- **E2e 1/103 ĐỎ ở H5:** `PUT /api/staff/:id/permissions` ghi hai lần trong một lệnh, mà route này không có trong `GHI_NHIEU_LAN`.
+
+43. **Sửa lỗi H5 của đường đổi quyền kiểu cũ, không nới danh sách nợ.**
+   - *Gốc:* gỡ `SUPER_ADMIN` nay đi nhánh `plan.guarded` (câu chốt có điều kiện đứng đầu, rồi lô thứ hai `sauChot`). Kịch bản `phien` đổi một Toàn quyền sang Bán hàng; trước đây lần đổi đó chạy một lô, nay chạy hai lô.
+   - *Chọn:* khi gỡ `SUPER_ADMIN`, dùng câu chốt NÉM LỖI `cauChotToanQuyenKhac` đứng đầu lô, khuôn ADR-0240 L6 của đường đổi vai. Không dùng câu đóng có điều kiện. Nhờ vậy đường chỉ gỡ Toàn quyền chạy MỘT lô, kể cả phần phiên và bảo mật hai lớp; đường gỡ Quản trị giữ nguyên như bản chính.
+   - *Không chọn:* thêm route vào `GHI_NHIEU_LAN`. Danh sách đó chỉ được co lại; thêm vào là nới hàng rào H5.
+   - Kèm sửa ba điểm nhỏ của người kiểm: tên bài «ba đường» chỉ có hai kịch bản; thêm ca «Toàn quyền ở Thùng rác không tính»; ghi giới hạn «cấp SUPER_ADMIN chen giữa đọc và ghi» vào sổ hàng rào.
+   - *Sai thì:* đường gỡ Toàn quyền báo 409 bằng câu chốt thay cho câu đóng có điều kiện; người dùng thấy cùng một câu 409.
+
+**Kết quả ruling 43 (vòng sửa H5)** — lần lưu `d8dc92d2c`.
+- **Kiểm lại có phạm vi: ĐẠT**, 0 nghiêm trọng, 0 quan trọng, 1 nhỏ. Nhỏ là giới hạn cờ tính từ lần đọc; chấp nhận, đã ghi ở ô «Giới hạn» của dòng sổ hàng rào.
+  - Người kiểm xác nhận: chỉ gỡ Toàn quyền thì một lô; gỡ Quản trị giữ đúng hành vi của bản chính.
+  - Đột biến: bỏ câu chốt, `chiSoChot = 0`, hay bỏ nhánh bắt lỗi — lần nào cũng đỏ đúng bài.
+- **Bộ kiểm trên `d8dc92d2c`:**
+  - `npm test` 11277 qua / 0 đỏ / 4 chờ; typecheck 0 lỗi.
+  - E2e tám kịch bản có gọi đổi quyền (admin, admin-race, hai-lop, permissions, phien, roles, tai-xe-doi-tac, thongbao): 11/11 xanh, kể cả H5.
+  - E2e đủ bộ đã chạy trên `29c3a73b0`: 102/103, chỉ đỏ H5, lỗi nay đã sửa.
+- ⇒ Đủ điều kiện đưa lệnh nhập 3.67; sau đó cần triển khai.
+
+**Lỗ có từ trước Phần 2 (đã vá ở ruling 42–43, giữ dòng dưới làm hồ sơ):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
