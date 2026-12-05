@@ -5,12 +5,15 @@
 //       cấp vẫn khoá, mức giữ thời hạn cũ, dịch vụ vẫn ngừng bán — ADR-0164 Đ5); khôi phục lần hai ⇒ 409;
 //   (b) từ chối có lý do: bản ghi chưa tắt ⇒ 409 «chưa tắt / chưa ngừng bán»; còn thứ đang áp theo ⇒ 409 `con_vuong` kèm danh sách mã + câu (cấp còn mức đang áp; vai trò còn hồ sơ mang);
 //   (c) dịch vụ đã xoá KHÔNG hiện lại khi đồng bộ Google Sheet THẬT (dòng còn trên Sheet): lần đồng bộ sau không «thêm» gì, dịch vụ vẫn ở mục đã xoá (ADR-0238 Đ7, tiêu chí 9). Cần mạng.
-// Dữ liệu riêng của kịch bản (tên theo hậu tố chữ suy từ Date.now()): một cấp, một mức, một vai trò, một hồ sơ tổ chức; dịch vụ là MỘT dòng thật của Sheet (dòng cuối, không phải mã giả
-// Z…) — cuối kịch bản (và trong `finally` nếu hỏng giữa chừng) khôi phục và mở bán lại nếu lúc đầu đang bán, để kịch bản sau cùng nhóm không thấy khác. Đứng SAU «catalog» (kịch bản đó
+// Dữ liệu riêng của kịch bản (tên theo hậu tố chữ suy từ Date.now()): hai cấp, hai mức, hai vai trò, hai hồ sơ tổ chức; dịch vụ là MỘT dòng thật của Sheet (dòng cuối, không phải mã giả
+// Z…) — khôi phục và mở bán lại nếu lúc đầu đang bán (cả trong `finally` nếu hỏng giữa chừng), để kịch bản sau cùng nhóm không thấy khác. Đứng SAU «catalog» (kịch bản đó
 // `DELETE FROM catalog_item` — dòng ở `ctl_service_trash` trỏ mã dịch vụ sẽ làm câu đó hỏng) và sau «loai-doi-tac» (đếm «chỉ năm loại có sẵn» lúc đầu): tests/e2e/danh-sach.mjs.
-// Bất biến của cấu hình đã xoá (R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1) thuộc Task 5b — khi có, thêm kiểm ở đây như tests/e2e/thung-rac-ho-so.mjs.
+// Bất biến của cấu hình đã xoá (Task 5b): bốn kiểm R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1, R-CH-XOA-1 của scripts/audit-checks.mjs chạy trên D1 của nhóm khi dịch vụ thật đang ở mục đã xoá
+// (bước 3) và ở cuối; bước 5 ĐỂ LẠI ở mục đã xoá một vai trò, một cấp, một mức (gieo bằng lệnh thật như bước 1–2) để `audit-invariants --strict` cuối phần của bảng chia kiểm các luật đó
+// trên dữ liệu thật (chạy lẻ theo tên thì run.mjs không chạy audit cuối). Không để lại dịch vụ thật của Sheet.
 import assert from "node:assert/strict";
 import { ACCOUNTS, call, gieoTaiKhoanLai, session, sqlRows, vnDate } from "./lib.mjs";
+import { CHECKS, demViPham } from "../../scripts/audit-checks.mjs";
 import { CAU_NGOAI_PHAM_VI_THEO_LOAI, CAU_TU_CHOI_XOA } from "../../src/shared/quyen-xoa.ts";
 import { CAU_VUONG_XOA } from "../../src/shared/thung-rac-ho-so.ts";
 import { CAU_CAP_CHUA_KHOA, CAU_DICH_VU_CHUA_NGUNG_BAN, CAU_LOAI_CHUA_TAT, CAU_MUC_CON_AP } from "../../src/shared/thung-rac-cau-hinh.ts";
@@ -37,6 +40,15 @@ const loaiCua = async (code) => dung(await call(ACC, "GET", "/api/pricing/loai-d
 const mucCua = async (id) => dung(await call(ACC, "GET", "/api/pricing/hoa-hong"), 200, "danh sách mức").dong.find((d) => d.id === id);
 /** Mỗi lần xoá / khôi phục / từ chối của KTX, QTX phải đọc được lời báo tiếng Việt, không mã thô. */
 const khongMaTho = (r) => assert.doesNotMatch(String(r.body?.error?.message ?? ""), /\b[a-z]+_[a-z_]+\b|[A-Z]{2,}_[A-Z]/, `câu báo lộ mã thô: ${hinh(r)}`);
+/** Bốn kiểm dữ liệu của cấu hình đã xoá (cùng câu SQL, cùng hàm đếm với scripts/audit-invariants.mjs) trên D1 của nhóm ⇒ 0. Một lệnh wrangler cho cả bốn (khuôn tests/e2e/thung-rac-ho-so.mjs). */
+const MA_KIEM = ["R-CTL-XOA-1", "R-PRC-XOA-1", "R-BIL-XOA-1", "R-CH-XOA-1"];
+async function kiemDuLieu(luc) {
+  const ds = CHECKS.filter((c) => MA_KIEM.includes(c.code));
+  assert.equal(ds.length, MA_KIEM.length, "đủ bốn kiểm");
+  for (const c of ds) assert.ok(c.mode !== "rows" && typeof c.dem !== "function" && !c.sql.includes("--"), `${c.code}: kiểm một số, gộp được`);
+  const [dong] = await sqlRows(`SELECT ${ds.map((c, i) => `(${c.sql}) AS k${i}`).join(", ")}`.replace(/\s+/g, " "));
+  ds.forEach((c, i) => assert.equal(demViPham(c, [{ n: dong[`k${i}`] }]), 0, `${c.code} (${luc}): ${c.what}`));
+}
 
 // ---- 1) MỨC + CẤP: mức đang áp chặn Xoá cấp (409 con_vuong); mức chưa ngừng ⇒ 409; ngừng (hôm qua) rồi xoá mức, xoá cấp; khôi phục: vẫn khoá, vẫn đã ngừng --------------------------
 const TEN_CAP = `Cấp Xoá Thử ${CHU}`;
@@ -152,13 +164,14 @@ try {
   assert.ok(!(await dsAdmin()).some((x) => x.code === DV.code), "sau đồng bộ: vẫn không ở màn Dịch vụ & giá");
   dvXoa = (await thungRacDichVu()).find((x) => x.ma === DV.code);
   assert.ok(dvXoa, "sau đồng bộ: vẫn ở mục đã xoá");
+  await kiemDuLieu("dịch vụ thật đang ở mục đã xoá, sau lần đồng bộ Sheet thật");
   assert.equal((await call(QTX.cookie, "POST", `/api/catalog/${DV.code}/khoi-phuc`, { lyDo: "Tự lấy lại" })).status, 403, "người xoá không tự khôi phục");
   dung(await call(SUPER, "POST", `/api/catalog/${DV.code}/khoi-phuc`, { lyDo: "Xoá nhầm, lấy lại dịch vụ" }), 200, "khôi phục dịch vụ");
   daXoaDv = false;
   const dvSau = (await dsAdmin()).find((x) => x.code === DV.code);
   assert.ok(dvSau && dvSau.hidden === true, `dịch vụ khôi phục VẪN NGỪNG BÁN: ${JSON.stringify(dvSau)}`);
   assert.deepEqual(dvSau.sheetPrices, (await sqlRows(`SELECT price_adult, price_child, price_senior, price_infant FROM catalog_item WHERE code = '${DV.code}'`)).map((x) => ({ adult: x.price_adult, child: x.price_child, senior: x.price_senior, infant: x.price_infant }))[0], "giá là giá đang có trên Sheet (P3-1)");
-  console.log(`✓ 3) dịch vụ ${DV.code}: đang bán ⇒ 409; Kế toán ⇒ 403 (chưa có Quyền xoá / có mà không giữ ô ngừng bán); Quản trị có Quyền xoá xoá ⇒ 200, rời màn và danh mục lập đơn; đồng bộ Sheet thật lại: thêm 0, vẫn ở mục đã xoá; người xoá không tự khôi phục; Toàn quyền khôi phục ⇒ vẫn ngừng bán, giá Sheet`);
+  console.log(`✓ 3) dịch vụ ${DV.code}: đang bán ⇒ 409; Kế toán ⇒ 403 (chưa có Quyền xoá / có mà không giữ ô ngừng bán); Quản trị có Quyền xoá xoá ⇒ 200, rời màn và danh mục lập đơn; đồng bộ Sheet thật lại: thêm 0, vẫn ở mục đã xoá; bốn kiểm R-*-XOA-1 = 0; người xoá không tự khôi phục; Toàn quyền khôi phục ⇒ vẫn ngừng bán, giá Sheet`);
 } finally {
   // Dọn: dịch vụ thật trả về đúng trạng thái lúc đầu (kịch bản sau cùng nhóm không thấy khác).
   if (daXoaDv) await call(SUPER, "POST", `/api/catalog/${DV.code}/khoi-phuc`, { lyDo: "Dọn sau kịch bản thử" });
@@ -170,4 +183,26 @@ assert.equal((await dsAdmin()).find((x) => x.code === DV.code)?.hidden, !banTruo
 tr = await thungRacHoaHong();
 assert.ok(!tr.cap.some((x) => x.ma === CAP) && !tr.muc.some((x) => x.id === MUC.id) && !tr.loaiDoiTac.some((x) => x.ma === LOAI), "bảng hoa hồng: không còn bản ghi của kịch bản ở mục đã xoá");
 assert.ok(!(await thungRacDichVu()).some((x) => x.ma === DV.code), "dịch vụ: không còn ở mục đã xoá");
-console.log("✓ 4) dọn: mọi bản ghi của kịch bản đã khôi phục; dịch vụ thật về trạng thái bán lúc đầu");
+console.log("✓ 4) dọn: mọi bản ghi của bước 1–3 đã khôi phục; dịch vụ thật về trạng thái bán lúc đầu");
+
+// ---- 5) ĐỂ LẠI ở mục đã xoá một vai trò, một cấp, một mức (gieo bằng lệnh thật như bước 1–2) cho `audit-invariants --strict` cuối phần của bảng chia (Task 5b) ------------------
+const TEN_CAP_CON = `Cấp Để Lại ${CHU}`;
+const CAP_CON = dung(await call(ACC, "POST", "/api/pricing/muc-ta", { ten: TEN_CAP_CON }), 201, "Kế toán tạo cấp để lại").muc.code;
+const MUC_CON = dung(await call(ACC, "POST", `/api/pricing/muc-ta/${CAP_CON}/dong`, { phamVi: "ALL", kieu: "RATE", tyLeBp: 100, tuNgay: HOM_QUA }), 201, "mức của cấp để lại, từ hôm qua").dong;
+dung(await call(ACC, "POST", `/api/pricing/hoa-hong/${MUC_CON.id}/dong`, { denNgay: HOM_QUA }), 200, "ngừng mức để lại, ngày cuối hôm qua");
+dung(await call(KTX.cookie, "POST", `/api/pricing/hoa-hong/${MUC_CON.id}/xoa`, {}), 200, "xoá mức để lại");
+dung(await call(ACC, "POST", `/api/pricing/muc-ta/${CAP_CON}/tat`, {}), 200, "khoá cấp để lại");
+dung(await call(KTX.cookie, "POST", `/api/pricing/muc-ta/${CAP_CON}/xoa`, {}), 200, "xoá cấp để lại");
+const TEN_LOAI_CON = `Vai Để Lại ${CHU}`;
+const LOAI_CON = dung(await call(ACC, "POST", "/api/pricing/loai-doi-tac", { ten: TEN_LOAI_CON }), 201, "Kế toán thêm vai trò để lại").loai.code;
+const ORG_CON = dung(await call(ACC, "POST", "/api/parties", { kind: "ORGANIZATION", displayName: `Tổ Chức Vai Để Lại ${CHU}` }), 201, "tạo hồ sơ tổ chức mang vai để lại").party;
+dung(await call(ADMIN, "POST", `/api/parties/${ORG_CON.id}/roles`, { roleTypeCode: LOAI_CON }), 201, "gắn vai trò để lại cho hồ sơ");
+dung(await call(ACC, "POST", `/api/pricing/loai-doi-tac/${LOAI_CON}/tat`, {}), 200, "tắt vai trò để lại");
+const vaiCon = dung(await call(ADMIN, "GET", `/api/parties/${ORG_CON.id}`), 200, "chi tiết hồ sơ mang vai để lại").party.roles.find((x) => x.roleTypeCode === LOAI_CON && x.validTo === null);
+assert.ok(vaiCon, "hồ sơ có dòng vai trò để lại đang mở");
+dung(await call(ADMIN, "POST", `/api/parties/${ORG_CON.id}/roles/${vaiCon.id}/end`, {}), 200, "kết thúc vai trò để lại của hồ sơ hôm nay");
+dung(await call(KTX.cookie, "POST", `/api/pricing/loai-doi-tac/${LOAI_CON}/xoa`, {}), 200, "xoá vai trò để lại");
+tr = await thungRacHoaHong();
+assert.ok(tr.cap.some((x) => x.ma === CAP_CON) && tr.muc.some((x) => x.id === MUC_CON.id) && tr.loaiDoiTac.some((x) => x.ma === LOAI_CON), "vai trò, cấp, mức để lại đang ở mục đã xoá");
+await kiemDuLieu("cuối kịch bản — vai trò, cấp, mức để lại ở mục đã xoá");
+console.log("✓ 5) để lại ở mục đã xoá một vai trò, một cấp, một mức (lệnh thật: tắt / kết thúc vai của hồ sơ, khoá, ngừng rồi xoá); bốn kiểm R-*-XOA-1 = 0");
