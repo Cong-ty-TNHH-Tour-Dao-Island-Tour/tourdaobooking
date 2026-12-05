@@ -19,10 +19,18 @@ export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // ADR-0241 (chủ duyệt 05/12): kho chủ đề, lô 1 — lô 2 (bốn màn thí điểm) thêm mục vào CÙNG phiên bản này. Nhánh claude/saas-ui-design-system-7ccff7.
     // KHÔNG migration (khoá `chu-de` nằm trong JSON gd_setting.tokens) ⇒ chỉ cần triển khai mã. Số 3.67 = sau 3.66, mục đầu trên nhánh lúc viết (05/12); kiểm lại số trước khi gộp.
+    // Lô 2 (kế hoạch 2026-12-05, Task 8–11): Trang chủ, Đơn hàng, Chi tiết đơn, Dịch vụ & giá bày theo bản vẽ — chỉ đổi cách bày, không đổi phép tính tiền, không thêm trường dữ liệu.
     version: "3.67",
     date: "2026-12-05",
     items: [
-      { kind: "moi", text: "Toàn quyền chọn được chủ đề giao diện Tĩnh hoặc Biển ở màn Giao diện; chưa chọn thì mọi thứ giữ như cũ." },
+      { kind: "moi", text: "Toàn quyền chọn được chủ đề giao diện Tĩnh hoặc Biển ở màn Giao diện; chưa chọn thì mọi thứ giữ như cũ.", bai: { id: "viec/giao-dien", ten: "Đổi giao diện công ty" } },
+      { kind: "doi", text: "Trang chủ máy tính bày lại: việc gấp ngay dưới lời chào, «Đang chờ bạn» ở cột rộng bên trái, Doanh thu và Đơn đi ở cột hẹp bên phải; số tiền viết đủ." },
+      { kind: "doi", text: "Trang chủ điện thoại: đầu trang cùng màu nền trang, dải đơn chờ xác nhận nằm ngay dưới ô tìm." },
+      { kind: "doi", text: "Đơn hàng: dòng đơn có thêm tên dịch vụ, số điện thoại nằm dưới tên khách, tiền viết đủ cả trên điện thoại; nút «+ Tạo đơn» lên đầu trang." },
+      { kind: "doi", text: "Trang đơn: bỏ dải xanh đầu trang, trạng thái, ngày đi, giờ đón và số khách gom vào dòng đầu; khối Dịch vụ lên đầu, Người phụ trách sang cột phải." },
+      { kind: "doi", text: "Trang đơn: «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá» nằm trong nút ⋯; bấm «Huỷ đơn» thì chọn lý do trong bảng riêng, việc huỷ vẫn như cũ." },
+      { kind: "doi", text: "Dịch vụ & giá: mỗi nhóm, mỗi dịch vụ một dòng gọn. Bấm dòng nhóm để xem dịch vụ và công tắc của nhóm; bấm dòng dịch vụ để mở công tắc vé và nút sửa.", bai: { id: "viec/dich-vu-can-kiem-ve", ten: "Đánh dấu vé cần kiểm vé" } },
+      { kind: "doi", text: "Dịch vụ & giá: nút «Đồng bộ ngay từ Google Sheet» lên đầu trang, khối Nhóm dịch vụ đứng trước danh sách dịch vụ." },
     ],
   },
   {
