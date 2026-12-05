@@ -274,4 +274,12 @@ Bộ kiểm đầy đủ trên `bb284ef13`: `npm test` 11232 qua / 0 đỏ / 4 c
    - Cũng không làm câu 409 «xem chi tiết của bên này» khi bên không có hàng trên danh sách Sổ công nợ (số ròng 0). Đó là đổi bộ lọc màn tiền, cần việc riêng.
    - Sai thì: hai điểm nhỏ còn đó, không chạm dữ liệu.
 
+**Kết quả vòng ruling 41 (chỉ bài kiểm, 2026-12-05):** ba lần lưu `b6218d77c`, `75cfe655a`, `9476a79c0`; chỉ hai tệp bài, không đổi mã chạy.
+- **Tệp mới `src/thung-rac-ho-so-so-tien-410.test.ts`:** 12 ca chạy thật cho các lệnh T2-A chỉ có bài quét tĩnh — xác nhận khoản thu bên kia, xác nhận khoản công ty nhận, xác nhận khoản nộp, quyết toán, hoàn khách, chi hoàn cọc, chuyển cọc, thay khoản thu (hai vế), tạo điều chỉnh (ba loại).
+  - Mỗi ca gồm hai nửa: bên đúng ở Thùng rác thì ⇒ 410 và số dòng `bil_*` không đổi; bên khác ở Thùng rác thì lệnh chạy như cũ.
+  - Đột biến từng hàm lấy bên trong `ben-dong-moi.ts`, kể cả ca trả nhầm hồ sơ, làm đỏ đúng 12/12 ca; đã hoàn nguyên.
+  - Hồ sơ vào Thùng rác bằng dòng đặt tay, vì mọi ca đều bị điều kiện Xoá chặn (còn tiền giữ, khoản chờ, việc dở) — có ghi chú trong tệp.
+- **TC-GB-9:** dò năm sinh sau khi bỏ mã ngẫu nhiên, có câu tự kiểm với chuỗi `legId` "f461990e-…"; chèn năm sinh thật vào DTO thì bài đỏ.
+- Vòng này không cần người kiểm độc lập (chỉ thêm bài, CLAUDE.md §3) và không cần triển khai.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
