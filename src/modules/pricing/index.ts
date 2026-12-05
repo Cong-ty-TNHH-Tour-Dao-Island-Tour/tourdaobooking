@@ -2,7 +2,7 @@
 // Hàm công bố cho orders: docBangChoChup (đọc mọi thứ để chụp lúc Xác nhận / đổi bên đặt), laNguoiHuong (bên đặt tổ chức có được gắn vào đơn không).
 import { auditStatement } from "../audit";
 import { danhMucConSong, getEffectiveServices, giaGocPhiDon, maDichVuDaXoa, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
-import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
+import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, maLoaiDoiTacDaXoa, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
 import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import { khoaTen } from "../../shared/khoa-ten.ts";
@@ -40,7 +40,7 @@ import { cauGacLuatBanTheoDichVu, demLuatBanTheoDichVu } from "./luat-ban-repo";
 import { cauGacChuongTrinhTheoDichVu, demChuongTrinhTheoDichVu } from "./chuong-trinh-phi-don-repo";
 import { cauGacPhiDonTheoDichVu, demPhiDonTheoDichVu } from "./phi-don-repo.ts";
 import { cauGacLuatBanTheoLoai, demLuatBanTheoLoai } from "./luat-ban-repo";
-import { capTrongThungRac, cauGacCapGia, cauGacLoaiDoiTacGia, demVuongCapGia, demVuongLoaiDoiTacGia, mucTrongThungRac } from "./thung-rac-repo.ts";
+import { capTrongThungRac, cauGacCapGia, cauGacLoaiDoiTacGia, demVuongCapGia, demVuongLoaiDoiTacGia, maCapDaXoa, mucTrongThungRac } from "./thung-rac-repo.ts";
 import { cauGacGiamPhiTheoCap, demGiamPhiTheoCap } from "./giam-phi-don-repo";
 import { cauGacPhiDonTheoCap, demPhiDonTheoCap } from "./phi-don-repo.ts";
 import { thungRacHoaHongRoutes } from "./thung-rac-route";
@@ -311,8 +311,9 @@ const tenDoiTuongNhatKy = (r: { target_role_code: string | null; target_party_id
  * (`pty_role_type.active` của parties VÀ `prc_beneficiary_role.active` của pricing) — lệch một cờ (đặt tay) thì false (Ruling 2). Chỉ mã và tên.
  */
 async function docLoaiDoiTac(db: D1Database): Promise<LoaiDoiTacDto[]> {
-  const [huong, loai, soHoSo] = await Promise.all([beneficiaryRolesAll(db), loaiVaiChiTiet(db), soHoSoTheoVai(db)]);
-  const theoMa = new Map(loai.map((t) => [t.code, t]));
+  const [huong, loai, soHoSo, daXoa] = await Promise.all([beneficiaryRolesAll(db), loaiVaiChiTiet(db), soHoSoTheoVai(db), maLoaiDoiTacDaXoa(db)]);
+  // ADR-0238 Phần 3 (Task 3, Bước 2): vai trò đã xoá rời danh sách (dòng giữ nguyên; trùng tên vẫn giữ chỗ — `kiemTenLoaiDoiTac` đọc `loaiVaiChiTiet` không lọc, Trọng tâm 5).
+  const theoMa = new Map(loai.filter((t) => !daXoa.has(t.code)).map((t) => [t.code, t]));
   const dong = huong.flatMap((h) => { const t = theoMa.get(h.role_type_code); return t ? [{ h, t }] : []; });
   // Mã định danh 5.26: người tạo / sửa là TÊN nhân viên (view công bố v_stf_staff_label); không có dấu vết (loại tạo trước 31/10/2026) ⇒ null.
   const ten = await tenNhanVienTheoId(db, dong.flatMap(({ t }) => [t.taoBoi, t.suaBoi]).filter((x): x is string => x !== null));
@@ -463,7 +464,10 @@ const dtoGan = (r: RoleTierRow, tenVai: ReadonlyMap<string, string>, tenMuc: Rea
 });
 /** Mọi mức TA kèm dòng và gắn của từng mức (màn «Mức TA»). Chỉ mã, tên, số mức — không số liệu hồ sơ. Khoá tên `name_key` không đọc ra. */
 async function docMucTa(db: D1Database, homNay: string): Promise<MucTaDto[]> {
-  const [muc, dong, gan, tenVai, ganRieng] = await Promise.all([rateTiers(db), allRules(db), roleTiersAll(db), tenLoaiVai(db), partyTiersCurrent(db, homNay)]);
+  const [tatCaMuc, dong, tatCaGan, tenVai, ganRieng, capXoa, loaiXoa] = await Promise.all([rateTiers(db), allRules(db), roleTiersAll(db), tenLoaiVai(db), partyTiersCurrent(db, homNay), maCapDaXoa(db), maLoaiDoiTacDaXoa(db)]);
+  // ADR-0238 Phần 3 (Task 3, Bước 2): cấp đã xoá rời màn (dòng giữ nguyên — tên vẫn tra được cho lịch sử ở `hoaHongHoSo`); lần áp dụng của vai trò đã xoá rời lịch sử của cấp sống.
+  const muc = tatCaMuc.filter((m) => !capXoa.has(m.code));
+  const gan = tatCaGan.filter((g) => !loaiXoa.has(g.role_type_code));
   const tenMuc = new Map(muc.map((m) => [m.code, m.name]));
   // Mã định danh 5.26: người tạo / sửa là TÊN nhân viên (view công bố v_stf_staff_label); không còn tên ⇒ null.
   const tenNv = await tenNhanVienTheoId(db, muc.flatMap((m) => [m.created_by, m.updated_by]).filter((x): x is string => x !== null));
@@ -564,7 +568,8 @@ const CAM_CAP_MAC_DINH = () => error(403, "forbidden", "Chỉ Quản lý bán h�
 const CS_DA_DOI = () => error(409, "stale", "Cấp cho đối tác tự đăng ký vừa được người khác đặt. Tải lại trang.");
 /** Mỗi loại trong danh sách được hưởng (tên từ parties) kèm dòng chính sách hiệu lực lúc `luc`; các cấp đang bật. Chỉ mã, tên, mốc giờ. */
 async function docCapMacDinh(db: D1Database, luc: string): Promise<CapMacDinhResponse> {
-  const [huong, tenVai, muc, cs] = await Promise.all([beneficiaryRolesAll(db), tenLoaiVai(db), rateTiers(db), csDangKyHieuLuc(db, luc)]);
+  const [tatCaHuong, tenVai, muc, cs, loaiXoa] = await Promise.all([beneficiaryRolesAll(db), tenLoaiVai(db), rateTiers(db), csDangKyHieuLuc(db, luc), maLoaiDoiTacDaXoa(db)]);
+  const huong = tatCaHuong.filter((h) => !loaiXoa.has(h.role_type_code)); // ADR-0238 Phần 3 (Task 3, Bước 2): vai trò đã xoá rời màn; cấp đã xoá vốn đã khoá nên không có trong `cap`
   const mucTheoMa = new Map(muc.map((m) => [m.code, m]));
   const csTheoLoai = new Map(cs.map((r) => [r.role_type_code, r]));
   return {

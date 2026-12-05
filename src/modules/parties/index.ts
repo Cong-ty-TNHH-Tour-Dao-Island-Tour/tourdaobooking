@@ -64,7 +64,7 @@ const CAM_CHE_DO = () => error(403, "forbidden", "Chỉ người quản lý củ
 const CAM_MOI = () => error(403, "forbidden", "Chỉ người quản lý của tổ chức hoặc Tour Đảo mời được thành viên.");
 import { DO_DANG_SAU_MS, LOAI_NOI_DUNG, LY_DO_XOA_TEP, TOI_DA_THAN, bamSha256, dauPhanHoiTep, khoaNgauNhien, kiemTepTaiLen } from "./tep";
 import { chepBanNgoai, ghiRoiXoaKho, xoaKhoiKho } from "./kho-tep";
-import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoDaXoaTrongDs, hoSoTrongThungRac } from "./thung-rac-repo";
+import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoDaXoaTrongDs, hoSoTrongThungRac, maLoaiDoiTacDaXoa } from "./thung-rac-repo";
 import { thungRacHoSoRoutes, xetHoSoDaXoa } from "./thung-rac-route";
 import { CAU_KHONG_GUI, kiemChinhSach, kiemPhieuTuKhai, lyDoKhongGhi, lyDoKhongGui, type LoaiPhieu, type TinhTrangTuKhai } from "./tu-khai";
 import { nhanLoaiPhieu } from "../../shared/tu-khai-hien-thi";
@@ -1176,7 +1176,8 @@ export const partiesModule: AppModule = {
     // ---- Tra cứu (khai TRƯỚC :id để "meta"/"lookup" không bị hiểu là id) ------------------------------------------------
     route("GET", "/api/parties/meta", "office", async ({ env, staff }) => {
       if (!can(staff, "party.view")) return FORBIDDEN_VIEW();
-      const [roleTypes, relationshipTypes] = await Promise.all([listRoleTypes(env.DB), listRelationshipTypes(env.DB)]);
+      const [tatCaLoai, relationshipTypes, loaiXoa] = await Promise.all([listRoleTypes(env.DB), listRelationshipTypes(env.DB), maLoaiDoiTacDaXoa(env.DB)]);
+      const roleTypes = tatCaLoai.filter((t) => !loaiXoa.has(t.code)); // ADR-0238 Phần 3 (Task 3, Bước 2): ô vai, bộ lọc bỏ vai trò đã xoá — dòng vai đã đóng mang tên từ ROLES_OF (lịch sử)
       return json({
         roleTypes: roleTypes.map((t) => ({ code: t.code, name: t.name, group: t.role_group as "INTERNAL" | "EXTERNAL" | "OTHER", active: t.active === 1, partnerLabel: t.partnerLabel })),
         relationshipTypes: relationshipTypes.filter((t) => !laLienKetToChuc(t.code)), // ADR-0213 Đ2.7: Danh bạ không chào hai loại liên kết tổ chức

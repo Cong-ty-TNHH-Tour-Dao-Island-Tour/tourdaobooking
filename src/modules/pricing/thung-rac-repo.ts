@@ -113,15 +113,18 @@ const KHOI_PHUC_MUC = defineSql("pricing", "thung_rac_muc_khoi_phuc",
   `UPDATE prc_commission_rule_trash SET restored_at = ?2, restored_by = ?3, restore_reason = ?4, updated_at = ?2, updated_by = ?3 WHERE rule_id = ?1 AND restored_at IS NULL`);
 export const cauKhoiPhucThungRacMuc = (db: D1Database, v: { id: string; at: string; by: string; lyDo: string }): D1PreparedStatement => db.prepare(KHOI_PHUC_MUC).bind(v.id, v.at, v.by, v.lyDo);
 export interface MucTrongThungRacRow {
-  id: string; target_role_code: string | null; target_tier_code: string | null; tier_name: string | null; target_party_id: string | null; target_name: string | null;
+  id: string; target_role_code: string | null; target_tier_code: string | null; tier_name: string | null; target_party_id: string | null;
   scope: "SERVICE" | "GROUP" | "ALL"; catalog_code: string | null; group_code: string | null; kind: "RATE" | "PER_PAX"; rate_bp: number | null; per_pax_amount: number | null;
   valid_from_date: string; valid_to_date: string | null; voided_at: string | null; deleted_by: string; deleted_at: string; reason: string | null;
 }
-/** Trang «Thùng rác»: mức đang có dòng mở, mới xoá trước; tên cấp (cùng module) và tên hồ sơ đích (view công bố v_pty_party_label) để route dựng câu mô tả. */
+/**
+ * Trang «Thùng rác»: mức đang có dòng mở, mới xoá trước; tên cấp (cùng module) để route dựng câu mô tả. KHÔNG đọc tên hồ sơ đích (mức riêng của một đối tác hiện «một đối tác»): route
+ * không đọc nguồn hồ sơ — bài quét đọc Phần 2 tự xếp «không đọc hồ sơ» (quyết định 19 Task 3).
+ */
 const DANH_SACH_MUC = defineSql("pricing", "thung_rac_muc_danh_sach",
-  `SELECT t.rule_id AS id, r.target_role_code, r.target_tier_code, mt.name AS tier_name, r.target_party_id, l.display_name AS target_name, r.scope, r.catalog_code, r.group_code, r.kind,
+  `SELECT t.rule_id AS id, r.target_role_code, r.target_tier_code, mt.name AS tier_name, r.target_party_id, r.scope, r.catalog_code, r.group_code, r.kind,
      r.rate_bp, r.per_pax_amount, r.valid_from_date, r.valid_to_date, r.voided_at, t.deleted_by, t.deleted_at, t.reason
-   FROM prc_commission_rule_trash t JOIN prc_commission_rule r ON r.id = t.rule_id LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code LEFT JOIN v_pty_party_label l ON l.id = r.target_party_id
+   FROM prc_commission_rule_trash t JOIN prc_commission_rule r ON r.id = t.rule_id LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code
    WHERE t.restored_at IS NULL ORDER BY t.deleted_at DESC, t.rule_id`);
 export async function danhSachThungRacMuc(db: D1Database): Promise<MucTrongThungRacRow[]> {
   return (await db.prepare(DANH_SACH_MUC).all<MucTrongThungRacRow>()).results;

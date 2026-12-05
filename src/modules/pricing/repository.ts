@@ -26,10 +26,14 @@ const COT_MUC = `r.id, r.target_party_id, r.target_role_code, r.scope, r.catalog
 const COT_DK = `t.id, t.scope, t.catalog_code, t.group_code, t.seller_party_id, t.supplier_party_id, t.cost_rate_bp, t.valid_from_date, t.valid_to_date, t.note`;
 // ADR-0238 Phần 2 (Task 6 phần 2): dòng mức / điều khoản trỏ hồ sơ ở Thùng rác (chỉ dòng đã hết hạn hay đã huỷ — dòng còn hiệu lực / sắp áp chặn lệnh Xoá, P2-2) để nguyên tới khi
 // khôi phục và RỜI hai màn danh sách nhờ lọc đọc (view công bố v_pty_party_trash, cả tập hồ sơ). Câu theo NGÀY (rules_on, terms_on — tính tiền) và theo mã không đổi.
+// ADR-0238 Phần 3 (Task 3, Bước 2): cùng cách lọc đọc cho mức ĐÃ XOÁ và mức của vai trò / cấp đã xoá (dòng giữ nguyên — khôi phục y nguyên); `rules_on` / `rule_by_id` KHÔNG lọc (ruling 4).
 const MUC_TAT_CA = defineSql("pricing", "rules_all",
   `SELECT ${COT_MUC}, l.display_name AS target_name, mt.name AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id LEFT JOIN v_pty_party_label l ON l.id = r.target_party_id
      LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code
-   WHERE r.target_party_id IS NULL OR r.target_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t)
+   WHERE (r.target_party_id IS NULL OR r.target_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t))
+     AND r.id NOT IN (SELECT x.rule_id FROM v_prc_commission_rule_trash x)
+     AND (r.target_tier_code IS NULL OR r.target_tier_code NOT IN (SELECT x.tier_code FROM v_prc_rate_tier_trash x))
+     AND (r.target_role_code IS NULL OR r.target_role_code NOT IN (SELECT x.role_type_code FROM v_pty_role_type_trash x))
    ORDER BY (r.voided_at IS NOT NULL), (r.valid_to_date IS NOT NULL), r.valid_from_date DESC, r.id`);
 const MUC_NGAY = defineSql("pricing", "rules_on",
   `SELECT ${COT_MUC}, NULL AS target_name, NULL AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id

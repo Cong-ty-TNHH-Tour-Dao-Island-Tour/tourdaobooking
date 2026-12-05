@@ -43,9 +43,9 @@ const MUC_CON_AP = () => error(409, MA_CHUA_TAT, CAU_MUC_CON_AP);
 const MUC_KHONG_O_THUNG_RAC = () => error(409, "khong_o_thung_rac", CAU_MUC_KHONG_O_THUNG_RAC);
 /** Dòng mức theo mã (kể cả mức đã xoá / đã huỷ — dòng giữ nguyên; `ruleById` không lọc — đường tính tiền và đơn cũ, ruling 4). */
 const mucTheoMa = (db: D1Database, id: string) => (PARTY_RE.test(id) ? ruleById(db, id) : Promise.resolve(null));
-/** Câu mô tả một mức ở trang «Thùng rác» (khuôn nhật ký `moTaMuc`): đối tượng = tên vai trò / «cấp <tên>» / tên hồ sơ. */
+/** Câu mô tả một mức ở trang «Thùng rác» (khuôn nhật ký `moTaMuc`): đối tượng = tên vai trò / «cấp <tên>» / «một đối tác» (không đọc tên hồ sơ — quyết định 19 Task 3). */
 const moTaMucThungRac = (r: MucTrongThungRacRow, tenVai: ReadonlyMap<string, string>): string => moTaMuc({
-  doiTuong: r.target_role_code !== null ? tenVai.get(r.target_role_code) ?? r.target_role_code : r.target_tier_code !== null ? `cấp ${r.tier_name ?? r.target_tier_code}` : r.target_name ?? "Hồ sơ không còn",
+  doiTuong: r.target_role_code !== null ? tenVai.get(r.target_role_code) ?? r.target_role_code : r.target_tier_code !== null ? `cấp ${r.tier_name ?? r.target_tier_code}` : "một đối tác",
   scope: r.scope, catalogCode: r.catalog_code, groupCode: r.group_code, kind: r.kind, rateBp: r.rate_bp, perPaxAmount: r.per_pax_amount,
 });
 

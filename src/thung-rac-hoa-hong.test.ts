@@ -777,3 +777,45 @@ test("ruling 1 — từ chối kín: không đọc được Thùng rác của c�
   assert.equal(r.json.error.message, CAU_CHUA_KIEM_CAU_HINH.cap);
   assert.equal((w.q("SELECT count(*) AS n FROM bil_credit_tier_default WHERE tier_code = ?", c)[0] as { n: number }).n, 0);
 });
+
+// ---- Đường đọc (Bước 2 của brief) -----------------------------------------------------------------------------------------------------------------------------------
+test("Bước 2: vai trò / cấp / mức đã xoá rời danh sách và ô chọn (màn Vai người dùng, Cấp cho đối tác tự đăng ký, ô vai của Danh bạ, cấu hình đăng ký công khai, màn Cấp độ đại lý, danh sách mức — kể cả mức của vai trò / cấp đã xoá); tên vai ở dòng vai ĐÃ ĐÓNG của hồ sơ vẫn giữ (lịch sử, P2-1)", async () => {
+  const w = setup();
+  const x = await themLoai(w, "Vai Đọc Xoá Qk3");
+  const song = await themLoai(w, "Vai Đọc Sống");
+  const c = await themCap(w, "Cấp Đọc Xoá Qk4");
+  const cSong = await themCap(w, "Cấp Đọc Sống");
+  const p = hoSo(w);
+  vai(w, p, x, ngayVn(-60), ngayVn(-30)); // dòng vai đã đóng — lịch sử của hồ sơ
+  const mucVaiCu = mucVai(w, x, ngayVn(-60), ngayVn(-31));
+  const mucCapCu = mucCap(w, c, ngayVn(-60), ngayVn(-31));
+  const m = await mucDaiLy(w, 500, "2026-10-01", "2026-10-31");
+  await moDangKy(w, [x, song]);
+  await moDangKy(w, [song]);
+  await tatLoai(w, x);
+  await khoaCap(w, c);
+  for (const r of [await xoaLoai(w, KT, x), await xoaCap(w, KT, c), await xoaMuc(w, KT, m)]) assert.equal(r.status, 200, r.text);
+  const ma = (xs: { code?: string; ma?: string }[]) => xs.map((t) => t.code ?? t.ma);
+  const loai = (await w.call("GET", "/api/pricing/loai-doi-tac", { as: KT })).json.loai;
+  assert.equal(ma(loai).includes(x), false, "màn Vai người dùng bỏ vai trò đã xoá");
+  assert.ok(ma(loai).includes(song));
+  const cmd = (await w.call("GET", "/api/pricing/cap-mac-dinh", { as: KT })).json;
+  assert.equal(ma(cmd.loai).includes(x), false, "«Cấp cho đối tác tự đăng ký» bỏ vai trò đã xoá");
+  assert.equal(ma(cmd.cap).includes(c), false);
+  const meta = (await w.call("GET", "/api/parties/meta", { as: ADM })).json;
+  assert.equal(ma(meta.roleTypes).includes(x), false, "ô vai và bộ lọc của Danh bạ bỏ vai trò đã xoá");
+  assert.ok(ma(meta.roleTypes).includes(song));
+  const cauHinh = (await w.call("GET", "/api/dang-ky/cau-hinh")).json;
+  assert.equal(ma(cauHinh.loaiMo).includes(x), false, "cấu hình đăng ký công khai không có vai trò đã xoá");
+  const hoSoCt = await w.call("GET", `/api/parties/${p}`, { as: ADM });
+  assert.equal(hoSoCt.status, 200, hoSoCt.text);
+  assert.ok(JSON.stringify(hoSoCt.json).includes("Vai Đọc Xoá Qk3"), "dòng vai đã đóng của hồ sơ giữ tên vai trò (lịch sử)");
+  const mucTa = (await w.call("GET", "/api/pricing/muc-ta", { as: KT })).json;
+  assert.equal(ma(mucTa.muc).includes(c), false, "màn Cấp độ đại lý bỏ cấp đã xoá");
+  assert.ok(ma(mucTa.muc).includes(cSong));
+  const hh = await w.call("GET", "/api/pricing/hoa-hong", { as: KT });
+  assert.equal(hh.status, 200, hh.text);
+  const idMuc = (hh.json.dong as { id: string }[]).map((d) => d.id);
+  for (const [id, vi] of [[m, "mức đã xoá"], [mucVaiCu, "mức của vai trò đã xoá"], [mucCapCu, "mức của cấp đã xoá"]] as const) assert.equal(idMuc.includes(id), false, `danh sách mức bỏ ${vi}`);
+  assert.equal(JSON.stringify(hh.json).includes("Qk3") || JSON.stringify(hh.json).includes("Qk4"), false, "không lộ tên vai trò / cấp đã xoá");
+});
