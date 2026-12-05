@@ -1057,6 +1057,39 @@ test("R-PTY-XOA-3: hồ sơ ở Thùng rác còn điều khoản nhà cung cấp
   assert.equal(violations(db, c), 3, "đóng điều khoản, mức riêng (ngày cuối là hôm qua) thì hết vi phạm");
 });
 
+test("R-PTY-XOA-4 (ruling 38, 39 — T2-A): dòng tiền (dòng nợ, khoản thu, yêu cầu điều chỉnh, dòng chi phí chuyến) tạo SAU lúc hồ sơ nó trỏ tới vào Thùng rác là vi phạm (đếm theo dòng, cả hồ sơ phụ đã gộp); dòng tạo TRƯỚC lúc xoá, hồ sơ đã khôi phục không tính", () => {
+  const c = one("R-PTY-XOA-4");
+  assert.equal(c.level, "fail");
+  const db = thoXoa();
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('bil_debt_line', 'bil_payment_receipt', 'bil_adjustment_request', 'vc_trip_cost_line', 'bil_posting')").all() as { name: string }[]) {
+    db.exec(`DROP TRIGGER ${t.name}`); // dòng gõ tay thô (khuôn thoXoa)
+  }
+  hoSoMoi(db, "pty-phu", "pty-xa"); // pty-xa có sẵn trong thế giới dựng (khuôn bài R-PTY-XOA-3)
+  hoSoMoi(db, "pty-song-x4");
+  let n = 0;
+  const dongNo = (ben: string, luc: string) => db.prepare(`INSERT INTO bil_debt_line (id, posting_id, debtor_party_id, creditor_party_id, amount, kind_code, order_id, created_at, updated_at)
+      VALUES (?, 'ps-x4', ?, 'pty-cong-ty-x4', 1000, 'HOA_HONG', 'don-x4', ?, ?)`).run(`dn-x4-${++n}`, ben, luc, luc);
+  const khoanThu = (ben: string, luc: string) => boCheck(db, () => db.prepare(`INSERT INTO bil_payment_receipt (id, order_id, kind_code, amount, collector_party_id, collector_role_code, method_code, collected_for_party_id, stage_code, occurred_date, created_at, updated_at)
+      VALUES (?, 'don-x4', 'CUSTOMER_PAYMENT', 1000, ?, 'STAFF', 'CASH', 'pty-cong-ty-x4', 'PREPAID', '2026-11-01', ?, ?)`).run(`kt-x4-${++n}`, ben, luc, luc));
+  const yeuCau = (ben: string, luc: string) => boCheck(db, () => db.prepare(`INSERT INTO bil_adjustment_request (id, kind_code, order_id, debtor_party_id, creditor_party_id, amount, line_kind_code, occurred_date, created_at, created_by, updated_at)
+      VALUES (?, 'REQUEST', 'don-x4', ?, 'pty-cong-ty-x4', 1000, 'HOA_HONG', '2026-11-01', ?, 's-admin', ?)`).run(`yc-x4-${++n}`, ben, luc, luc));
+  const chiPhi = (ben: string, luc: string) => boCheck(db, () => db.prepare(`INSERT INTO vc_trip_cost_line (id, trip_id, carrier_party_id, kind, amount, reason_code, occurred_date, cmd_id, created_at, updated_at)
+      VALUES (?, 'chuyen-x4', ?, 'ADJUSTMENT', 1000, 'CPX_CAU_DUONG', '2026-11-01', ?, ?, ?)`).run(`cp-x4-${++n}`, ben, `cmd-x4-${n}`, luc, luc));
+  for (const f of [dongNo, khoanThu, yeuCau, chiPhi]) f("pty-xa", T1); // trước lúc xoá (T2)
+  hoSoVaoThungRac(db, "pty-xa");
+  assert.equal(violations(db, c), 0, "dòng tiền tạo TRƯỚC lúc xoá: lịch sử hợp lệ");
+  for (const f of [dongNo, khoanThu, yeuCau, chiPhi]) f("pty-song-x4", T3);
+  assert.equal(violations(db, c), 0, "dòng tiền của hồ sơ còn sống sau lúc xoá người khác: hợp lệ");
+  dongNo("pty-xa", T3);
+  assert.equal(violations(db, c), 1, "dòng nợ tạo SAU lúc xoá (gõ tay) ⇒ vi phạm");
+  khoanThu("pty-phu", T3);
+  yeuCau("pty-xa", T3);
+  chiPhi("pty-xa", T3);
+  assert.equal(violations(db, c), 4, "khoản thu (hồ sơ phụ đã gộp), yêu cầu điều chỉnh, dòng chi phí chuyến tạo sau lúc xoá ⇒ mỗi dòng một vi phạm");
+  db.prepare("UPDATE pty_party_trash SET restored_at = ?, restored_by = 's-admin', restore_reason = 'Lấy lại' WHERE party_id = 'pty-xa'").run(T3);
+  assert.equal(violations(db, c), 0, "hồ sơ đã khôi phục: dòng Thùng rác đóng ⇒ không tính");
+});
+
 test("R-PTY-XOA-2, R-PTY-XOA-3 dùng ĐÚNG câu đếm điều kiện Xoá của máy chủ (DEM_DON_GAN_HO_SO của orders; DEM_DIEU_KHOAN / MUC_RIENG / CAP_RIENG của pricing; DEM_HAN_MUC_MO của billing), chỉ đổi tham số — sửa một bên quên bên kia ⇒ đỏ", async () => {
   const { DEM_DON_GAN_HO_SO } = await import("./modules/orders/thung-rac-repo.ts");
   const { DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DEM_CAP_RIENG_CUA_TAP } = await import("./modules/pricing/repository.ts");
