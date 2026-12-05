@@ -231,4 +231,20 @@ Sổ sống của lượt thi công (kế hoạch `2026-12-03-xoa-du-lieu-phan-2
    Cũng trước lệnh nhập: (c) bất biến lưới «không dòng tiền nào tạo sau lúc bên nó trỏ tới vào Thùng rác»; bài chạy thật chứng minh lối gỡ của T1-A khi hoa hồng và phân định bù nhau trên cùng đơn — điều chỉnh có người thứ hai duyệt, từng cột về 0, Xoá qua. Không lối nào gỡ được ⇒ dừng phần đó, trình chủ. Sửa thêm bài bảng từ đỏ («người thu» ⇒ «người thu tiền» ở câu 409 mới).
    Hạn 30 phút của chủ không giữ được; báo chủ bằng lời thường, kèm giờ dự kiến. Sai thì chủ chờ thêm một vòng sửa, không chạm dữ liệu.
 
+40. **Kết quả vòng sửa thứ hai (ruling 39)**, ghi 2026-12-05 ~08:20.
+   **Đã làm, 4 lần lưu:**
+   - Câu 409 khoản thu chờ theo bảng từ: `50aba3a9f`, `d19dfb021`.
+   - Bảy lệnh T2-A có cổng: `b4e3bfedc`. `TRAN_MIEN_HO_SO` 23 → 18. Hai lệnh `PUT …/chuyen/:id` và `chi-phi/*` vốn đã qua cổng, nay xét thêm nhà xe cũ và nhà xe chịu chi phí. Bỏ ba hằng lý do «chờ T2» và các dấu «chờ T2». Bài ruling 25 viết lại theo luật mới: nhà xe đã xoá ⇒ 410 trên mọi chuyến.
+   - Bất biến lưới `R-PTY-XOA-4`, kèm dòng ở `docs/SO-HANG-RAO.md`: `24261b05d`. Phạm vi gồm dòng sổ, khoản thu, yêu cầu điều chỉnh, dòng chi phí chuyến. Không xét `bil_attribution` và `bil_agent_remittance`, vì tiền của hai bảng này đã đổ vào dòng sổ, và bài dựng lại bảng mức trước 0097 chưa có hai bảng đó. Đã làm hỏng cố ý phần chi phí chuyến ⇒ bài đỏ ⇒ hoàn nguyên.
+   **Trượt quy trình:** `50aba3a9f` được lưu khi bài bảng từ còn đỏ (lệnh lưu chạy nối sau lệnh kiểm, không xét kết quả), sửa ở lần lưu kế tiếp. Ba bài 410 chạy thật mới viết cùng mã, không viết đỏ trước; người thi công đã cho thấy chúng đỏ bằng cách tắt bước lấy bên của cổng.
+   **Lối gỡ T1-A — KHÔNG CÓ, dừng và trình chủ.** Ca thử: hoa hồng công ty nợ X 200.000 và phân định X 200.000 trên cùng đơn. Mọi lệnh hiện có đều không gỡ được:
+   - quyết toán «nộp» ⇒ 409 `settlement_exceeds_held`; «trả» ⇒ 409 `settlement_exceeds_owed`;
+   - điều chỉnh loại SETTLEMENT ⇒ 409 `adjustment_flips_sign` cả hai chiều;
+   - điều chỉnh loại ATTRIBUTION ⇒ 400;
+   - điều chỉnh loại HELD làm cột «công ty nợ» tăng thêm;
+   - Xoá vẫn 409 `so_du`.
+   Gốc: cột «phân định» chỉ giảm khi tiền mặt thật nộp vào (dòng quyết toán) vượt phần đang giữ; không loại dòng nào cấn trừ phân định với hoa hồng. Lối duy nhất còn lại là giảm hoa hồng rồi ghi một khoản nộp 200.000, nhưng như vậy là ghi tiền mặt không có thật ⇒ không thử. Kịch bản thử nằm ngoài kho.
+   Hậu quả nếu nhập như hiện nay: hồ sơ ở ca này không xoá được. Chặt hơn, không mất tiền, không chạm dữ liệu. Cần chủ quyết: giữ như vậy, hay thêm một loại dòng «cấn trừ» (luật tiền mới ⇒ ADR).
+   **Còn lại, nhỏ:** chưa có bài 410 chạy thật riêng cho `coc/chuyen`, `receipt-replacements` và sáu lệnh của vòng thứ nhất (bài quét tĩnh có canh). Sửa chuyến nay bị chặn mỗi khi nhà xe đã xoá còn dòng chi phí đang hiệu lực, kể cả khi lần sửa không đảo dòng nào; trạng thái này chỉ sinh ra do ghi đua hoặc dữ liệu cũ.
+
 **Lỗ có từ trước Phần 2 (không sửa ở đây, đề xuất việc riêng):** lệnh Ngưng tài khoản chỉ chặn ngưng quản trị viên cuối, không chặn ngưng Toàn quyền cuối; bất biến mới `R-STF-DAXOA-2` đỏ nếu Toàn quyền cuối bị ngưng (chỉ xảy ra bằng sửa tay dữ liệu hoặc lệnh khẩn, vì Toàn quyền không tự ngưng mình được và Quản trị không quản được Toàn quyền).
