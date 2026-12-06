@@ -26,7 +26,8 @@ Chủ tự chạy `day-len` rồi `trien-khai`. Khối dưới do phiên điều
   - Sau `git fetch origin`, `origin/main` = `main` = d8eed87a7.
   - Lượt kiểm 47642567145 `success` trên đúng `d8eed87a7…` (nhánh chờ kiểm `cho-kiem/d8eed87a7…`, xem bằng `gh run view`).
   - GET công khai `/api/auth/config` báo 3.70, bảo trì BẬT tới 2026-12-06 20:23 giờ Việt Nam.
-- **Chưa kiểm:** chưa ai bấm thử «Chọn nhiều đơn» rồi xoá trên bản chạy thật; chưa thử bằng tài khoản không phải Toàn quyền để chắc nút bị ẩn; chưa thử trên iPhone thật.
+- **Đã thử trên bản chạy thật:** chủ thử xoá nhiều đơn ngày 06/12; chạy tốt với đơn không có tiền, không có vé. Lời chủ nguyên văn, do phiên điều phối chuyển lại: «đã thử xoá nhiều đơn, chạy tốt với đơn không liên quan đến tiền/vé».
+- **Chưa kiểm:** chưa thử bằng tài khoản không phải Toàn quyền để chắc nút bị ẩn; chưa xác nhận trên iPhone thật.
 - **Còn treo** (ba điểm đầu có chi tiết ở sổ điều phối Phần 3 `docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-3-thi-cong-nhat-ky.md`):
   - Chỗ kẹt của phiếu đăng ký «cần bổ sung» mang vai đã tắt hay đã xoá (có từ trước Phần 3; việc riêng chờ chủ).
   - Mười kịch bản Chrome cũ đỏ từ trước gốc `44177e57c` (việc đề xuất).
