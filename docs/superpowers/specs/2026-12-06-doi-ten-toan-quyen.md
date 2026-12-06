@@ -1,6 +1,6 @@
 # Đổi tên quyền «Toàn quyền» thành «Quản trị hệ thống»
 
-> Đặc tả ngắn, **bản nháp chờ chủ duyệt** (2026-12-06). Chủ chọn tên ngày 2026-12-05, nguyên văn: «Đồng ý cả 3 nhưng thêm lưu ý, Đổi chữ Toàn quyền thành Quản trị hệ thống để tế nhị hơn». Thi công ở một phiên mới, từ bản chính.
+> Đặc tả ngắn, **chủ duyệt 2026-12-06** («Duyệt đặc tả đổi tên»). Chủ chọn tên ngày 2026-12-05, nguyên văn: «Đồng ý cả 3 nhưng thêm lưu ý, Đổi chữ Toàn quyền thành Quản trị hệ thống để tế nhị hơn». Thi công ở một phiên mới, từ bản chính.
 
 ## 1. Việc gì, cho ai, vì sao
 Quyền cao nhất của Nền tảng (mã nội bộ `SUPER_ADMIN`) đang hiện cho người dùng là «Toàn quyền». Chủ muốn một tên tế nhị hơn. Việc này chỉ đổi **chữ người dùng nhìn thấy**; ai làm được gì vẫn giữ nguyên.
