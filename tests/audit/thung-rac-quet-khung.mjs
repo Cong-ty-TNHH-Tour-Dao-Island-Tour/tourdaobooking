@@ -423,6 +423,9 @@ export const CHU_TIM = "Zq7";
 /** Chuỗi truy vấn thêm cho route cần tham số mới chạy (khác 400), hoặc mặc định chỉ xem «hôm nay» — biến thể nhìn được ngày đi của đơn. */
 export const TRUY_VAN = {
   "GET /api/van-chuyen/lich": { ngay: () => `ngay=${NGAY}` },
+  // «Lịch xe bận» mặc định chỉ xem TUẦN NÀY (vnWeekRange); chuyến gieo ở NGAY = ngày mai, nên chạy vào Chủ nhật thì chuyến rơi sang tuần sau và route
+  // không thấy đơn (đỏ «gieo không đủ» ngày 2026-12-06). Biến thể `tu=` xem đúng tuần của ngày đi, ngày nào trong tuần cũng thấy.
+  "GET /api/van-chuyen/ban-xe": { tuan: () => `tu=${NGAY}` },
   "GET /api/van-chuyen/de-nghi": { ngay: () => `ngay=${NGAY}` },
   "GET /api/van-chuyen/chi-phi": { ngay: () => `tu=${NGAY}&den=${NGAY}` },
   "GET /api/ve/doi-chieu": { ngay: () => `ngay=${NGAY}` },
