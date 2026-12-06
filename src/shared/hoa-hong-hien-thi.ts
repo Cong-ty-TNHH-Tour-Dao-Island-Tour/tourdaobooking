@@ -313,12 +313,18 @@ export function xepLoai<T extends { ten: string; coMuc: boolean }>(ds: readonly 
   return [...ds].sort((a, b) => Number(a.coMuc) - Number(b.coMuc) || a.ten.localeCompare(b.ten, "vi"));
 }
 
-/** Mỗi đối tác một dòng: có mức riêng đang HOẶC sắp áp dụng (dòng `DOI_TAC`, bỏ dòng đã ngừng — khớp bộ lọc «Đang và sắp áp dụng») và/hoặc cấp đại lý gắn riêng; xếp theo tên. */
-export function ghepDoiTacRieng(dong: readonly CommissionRuleDto[], ganRieng: MucTaListResponse["ganRieng"], homNay: string): { partyId: string; ten: string; mucRieng: boolean; chinhSach: string | null }[] {
+/**
+ * Mỗi đối tác một dòng: có mức riêng đang HOẶC sắp áp dụng (dòng `DOI_TAC`, bỏ dòng đã ngừng — khớp bộ lọc «Đang và sắp áp dụng») và/hoặc cấp đại lý gắn riêng; xếp theo tên.
+ * `caDaNgung` (bộ lọc «Tất cả» — ADR-0238 Phần 3): thêm đối tác chỉ còn mức đã ngừng / đã thay, để «Xoá» được các mức đó; `mucRieng` (huy hiệu «Mức riêng») vẫn chỉ khi còn mức đang / sắp áp.
+ */
+export function ghepDoiTacRieng(dong: readonly CommissionRuleDto[], ganRieng: MucTaListResponse["ganRieng"], homNay: string, caDaNgung = false): { partyId: string; ten: string; mucRieng: boolean; chinhSach: string | null }[] {
   const m = new Map<string, { partyId: string; ten: string; mucRieng: boolean; chinhSach: string | null }>();
   for (const d of dong) {
-    if (d.doiTuong.loai !== "DOI_TAC" || !conApHoacSap(d, homNay)) continue;
-    m.set(d.doiTuong.partyId, { partyId: d.doiTuong.partyId, ten: d.doiTuong.ten, mucRieng: true, chinhSach: null });
+    if (d.doiTuong.loai !== "DOI_TAC") continue;
+    const ap = conApHoacSap(d, homNay);
+    if (!ap && !caDaNgung) continue;
+    const cu = m.get(d.doiTuong.partyId);
+    m.set(d.doiTuong.partyId, { partyId: d.doiTuong.partyId, ten: d.doiTuong.ten, mucRieng: (cu?.mucRieng ?? false) || ap, chinhSach: null });
   }
   for (const g of ganRieng) {
     const cu = m.get(g.partyId);
@@ -471,7 +477,8 @@ export const CAU_KHONG_THAY_DONG = "Không thấy mục này trên trang — t�
 export const CAU_CAP_RIENG_DANG_TRA = "— cấp riêng của đối tác đang tra";
 
 // §3.1 đối tượng → việc làm được; §3.2 thứ tự trong menu «⋯»
-export type Viec = "DOI" | "SUA" | "NGUNG";
+/** «XOA» (ADR-0238 Phần 3, Task 5a): đưa dòng mức đã ngừng / đã huỷ vào dữ liệu đã xoá — chỉ khi nơi gọi truyền cờ `xoa` (bảng nhập không truyền). */
+export type Viec = "DOI" | "SUA" | "NGUNG" | "XOA";
 function viecChung(d: { tuNgay: string; denNgay: string | null; conHieuLuc: boolean; daHuy?: boolean }, homNay: string, coDoi: boolean, sua: boolean): Viec[] {
   const dn = nutDoiNgung(d, homNay).hien;
   const ra: Viec[] = [];
@@ -480,11 +487,17 @@ function viecChung(d: { tuNgay: string; denNgay: string | null; conHieuLuc: bool
   if (dn) ra.push("NGUNG");
   return ra;
 }
-/** Việc của một dòng mức. Cấp đang khoá (`capDangBat === false`): «Đổi» và «Sửa» đều chèn dòng mới nên ẩn, chỉ còn «Ngừng» (§3.1 «Cấp đang khoá»). */
-export function viecDongMuc(d: CommissionRuleDto, v: { homNay: string; capDangBat: boolean | null; ghi: boolean; sua: boolean }): Viec[] {
+/**
+ * Việc của một dòng mức. Cấp đang khoá (`capDangBat === false`): «Đổi» và «Sửa» đều chèn dòng mới nên ẩn, chỉ còn «Ngừng» (§3.1 «Cấp đang khoá»).
+ * `xoa` (ADR-0238 Phần 3): người xem xoá được mức (`quyenXoaCauHinhHoaHong`) ⇒ dòng ĐÃ NGỪNG hoặc ĐÃ HUỶ có thêm «Xoá» — cùng điều kiện máy chủ (`mucDaNgungHoacHuy`: ngày cuối
+ * trước hôm nay, hoặc đã huỷ; dòng kết thúc hôm nay còn áp nên không), kể cả dòng của cấp đang khoá (xoá không chèn dòng mới).
+ */
+export function viecDongMuc(d: CommissionRuleDto, v: { homNay: string; capDangBat: boolean | null; ghi: boolean; sua: boolean; xoa?: boolean }): Viec[] {
   if (!v.ghi) return [];
   const ra = viecChung(d, v.homNay, true, v.sua);
-  return v.capDangBat === false ? ra.filter((x) => x === "NGUNG") : ra;
+  const theoCap = v.capDangBat === false ? ra.filter((x) => x === "NGUNG") : ra;
+  const tt = trangThaiDong(d, v.homNay);
+  return v.xoa === true && (tt === "DA_DONG" || tt === "DA_HUY") ? [...theoCap, "XOA"] : theoCap;
 }
 /** Việc của một lần xếp loại hoặc cấp riêng (`coDoi: true` từ ADR-0151). Không lọc theo cấp khoá: chuyển sang cấp khác vẫn được. */
 export function viecLanGan(g: { tuNgay: string; denNgay: string | null; conHieuLuc: boolean; daHuy?: boolean }, v: { homNay: string; ghi: boolean; sua: boolean; coDoi: boolean }): Viec[] {
@@ -678,7 +691,7 @@ export const cauDemCap = (n: { loai: number; doiTac: number }): string => `Đang
 
 /** Nhãn một việc (§3.1): dòng mức «Đổi» · «Sửa» · «Ngừng»; lần xếp loại vào cấp «Đổi cấp» · «Sửa» · «Thôi theo cấp này» (Q-12). */
 export const nhanViec = (v: Viec, doiTuong: "dong" | "gan"): string =>
-  v === "SUA" ? "Sửa" : doiTuong === "dong" ? (v === "DOI" ? "Đổi" : "Ngừng") : v === "DOI" ? "Đổi cấp" : "Thôi theo cấp này";
+  v === "XOA" ? "Xoá" : v === "SUA" ? "Sửa" : doiTuong === "dong" ? (v === "DOI" ? "Đổi" : "Ngừng") : v === "DOI" ? "Đổi cấp" : "Thôi theo cấp này";
 /** `aria-label` của nút «⋯» (§3.2). */
 export const nhanViecKhac = (tenDong: string): string => `Thao tác khác: ${tenDong}`;
 export const CAU_DA_KHOA_CAP = "Đã khoá cấp.";

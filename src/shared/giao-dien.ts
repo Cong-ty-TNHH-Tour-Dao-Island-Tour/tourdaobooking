@@ -1,6 +1,8 @@
 // Giao diện công ty (ADR-0087): luật THUẦN dùng chung máy chủ (module giao-dien) ↔ màn chỉnh (web/giao-dien.ts). Không I/O.
 // Một "núm" = một token CSS ở :root của public/app.css; giá trị lưu là tập GHI ĐÈ (chỉ núm đã đổi). Token dẫn xuất trỏ var(núm gốc) trong app.css
 // nên tự đi theo (ví dụ --c-selected-text: var(--c-primary)). MAC_DINH phải khớp app.css — bài src/giao-dien-mac-dinh.test.ts canh.
+// Kho chủ đề (ADR-0241): tập ghi đè có thể kèm khoá `chu-de` (mã trong src/shared/chu-de.ts). Thứ tự hiệu lực: núm đã đặt > chủ đề > núm cha > app.css.
+import { KHOA_CHU_DE, timChuDe, type ChuDe } from "./chu-de.ts";
 
 export type LoaiNum = "mau" | "phong" | "co" | "dam";
 export interface Num { khoa: string; nhan: string; nhom: "nen-chu" | "thanh" | "nut" | "chu"; loai: LoaiNum; token: string; min?: number; max?: number }
@@ -125,28 +127,35 @@ function loiMotO(n: Num, v: unknown): string | null {
   return null;
 }
 
-/** Giá trị HIỆU LỰC của một núm: tự đặt, nếu không thì theo núm cha (CHA), nếu không thì mặc định. */
+/** Giá trị chủ đề khai cho núm `khoa` (chủ đề không khai núm đó, hoặc chưa chọn chủ đề → undefined). */
+const giaTriChuDe = (cd: ChuDe | null, khoa: string): string | undefined => (cd !== null && Object.hasOwn(cd.num, khoa) ? cd.num[khoa] : undefined);
+
+/** Giá trị HIỆU LỰC của một núm, đúng thứ tự CSS: tự đặt, nếu không thì giá trị chủ đề đang chọn (nếu chủ đề khai núm đó), nếu không thì theo núm cha (CHA), nếu không thì mặc định. */
 export function giaTriHieuLuc(tokens: Readonly<Record<string, string>>, khoa: string): string {
-  return tokens[khoa] ?? (CHA[khoa] !== undefined ? giaTriHieuLuc(tokens, CHA[khoa]!) : MAC_DINH[khoa]!);
+  return tokens[khoa] ?? giaTriChuDe(timChuDe(tokens[KHOA_CHU_DE]), khoa) ?? (CHA[khoa] !== undefined ? giaTriHieuLuc(tokens, CHA[khoa]!) : MAC_DINH[khoa]!);
 }
-/** Giá trị núm SẼ có nếu bỏ ghi đè riêng của nó (núm con: theo cha; núm gốc: mặc định) — để so trước khi xoá ghi đè. */
+/** Giá trị núm SẼ có nếu bỏ ghi đè riêng của nó (chủ đề khai núm đó: giá trị chủ đề; núm con: theo cha; núm gốc: mặc định) — để so trước khi xoá ghi đè. */
 export function giaTriKhiBoGhiDe(tokens: Readonly<Record<string, string>>, khoa: string): string {
-  return CHA[khoa] !== undefined ? giaTriHieuLuc(tokens, CHA[khoa]!) : MAC_DINH[khoa]!;
+  return giaTriChuDe(timChuDe(tokens[KHOA_CHU_DE]), khoa) ?? (CHA[khoa] !== undefined ? giaTriHieuLuc(tokens, CHA[khoa]!) : MAC_DINH[khoa]!);
 }
 
-/** Kiểm tập ghi đè; mảng rỗng = hợp lệ. Giá trị chưa đặt lấy MAC_DINH khi xét chéo (tương phản, độ đậm theo phông). */
+/** Kiểm tập ghi đè; mảng rỗng = hợp lệ. Khoá `chu-de` phải là mã có trong kho (ADR-0241). Giá trị chưa đặt lấy giá trị hiệu lực (chủ đề, núm cha, MAC_DINH) khi xét chéo (tương phản, độ đậm theo phông). */
 export function kiemGiaoDien(tokens: unknown): LoiGiaoDien[] {
   if (!tokens || typeof tokens !== "object" || Array.isArray(tokens)) return [{ khoa: null, message: "Dữ liệu giao diện không hợp lệ." }];
   const loi: LoiGiaoDien[] = [];
   const t = tokens as Record<string, unknown>;
   for (const [k, v] of Object.entries(t)) {
+    if (k === KHOA_CHU_DE) {
+      if (timChuDe(v) === null) loi.push({ khoa: KHOA_CHU_DE, message: "Chủ đề không có trong kho — tải lại trang." });
+      continue;
+    }
     const n = NUM_THEO_KHOA.get(k);
     if (!n) { loi.push({ khoa: k, message: "Có một ô không còn được hỗ trợ — tải lại trang." }); continue; }
     const m = loiMotO(n, v);
     if (m) loi.push({ khoa: k, message: m });
   }
   if (loi.length > 0) return loi;
-  // Giá trị hiệu lực: tự đặt, nếu không thì theo núm cha (CHA), nếu không thì mặc định.
+  // Giá trị hiệu lực: tự đặt, nếu không thì giá trị chủ đề, nếu không thì theo núm cha (CHA), nếu không thì mặc định — đổi chủ đề là kiểm lại mọi núm đang lưu trên nền mới (ADR-0241 Đ(d)).
   const gt = (k: string): string => (k.startsWith("#") ? k : giaTriHieuLuc(t as Record<string, string>, k));
   for (const [chu, nen, ten] of CAP_TUONG_PHAN) {
     const r = tuongPhan(gt(chu), gt(nen));
@@ -162,26 +171,56 @@ export function kiemGiaoDien(tokens: unknown): LoiGiaoDien[] {
   return loi;
 }
 
-/** Cặp [--token, giá trị CSS] CHỈ cho khoá hợp lệ (dùng cho xem trước bằng style.setProperty và dựng :root). */
+/** Cặp [--token, giá trị CSS] của MỘT núm (kèm token kéo theo); giá trị sai dạng → không cặp nào. */
+function capCuaNum(n: Num, v: unknown): [string, string][] {
+  if (loiMotO(n, v) !== null) return [];
+  const s = v as string;
+  const css = n.loai === "phong" ? PHONG[s]!.stack : n.loai === "co" ? `${s}px` : s;
+  return [[n.token, css], ...(KEO_THEO[n.khoa] ?? []).map((keo): [string, string] => [keo, css])];
+}
+
+/**
+ * Cặp [--token, giá trị CSS] CHỈ cho khoá hợp lệ (dùng cho xem trước bằng style.setProperty và dựng :root). Có chủ đề (ADR-0241 Đ(e)): các cặp của chủ đề đi TRƯỚC
+ * (phần núm qua token của núm và KEO_THEO, rồi phần token thêm nguyên khoá), các cặp của núm đã đặt đi SAU — khai sau thắng, nên núm đè lên chủ đề.
+ * Khoá `chu-de` không tự sinh cặp nào; mã lạ thì bỏ qua như chưa chọn.
+ */
 export function bienCss(tokens: Readonly<Record<string, string>>): [string, string][] {
   const ra: [string, string][] = [];
-  for (const [k, v] of Object.entries(tokens)) {
-    const n = NUM_THEO_KHOA.get(k);
-    if (!n || loiMotO(n, v) !== null) continue;
-    const css = n.loai === "phong" ? PHONG[v]!.stack : n.loai === "co" ? `${v}px` : v;
-    ra.push([n.token, css]);
-    for (const keo of KEO_THEO[k] ?? []) ra.push([keo, css]);
+  const cd = timChuDe(tokens[KHOA_CHU_DE]);
+  if (cd !== null) {
+    for (const [k, v] of Object.entries(cd.num)) { const n = NUM_THEO_KHOA.get(k); if (n) ra.push(...capCuaNum(n, v)); }
+    for (const [token, v] of Object.entries(cd.them)) ra.push([token, v]);
   }
+  for (const [k, v] of Object.entries(tokens)) { const n = NUM_THEO_KHOA.get(k); if (n) ra.push(...capCuaNum(n, v)); }
   return ra;
 }
 export const dungCss = (tokens: Readonly<Record<string, string>>): string => `:root{${bienCss(tokens).map(([k, v]) => `${k}:${v};`).join("")}}`;
 
-/** Đọc chuỗi JSON đã lưu ở D1: bỏ khoá lạ / sai dạng, không ném. */
+/** Núm MÀU đang ghi đè lên chủ đề đã chọn, theo thứ tự NUM — màn chỉnh liệt kê kèm nút «Về theo chủ đề» (ADR-0241 Đ(d); chữ chờ chủ chọn). Chưa chọn chủ đề (hay mã lạ) → []. */
+export function numCheChuDe(tokens: Readonly<Record<string, string>>): string[] {
+  if (timChuDe(tokens[KHOA_CHU_DE]) === null) return [];
+  return NUM.filter((n) => n.loai === "mau" && tokens[n.khoa] !== undefined).map((n) => n.khoa);
+}
+
+/**
+ * ETag của /giao-dien.css theo NỘI DUNG (ADR-0241 Đ(e)): `"` + 16 ký tự hex đầu của SHA-256 của chuỗi CSS + `"`. Cùng bộ đã lưu (cùng version) mà mã dựng ra CSS khác
+ * — ví dụ một bản phát hành đổi giá trị chủ đề — thì ETag khác, máy đã đệm lấy bản mới (gỡ bẫy z9 của docs/CHANGE-GUIDE.md).
+ */
+export async function etagCss(css: string): Promise<string> {
+  const bam = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(css)));
+  return `"${[...bam.subarray(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("")}"`;
+}
+
+/** Đọc chuỗi JSON đã lưu ở D1: bỏ khoá lạ / sai dạng, không ném. Khoá `chu-de` giữ khi mã có trong kho, bỏ khi lạ (dữ liệu cũ, lui bản → như chưa chọn; núm vẫn giữ). */
 export function docTokensDaLuu(json: string): Record<string, string> {
   let o: unknown;
   try { o = JSON.parse(json); } catch { return {}; }
   if (!o || typeof o !== "object" || Array.isArray(o)) return {};
   const ra: Record<string, string> = {};
-  for (const [k, v] of Object.entries(o)) { const n = NUM_THEO_KHOA.get(k); if (n && loiMotO(n, v) === null) ra[k] = v as string; }
+  for (const [k, v] of Object.entries(o)) {
+    if (k === KHOA_CHU_DE) { if (timChuDe(v) !== null) ra[k] = v as string; continue; }
+    const n = NUM_THEO_KHOA.get(k);
+    if (n && loiMotO(n, v) === null) ra[k] = v as string;
+  }
   return ra;
 }

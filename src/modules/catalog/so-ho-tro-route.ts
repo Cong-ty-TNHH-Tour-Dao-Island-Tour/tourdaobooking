@@ -10,12 +10,13 @@ import { chuanHoaSoHoTro } from "../../shared/so-ho-tro";
 import type { CatalogSoHoTroResponse } from "../../shared/contracts";
 import { cauThemSoHoTro, soHoTroHienHanh, soHoTroMoiNhat } from "./so-ho-tro-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 
 async function docSoHoTro(db: D1Database): Promise<CatalogSoHoTroResponse> {
-  const hienHanh = await soHoTroHienHanh(db);
-  return { dichVu: [...hienHanh].map(([ma, so]) => ({ ma, so })).sort((a, b) => a.ma.localeCompare(b.ma)) };
+  const [hienHanh, daXoa] = await Promise.all([soHoTroHienHanh(db), maDichVuDaXoa(db)]);
+  return { dichVu: [...hienHanh].filter(([ma]) => !daXoa.has(ma)).map(([ma, so]) => ({ ma, so })).sort((a, b) => a.ma.localeCompare(b.ma)) };
 }
 
 export const soHoTroRoutes: Route[] = [
@@ -23,12 +24,15 @@ export const soHoTroRoutes: Route[] = [
     if ((!can(staff, "catalog.ticket_flag.write") && !can(staff, "ve.phat-hanh")) || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không xem được ô Hotline trên vé.");
     return json(await docSoHoTro(env.DB));
   }),
-  route("POST", "/api/catalog/so-ho-tro", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/catalog/so-ho-tro", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.ticket_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không đổi được ô Hotline trên vé.");
     const b = (await readJson(request)) as Record<string, unknown> | null;
     const ma = b?.ma;
     const vao = b?.so;
     if (typeof ma !== "string" || ma.trim() === "") return error(400, "invalid_input", "Chọn dịch vụ cần đặt hotline trên vé.");
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", ma);
+    if (daXoa) return daXoa;
     if (vao !== null && typeof vao !== "string") return error(400, "invalid_input", "Nhập hotline trên vé, hoặc để trống để dùng hotline công ty.");
     let so: string | null = null;
     if (typeof vao === "string" && vao.trim() !== "") {

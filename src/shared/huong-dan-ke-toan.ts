@@ -72,7 +72,7 @@ Thanh tab dưới đáy: [[Trang chủ]], [[Đơn hàng]], [[Sổ công nợ]], 
       tieuDe: "Sửa số khách đơn đã xác nhận",
       noiDung: `Bạn sửa được số khách của mọi đơn **Đã xác nhận** chưa tới bước **Khách đã trả đủ**, kể cả sau ngày đi:
 
-1. Trên trang đơn, bấm [[Sửa số khách dịch vụ]].
+1. Trên trang đơn, bấm **⋯** → [[Sửa số khách dịch vụ]].
 2. Bấm **+** và **−** để đổi số khách từng loại của từng dịch vụ. Dịch vụ nhập tay chỉ để xem, không sửa ở đây.
 3. Chọn lý do: [[Khách thêm người]], [[Khách bớt người]], [[Đổi dịch vụ]] hoặc [[Khác]].
 4. Bấm [[Lưu số khách]]. Tiền tự tính lại theo đơn giá đã chốt của đơn; giảm giá giữ nguyên. Người lập và người phụ trách nhận tin đơn đổi.
@@ -118,7 +118,7 @@ Kế toán có nút [[+ Hồ sơ mới]] và được thêm, sửa hồ sơ khá
 
 1. Bấm [[Hoa hồng đối tác]]: ô **Kiểm tra hoa hồng** cho biết mức của một đối tác; thẻ **Cấp độ đại lý** là bảng mức (hàng là dịch vụ, cột là cấp); thẻ **Vai người dùng** cho biết vai trò theo cấp nào.
 2. Bấm ô **—** ở hàng dịch vụ và cột cấp, chọn **Tính bằng** (Phần trăm hoặc Số tiền) và **Áp cho**, nhập ngày bắt đầu rồi bấm [[Thêm mức]]. Hàng **Mọi dịch vụ** và hàng nhóm dùng cho mức chung.
-3. Đổi mức: bấm ô đã có mức, chọn [[Đổi]], nhập mức mới và ngày bắt đầu. Hết dùng hẳn: chọn [[Ngừng]] và chọn ngày cuối. Mức không xoá được.
+3. Đổi mức: bấm ô đã có mức, chọn [[Đổi]], nhập mức mới và ngày bắt đầu. Hết dùng hẳn: chọn [[Ngừng]] và ngày cuối; qua ngày đó, ai có «Quyền xoá» thì [[Xoá]] được.
 
 Mức riêng cho một đối tác: bấm [[＋ Thêm mức riêng cho đối tác]]; muốn xem mức của họ, gõ tên ở **Kiểm tra hoa hồng**. Vai trò chỉ theo cấp.
 
@@ -130,9 +130,9 @@ Mức riêng cho một đối tác: bấm [[＋ Thêm mức riêng cho đối t�
       tieuDe: "Thêm vai trò",
       noiDung: `Vai người dùng là nhóm được hưởng hoa hồng, như Công ty lữ hành hay Lễ tân khách sạn. Cần vai trò mới thì bạn tự thêm.
 
-1. Bấm [[Hoa hồng đối tác]], bấm [[＋ Thêm vai trò]] và gõ tên.
+1. Bấm [[Hoa hồng đối tác]], [[＋ Thêm vai trò]] và gõ tên.
 2. Cho vai trò mới theo một cấp bằng [[Chọn cấp cho vai trò này]].
-3. Không dùng nữa: bấm [[Tắt]]; cần lại: [[Bật]]. Vai trò **Có sẵn** không tắt được.
+3. Không dùng nữa: [[Tắt]]; cần lại: [[Bật]]; bỏ hẳn: [[Xoá]]. Vai trò **Có sẵn** không tắt được.
 4. Đổi tên, ghi chú: bấm [[Sửa]].
 
 Gắn vai trò cho hồ sơ ở Danh bạ là việc của Quản trị hoặc Toàn quyền. Vai trò đã tắt thì không gắn thêm, nhưng đơn đã xác nhận vẫn giữ nguyên hoa hồng.`,
@@ -146,7 +146,7 @@ Gắn vai trò cho hồ sơ ở Danh bạ là việc của Quản trị hoặc T
 3. [[Chọn cấp cho vai trò này]], [[Gán cho vai trò]], [[Gán cho đối tác]]: chọn người nhận, ngày bắt đầu.
 4. Đổi tên, ghi chú: [[Sửa]].
 
-Cấp của vai trò xét sau cùng. Đổi sang cấp khác: [[Đổi cấp]]. Ngừng chi: [[Thôi theo cấp này]]. [[Khoá cấp]] chặn thêm vai trò và mức mới, vai trò đang theo vẫn tính; dùng lại: [[Mở lại cấp]].
+Cấp của vai trò xét sau cùng. Đổi sang cấp khác: [[Đổi cấp]]. Ngừng chi: [[Thôi theo cấp này]]. [[Khoá cấp]] chặn thêm vai trò và mức mới, vai trò đang theo vẫn tính; dùng lại: [[Mở lại cấp]]; bỏ hẳn: [[Xoá]].
 
 Cấp riêng: khối **Người có cấp riêng**, bấm [[Chọn cấp riêng cho đối tác]]; mở đối tác, bấm [[Đổi cấp]], sửa hoặc ngừng.`,
     },
@@ -197,7 +197,7 @@ Cần biết:
       tieuDe: "Tình huống hay gặp",
       noiDung: `### Thấy một đơn sai tiền
 
-Bạn không sửa được. Ghi lại mã đơn rồi báo người lập hoặc người phụ trách đơn. Tên người lập có ở dòng "Lập … bởi …" dưới dải trên cùng. Tên người phụ trách có ở khối **Người phụ trách**. Sai số khách thì xem mục "Sửa số khách đơn đã xác nhận". Tiền của đơn đã xác nhận chỉ tài khoản Toàn quyền sửa được.
+Bạn không sửa được. Ghi lại mã đơn rồi báo người lập hoặc người phụ trách đơn. Tên người lập có ở dòng "Lập … bởi …" ở đầu trang đơn. Tên người phụ trách có ở khối **Người phụ trách**. Sai số khách thì xem mục "Sửa số khách đơn đã xác nhận". Tiền của đơn đã xác nhận chỉ tài khoản Toàn quyền sửa được.
 
 ### Khách đã trả thêm tiền, muốn ghi vào đơn
 

@@ -361,3 +361,37 @@ test("việc 15: cachNgungDieuKhoan — dòng thường NGUNG; đã có ngày k�
   assert.equal(cachNgungDieuKhoan(d({ sellerPartyId: "ct-cu" }), null), "KHONG_NGUNG");
   assert.deepEqual([ngaySau("2026-11-23"), ngaySau("2026-12-31"), ngaySau("2028-02-28"), ngaySau("2027-02-28")], ["2026-11-24", "2027-01-01", "2028-02-29", "2027-03-01"]);
 });
+
+// ADR-0238 Phần 3 (ruling 23 (3)(c); đợt sửa cuối n1 của soát Task 4): cấp mà `chonMuc` THẬT SỰ dùng để chọn — «Thử tra» chỉ trả 410 khi một cấp trong tập này ở Thùng rác.
+test("capDungDeChon: bậc 1–6 không dùng cấp nào; bậc 10–12 dùng cấp riêng; bậc 7–9 dùng cấp của gắn vai trò↔cấp; thiếu mức vì cấp riêng không khớp ⇒ cấp riêng; thiếu mức ở bước cuối ⇒ cấp của gắn; xung đột ở bậc 4–6 ⇒ không cấp nào, ở bậc 7–9 ⇒ cấp của gắn", async () => {
+  const { capDungDeChon } = await import("./rules.ts");
+  const NGAY = "2026-10-10";
+  const nh: NguoiHuong = { loai: "HUONG", partyId: "dl-a", vai: ["TRAVEL_AGENCY"] };
+  const ganRieng = [{ partyId: "dl-a", tierCode: "MT_RIENG", validFrom: "2026-01-01", validTo: null }];
+  const gan = [{ roleTypeCode: "TRAVEL_AGENCY", tierCode: "MT_GAN", validFrom: "2026-01-01", validTo: null }, { roleTypeCode: "TRAVEL_AGENCY", tierCode: "MT_GAN_CU", validFrom: "2025-01-01", validTo: "2025-12-31" }];
+  const xet = (dong: DongMuc[], o: { rieng?: boolean; gan?: boolean } = {}) => {
+    const v = { nguoiHuong: nh, catalogCode: "X", groupCode: null, ngay: NGAY, dong, gan: o.gan === false ? [] : gan, ganRieng: o.rieng ? ganRieng : [] };
+    const kq = chonMuc(v);
+    return { kq: kq.trangThai === "SET" ? `SET ${kq.bac}` : kq.trangThai === "MISSING" ? `MISSING ${kq.lyDo}` : kq.trangThai, cap: capDungDeChon(v, kq) };
+  };
+  const rieng = muc({ targetPartyId: "dl-a", targetRoleCode: null });
+  const vai = muc({});
+  const capRieng = muc({ targetRoleCode: null, targetTierCode: "MT_RIENG" });
+  const capGan = muc({ targetRoleCode: null, targetTierCode: "MT_GAN" });
+  assert.deepEqual(xet([rieng, capRieng, vai, capGan], { rieng: true }), { kq: "SET 3", cap: [] }, "bậc 1–3: mức riêng của đối tác — không cấp nào");
+  assert.deepEqual(xet([capRieng, vai, capGan], { rieng: true }), { kq: "SET 12", cap: ["MT_RIENG"] }, "bậc 10–12: cấp riêng");
+  assert.deepEqual(xet([vai, capGan], { rieng: true }), { kq: "SET 6", cap: [] }, "bậc 4–6 dù có cấp riêng (không dòng nào của cấp riêng) — không cấp nào");
+  assert.deepEqual(xet([vai, capGan]), { kq: "SET 6", cap: [] }, "bậc 4–6: mức theo vai — gắn cấp không được xét");
+  assert.deepEqual(xet([capGan]), { kq: "SET 9", cap: ["MT_GAN"] }, "bậc 7–9: cấp của gắn đang hiệu lực (gắn đã hết không tính)");
+  assert.deepEqual(xet([capGan], { rieng: true }), { kq: "MISSING NO_RULE", cap: ["MT_RIENG"] }, "có cấp riêng mà không dòng nào khớp ⇒ thiếu mức vì cấp riêng (gắn không được xét)");
+  assert.deepEqual(xet([]), { kq: "MISSING NO_RULE", cap: ["MT_GAN"] }, "thiếu mức ở bước cuối ⇒ cấp của gắn");
+  assert.deepEqual(xet([], { gan: false }), { kq: "MISSING NO_RULE", cap: [] }, "không gắn, không cấp riêng ⇒ không cấp nào");
+  assert.deepEqual(xet([vai, muc({ rateBp: 2000 })]), { kq: "MISSING RULE_CONFLICT", cap: [] }, "xung đột ở bậc 4–6 ⇒ không cấp nào");
+  const gan2 = [...gan, { roleTypeCode: "TRAVEL_AGENCY", tierCode: "MT_GAN_HAI", validFrom: "2026-01-01", validTo: null }];
+  const v2 = { nguoiHuong: { loai: "HUONG" as const, partyId: "dl-a", vai: ["TRAVEL_AGENCY"] }, catalogCode: "X", groupCode: null, ngay: NGAY, dong: [capGan, muc({ targetRoleCode: null, targetTierCode: "MT_GAN_HAI", rateBp: 2000 })], gan: gan2, ganRieng: [] };
+  const kq2 = chonMuc(v2);
+  assert.deepEqual(kq2, { trangThai: "MISSING", lyDo: "RULE_CONFLICT" }, "đối chứng: hai cấp của gắn mâu thuẫn");
+  assert.deepEqual(capDungDeChon(v2, kq2), ["MT_GAN", "MT_GAN_HAI"], "xung đột ở bậc 7–9 ⇒ cấp của gắn");
+  assert.deepEqual(capDungDeChon({ ...v2, nguoiHuong: { loai: "NONE" } }, { trangThai: "NONE" }), [], "không người hưởng ⇒ không cấp nào");
+  assert.deepEqual(capDungDeChon({ ...v2, catalogCode: null }, { trangThai: "MISSING", lyDo: "MANUAL_LINE" }), [], "dòng nhập tay ⇒ không cấp nào");
+});

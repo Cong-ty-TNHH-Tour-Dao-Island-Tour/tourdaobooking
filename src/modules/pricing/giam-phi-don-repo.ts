@@ -1,6 +1,7 @@
 // SQL của MỨC GIẢM PHÍ ĐƯA ĐÓN THEO CẤP (ADR-0218 Đ1.4; migration 0178): bảng `prc_transfer_fee_tier_discount`. Module nghiêm: câu TĨNH qua `defineSql`, tham số ?N.
 // Import kèm đuôi .ts, không import index.ts (bài kiểm nạp tệp này thẳng bằng Node). Câu nhật ký do nơi gọi ghép vào lô.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 
 export interface DongGiamPhiDon { id: string; tier_code: string; tier_name: string; amount: number; valid_from_date: string; valid_to_date: string | null; updated_at: string }
 
@@ -40,3 +41,13 @@ const DONG = defineSql("pricing", "transfer_discount_close",
   `UPDATE prc_transfer_fee_tier_discount SET valid_to_date = ?2, updated_at = ?3, updated_by = ?4 WHERE id = ?1 AND updated_at = ?5 AND valid_to_date IS NULL`);
 export const cauDongGiamPhiDon = (db: D1Database, v: { id: string; denNgay: string; at: string; by: string; truocLuc: string }): D1PreparedStatement =>
   db.prepare(DONG).bind(v.id, v.denNgay, v.at, v.by, v.truocLuc);
+
+// ---- Điều kiện chặn XOÁ CẤP ĐỘ ĐẠI LÝ (ADR-0238 Phần 3, Task 3) — câu trên prc_transfer_fee_tier_discount ở tệp của bảng này. ?1 = mã cấp, ?2 = hôm nay (ngày Việt Nam). «Còn hiệu lực
+// hoặc sắp áp» = ngày cuối chưa qua (cùng vế với câu `transfer_discount_from` của màn quản lý). CHỈ gốc lắp ráp gọi.
+export const DEM_GIAM_PHI_THEO_CAP = `(SELECT count(*) FROM prc_transfer_fee_tier_discount d WHERE d.tier_code = ?1 AND (d.valid_to_date IS NULL OR d.valid_to_date >= ?2))`;
+const VUONG_XOA_CAP = defineSql("pricing", "transfer_discount_xoa_cap_vuong", cauDemVuongMau([["ct_giam_phi", DEM_GIAM_PHI_THEO_CAP]]));
+const GAC_XOA_CAP = defineSql("pricing", "transfer_discount_xoa_cap_gac", gacTuDem("ct_giam_phi", DEM_GIAM_PHI_THEO_CAP));
+export async function demGiamPhiTheoCap(db: D1Database, ma: string, homNay: string): Promise<{ ct_giam_phi: number }> {
+  return { ct_giam_phi: (await db.prepare(VUONG_XOA_CAP).bind(ma, homNay).first<{ ct_giam_phi: number }>())?.ct_giam_phi ?? 0 };
+}
+export const cauGacGiamPhiTheoCap = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_CAP).bind(ma, homNay);

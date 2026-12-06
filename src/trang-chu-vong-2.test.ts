@@ -16,10 +16,11 @@ const viTri = (s: string): number => {
   return i;
 };
 
-test("Lối tắt đứng ngay dưới lời chào, TRƯỚC dải việc gấp và trước lưới hai cột", () => {
-  assert.ok(viTri('id="dash-dai"') < viTri('id="dash-loi-tat"'));
-  assert.ok(viTri('id="dash-loi-tat"') < viTri('id="dash-gap"'));
-  assert.ok(viTri('id="dash-gap"') < viTri('id="dash-grid"'));
+// Bản vẽ 05/12 (TC-1) đảo câu «Lối tắt lên đầu» của chủ 31/10: dải việc gấp lên ngay dưới lời chào, Lối tắt xuống sau dải gấp (chủ xác nhận khi duyệt ảnh; ADR thay thế ghi «thay câu nào»).
+test("dải việc gấp đứng ngay dưới lời chào, Lối tắt SAU dải gấp và trước lưới hai cột", () => {
+  assert.ok(viTri('id="dash-dai"') < viTri('id="dash-gap"'));
+  assert.ok(viTri('id="dash-gap"') < viTri('id="dash-loi-tat"'));
+  assert.ok(viTri('id="dash-loi-tat"') < viTri('id="dash-grid"'));
   assert.equal(html.match(/id="dash-loi-tat"/g)?.length, 1, "chỉ một thẻ Lối tắt (không còn bản ở cuối lưới)");
 });
 
@@ -44,13 +45,13 @@ test("web/home.ts: mỗi khối chi tiết tối đa 3 dòng, «Xem tất cả (
 test("«Cần xem lại» bỏ dòng lặp với «Đang chờ bạn» CHỈ ở máy tính, và chỉ khi người xem có khối chi tiết (cùng cổng với dòng Đang chờ bạn)", () => {
   assert.match(home, /if \(coKhoiDoiChieu\(staffDangXem\)\) r\.classList\.add\("dash-trung"\)/);
   assert.match(home, /if \(coKhoiThuTruoc\(staffDangXem\)\) r\.classList\.add\("dash-trung"\)/);
-  const khoiMayTinh = css.slice(css.indexOf("/* Cột chính: khối chi tiết xếp DƯỚI"));
+  const khoiMayTinh = css.slice(css.indexOf("/* Cột rộng: khối chi tiết"));
   assert.match(khoiMayTinh, /\.dash-review-row\.dash-trung \{ display: none; \}/);
   assert.ok(!/\.dash-trung/.test(css.slice(0, css.indexOf("Trang chủ vòng 2 (31/10)"))), "luật ẩn dòng lặp chỉ nằm trong khối vòng 2 (media ≥641px), điện thoại giữ đủ dòng");
 });
 
 test("CSS khối chi tiết chỉ dùng token (cột, chiều cao) — không số cứng", () => {
-  const khoi = css.slice(css.indexOf(".dash-ct { container-type"), css.indexOf("@media (min-width: 641px) {\n  /* Cột chính: khối chi tiết xếp DƯỚI"));
+  const khoi = css.slice(css.indexOf(".dash-ct { container-type"), css.indexOf("@media (min-width: 641px) {\n  /* Cột rộng: khối chi tiết"));
   assert.ok(khoi.length > 500);
   for (const t of ["--w-ct-ma", "--w-ct-tien", "--w-ct-ngay", "--w-ct-the", "--w-ct-hanh", "--h-ct-mo"]) {
     assert.match(css, new RegExp(`${t}: `), `token ${t} khai ở :root`);

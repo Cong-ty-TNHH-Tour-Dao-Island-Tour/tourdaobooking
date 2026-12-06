@@ -6,6 +6,7 @@ import { applySync, claimFirstSync, getSyncState, ghiVanDe, loadAll, markAttempt
 import { cauGhiGiaGocPhiDon, giaGocPhiDonHienTai } from "./phi-don-goc-repo";
 import { chiaVanDe, kePhiDonGoc, planSync, syncGuard, type CatalogRecord, type SyncPlan, type VanDeDongBo } from "./rules";
 import { parseCatalogSheet } from "./sheet";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 export type SyncResult =
   | { ok: true; added: number; changed: number; hidden: number; unchanged: number; itemCount: number; problems: VanDeDongBo[]; giuLai: number; warnings: { row: number; message: string }[] }
@@ -59,7 +60,9 @@ export async function syncCatalog(env: Env, nguoiPhat: PermissionHolder, opts: {
     return { ok: false, code: "sheet_bad_format", message };
   }
 
-  const stored = await loadAll(db);
+  // ADR-0238 Phần 3 (Task 2, Đ7; Trọng tâm 1): đọc ĐỦ danh mục, kể cả dịch vụ đã xoá — lọc ở đây thì dịch vụ đã xoá còn trên Sheet thành «thêm mới» mỗi lượt 15 phút, kèm một dòng nhật ký.
+  // Sheet vẫn sửa giá / tên của nó (P3-1: khôi phục mang giá đang có trên Sheet); chỉ phần BÁO (vấn đề dòng Sheet sai, tin cho Quản trị) bỏ dịch vụ đã xoá.
+  const [stored, daXoa] = await Promise.all([loadAll(db), maDichVuDaXoa(db)]);
   const existing = new Map<string, CatalogRecord>(stored.map((s) => [s.code, s]));
   const plan: SyncPlan = planSync(existing, parsed.items, parsed.problems);
   const guard = opts.force ? null : syncGuard(stored.filter((s) => s.inSheet).length, plan, parsed.items.length);
@@ -68,19 +71,21 @@ export async function syncCatalog(env: Env, nguoiPhat: PermissionHolder, opts: {
     return { ok: false, code: "sync_guard", message: guard };
   }
 
+  /** Vấn đề KHÔNG thuộc dịch vụ đã xoá (vấn đề cả cột — không mã — giữ nguyên). Dịch vụ đã xoá không hiện ở đâu nên không ai sửa dòng của nó vì một tin báo (ADR-0238 Đ1). */
+  const conSong = (p: { code?: string }): boolean => p.code === undefined || !daXoa.has(p.code);
   // Dấu bền (TT1): vấn đề của lần trước nằm ở catalog_sync.problems_json. Chỉ BÁO khi có vấn đề «giữ lại» mà lần trước chưa báo (cùng mã + cùng lý do).
   const truoc = (await getSyncState(db)).problems;
   const daThay = new Set(truoc.map(chiaVanDe));
   const daBao = new Set(truoc.filter((p) => p.daBao).map(chiaVanDe));
   const giu = new Set(plan.giuLai);
-  const vanDe: VanDeDongBo[] = parsed.problems.map((p) => {
+  const vanDe: VanDeDongBo[] = parsed.problems.filter(conSong).map((p) => {
     const g = p.code !== undefined && giu.has(p.code);
     return { ...p, ...(g ? { giuLai: true, ...(daBao.has(chiaVanDe(p)) ? { daBao: true } : {}) } : {}) };
   });
   const giuLaiMoi = vanDe.some((p) => p.giuLai && !daThay.has(chiaVanDe(p)));
   // Giá gốc phí đưa đón (ADR-0218 Đ1.3): vấn đề của nó nối vào cùng kênh bền nhưng KHÔNG mang `giuLai` — không gửi tin «dòng hỏng», không làm hỏng lần đồng bộ.
   const gocPhi = kePhiDonGoc(await giaGocPhiDonHienTai(db), parsed.phiDon);
-  vanDe.push(...gocPhi.vanDe);
+  vanDe.push(...gocPhi.vanDe.filter(conSong));
   await applySync(db, plan, {
     at,
     nguoiPhat,

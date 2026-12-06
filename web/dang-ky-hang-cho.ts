@@ -9,7 +9,7 @@
 // mục con ngay dưới danh sách trong cùng khối; cặp nhãn–giá trị bằng `cap()`, ô chọn vai bằng `truong()`, nút bằng `.nut[data-cap]`.
 import { ApiError, api, type Api } from "./api";
 import { can } from "../src/shared/permissions";
-import { CHU_HANG_CHO_DK, NHAN_LOAI_THU, cauBuocKhac } from "../src/shared/dang-ky-giao-dien";
+import { CHU_HANG_CHO_DK, NHAN_LOAI_THU, cauBuocKhac, nhanVaiHangCho } from "../src/shared/dang-ky-giao-dien";
 import { nhanOTep } from "../src/shared/dang-ky-o-tep";
 import { LY_DO_PHIEU, nhanTrangThaiPhieu, type MaLyDoPhieu } from "../src/shared/dang-ky-hien-thi";
 import { CAU_LOAI_DA_TAT, canhBaoDoiVai, cauNguoiXacMinh, maDuyetGui, trangThaiChonVai, tuDuyetBiChan } from "../src/shared/dang-ky-chon-vai";
@@ -21,7 +21,8 @@ import { cap, truong } from "./khung";
 
 type Staff = Api.StaffProfile;
 type ThuBao = { loai: string; trangThai: "CHO" | "GUI" | "LOI" };
-type DongHangCho = { id: string; trangThai: string; loai: string; tenLoai: string; phienBan: number; guiLuc: string | null; thu?: ThuBao | null };
+/** `chiToChuc` (ruling 24): máy chủ nói phiếu đúng là chỉ làm cho tổ chức — tính từ cấu trúc phiếu, không suy từ vai rỗng. */
+type DongHangCho = { id: string; trangThai: string; loai: string; tenLoai: string; chiToChuc: boolean; phienBan: number; guiLuc: string | null; thu?: ThuBao | null };
 type Muc = { ma: string; nhan: string; ketLuan: "DAT" | "KHONG_DAT" | null; lyDo: { ma: string; nhan: string } | null };
 /** ADR-0213 Đ7.5 (Task 17): dòng «Mã vào tổ chức» máy chủ dựng sẵn (`loiMoiVaoToChuc`) — đang giữ / đã huỷ / không còn giữ; tên tổ chức chỉ khi người xem có ô party.view. */
 type LoiMoiPhieu = { trangThai: "DANG_GIU" | "DA_HUY" | "KHONG_CON_GIU"; khopSoDienThoai: boolean; tenToChuc?: string; dong: string };
@@ -47,8 +48,6 @@ type PhieuDuyet = {
   mucToChuc?: Muc[]; ketLuanDanhBaToChuc?: { kieu: string; tenHoSo?: string; ghiChu?: string } | null; loiMoiVaoToChuc?: LoiMoiPhieu | null;
 };
 
-/** Tên vai ở hàng chờ; phiếu «chỉ tổ chức» (vai cá nhân rỗng) ghi «Chỉ làm cho tổ chức». */
-const tenLoaiHang = (p: { tenLoai: string }): string => p.tenLoai || CHU_HANG_CHO_DK.chiToChuc;
 /** Giá trị riêng của ô vai cá nhân khi phiếu chỉ làm cho tổ chức: người duyệt chọn rõ «không vai riêng» (gửi `roleCode: null`). */
 const KHONG_VAI_RIENG = "__KHONG_VAI_RIENG__";
 const cauLoi = (e: unknown) => (e instanceof ApiError ? e.message : "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.");
@@ -82,7 +81,7 @@ export function dungHangChoDangKy(goc: HTMLElement, staff: Staff): void {
     try {
       const d = await api<{ phieu: DongHangCho[]; conNua?: boolean }>("/api/dang-ky/hang-cho");
       if (mine !== luot) return;
-      replaceChildren(danhSach, ...(d.phieu.length ? d.phieu.map((x) => the({ ...x, tenLoai: tenLoaiHang(x) })) : [h("p", { class: "muted" }, CHU_HANG_CHO_DK.rong)]),
+      replaceChildren(danhSach, ...(d.phieu.length ? d.phieu.map((x) => the({ ...x, tenLoai: nhanVaiHangCho(x) })) : [h("p", { class: "muted" }, CHU_HANG_CHO_DK.rong)]),
         d.conNua ? h("p", { class: "muted", id: "dk-hc-con-nua" }, CHU_HANG_CHO_DK.conNua) : null);
     } catch (e) {
       if (mine !== luot) return;

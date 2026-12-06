@@ -232,7 +232,7 @@ export interface MaintenanceStatusDto {
 export interface MaintenanceResponse extends MaintenanceStatusDto { canToggle: boolean; content: MaintenanceContent }
 
 // ---- Giao diện công ty (ADR-0087; module `giao-dien`) ----
-/** `GET /api/giao-dien` (chỉ Toàn quyền) và thân phản hồi `PUT`: `tokens` = chỉ các núm đã đổi khỏi mặc định; `version` = khoá lạc quan (cũng là ETag của CSS). */
+/** `GET /api/giao-dien` (chỉ Toàn quyền) và thân phản hồi `PUT`: `tokens` = chỉ các núm đã đổi khỏi mặc định, kèm khoá `chu-de` nếu đã chọn chủ đề (ADR-0241); `version` = khoá lạc quan (ETag của CSS nay theo băm nội dung, không theo version — ADR-0241 Đ(e)). */
 export interface GiaoDienDto { tokens: Record<string, string>; version: number }
 /** Thân `PUT /api/giao-dien`: `version` = bản đang xem; lệch → 409 `stale`. */
 export interface GiaoDienPutBody { tokens: Record<string, string>; version: number }
@@ -893,6 +893,44 @@ export interface HoSoTrongThungRacDto {
 }
 export interface ThungRacHoSoResponse {
   hoSo: HoSoTrongThungRacDto[];
+}
+/** ADR-0238 Phần 3 (Task 2): một dịch vụ ở trang «Thùng rác» (`GET /api/catalog/thung-rac`, chỉ Toàn quyền). `ten` = tên hiển thị (tên Sheet nếu chưa đặt); `lyDo` null ⇒ «Không nêu lý do». */
+export interface DichVuTrongThungRacDto {
+  ma: string;
+  ten: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+export interface ThungRacDichVuResponse {
+  dichVu: DichVuTrongThungRacDto[];
+}
+/** ADR-0238 Phần 3 (Task 3): một vai trò (loại đối tác) đang ở Thùng rác — trang «Thùng rác», chỉ Toàn quyền. Tên của vai trò; `lyDo` NULL ⇒ «Không nêu lý do». */
+export interface LoaiDoiTacTrongThungRacDto {
+  ma: string;
+  ten: string;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+/** ADR-0238 Phần 3 (Task 3): một cấp độ đại lý đang ở Thùng rác — cùng dạng với vai trò. */
+export type CapTrongThungRacDto = LoaiDoiTacTrongThungRacDto;
+/** ADR-0238 Phần 3 (Task 3): một mức hoa hồng đang ở Thùng rác — câu mô tả «đối tượng · phạm vi · mức» (khuôn nhật ký `moTaMuc`), thời hạn, đã huỷ hay chưa. */
+export interface MucTrongThungRacDto {
+  id: string;
+  moTa: string;
+  tuNgay: string;
+  denNgay: string | null;
+  daHuy: boolean;
+  nguoiXoa: string;
+  xoaLuc: string;
+  lyDo: string | null;
+}
+/** `GET /api/pricing/thung-rac` — khối của bảng hoa hồng ở trang «Thùng rác». */
+export interface ThungRacHoaHongResponse {
+  loaiDoiTac: LoaiDoiTacTrongThungRacDto[];
+  cap: CapTrongThungRacDto[];
+  muc: MucTrongThungRacDto[];
 }
 export interface TaiKhoanTrongThungRacDto {
   id: string;

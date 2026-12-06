@@ -20,6 +20,7 @@ import { auditStatement } from "../audit";
 import { hoSoTrongThungRac } from "../parties";
 import { donDaiLyTrongTap, donDangThuTien, donThanhVienCungToChuc, donTrongThungRac, locDonConSong, phanThuongMaiCuaDon, thongTinGiaoDon } from "../orders";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
+import { CAU_CHUA_KIEM_CAU_HINH } from "../../shared/thung-rac-cau-hinh";
 import { donDaXoaTrong, nhanDonDaXoa } from "./don-da-xoa";
 import { congNoNhieuDon } from "./cong-no-dai-ly";
 import { benDieuChinh, benDuyetYeuCau, benGhiPhanDinh, benHuyPhanDinh, benNguoiGiu, benNguoiTra, benQuyetToan, benThayLanThu, benXacNhanBenKia, benXacNhanCongTyNhan, benXacNhanKhoanNop } from "./ben-dong-moi";
@@ -1108,18 +1109,25 @@ export const billingModule: AppModule = {
       return json({ ok: true, mucToiDa: b.so }, 201, { location: "/cap-dai-ly" });
     }),
     // Số gợi ý theo cấp (ADR-0172 Đ2): CHỈ để điền sẵn bảng bật Trả sau — không cổng nào đọc (bài src/tra-sau-goi-y-khong-cong.test.ts).
-    route("GET", "/api/tra-sau/goi-y", "office", async ({ env, staff }) => {
+    route("GET", "/api/tra-sau/goi-y", "office", async ({ env, staff, maCauHinhDaXoa }) => {
       if (!can(staff, "credit.limit.view") || holdsPartner(staff)) return FORBIDDEN_CREDIT_VIEW();
+      // ADR-0238 Phần 3 (ruling 19, Task 4): số gợi ý của cấp ở Thùng rác nằm yên (khôi phục thì về y nguyên) nhưng rời màn gợi ý / bảng bật Trả sau. billing không có cạnh tới pricing:
+      // tập cấp đã xoá do gốc lắp ráp tiêm; không đọc được ⇒ 503 (không trả danh sách chưa lọc).
+      const capXoa = await maCauHinhDaXoa("cap");
+      if (!capXoa) return error(503, "unavailable", CAU_CHUA_KIEM_CAU_HINH.cap);
       const res: GoiYTraSauResponse = {
-        goiY: (await goiYTheoCap(env.DB)).map((r) => ({ cap: r.tier_code, hanMuc: r.limit_amount, gioTra: r.term_hours, gioAnHan: r.grace_hours })),
+        goiY: (await goiYTheoCap(env.DB)).filter((r) => !capXoa.has(r.tier_code)).map((r) => ({ cap: r.tier_code, hanMuc: r.limit_amount, gioTra: r.term_hours, gioAnHan: r.grace_hours })),
         coQuyenSua: can(staff, "credit.limit.write"),
       };
       return json(res);
     }),
-    route("PUT", "/api/tra-sau/goi-y/:cap", "office", async ({ env, request, params, staff }) => {
+    route("PUT", "/api/tra-sau/goi-y/:cap", "office", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "credit.limit.write") || holdsPartner(staff)) return error(403, "forbidden", "Chỉ Quản trị, Toàn quyền mới đặt được số gợi ý Trả sau theo cấp.");
       const cap = params.cap!;
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(cap)) return error(404, "not_found", "Không tìm thấy Cấp độ đại lý này.");
+      // ADR-0238 Phần 3 (ruling 1): cấp ở Thùng rác ⇒ 410 TRƯỚC lô. billing không có cạnh tới pricing: KHÔNG có trigger nào — cổng này là lớp chặn duy nhất (khuôn B8 của Task 2).
+      const capXoa = await chanGhiCauHinhDaXoa("cap", cap);
+      if (capXoa) return capXoa;
       const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
       if (typeof b.hanMuc !== "number" || !Number.isInteger(b.hanMuc) || b.hanMuc <= 0 || b.hanMuc > MAX_SO_TIEN) return error(400, "invalid_input", "Hạn mức phải là số tiền nguyên dương (đồng).");
       if (!kiemSoGio(b.gioTra, 1)) return error(400, "invalid_input", `Thời hạn trả là số giờ nguyên từ 1 đến ${GIO_TOI_DA}.`);
@@ -1278,6 +1286,8 @@ export { cauGacPhienBan, cauTangPhienBan, hanMucHieuLuc, kiemTraSau, maDonTraSau
 export { nhacHanTraSau, nhacHanTraSauAnToan } from "./tra-sau-nhac";
 /** ADR-0178 Đ2, ADR-0230 Đ1: dấu «Trả sau theo dịch vụ» đang mở (dạng luật thuần `DauDichVu`) — cho cổng Trả sau ở bước sau. KHÔNG tự kiểm quyền. */
 export { dauTraSauDichVu } from "./tra-sau-dich-vu-route";
+// ADR-0238 Phần 3 (Task 2): dấu «Trả sau theo dịch vụ» còn mở chặn Xoá dịch vụ + câu gác cùng hằng — CHỈ gốc lắp ráp gọi.
+export { cauGacDauTraSauTheoDichVu, demDauTraSauTheoDichVu } from "./tra-sau-dich-vu-repo";
 // ADR-0182 Đ2 mục 2: số của phiếu công nợ MỘT đơn (phần nghiệp vụ «Công nợ đại lý»). KHÔNG tự kiểm quyền — route của receipt hỏi `xemDuocPhieuCongNo` trước.
 export { phieuCongNoCuaDon } from "./cong-no-dai-ly";
 // ADR-0182 phần B: số của phiếu kèm phần khoản nộp + DTO khoản nộp — route phiếu của receipt gọi SAU `xemDuocPhieuCongNo`. KHÔNG tự kiểm quyền.

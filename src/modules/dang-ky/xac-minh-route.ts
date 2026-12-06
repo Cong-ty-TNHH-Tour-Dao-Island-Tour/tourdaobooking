@@ -14,7 +14,7 @@ import { auditStatement } from "../audit";
 import {
   accountRolesOf, cauGoTepChoNeuTruocDoi, cheSo, hoSoCaNhanKhop, hoSoTheoSoGiayTo, hoSoToChucKhop, khoTepChoSanSang, moTepChoTuKho, mucXacMinhBatBuocCaNhan, mucXacMinhBatBuocToChuc, tenLoaiGiayToToChuc,
   partySummary, tepChoDeXemCuaPhieu, timTepChoDeXem, toChucDichHopLe, trungToChucKhac, xoaKhoTepChoDaGo,
-  tenLoaiVai, cauBoGiuChoLoiMoi, hoSoTrongThungRac, loiMoiTheoId, type LoiMoiDong,
+  tenLoaiVai, cauBoGiuChoLoiMoi, hoSoTrongThungRac, loiMoiTheoId, maLoaiDoiTacDaXoa, type LoiMoiDong,
 } from "../parties";
 import { getStaffAccountOfParty, taiKhoanTrongThungRac } from "../staff";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac.ts";
@@ -25,7 +25,7 @@ import {
 import { kiemDat, kiemKetLuan, kiemLyDo, laMaPhieu, laMaTep, loiLoXacMinh, mucBatBuoc, mucChuaDat, type KetQuaMuc } from "./xac-minh.ts";
 import { TRANG_THAI_CUA_THU, docLenhThu, maLenhThu } from "./rules.ts";
 import { guiThuSauLo } from "./thu-bao.ts";
-import { kiemVaiKhiDuyet } from "./vai.ts";
+import { kiemVaiKhiDuyet, laPhieuChiToChuc, vaiPhieuChoVanPhong } from "./vai.ts";
 
 type Staff = Ctx<"office">["staff"];
 
@@ -71,8 +71,11 @@ export async function xemHangCho({ env, staff }: Ctx<"staff">): Promise<Response
   // Lọc theo năng lực (không phải cổng): xác minh được ⇒ phiếu chưa kết thúc; registration.approve ⇒ CHỜ DUYỆT + ĐÃ DUYỆT chưa kích hoạt; cả hai ⇒ hợp. Chỉ mã, loại, mốc — không tên, không liên hệ.
   // `thu` = thư báo mới nhất của phiếu (loại + chờ / đã gửi / lỗi — ADR-0206 Đ13); `conNua` = còn phiếu ngoài trần (rà soát cuối I-4).
   const { ds, conNua } = await hangCho(env.DB, { xacMinh: can(staff, "registration.verify") && can(staff, "party.view"), duyet: can(staff, "registration.approve") });
-  const ten = await tenLoaiVai(env.DB);
-  return json({ phieu: ds.map((r) => ({ id: r.id, trangThai: r.status, loai: r.role_code, tenLoai: ten.get(r.role_code) ?? r.role_code, phienBan: r.current_version, guiLuc: r.submitted_at, thu: thuCuaDong(r) })), conNua });
+  const [ten, daXoa] = await Promise.all([tenLoaiVai(env.DB), maLoaiDoiTacDaXoa(env.DB)]);
+  // Ruling 21: phiếu còn sửa được mang vai trò ở Thùng rác ⇒ như chưa chọn vai (`loai` rỗng như phiếu «chỉ tổ chức»). Ruling 24: `chiToChuc` tính từ CỘT THÔ (vai cá nhân rỗng, có vai
+  // tổ chức) — giao diện chỉ ghi «Chỉ làm cho tổ chức» khi trường này đúng; trường cộng thêm, trang cũ không đọc vẫn chạy.
+  const vai = (r: { role_code: string; status: string }) => vaiPhieuChoVanPhong(r.role_code, r.status, daXoa) ?? "";
+  return json({ phieu: ds.map((r) => ({ id: r.id, trangThai: r.status, loai: vai(r), tenLoai: ten.get(vai(r)) ?? vai(r), chiToChuc: laPhieuChiToChuc(r), phienBan: r.current_version, guiLuc: r.submitted_at, thu: thuCuaDong(r) })), conNua });
 }
 
 /**
@@ -101,10 +104,13 @@ export async function xemPhieu({ env, staff, params }: Ctx<"office">): Promise<R
   if (!p) return KHONG_THAY();
   // Ruling 24 a: tài khoản sinh ra từ phiếu (hoặc hồ sơ của nó) đã xoá ⇒ 410 cho ghế xem được phiếu (cổng ô ở thân route đã qua); Toàn quyền mở thẳng được (ruling 8a).
   if (!can(staff, "data.restore") && (await ketQuaPhieuDaXoa(env.DB, p))) return error(HTTP_DA_XOA, MA_DA_XOA, CAU_DA_XOA);
-  const tenLoai = (await tenLoaiVai(env.DB)).get(p.role_code) ?? p.role_code;
+  // Ruling 21: phiếu còn sửa được mang vai trò ở Thùng rác ⇒ tóm tắt như chưa chọn vai; phiếu đã quyết giữ tên vai. (Nội dung đầy đủ chỉ cho phiếu chờ xác minh — chặn Xoá vai trò.)
+  const [tenVai, daXoa] = await Promise.all([tenLoaiVai(env.DB), maLoaiDoiTacDaXoa(env.DB)]);
+  const maVai = vaiPhieuChoVanPhong(p.role_code, p.status, daXoa) ?? "";
+  const tenLoai = tenVai.get(maVai) ?? maVai;
   // Chỉ phiếu CHỜ XÁC MINH có nội dung. Đã xử lý, đã chuyển bước, hay đang điền: chỉ tóm tắt (mã, loại, trạng thái) — không tên, không liên hệ, không số.
   const bk = await banKhaiMoNoiDung(env.DB, p);
-  if (!bk) return json({ id: p.id, loai: p.role_code, tenLoai, trangThai: p.status, phienBan: p.current_version, daXuLy: true });
+  if (!bk) return json({ id: p.id, loai: maVai, tenLoai, trangThai: p.status, phienBan: p.current_version, daXuLy: true });
   const at = new Date().toISOString();
   const [batBuoc, kl, tep, org] = await Promise.all([
     mucPhaiDat(env.DB, at, p), moiNhat(env.DB, p), tepChoDeXemCuaPhieu(env.DB, p.id), banKhaiToChucDayDu(env.DB, p.id, p.current_version),

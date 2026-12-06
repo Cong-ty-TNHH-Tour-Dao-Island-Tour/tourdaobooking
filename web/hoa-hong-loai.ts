@@ -1,5 +1,6 @@
 // Thẻ «Loại đối tác» của trang «Hoa hồng đối tác» (đặc tả hoa-hong-cap-dai-ly §3 bảng vùng, §3.1, §4.2, §5.2). Mỗi loại một cụm `article[data-loai]`: tên, «Có sẵn», huy hiệu phủ mức (§4.2),
-// phụ chú sắp áp, cấp đang theo (+ «Áp dụng từ») với Đổi cấp / Ngừng áp dụng / Sửa hoặc «Áp dụng cấp cho loại», mức riêng của loại (dòng mức mang `data-dong-id`), «Tắt» (hỏi lại) / «Bật».
+// phụ chú sắp áp, cấp đang theo (+ «Áp dụng từ») với Đổi cấp / Ngừng áp dụng / Sửa hoặc «Áp dụng cấp cho loại», mức riêng của loại (dòng mức mang `data-dong-id`), «Tắt» (hỏi lại) / «Bật»,
+// «Xoá» (ADR-0238 Phần 3: vai trò đã tắt, không phải vai có sẵn, theo CHÍNH hàm quyền của máy chủ — `coNutXoaLoai`; hộp chung web/xoa-cau-hinh.ts).
 // Trang không tính tiền, không chọn mức: trạng thái phủ do `phuMucLoai`, chữ và nhãn từ src/shared/hoa-hong-hien-thi.ts. Nút ghi chỉ dựng cho người có `partner.commission.write` (máy chủ kiểm lại).
 import {
   CAU_CHUA_CO_MUC_LOAI,
@@ -24,6 +25,7 @@ import {
   viecLanGan,
   type BoLoc,
 } from "../src/shared/hoa-hong-hien-thi";
+import { coNutXoaLoai } from "../src/shared/du-lieu-da-xoa-hien-thi";
 import { phuMucLoai, xepTheoPhu } from "../src/shared/hoa-hong-phu-muc";
 import { can } from "../src/shared/permissions";
 import type { Api } from "./api";
@@ -37,6 +39,7 @@ import { moViecKhac } from "./hoa-hong-menu";
 import { icon } from "./icons";
 import { khoi, luoi, truong } from "./khung";
 import { trangThaiHeThong } from "./trang-thai-he-thong";
+import { hopXoaCauHinh } from "./xoa-cau-hinh";
 
 const HINH = { xam: "ban", la: "checkCircle", do: "alertCircle", cat: "alertCircle" } as const;
 
@@ -76,6 +79,13 @@ function cumLoai(it: { loai: DuLieuHoaHong["loai"][number]; dong: Api.Commission
     dau.append(sua);
   }
   if (ghi && nhan.nut) dau.append(nutBatTat(nhan.nut, loai.ten, loai.code, mo, loiEl));
+  if (coNutXoaLoai(d.nguoiDung, loai)) {
+    const xoa = h("button", { type: "button", class: "nut", "data-cap": "nguy-hiem", "data-action": "xoa-vai-tro", "aria-label": `Xoá: ${loai.ten}` }, "Xoá");
+    xoa.addEventListener("click", () => hopXoaCauHinh({
+      tieuDe: `Xoá vai trò ${loai.ten}?`, duong: `/api/pricing/loai-doi-tac/${encodeURIComponent(loai.code)}/xoa`, baoXong: `Đã xoá vai trò ${loai.ten}.`, opener: xoa, sauKhiXoa: () => mo.napLai(),
+    }));
+    dau.append(xoa);
+  }
 
   // Cấp đang theo.
   const dongCap = h("div", { class: "hh-loai-cap" });

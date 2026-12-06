@@ -1,9 +1,10 @@
 // Module pricing — bảng mức hoa hồng, điều khoản người bán (ADR-0077, ADR-0078 B1; đặc tả 2026-10-08 sổ đại lý đợt 1). Route: /api/pricing/*.
 // Hàm công bố cho orders: docBangChoChup (đọc mọi thứ để chụp lúc Xác nhận / đổi bên đặt), laNguoiHuong (bên đặt tổ chức có được gắn vào đơn không).
 import { auditStatement } from "../audit";
-import { getEffectiveServices, giaGocPhiDon, tenCacNhom, tenDacDiemTheoMa } from "../catalog";
-import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
+import { danhMucConSong, dichVuTrongThungRac, getEffectiveServices, giaGocPhiDon, maDichVuDaXoa, tenCacNhom, tenDichVuLichSu, tenDacDiemTheoMa } from "../catalog";
+import { datHoatDongLoaiDoiTacStatement, findPartiesByPhone, hoSoTrongThungRac, kiemTenLoaiDoiTac, loaiVaiChiTiet, maLoaiDoiTac, maLoaiDoiTacDaXoa, ownerCompany, suaLoaiDoiTacStatement, tenLoaiVai, themLoaiDoiTacStatement } from "../parties";
 import { CAU_DA_XOA, HTTP_DA_XOA, MA_DA_XOA } from "../../shared/thung-rac";
+import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 import { khoaTen } from "../../shared/khoa-ten.ts";
 import { kiemThanGioiHan, mucVuotGiaBan, viPhamGioiHanNhap } from "../../shared/gioi-han-nhap-muc.ts";
 import { nhanDong, nhanTyLeBp } from "../../shared/so-dai-ly-nhan.ts";
@@ -21,7 +22,7 @@ import { ngayDayDu, vnToday } from "../../shared/vn-date";
 import { cauApCsDangKy, cauThemCsDangKy, coCapRiengTuNgay, csDangKyCuaLoai, csDangKyHieuLuc, cauThemGioiHanNhap, gioiHanNhapMoiNhat, type GioiHanNhapRow, cauDoiCapRieng, cauDoiChinhSach, cauSuaGanLoai, cauSuaGanRieng, cauSuaMuc, partyTiersCurrent, cauDoiMuc, allRules, allTerms, beneficiaryRoles, beneficiaryRolesAll, closeRoleTierStatement, closeRuleStatement, closeTermStatement, findBeneficiaries, findBeneficiariesAmong, groupsOf, huongCuaHoSo, insertBeneficiaryStatement,
   insertRateTierStatement, insertRoleTierStatement, insertRulePaxStatement, insertRuleStatement, insertTermStatement, isBeneficiary, hoSoCapDaiLy, openBeneficiaryRolesAll, openRolesOf, partyTiersHistory, partyTiersOf, partyTierById, insertPartyTierStatement, closePartyTierStatement, rateTierByCode, rateTiers, roleRulesForTierLink, roleTierById, roleTiersAll,
   roleTiersOn, ruleById, rulesOn, setBeneficiaryActiveStatement, setRateTierActiveStatement, soHoSoTheoVai, suaMucTaStatement, suppliers, tenNhanVienTheoId, termById, termsOn, type PartyTierRow, type RoleTierRow, type RuleRow, type TermRow, type TierRow, type XuLyDongCu , viecDoKhiThoiVai as viecDoKhiThoiVaiRepo } from "./repository";
-import { CAU_KHONG_NGUNG_MOI_DICH_VU, MA_RE, MUC_TA_RE, PARTY_RE, cachNgungDieuKhoan, ngaySau, capHienHanhCuaHoSo, chonMuc, cungMuc, hieuLuc, tomTatHoaHongHoSo, kiemDoi, kiemNgayDong, kiemNgung, kiemSua, xemTruocSua, kiemThanDoiChinhSach, kiemThanDieuKhoan, kiemThanDoiMuc, kiemThanDongMucTa, kiemThanGan, kiemThanGanRieng, kiemThanMuc, kiemTenMucTa, laNgay, maMucTa, moTaMuc, nguoiHuongCua,
+import { CAU_KHONG_NGUNG_MOI_DICH_VU, MA_RE, MUC_TA_RE, PARTY_RE, cachNgungDieuKhoan, ngaySau, capDungDeChon, capHienHanhCuaHoSo, chonMuc, cungMuc, hieuLuc, tomTatHoaHongHoSo, kiemDoi, kiemNgayDong, kiemNgung, kiemSua, xemTruocSua, kiemThanDoiChinhSach, kiemThanDieuKhoan, kiemThanDoiMuc, kiemThanDongMucTa, kiemThanGan, kiemThanGanRieng, kiemThanMuc, kiemTenMucTa, laNgay, maMucTa, moTaMuc, nguoiHuongCua,
   type DongDieuKhoan, type DongMuc, type GanLoaiMuc, type GanRieng, type KieuMuc, type MucTheoLoai, type NguoiHuong, type PhamVi } from "./rules";
 
 import { coCacGiaTri, coGiaTri, danhSachLuatBan, demLuatBanChuaHetHan, giaTriDacDiemCua, ketThucLuatBanStatement, luatBanHieuLuc, luatBanTheoId, themLuatBanStatement, type LuatBanRow } from "./luat-ban-repo";
@@ -34,6 +35,56 @@ export { chuongTrinhPhiDonHieuLuc } from "./chuong-trinh-phi-don-repo";
 export { mucGiamPhiDonTheoNgay } from "./giam-phi-don-repo";
 // ADR-0238 Phần 2 (Task 2): thoả thuận thương mại còn hiệu lực / sắp áp chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
 export { cauGacKyDieuKhoanCuaTap, cauGacThoaThuanCuaTap, demThoaThuanCuaTap, kyDieuKhoanCuaTap } from "./repository";
+import { cauGacThoaThuanTheoDichVu, demThoaThuanTheoDichVu } from "./repository";
+import { cauGacLuatBanTheoDichVu, demLuatBanTheoDichVu } from "./luat-ban-repo";
+import { cauGacChuongTrinhTheoDichVu, demChuongTrinhTheoDichVu } from "./chuong-trinh-phi-don-repo";
+import { cauGacPhiDonTheoDichVu, demPhiDonTheoDichVu } from "./phi-don-repo.ts";
+import { cauGacLuatBanTheoLoai, demLuatBanTheoLoai } from "./luat-ban-repo";
+import { capTrongThungRac, cauGacCapGia, cauGacLoaiDoiTacGia, demVuongCapGia, demVuongLoaiDoiTacGia, maCapDaXoa, mucTrongThungRac } from "./thung-rac-repo.ts";
+import { cauGacGiamPhiTheoCap, demGiamPhiTheoCap } from "./giam-phi-don-repo";
+import { cauGacPhiDonTheoCap, demPhiDonTheoCap } from "./phi-don-repo.ts";
+import { thungRacHoaHongRoutes } from "./thung-rac-route";
+/**
+ * ADR-0238 Phần 3 (Task 3): phần của pricing trong điều kiện chặn Xoá VAI TRÒ — mức của vai trò, gắn cấp mặc định, «Cấp cho đối tác tự đăng ký», luật bán (lưới), còn hiệu lực hoặc sắp áp.
+ * Câu gác cùng hằng với câu đếm. CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.
+ */
+export async function demVuongLoaiDoiTacPricing(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<Record<"ld_muc_hoa_hong" | "ld_gan_cap" | "ld_cap_tu_dang_ky" | "ld_luat_ban", number>> {
+  const [gia, luat] = await Promise.all([demVuongLoaiDoiTacGia(db, ma, homNay, bayGio), demLuatBanTheoLoai(db, ma, homNay)]);
+  return { ...gia, ...luat };
+}
+export const cauGacLoaiDoiTacPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [...cauGacLoaiDoiTacGia(db, ma, homNay, bayGio), cauGacLuatBanTheoLoai(db, ma, homNay)];
+/**
+ * ADR-0238 Phần 3 (Task 3): phần của pricing trong điều kiện chặn Xoá CẤP ĐỘ ĐẠI LÝ — vai trò và đối tác đang gắn (kể cả sắp áp, kể cả hồ sơ đã xoá), mức của cấp, «Cấp cho đối tác tự đăng ký»,
+ * mức giảm phí đưa đón, mức phí đưa đón theo cấp. Câu gác cùng hằng với câu đếm. CHỈ gốc lắp ráp gọi.
+ */
+export async function demVuongCapPricing(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<Record<string, number>> {
+  const [gia, giam, phi] = await Promise.all([demVuongCapGia(db, ma, homNay, bayGio), demGiamPhiTheoCap(db, ma, homNay), demPhiDonTheoCap(db, ma, homNay)]);
+  return { ...gia, ...giam, ...phi };
+}
+export const cauGacCapPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [
+  ...cauGacCapGia(db, ma, homNay, bayGio), cauGacGiamPhiTheoCap(db, ma, homNay), cauGacPhiDonTheoCap(db, ma, homNay),
+];
+/** Cổng ghi cấu hình đã xoá (ruling 1): cấp / mức đang ở Thùng rác. CHỈ gốc lắp ráp gọi (tiêm `cauHinhTrongThungRac`). */
+export { capTrongThungRac, maCapDaXoa };
+export { mucTrongThungRac };
+/** ADR-0238 Phần 3 (Task 3; ruling 6): thời hạn của một mức (cả mức đã huỷ / đã xoá — dòng giữ nguyên) để orders đếm đơn chờ «Chụp bù» trong thời hạn đó. CHỈ gốc lắp ráp gọi. */
+export async function thoiHanMuc(db: D1Database, id: string): Promise<{ tu: string; den: string | null } | null> {
+  const r = await ruleById(db, id);
+  return r ? { tu: r.valid_from_date, den: r.valid_to_date } : null;
+}
+/**
+ * ADR-0238 Phần 3 (Task 2): phần của pricing trong điều kiện chặn Xoá DỊCH VỤ — mức hoa hồng theo dịch vụ, điều khoản nhà cung cấp, luật bán, chương trình miễn phí đưa đón, mức phí đưa đón
+ * theo dịch vụ, còn hiệu lực hoặc sắp áp. Câu gác cùng hằng với câu đếm (mỗi tệp repo giữ câu của bảng mình). CHỈ gốc lắp ráp gọi. `homNay` = ngày Việt Nam, `bayGio` = mốc ISO.
+ */
+export async function demVuongDichVuPricing(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<Record<"dv_muc_hoa_hong" | "dv_dieu_khoan" | "dv_luat_ban" | "dv_chuong_trinh_phi" | "dv_phi_don", number>> {
+  const [thoaThuan, luat, chuongTrinh, phi] = await Promise.all([
+    demThoaThuanTheoDichVu(db, ma, homNay), demLuatBanTheoDichVu(db, ma, homNay), demChuongTrinhTheoDichVu(db, ma, homNay, bayGio), demPhiDonTheoDichVu(db, ma, homNay),
+  ]);
+  return { ...thoaThuan, ...luat, ...chuongTrinh, ...phi };
+}
+export const cauGacDichVuPricing = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement[] => [
+  ...cauGacThoaThuanTheoDichVu(db, ma, homNay), cauGacLuatBanTheoDichVu(db, ma, homNay), cauGacChuongTrinhTheoDichVu(db, ma, homNay, bayGio), cauGacPhiDonTheoDichVu(db, ma, homNay),
+];
 import { mucGiamPhiDonTheoNgay as mucGiamTheoNgay } from "./giam-phi-don-repo";
 import { chuongTrinhPhiDonHieuLuc as chuongTrinhHieuLuc } from "./chuong-trinh-phi-don-repo";
 import { capCuaBenDatNgay } from "./phi-don-repo.ts";
@@ -260,8 +311,9 @@ const tenDoiTuongNhatKy = (r: { target_role_code: string | null; target_party_id
  * (`pty_role_type.active` của parties VÀ `prc_beneficiary_role.active` của pricing) — lệch một cờ (đặt tay) thì false (Ruling 2). Chỉ mã và tên.
  */
 async function docLoaiDoiTac(db: D1Database): Promise<LoaiDoiTacDto[]> {
-  const [huong, loai, soHoSo] = await Promise.all([beneficiaryRolesAll(db), loaiVaiChiTiet(db), soHoSoTheoVai(db)]);
-  const theoMa = new Map(loai.map((t) => [t.code, t]));
+  const [huong, loai, soHoSo, daXoa] = await Promise.all([beneficiaryRolesAll(db), loaiVaiChiTiet(db), soHoSoTheoVai(db), maLoaiDoiTacDaXoa(db)]);
+  // ADR-0238 Phần 3 (Task 3, Bước 2): vai trò đã xoá rời danh sách (dòng giữ nguyên; trùng tên vẫn giữ chỗ — `kiemTenLoaiDoiTac` đọc `loaiVaiChiTiet` không lọc, Trọng tâm 5).
+  const theoMa = new Map(loai.filter((t) => !daXoa.has(t.code)).map((t) => [t.code, t]));
   const dong = huong.flatMap((h) => { const t = theoMa.get(h.role_type_code); return t ? [{ h, t }] : []; });
   // Mã định danh 5.26: người tạo / sửa là TÊN nhân viên (view công bố v_stf_staff_label); không có dấu vết (loại tạo trước 31/10/2026) ⇒ null.
   const ten = await tenNhanVienTheoId(db, dong.flatMap(({ t }) => [t.taoBoi, t.suaBoi]).filter((x): x is string => x !== null));
@@ -412,7 +464,12 @@ const dtoGan = (r: RoleTierRow, tenVai: ReadonlyMap<string, string>, tenMuc: Rea
 });
 /** Mọi mức TA kèm dòng và gắn của từng mức (màn «Mức TA»). Chỉ mã, tên, số mức — không số liệu hồ sơ. Khoá tên `name_key` không đọc ra. */
 async function docMucTa(db: D1Database, homNay: string): Promise<MucTaDto[]> {
-  const [muc, dong, gan, tenVai, ganRieng] = await Promise.all([rateTiers(db), allRules(db), roleTiersAll(db), tenLoaiVai(db), partyTiersCurrent(db, homNay)]);
+  const [tatCaMuc, tatCaDong, tatCaGan, tenVai, ganRieng, capXoa, loaiXoa, dvXoa] = await Promise.all([rateTiers(db), allRules(db), roleTiersAll(db), tenLoaiVai(db), partyTiersCurrent(db, homNay), maCapDaXoa(db), maLoaiDoiTacDaXoa(db), maDichVuDaXoa(db)]);
+  // Ruling 16 (Task 4): dòng mức của cấp SỐNG có phạm vi dịch vụ ở Thùng rác (đã hết — điều kiện Xoá dịch vụ) rời màn, cùng vế với danh sách mức (`GET /api/pricing/hoa-hong`).
+  const dong = tatCaDong.filter((r) => r.catalog_code === null || !dvXoa.has(r.catalog_code));
+  // ADR-0238 Phần 3 (Task 3, Bước 2): cấp đã xoá rời màn (dòng giữ nguyên — tên vẫn tra được cho lịch sử ở `hoaHongHoSo`); lần áp dụng của vai trò đã xoá rời lịch sử của cấp sống.
+  const muc = tatCaMuc.filter((m) => !capXoa.has(m.code));
+  const gan = tatCaGan.filter((g) => !loaiXoa.has(g.role_type_code));
   const tenMuc = new Map(muc.map((m) => [m.code, m.name]));
   // Mã định danh 5.26: người tạo / sửa là TÊN nhân viên (view công bố v_stf_staff_label); không còn tên ⇒ null.
   const tenNv = await tenNhanVienTheoId(db, muc.flatMap((m) => [m.created_by, m.updated_by]).filter((x): x is string => x !== null));
@@ -425,6 +482,19 @@ async function docMucTa(db: D1Database, homNay: string): Promise<MucTaDto[]> {
     suaLuc: m.updated_at, suaBoi: m.updated_by === null ? null : tenNv.get(m.updated_by) ?? null, updatedAt: m.updated_at,
     soLoai: gan.filter((g) => g.tier_code === m.code && dangSap(g)).length, soDoiTac: ganRieng.filter((g) => g.tier_code === m.code).length,
   }));
+}
+/**
+ * ADR-0238 Phần 3 (ruling 23 (3)): kết quả «Thử tra» có được chọn QUA cấu hình ở Thùng rác không — (a) dòng thắng ở Thùng rác; (b) dịch vụ, vai trò hoặc cấp dòng thắng trỏ tới ở Thùng
+ * rác; (c) cấp của cấp riêng / gắn vai trò↔cấp mà `chonMuc` DÙNG ĐỂ CHỌN kết quả này ở ngày đó (`capDungDeChon` — đúng nhánh `chonMuc` đã đi; đợt sửa cuối n1: trước đây xét mọi cấp riêng /
+ * gắn hiệu lực, nên kết quả ở bậc 1–6 nhận 410 thừa) ở Thùng rác — kể cả khi kết quả là «thiếu mức». Chỉ ĐỌC; không đổi cách chọn.
+ */
+async function thuTraChamCauHinhDaXoa(db: D1Database, v: { kq: ReturnType<typeof chonMuc>; chon: Parameters<typeof chonMuc>[0] }): Promise<boolean> {
+  const [capXoa, loaiXoa, dvXoa] = await Promise.all([maCapDaXoa(db), maLoaiDoiTacDaXoa(db), maDichVuDaXoa(db)]);
+  if (capDungDeChon(v.chon, v.kq).some((c) => capXoa.has(c))) return true;
+  if (v.kq.trangThai !== "SET") return false;
+  const d = v.kq.dong;
+  if ((d.catalogCode !== null && dvXoa.has(d.catalogCode)) || (d.targetRoleCode !== null && loaiXoa.has(d.targetRoleCode)) || (d.targetTierCode != null && capXoa.has(d.targetTierCode))) return true;
+  return mucTrongThungRac(db, d.id);
 }
 /** Mức `code` (đã qua `can` + `holdsPartner` ở route) ⇒ DTO hiện hành, hoặc null khi mã sai dạng / không có. */
 const timMuc = async (db: D1Database, code: string): Promise<TierRow | null> => (MUC_TA_RE.test(code) ? rateTierByCode(db, code) : null);
@@ -483,7 +553,7 @@ async function dtoLuatBan(db: D1Database, rows: readonly LuatBanRow[], homNay: s
   const maDichVu = rows.flatMap((r) => (r.catalog_code ? [r.catalog_code] : []));
   const coNhom = rows.some((r) => r.group_code !== null);
   const [tenVai, dichVu, nhom, tenDD, co] = await Promise.all([
-    tenLoaiVai(db), maDichVu.length ? getEffectiveServices(db, maDichVu) : Promise.resolve(new Map<string, { name: string }>()),
+    tenLoaiVai(db), maDichVu.length ? tenDichVuLichSu(db, maDichVu) : Promise.resolve(new Map<string, string>()), // tên cho lịch sử: luật đã hết hạn của dịch vụ đã xoá giữ tên (ruling 22)
     coNhom ? tenCacNhom(db) : Promise.resolve(new Map<string, string>()),
     giaTri.length ? tenDacDiemTheoMa(db, giaTri) : Promise.resolve(new Map<string, { dacDiem: string; giaTri: string }>()), coCacGiaTri(db, giaTri),
   ]);
@@ -491,7 +561,7 @@ async function dtoLuatBan(db: D1Database, rows: readonly LuatBanRow[], homNay: s
     const f = r.value_code ? co.get(r.value_code) : undefined;
     return {
       id: r.id, loai: r.role_type_code, tenLoai: tenVai.get(r.role_type_code) ?? r.role_type_code, phamVi: r.scope,
-      catalogCode: r.catalog_code, tenDichVu: r.catalog_code ? (dichVu.get(r.catalog_code)?.name ?? null) : null,
+      catalogCode: r.catalog_code, tenDichVu: r.catalog_code ? (dichVu.get(r.catalog_code) ?? null) : null,
       groupCode: r.group_code, tenNhom: r.group_code ? (nhom.get(r.group_code) ?? null) : null,
       attributeCode: r.attribute_code, valueCode: r.value_code,
       tenDacDiem: r.value_code ? (tenDD.get(r.value_code)?.dacDiem ?? null) : null, tenGiaTri: r.value_code ? (tenDD.get(r.value_code)?.giaTri ?? null) : null,
@@ -513,7 +583,8 @@ const CAM_CAP_MAC_DINH = () => error(403, "forbidden", "Chỉ Quản lý bán h�
 const CS_DA_DOI = () => error(409, "stale", "Cấp cho đối tác tự đăng ký vừa được người khác đặt. Tải lại trang.");
 /** Mỗi loại trong danh sách được hưởng (tên từ parties) kèm dòng chính sách hiệu lực lúc `luc`; các cấp đang bật. Chỉ mã, tên, mốc giờ. */
 async function docCapMacDinh(db: D1Database, luc: string): Promise<CapMacDinhResponse> {
-  const [huong, tenVai, muc, cs] = await Promise.all([beneficiaryRolesAll(db), tenLoaiVai(db), rateTiers(db), csDangKyHieuLuc(db, luc)]);
+  const [tatCaHuong, tenVai, muc, cs, loaiXoa] = await Promise.all([beneficiaryRolesAll(db), tenLoaiVai(db), rateTiers(db), csDangKyHieuLuc(db, luc), maLoaiDoiTacDaXoa(db)]);
+  const huong = tatCaHuong.filter((h) => !loaiXoa.has(h.role_type_code)); // ADR-0238 Phần 3 (Task 3, Bước 2): vai trò đã xoá rời màn; cấp đã xoá vốn đã khoá nên không có trong `cap`
   const mucTheoMa = new Map(muc.map((m) => [m.code, m]));
   const csTheoLoai = new Map(cs.map((r) => [r.role_type_code, r]));
   return {
@@ -544,20 +615,23 @@ export const pricingModule: AppModule = {
     // quyền nội bộ) KHÔNG đọc, không ghi bảng tỷ lệ / người bán: "có quyền Đối tác là áp" — `holdsPartner` cùng một điều kiện với ô quyền ở dòng đầu mỗi route.
     route("GET", "/api/pricing/hoa-hong", "office", async ({ env, staff }) => {
       if (!can(staff, "partner.commission.view") || holdsPartner(staff)) return FORBIDDEN();
-      const [dong, vaiHuong, tenVai] = await Promise.all([allRules(env.DB), beneficiaryRoles(env.DB), tenLoaiVai(env.DB)]);
+      const [tatCa, vaiHuong, tenVai, daXoa] = await Promise.all([allRules(env.DB), beneficiaryRoles(env.DB), tenLoaiVai(env.DB), maDichVuDaXoa(env.DB)]);
+      const dong = tatCa.filter((r) => r.catalog_code === null || !daXoa.has(r.catalog_code)); // ADR-0238 Phần 3 (nhóm I): bỏ dòng mức của dịch vụ ở Thùng rác (đã hết hạn — điều kiện Xoá)
       const homNay = vnToday(new Date());
       return json({ homNay, dong: dong.map((r) => dtoMuc(r, tenVai, homNay)), vai: vaiHuong.map((code) => ({ code, ten: tenVai.get(code) ?? code })) } satisfies CommissionRuleListResponse);
     }),
     // ADR-0238 Phần 2 (Task 6): mọi lệnh ghi mức / cấp riêng / điều khoản trỏ một HỒ SƠ gọi `chanGhiHoSoDaXoa` ngay sau ô quyền và lúc biết mã hồ sơ (thân hoặc dòng cũ), trước
     // kiểm phần còn lại của thân và lô ghi: hồ sơ ở Thùng rác ⇒ 410. Ghế ghi mức đều xem được Danh bạ (party.view) nên 410 không cho ai dò; trigger 0198 là lớp hai.
-    route("POST", "/api/pricing/hoa-hong", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/hoa-hong", "office", async ({ env, request, staff, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanMuc(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
       const daXoa = await chanGhiHoSoDaXoa(v.targetPartyId);
       if (daXoa) return daXoa;
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = (await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null)) ?? (await chanGhiCauHinhDaXoa("loai_doi_tac", v.targetRoleCode)); // ADR-0238 Phần 3 (ruling 1): dịch vụ / vai trò ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const chanSo = await kiemSoMucMoi(env.DB, v, { scope: v.scope, catalogCode: v.catalogCode });
       if (chanSo) return chanSo;
       const tenVai = await tenLoaiVai(env.DB);
@@ -573,11 +647,13 @@ export const pricingModule: AppModule = {
       return kemLocation(json({ dong: dtoMuc(dong!, tenVai, vnToday(new Date())) }, 201), "/hoa-hong");
     }),
     // «Ngừng» (ADR-0148 Q4): đặt hoặc rút ngắn ngày kết thúc; dòng đã có đơn chụp không đóng qua ngày đã chụp, không đóng lùi trước hôm qua (`kiemNgung`).
-    route("POST", "/api/pricing/hoa-hong/:id/dong", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/dong", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
+      const mucXoa = await chanGhiCauHinhDaXoa("muc", row.id); // ADR-0238 Phần 3 (ruling 1): mức ở Thùng rác ⇒ 410 TRƯỚC lô (trigger 0199 khoá mọi câu sửa của nó)
+      if (mucXoa) return mucXoa;
       const chup = await ngayChupCua(hoiDaChup, qMuc(row));
       if (chup instanceof Response) return chup;
       const den = kiemNgung({ raw: await readJson(request), cu: dongCoNgay(row), ngayChup: chup.ngay, homNay: vnToday(new Date()) });
@@ -594,12 +670,14 @@ export const pricingModule: AppModule = {
       return json({ dong: dtoMuc((await ruleById(env.DB, id))!, tenVai, vnToday(new Date())) });
     }),
     // «Đổi» một dòng mức đang áp dụng (đặc tả A3): ngừng dòng cũ hết ngày liền trước `tuNgay` và mở dòng mới (cùng đích, cùng phạm vi) trong MỘT lô. Thân chỉ mang phần mức + ngày + ghi chú.
-    route("POST", "/api/pricing/hoa-hong/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
-      const daXoa = await chanGhiHoSoDaXoa(row.target_party_id);
+      // ADR-0238 Phần 3 (ruling 1): mức cũ, dịch vụ / vai trò / cấp mà dòng thay thế chép từ dòng cũ ở Thùng rác ⇒ 410 TRƯỚC lô.
+      const daXoa = (await chanGhiHoSoDaXoa(row.target_party_id)) ?? (await chanGhiCauHinhDaXoa("dich_vu", row.catalog_code)) ?? (await chanGhiCauHinhDaXoa("muc", row.id))
+        ?? (await chanGhiCauHinhDaXoa("loai_doi_tac", row.target_role_code)) ?? (await chanGhiCauHinhDaXoa("cap", row.target_tier_code));
       if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanDoiMuc(body);
@@ -635,15 +713,20 @@ export const pricingModule: AppModule = {
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
+      // ADR-0238 Phần 3 (ruling 2): mở thẳng mức ở Thùng rác ⇒ 410 cho ghế xem được (sau ô quyền); Toàn quyền mở được.
+      const moThang = await xetMoThangDaXoa(staff, () => mucTrongThungRac(env.DB, row.id));
+      if ("chan" in moThang) return moThang.chan;
       const chup = await ngayChupCua(hoiDaChup, qMuc(row));
       return chup instanceof Response ? chup : xemTruoc(row, chup.ngay);
     }),
-    route("POST", "/api/pricing/hoa-hong/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/hoa-hong/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await ruleById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy dòng mức.");
-      const daXoa = await chanGhiHoSoDaXoa(row.target_party_id);
+      // ADR-0238 Phần 3 (ruling 1): mức cũ, dịch vụ / vai trò / cấp mà dòng thay thế chép từ dòng cũ ở Thùng rác ⇒ 410 TRƯỚC lô.
+      const daXoa = (await chanGhiHoSoDaXoa(row.target_party_id)) ?? (await chanGhiCauHinhDaXoa("dich_vu", row.catalog_code)) ?? (await chanGhiCauHinhDaXoa("muc", row.id))
+        ?? (await chanGhiCauHinhDaXoa("loai_doi_tac", row.target_role_code)) ?? (await chanGhiCauHinhDaXoa("cap", row.target_tier_code));
       if (daXoa) return daXoa;
       const body = await readJson(request);
       const than = kiemThanDoiMuc(body);
@@ -716,15 +799,19 @@ export const pricingModule: AppModule = {
       const homNay = vnToday(new Date());
       return json({ homNay, luat: await dtoLuatBan(env.DB, await danhSachLuatBan(env.DB), homNay) } satisfies LuatBanListResponse);
     }),
-    route("POST", "/api/pricing/luat-ban", "office", async ({ env, request, staff }) => {
+    route("POST", "/api/pricing/luat-ban", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "sales.block.write") || holdsPartner(staff)) return FORBIDDEN_LB();
       const homNay = vnToday(new Date());
       const kq = kiemThanLuatBan(await readJson(request), homNay);
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
+      const loaiXoa = await chanGhiCauHinhDaXoa("loai_doi_tac", v.roleTypeCode); // ADR-0238 Phần 3 (ruling 1): vai trò ở Thùng rác ⇒ 410 trước kiểm trạng thái
+      if (loaiXoa) return loaiXoa;
       // ADR-0146 Đ1: loại phải nằm trong danh sách được hưởng và đang bật (trigger `prc_sales_block_role_ok` là lưới CSDL).
       if (!(await beneficiaryRoles(env.DB)).includes(v.roleTypeCode)) return error(400, "invalid_input", "Vai trò này không nằm trong danh sách được hưởng hoặc đang tắt.");
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = (await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null)) ?? (await chanGhiCauHinhDaXoa("loai_doi_tac", v.roleTypeCode)); // ADR-0238 Phần 3 (ruling 1)
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       if (v.scope === "ATTRIBUTE") {
         // ADR-0152 Đ2 tiêu chí 13 (+ siết sau KĐL-1): giá trị thuộc đúng đặc điểm, giá trị và đặc điểm cha đang bật — kiểm TRƯỚC khi chạm CSDL (trigger `prc_sales_block_value_ok` là lưới).
         const gt = await coGiaTri(env.DB, v.valueCode!);
@@ -790,10 +877,12 @@ export const pricingModule: AppModule = {
     // Mã định danh 5.26 (đặc tả 2026-10-31 §3, §3b): đổi tên + sửa ghi chú. Thân { ten?, ghiChu?, updatedAt } — vắng trường = giữ nguyên, `ghiChu` rỗng = xoá; `updatedAt` là khoá
     // lạc quan (null = dòng chưa từng sửa). Thứ tự: quyền → khuôn mã → CHỈ dòng có trong danh sách được hưởng (năm loại có sẵn + loại tự thêm; lớp hai là giới hạn của câu SQL)
     // → luật tên / ghi chú → không đổi gì ⇒ trả bản hiện tại, không ghi → MỘT lô: UPDATE có điều kiện, nhật ký đổi tên và / hoặc ghi chú.
-    route("PATCH", "/api/pricing/loai-doi-tac/:code", "office", async ({ env, params, request, staff }) => {
+    route("PATCH", "/api/pricing/loai-doi-tac/:code", "office", async ({ env, params, request, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const code = params.code!;
       if (!MA_RE.test(code)) return LOAI_KHONG_CO();
+      const loaiXoa = await chanGhiCauHinhDaXoa("loai_doi_tac", code); // ADR-0238 Phần 3 (ruling 1): vai trò ở Thùng rác ⇒ 410
+      if (loaiXoa) return loaiXoa;
       // Lớp một: route chỉ nhận đúng danh sách được hưởng; câu SQL của parties là lớp hai thô hơn (is_partner_label = 1 OR role_group = 'EXTERNAL').
       const hienTai = (await docLoaiDoiTac(env.DB)).find((x) => x.code === code);
       if (!hienTai) return LOAI_KHONG_CO();
@@ -814,12 +903,16 @@ export const pricingModule: AppModule = {
       if (dongDaDong(res)) return error(409, "da_doi", "Vai trò này vừa được người khác sửa, mở lại để xem bản mới.");
       return json({ loai: (await docLoaiDoiTac(env.DB)).find((x) => x.code === code)! } satisfies LoaiDoiTacResponse);
     }),
-    route("POST", "/api/pricing/loai-doi-tac/:code/tat", "office", async ({ env, params, staff }) => {
+    route("POST", "/api/pricing/loai-doi-tac/:code/tat", "office", async ({ env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
+      const loaiXoa = await chanGhiCauHinhDaXoa("loai_doi_tac", params.code); // ADR-0238 Phần 3 (ruling 1)
+      if (loaiXoa) return loaiXoa;
       return doiTrangThaiLoai(env.DB, params.code!, false, staff.id);
     }),
-    route("POST", "/api/pricing/loai-doi-tac/:code/bat", "office", async ({ env, params, staff }) => {
+    route("POST", "/api/pricing/loai-doi-tac/:code/bat", "office", async ({ env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
+      const loaiXoa = await chanGhiCauHinhDaXoa("loai_doi_tac", params.code); // ADR-0238 Phần 3 (ruling 1)
+      if (loaiXoa) return loaiXoa;
       return doiTrangThaiLoai(env.DB, params.code!, true, staff.id);
     }),
     // ADR-0117 lần 2: MỨC TA dùng chung. Tạo / tắt / bật mức, thêm dòng cho mức, gắn loại↔mức theo ngày, kết thúc gắn: Kế toán, Quản trị, Toàn quyền (ô partner.commission.write);
@@ -846,9 +939,11 @@ export const pricingModule: AppModule = {
       return kemLocation(json({ muc: (await docMucTa(env.DB, vnToday(new Date()))).find((m) => m.code === code)! } satisfies MucTaResponse, 201), "/hoa-hong");
     }),
     // Mã định danh 5.26 (đặc tả 2026-10-31 §3): đổi tên + sửa ghi chú cấp đại lý, cùng khuôn với loại đối tác. Cấp đang khoá vẫn sửa được. Trùng tên do UNIQUE `name_key` quyết ⇒ 409 muc_trung (loiBang).
-    route("PATCH", "/api/pricing/muc-ta/:code", "office", async ({ env, params, request, staff }) => {
+    route("PATCH", "/api/pricing/muc-ta/:code", "office", async ({ env, params, request, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const code = params.code!;
+      const capXoa = await chanGhiCauHinhDaXoa("cap", MUC_TA_RE.test(code) ? code : null); // ADR-0238 Phần 3 (ruling 1): cấp ở Thùng rác ⇒ 410
+      if (capXoa) return capXoa;
       const hienTai = MUC_TA_RE.test(code) ? (await docMucTa(env.DB, vnToday(new Date()))).find((m) => m.code === code) : undefined;
       if (!hienTai) return MUC_KHONG_CO();
       let khoa = "";
@@ -866,11 +961,13 @@ export const pricingModule: AppModule = {
       if (dongDaDong(res)) return error(409, "da_doi", "Cấp độ đại lý này vừa được người khác sửa, mở lại để xem bản mới.");
       return json({ muc: (await docMucTa(env.DB, vnToday(new Date()))).find((m) => m.code === code)! } satisfies MucTaResponse);
     }),
-    route("POST", "/api/pricing/muc-ta/gan", "office", async ({ env, request, staff }) => {
+    route("POST", "/api/pricing/muc-ta/gan", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanGan(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
+      const daXoa = (await chanGhiCauHinhDaXoa("loai_doi_tac", v.roleTypeCode)) ?? (await chanGhiCauHinhDaXoa("cap", v.tierCode)); // ADR-0238 Phần 3 (ruling 1)
+      if (daXoa) return daXoa;
       const muc = await timMuc(env.DB, v.tierCode);
       if (!muc) return MUC_KHONG_CO();
       const tenVai = await tenLoaiVai(env.DB);
@@ -909,13 +1006,15 @@ export const pricingModule: AppModule = {
       return json({ gan: dtoGan((await roleTierById(env.DB, id))!, tenVai, tenMuc, vnToday(new Date())) });
     }),
     // «Đổi chính sách» của một loại (đặc tả A3): ngừng gắn cũ hết ngày liền trước `tuNgay` và gắn loại đó vào mức mới từ `tuNgay` trong MỘT lô (khuôn «Đổi mức»).
-    route("POST", "/api/pricing/muc-ta/gan/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/muc-ta/gan/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await roleTierById(env.DB, id) : null;
       if (!row) return error(404, "not_found", "Không tìm thấy lần áp dụng cấp độ đại lý này cho vai trò.");
       const than = kiemThanDoiChinhSach(await readJson(request));
       if (!than.ok) return error(400, "invalid_input", than.message);
+      const daXoa = (await chanGhiCauHinhDaXoa("loai_doi_tac", row.role_type_code)) ?? (await chanGhiCauHinhDaXoa("cap", than.value.tierCode)); // ADR-0238 Phần 3 (ruling 1): gắn mới chép vai trò của gắn cũ
+      if (daXoa) return daXoa;
       const chup = await ngayChupCua(hoiDaChup, qGanLoai(row));
       if (chup instanceof Response) return chup;
       const homNay = vnToday(new Date());
@@ -948,7 +1047,7 @@ export const pricingModule: AppModule = {
       const chup = await ngayChupCua(hoiDaChup, qGanLoai(row));
       return chup instanceof Response ? chup : xemTruoc(row, chup.ngay);
     }),
-    route("POST", "/api/pricing/muc-ta/gan/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup }) => {
+    route("POST", "/api/pricing/muc-ta/gan/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await roleTierById(env.DB, id) : null;
@@ -956,6 +1055,8 @@ export const pricingModule: AppModule = {
       const body = await readJson(request);
       const than = kiemThanSuaGan(body);
       if (!than.ok) return error(400, "invalid_input", than.message);
+      const daXoa = (await chanGhiCauHinhDaXoa("loai_doi_tac", row.role_type_code)) ?? (await chanGhiCauHinhDaXoa("cap", than.value.tierCode)); // ADR-0238 Phần 3 (ruling 1)
+      if (daXoa) return daXoa;
       const mucMoi = await timMuc(env.DB, than.value.tierCode);
       if (!mucMoi) return MUC_KHONG_CO();
       const chup = await ngayChupCua(hoiDaChup, qGanLoai(row));
@@ -980,23 +1081,31 @@ export const pricingModule: AppModule = {
       const [cu, moi, dongRieng] = await Promise.all([roleTierById(env.DB, id), roleTierById(env.DB, moiId), roleRulesForTierLink(env.DB, row.role_type_code, than.value.validFrom, than.value.validTo)]);
       return json({ duong: k.duong, cu: dtoGan(cu!, tenVai, tenMuc, homNay), moi: dtoGan(moi!, tenVai, tenMuc, homNay), dongRieng: dongRieng.map((r) => dtoMuc(r, tenVai, homNay)) } satisfies SuaGanLoaiResponse);
     }),
-    route("POST", "/api/pricing/muc-ta/:code/tat", "office", async ({ env, params, staff }) => {
+    route("POST", "/api/pricing/muc-ta/:code/tat", "office", async ({ env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
+      const capXoa = await chanGhiCauHinhDaXoa("cap", MUC_TA_RE.test(params.code ?? "") ? params.code : null); // ADR-0238 Phần 3 (ruling 1)
+      if (capXoa) return capXoa;
       return doiTrangThaiMuc(env.DB, params.code!, false, staff.id);
     }),
-    route("POST", "/api/pricing/muc-ta/:code/bat", "office", async ({ env, params, staff }) => {
+    route("POST", "/api/pricing/muc-ta/:code/bat", "office", async ({ env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
+      const capXoa = await chanGhiCauHinhDaXoa("cap", MUC_TA_RE.test(params.code ?? "") ? params.code : null); // ADR-0238 Phần 3 (ruling 1)
+      if (capXoa) return capXoa;
       return doiTrangThaiMuc(env.DB, params.code!, true, staff.id);
     }),
     // Thêm MỘT DÒNG cho mức (đích = mức). Mức đã tắt ⇒ trigger chặn (409 muc_tat). Đóng dòng: route đóng dòng chung.
-    route("POST", "/api/pricing/muc-ta/:code/dong", "office", async ({ env, request, params, staff }) => {
+    route("POST", "/api/pricing/muc-ta/:code/dong", "office", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const muc = await timMuc(env.DB, params.code!);
       if (!muc) return MUC_KHONG_CO();
+      const capXoa = await chanGhiCauHinhDaXoa("cap", muc.code); // ADR-0238 Phần 3 (ruling 1): cấp ở Thùng rác ⇒ 410
+      if (capXoa) return capXoa;
       const kq = kiemThanDongMucTa(await readJson(request), muc.code);
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const chanSo = await kiemSoMucMoi(env.DB, v, { scope: v.scope, catalogCode: v.catalogCode });
       if (chanSo) return chanSo;
       const at = new Date().toISOString();
@@ -1045,10 +1154,12 @@ export const pricingModule: AppModule = {
     }),
     // Đặt: ô MỚI `partner.signup_tier.write` (Quản lý bán hàng, Quản trị, Toàn quyền — Kế toán KHÔNG). Chỉ chọn trong cấp đang bật; không tạo cấp, không sửa mức, không đổi cấp riêng đã có.
     // MỘT lô: câu chèn có khoá lạc quan (dòng hiệu lực đã thấy) → nhật ký `changes() > 0` mang loại, cấp cũ, cấp mới. Chỉ áp cho phiếu duyệt về sau (lô duyệt đọc dòng hiệu lực lúc duyệt).
-    route("POST", "/api/pricing/cap-mac-dinh", "office", async ({ env, request, staff }) => {
+    route("POST", "/api/pricing/cap-mac-dinh", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.signup_tier.write") || holdsPartner(staff)) return CAM_CAP_MAC_DINH();
       const k = kiemThanCapMacDinh(await readJson(request));
       if (!k.ok) return error(400, "invalid_input", k.message);
+      const daXoa = (await chanGhiCauHinhDaXoa("loai_doi_tac", k.loai)) ?? (await chanGhiCauHinhDaXoa("cap", k.muc)); // ADR-0238 Phần 3 (ruling 1)
+      if (daXoa) return daXoa;
       const at = new Date().toISOString();
       const [huong, tenVai, hienTai] = await Promise.all([beneficiaryRolesAll(env.DB), tenLoaiVai(env.DB), csDangKyCuaLoai(env.DB, k.loai, at)]);
       if (!huong.some((h) => h.role_type_code === k.loai && h.active === 1)) return error(400, "invalid_input", "Vai trò này không nằm trong danh sách được hưởng hoa hồng hoặc đã tắt.");
@@ -1077,7 +1188,7 @@ export const pricingModule: AppModule = {
     }),
     // ADR-0138: gắn mức TA RIÊNG cho một hồ sơ đối tác (Kế toán, Quản trị, Toàn quyền — `partner.commission.write`; giữ quyền Đối tác thì không). CSDL chặn: hồ sơ không mang
     // loại được hưởng, mức tắt, chồng ngày. Một lô: câu ghi → nhật ký (chỉ tên mức + ngày). Trả lại khối «Hoa hồng hiện hành» của hồ sơ.
-    route("POST", "/api/pricing/ho-so/:id/muc-rieng", "office", async ({ env, request, params, staff, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/ho-so/:id/muc-rieng", "office", async ({ env, request, params, staff, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const partyId = params.id!;
       if (!PARTY_RE.test(partyId)) return error(400, "invalid_input", "Mã hồ sơ không hợp lệ.");
@@ -1086,6 +1197,8 @@ export const pricingModule: AppModule = {
       const kq = kiemThanGanRieng(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
       const v = kq.value;
+      const capXoa = await chanGhiCauHinhDaXoa("cap", v.tierCode); // ADR-0238 Phần 3 (ruling 1)
+      if (capXoa) return capXoa;
       const muc = await timMuc(env.DB, v.tierCode);
       if (!muc) return MUC_KHONG_CO();
       const at = new Date().toISOString();
@@ -1117,7 +1230,7 @@ export const pricingModule: AppModule = {
     }),
     // ADR-0151 «Đổi cấp riêng»: ngừng cấp riêng cũ hết ngày liền trước `tuNgay` và mở cấp mới cho cùng hồ sơ từ `tuNgay` (không thời hạn) trong MỘT lô (khuôn route Đổi của
     // loại, `/muc-ta/gan/:id/doi`). Thân { muc, tuNgay }; hồ sơ lấy từ dòng cũ. Trả lại khối «Hoa hồng hiện hành» của hồ sơ (khuôn ba lệnh anh em đặt, ngừng, sửa).
-    route("POST", "/api/pricing/muc-rieng/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/muc-rieng/:id/doi", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await partyTierById(env.DB, id) : null;
@@ -1126,6 +1239,8 @@ export const pricingModule: AppModule = {
       if (daXoa) return daXoa;
       const than = kiemThanDoiChinhSach(await readJson(request));
       if (!than.ok) return error(400, "invalid_input", than.message);
+      const capXoa = await chanGhiCauHinhDaXoa("cap", than.value.tierCode); // ADR-0238 Phần 3 (ruling 1)
+      if (capXoa) return capXoa;
       const chup = await ngayChupCua(hoiDaChup, qGanRieng(row));
       if (chup instanceof Response) return chup;
       const homNay = vnToday(new Date());
@@ -1158,7 +1273,7 @@ export const pricingModule: AppModule = {
       const chup = await ngayChupCua(hoiDaChup, qGanRieng(row));
       return chup instanceof Response ? chup : xemTruoc(row, chup.ngay);
     }),
-    route("POST", "/api/pricing/muc-rieng/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/muc-rieng/:id/sua", "office", async ({ env, request, params, staff, hoiDaChup, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "partner.commission.write") || holdsPartner(staff)) return FORBIDDEN();
       const id = params.id!;
       const row = PARTY_RE.test(id) ? await partyTierById(env.DB, id) : null;
@@ -1168,6 +1283,8 @@ export const pricingModule: AppModule = {
       const body = await readJson(request);
       const than = kiemThanSuaGan(body);
       if (!than.ok) return error(400, "invalid_input", than.message);
+      const capXoa = await chanGhiCauHinhDaXoa("cap", than.value.tierCode); // ADR-0238 Phần 3 (ruling 1)
+      if (capXoa) return capXoa;
       const mucMoi = await timMuc(env.DB, than.value.tierCode);
       if (!mucMoi) return MUC_KHONG_CO();
       const chup = await ngayChupCua(hoiDaChup, qGanRieng(row));
@@ -1205,12 +1322,22 @@ export const pricingModule: AppModule = {
         if (!l || !l.dangBat) return error(400, "invalid_input", "Vai trò này không có trong danh sách được hưởng hoa hồng hoặc đã tắt.");
         theoLoai = { code: l.code, ten: l.ten };
       }
+      // ADR-0238 Phần 3 (ruling 23 (2)): mã dịch vụ đầu vào ở Thùng rác ⇒ 410 TRƯỚC khi chọn cho ghế văn phòng; Toàn quyền xem đủ (ruling 2). Nhánh `loai` giữ nguyên (vai trò đã xoá
+      // luôn đã tắt ⇒ 400 ở trên).
+      const vaoXoa = await xetMoThangDaXoa(staff, () => dichVuTrongThungRac(env.DB, dichVu));
+      if ("chan" in vaoXoa) return vaoXoa.chan;
       const [bang, tenVai] = await Promise.all([docBangChoChup(env.DB, { bookerPartyId: theoLoai ? null : doiTac, catalogCodes: [dichVu], ngay }), tenLoaiVai(env.DB)]);
       // Tra theo loại: người hưởng dựng sẵn, chuỗi rỗng không khớp hồ sơ nào ⇒ bậc 1–3 và 10–12 không bao giờ khớp; ganRieng bỏ trống. Cùng MỘT chonMuc.
       const nh: NguoiHuong = theoLoai ? { loai: "HUONG", partyId: "", vai: [theoLoai.code] } : bang.nguoiHuong;
       const nguoiHuong = theoLoai ? { loai: "HUONG" as const, vai: [theoLoai.code] } : { loai: nh.loai, vai: nh.loai === "HUONG" ? nh.vai.map((c) => tenVai.get(c) ?? c) : [] };
       const them = theoLoai ? { theoLoai } : {};
-      const kq = chonMuc({ nguoiHuong: nh, ngay, catalogCode: dichVu, groupCode: bang.nhom.get(dichVu) ?? null, dong: bang.muc, gan: bang.gan, ganRieng: theoLoai ? [] : bang.ganRieng });
+      const ganRieng = theoLoai ? [] : bang.ganRieng;
+      const chon = { nguoiHuong: nh, ngay, catalogCode: dichVu, groupCode: bang.nhom.get(dichVu) ?? null, dong: bang.muc, gan: bang.gan, ganRieng };
+      const kq = chonMuc(chon);
+      // Ruling 23 (1), (3): chọn trên ĐỦ ứng viên (không bỏ dòng nào, không tính mức thay thế); kết quả được chọn QUA cấu hình ở Thùng rác — dòng thắng, dịch vụ / vai trò / cấp dòng
+      // thắng trỏ tới, cấp của gắn vai trò↔cấp hay cấp riêng dùng để chọn ở ngày đó — ⇒ 410 cho ghế văn phòng, kể cả «thiếu mức»; Toàn quyền xem đủ. DTO không đổi.
+      const chamXoa = await xetMoThangDaXoa(staff, () => thuTraChamCauHinhDaXoa(env.DB, { kq, chon }));
+      if ("chan" in chamXoa) return chamXoa.chan;
       if (kq.trangThai === "NONE") return json({ ngay, nguoiHuong, ...them, ketQua: { trangThai: "NONE" } } satisfies ThuTraResponse);
       if (kq.trangThai === "MISSING") return json({ ngay, nguoiHuong, ...them, ketQua: { trangThai: "MISSING", lyDo: NHAN_LY_DO_THIEU[kq.lyDo] } } satisfies ThuTraResponse);
       const dong = await ruleById(env.DB, kq.dong.id);
@@ -1219,14 +1346,16 @@ export const pricingModule: AppModule = {
     }),
     route("GET", "/api/pricing/cung-ung", "office", async ({ env, staff }) => {
       if (!can(staff, "supply.terms.view") || holdsPartner(staff)) return FORBIDDEN();
-      const [dong, ncc, cty] = await Promise.all([allTerms(env.DB), suppliers(env.DB), ownerCompany(env.DB)]);
+      const [tatCa, ncc, cty, dvXoa] = await Promise.all([allTerms(env.DB), suppliers(env.DB), ownerCompany(env.DB), maDichVuDaXoa(env.DB)]);
+      // ADR-0238 Phần 3 (ruling 16, Task 4): bỏ điều khoản của dịch vụ ở Thùng rác (đều đã hết — điều kiện Xoá); dòng giữ nguyên, `terms_on` (chụp, tính tiền) không lọc (ruling 4).
+      const dong = tatCa.filter((r) => r.catalog_code === null || !dvXoa.has(r.catalog_code));
       const homNay = vnToday(new Date());
       return json({
         homNay, dong: dong.map((r) => dtoDk(r, cty?.partyId ?? null, homNay)), nhaCungCap: ncc.map((r) => ({ partyId: r.id, ten: r.display_name })),
         congTyChu: cty ? { partyId: cty.partyId, ten: cty.displayName } : null,
       } satisfies SupplyTermListResponse);
     }),
-    route("POST", "/api/pricing/cung-ung", "office", async ({ env, request, staff, chanGhiHoSoDaXoa }) => {
+    route("POST", "/api/pricing/cung-ung", "office", async ({ env, request, staff, chanGhiHoSoDaXoa, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "supply.terms.write") || holdsPartner(staff)) return FORBIDDEN();
       const kq = kiemThanDieuKhoan(await readJson(request));
       if (!kq.ok) return error(400, "invalid_input", kq.message);
@@ -1239,7 +1368,9 @@ export const pricingModule: AppModule = {
       const supplierPartyId = v.sellerPartyId === cty.partyId ? null : v.sellerPartyId;
       // Trigger chỉ kiểm "có nhà cung cấp ⇔ người bán không phải công ty", còn "có nhà cung cấp ⇔ có tỷ lệ" là ràng buộc CHECK của bảng (lỗi không có mã) ⇒ kiểm trước ở đây.
       if ((supplierPartyId === null) !== (v.costRateBp === null)) return error(400, "invalid_input", CAU_TY_LE_MUA_LAI);
-      if (v.scope === "SERVICE" && !(await getEffectiveServices(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.scope === "SERVICE" ? v.catalogCode : null); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (v.scope === "SERVICE" && !(await danhMucConSong(env.DB, [v.catalogCode!])).has(v.catalogCode!)) return error(400, "invalid_input", "Không có dịch vụ này trong danh mục.");
       const at = new Date().toISOString();
       const id = crypto.randomUUID();
       const phamVi = v.scope === "ALL" ? "mọi dịch vụ" : v.scope === "GROUP" ? `nhóm ${v.groupCode}` : `dịch vụ ${v.catalogCode}`;
@@ -1298,5 +1429,6 @@ export const pricingModule: AppModule = {
     }),    ...chuongTrinhPhiDonRoutes, // ADR-0218 Đ2: chương trình miễn phí đưa đón (chuong-trinh-phi-don-route.ts)
     ...giamPhiDonRoutes, // ADR-0218 Đ1.4: mức giảm phí đưa đón theo cấp (giam-phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của tests/audit/gom-route.mjs)
     ...phiDonRoutes, // ADR-0147 Đ2: bảng phí đưa đón (phi-don-route.ts; đã khai ở TEP_ROUTE_PHU của tests/audit/gom-route.mjs)
+    ...thungRacHoaHongRoutes(), // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục / Thùng rác của vai trò, cấp độ đại lý, mức hoa hồng (thung-rac-route.ts; TEP_ROUTE_PHU)
   ],
 };

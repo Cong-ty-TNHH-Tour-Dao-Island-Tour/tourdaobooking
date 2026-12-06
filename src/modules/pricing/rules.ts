@@ -10,7 +10,7 @@ import { sinhMa } from "../../shared/ma-dinh-danh.ts";
 import { coSoHoacEmail } from "../../shared/ghi-chu-danh-muc.ts";
 import { addDays, ngayDayDu } from "../../shared/vn-date.ts";
 import type { CapHienHanhDto, NguonCap } from "../../shared/contracts.ts";
-import { nutDoiNgung } from "../../shared/hoa-hong-hien-thi.ts"; // «đổi được không» của cột cấp: CÙNG hàm với nút Đổi / Ngừng của trang Hoa hồng (khớp `kiemDoi`)
+import { conApHoacSap, nutDoiNgung } from "../../shared/hoa-hong-hien-thi.ts"; // «đổi được không» của cột cấp: CÙNG hàm với nút Đổi / Ngừng của trang Hoa hồng (khớp `kiemDoi`)
 
 // Phép tính tiền MỘT dòng (làm tròn nửa lên, hoa hồng, giá vốn, `tinhDongDoiTac`) và kiểu bản chụp nằm ở src/shared/hoa-hong-dong.ts để `orders/thuong-mai.ts` (DTO) chạy được bằng node trực tiếp
 // mà không nhập index.ts của module khác; ở đây chỉ tái xuất — vẫn MỘT định nghĩa (Task 5, Ruling ở sổ thi công).
@@ -61,6 +61,12 @@ export type KetQuaMuc = { trangThai: "NONE" } | { trangThai: "SET"; dong: DongMu
 export type KetQuaDieuKhoan = { trangThai: "SET"; dong: DongDieuKhoan } | { trangThai: "MISSING" };
 
 export const hieuLuc = (d: { validFrom: string; validTo: string | null }, ngay: string): boolean => d.validFrom <= ngay && (d.validTo === null || d.validTo >= ngay);
+/**
+ * ADR-0238 Phần 3 (Task 3; ruling 11): mức đã NGỪNG (ngày cuối trước `homNay`) hoặc đã HUỶ — điều kiện bắt buộc để xoá mức. ĐÚNG phủ định của bộ lọc «Đang và sắp áp dụng» của màn
+ * (`conApHoacSap`, với `conHieuLuc` = chưa huỷ và `hieuLuc` như `dtoMuc`); CÙNG định nghĩa với trigger `xoa_muc_trash_chua_tat` (bài src/thung-rac-hoa-hong.test.ts so hai chiều).
+ */
+export const mucDaNgungHoacHuy = (d: { validFrom: string; validTo: string | null; daHuy: boolean }, homNay: string): boolean =>
+  !conApHoacSap({ conHieuLuc: !d.daHuy && hieuLuc(d, homNay), denNgay: d.validTo, daHuy: d.daHuy }, homNay);
 
 export function nguoiHuongCua(v: {
   bookerPartyId: string | null;
@@ -133,6 +139,26 @@ export function chonMuc(v: {
     }
   }
   return { trangThai: "MISSING", lyDo: "NO_RULE" };
+}
+
+/**
+ * ADR-0238 Phần 3 (ruling 23 (3)(c); đợt sửa cuối n1 của soát Task 4): các CẤP mà `chonMuc` THẬT SỰ DÙNG ĐỂ CHỌN kết quả `kq` (cùng đầu vào `v`) — «Thử tra» chỉ trả 410 khi một cấp trong tập
+ * này ở Thùng rác. Theo đúng thứ tự của `chonMuc`: bậc 1–6 không dùng cấp nào; bậc 10–12, hoặc thiếu mức vì có cấp riêng mà không dòng nào khớp ⇒ cấp riêng; bậc 7–9, hoặc thiếu mức ở bước
+ * cuối ⇒ cấp của gắn vai trò↔cấp đang hiệu lực. Ca duy nhất mơ hồ — «xung đột mức» khi không có cấp riêng (bậc 4–6 hay 7–9) — gọi lại CHÍNH `chonMuc` bỏ `gan`: kết quả không đổi ⇒
+ * xung đột ở bậc 4–6. Chỉ đọc; KHÔNG đổi `chonMuc` hay cách chọn (đường tính tiền, chụp bù giữ nguyên).
+ */
+export function capDungDeChon(v: Parameters<typeof chonMuc>[0], kq: KetQuaMuc): string[] {
+  const nh = v.nguoiHuong;
+  if (nh.loai !== "HUONG" || v.catalogCode === null || kq.trangThai === "NONE") return [];
+  const mucRieng = (v.ganRieng ?? []).find((g) => g.partyId === nh.partyId && hieuLuc(g, v.ngay))?.tierCode ?? null;
+  const capGan = [...new Set((v.gan ?? []).filter((g) => nh.vai.includes(g.roleTypeCode) && hieuLuc(g, v.ngay)).map((g) => g.tierCode))];
+  if (kq.trangThai === "SET") return kq.bac >= 10 ? (mucRieng === null ? [] : [mucRieng]) : kq.bac >= 7 ? capGan : [];
+  if (kq.lyDo === "NO_RULE") return mucRieng !== null ? [mucRieng] : capGan;
+  if (kq.lyDo === "RULE_CONFLICT" && mucRieng === null && capGan.length > 0) {
+    const boGan = chonMuc({ ...v, gan: [] });
+    return boGan.trangThai === "MISSING" && boGan.lyDo === "RULE_CONFLICT" ? [] : capGan;
+  }
+  return [];
 }
 
 /** Chọn điều khoản người bán (ADR-0078 điều 3): SERVICE > GROUP > ALL, hiệu lực ở `ngay`; dòng nhập tay luôn MISSING (A-14). */

@@ -26,10 +26,14 @@ const COT_MUC = `r.id, r.target_party_id, r.target_role_code, r.scope, r.catalog
 const COT_DK = `t.id, t.scope, t.catalog_code, t.group_code, t.seller_party_id, t.supplier_party_id, t.cost_rate_bp, t.valid_from_date, t.valid_to_date, t.note`;
 // ADR-0238 Phần 2 (Task 6 phần 2): dòng mức / điều khoản trỏ hồ sơ ở Thùng rác (chỉ dòng đã hết hạn hay đã huỷ — dòng còn hiệu lực / sắp áp chặn lệnh Xoá, P2-2) để nguyên tới khi
 // khôi phục và RỜI hai màn danh sách nhờ lọc đọc (view công bố v_pty_party_trash, cả tập hồ sơ). Câu theo NGÀY (rules_on, terms_on — tính tiền) và theo mã không đổi.
+// ADR-0238 Phần 3 (Task 3, Bước 2): cùng cách lọc đọc cho mức ĐÃ XOÁ và mức của vai trò / cấp đã xoá (dòng giữ nguyên — khôi phục y nguyên); `rules_on` / `rule_by_id` KHÔNG lọc (ruling 4).
 const MUC_TAT_CA = defineSql("pricing", "rules_all",
   `SELECT ${COT_MUC}, l.display_name AS target_name, mt.name AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id LEFT JOIN v_pty_party_label l ON l.id = r.target_party_id
      LEFT JOIN prc_rate_tier mt ON mt.code = r.target_tier_code
-   WHERE r.target_party_id IS NULL OR r.target_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t)
+   WHERE (r.target_party_id IS NULL OR r.target_party_id NOT IN (SELECT t.party_id FROM v_pty_party_trash t))
+     AND r.id NOT IN (SELECT x.rule_id FROM v_prc_commission_rule_trash x)
+     AND (r.target_tier_code IS NULL OR r.target_tier_code NOT IN (SELECT x.tier_code FROM v_prc_rate_tier_trash x))
+     AND (r.target_role_code IS NULL OR r.target_role_code NOT IN (SELECT x.role_type_code FROM v_pty_role_type_trash x))
    ORDER BY (r.voided_at IS NOT NULL), (r.valid_to_date IS NOT NULL), r.valid_from_date DESC, r.id`);
 const MUC_NGAY = defineSql("pricing", "rules_on",
   `SELECT ${COT_MUC}, NULL AS target_name, NULL AS tier_name FROM prc_commission_rule r LEFT JOIN prc_commission_rule_pax p ON p.rule_id = r.id
@@ -217,7 +221,7 @@ const GIOI_HAN_THEM = defineSql("pricing", "entry_limit_insert",
 
 // ===== Cấp cho đối tác tự đăng ký (ADR-0209; migration 0172) =====
 // MỘT đoạn «dòng hiệu lực của loại X lúc T» cho cả đọc lẫn ghi: `valid_from_at` lớn nhất ≤ T (UNIQUE theo loại + mốc nên không hoà). Đoạn nhận hai chỗ giữ tham số đặt tên ở nơi dùng.
-const HIEU_LUC = (loai: string, luc: string) =>
+export const HIEU_LUC = (loai: string, luc: string) =>
   `(SELECT e.id FROM prc_signup_tier_policy e WHERE e.role_type_code = ${loai} AND e.valid_from_at <= ${luc} ORDER BY e.valid_from_at DESC LIMIT 1)`;
 const CS_DK_HIEU_LUC = defineSql("pricing", "signup_tier_effective_all",
   `SELECT p.id, p.role_type_code, p.tier_code, p.valid_from_at FROM prc_signup_tier_policy p WHERE p.id = ${HIEU_LUC("p.role_type_code", "?1")}`);
@@ -415,3 +419,19 @@ export async function demThoaThuanCuaTap(db: D1Database, tap: readonly string[],
 }
 export const cauGacThoaThuanCuaTap = (db: D1Database, tap: readonly string[], homNay: string): D1PreparedStatement[] =>
   [GAC_DIEU_KHOAN, GAC_MUC_RIENG, GAC_CAP_RIENG].map((sql) => db.prepare(sql).bind(JSON.stringify(tap), homNay));
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2; kế hoạch «không còn gì đang áp theo») — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam). «Còn hiệu lực hoặc sắp áp» = CÙNG vế của
+// điều kiện Xoá hồ sơ ở trên (`DEM_MUC_RIENG_CUA_TAP`, `DEM_DIEU_KHOAN_CUA_TAP`: chưa huỷ, ngày cuối chưa qua). Câu đếm và câu gác từ CÙNG hằng. CHỈ gốc lắp ráp gọi.
+export const DEM_MUC_THEO_DICH_VU = `(SELECT count(*) FROM prc_commission_rule r WHERE r.scope = 'SERVICE' AND r.catalog_code = ?1 AND r.voided_at IS NULL
+     AND (r.valid_to_date IS NULL OR r.valid_to_date >= ?2))`;
+export const DEM_DIEU_KHOAN_THEO_DICH_VU = `(SELECT count(*) FROM prc_supply_term t WHERE t.scope = 'SERVICE' AND t.catalog_code = ?1
+     AND (t.valid_to_date IS NULL OR t.valid_to_date >= ?2))`;
+const VUONG_XOA_DICH_VU = defineSql("pricing", "xoa_dich_vu_vuong", cauDemVuongMau([["dv_muc_hoa_hong", DEM_MUC_THEO_DICH_VU], ["dv_dieu_khoan", DEM_DIEU_KHOAN_THEO_DICH_VU]]));
+const GAC_MUC_DICH_VU = defineSql("pricing", "xoa_dich_vu_gac_muc", gacTuDem("dv_muc_hoa_hong", DEM_MUC_THEO_DICH_VU));
+const GAC_DIEU_KHOAN_DICH_VU = defineSql("pricing", "xoa_dich_vu_gac_dieu_khoan", gacTuDem("dv_dieu_khoan", DEM_DIEU_KHOAN_THEO_DICH_VU));
+export async function demThoaThuanTheoDichVu(db: D1Database, ma: string, homNay: string): Promise<{ dv_muc_hoa_hong: number; dv_dieu_khoan: number }> {
+  const r = await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_muc_hoa_hong: number; dv_dieu_khoan: number }>();
+  return { dv_muc_hoa_hong: r?.dv_muc_hoa_hong ?? 0, dv_dieu_khoan: r?.dv_dieu_khoan ?? 0 };
+}
+export const cauGacThoaThuanTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement[] =>
+  [GAC_MUC_DICH_VU, GAC_DIEU_KHOAN_DICH_VU].map((sql) => db.prepare(sql).bind(ma, homNay));

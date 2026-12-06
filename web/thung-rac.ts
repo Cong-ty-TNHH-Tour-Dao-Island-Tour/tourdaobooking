@@ -6,11 +6,19 @@
 //     `POST /api/parties/:id/khoi-phuc` (hồ sơ trở lại y nguyên).
 //   - «Tài khoản»: `GET /api/staff/thung-rac` — tài khoản cùng hồ sơ của nó (một dòng; Quản lý tài khoản không liệt kê tài khoản đã xoá nên không có trang mở thẳng tài khoản — tên chỉ dẫn sang HỒ SƠ của nó ở Danh bạ qua `hoSoId`), «Khôi phục» →
 //     `POST /api/staff/:id/khoi-phuc` (tài khoản VẪN NGƯNG — ADR-0164 Đ5; «Quyền xoá» tính lại theo công tắc vai trò hiện hành — ADR-0240 L1).
+//   - ADR-0238 Phần 3 (Task 5a Bước 2) — bốn loại cấu hình: «Dịch vụ» (`GET /api/catalog/thung-rac`, «Khôi phục» → `POST /api/catalog/:code/khoi-phuc` — VẪN NGỪNG BÁN, mang giá đang có
+//     trên Google Sheet: P3-1); «Vai người dùng», «Cấp độ đại lý», «Mức hoa hồng» (MỘT lời gọi `GET /api/pricing/thung-rac` cho ba khối; «Khôi phục» → `POST /api/pricing/loai-doi-tac/:code/…`,
+//     `…/muc-ta/:code/…`, `…/hoa-hong/:id/khoi-phuc` — vẫn tắt / vẫn khoá / giữ thời hạn cũ). Không màn nào mở thẳng cấu hình đã xoá: dòng hiện đủ loại, mã, tên, ai xoá, lúc nào, lý do (Đ6).
 //   Lý do NULL (người xoá để trống — 0198) ⇒ «Không nêu lý do». Hộp «Khôi phục» dùng chung (`hopCoLyDo`, lý do BẮT BUỘC — kiemLyDoXoa).
 // Khối «Người giữ Quyền xoá» đã chuyển sang Quản lý tài khoản (ADR-0240 Đ4): ở đây chỉ còn lối sang.
-// Khuôn Danh sách của khung gốc (ADR-0222): rỗng / đang tải / lỗi là khuôn trạng thái chung trong khối; mỗi khối tải riêng (một khối lỗi không chặn hai khối kia). Không innerHTML.
+// Khuôn Danh sách của khung gốc (ADR-0222): rỗng / đang tải / lỗi là khuôn trạng thái chung trong khối; mỗi khối tải riêng (một khối lỗi không chặn khối khác — ba khối của bảng hoa hồng chung
+// một lời gọi nên lỗi cùng nhau, «Thử lại» tải lại cả ba). Không innerHTML.
 import { ApiError, api, type Api } from "./api";
-import { HAU_QUA_KHOI_PHUC_HO_SO, LOAI_DA_XOA, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa, type LoaiDaXoa, type LocDaXoa } from "../src/shared/du-lieu-da-xoa-hien-thi";
+import {
+  HAU_QUA_KHOI_PHUC_CAP, HAU_QUA_KHOI_PHUC_DICH_VU, HAU_QUA_KHOI_PHUC_HO_SO, HAU_QUA_KHOI_PHUC_LOAI, HAU_QUA_KHOI_PHUC_MUC, LOAI_DA_XOA, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo,
+  nutLocDaXoa, type LoaiDaXoa, type LocDaXoa,
+} from "../src/shared/du-lieu-da-xoa-hien-thi";
+import { NHAN_TRANG_THAI, nhanHieuLuc } from "../src/shared/hoa-hong-hien-thi";
 import { moTrang } from "../src/shared/muc-giao-dien";
 import { can } from "../src/shared/permissions";
 import { homeRedirect } from "../src/shared/start-page";
@@ -25,6 +33,10 @@ const khoi: Readonly<Record<LoaiDaXoa, { goc: HTMLElement; ds: HTMLElement; tt: 
   don: { goc: byId("tr-don"), ds: byId("tr-don-danh-sach"), tt: byId("tr-don-trang-thai") },
   ho_so: { goc: byId("tr-ho-so"), ds: byId("tr-ho-so-danh-sach"), tt: byId("tr-ho-so-trang-thai") },
   tai_khoan: { goc: byId("tr-tai-khoan"), ds: byId("tr-tai-khoan-danh-sach"), tt: byId("tr-tai-khoan-trang-thai") },
+  dich_vu: { goc: byId("tr-dich-vu"), ds: byId("tr-dich-vu-danh-sach"), tt: byId("tr-dich-vu-trang-thai") },
+  loai_doi_tac: { goc: byId("tr-loai-doi-tac"), ds: byId("tr-loai-doi-tac-danh-sach"), tt: byId("tr-loai-doi-tac-trang-thai") },
+  cap: { goc: byId("tr-cap"), ds: byId("tr-cap-danh-sach"), tt: byId("tr-cap-trang-thai") },
+  muc: { goc: byId("tr-muc"), ds: byId("tr-muc-danh-sach"), tt: byId("tr-muc-trang-thai") },
 };
 const locEl = byId("tr-loc");
 const lienKetQuyenXoa = byId("lien-ket-quyen-xoa");
@@ -139,8 +151,59 @@ function dongTaiKhoan(x: Api.TaiKhoanTrongThungRacDto): HTMLElement {
   return h("div", { class: "dong", "data-nut-xuong": "", "data-staff-id": x.id }, h("span", { class: "dong-chu" }, h("span", null, ten), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
 }
 
-/** Tải một khối: đếm cho hàng lọc, dòng hoặc câu rỗng; lỗi ⇒ khuôn lỗi máy chủ có «Thử lại» (chỉ khối đó). */
-async function taiKhoi<T>(loai: LoaiDaXoa, doc: () => Promise<T[]>, dong: (x: T) => HTMLElement, rong: string): Promise<void> {
+// ---- ADR-0238 Phần 3 (Task 5a Bước 2): bốn loại cấu hình. Dòng hiện tên · mã (Đ6); không lối mở thẳng (không màn nào hiện cấu hình đã xoá). ----------------------------------------
+function dongDichVu(x: Api.DichVuTrongThungRacDto): HTMLElement {
+  const nut = nutKhoiPhuc({
+    tieuDe: `Khôi phục dịch vụ ${x.ten}?`,
+    hauQua: HAU_QUA_KHOI_PHUC_DICH_VU,
+    duong: `/api/catalog/${encodeURIComponent(x.ma)}/khoi-phuc`,
+    baoXong: `Đã khôi phục dịch vụ ${x.ten}.`,
+    taiLai: taiDichVu,
+  });
+  return h("div", { class: "dong", "data-nut-xuong": "", "data-dich-vu": x.ma }, h("span", { class: "dong-chu" }, h("span", null, `${x.ten} · ${x.ma}`), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
+}
+
+function dongLoai(x: Api.LoaiDoiTacTrongThungRacDto): HTMLElement {
+  const nut = nutKhoiPhuc({
+    tieuDe: `Khôi phục vai trò ${x.ten}?`,
+    hauQua: HAU_QUA_KHOI_PHUC_LOAI,
+    duong: `/api/pricing/loai-doi-tac/${encodeURIComponent(x.ma)}/khoi-phuc`,
+    baoXong: `Đã khôi phục vai trò ${x.ten}.`,
+    taiLai: taiHoaHong,
+  });
+  return h("div", { class: "dong", "data-nut-xuong": "", "data-loai-doi-tac": x.ma }, h("span", { class: "dong-chu" }, h("span", null, `${x.ten} · ${x.ma}`), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
+}
+
+function dongCap(x: Api.CapTrongThungRacDto): HTMLElement {
+  const nut = nutKhoiPhuc({
+    tieuDe: `Khôi phục cấp độ đại lý ${x.ten}?`,
+    hauQua: HAU_QUA_KHOI_PHUC_CAP,
+    duong: `/api/pricing/muc-ta/${encodeURIComponent(x.ma)}/khoi-phuc`,
+    baoXong: `Đã khôi phục cấp độ đại lý ${x.ten}.`,
+    taiLai: taiHoaHong,
+  });
+  return h("div", { class: "dong", "data-nut-xuong": "", "data-cap-da-xoa": x.ma }, h("span", { class: "dong-chu" }, h("span", null, `${x.ten} · ${x.ma}`), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))), nut);
+}
+
+/** Mức không có tên: câu mô tả của máy chủ («đối tượng · phạm vi · mức»), rồi thời hạn và trạng thái bằng CHÍNH hàm / nhãn của bảng dòng mức (đã ngừng hay đã thay bằng mức mới). */
+function dongMuc(x: Api.MucTrongThungRacDto): HTMLElement {
+  const nut = nutKhoiPhuc({
+    tieuDe: `Khôi phục mức hoa hồng «${x.moTa}»?`,
+    hauQua: HAU_QUA_KHOI_PHUC_MUC,
+    duong: `/api/pricing/hoa-hong/${encodeURIComponent(x.id)}/khoi-phuc`,
+    baoXong: "Đã khôi phục mức hoa hồng.",
+    taiLai: taiHoaHong,
+  });
+  return h(
+    "div",
+    { class: "dong", "data-nut-xuong": "", "data-muc-id": x.id },
+    h("span", { class: "dong-chu" }, h("span", null, x.moTa), h("span", { class: "o-phu" }, `${nhanHieuLuc(x)} · ${x.daHuy ? NHAN_TRANG_THAI.DA_HUY : NHAN_TRANG_THAI.DA_DONG}`), ...dongPhu(x, chuLyDoDaXoa(x.lyDo))),
+    nut,
+  );
+}
+
+/** Tải một khối: đếm cho hàng lọc, dòng hoặc câu rỗng; lỗi ⇒ khuôn lỗi máy chủ có «Thử lại» (`thuLai`: khối đó — ba khối của bảng hoa hồng tải lại cùng nhau). */
+async function taiKhoi<T>(loai: LoaiDaXoa, doc: () => Promise<T[]>, dong: (x: T) => HTMLElement, rong: string, thuLai: () => Promise<void>): Promise<void> {
   const k = khoi[loai];
   try {
     const ds = await doc();
@@ -151,20 +214,33 @@ async function taiKhoi<T>(loai: LoaiDaXoa, doc: () => Promise<T[]>, dong: (x: T)
   } catch (err) {
     dem[loai] = null;
     k.ds.hidden = true;
-    replaceChildren(k.tt, trangThaiHeThong("loi-may-chu", { loi: err instanceof ApiError ? err : null, thuLai: () => void taiKhoi(loai, doc, dong, rong) }));
+    replaceChildren(k.tt, trangThaiHeThong("loi-may-chu", { loi: err instanceof ApiError ? err : null, thuLai: () => void thuLai() }));
   }
   veLoc();
 }
 function taiDon(): Promise<void> {
-  return taiKhoi("don", async () => (await api<Api.ThungRacDonResponse>("/api/orders/thung-rac")).don, dongDon, "Chưa có đơn nào đã xoá.");
+  return taiKhoi("don", async () => (await api<Api.ThungRacDonResponse>("/api/orders/thung-rac")).don, dongDon, "Chưa có đơn nào đã xoá.", taiDon);
 }
 function taiHoSo(): Promise<void> {
-  return taiKhoi("ho_so", async () => (await api<Api.ThungRacHoSoResponse>("/api/parties/thung-rac")).hoSo, dongHoSo, "Chưa có hồ sơ nào đã xoá.");
+  return taiKhoi("ho_so", async () => (await api<Api.ThungRacHoSoResponse>("/api/parties/thung-rac")).hoSo, dongHoSo, "Chưa có hồ sơ nào đã xoá.", taiHoSo);
 }
 function taiTaiKhoan(): Promise<void> {
-  return taiKhoi("tai_khoan", async () => (await api<Api.ThungRacTaiKhoanResponse>("/api/staff/thung-rac")).taiKhoan, dongTaiKhoan, "Chưa có tài khoản nào đã xoá.");
+  return taiKhoi("tai_khoan", async () => (await api<Api.ThungRacTaiKhoanResponse>("/api/staff/thung-rac")).taiKhoan, dongTaiKhoan, "Chưa có tài khoản nào đã xoá.", taiTaiKhoan);
 }
-const taiHet = (): Promise<unknown> => Promise.all([taiDon(), taiHoSo(), taiTaiKhoan()]);
+function taiDichVu(): Promise<void> {
+  return taiKhoi("dich_vu", async () => (await api<Api.ThungRacDichVuResponse>("/api/catalog/thung-rac")).dichVu, dongDichVu, "Chưa có dịch vụ nào đã xoá.", taiDichVu);
+}
+/** Ba khối của bảng hoa hồng: MỘT lời gọi, ba khối đọc chung kết quả (lỗi thì cả ba hiện khuôn lỗi, «Thử lại» tải lại cả ba). */
+async function taiHoaHong(): Promise<void> {
+  const doc = api<Api.ThungRacHoaHongResponse>("/api/pricing/thung-rac");
+  doc.catch(() => undefined); // lỗi đọc ở từng khối bên dưới; không để lời hứa bị từ chối mà không ai bắt
+  await Promise.all([
+    taiKhoi("loai_doi_tac", async () => (await doc).loaiDoiTac, dongLoai, "Chưa có vai trò nào đã xoá.", taiHoaHong),
+    taiKhoi("cap", async () => (await doc).cap, dongCap, "Chưa có cấp độ đại lý nào đã xoá.", taiHoaHong),
+    taiKhoi("muc", async () => (await doc).muc, dongMuc, "Chưa có mức hoa hồng nào đã xoá.", taiHoaHong),
+  ]);
+}
+const taiHet = (): Promise<unknown> => Promise.all([taiDon(), taiHoSo(), taiTaiKhoan(), taiDichVu(), taiHoaHong()]);
 
 if (!moTrang("thungRac", staff)) {
   trangThaiToanTrang("403", { cau: "Chỉ Toàn quyền xem được dữ liệu đã xoá.", trangDau: homeRedirect(staff) ?? "/" });

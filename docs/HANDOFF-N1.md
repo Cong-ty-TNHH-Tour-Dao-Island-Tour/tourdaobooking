@@ -2,7 +2,42 @@
 
 Đặc tả: `docs/superpowers/specs/2026-09-20-n1-nen-danh-tinh-data-model.md` (đã duyệt 2026-09-20). ADR: `docs/adr/ADR-0001…0008`. Kế hoạch: `docs/superpowers/plans/2026-09-20-n1-a-nen-du-lieu.md` và `…-n1-b-chuyen-quyen.md`.
 
-## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.67 ĐÃ LÊN PRODUCTION (vá lỗ Toàn quyền cuối: không ngưng hay gỡ quyền được tài khoản Toàn quyền cuối cùng đang hoạt động; hai Toàn quyền làm vậy với nhau cùng lúc thì chỉ một bên được) — không migration — triển khai 2026-12-05 14:31 giờ Việt Nam
+## TRẠNG THÁI TRIỂN KHAI — Phiên bản 3.69 ĐÃ LÊN PRODUCTION (ADR-0238 Phần 3: người có «Quyền xoá» xoá được dịch vụ đã ngừng bán, vai người dùng đã tắt, cấp độ đại lý đã khoá, mức hoa hồng đã ngừng; trang «Dữ liệu đã xoá» thêm bốn khối đó, khôi phục xong vẫn ngừng bán, vẫn tắt hoặc vẫn khoá như lúc xoá; tên vẫn giữ trên đơn cũ, sổ vé, lịch sử; hoa hồng của đơn cũ không đổi; kèm sửa bài quét Thùng rác đỏ mọi Chủ nhật) — migration 0199 — triển khai 2026-12-06 13:42 giờ Việt Nam
+
+Chủ tự chạy `day-len` (13:13–13:36: gõ hai lý do rồi chọn c) rồi `trien-khai` (13:37–13:42). Khối dưới do phiên điều phối «Thiết kế quản lý dữ liệu toàn hệ thống» chép từ khối «DÁN VÀO docs/HANDOFF-N1.md» mà `trien-khai` in ra rồi chuyển lại; phiên ghi mục này (phiên thi công Phần 3) không đọc được ô Terminal đó. Điều phiên điều phối và phiên ghi tự kiểm ở hai dòng cuối.
+
+- Ngày giờ: 2026-12-06 13:42 (giờ Việt Nam)
+- Commit: f01e30de6 Sổ Phần 3: ruling 28 thêm bằng chứng đỏ/xanh, quét bẫy ở khung Phần 2, 3 và giả lập ngày
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-06T06:35:41Z (có đổi quy trình kiểm)
+- Lượt kiểm: https://github.com/Cong-ty-TNHH-Tour-Dao-Island-Tour/tourdaobooking/actions/runs/47617850372
+- Đổi quy trình kiểm — lý do của chủ: «Phần 3 Thùng rác: thêm phép kiểm dữ liệu và bài kiểm mới, sửa bài đỏ Chủ nhật» (`scripts/audit-checks.mjs`, `scripts/thoi-gian-test.json`, `tests/e2e/danh-sach.mjs`, `tests/e2e/thoi-gian.json`)
+- Tệp luật đã đổi — lý do của chủ: «Duyệt mục bổ sung Phần 3 của ADR-0238: dịch vụ và cấu hình hoa hồng» (`docs/adr/ADR-0238-nguoi-duoc-cap-quyen-xoa-du-lieu-vao-cho-chi-toan-quyen-thay.md`)
+- Migration đã áp: 0199_thung_rac_cau_hinh.sql
+- Điểm khôi phục Time Travel trước khi áp: 00003c1c-00000002-00005139-0944f16dc93d75eaf3d69e437710865d
+- Worker Version ID: d9df2ddb-6da6-46d3-9f96-c34799dcaf5f
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT, 2 cảnh báo cũ R-VC-14 và R-ORD-9 (không chặn); bốn bất biến mới của Phần 3 — R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1, R-CH-XOA-1 — đều đạt (phiên điều phối đọc)
+- Phiên bản: 3.69; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian (không tính lúc chờ chủ trả lời): day-len 10 phút 27 giây (chuẩn bị ở máy 0 phút 02 giây; chờ GitHub kiểm 10 phút 20 giây; so sánh và tóm tắt 0 phút 05 giây); trien-khai 0 phút 44 giây (cổng chỉ-đọc 0 phút 11 giây; build và đọc kết quả kiểm 0 phút 02 giây; migration 0 phút 04 giây; deploy 0 phút 25 giây; kiểm sau deploy 0 phút 02 giây); tổng 11 phút 11 giây (vượt mục tiêu khoảng 10 phút, ADR-0179 Đ1.1 — `trien-khai` nhắc báo người phụ trách kỹ thuật kèm các số đo trên; không chặn)
+- Phiên điều phối tự kiểm (06/12 ~13:43–13:50): `origin/main` = `main` = f01e30de6 (`git merge-base --is-ancestor f01e30de6 origin/main` đúng); GET công khai `/api/auth/config` báo 3.69, bảo trì BẬT tới 2026-12-06 20:23 giờ Việt Nam; GET `/api/catalog/thung-rac`, `/api/pricing/thung-rac` không cookie trả 401, một đường không có trả 404 ⇒ hai route mới đã có trên bản thật; `/js/thung-rac.js` trên production chứa đủ năm đường `api/catalog/thung-rac`, `api/pricing/thung-rac`, `api/pricing/loai-doi-tac`, `api/pricing/muc-ta`, `api/pricing/hoa-hong`; mở `/thung-rac` bằng Chrome của chủ (tài khoản Toàn quyền, chỉ đọc trang, không bấm nút nào, đóng thẻ sau đó): đủ bốn khối mới Dịch vụ, Vai người dùng, Cấp độ đại lý, Mức hoa hồng, mỗi khối «Chưa có … nào đã xoá.», không có thông báo lỗi.
+- Phiên ghi mục này kiểm lại (06/12 ~13:51): GET công khai `/api/auth/config` vẫn báo 3.69, bảo trì BẬT tới 20:23 giờ Việt Nam; lượt kiểm 47617850372 `success` trên đúng `f01e30de6…` (nhánh chờ kiểm `cho-kiem/f01e30de6…`, `gh run view`). **Chưa kiểm:** chưa bấm thử Xoá / Khôi phục dịch vụ, vai người dùng, cấp, mức trên production (đang bảo trì; AI không ghi lên bản thật); chưa thử trên iPhone thật. **Còn treo** (chi tiết ở sổ điều phối Phần 3 `docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-3-thi-cong-nhat-ky.md`): chỗ kẹt của phiếu đăng ký «cần bổ sung» mang vai đã tắt hay đã xoá (có từ trước Phần 3; việc riêng chờ chủ); mười kịch bản Chrome cũ đỏ từ trước gốc `44177e57c` (việc đề xuất, ngoài Phần 3); các điểm nhỏ để sau N2–N7 và hai điểm của lượt soát hẹp — lần sửa chữ Hướng dẫn kế tiếp phải chạy lại bài C4e; mục này và mục 84 của `docs/BACKLOG.md` (gộp từ nhánh `claude/so-viec-figma`) chưa vào `main`.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.68 ĐÃ LÊN PRODUCTION (ADR-0241: kho chủ đề Tĩnh / Biển ở màn Giao diện công ty, Toàn quyền chọn rồi «Áp dụng cho mọi người», chưa chọn thì giữ màu cũ; bốn màn thí điểm bày lại theo bản vẽ — Trang chủ, Đơn hàng, Chi tiết đơn, Dịch vụ & giá; giá trị tiền và cách tính không đổi) — không migration — triển khai 2026-12-05 21:48 giờ Việt Nam
+
+Chủ tự chạy `day-len` rồi `trien-khai` trong ô Terminal của ứng dụng; phiên thi công «strange-taussig-cec0bd» đọc ô Terminal của `trien-khai` và chép khối dưới.
+
+- Ngày giờ: 2026-12-05 21:48 (giờ Việt Nam)
+- Commit: fa5b66781 Sửa theo lượt soát cuối: huy hiệu «Đang ghi đè giá», ba câu Hướng dẫn chỉ đúng chỗ bấm mới, sổ kịch bản và sổ việc để sau
+- Kiểm đủ bộ (GitHub): XANH lúc 2026-12-05T14:18:38Z
+- Lượt kiểm: https://github.com/Cong-ty-TNHH-Tour-Dao-Island-Tour/tourdaobooking/actions/runs/47528650333
+- Tệp luật đã đổi — lý do của chủ: «ADR-0241 kho chủ đề giao diện, chủ duyệt 05/12» (`docs/adr/ADR-0241-kho-chu-de-giao-dien.md`; `docs/adr/README.md`)
+- Migration đã áp: không có
+- Worker Version ID: 6e226f84-d841-4cf3-aff4-6152cc6b979c
+- Kiểm dữ liệu (audit-invariants --db remote): ĐẠT, 2 cảnh báo vận hành — R-VC-14 (7 xe chưa ngừng thiếu giấy tờ điều kiện xuất bến) và R-ORD-9 (1 đơn có danh sách tên nhiều hơn số khách); cùng hai mã đã có ở 3.67, bản này không đổi dữ liệu
+- Phiên bản: 3.68; cổng phiên bản trước và sau deploy: ĐẠT
+- Thời gian (không tính lúc chờ chủ trả lời): day-len 12 phút 19 giây (chờ GitHub kiểm 12 phút 12 giây); trien-khai 40 giây; tổng 12 phút 59 giây (vượt mục tiêu ~10 phút, ADR-0179 Đ1.1 — không chặn)
+- Phiên thi công tự kiểm (05/12 ~21:50): `origin/main` = fa5b66781; lượt kiểm 47528650333 `success` trên đúng `fa5b66781…` (nhánh chờ kiểm `cho-kiem/fa5b66781…`, `gh run view`); GET công khai `/api/auth/config` báo 3.68, bảo trì BẬT tới 2026-12-06 20:23 giờ Việt Nam; `/giao-dien.css` trả ETag băm nội dung (`"d4d2ecb98ebd3517"`, đường `traLoiCss` mới), thân chỉ có núm phông và độ đậm chữ đặt từ trước — **chưa chọn chủ đề** trên production; `app.css`, `js/home.js`, `js/orders.js`, `js/order.js`, `js/catalog.js`, `js/giao-dien.js` trên production trùng từng byte (SHA-256) với bản dựng ở thư mục gốc lúc triển khai. **Chưa kiểm:** chưa mở bốn màn và màn Giao diện trên production bằng tài khoản thật (đang bảo trì); chưa thử trên iPhone thật. **Còn treo:** chủ duyệt ảnh lô 2 (trang ảnh riêng tư của chủ) và chọn chủ đề; `docs/BACKLOG.md` mục 83; Phần 3 ADR-0238 từng định lấy số 3.68 — số này đã dùng, phiên đó lấy 3.69 (`src/shared/changelog.test.ts` đỏ khi trùng số, cổng số phiên bản chặn triển khai); mục này chưa vào `main`.
+
+## TRẠNG THÁI TRIỂN KHAI (cũ) — Phiên bản 3.67 ĐÃ LÊN PRODUCTION (vá lỗ Toàn quyền cuối: không ngưng hay gỡ quyền được tài khoản Toàn quyền cuối cùng đang hoạt động; hai Toàn quyền làm vậy với nhau cùng lúc thì chỉ một bên được) — không migration — triển khai 2026-12-05 14:31 giờ Việt Nam
 
 Chủ tự chạy `day-len` rồi `trien-khai`. Khối dưới do phiên điều phối chép từ khối «DÁN VÀO docs/HANDOFF-N1.md» mà `trien-khai` in ra rồi chuyển lại; phiên ghi mục này không đọc được ô Terminal đó. Điều phiên ghi tự kiểm ở dòng cuối.
 

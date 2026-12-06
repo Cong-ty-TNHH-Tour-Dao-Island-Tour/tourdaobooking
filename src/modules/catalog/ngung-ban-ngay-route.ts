@@ -12,6 +12,7 @@ import { cauKetThucKhoang, cauThemKhoang, khoangConChan, khoangTheoId, thanhKhoa
 import { docKhoangMoi, trungNgungBanNgay, type TrungNgungBan } from "./ngung-ban-ngay-rules";
 import { danhSachNhom, nhomHienHanhTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const CAM = () => error(403, "forbidden", "Tài khoản này không đặt được Ngừng bán theo ngày.");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -44,15 +45,19 @@ export const ngungBanNgayRoutes: Route[] = [
   // Khoảng còn chặn và chưa qua ngày cuối (khoảng đã qua, đã kết thúc: xem ở Nhật ký).
   route("GET", "/api/catalog/ngung-ban-ngay", "office", async ({ env, staff }) => {
     if (!can(staff, "catalog.hidden.write") || holdsPartner(staff)) return CAM();
-    const [rows, ten] = await Promise.all([khoangConChan(env.DB, vnToday(new Date())), tenTheoMa(env.DB)]);
-    return json({ khoang: rows.map((r) => thanhDto(r, ten)) } satisfies CatalogNgungBanNgayListResponse);
+    const [rows, ten, daXoa] = await Promise.all([khoangConChan(env.DB, vnToday(new Date())), tenTheoMa(env.DB), maDichVuDaXoa(env.DB)]);
+    // ADR-0238 Phần 3: bỏ DÒNG của dịch vụ ở Thùng rác (không chỉ tên — tên thiếu sẽ lùi về mã).
+    return json({ khoang: rows.filter((r) => r.scope !== "SERVICE" || r.catalog_code === null || !daXoa.has(r.catalog_code)).map((r) => thanhDto(r, ten)) } satisfies CatalogNgungBanNgayListResponse);
   }),
 
-  route("POST", "/api/catalog/ngung-ban-ngay", "office", async ({ env, request, staff, demDonTrongKhoangNgay }) => {
+  route("POST", "/api/catalog/ngung-ban-ngay", "office", async ({ env, request, staff, demDonTrongKhoangNgay, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.hidden.write") || holdsPartner(staff)) return CAM();
     const doc = docKhoangMoi(await readJson(request), vnToday(new Date()));
     if (!doc.ok) return error(400, "invalid_input", doc.message);
     const k = doc.value;
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", k.scope === "SERVICE" ? k.ma : null);
+    if (daXoa) return daXoa;
     const [ten, nhomCuaMa] = await Promise.all([tenTheoMa(env.DB), nhomHienHanhTheoMa(env.DB)]);
     if (k.scope === "SERVICE" ? !ten.dichVu.has(k.ma) : !ten.nhom.has(k.ma)) return error(400, "invalid_input", k.scope === "SERVICE" ? "Mã dịch vụ không có trong danh mục." : "Nhóm dịch vụ không có.");
     const id = crypto.randomUUID();

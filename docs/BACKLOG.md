@@ -876,3 +876,27 @@ Ghi 2026-10-29 khi đồng bộ bộ «Island Booking System — Design System v
 - **Ai nêu · trạng thái:** chủ dự án 5/12/2026 muốn «chia sẻ nội bộ mà không lo bị sao chép mã nguồn»; sau khi nghe chi phí, chủ chọn, nguyên văn: «tạm giữ công khai». Trạng thái: `tạm gác`.
 - **Vì sao gác:** kho công khai thì máy kiểm của GitHub miễn phí (ADR-0179). Đo 30 ngày tới 4/12/2026: khoảng 186 lượt kiểm, mỗi lượt ~115 phút máy (tính tròn lên theo từng việc), tức ~22.000–23.000 phút một tháng. Kho riêng tư với gói miễn phí (kèm 2.000 phút) hay gói Team (kèm 3.000 phút, 4 USD/người/tháng) thì tốn thêm khoảng 120–140 USD/tháng theo giá 0,006 USD/phút máy Linux.
 - **Khi làm lại phải tính:** (1) đặt ngân sách cho máy kiểm TRƯỚC khi đổi, kẻo hết phút là `day-len` đứng; (2) kho riêng tư ở gói miễn phí mất luật bảo vệ nhánh và máy quét khoá bí mật của GitHub — cần gói Team, hoặc thêm bài quét khoá vào bộ kiểm; (3) chuyển kho vào tổ chức GitHub của công ty (đã có, đang trống) thì sửa `REPO` trong `scripts/release-lib.mjs` trước; (4) riêng tư không xoá được lịch sử đã công khai — muốn sạch hẳn phải dựng kho mới từ lịch sử đã lọc (quyết định một chiều, cần ADR; liên quan ADR-0216).
+
+## 83. Hợp đồng thiết kế giao diện — phần còn lại sau lô 2 (đặc tả `docs/superpowers/specs/2026-12-05-hop-dong-thiet-ke-giao-dien/DAC-TA.md`, 2026-12-05)
+
+- **Ai nêu · trạng thái:** đặc tả chủ duyệt 05/12/2026; lô 1 (kho chủ đề, ADR-0241) và lô 2 (bốn màn thí điểm) đã lên bản chạy thật 3.68 tối 05/12/2026 (nhánh `claude/saas-ui-design-system-7ccff7`). Trạng thái: `chờ làm`.
+- **Còn thiếu của «Xong khi» bước 1:** màn Quản lý tài khoản vẫn còn «tường nút lọc» (đặc tả mục 4) — không nằm trong bốn màn của lô 2; chủ chưa nói «đạt» cho ảnh bốn màn (trang ảnh trước–sau đã gửi).
+- **Các mục của bản vẽ chưa làm ở lô 2** (cần trường dữ liệu mới, đảo quyết định cũ hoặc chủ đặt tên): TC-10, 12, 13, 17, 18; DH-4, 6, 10–16; CT-10–15; DV-13, 15, 16 — mô tả từng mục ở bốn bản khảo sát (ngoài kho, `~/tourdao-hop-dong-thiet-ke-2026-12-05/khao-sat/`) và danh sách «Không làm» của kế hoạch `docs/superpowers/plans/2026-12-05-kho-chu-de-va-bon-man-thi-diem.md`.
+- **Kịch bản Chrome cũ của bốn màn còn bám bố cục cũ** (chưa chép bản mới, danh sách ở `docs/evidence/2026-12-05-kho-chu-de/kich-ban/README-kich-ban.md`): chép và chạy lại trước khi sửa tiếp các màn đó.
+- **Bước 2–5 của đặc tả** (rút khuôn, nhân rộng ~15 màn, bản khai màn — đề xuất ADR đã soạn ở nhánh riêng, cập nhật Design System v2) chưa bắt đầu. Phần tệp Figma đi kèm lộ trình này: mục 84.
+
+## 84. Design System trên Figma — đi theo hợp đồng thiết kế ở mục 83 (mã `BL-FIGMA-…`, 2026-12-06)
+
+- **Ai nêu · trạng thái:** chủ dự án 05/12/2026 hỏi «đã thiết kế lại, và đã xong Design System của toàn hệ thống với Figma chưa», rồi giao «đóng vai làm giám đốc thiết kế, kiến trúc hệ thống, và UX để chốt kế hoạch đi». 06/12/2026 chủ trả lời kế hoạch dưới đây, nguyên văn: «duyệt, ghi kế hoạch vào sổ việc». Trạng thái: `đã duyệt, chưa làm`.
+- **Đã có:** tệp Figma «Island Booking System — Khung giao diện điện thoại» trong mục nháp riêng tư của chủ dự án (đường dẫn không ghi ở đây vì kho đang công khai, mục 82). Tệp dựng 05/12/2026 từ mã bản 3.67, mỗi biến màu và số đo mang đúng tên biến CSS ở `public/app.css`; có 34 biểu tượng, bảy khuôn trang ở khổ 390, hai màn có bản vẽ riêng (Trang chủ, Đăng nhập) và logo thật. Tối 05/12 bản 3.68 lên bản chạy thật nên Trang chủ, Đơn hàng, Chi tiết đơn trong tệp đã cũ; bìa tệp đã ghi chú điều này.
+- **Ba điều đã chốt:**
+  - **Một nguồn.** Mã là nguồn của giao diện; tệp Figma là tấm gương để xem và bàn, không phải nơi thiết kế rồi chép vào mã (cùng nguyên tắc với bước 5 của đặc tả ở mục 83). Việc thiết kế lại đi theo đặc tả đó, không mở lộ trình thứ hai.
+  - **Một chủ đề trong Figma.** Vẽ theo chủ đề chủ chọn làm mặc định (Tĩnh hoặc Biển, ADR-0241); chủ đề còn lại chỉ là một bảng màu để so. Gói Figma miễn phí chỉ cho một chế độ mỗi bộ biến và ba trang mỗi tệp; không mua gói trả tiền.
+  - **«Xong» tính bằng số, không vẽ từng trang.** Mọi trang ở `public/*.html` đã khai khuôn bằng `data-khung-goc` (ADR-0222) và có bài canh `src/khung-goc.test.ts`, nên Figma chỉ cần đủ khuôn.
+- **Xong khi** (đếm trong tệp Figma): đủ số biểu tượng của `web/icons.ts` (ngày 06/12: mã có 62, tệp có 34); bảy khuôn trang ở cả hai khổ 390 và 1280 (đang có một khổ); ba màn có bản vẽ riêng là Trang chủ, Đăng nhập, Điều phối xe ở cả hai khổ (đang có hai màn, một khổ); có thanh bên, bảng và các thành phần mới mà bước 2 của đặc tả rút ra; bìa tệp ghi tệp khớp bản nào.
+- **Trình tự:**
+  - **BL-FIGMA-MOC-0** — chủ dùng thử bản 3.68 trên điện thoại, chọn chủ đề, nói «đạt» hay chưa cho bốn màn thí điểm (cũng là điểm dừng bước 1 ở mục 83). Chưa có điều này thì chưa vẽ tiếp.
+  - **BL-FIGMA-LAN-1** — cập nhật tệp lần một: giá trị màu theo chủ đề đã chọn, bốn màn thí điểm ở khổ 390, đủ biểu tượng; sửa số hỗ trợ ở màn Đăng nhập (tệp đang hiện số mặc định trong mã, bản chạy thật lấy số từ cấu hình công ty).
+  - Bước 2 và 3 của đặc tả làm trong mã (mục 83), ở phiên riêng, có người kiểm độc lập. Tệp Figma không chạy theo từng bản phát hành.
+  - **BL-FIGMA-LAN-2** — sau bước 3: khổ 1280, bảy khuôn ở hai khổ, màn Điều phối xe, các thành phần mới; làm cùng lúc với bước 5 của đặc tả (cập nhật bộ Design System v2). Tới đây mới gọi là xong.
+- **Còn vướng:** chủ chưa chọn chủ đề và chưa nói «đạt» cho bốn màn. Tệp Figma không có máy canh: lệch mã thì chỉ biết khi đối chiếu bằng tay ở hai mốc trên — dựa vào kỷ luật.

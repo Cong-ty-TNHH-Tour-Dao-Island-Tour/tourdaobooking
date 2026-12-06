@@ -49,8 +49,16 @@ export async function xemChinhSach({ env }: Ctx<"accounts">): Promise<Response> 
 }
 
 // ---- POST /api/dang-ky/chinh-sach ----
-export async function doiChinhSach({ request, env, staff }: Ctx<"accounts">): Promise<Response> {
-  const k = kiemThanChinhSach(await readJson(request), await loaiCoThe(env.DB));
+export async function doiChinhSach(
+  { request, env, staff }: Ctx<"accounts">,
+  /** ADR-0238 Phần 3 (Task 3, ruling 1): cổng vai trò đã xoá do THÂN route truyền vào (`ctx.chanGhiCauHinhDaXoa("loai_doi_tac", …)`) — 410 TRƯỚC kiểm danh sách và lô. */
+  chanLoaiXoa: (...ma: (string | null | undefined)[]) => Promise<Response | null>,
+): Promise<Response> {
+  const raw = await readJson(request);
+  const loaiGui = raw && typeof raw === "object" && Array.isArray((raw as Record<string, unknown>).loaiMo) ? ((raw as Record<string, unknown>).loaiMo as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  const xoa = await chanLoaiXoa(...loaiGui);
+  if (xoa) return xoa;
+  const k = kiemThanChinhSach(raw, await loaiCoThe(env.DB));
   if (!k.ok) return error(400, "invalid_input", k.message);
   const at = new Date().toISOString();
   const [cs, rt] = await Promise.all([chinhSachHienHanh(env.DB, at), chinhSachRiengTuHienHanh(env.DB)]);

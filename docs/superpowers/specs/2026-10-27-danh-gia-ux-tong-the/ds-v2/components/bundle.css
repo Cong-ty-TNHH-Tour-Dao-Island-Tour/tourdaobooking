@@ -242,24 +242,18 @@ body.tabbar-an .vc-bottom-bar, body.tabbar-dinh .vc-bottom-bar { bottom: 0; }
   body.has-sidebar #topbar:has(> .bar-duong) .vc-crumb-pre { display: none; }
 }
 
-/* [1] Chi tiết đơn — dải tóm tắt: mã đơn + trạng thái thành hàng trên; bốn cột chia đều (trước: `repeat(4, auto)` co cột về bề rộng một từ). */
-@media (min-width: 641px) {
-  .order-summary-band { flex-wrap: wrap; row-gap: var(--s3); }
-  .order-summary-band > div:first-child { flex: 1 1 100%; }
-  .order-summary-band > div:first-child > .label { display: none; }
-  .order-summary-band .sep { display: none; }
-  .order-summary-band .grid4 { flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+/* [1] Chi tiết đơn — dải tóm tắt: đã bỏ cùng dải (kế hoạch 2026-12-05 lô 2, CT-1). */
 
-/* [2] Thẻ đơn (mọi nơi dùng `web/order-card.ts`: danh sách Đơn hàng khi vùng chứa hẹp hơn mốc bảng của khối [14], «Việc của tôi», ô xem trước của màn Giao diện): ba hàng — (số thứ tự) ngày ·
-   giờ đón + trạng thái / tên khách đầy đủ / điện thoại · số khách · còn thu (được xuống hàng). Luật 6: không cắt tên, số khách, số tiền — thay quyết định «đúng 2
-   dòng» của Đợt E (chủ duyệt 30/10). Địa chỉ đón vẫn được rút «…». */
+/* [2] Thẻ đơn (mọi nơi dùng `web/order-card.ts`: danh sách Đơn hàng khi vùng chứa hẹp hơn mốc bảng của khối [14], ô xem trước của màn Giao diện): năm hàng — (số thứ tự)
+   tên khách đầy đủ + trạng thái / ngày đi · giờ đón · dịch vụ (chữ phụ) / điện thoại · số khách · còn thu (được xuống hàng) / «Đón tại» / nhãn kế toán (lô 2 thí điểm
+   05/12/2026, DH-2: tên lên hàng 1, ngày xuống hàng 2 cạnh tên dịch vụ). Luật 6: không cắt tên, số khách, số tiền — thay quyết định «đúng 2 dòng» của Đợt E (chủ duyệt
+   30/10). Địa chỉ đón vẫn được rút «…». */
 .order-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--s2); row-gap: var(--s1); }
 .order-row-top { display: contents; }
 .order-row-index { grid-column: 1; grid-row: 1; }
-.order-row-when { grid-column: 2; grid-row: 1; }
 .order-row-top :is(.badge, .huy-hieu) { grid-column: 3; grid-row: 1; justify-self: end; }
-.order-row-name { grid-column: 1 / -1; grid-row: 2; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; font-weight: var(--fw-bold); }
+.order-row-name { grid-column: 2; grid-row: 1; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; font-weight: var(--fw-bold); }
+.order-row-sub { grid-column: 1 / -1; font-size: var(--fs-label); color: var(--c-text-muted); }
 .order-card-line2 { grid-column: 1 / -1; flex-wrap: wrap; overflow: visible; }
 .order-row-pax { flex: none; overflow: visible; }
 .order-card-line3 { grid-column: 1 / -1; }
@@ -313,11 +307,6 @@ main select { max-width: 100%; }
 #list .row-actions .btn-link.danger { color: var(--c-text-muted); }
 #list .row-actions .btn-link.danger:hover { color: var(--c-danger-text); }
 
-/* [19] Danh mục dịch vụ: điều khiển của hàng nhóm đứng cạnh tên nhóm (luật 4), không dạt về mép phải. */
-@media (min-width: 900px) {
-  .nhom-dong .nhom-ten { flex: 0 1 var(--w-nhom-ten); }
-}
-
 /* [20] Liên kết trong bảng: không gạch chân (gạch khi rê chuột) — bỏ dáng web cũ. */
 @media (min-width: 900px) {
   main table a, main table .btn-link { text-decoration: none; }
@@ -336,8 +325,9 @@ main select { max-width: 100%; }
 .dd-bang .o { min-width: var(--w-o-hep); } /* nhiều đặc điểm ⇒ bảng cuộn ngang trong .table-wrap, ô chọn không co tới mất chữ */
 
 /* Màn «Dịch vụ cần kiểm vé» (ADR-0136 Đ1, Đ5). Chỉ token. */
-#kv-noi-dung, .kv-ds { display: flex; flex-direction: column; gap: var(--s3); }
+#kv-noi-dung, .kv-ds { display: flex; flex-direction: column; gap: 0; }
 .kv-nhom { padding-block: var(--s2); }
+.kv-ds > .kv-nhom + .kv-nhom { border-top: 1px solid var(--c-border); } /* lô 2 DV-12: mọi nhóm chung một khối, ngăn bằng nét kẻ như dòng của khung (trước: mỗi nhóm một khối, cách s3) */
 .kv-dau { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); min-height: var(--tap-min); padding-block: var(--s2); cursor: pointer; }
 .kv-dau { list-style: none; }
 .kv-dau::-webkit-details-marker { display: none; }
@@ -353,17 +343,29 @@ main select { max-width: 100%; }
 .kv-dong .dp-switch-knob, .kv-o .dp-switch-knob, .nhom-dua-don .dp-switch-knob, .dp-toggle .dp-switch-knob, .qx-khoi .dp-switch-knob { top: calc((var(--tap-min) - var(--h-switch)) / 2 + var(--switch-inset)); }
 /* ADR-0169 Đ4: công tắc kiểm vé ở màn Dịch vụ & giá; khối đặt riêng trống thì ẩn */
 .kv-tu-kiem-the:empty { display: none; }
+/* Dịch vụ & giá theo bản vẽ (kế hoạch 2026-12-05 lô 2 — DV-3, DV-5, DV-6, DV-8): dòng nhóm và dòng dịch vụ là .dong của khung; phần bấm được (chọn nhóm / mở phần
+   mở rộng) là nút .dv-mo chiếm phần chữ của dòng — «⋯» của nhóm và ô chọn của dịch vụ đứng cạnh (anh em, không lồng nút trong nút). Huy hiệu chính (.dv-hh): khối hẹp
+   hơn 560 thì xuống hàng dưới chữ, mũi tên vẫn ở mép phải hàng đầu; từ 560 đứng ngay trước mũi tên. Dòng nhóm đang chọn nền xanh nhạt như button.dong[aria-current]
+   của khung. Phần mở rộng (.dv-mo-rong) xuống hàng riêng. Luật bố cục mới bù bằng luật chết của bảng và dòng nhóm cũ (DV-14). */
+.dv-mo { display: flex; flex: 1 1 var(--kg-cot-dai); flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); min-width: 0; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.dong > .dv-mo > .dong-chu { flex-basis: 0; }
+.dv-mo > svg { flex: none; color: var(--c-text-muted); transition: transform var(--m-fast); }
+.dv-mo[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.dv-mo > .dv-hh { order: 1; flex-basis: 100%; }
+@container khoi (min-width: 560px) { .dv-mo > .dv-hh { order: 0; flex-basis: auto; } }
+.ds-dong > .dong:has(> .dv-mo[aria-current="true"]) { background: var(--c-primary-soft); }
+@media (hover: hover) { .ds-dong > .dong:has(> .dv-mo:not([aria-current="true"]):hover) { background: var(--c-soft-hover); } } /* chỉ khi rê lên phần bấm được — gạt công tắc ở phần mở rộng không tô cả dòng */
+.dv-mo-rong { flex-basis: 100%; display: grid; gap: var(--s3); }
+#dv-khoi { scroll-margin-top: calc(var(--bar-h) + env(safe-area-inset-top) + var(--s3)); } /* chọn nhóm cuộn tới khối dịch vụ: đầu khối không nằm dưới thanh trên dính */
 .kv-dong-ve { flex-wrap: wrap; }
 .kv-dong-ve > .kv-o { flex-basis: 100%; }
 .kv-o { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s2); }
 /* ADR-0175 Đ1.2: ô «Vé do ai phát» xuống dòng riêng dưới công tắc «Có vé». */
 .kv-nguon-ve { flex-basis: 100%; display: grid; gap: var(--s1); padding-bottom: var(--s2); }
-.kv-the { border-top: 1px solid var(--c-border); }
 .kv-viec { display: flex; flex: none; align-items: center; gap: var(--s2); }
-/* Việc 11 (người chấm giao diện): bảng Dịch vụ & giá ở máy tính — huy hiệu «Trả sau theo dịch vụ» và ba ô vé nằm ở dòng phụ trải ngang dưới hàng dịch vụ.
-   Bố cục ngang `.kv-ngang` dùng chung danh sách luật của `.ht-nhom-chan` (flex, xuống dòng, khoảng s3) — không thêm luật khoảng cách mới (trần ADR-0222 Đ7a). */
-#list > tr.co-dong-phu > td { border-bottom: 0; }
-/* Mỗi cặp nhãn + điều khiển là một khối không bẻ chữ; dòng phụ xuống dòng theo KHỐI, không tràn khỏi bảng.
+/* Bố cục ngang `.kv-ngang` (hàng huy hiệu, hàng ô vé ở phần mở rộng của dòng dịch vụ; dải công tắc của nhóm) dùng chung danh sách luật của `.ht-nhom-chan`
+   (flex, xuống dòng, khoảng s3) — không thêm luật khoảng cách mới (trần ADR-0222 Đ7a).
+   Mỗi cặp nhãn + điều khiển là một khối không bẻ chữ; hàng xuống dòng theo KHỐI, không tràn khỏi khối.
    «Vé do ai phát», «Hotline trên vé» là khối ngang (nhãn, rồi điều khiển) cạnh công tắc «Có vé». */
 .kv-ngang > .kv-o { flex: 0 1 auto; justify-content: flex-start; }
 .kv-ngang .kv-nguon-ve { flex: 0 1 auto; }
@@ -551,6 +553,11 @@ body[data-khung-goc] .dau-trang > .doan-dan { flex: 1 1 calc(2 * var(--kg-nhan))
   body[data-khung-goc] .dau-trang > .nut[data-cap="chinh"] { margin-left: auto; } /* nút chính rớt xuống hàng dưới (chữ ngày dài như «Thứ Năm · hôm nay» ở Điều phối 600) vẫn đứng mép phải đầu trang; lượt kiểm GitHub 26/11/2026 */
 }
 body[data-khung-goc] .doan-dan { max-width: var(--kg-doan); margin: 0; font-size: var(--fs-label); line-height: var(--lh-20); color: var(--c-text-muted); }
+/* Đầu trang có tên trang (h1) bên trái nút chính (trang Đơn hàng, lô 2 thí điểm DH-7, 05/12/2026): h1 không có lề dưới riêng. Máy tính có thanh bên thì h1 ẩn khỏi mắt
+   (tên ở thanh trên — luật [7] của «Luật khung 30/10»): đầu trang không thành hộp riêng, khỏi chừa một nhịp trống khi nút trùng khung (data-trung-khung) đang ẩn;
+   nút đang hiện vẫn đứng mép phải nhờ lề tự động của .day-phai / nút chính. */
+body[data-khung-goc] .dau-trang > h1 { margin: 0; }
+@media (min-width: 900px) { body[data-khung-goc="danh-sach"].has-sidebar .dau-trang:has(> h1) { display: contents; } }
 
 /* Thanh tìm và lọc (khuôn Danh sách): ô tìm không dài quá --kg-o-tim; nút cùng hàng cao bằng ô */
 body[data-khung-goc] .thanh-loc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
@@ -697,20 +704,24 @@ body[data-khung-goc] .khoi[data-kieu="bang"] > .ds-dong { padding: 0 var(--kg-de
 body[data-khung-goc] :is(.dong, tr)[data-ngung] { color: var(--c-text-muted); } /* dòng đã ngừng: chữ phụ, không làm mờ cả dòng (opacity làm huy hiệu, chữ phụ, nút dưới ngưỡng tương phản — axe, đợt D3 26/11/2026) */
 
 /* Bảng lưới (khuôn Danh sách): danh sách thẻ dòng; vùng nội dung từ 800 thì mỗi thẻ thành một dòng của bảng thẳng cột, từ 1040 dùng khuôn cột rộng.
-   Khuôn cột (--kg-bang-vua, --kg-bang-rong) và vùng của từng ô (--kg-o) do web/khung.ts đặt từ tên cột của thang; màn không tự viết số. */
-body[data-khung-goc] .khoi[data-kieu="bang"][data-the-dong] { overflow: visible; background: none; border-radius: 0; box-shadow: none; }
-body[data-khung-goc] .bang-luoi { display: flex; flex-direction: column; gap: var(--s2); }
+   Khuôn cột (--kg-bang-vua, --kg-bang-rong) và vùng của từng ô (--kg-o) do web/khung.ts đặt từ tên cột của thang; màn không tự viết số.
+   Lô 2 thí điểm (05/12/2026, DH-3): hẹp hơn 800 các thẻ cũng nằm chung MỘT khối trắng (vỏ khối thường: nền, bo, viền), ngăn nhau bằng nét kẻ mảnh — trước là từng
+   thẻ rời có bóng. Thẻ đứng một mình ngoài bảng lưới (ô xem trước của màn Giao diện) giữ dáng thẻ. Danh sách còn trống mà chưa có câu báo trống (đang tải, lỗi)
+   thì khối ẩn hẳn, khỏi một nét viền rỗng. Vòng tiêu điểm của thẻ lùi vào trong: khối cắt phần tràn ra ngoài. */
+body[data-khung-goc] .khoi[data-kieu="bang"][data-the-dong]:has(> .bang-luoi:empty):has(> .rong[hidden]) { display: none; }
+body[data-khung-goc] .bang-luoi { display: flex; flex-direction: column; }
 body[data-khung-goc] .bang-dau { display: none; }
 body[data-khung-goc] .the-dong { margin: 0; padding: var(--s4); background: var(--c-surface); border: 0; border-radius: var(--kg-bo); box-shadow: var(--ring-card), var(--shadow-card); }
+body[data-khung-goc] .bang-luoi > .the-dong { padding: var(--s3) var(--s2) var(--s3) var(--kg-dem); background: none; border-radius: 0; box-shadow: none; transform: none; }
+body[data-khung-goc] .bang-luoi > .the-dong + .the-dong { border-top: 1px solid var(--c-border); }
+body[data-khung-goc] .bang-luoi > .the-dong:has(:focus-visible) { outline-offset: calc(-1 * var(--focus-ring)); }
+@media (hover: hover) { body[data-khung-goc] .bang-luoi > .the-dong:hover { background: var(--c-soft-hover); } }
 body[data-khung-goc] .bang-them { justify-self: stretch; width: 100%; min-height: var(--kg-cao-o); }
 @container trang (min-width: 800px) {
-  body[data-khung-goc] .khoi[data-kieu="bang"][data-the-dong] { overflow: hidden; background: var(--c-surface); border-radius: var(--kg-bo); box-shadow: var(--ring-card), var(--shadow-card); }
-  body[data-khung-goc] .bang-luoi { gap: 0; }
   body[data-khung-goc] .bang-dau { display: grid; grid-template: var(--kg-bang-vua); align-items: center; align-content: center; column-gap: var(--kg-khe); min-height: var(--kg-cao-dau-bang); margin: 0; padding: 0 calc(var(--s2) + var(--kg-cao-nut) + var(--s2)) 0 var(--kg-dem); font-size: var(--fs-label); font-weight: var(--fw-regular); line-height: var(--lh-20); color: var(--c-text-muted); background: var(--c-surface); }
   body[data-khung-goc] .bang-dau:has(+ .bang-luoi:empty) { display: none; }
   body[data-khung-goc] .bang-dau > [data-tu-rong] { display: none; }
   body[data-khung-goc] .bang-luoi > .the-dong { padding: 0 var(--s2) 0 var(--kg-dem); background: none; border-top: 1px solid var(--c-border); border-radius: 0; box-shadow: none; transform: none; }
-  body[data-khung-goc] .bang-luoi > .the-dong:hover { background: var(--c-soft-hover); box-shadow: none; transform: none; }
   body[data-khung-goc] .bang-luoi .bang-hang { display: grid; grid-template: var(--kg-bang-vua); align-items: center; align-content: center; column-gap: var(--kg-khe); row-gap: 0; min-height: var(--kg-cao-dong); padding-block: var(--s2); }
   body[data-khung-goc] .bang-luoi .bang-gop { display: contents; }
   body[data-khung-goc] :is(.bang-dau, .bang-luoi) [data-o] { grid-area: var(--kg-o); justify-self: start; }
@@ -724,6 +735,18 @@ body[data-khung-goc] .bang-them { justify-self: stretch; width: 100%; min-height
   body[data-khung-goc] .bang-dau, body[data-khung-goc] .bang-luoi .bang-hang { grid-template: var(--kg-bang-rong); }
   body[data-khung-goc] .bang-dau > [data-tu-rong] { display: block; }
 }
+/* Thẻ đơn trong bảng lưới (lô 2 thí điểm màn Đơn hàng, 05/12/2026): dạng thẻ thì «Còn thu» dạt phải hàng điện thoại · số khách (DH-2). Hàng «ngày đi · giờ đón ·
+   dịch vụ» là chữ phụ ở dạng thẻ; thành dòng bảng thì ngày giữ cỡ và màu của dòng như trước, dịch vụ (cột riêng hay dòng phụ) là chữ phụ như số điện thoại (DH-1). */
+body[data-khung-goc] .order-card-line2 > .order-row-remaining { margin-left: auto; }
+@container trang (min-width: 800px) {
+  body[data-khung-goc] .bang-luoi .order-row-sub { font-size: inherit; color: inherit; }
+  body[data-khung-goc] .bang-luoi [data-o="dv"] { font-size: var(--fs-label); color: var(--c-text-muted); }
+}
+/* Nút xổ ▾ của thẻ đơn (DH-8): giữ nút xổ ở mọi khổ (nó chỉ mở phần chi tiết để đọc, không phải menu việc nên không đổi thành «⋯»), đổi dáng thành ô vuông viền
+   mảnh như ô cuối dòng của bản vẽ. Vùng bấm vẫn bằng nút thường (--kg-cao-nut, 44 — bài src/khung-web.test.ts tính cột bảng theo bề rộng này), ô vẽ nhỏ hơn bên trong. */
+body[data-khung-goc] .order-card-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--kg-cao-nut); height: var(--kg-cao-nut); margin: 0; padding: 0; color: var(--c-text-muted); background: none; border: 0; border-radius: var(--kg-bo-nho); cursor: pointer; }
+body[data-khung-goc] .order-card-toggle::after { content: "▾"; display: inline-flex; align-items: center; justify-content: center; width: var(--s6); height: var(--s6); font-size: var(--fs-ui); line-height: 1; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--kg-bo-nho); transition: transform var(--m-fast); }
+body[data-khung-goc] .order-card-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
 
 /* Mức «gọn» (ADR-0234 Đ3): bảng khuôn Danh sách ở cửa sổ từ 900 có chuột. Chỉ giảm chiều dọc và một bậc chữ bảng; nút, ô nhập, vùng chạm giữ nguyên. Máy chọn, không có núm. */
 @media (min-width: 900px) and (pointer: fine) {

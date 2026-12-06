@@ -18,11 +18,43 @@ export interface ReleaseNote { readonly version: string; readonly date: string; 
 export const CHANGELOG: readonly ReleaseNote[] = [
   {
     // Xoá nhiều đơn một lượt (đặc tả docs/superpowers/specs/2026-12-05-xoa-nhieu-don.md; chủ «Đồng ý cả 3», «Duyệt, làm đi» 5/12). Nhánh claude/xoa-nhieu-don.
-    // Không migration; thêm ô quyền `data.trash.bulk` (chỉ Toàn quyền) ⇒ cần triển khai. Số 3.68 = sau 3.67.
+    // Không migration; thêm ô quyền `data.trash.bulk` (chỉ Toàn quyền) ⇒ cần triển khai. Số 3.70 = sau 3.69 (Phần 3 ADR-0238, đã chạy thật); gộp nhánh Phần 3 vào nhánh này 06/12.
+    version: "3.70",
+    date: "2026-12-06",
+    items: [
+      { kind: "moi", text: "Toàn quyền bấm «Chọn nhiều đơn» ở trang Đơn hàng để xoá tối đa 50 đơn một lượt; đơn đã có tiền, còn vé hoặc còn khách trên chuyến được bỏ qua và liệt kê lý do." },
+    ],
+  },
+  {
+    // ADR-0238 Phần 3 (cấu hình: dịch vụ, vai trò, cấp độ đại lý, mức hoa hồng). Nhánh claude/happy-franklin-dcfeaa. Có MỘT migration (0199 — bốn bảng dấu đã xoá, view và
+    // trigger; không gieo, không sửa dòng nào) ⇒ cần triển khai. Số 3.69 = sau 3.68 đang chạy thật (kho chủ đề và bốn màn thí điểm lô 2; sổ điều phối Phần 3, ruling 26
+    // thay phần số phiên bản của ruling 17: Phần 3 nhập sau nên đổi số của mình).
+    version: "3.69",
+    date: "2026-12-05",
+    items: [
+      { kind: "moi", text: "Người có «Quyền xoá» xoá được dịch vụ đã ngừng bán ở «Dịch vụ & giá»; còn đơn, mức hoa hồng, luật bán hay lô vé đang dùng thì máy báo rõ phải gỡ gì trước." },
+      { kind: "moi", text: "Ở «Hoa hồng đối tác», người có «Quyền xoá» xoá được vai trò đã tắt, cấp độ đại lý đã khoá và mức hoa hồng đã ngừng; hoa hồng của đơn cũ không đổi." },
+      { kind: "moi", text: "Thứ đã xoá rời ô chọn và danh sách, nhưng tên vẫn giữ trên đơn cũ, sổ vé và lịch sử." },
+      { kind: "moi", text: "Trang «Dữ liệu đã xoá» thêm dịch vụ, vai người dùng, cấp độ đại lý, mức hoa hồng; khôi phục xong vẫn ngừng bán, vẫn tắt hoặc vẫn khoá như lúc xoá." },
+    ],
+  },
+  {
+    // ADR-0241 (chủ duyệt 05/12): kho chủ đề, lô 1 — lô 2 (bốn màn thí điểm) thêm mục vào CÙNG phiên bản này. Nhánh claude/saas-ui-design-system-7ccff7.
+    // KHÔNG migration (khoá `chu-de` nằm trong JSON gd_setting.tokens) ⇒ chỉ cần triển khai mã. Số 3.68 = sau 3.67 đang chạy thật (vá Toàn quyền cuối, main 859e401ac,
+    // nhập vào nhánh 05/12). Phần 3 ADR-0238 cũng định lấy 3.68: bên nào nhập sau thì đổi số của mình.
+    // Lô 2 (kế hoạch 2026-12-05, Task 8–11): Trang chủ, Đơn hàng, Chi tiết đơn, Dịch vụ & giá bày theo bản vẽ — chỉ đổi cách bày, không đổi phép tính tiền, không thêm trường dữ liệu.
     version: "3.68",
     date: "2026-12-05",
     items: [
-      { kind: "moi", text: "Toàn quyền bấm «Chọn nhiều đơn» ở trang Đơn hàng để xoá tối đa 50 đơn một lượt; đơn đã có tiền, còn vé hoặc còn khách trên chuyến được bỏ qua và liệt kê lý do." },
+      { kind: "moi", text: "Toàn quyền chọn được chủ đề giao diện Tĩnh hoặc Biển ở màn Giao diện; chưa chọn thì mọi thứ giữ như cũ.", bai: { id: "viec/giao-dien", ten: "Đổi giao diện công ty" } },
+      { kind: "doi", text: "Trang chủ máy tính bày lại: việc gấp ngay dưới lời chào, «Đang chờ bạn» ở cột rộng bên trái, Doanh thu và Đơn đi ở cột hẹp bên phải; số tiền viết đủ." },
+      { kind: "doi", text: "Trang chủ điện thoại: đầu trang cùng màu nền trang, dải đơn chờ xác nhận nằm ngay dưới ô tìm." },
+      { kind: "doi", text: "Đơn hàng: dòng đơn có thêm tên dịch vụ, số điện thoại nằm dưới tên khách, tiền viết đủ cả trên điện thoại; nút «+ Tạo đơn» lên đầu trang." },
+      { kind: "doi", text: "Trang đơn: bỏ dải xanh đầu trang, trạng thái, ngày đi, giờ đón và số khách gom vào dòng đầu; khối Dịch vụ lên đầu, Người phụ trách sang cột phải." },
+      { kind: "doi", text: "Trang đơn: khối Thanh toán chỉ in to số «Còn lại», số khách hàng còn phải trả." },
+      { kind: "doi", text: "Trang đơn: «Sửa số khách dịch vụ», «Huỷ đơn», «Xoá» nằm trong nút ⋯; bấm «Huỷ đơn» thì chọn lý do trong bảng riêng, việc huỷ vẫn như cũ." },
+      { kind: "doi", text: "Dịch vụ & giá: mỗi nhóm, mỗi dịch vụ một dòng gọn. Bấm dòng nhóm để xem dịch vụ và công tắc của nhóm; bấm dòng dịch vụ để mở công tắc vé và nút sửa.", bai: { id: "viec/dich-vu-can-kiem-ve", ten: "Đánh dấu vé cần kiểm vé" } },
+      { kind: "doi", text: "Dịch vụ & giá: nút «Đồng bộ ngay từ Google Sheet» lên đầu trang, khối Nhóm dịch vụ đứng trước danh sách dịch vụ." },
     ],
   },
   {

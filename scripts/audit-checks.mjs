@@ -103,6 +103,39 @@ const SO_BAN_CHUP_HIEN_HANH = (s) =>
   `(SELECT count(*) FROM ord_service_terms t WHERE t.order_service_id = ${s}.id AND NOT EXISTS (SELECT 1 FROM ord_service_terms n WHERE n.supersedes_id = t.id))`;
 /** Bản chụp HIỆN HÀNH (chưa bị bản nào trỏ `supersedes_id` tới) — vị từ trên alias `t` của ord_service_terms. Alias nội bộ: n. */
 const CHUP_HIEN_HANH = (t) => `NOT EXISTS (SELECT 1 FROM ord_service_terms n WHERE n.supersedes_id = ${t}.id)`;
+/**
+ * Dòng cấu hình con của R-CH-XOA-1 (ADR-0238 Phần 3, ruling 7): MỖI trigger chặn chèn (`da_xoa:`) của migration 0199 trên bảng có cột thời điểm tạo, đúng thứ tự trong tệp —
+ * [bảng con (alias c), view Thùng rác (alias t), điều kiện nối, cột phân loại]. Điều kiện chép từ WHEN của trigger, NEW. ⇒ c.; bài src/audit-invariants.test.ts dựng lại danh sách từ
+ * chính 0199 và so từng chữ (thêm trigger mà quên đây ⇒ đỏ). Thiếu: `catalog_override` (không cột thời điểm tạo — R-CTL-XOA-1 canh).
+ */
+const CON_CAU_HINH_0199 = [
+  ["ctl_service_group", "v_ctl_service_trash", "t.catalog_code = c.service_code", null],
+  ["ctl_service_transfer_rule", "v_ctl_service_trash", "t.catalog_code = c.service_code", null],
+  ["ctl_attribute_assignment", "v_ctl_service_trash", "t.catalog_code = c.service_code", null],
+  ["ctl_sales_pause", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["ctl_seasonal_price", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["ctl_service_ticket_flag", "v_ctl_service_trash", "t.catalog_code = c.code", "c.scope = 'SERVICE'"],
+  ["ctl_service_ticket_source", "v_ctl_service_trash", "t.catalog_code = c.code", null],
+  ["ctl_service_detail", "v_ctl_service_trash", "t.catalog_code = c.code", null],
+  ["ctl_service_support_phone", "v_ctl_service_trash", "t.catalog_code = c.code", null],
+  ["prc_commission_rule", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["prc_supply_term", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["prc_sales_block", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["prc_transfer_fee_program_scope", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["prc_transfer_fee_condition", "v_ctl_service_trash", "t.catalog_code = c.value", "c.key_code = 'SERVICE'"],
+  ["ord_service_confirm_flag", "v_ctl_service_trash", "t.catalog_code = c.code", "c.scope = 'SERVICE'"],
+  ["ord_checkin_service_rule", "v_ctl_service_trash", "t.catalog_code = c.target_code", "c.target_kind = 'SERVICE'"],
+  ["vdt_batch", "v_ctl_service_trash", "t.catalog_code = c.catalog_code", null],
+  ["pty_party_role", "v_pty_role_type_trash", "t.role_type_code = c.role_type_code", null],
+  ["prc_beneficiary_role", "v_pty_role_type_trash", "t.role_type_code = c.role_type_code", null],
+  ["dsp_assignment", "v_pty_role_type_trash", "t.role_type_code = c.role_type_code", null],
+  ["dk_registration", "v_pty_role_type_trash", "t.role_type_code IN (c.role_code, c.org_role_code)", null],
+  ["dk_role_slot", "v_pty_role_type_trash", "t.role_type_code = c.role_code", null],
+  ["dk_policy", "v_pty_role_type_trash", "instr(',' || c.open_role_codes || ',', ',' || t.role_type_code || ',') > 0", null],
+  ["prc_transfer_fee_condition", "v_prc_rate_tier_trash", "t.tier_code = c.value", "c.key_code = 'TIER'"],
+  ["prc_commission_rule", "v_prc_commission_rule_trash", "t.rule_id = c.replaces_id", null],
+  ["prc_commission_rule_pax", "v_prc_commission_rule_trash", "t.rule_id = c.rule_id", null],
+];
 /** Mốc của một kiểm định kỳ sổ tiền (`bil_audit_cutoff`, khuôn 0080). Các mốc của 0112 cùng một lúc áp: R-BIL-2, R-BIL-5, R-BIL-12, R-BIL-16. */
 const MOC_BIL = (code) => `(SELECT cutoff_at FROM bil_audit_cutoff WHERE code = '${code}')`;
 /** Phiếu `p` còn hiệu lực (không bị phiếu nào đảo). Alias nội bộ: xp. */
@@ -2326,15 +2359,15 @@ export const CHECKS = [
   // còn mở (view công bố v_pty_party_trash — gồm hồ sơ phụ đã gộp; tài khoản đã xoá thì hồ sơ của nó có dòng nguồn TAI_KHOAN). Dòng tiền: dòng nợ sổ (bil_debt_line — mọi quyết toán,
   // hoàn, điều chỉnh đã duyệt, phân định đã ghi, khoản nộp đã xác nhận đều đổ về đây), khoản thu (người thu tiền, «thu cho»), yêu cầu điều chỉnh (bên nợ, bên được nợ), dòng chi phí chuyến
   // (nhà xe). Không đọc bil_attribution (0135), bil_agent_remittance (0159): tiền của chúng nằm ở bil_debt_line, và hai bảng chưa có ở lượt kiểm TRƯỚC 0097 của bài dựng lại bảng mức
-  // (src/migrations-dung-lai-muc.test.ts) — giữ kiểm chạy được ở mọi lượt, không thêm mã bỏ qua. Mốc so chuỗi ISO UTC (created_at, deleted_at đều do máy chủ `toISOString()`).
+  // (src/migrations-dung-lai-muc.test.ts) — giữ kiểm chạy được ở mọi lượt, không thêm mã bỏ qua. Mốc so bằng `julianday(...)` hai vế (máy chủ ghi ISO UTC có `T`; dòng gõ tay bằng `datetime('now')` có dấu cách — so chữ bỏ sót dòng cùng ngày).
   // Đua «cổng đọc → Xoá → lô ghi» chỉ cho dòng có created_at TRƯỚC deleted_at nên kiểm này không đỏ oan; dòng SAU lúc xoá chỉ do SQL gõ tay hoặc lệnh thiếu cổng.
   {
     code: "R-PTY-XOA-4",
     what: "không dòng tiền nào (dòng nợ sổ, khoản thu, yêu cầu điều chỉnh, dòng chi phí chuyến) tạo sau lúc hồ sơ mà nó trỏ tới vào Thùng rác",
-    sql: `SELECT (SELECT count(*) FROM bil_debt_line l JOIN v_pty_party_trash t ON t.party_id IN (l.debtor_party_id, l.creditor_party_id) WHERE l.created_at > t.deleted_at)
-      + (SELECT count(*) FROM bil_payment_receipt r JOIN v_pty_party_trash t ON t.party_id IN (r.collector_party_id, r.collected_for_party_id) WHERE r.created_at > t.deleted_at)
-      + (SELECT count(*) FROM bil_adjustment_request q JOIN v_pty_party_trash t ON t.party_id IN (q.debtor_party_id, q.creditor_party_id) WHERE q.created_at > t.deleted_at)
-      + (SELECT count(*) FROM vc_trip_cost_line c JOIN v_pty_party_trash t ON t.party_id = c.carrier_party_id WHERE c.created_at > t.deleted_at)`,
+    sql: `SELECT (SELECT count(*) FROM bil_debt_line l JOIN v_pty_party_trash t ON t.party_id IN (l.debtor_party_id, l.creditor_party_id) WHERE julianday(l.created_at) > julianday(t.deleted_at))
+      + (SELECT count(*) FROM bil_payment_receipt r JOIN v_pty_party_trash t ON t.party_id IN (r.collector_party_id, r.collected_for_party_id) WHERE julianday(r.created_at) > julianday(t.deleted_at))
+      + (SELECT count(*) FROM bil_adjustment_request q JOIN v_pty_party_trash t ON t.party_id IN (q.debtor_party_id, q.creditor_party_id) WHERE julianday(q.created_at) > julianday(t.deleted_at))
+      + (SELECT count(*) FROM vc_trip_cost_line c JOIN v_pty_party_trash t ON t.party_id = c.carrier_party_id WHERE julianday(c.created_at) > julianday(t.deleted_at))`,
     level: "fail",
     note: "ruling 38, 39 (T2-A): dòng tiền mới trỏ bên đã xoá — trình chủ dự án; không tự sửa dữ liệu (Toàn quyền khôi phục bên đó rồi Kế toán xử lý dòng)",
   },
@@ -2371,6 +2404,51 @@ export const CHECKS = [
           + (SELECT count(*) FROM pty_party_trash p WHERE p.restored_at IS NULL AND p.nguon = 'TAI_KHOAN'
             AND NOT EXISTS (SELECT 1 FROM staff s WHERE s.party_id = p.party_id AND s.id IN (SELECT x.staff_id FROM v_stf_staff_trash x)))`,
     level: "fail",
+  },
+  // R-CTL-XOA-1, R-PRC-XOA-1, R-BIL-XOA-1, R-CH-XOA-1 (ADR-0238 Phần 3, Task 5 Bước 3; ADR-0164 Đ4, Đ5; ruling 7, 11 của sổ điều phối Phần 3): dịch vụ, vai trò (loại đối tác), cấp độ
+  // đại lý, mức hoa hồng ở Thùng rác = dòng mở ở bốn view công bố của 0199 (v_ctl_service_trash, v_pty_role_type_trash, v_prc_rate_tier_trash, v_prc_commission_rule_trash — chỉ đọc view,
+  // không đọc bảng Thùng rác). Lệnh Xoá chặn ở máy chủ (điều kiện + câu gác trong lô); trigger `xoa_*_trash_chua_tat` chặn dòng Thùng rác của bản ghi chưa tắt; trigger khoá (`da_xoa:`)
+  // chặn bật lại / sửa bản ghi gốc và chặn chèn dòng con. Bốn kiểm là LƯỚI cho dữ liệu sửa tay (trigger bị gỡ, SQL gõ tay) và cho nửa chỉ có ở máy chủ: dòng được hưởng của vai trò
+  // (`parties` không có cạnh tới `pricing` — ruling 11) và dấu Trả sau theo dịch vụ (`billing` không có cạnh tới `catalog` — không trigger ở bil_*). Điều kiện chép ĐÚNG lớp chặn: vế
+  // trạng thái = điều kiện WHEN của bốn trigger `xoa_*_trash_chua_tat` (NEW. ⇒ x.), vế dòng được hưởng = câu gác GAC_LOAI_CON_HUONG (pricing), R-BIL-XOA-1 = câu đếm
+  // DEM_DAU_TRA_SAU_THEO_DICH_VU (billing) — bài src/audit-invariants.test.ts đọc migration / mã nguồn và so từng chữ. Ngày Việt Nam: date('now', '+7 hours') như trigger (HOM_NAY_VN).
+  {
+    code: "R-CTL-XOA-1",
+    what: "dịch vụ đã xoá (dòng Thùng rác đang mở) vẫn ngừng bán — có dòng ghi đè «ngừng bán»",
+    sql: `SELECT count(*) FROM v_ctl_service_trash x WHERE NOT EXISTS (SELECT 1 FROM catalog_override o WHERE o.code = x.catalog_code AND o.hidden = 1)`,
+    level: "fail",
+    note: "ADR-0238 Phần 3: dịch vụ đã xoá mà mở bán lại (SQL tay) — khôi phục xong là bán ngay; trình chủ dự án, không tự sửa dữ liệu",
+  },
+  {
+    code: "R-PRC-XOA-1",
+    what: "cấp độ đại lý, vai trò, mức hoa hồng đã xoá vẫn tắt: cấp đã khoá; vai trò do người dùng thêm, đã tắt và không còn được hưởng; mức đã huỷ hoặc đã ngừng (ngày cuối trước hôm nay)",
+    sql: `SELECT (SELECT count(*) FROM v_prc_rate_tier_trash x WHERE NOT EXISTS (SELECT 1 FROM prc_rate_tier t WHERE t.code = x.tier_code AND t.active = 0))
+      + (SELECT count(*) FROM v_pty_role_type_trash x WHERE NOT EXISTS (SELECT 1 FROM pty_role_type t WHERE t.code = x.role_type_code AND t.active = 0 AND t.is_partner_label = 1)
+         OR EXISTS (SELECT 1 FROM prc_beneficiary_role b WHERE b.role_type_code = x.role_type_code AND b.active <> 0))
+      + (SELECT count(*) FROM v_prc_commission_rule_trash x WHERE NOT EXISTS (SELECT 1 FROM prc_commission_rule r WHERE r.id = x.rule_id
+         AND (r.voided_at IS NOT NULL OR (r.valid_to_date IS NOT NULL AND r.valid_to_date < ${HOM_NAY_VN}))))`,
+    level: "fail",
+    note: "ADR-0238 Phần 3 (ruling 11): bản ghi đã xoá bị bật lại / bỏ dấu huỷ (SQL tay) — khôi phục xong là áp ngay; trình chủ dự án, không tự sửa dữ liệu",
+  },
+  {
+    code: "R-BIL-XOA-1",
+    what: "không dấu «Trả sau theo dịch vụ» nào còn hiệu lực hoặc sắp hiệu lực trỏ dịch vụ đã xoá",
+    sql: `SELECT (SELECT count(*) FROM bil_service_credit_rule r WHERE r.target_kind = 'SERVICE' AND r.target_code IN (SELECT t.catalog_code FROM v_ctl_service_trash t)
+     AND (r.valid_to IS NULL OR r.valid_to > ${BAY_GIO_ISO}))`,
+    level: "fail",
+    note: "ADR-0238 Phần 3: billing không có trigger đọc Thùng rác dịch vụ — dấu chỉ có thể lọt qua lệnh thiếu cổng hoặc SQL tay; trình chủ dự án, không tự sửa dữ liệu (gỡ dấu ở màn «Trả sau theo dịch vụ» sau khi chủ quyết)",
+  },
+  // R-CH-XOA-1 (ruling 7 — khuôn R-PTY-XOA-4): không dòng cấu hình con nào TẠO SAU lúc bản ghi gốc mà nó trỏ tới vào Thùng rác (dòng Thùng rác còn mở). Danh sách bảng con = MỌI trigger chặn
+  // chèn (`da_xoa:`) của migration 0199 trên bảng có cột thời điểm tạo, cùng điều kiện nối và cột phân loại (`scope`, `key_code`, `target_kind`; `dk_policy` so chuỗi mã bằng instr như
+  // trigger) — bài src/audit-invariants.test.ts dựng lại danh sách từ chính 0199 và so từng chữ. `catalog_override` không có cột thời điểm tạo: trạng thái «ngừng bán» của nó do R-CTL-XOA-1 canh.
+  // Bảng «phủ sẵn» bởi trigger «đang bật» có từ trước (gắn cấp, cấp riêng, mức theo vai / cấp, «Cấp cho đối tác tự đăng ký», giảm phí, luật bán theo vai — đầu 0199 mục (2)) không ở đây:
+  // chúng đòi cấp / vai đang bật, R-PRC-XOA-1 canh điều đó. Mốc so chuỗi ISO UTC (created_at, deleted_at đều do máy chủ `toISOString()`); dòng tạo trước lúc xoá là lịch sử hợp lệ.
+  {
+    code: "R-CH-XOA-1",
+    what: "không dòng cấu hình con nào (bảng có trigger chặn chèn của migration 0199) tạo sau lúc dịch vụ, vai trò, cấp hay mức mà nó trỏ tới vào Thùng rác",
+    sql: `SELECT ${CON_CAU_HINH_0199.map(([bang, view, noi, phanLoai]) => `(SELECT count(*) FROM ${bang} c JOIN ${view} t ON ${noi} WHERE ${phanLoai ? `${phanLoai} AND ` : ""}julianday(c.created_at) > julianday(t.deleted_at))`).join("\n      + ")}`,
+    level: "fail",
+    note: "ruling 7 (ADR-0238 Phần 3): dòng cấu hình mới trỏ bản ghi đã xoá — lệnh thiếu cổng hoặc SQL gõ tay; trình chủ dự án, không tự sửa dữ liệu (Toàn quyền khôi phục bản ghi rồi xử lý dòng)",
   },
   // R-CTL-1 (ADR-0058, NT-A11): dịch vụ ĐANG HIỆN (in_sheet = 1, không bị catalog_override.hidden = 1) mà CHƯA PHÂN LOẠI — không có dòng gán hiện hành
   // (seq lớn nhất của service_code), hoặc dòng hiện hành có group_code NULL, hoặc trỏ tới nhóm đang TẮT (form đơn hiện nó là "Chưa phân loại"). Mã mới trên

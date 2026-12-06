@@ -32,27 +32,49 @@ test("nguồn ngoài chỉ gọi khi nguonCanTai đòi; gopY lấy trường que
   assert.doesNotMatch(home, /hasPermission/);
 });
 
-test("thẻ «Đang chờ bạn» có chỗ trong cột phụ, đủ neo cuộn, điện thoại ẩn, chỉ ≥641px hiện; dải việc gấp đứng trước lưới", () => {
+// Bản vẽ 05/12 (TC-6) đảo bố cục Phương án A 31/10: cột RỘNG (2/3) = Đang chờ bạn → Chờ đối chiếu → Thu trước → Cần xem lại; cột HẸP (1/3) = Doanh thu → Đơn đi.
+test("thẻ «Đang chờ bạn» đứng đầu cột rộng, «Đơn đi» ở cột hẹp sau Doanh thu; điện thoại giữ thứ tự đọc cũ; chỉ ≥641px hiện; dải việc gấp đứng trước lưới", () => {
   assert.match(html, /<section id="dash-dang-cho" class="dash-dang-cho" aria-labelledby="dash-dang-cho-h" hidden>/);
   assert.match(html, /<section id="dash-gap" class="dash-gap" aria-label="Việc gấp" hidden><\/section>/);
-  assert.match(html, /id="dash-today"/);
-  assert.match(html, /id="dash-review"/);
-  assert.ok(html.indexOf('id="dash-gap"') < html.indexOf('id="dash-grid"'), "#dash-gap phải đứng trước #dash-grid");
-  assert.ok(html.indexOf('id="dash-dang-cho"') > html.indexOf('id="dash-grid"'), "#dash-dang-cho nằm TRONG #dash-grid (cột phụ)");
-  assert.ok(html.indexOf('id="dash-review"') < html.indexOf('id="dash-today"'), "DOM: Cần xem lại trước Chuyến đón (thứ tự đọc điện thoại); máy tính đảo bằng column-reverse");
+  const vt = (s: string): number => {
+    const i = html.indexOf(s);
+    assert.ok(i >= 0, `index.html phải có ${s}`);
+    return i;
+  };
+  assert.ok(vt('id="dash-gap"') < vt('id="dash-grid"'), "#dash-gap phải đứng trước #dash-grid");
+  const thuTu = ['id="dash-grid"', 'id="dash-cot-chinh"', 'id="dash-dang-cho"', 'id="dash-chi-tiet"', 'id="dash-review"', 'id="dash-cot-phu"', 'id="dash-so-mt"', 'id="dash-today"'];
+  for (let i = 1; i < thuTu.length; i++) assert.ok(vt(thuTu[i - 1]!) < vt(thuTu[i]!), `${thuTu[i - 1]} phải đứng trước ${thuTu[i]}`);
   assert.doesNotMatch(html, /id="dash-viec"|dash-xuong-viec|id="dash-tl"/, "bốn thẻ «Việc của bạn» và dòng thời gian trang trí đã bỏ");
   assert.match(css, /\.dash-dai, \.dash-gap, \.dash-so-mt, \.dash-xuong-mt, \.dash-sap-toi, \.dash-loi-tat, \.dash-dang-cho \{ display: none; \}/, "mặc định (điện thoại) ẩn");
-  assert.match(css, /\.dash-cot-chinh, \.dash-cot-phu \{ display: contents; \}/, "điện thoại: hai vỏ cột không đổi thứ tự đọc");
+  assert.match(css, /\.dash-cot-chinh, \.dash-cot-phu \{ display: contents; \}/, "điện thoại: hai vỏ cột không đổi thứ tự đọc (chi tiết → Cần xem lại → Đơn đi)");
+  // Người chấm giao diện 05/12 (Nặng, có từ trước lô 2): thẻ Doanh thu `overflow: hidden` là vùng cuộn được bằng mã — máy đo (T3 cuộn từng số tiền vào giữa màn),
+  // trình đọc màn hình hay «tìm trong trang» cuộn tới bảng ẩn của biểu đồ làm nhãn và con số Doanh thu trượt khỏi mép trên thẻ. `clip` cắt như cũ mà không cuộn được.
+  assert.match(css, /\.dash-so-mt \{ position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; overflow: clip;/, "thẻ Doanh thu không là vùng cuộn");
   assert.match(css, /@media \(min-width: 641px\) \{[\s\S]*\n  \.dash-dang-cho \{ display: flex;/, "chỉ ≥641px mới hiện");
   assert.match(css, /@media \(min-width: 641px\) \{[\s\S]*\n  \.dash-gap \{ display: flex;/, "dải gấp chỉ ≥641px");
-  assert.match(css, /@media \(min-width: 1100px\) \{\n  \.dash-grid, \.dash-xuong-mt \{ grid-template-columns: minmax\(0, 1fr\) var\(--w-home-side-sm\);/, "hai cột từ 1100px (luật khung 3)");
+  assert.match(css, /@media \(min-width: 1100px\) \{\n  \.dash-grid, \.dash-xuong-mt \{ grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\); \}\n  \.dash-grid:has\(> \.dash-cot-chinh\[hidden\]\) \{ grid-template-columns: minmax\(0, 1fr\); \}/, "hai cột 2/3 – 1/3 từ 1100px (luật khung 3); cột rộng ẩn thì cột hẹp chiếm cả hàng");
+  assert.doesNotMatch(css, /\.dash-cot-chinh \{[^}]*column-reverse/, "không còn đảo cột chính bằng column-reverse");
+  assert.doesNotMatch(css, /--w-home-side/, "ba token bề rộng cột phụ cũ đã gỡ cùng hai mốc 1200 / 1400");
   assert.match(home, /prefers-reduced-motion: reduce/);
   assert.doesNotMatch(home, /href: "\/order-form" \}, "Tạo đơn"/, "nút «Tạo đơn» san hô của trạng thái rỗng đã bỏ");
 });
 
-test("luật khung 7: nút san hô (data-tong=\"san-ho\") duy nhất của Trang chủ máy tính là «Xem đơn chờ xác nhận» của dải việc gấp", () => {
-  assert.equal([...home.matchAll(/"data-tong": "san-ho"/g)].length, 1);
-  assert.match(home, /h\("a", \{ class: "nut", "data-tong": "san-ho", href: "\/cho-xac-nhan" \}, "Xem đơn chờ xác nhận"\)/);
+// Bản vẽ 05/12 (TC-3) đảo luật khung 7 (31/10): nút của dải việc gấp chỉ là liên kết mở trang (bảng tham chiếu), nay ở cấp chính màu nhấn — cả bản vẽ Biển cũng không dùng san hô.
+test("TC-3: Trang chủ không còn nút san hô; «Xem đơn chờ xác nhận» của dải việc gấp ở cấp chính", () => {
+  assert.equal([...home.matchAll(/"data-tong": "san-ho"/g)].length, 0);
+  assert.match(home, /h\("a", \{ class: "nut", "data-cap": "chinh", href: "\/cho-xac-nhan" \}, "Xem đơn chờ xác nhận"\)/);
+});
+
+test("TC-3: dải việc gấp là thẻ trắng có đồng hồ — phần đậm và phần nhạt cùng dòng, dòng phụ «đi hôm nay hoặc ngày mai» giữ; đồng hồ giữ tông cát (nhắc nhở)", () => {
+  const dg = home.slice(home.indexOf("function datDaiGap"), home.indexOf("/** Biểu tượng trang trí"));
+  assert.match(dg, /icon\("clock", \d+\)/);
+  assert.match(dg, /h\("b", null, g\.cauDam\)/);
+  assert.match(dg, /g\.cauNhat \? h\("span", \{ class: "dash-gap-qua" \}, ` · \$\{g\.cauNhat\}`\) : false/);
+  assert.match(dg, /g\.phu \? h\("p", \{ class: "dash-gap-phu" \}, g\.phu\) : false/);
+  const k = css.slice(css.indexOf("\n  .dash-gap {"), css.indexOf("\n  .dash-gap-phu {"));
+  assert.ok(k.length > 100, "tìm được khối CSS dải gấp");
+  assert.match(k, /\.dash-gap \{[^}]*background: var\(--c-card\)/, "nền thẻ trắng, không còn nền cát");
+  assert.match(k, /\.dash-gap > svg \{[^}]*color: var\(--c-sand-text\)/, "đồng hồ màu cát");
 });
 
 test("dải việc gấp: luật ở viec-gap.ts, dựng cùng lúc với lưới (không nhảy bố cục), cập nhật theo đồng hồ phút, không giật tiêu điểm", () => {
@@ -100,13 +122,122 @@ test("I-5: cuộn tới khối không làm đồng hồ phút ngừng vẽ lại
   assert.match(home, /byId\("dash-today-days"\)\.contains\(document\.activeElement\) \|\| byId\("dash-today-list"\)\.contains\(document\.activeElement\)/);
 });
 
-test("«Đang chờ bạn» là danh sách: không cắt bốn dòng (gồm cả phần dồn), ẩn cả thẻ khi không dòng nào, cột phụ ẩn khi cả hai thẻ ẩn", () => {
+test("«Đang chờ bạn» là danh sách: không cắt bốn dòng (gồm cả phần dồn), ẩn cả thẻ khi không dòng nào; cột rộng ẩn khi MỌI khối trong đó ẩn", () => {
   assert.match(home, /return \[\.\.\.r\.the, \.\.\.r\.conLaiThe\];/);
   const rd = home.slice(home.indexOf("function renderDangCho"), home.indexOf("/** Dải việc gấp đầu trang"));
   assert.match(rd, /if \(dong\.length === 0\) \{\s*sec\.hidden = true;/);
-  assert.match(home, /byId\("dash-cot-phu"\)\.hidden = byId\("dash-dang-cho"\)\.hidden && byId\("dash-so-mt"\)\.hidden;/);
+  assert.match(home, /byId\("dash-cot-chinh"\)\.hidden = byId\("dash-dang-cho"\)\.hidden && byId\("dash-doi-chieu"\)\.hidden && byId\("dash-thu-truoc"\)\.hidden && byId\("dash-review"\)\.hidden;/);
+  assert.doesNotMatch(home, /byId\("dash-cot-phu"\)\.hidden =/, "cột hẹp luôn có «Đơn đi» nên không bao giờ ẩn cả cột");
+  assert.ok(home.indexOf('byId("dash-cot-chinh").hidden =') < home.indexOf('byId("dash-grid").hidden = false;'), "tính cột rộng TRƯỚC khi hiện lưới");
   assert.doesNotMatch(home, /xem ở các mục bên dưới/);
   assert.doesNotMatch(home, /chuyenHomNay: data\.today\.length/, "«Đơn đi hôm nay» không còn là dòng chờ — chính thẻ Chuyến đón");
+});
+
+test("TC-8: dòng «Đang chờ bạn»: phạm vi đứng đầu dòng phụ («Toàn công ty · đơn đã gửi…», chữ đầu mô tả viết thường), mũi tên › cuối dòng liên kết và dòng cuộn; dòng lỗi «thử lại» không mũi tên và giữ nguyên chữ nút", () => {
+  const tv = home.slice(home.indexOf("function dongDangCho"), home.indexOf("function renderDangCho"));
+  assert.match(tv, /h\("span", \{ class: "dash-dc-phu" \}, phamVi, ` · \$\{chuDauThuong\(t\.phu\)\}`\)/);
+  assert.match(tv, /h\("span", \{ class: "dash-dc-so" \}, String\(t\.so\)\),\s*muiTen\(\),/, "mũi tên đứng sau số");
+  const loi = tv.slice(tv.indexOf("if (t.so === null)"), tv.indexOf("return nut;"));
+  assert.ok(loi.length > 100, "tìm được nhánh dòng lỗi");
+  assert.doesNotMatch(loi, /muiTen\(|icon\("next"/, "dòng lỗi không có mũi tên");
+  // Chữ nút dòng lỗi bị khoá ở danh sách bỏ qua của bảng tham chiếu (⟪t.nhan⟫ / ⟪NHAN_PHAM_VI[…]⟫ / Chưa tải được … / — / chưa tải được): giữ đúng thứ tự con.
+  assert.match(loi, /const nhan = h\("span", \{ class: "dash-dc-nhan" \}, t\.nhan, phamVi\);/);
+  assert.match(loi, /h\("span", \{ class: "dash-dc-chu" \}, nhan, h\("span", \{ class: "dash-dc-phu", role: "status" \}, "Chưa tải được số này — bấm để thử lại"\)\)/);
+  assert.match(home, /const chuDauThuong = \(s: string\): string => s\.charAt\(0\)\.toLocaleLowerCase\("vi-VN"\) \+ s\.slice\(1\);/);
+  assert.match(css, /\n  \.dash-dc-dong \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto var\(--icon-md\);/, "cột thứ ba cố định cho mũi tên: dòng lỗi (không mũi tên) vẫn giữ chỗ nên «—» thẳng cột với số các dòng khác");
+  assert.match(css, /\n\.dash-mui-ten \{[^}]*color: var\(--c-text-muted\)/, "một luật mũi tên chung cho «Đang chờ bạn» và «Cần xem lại»");
+});
+
+test("TC-9: dòng «Đơn còn thiếu tiền» viết tiền đủ — trang truyền vnd của web/format.ts vào luật thuần", () => {
+  assert.match(home, /const r = viecCuaBan\(staff, nguon, \{ tien: vnd \}\);/);
+});
+
+test("TC-2: lời chào máy tính: lời chào trên, dòng dưới «ngày · Có N việc chờ bạn»; câu dự phòng «N đơn đi hôm nay · M việc cần xem lại» giữ; viên vai giữ bên phải", () => {
+  const vd = home.slice(home.indexOf("function veDai"), home.indexOf("function datTomTatDai"));
+  assert.ok(vd.indexOf('class: "dash-dai-loi"') > 0 && vd.indexOf('class: "dash-dai-loi"') < vd.indexOf('class: "dash-dai-ngay"'), "lời chào đứng trước dòng ngày");
+  assert.match(vd, /h\("span", \{ class: "dash-dai-tom" \}, h\("span", \{ class: "dash-dai-ngay" \}, ngayChao\(now, true\)\), h\("span", \{ id: "dash-dai-tom", hidden: true \}\)\)/);
+  assert.match(vd, /h\("span", \{ class: "dash-dai-vai" \}, vaiCua\(staff\)\)/);
+  const tt = home.slice(home.indexOf("function datTomTatDai"), home.indexOf("/**\n * Đồng hồ phút"));
+  assert.match(tt, /el\.textContent = ` · \$\{cauViec \?\? \(soViecXemLai > 0 \? `\$\{soChuyen\} đơn đi hôm nay · \$\{soViecXemLai\} việc cần xem lại` : `\$\{soChuyen\} đơn đi hôm nay`\)\}`;/);
+});
+
+test("TC-5: Lối tắt máy tính: không còn vỏ thẻ chung, mỗi ô là một thẻ riêng (ô biểu tượng trên trái, nhãn căn trái); lưới tự chia cột giữ nguyên", () => {
+  assert.match(html, /<section id="dash-loi-tat" class="dash-loi-tat" aria-labelledby="dash-loi-tat-h" hidden>/);
+  assert.match(css, /\n  \.dash-loi-tat \{ container-type: inline-size; display: block; min-width: 0; \}/, "không còn viền, bóng, đệm của vỏ chung");
+  assert.match(css, /\n  \.dash-loi-tat-luoi \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(var\(--w-loi-tat-o\), 1fr\)\);/);
+  assert.match(css, /\n  \.dash-loi-tat \.dash-o-muc \{ align-items: flex-start;[^}]*background: var\(--c-card\);[^}]*border: 1px solid var\(--c-border\);/);
+  assert.match(css, /\n  \.dash-loi-tat \.dash-o-nhan \{[^}]*text-align: left;/);
+});
+
+test("TC-7: «Đơn đi» ở cột hẹp: dòng chuyến theo bề rộng KHỐI (container query) sang dáng gọn hai hàng như điện thoại, có nút «Gọi»; khối rộng giữ bảng ba cột", () => {
+  assert.match(css, /\n  \.dash-today \{ container-type: inline-size;/);
+  const mt = css.slice(css.indexOf("  /* Bảng Chuyến đón (Phương án A"), css.indexOf("  /* Thẻ Doanh thu tuần này"));
+  const gon = /@container \(max-width: 30rem\) \{([\s\S]*?)\n  \}/.exec(mt);
+  assert.ok(gon, "có khối @container (max-width: 30rem) trong khối CSS Chuyến đón máy tính");
+  assert.match(gon[1]!, /\.dash-today-row \{ grid-template-columns: var\(--w-trip-time-dt\) minmax\(0, 1fr\) auto; \}/);
+  assert.match(gon[1]!, /\.dash-today-row \.lbl-full, \.dash-today-place \{ display: none; \}/);
+  assert.match(gon[1]!, /\.dash-today-row \.lbl-short \{ display: inline; \}/);
+  assert.match(gon[1]!, /\.dash-today-row \.huy-hieu\.lbl-short, \.dash-today-row \.dash-today-call \{ display: inline-flex; \}/);
+  assert.match(css, /\n\.dash-today-call \{ align-items: center;[^}]*min-height: var\(--tap-min\);/, "kiểu nút «Gọi» dùng chung điện thoại và cột hẹp (hiện / ẩn ở hai chỗ)");
+});
+
+test("TC-11: thẻ Doanh thu: nhãn «Doanh thu của tôi · tuần này» (phạm vi trong nhãn, không viên riêng, không biểu tượng), dòng phụ «khoảng ngày · N đơn», biểu đồ chỉ khi có tiền", () => {
+  const mt = home.slice(home.indexOf("function renderSoMayTinh"), home.indexOf('/**\n * Một dòng "Chuyến đón hôm nay"'));
+  assert.match(mt, /oSoMayTinh\("dash-smt-o-dt", "Doanh thu của tôi · tuần này", PHAM_VI_O_TRANG_CHU\.doanhThu, vnd\(rev\.total\), `\$\{ngayNganHomNay\(rev\.from\)\}–\$\{ngayNganHomNay\(rev\.to\)\} · \$\{rev\.count\} đơn`/);
+  const o = home.slice(home.indexOf("function oSoMayTinh"), home.indexOf("function renderSoMayTinh"));
+  assert.doesNotMatch(o, /icon\(|NHAN_PHAM_VI/, "không biểu tượng, không viên phạm vi riêng");
+  assert.match(o, /h\("span", \{ class: "dash-smt-nhan", "data-pham-vi": phamVi \}, nhan\)/, "phạm vi vẫn đọc được bằng máy (data-pham-vi)");
+  const bd = home.slice(home.indexOf("function revenueChart"), home.indexOf("function oSoMayTinh"));
+  assert.match(bd, /if \(max === 0\) return null;/, "tuần chưa có tiền: không biểu đồ, không câu «Chưa có đơn nào tuần này» (đã có «0 đơn»)");
+  assert.doesNotMatch(home, /"Chưa có đơn nào tuần này"/);
+  assert.doesNotMatch(css, /dash-chart-empty|dash-smt-nhan-chu/, "luật của câu rỗng và chữ nhãn cũ đã gỡ");
+});
+
+test("TC-4: dải «Đơn chờ xác nhận» điện thoại đứng ngay dưới ô tìm (trước lưới ô), thẻ trắng: số đậm, mũi tên ›; tín hiệu quá hạn (hạn 15 phút của máy chủ) giữ ở chữ và biểu tượng", () => {
+  const vt = (s: string): number => {
+    const i = html.indexOf(s);
+    assert.ok(i >= 0, `index.html phải có ${s}`);
+    return i;
+  };
+  assert.ok(vt('id="dash-tim"') < vt('id="dash-cho-dt"') && vt('id="dash-cho-dt"') < vt('id="dash-o"'), "ô tìm → dải đơn chờ → lưới ô");
+  const dt = home.slice(home.indexOf("function datDaiDonChoDienThoai"), home.indexOf("/** Các dòng của «Đang chờ bạn»"));
+  assert.match(dt, /el\.classList\.toggle\("dash-cho-dt-qua-han", donCho\.quaHan > 0\)/);
+  assert.match(dt, /h\("b", null, `\$\{donCho\.count\} đơn chờ xác nhận`\)/);
+  assert.match(dt, /donCho\.quaHan > 0 \? h\("span", \{ class: "dash-cho-dt-qua" \}, ` · \$\{donCho\.quaHan\} quá hạn`\) : false/);
+  assert.match(dt, /icon\("clock", \d+\)[\s\S]*icon\("next", \d+\)/, "đồng hồ đầu dải, mũi tên cuối dải");
+  assert.match(css, /\n\.dash-cho-dt \{[^}]*background: var\(--c-card\);/, "thẻ trắng, không còn nền cát");
+  assert.match(css, /\n\.dash-cho-dt-qua-han > svg:first-child, \.dash-cho-dt-qua \{ color: var\(--c-danger-text\); \}/, "quá hạn: biểu tượng và chữ đỏ");
+});
+
+test("TC-14: đầu trang điện thoại cùng nền trang (không dải nền), chữ theo màu chữ trang (không theo núm thanh trên); ô tìm thôi đè lên đầu trang; giữ dòng ngày · vai, nút Hướng dẫn, nút Trợ lý", () => {
+  assert.match(css, /\n  --hero-bg: transparent;/);
+  assert.match(css, /\n  --c-on-hero: var\(--c-text\);/);
+  assert.doesNotMatch(css, /--search-overlap|--hero-btn-tint/, "ô tìm không còn lề âm đè lên đầu trang; nền tròn nút không còn pha màu chữ");
+  assert.doesNotMatch(css, /~ main \.dash-tim/, "luật né dải nhắc của ô tìm đè đã gỡ");
+  assert.match(css, /\n  body\.trang-chu #topbar \{[^}]*box-shadow: none;/, "không kẻ đường đáy như thanh trên");
+  assert.match(css, /\n  body\.trang-chu #topbar \.bar-tro-ly \{ color: var\(--c-on-hero\); \}/, "nút Trợ lý theo màu chữ đầu trang");
+  const dt = home.slice(home.indexOf("function dungDauTrang"), home.indexOf("function ganOTim"));
+  assert.match(dt, /`\$\{ngayChao\(new Date\(\)\)\} · \$\{vaiCua\(staff\)\}`/, "giữ dòng ngày · vai");
+  assert.match(dt, /href: "\/huong-dan\?the=1", "aria-label": "Hướng dẫn"/, "giữ nút Hướng dẫn");
+});
+
+test("TC-16: khung xương máy tính theo bố cục mới — cột rộng là thẻ danh sách, cột hẹp là thẻ Doanh thu rồi thẻ «Đơn đi» dáng gọn; điện thoại giữ ô số 2×2 + thẻ chuyến (thẻ 2×2 chưa bỏ, TC-10 không làm lô này)", () => {
+  const mt = html.slice(html.indexOf('<div class="dash-xuong-mt">'), html.indexOf('<div id="dash-so"'));
+  const cot = mt.split('<div class="dash-xuong-mt-cot">');
+  assert.equal(cot.length, 3, "khung xương máy tính có đúng hai cột");
+  assert.match(cot[1]!, /dash-xuong-mt-cho/);
+  assert.doesNotMatch(cot[1]!, /dash-xuong-mt-chuyen|dash-xuong-mt-so/, "cột rộng chỉ có thẻ danh sách");
+  assert.ok(cot[2]!.indexOf("dash-xuong-mt-so") >= 0 && cot[2]!.indexOf("dash-xuong-mt-so") < cot[2]!.indexOf("dash-xuong-mt-chuyen"), "cột hẹp: Doanh thu trước Đơn đi");
+  assert.match(css, /\n  \.dash-xuong-mt-dong \{ display: grid; grid-template-columns: var\(--w-trip-time-dt\) minmax\(0, 1fr\) auto;/, "dòng chuyến của khung xương theo dáng gọn của cột hẹp");
+  assert.match(html, /<div class="dash-xuong-so">/, "điện thoại giữ khung ô số 2×2");
+  assert.match(html, /<div class="dash-xuong-chuyen">/, "điện thoại giữ khung thẻ chuyến");
+});
+
+test("TC-15: «Cần xem lại» theo dáng «Đang chờ bạn»: tiêu đề h2 như hai khối chi tiết, bỏ biểu tượng trang trí ở tiêu đề", () => {
+  assert.match(html, /<section id="dash-review" class="tc-the dash-review" aria-labelledby="dash-review-h" hidden>\s*<div class="dash-review-head"><h2 id="dash-review-h" class="dash-review-heading">Cần xem lại<\/h2><\/div>/);
+  assert.doesNotMatch(home, /prepend\("\.dash-review-heading"/);
+  assert.match(css, /\n\.dash-ct-head h2, \.dash-review-head h2 \{ margin: 0;/, "ba tiêu đề khối cùng một luật chữ");
+  assert.doesNotMatch(css, /\.dash-review-heading svg/);
 });
 
 test("«Chờ đối chiếu» / «Thu trước đơn huỷ»: khối chi tiết cũ còn nguyên (nút «Bên kia đã nhận»), hàm tải trả SỐ cho dòng, lỗi → null; làm mới lặng lẽ giữ số cũ", () => {

@@ -48,9 +48,9 @@ Tài khoản đối tác có cột **Cấp độ đại lý**: bấm ô, [[Chọ
 - **Quên PIN**: bấm [[Đặt lại PIN]], xác nhận. PIN cũ, Face ID mất hiệu lực; mọi máy của họ bị đăng xuất. Gửi riêng PIN mới rồi bấm [[Đã ghi lại, ẩn đi]].
 - **Bị khoá vì gõ sai nhiều lần**: dòng có nhãn [[Bị khoá đăng nhập]]. Bấm [[Mở khoá]].
 - **Mất điện thoại**: bấm nút **Gỡ Face ID**, rồi [[Đặt lại PIN]].
-- **Nghỉ việc**: bấm [[Ngưng]], xác nhận. Họ bị đăng xuất ngay. Quay lại làm thì bấm [[Kích hoạt lại]]. Tài khoản không bao giờ bị xoá.
+- **Nghỉ việc**: bấm [[Ngưng]], xác nhận. Họ bị đăng xuất ngay. Quay lại làm thì bấm [[Kích hoạt lại]].
 
-Bạn không đặt lại PIN của chính mình ở đây; tự đổi ở trang Tôi. Bạn chỉ quản lý được tài khoản **không có quyền Quản trị hoặc Nhân sự**; trên dòng của Quản trị khác và của Hành chính nhân sự các nút bị ẩn.`,
+Bạn không đặt lại PIN của chính mình ở đây; tự đổi ở trang Tôi. Bạn chỉ quản lý được tài khoản **không có quyền Quản trị hoặc Nhân sự** (dòng còn lại không có nút).`,
     },
     {
       tieuDe: "Danh bạ: thêm và tìm hồ sơ",
@@ -84,26 +84,26 @@ Tìm: gõ tên hoặc số điện thoại, lọc theo loại, công việc, nơ
 - Được cấp giấy mới: bấm [[Gia hạn]], dòng cũ giữ làm lịch sử, bấm [[Lưu gia hạn]].
 - Ghi sai: bấm [[Sửa sai]], chọn lý do, bấm [[Lưu sửa sai]].
 - Số luôn bị che. Chỉ người phụ trách hệ thống xem được số đầy đủ: bấm [[Xem đủ số]] và xác nhận. Số hiện vài giây rồi tự che, hoặc bấm [[Che lại]].
-- Quản trị chỉ thấy số đã che (ví dụ ••••6789), vẫn thêm, gia hạn, sửa sai được. Cần số đầy đủ (ví dụ kiểm bằng lái thật) thì nhờ người phụ trách hệ thống, hoặc xem bản giấy.
+- Quản trị chỉ thấy số đã che (ví dụ ••••6789), vẫn thêm, gia hạn, sửa sai được. Cần số đầy đủ thì nhờ người phụ trách hệ thống, hoặc xem bản giấy.
 
 > Lưu ý: mỗi lần xem đủ số đều được ghi nhật ký. Hồ sơ của Quản trị khác bạn chỉ xem, không sửa.`,
     },
     {
       tieuDe: "Dịch vụ & giá (Google Sheet)",
-      noiDung: `Nguồn: Google Sheet; tự đồng bộ mỗi 15 phút.
+      noiDung: `Nguồn: Google Sheet; tự đồng bộ mỗi 15 phút. Đổi mã tour trên Sheet là một dịch vụ mới; Nền tảng không chặn được.
 
 1. [[Dịch vụ & giá]]: đầu trang ghi lần đồng bộ gần nhất và lỗi nếu có.
 2. Lấy ngay: [[Đồng bộ ngay từ Google Sheet]].
 3. Nền tảng hỏi vì Sheet thiếu nhiều dịch vụ: chỉ đồng ý khi chắc Sheet đúng.
 
 ### Ghi đè giá (không ghi vào Sheet)
-1. Tìm theo mã hoặc tên, bấm **⋯** → [[Ghi đè giá]], gõ giá loại khách cần đổi, [[Lưu ghi đè]].
+1. Tìm theo mã hoặc tên, bấm dòng → **⋯** → [[Ghi đè giá]], gõ giá loại khách cần đổi, [[Lưu ghi đè]].
 2. Về giá Sheet: [[Bỏ ghi đè giá]].
 3. Sheet đổi giá sau khi bạn ghi đè: dòng có cảnh báo; giữ giá của bạn: [[Giữ ghi đè]].
-4. Tạm ngưng bán: [[Ngừng bán]]. Bán lại: [[Mở bán lại]]. Việc của dòng nằm trong nút **⋯**.
+4. Tạm ngưng bán: **⋯** → [[Ngừng bán]]; bán lại: [[Mở bán lại]]; đã ngừng bán thì [[Xoá]] được.
 
 ### Nhóm dịch vụ (không lấy từ Sheet)
-Khối [[Nhóm dịch vụ]]: [[Thêm nhóm]], [[Lên]], [[Xuống]], [[Tắt]] (nhóm phải trống; dùng lại: [[Bật]]). Chuyển nhóm: tick ô chọn (tối đa 50), chọn nhóm đích; một dịch vụ: [[Ghi đè giá]] → [[Đổi nhóm]], có lịch sử. Tắt [[Có đưa đón]] thì dịch vụ của nhóm không còn phần Đưa đón.
+Khối [[Nhóm dịch vụ]]: [[Thêm nhóm]]; **⋯** của dòng nhóm: [[Lên]], [[Xuống]], [[Tắt]] (nhóm phải trống; dùng lại: [[Bật]]). Chuyển nhóm: tick ô chọn (tối đa 50), chọn nhóm đích; một dịch vụ: bấm dòng → **⋯** → [[Ghi đè giá]] → [[Đổi nhóm]], có lịch sử. Bấm dòng nhóm, tắt [[Có đưa đón]]: dịch vụ của nhóm mất phần Đưa đón.
 
 Lọc: [[Đang ghi đè giá]], [[Sheet đã đổi giá (cần xem)]], [[Đã ngừng bán]], [[Không còn trong Sheet]]. Đơn đã lập luôn giữ giá lúc lập.`,
     },
@@ -214,12 +214,11 @@ Mở [[Lý do điều phối]]. Thêm: [[+ Thêm lý do]] ở nhóm cần, gõ l
     {
       tieuDe: "Câu hỏi thường gặp",
       noiDung: `- **PIN vừa tạo bị mất, xem lại được không?** Không. Bấm [[Đặt lại PIN]] để tạo PIN khác.
-- **Xoá được tài khoản hay hồ sơ không?** Được, khi có «Quyền xoá» (bấm [[Xoá]]).
-- **Đổi giá thì đơn cũ có đổi tiền không?** Không. Đơn đã lập giữ giá lúc lập.`,
+- **Xoá được tài khoản, hồ sơ, dịch vụ, vai trò, cấp, mức hoa hồng không?** Được, khi có «Quyền xoá» (bấm [[Xoá]]); trước đó dịch vụ phải ngừng bán, vai trò tắt, cấp khoá, mức ngừng.`,
     },
     {
       tieuDe: "Chỉ tài khoản Toàn quyền",
-      noiDung: `Toàn quyền làm mọi việc của Quản trị, thêm các việc dưới đây. Menu có thêm [[Chính sách điều phối]], [[Nhật ký]], [[Gửi thông báo]], [[Máy đang đăng nhập]], [[Dữ liệu đã xoá]] ([[Khôi phục]] đơn, hồ sơ, tài khoản đã xoá).
+      noiDung: `Toàn quyền làm mọi việc của Quản trị, thêm các việc dưới đây. Menu có thêm [[Chính sách điều phối]], [[Nhật ký]], [[Gửi thông báo]], [[Máy đang đăng nhập]], [[Dữ liệu đã xoá]] ([[Khôi phục]] mọi thứ đã xoá).
 
 ### Tài khoản
 - Gán được vai trò Giám đốc, Điều hành chung, IT, Hành chính nhân sự; sửa được cả tài khoản Quản trị và Hành chính nhân sự.

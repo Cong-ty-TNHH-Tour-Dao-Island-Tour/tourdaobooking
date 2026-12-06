@@ -14,6 +14,9 @@ import { sinhTep, DICH } from "../../scripts/sinh-so-do-trang.mjs";
 import { TOKEN_VAO_UOC_MOT_CAU } from "./tro-ly-mau.ts";
 import { DONG_DINH_DANG, dongMai, xungHo } from "./xung-ho.ts";
 import { AN_SO_TIEN, anSoTien } from "./tro-ly-loc-tien.ts";
+import { SO_DO_TRANG } from "./so-do-trang.ts";
+import { KHOA_TRANG, TRANG, type TrangDich } from "./muc-giao-dien.ts";
+import { PERMISSION_CODES, type PermissionCode, type PermissionHolder } from "./permissions.ts";
 
 // ---- che (ADR-0066 điều 5)
 
@@ -59,6 +62,34 @@ test("kho: có đủ ba nguồn (hướng dẫn, cách Nền tảng vận hành,
   assert.ok(kho.some((d) => d.ten.startsWith("Sơ đồ trang › ")));
   assert.equal(new Set(kho.map((d) => d.ten)).size, kho.length, "tên mục trùng làm dòng Nguồn mơ hồ");
   for (const d of kho) assert.ok(!/[[\]]/.test(d.ten), d.ten);
+});
+
+test("ruling 27 (sổ điều phối ADR-0238 Phần 3, bài C4e): đoạn sơ đồ của trang CHỈ Toàn quyền mở được mang quyền Toàn quyền, trang khác quyền rỗng — xét lại bằng hàm mở của bảng mục trên ĐỦ 2.048 tập quyền không có Toàn quyền", () => {
+  const kho = chiaKho();
+  const khac = PERMISSION_CODES.filter((p) => p !== "SUPER_ADMIN");
+  const nguoi = (m: number, them: readonly PermissionCode[] = []): PermissionHolder => ({ id: "x", permissions: [...them, ...khac.filter((_, i) => (m >> i) & 1)] });
+  const daCo = new Set<string>();
+  const chiToanQuyen: string[] = [];
+  for (const t of SO_DO_TRANG) {
+    if (!t.tieuDe || daCo.has(t.tieuDe)) continue; // như chiaKho: trùng tiêu đề thì giữ trang đầu
+    daCo.add(t.tieuDe);
+    const doan = kho.find((d) => d.ten === `Sơ đồ trang › ${t.tieuDe}`);
+    assert.ok(doan, t.duongDan);
+    // Dòng của trang = dòng bảng mục có `duong` trùng đường trang; không có dòng riêng (mở từ trang khác) thì không phải «chỉ Toàn quyền».
+    const k = KHOA_TRANG.find((x) => TRANG[x].duong === t.duongDan);
+    let chi = false;
+    if (k) {
+      const dong: TrangDich = TRANG[k];
+      const mo = dong.moTrang ?? dong.hien;
+      chi = mo(nguoi(0, ["SUPER_ADMIN"]));
+      for (let m = 0; chi && m < 1 << khac.length; m++) if (mo(nguoi(m))) chi = false; // không lọc nhanh: xét đủ từng tập
+    }
+    assert.deepEqual(doan.quyen, chi ? ["SUPER_ADMIN"] : [], `${t.duongDan}: ${chi ? "chỉ Toàn quyền mở được" : "vai khác mở được hoặc không có dòng riêng"}`);
+    if (chi) chiToanQuyen.push(t.duongDan);
+  }
+  assert.ok(chiToanQuyen.includes("/thung-rac"), JSON.stringify(chiToanQuyen));
+  assert.deepEqual(kho.find((d) => d.ten === "Sơ đồ trang › Dữ liệu đã xoá")?.quyen, ["SUPER_ADMIN"]);
+  assert.deepEqual(kho.find((d) => d.ten === "Sơ đồ trang › Dịch vụ & giá")?.quyen, [], "trang mở cho vai khác giữ quyền rỗng (ruling 27: không đổi trọng số của trang mở cho vai khác)");
 });
 
 test("A3 cho kho: mọi chữ gửi đi (hướng dẫn + kiến trúc + sơ đồ trang) không số tiền, không chuỗi giống SĐT, không email", () => {

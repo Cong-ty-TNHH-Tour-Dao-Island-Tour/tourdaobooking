@@ -14,6 +14,7 @@ import {
 } from "./gia-mua-vu-repo";
 import { danhSachNhom } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const CAM = () => error(403, "forbidden", "Tài khoản này không đặt được giá mùa vụ.");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -51,15 +52,19 @@ export const giaMuaVuRoutes: Route[] = [
   // Quy tắc chưa kết thúc, chưa qua ngày cuối (chờ duyệt và đang áp) + trần %. Đã kết thúc / đã qua: xem ở Nhật ký.
   route("GET", "/api/catalog/gia-mua-vu", "office", async ({ env, staff }) => {
     if (!can(staff, "catalog.seasonal.write") || holdsPartner(staff)) return CAM();
-    const [rows, ten, tran] = await Promise.all([quyTacChuaKetThuc(env.DB, vnToday(new Date())), tenTheoMa(env.DB), tranHienHanh(env.DB)]);
+    const [tatCa, ten, tran, daXoa] = await Promise.all([quyTacChuaKetThuc(env.DB, vnToday(new Date())), tenTheoMa(env.DB), tranHienHanh(env.DB), maDichVuDaXoa(env.DB)]);
+    const rows = tatCa.filter((r) => r.scope !== "SERVICE" || r.catalog_code === null || !daXoa.has(r.catalog_code)); // ADR-0238 Phần 3: bỏ DÒNG của dịch vụ ở Thùng rác
     return json({ quyTac: rows.map((r) => thanhDto(r, ten, staff.id)), tranPhanTram: tran } satisfies CatalogGiaMuaVuListResponse);
   }),
 
-  route("POST", "/api/catalog/gia-mua-vu", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/catalog/gia-mua-vu", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.seasonal.write") || holdsPartner(staff)) return CAM();
     const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
     if (b.phamVi !== "SERVICE" && b.phamVi !== "GROUP") return error(400, "invalid_input", "Chọn giá mùa vụ cho một dịch vụ hoặc một nhóm.");
     if (typeof b.ma !== "string" || b.ma.trim() === "") return error(400, "invalid_input", b.phamVi === "GROUP" ? "Chọn nhóm dịch vụ." : "Chọn dịch vụ.");
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", b.phamVi === "SERVICE" ? b.ma.trim() : null);
+    if (daXoa) return daXoa;
     let ghiChu: string | null = null;
     if (b.ghiChu !== undefined && b.ghiChu !== null) {
       if (typeof b.ghiChu !== "string" || b.ghiChu.trim().length > 200) return error(400, "invalid_input", "Ghi chú tối đa 200 ký tự.");
@@ -93,11 +98,14 @@ export const giaMuaVuRoutes: Route[] = [
   }),
 
   // Duyệt (10c): người duyệt KHÁC người đặt; kiểm lại trần %, chồng ngày (quy tắc khác chưa kết thúc), ngày cuối chưa qua, quy tắc chưa kết thúc (Đ1).
-  route("POST", "/api/catalog/gia-mua-vu/:id/duyet", "office", async ({ env, params, staff }) => {
+  route("POST", "/api/catalog/gia-mua-vu/:id/duyet", "office", async ({ env, params, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.seasonal.approve") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không duyệt được giá mùa vụ.");
     const id = params.id!;
     const r = UUID_RE.test(id) ? await quyTacTheoId(env.DB, id) : null;
     if (!r) return error(404, "not_found", "Không tìm thấy quy tắc giá mùa vụ.");
+    // ADR-0238 Phần 3 (ruling 1, 14): duyệt làm một giá chờ duyệt bắt đầu áp — dịch vụ ở Thùng rác ⇒ 410 (câu duyệt chỉ đặt approved_at nên trigger 0199 không chặn; điều kiện Xoá đếm giá chờ duyệt).
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", r.scope === "SERVICE" ? r.catalog_code : null);
+    if (daXoa) return daXoa;
     const DOI = () => error(409, "seasonal_state_changed", "Quy tắc này đã được duyệt hoặc đã kết thúc. Hãy tải lại.");
     if (r.approved_at !== null || r.ended_at !== null) return DOI();
     if (r.created_by === staff.id) return error(409, "seasonal_self_approve", "Người đặt giá mùa vụ không tự duyệt được; cần người khác duyệt.");

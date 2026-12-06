@@ -12,6 +12,7 @@ import type { CatalogNguonVeResponse } from "../../shared/contracts";
 import { cauThemNguonVe, cauThemNguonVeNhom, nguonVeHienHanh, nguonVeMoiNhat, nguonVeNhomMoiNhat } from "./nguon-ve-repo";
 import { nhomHienHanhTheoMa, nhomTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 const NHAN = { HANG_NGOAI: "Vé hãng ngoài", TOUR_DAO: "Vé Tour Đảo" } as const;
@@ -20,7 +21,8 @@ const laUnique = (e: unknown): boolean => /UNIQUE/i.test(String((e as Error)?.me
 const CU = (): Response => error(409, "stale", "Ô Vé do ai phát vừa được đổi. Hãy tải lại rồi thử lại.");
 
 async function docNguonVe(db: D1Database): Promise<CatalogNguonVeResponse> {
-  const [hien, items, nhomCua] = await Promise.all([nguonVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db)]);
+  const [hien, tatCa, nhomCua, daXoa] = await Promise.all([nguonVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db), maDichVuDaXoa(db)]);
+  const items = tatCa.filter((i) => !daXoa.has(i.code)); // ADR-0238 Phần 3: dịch vụ ở Thùng rác rời danh sách
   return {
     dichVu: items.map((i) => {
       const g = nguonVeCua(i.code, nhomCua.get(i.code) ?? null, hien);
@@ -35,12 +37,15 @@ export const nguonVeRoutes: Route[] = [
     if (!can(staff, "catalog.ticket_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không xem được ô Vé do ai phát.");
     return json(await docNguonVe(env.DB));
   }),
-  route("POST", "/api/catalog/nguon-ve", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/catalog/nguon-ve", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.ticket_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không đổi được ô Vé do ai phát.");
     const b = (await readJson(request)) as Record<string, unknown> | null;
     const ma = b?.ma;
     const nhom = b?.nhom;
     const nguon = b?.nguon;
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và MỌI lô của thân (luật thứ tự của bài quét ghi Task 4 — nhánh nhóm có lô riêng đứng trước nhánh dịch vụ).
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", nhom === undefined && coMa(ma) ? ma : null);
+    if (daXoa) return daXoa;
     if (nhom !== undefined) {
       // ADR-0230 Đ3: ô của NHÓM. So với dòng của chính nhóm (chưa đặt = vé hãng ngoài), không so với giá trị gộp của dịch vụ nào.
       if (ma !== undefined || !coMa(nhom) || !isNguonVe(nguon)) return error(400, "invalid_input", "Chọn nhóm và chọn Vé hãng ngoài hoặc Vé Tour Đảo.");

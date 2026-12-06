@@ -4,7 +4,7 @@
 // Module khác CHỈ import từ file này.
 import { auditStatement, nguoiLam } from "../audit";
 import { clearAttempts, reserveAttempts } from "../auth";
-import { coVeTheoMa, getEffectiveServices, nguonVeTheoMa } from "../catalog";
+import { coVeTheoMa, danhMucConSong, nguonVeTheoMa, tenDichVuLichSu } from "../catalog";
 import { UUID_RE, error, json, kemLocation, readJson } from "../../shared/http";
 import { MATRIX, can, holdsPartner, isOffice, passesAdminGate, tacNhan } from "../../shared/permissions";
 import { route, type AppModule, type Ctx } from "../../shared/router";
@@ -49,6 +49,8 @@ export const veHangNgoaiDaMoCuaDon = async (db: D1Database, orderId: string): Pr
 export const veDaCapChuaDongCuaDon = (db: D1Database, orderId: string): Promise<number> => demGiuCuaDon(db, orderId);
 /** ADR-0238 (vòng sửa 1, I-1): câu gác CHƯA CHẠY cùng định nghĩa, gốc lắp ráp tiêm `ctx.cauChanVeMo` — route Xoá của orders đặt nó TRƯỚC câu chèn dòng Thùng rác trong CÙNG lô. */
 export { cauChanXoaVeDaCap } from "./repository.ts";
+// ADR-0238 Phần 3 (Task 2): lô vé còn vé chưa dùng chặn Xoá dịch vụ + câu gác cùng hằng — CHỈ gốc lắp ráp gọi.
+export { cauGacLoVeTheoDichVu, demLoVeTheoDichVu } from "./repository.ts";
 
 /** ADR-0175 Đ3 mục 3: số khách đã dùng vé theo dòng dịch vụ của đơn (lượt quét DA_TINH chưa bỏ) — chặn sửa số khách xuống dưới số này. Không đọc được ⇒ `null` (bên gọi chặn, không đoán «chưa dùng»). */
 export const soVeDaDungTheoDichVu = async (db: D1Database, orderId: string): Promise<Map<string, number> | null> => {
@@ -281,12 +283,12 @@ export const veDienTuModule: AppModule = {
       const homNay = vnToday(hom);
       const hanSap = vnToday(new Date(hom.getTime() + 7 * 24 * 3600 * 1000));
       const dong = await thongKeKho(env.DB, homNay, hanSap, nguon);
-      const ten = await getEffectiveServices(env.DB, [...new Set(dong.map((d) => d.catalog_code))]);
+      const ten = await tenDichVuLichSu(env.DB, [...new Set(dong.map((d) => d.catalog_code))]); // sổ vé: tên cho lịch sử, kể cả dịch vụ đã xoá (ruling 22)
       return json({
         tranLo: await docTranLo(env.DB),
         kho: dong.map((d) => ({
           catalogCode: d.catalog_code,
-          tenDichVu: ten.get(d.catalog_code)?.name ?? null,
+          tenDichVu: ten.get(d.catalog_code) ?? null,
           nhomKhach: d.pax_group,
           nguon: d.source,
           conTrong: d.con_trong ?? 0,
@@ -335,13 +337,13 @@ export const veDienTuModule: AppModule = {
       const loc = tatCa ? docThamSoLo(url.searchParams) : null;
       if (loc === "sai") return error(400, "invalid_input", "Bộ lọc không đúng: mã dịch vụ sai dạng hoặc chữ tìm quá dài. Tải lại trang rồi lọc lại.");
       let lay: (LoBoDuoc & { da_cap?: number })[];
-      let tenLoc: Map<string, { name: string }> | null = null;
+      let tenLoc: Map<string, string> | null = null;
       let conSauLoc: boolean | null = null; // nhánh lọc: «còn trang sau» tính trên danh sách đã lọc, không phụ thuộc lô vừa huỷ giữa hai câu
       if (loc) {
         const khoa = await dsKhoaLoTatCa(env.DB, nguon);
-        tenLoc = await getEffectiveServices(env.DB, [...new Set(khoa.map((k) => k.catalog_code))]);
+        tenLoc = await tenDichVuLichSu(env.DB, [...new Set(khoa.map((k) => k.catalog_code))]);
         const ten = tenLoc;
-        const khop = khoa.filter((k) => khopDieuKien({ ma: k.catalog_code, chu: [ten.get(k.catalog_code)?.name, k.printed_name] }, loc));
+        const khop = khoa.filter((k) => khopDieuKien({ ma: k.catalog_code, chu: [ten.get(k.catalog_code), k.printed_name] }, loc));
         conSauLoc = khop.length > trang * DONG_MOI_TRANG;
         lay = await dsLoTheoId(env.DB, khop.slice((trang - 1) * DONG_MOI_TRANG, trang * DONG_MOI_TRANG).map((k) => k.id), nguon);
       } else {
@@ -349,9 +351,9 @@ export const veDienTuModule: AppModule = {
       }
       const coTrangSau = tatCa && (conSauLoc ?? lay.length > DONG_MOI_TRANG);
       const ds = tatCa ? lay.slice(0, DONG_MOI_TRANG) : lay;
-      const ten = tenLoc ?? (await getEffectiveServices(env.DB, [...new Set(ds.map((d) => d.catalog_code))]));
+      const ten = tenLoc ?? (await tenDichVuLichSu(env.DB, [...new Set(ds.map((d) => d.catalog_code))]));
       return json({
-        lo: ds.map((d) => ({ loId: d.id, catalogCode: d.catalog_code, tenDichVu: ten.get(d.catalog_code)?.name ?? null, nhomKhach: d.pax_group, tenSanPham: d.printed_name, nguon: d.source, trangThai: d.status, soVe: d.so_ve, taoLuc: d.created_at, ...(tatCa ? { daCap: d.da_cap === 1 } : {}) })),
+        lo: ds.map((d) => ({ loId: d.id, catalogCode: d.catalog_code, tenDichVu: ten.get(d.catalog_code) ?? null, nhomKhach: d.pax_group, tenSanPham: d.printed_name, nguon: d.source, trangThai: d.status, soVe: d.so_ve, taoLuc: d.created_at, ...(tatCa ? { daCap: d.da_cap === 1 } : {}) })),
         ...(tatCa ? { trang, coTrangSau } : {}),
       });
     }),
@@ -362,12 +364,12 @@ export const veDienTuModule: AppModule = {
       const nguon = nguonDuocXem(staff, false);
       if (nguon.length === 0) return KHONG_QUYEN();
       const dong = await dsLoDaHuy(env.DB, mocLoHuy(), TOI_DA_DS_LO, nguon);
-      const ten = await getEffectiveServices(env.DB, [...new Set(dong.map((d) => d.catalog_code))]);
+      const ten = await tenDichVuLichSu(env.DB, [...new Set(dong.map((d) => d.catalog_code))]);
       const nguoi = await nhanNhanVien([...new Set(dong.flatMap((d) => (d.huy_boi ? [d.huy_boi] : [])))]);
       const lo = new Map<string, { loId: string; catalogCode: string; tenDichVu: string | null; nhomKhach: string; tenSanPham: string; huyLuc: string; huyBoi: string | null; ve: { veId: string; duoiMa: string; tuNgay: string; denNgay: string; trangThaiAnh: "CHUA_MO" | "DA_MO" | "DA_NHAP_LAI" | "HET_ANH" }[] }>();
       for (const d of dong) {
         let l = lo.get(d.id);
-        if (!l) lo.set(d.id, (l = { loId: d.id, catalogCode: d.catalog_code, tenDichVu: ten.get(d.catalog_code)?.name ?? null, nhomKhach: d.pax_group, tenSanPham: d.printed_name, huyLuc: d.huy_luc, huyBoi: (d.huy_boi && nguoi?.get(d.huy_boi)) || null, ve: [] }));
+        if (!l) lo.set(d.id, (l = { loId: d.id, catalogCode: d.catalog_code, tenDichVu: ten.get(d.catalog_code) ?? null, nhomKhach: d.pax_group, tenSanPham: d.printed_name, huyLuc: d.huy_luc, huyBoi: (d.huy_boi && nguoi?.get(d.huy_boi)) || null, ve: [] }));
         l.ve.push({ veId: d.ve_id, duoiMa: d.duoi_ma, tuNgay: d.valid_from, denNgay: d.valid_to, trangThaiAnh: d.r2_deleted_at ? "HET_ANH" : d.opened_at ? "DA_MO" : d.da_nhap_lai ? "DA_NHAP_LAI" : "CHUA_MO" });
       }
       return json({ hanLuuNgay: NGAY_LUU_ANH_LO_HUY, lo: [...lo.values()] });
@@ -434,7 +436,7 @@ export const veDienTuModule: AppModule = {
     }),
 
     // Tạo lô (PENDING): một dịch vụ + một nhóm khách + tên sản phẩm in trên vé, chọn một lần cho cả lô. Vượt trần ⇒ 400 và KHÔNG tạo lô dở.
-    route("POST", "/api/ve/lo", "office", async ({ request, env, staff }) => {
+    route("POST", "/api/ve/lo", "office", async ({ request, env, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "ve.kho.manage") && !can(staff, "ve.phat-hanh")) return KHONG_QUYEN();
       const raw = await readJson(request);
       if (!raw) return BAD_JSON();
@@ -448,7 +450,9 @@ export const veDienTuModule: AppModule = {
         const tran = await docTranLo(env.DB);
         if ((raw.soVeDuKien as number) > tran) return error(400, "batch_limit", `Một lô tối đa ${tran} vé.`);
       }
-      const dv = await getEffectiveServices(env.DB, [v.value.catalogCode]);
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", v.value.catalogCode); // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC lô (trigger 0199 là lớp hai)
+      if (dvXoa) return dvXoa;
+      const dv = await danhMucConSong(env.DB, [v.value.catalogCode]);
       if (!dv.has(v.value.catalogCode)) return error(400, "invalid_input", "Dịch vụ không có trong danh mục.");
       const id = crypto.randomUUID();
       const at = new Date().toISOString();
@@ -463,7 +467,7 @@ export const veDienTuModule: AppModule = {
     }),
 
     // Thêm một đợt vé vào lô PENDING. D1 TRƯỚC (dòng vé + nhật ký), kho SAU; lỗi kho không làm hỏng yêu cầu (vé chưa lưu thì không bao giờ được giữ chỗ).
-    route("POST", "/api/ve/lo/:id/ve", "office", async ({ request, env, params, staff }) => {
+    route("POST", "/api/ve/lo/:id/ve", "office", async ({ request, env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "ve.kho.manage") && !can(staff, "ve.phat-hanh")) return KHONG_QUYEN();
       const loId = params.id ?? "";
       if (!UUID_RE.test(loId)) return KHONG_THAY();
@@ -476,6 +480,10 @@ export const veDienTuModule: AppModule = {
       const lo = await docLo(env.DB, loId);
       if (!lo) return KHONG_THAY();
       if (!coQuyenLo(staff, lo.source)) return KHONG_QUYEN();
+      // ADR-0238 Phần 3 (Task 4; việc hoãn soát Task 2, nhỏ 1; ruling 4 — mã lấy GIÁN TIẾP từ lô): lô của dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm trạng thái và lô ghi. vdt_ticket không có
+      // trigger 0199 — cổng này là lớp duy nhất.
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", lo.catalog_code);
+      if (dvXoa) return dvXoa;
       if (lo.status !== "PENDING") return error(409, "batch_closed", "Lô này đã đưa vào kho hoặc đã vô hiệu, không thêm vé được nữa.");
       const tran = await docTranLo(env.DB);
       if ((await demVeCuaLo(env.DB, loId)).tong + raw.ve.length > tran) return error(400, "batch_limit", `Một lô tối đa ${tran} vé.`);
@@ -675,8 +683,8 @@ export const veDienTuModule: AppModule = {
       const [lay, tongVe] = await Promise.all([veTrongLo(env.DB, loId, DONG_MOI_TRANG + 1, (trang - 1) * DONG_MOI_TRANG), tongVeTrongLo(env.DB, loId)]);
       const ds = lay.slice(0, DONG_MOI_TRANG);
       const [maDon, tenNguoi] = await Promise.all([maDonChoNguoiXem(donChoQuet, staff.id, ds), tenNguoiHuy(nhanNhanVien, ds)]);
-      const ten = await getEffectiveServices(env.DB, [lo.catalog_code]);
-      return json({ loId, tenDichVu: ten.get(lo.catalog_code)?.name ?? null, tenSanPham: lo.printed_name, nhomKhach: lo.pax_group, nguon: lo.source, trangThaiLo: lo.status, trang, coTrangSau: lay.length > DONG_MOI_TRANG, tongVe, ve: ds.map((r) => dongVeTrongLo(r, maDon, tenNguoi)) });
+      const ten = await tenDichVuLichSu(env.DB, [lo.catalog_code]);
+      return json({ loId, tenDichVu: ten.get(lo.catalog_code) ?? null, tenSanPham: lo.printed_name, nhomKhach: lo.pax_group, nguon: lo.source, trangThaiLo: lo.status, trang, coTrangSau: lay.length > DONG_MOI_TRANG, tongVe, ve: ds.map((r) => dongVeTrongLo(r, maDon, tenNguoi)) });
     }),
 
     // TÌM VÉ THEO SỐ SÊ-RI (ADR-0217 A6): số sê-ri không bí mật nên đi trên URL. Quyền như danh sách vé của lô, theo nguồn của lô chứa vé.
@@ -688,8 +696,8 @@ export const veDienTuModule: AppModule = {
       if (!r) return VE_SO_SERI_KHONG_THAY();
       if (!coQuyenLo(staff, r.nguon)) return KHONG_QUYEN(); // như danh sách vé của lô: không chiXem
       const [maDon, tenNguoi] = await Promise.all([maDonChoNguoiXem(donChoQuet, staff.id, [r]), tenNguoiHuy(nhanNhanVien, [r])]);
-      const ten = await getEffectiveServices(env.DB, [r.catalog_code]);
-      return json({ ve: { ...dongVeTrongLo(r, maDon, tenNguoi), loId: r.batch_id, tenDichVu: ten.get(r.catalog_code)?.name ?? null, tenSanPham: r.printed_name, nhomKhach: r.nhom_lo, nguon: r.nguon, trangThaiLo: r.lo_status } });
+      const ten = await tenDichVuLichSu(env.DB, [r.catalog_code]);
+      return json({ ve: { ...dongVeTrongLo(r, maDon, tenNguoi), loId: r.batch_id, tenDichVu: ten.get(r.catalog_code) ?? null, tenSanPham: r.printed_name, nhomKhach: r.nhom_lo, nguon: r.nguon, trangThaiLo: r.lo_status } });
     }),
 
     // HUỶ VÉ LẺ (ADR-0217 Đ3): theo số sê-ri. Bảng kết quả ở `quyetHuyVe`. Một lô D1: chặn (vé vừa huỷ / vừa dùng / hãng ngoài vừa mở thì lô lui) → trả suất THU_HOI nếu có → huỷ vé → nhật ký.
@@ -740,7 +748,7 @@ export const veDienTuModule: AppModule = {
     }),
 
     // Sửa dịch vụ (mã tour) của lô — chỉ khi CHƯA vé nào của lô được giữ chỗ (trigger vdt_batch_code_locked canh ở cơ sở dữ liệu).
-    route("POST", "/api/ve/lo/:id/sua-ma-tour", "office", async ({ request, env, params, staff }) => {
+    route("POST", "/api/ve/lo/:id/sua-ma-tour", "office", async ({ request, env, params, staff, chanGhiCauHinhDaXoa }) => {
       if (!can(staff, "ve.kho.manage") && !can(staff, "ve.phat-hanh")) return KHONG_QUYEN();
       const loId = params.id ?? "";
       if (!UUID_RE.test(loId)) return KHONG_THAY();
@@ -750,7 +758,9 @@ export const veDienTuModule: AppModule = {
       const lo = await docLo(env.DB, loId);
       if (!lo) return KHONG_THAY();
       if (!coQuyenLo(staff, lo.source)) return KHONG_QUYEN();
-      if (!(await getEffectiveServices(env.DB, [ma])).has(ma)) return error(400, "invalid_input", "Dịch vụ không có trong danh mục.");
+      const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", ma); // ADR-0238 Phần 3 (ruling 1): đổi mã tour SANG dịch vụ đã xoá ⇒ 410
+      if (dvXoa) return dvXoa;
+      if (!(await danhMucConSong(env.DB, [ma])).has(ma)) return error(400, "invalid_input", "Dịch vụ không có trong danh mục.");
       const at = new Date().toISOString();
       try {
         await env.DB.batch([
@@ -944,12 +954,12 @@ export const veDienTuModule: AppModule = {
       const ids = dv.map((d) => d.serviceId);
       const codes = [...new Set(dv.map((d) => d.catalogCode))];
       // Lọc theo NGUỒN VÉ của danh mục (như `/api/ve/don`), không theo «đang giữ vé»: dịch vụ Tour Đảo đã xác nhận mà thiếu hết vé vẫn phải hiện (đó chính là chênh lệch cần thấy). Tên theo danh mục, nhất quán theo mã.
-      const [daDung, nguon, ten, soVe] = await Promise.all([daDungTheoDichVuLo(env.DB, ids), nguonVeTheoMa(env.DB, codes), getEffectiveServices(env.DB, codes), soVeTourDao(env.DB)]);
+      const [daDung, nguon, ten, soVe] = await Promise.all([daDungTheoDichVuLo(env.DB, ids), nguonVeTheoMa(env.DB, codes), tenDichVuLichSu(env.DB, codes), soVeTourDao(env.DB)]);
       const gom = new Map<string, { dichVu: string; soKhachTheoDon: number; daDung: number }>();
       for (const d of dv) {
         const dung = daDung.get(d.serviceId) ?? 0;
         if (nguon.get(d.catalogCode) !== "TOUR_DAO" && dung === 0) continue;
-        const g = gom.get(d.catalogCode) ?? { dichVu: ten.get(d.catalogCode)?.name ?? d.tenDichVu, soKhachTheoDon: 0, daDung: 0 };
+        const g = gom.get(d.catalogCode) ?? { dichVu: ten.get(d.catalogCode) ?? d.tenDichVu, soKhachTheoDon: 0, daDung: 0 };
         g.soKhachTheoDon += d.soKhach; g.daDung += dung; gom.set(d.catalogCode, g);
       }
       const dong = [...gom.values()].map((g) => ({ ...g, chenhLech: g.soKhachTheoDon - g.daDung })).sort((a, b) => a.dichVu.localeCompare(b.dichVu, "vi"));

@@ -137,8 +137,26 @@ type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 const loi = (message: string): { ok: false; message: string } => ({ ok: false, message });
 
 /**
+ * Các cặp [khoá, giá trị] của `dieuKien` trong thân mức phí — dạng danh sách [{ khoa, giaTri }] hoặc đối tượng { KHOÁ: "giá trị" }. MỘT cách đọc cho validator (`kiemThanMucPhiDon`) và
+ * cổng cấu hình đã xoá của route (ADR-0238 Phần 3, đợt sửa cuối m1: cổng từng chỉ đọc dạng danh sách nên dạng đối tượng mang cấp đã xoá nhận 400 thay vì 410). Chỉ đọc, chưa kiểm khoá
+ * / giá trị — validator kiểm tiếp.
+ */
+export function docCapDieuKien(dieuKien: unknown): Result<[unknown, unknown][]> {
+  if (Array.isArray(dieuKien)) {
+    const cap: [unknown, unknown][] = [];
+    for (const e of dieuKien) {
+      if (!e || typeof e !== "object" || Array.isArray(e)) return loi("Điều kiện không hợp lệ.");
+      cap.push([(e as Record<string, unknown>).khoa, (e as Record<string, unknown>).giaTri]);
+    }
+    return { ok: true, value: cap };
+  }
+  if (dieuKien && typeof dieuKien === "object") return { ok: true, value: Object.entries(dieuKien as Record<string, unknown>) };
+  return loi("Thiếu điều kiện của mức phí.");
+}
+
+/**
  * Kiểm thân `POST /api/pricing/phi-don`: { kind, amount, validFrom, validTo?, note?, dieuKien }. `dieuKien` là đối tượng { KHOÁ: "giá trị" } hoặc danh sách [{ khoa, giaTri }]
- * (dạng danh sách cho phép bắt khoá lặp hai lần). `biet` = tập mã đang có thật (do route đọc từ nguồn của từng module).
+ * (dạng danh sách cho phép bắt khoá lặp hai lần — `docCapDieuKien`). `biet` = tập mã đang có thật (do route đọc từ nguồn của từng module).
  */
 export function kiemThanMucPhiDon(body: unknown, biet: { vung: ReadonlySet<string>; cap: ReadonlySet<string>; nhom: ReadonlySet<string>; dichVu: ReadonlySet<string> }): Result<ThanMucPhiDon> {
   if (!body || typeof body !== "object" || Array.isArray(body)) return loi("Thiếu thông tin mức phí đưa đón.");
@@ -154,16 +172,10 @@ export function kiemThanMucPhiDon(body: unknown, biet: { vung: ReadonlySet<strin
   }
   const note = docGhiChu(b.note);
   if (!note.ok) return note;
-  const cap: [unknown, unknown][] = [];
-  if (Array.isArray(b.dieuKien)) {
-    for (const e of b.dieuKien) {
-      if (!e || typeof e !== "object" || Array.isArray(e)) return loi("Điều kiện không hợp lệ.");
-      cap.push([(e as Record<string, unknown>).khoa, (e as Record<string, unknown>).giaTri]);
-    }
-  } else if (b.dieuKien && typeof b.dieuKien === "object") cap.push(...Object.entries(b.dieuKien as Record<string, unknown>));
-  else return loi("Thiếu điều kiện của mức phí.");
+  const cap = docCapDieuKien(b.dieuKien);
+  if (!cap.ok) return cap;
   const dk: DieuKienPhiDon = {};
-  for (const [khoa, giaTri] of cap) {
+  for (const [khoa, giaTri] of cap.value) {
     if (typeof khoa !== "string" || !(KHOA_PHI_DON as readonly string[]).includes(khoa)) return loi("Có điều kiện không được hỗ trợ.");
     if (typeof giaTri !== "string" || giaTri === "") return loi("Giá trị điều kiện không hợp lệ.");
     if (dk[khoa as KhoaPhiDon] !== undefined) return loi("Mỗi điều kiện chỉ nêu một lần.");

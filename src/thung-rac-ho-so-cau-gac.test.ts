@@ -19,14 +19,35 @@ import { DK_TRA_SAU_DOI } from "./modules/billing/tra-sau-repo.ts";
 import { DEM_CAP_RIENG_CUA_TAP, DEM_DIEU_KHOAN_CUA_TAP, DEM_MUC_RIENG_CUA_TAP, DK_KY_DIEU_KHOAN_CUA_TAP } from "./modules/pricing/repository.ts";
 import { DEM_DON_CHO_CHUP_BU_TRONG_KY, DK_CHO_CHUP_BU, NGAY_CHUP_BU } from "./modules/orders/thuong-mai-repo.ts";
 import { vnToday } from "./shared/vn-date.ts";
+// ADR-0238 Phần 3 (Task 2): điều kiện chặn Xoá DỊCH VỤ — cùng khuôn đọc / gác.
+import { DEM_DAU_TRA_CHECKIN_THEO_DICH_VU, DEM_DON_CHUA_XONG_THEO_DICH_VU, DEM_DON_CHUA_XONG_THEO_DICH_VU_O_THUNG_RAC } from "./modules/orders/thung-rac-repo.ts";
+import { DEM_GIA_MUA_VU_CHO_DUYET_THEO_DICH_VU, DEM_GIA_MUA_VU_DANG_AP_THEO_DICH_VU } from "./modules/catalog/gia-mua-vu-repo.ts";
+import { DEM_NGUNG_BAN_NGAY_THEO_DICH_VU } from "./modules/catalog/ngung-ban-ngay-repo.ts";
+import { DEM_DIEU_KHOAN_THEO_DICH_VU, DEM_MUC_THEO_DICH_VU } from "./modules/pricing/repository.ts";
+import { DEM_LUAT_BAN_THEO_DICH_VU } from "./modules/pricing/luat-ban-repo.ts";
+import { DEM_CHUONG_TRINH_THEO_DICH_VU } from "./modules/pricing/chuong-trinh-phi-don-repo.ts";
+import { DEM_PHI_DON_THEO_DICH_VU } from "./modules/pricing/phi-don-repo.ts";
+import { DEM_DAU_TRA_SAU_THEO_DICH_VU } from "./modules/billing/tra-sau-dich-vu-repo.ts";
+import { DEM_LO_VE_CON_VE_THEO_DICH_VU } from "./modules/ve-dien-tu/repository.ts";
+// ADR-0238 Phần 3 (Task 3): điều kiện chặn Xoá VAI TRÒ, CẤP, MỨC — cùng khuôn đọc / gác.
+import { DEM_HO_SO_DA_XOA_MANG_LOAI, DEM_HO_SO_MANG_LOAI } from "./modules/parties/thung-rac-repo.ts";
+import { DEM_CAP_TU_DANG_KY_THEO_LOAI, DEM_GAN_CAP_THEO_LOAI, DEM_MUC_THEO_LOAI } from "./modules/pricing/thung-rac-repo.ts";
+import { DEM_LUAT_BAN_THEO_LOAI } from "./modules/pricing/luat-ban-repo.ts";
+import { DEM_MO_DANG_KY_THEO_LOAI, DEM_PHIEU_THEO_LOAI } from "./modules/dang-ky/repository.ts";
+import { DEM_CAP_TU_DANG_KY_THEO_CAP, DEM_GAN_DOI_TAC_DA_XOA_THEO_CAP, DEM_GAN_DOI_TAC_THEO_CAP, DEM_GAN_LOAI_THEO_CAP, DEM_MUC_THEO_CAP } from "./modules/pricing/thung-rac-repo.ts";
+import { DEM_GIAM_PHI_THEO_CAP } from "./modules/pricing/giam-phi-don-repo.ts";
+import { DEM_PHI_DON_THEO_CAP } from "./modules/pricing/phi-don-repo.ts";
+import { DEM_DON_CHO_CHUP_BU_THEO_MUC, DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC, DK_CHO_CHUP_BU_GOC } from "./modules/orders/thuong-mai-repo.ts";
 
 const sqlCua = (khoa: string): string => {
   const e = registeredSql().find((x) => `${x.module}.${x.name}` === khoa);
   assert.ok(e, `chưa đăng ký câu ${khoa}`);
   return e.sql;
 };
-/** Một câu đọc (nhiều cột) và các câu gác của nó: [mã, hằng biểu thức, tên câu gác]. */
-interface Cap { doc: string; cot: readonly (readonly [MaVuongXoa, string, string])[] }
+/** Một câu đọc (nhiều cột) và các câu gác của nó: [mã, hằng biểu thức, tên câu gác]. `null` = mã CHỈ ĐẾM, có tên ở CHI_DEM (tập con của một mã có câu gác). */
+interface Cap { doc: string; cot: readonly (readonly [MaVuongXoa, string, string | null])[] }
+/** Mã chỉ đếm — mỗi mã một lý do. Ruling 3 (Phần 3): «trong đó N đơn ở Thùng rác» là tập con của dv_don_chua_xong (câu gác của nó đếm cả đơn ở Thùng rác). */
+const CHI_DEM: Partial<Record<MaVuongXoa, MaVuongXoa>> = { dv_don_o_thung_rac: "dv_don_chua_xong", ld_ho_so_da_xoa: "ld_ho_so_mang", ct_doi_tac_da_xoa: "ct_gan_doi_tac" }; // ruling 10 (Task 3): «trong đó N hồ sơ đã xoá»
 const CAP: readonly Cap[] = [
   {
     doc: "orders.thung_rac_ho_so_don_gan",
@@ -72,6 +93,52 @@ const CAP: readonly Cap[] = [
     cot: [["loi_moi_dang_giu", DEM_LOI_MOI_DANG_GIU_CUA_TAP, "parties.xoa_ho_so_gac_loi_moi_dang_giu"], ["yeu_cau_chuyen_mo", DEM_YEU_CAU_CHUYEN_MO_CUA_TAP, "parties.xoa_ho_so_gac_yeu_cau_chuyen_mo"]],
   },
   { doc: "feedback.xoa_tai_khoan_vuong", cot: [["phieu_ho_tro", DEM_PHIEU_HO_TRO_DANG_GIU, "feedback.xoa_tai_khoan_gac_phieu"]] },
+  // ---- ADR-0238 Phần 3, Task 2 — Xoá DỊCH VỤ ----
+  {
+    doc: "orders.thung_rac_dich_vu_vuong",
+    cot: [
+      ["dv_don_chua_xong", DEM_DON_CHUA_XONG_THEO_DICH_VU, "orders.thung_rac_dich_vu_gac_don"], ["dv_don_o_thung_rac", DEM_DON_CHUA_XONG_THEO_DICH_VU_O_THUNG_RAC, null],
+      ["dv_tra_checkin", DEM_DAU_TRA_CHECKIN_THEO_DICH_VU, "orders.thung_rac_dich_vu_gac_tra_checkin"],
+    ],
+  },
+  {
+    doc: "catalog.seasonal_xoa_dich_vu_vuong",
+    cot: [["dv_gia_mua_vu", DEM_GIA_MUA_VU_DANG_AP_THEO_DICH_VU, "catalog.seasonal_xoa_dich_vu_gac_dang_ap"], ["dv_gia_mua_vu_cho_duyet", DEM_GIA_MUA_VU_CHO_DUYET_THEO_DICH_VU, "catalog.seasonal_xoa_dich_vu_gac_cho_duyet"]],
+  },
+  { doc: "catalog.sales_pause_xoa_dich_vu_vuong", cot: [["dv_ngung_ban_ngay", DEM_NGUNG_BAN_NGAY_THEO_DICH_VU, "catalog.sales_pause_xoa_dich_vu_gac"]] },
+  { doc: "pricing.xoa_dich_vu_vuong", cot: [["dv_muc_hoa_hong", DEM_MUC_THEO_DICH_VU, "pricing.xoa_dich_vu_gac_muc"], ["dv_dieu_khoan", DEM_DIEU_KHOAN_THEO_DICH_VU, "pricing.xoa_dich_vu_gac_dieu_khoan"]] },
+  { doc: "pricing.sales_block_xoa_dich_vu_vuong", cot: [["dv_luat_ban", DEM_LUAT_BAN_THEO_DICH_VU, "pricing.sales_block_xoa_dich_vu_gac"]] },
+  { doc: "pricing.transfer_program_xoa_dich_vu_vuong", cot: [["dv_chuong_trinh_phi", DEM_CHUONG_TRINH_THEO_DICH_VU, "pricing.transfer_program_xoa_dich_vu_gac"]] },
+  { doc: "pricing.transfer_fee_xoa_dich_vu_vuong", cot: [["dv_phi_don", DEM_PHI_DON_THEO_DICH_VU, "pricing.transfer_fee_xoa_dich_vu_gac"]] },
+  { doc: "billing.service_credit_rule_xoa_dich_vu_vuong", cot: [["dv_tra_sau", DEM_DAU_TRA_SAU_THEO_DICH_VU, "billing.service_credit_rule_xoa_dich_vu_gac"]] },
+  { doc: "ve-dien-tu.xoa_dich_vu_vuong", cot: [["dv_lo_ve", DEM_LO_VE_CON_VE_THEO_DICH_VU, "ve-dien-tu.xoa_dich_vu_gac"]] },
+  // ---- ADR-0238 Phần 3, Task 3 — Xoá VAI TRÒ (loại đối tác) ----
+  { doc: "parties.xoa_loai_vuong", cot: [["ld_ho_so_mang", DEM_HO_SO_MANG_LOAI, "parties.xoa_loai_gac_ho_so"], ["ld_ho_so_da_xoa", DEM_HO_SO_DA_XOA_MANG_LOAI, null]] },
+  {
+    doc: "pricing.xoa_loai_vuong",
+    cot: [
+      ["ld_muc_hoa_hong", DEM_MUC_THEO_LOAI, "pricing.xoa_loai_gac_muc"], ["ld_gan_cap", DEM_GAN_CAP_THEO_LOAI, "pricing.xoa_loai_gac_gan_cap"],
+      ["ld_cap_tu_dang_ky", DEM_CAP_TU_DANG_KY_THEO_LOAI, "pricing.xoa_loai_gac_cap_tu_dang_ky"],
+    ],
+  },
+  { doc: "pricing.sales_block_xoa_loai_vuong", cot: [["ld_luat_ban", DEM_LUAT_BAN_THEO_LOAI, "pricing.sales_block_xoa_loai_gac"]] },
+  { doc: "dang-ky.xoa_loai_vuong", cot: [["ld_phieu_dang_ky", DEM_PHIEU_THEO_LOAI, "dang-ky.xoa_loai_gac_phieu"], ["ld_mo_dang_ky", DEM_MO_DANG_KY_THEO_LOAI, "dang-ky.xoa_loai_gac_mo_dang_ky"]] },
+  // ---- ADR-0238 Phần 3, Task 3 — Xoá CẤP ĐỘ ĐẠI LÝ ----
+  {
+    doc: "pricing.xoa_cap_vuong",
+    cot: [
+      ["ct_gan_loai", DEM_GAN_LOAI_THEO_CAP, "pricing.xoa_cap_gac_gan_loai"], ["ct_gan_doi_tac", DEM_GAN_DOI_TAC_THEO_CAP, "pricing.xoa_cap_gac_gan_doi_tac"],
+      ["ct_doi_tac_da_xoa", DEM_GAN_DOI_TAC_DA_XOA_THEO_CAP, null], ["ct_muc_hoa_hong", DEM_MUC_THEO_CAP, "pricing.xoa_cap_gac_muc"],
+      ["ct_cap_tu_dang_ky", DEM_CAP_TU_DANG_KY_THEO_CAP, "pricing.xoa_cap_gac_cap_tu_dang_ky"],
+    ],
+  },
+  { doc: "pricing.transfer_discount_xoa_cap_vuong", cot: [["ct_giam_phi", DEM_GIAM_PHI_THEO_CAP, "pricing.transfer_discount_xoa_cap_gac"]] },
+  { doc: "pricing.transfer_fee_xoa_cap_vuong", cot: [["ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP, "pricing.transfer_fee_xoa_cap_gac"]] },
+  // ---- ADR-0238 Phần 3, Task 3 — Xoá MỨC HOA HỒNG (ruling 6: `DK_CHO_CHUP_BU`) ----
+  {
+    doc: "orders.thung_rac_muc_don_cho_chup_bu",
+    cot: [["mh_don_cho_chup_bu", DEM_DON_CHO_CHUP_BU_THEO_MUC, "orders.thung_rac_muc_gac_don_cho_chup_bu"], ["mh_don_da_xoa_cho_chup_bu", DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC, "orders.thung_rac_muc_gac_don_da_xoa_chua_chup"]],
+  },
   {
     doc: "staff.xoa_tai_khoan_vuong",
     cot: [["toan_quyen_cuoi", DEM_TOAN_QUYEN_CUOI, "staff.xoa_tai_khoan_gac_toan_quyen"], ["quan_tri_cuoi", DEM_QUAN_TRI_CUOI, "staff.xoa_tai_khoan_gac_quan_tri"]],
@@ -81,7 +148,10 @@ const CAP: readonly Cap[] = [
 test("câu đọc = cauDemVuongMau(đúng các hằng); câu gác = gacTuDem(mã, đúng hằng) — từng chữ", () => {
   for (const c of CAP) {
     assert.equal(sqlCua(c.doc), cauDemVuongMau(c.cot.map(([ma, x]) => [ma, x] as const)), c.doc);
-    for (const [ma, x, gac] of c.cot) assert.equal(sqlCua(gac), gacTuDem(ma, x), gac);
+    for (const [ma, x, gac] of c.cot) {
+      if (gac === null) assert.ok(CHI_DEM[ma] && c.cot.some(([m, , g]) => m === CHI_DEM[ma] && g !== null), `${ma}: mã chỉ đếm phải có tên ở CHI_DEM và mã cha có câu gác cùng câu đọc`);
+      else assert.equal(sqlCua(gac), gacTuDem(ma, x), gac);
+    }
   }
 });
 
@@ -165,4 +235,10 @@ test("chụp bù (ruling 14): danh sách «chờ chụp bù» và điều kiện
   }
   assert.equal(sqlCua("pricing.xoa_ho_so_ky_dieu_khoan"), `SELECT ${DK_KY_DIEU_KHOAN_CUA_TAP} AS ky`);
   assert.equal(sqlCua("pricing.xoa_ho_so_gac_ky_dieu_khoan"), cauGacVuongMau("dieu_khoan_doi", `${DK_KY_DIEU_KHOAN_CUA_TAP} IS NOT ?2`));
+});
+
+test("ruling 6 (Task 3): điều kiện Xoá mức dùng ĐÚNG `DK_CHO_CHUP_BU` (một định nghĩa với route «Chụp bù» và điều kiện Xoá hồ sơ); vế đơn đã xoá dựng từ CÙNG ba vế gốc", () => {
+  assert.equal(DK_CHO_CHUP_BU("o"), `${DK_CHO_CHUP_BU_GOC("o")} AND NOT EXISTS (SELECT 1 FROM ord_order_trash t_xoa WHERE t_xoa.order_id = o.id AND t_xoa.restored_at IS NULL)`);
+  assert.ok(DEM_DON_CHO_CHUP_BU_THEO_MUC.includes(DK_CHO_CHUP_BU("o")), "đơn còn sống: nguyên văn DK_CHO_CHUP_BU");
+  assert.ok(DEM_DON_DA_XOA_CHO_CHUP_BU_THEO_MUC.includes(`${DK_CHO_CHUP_BU_GOC("o")} AND NOT NOT EXISTS`), "đơn đã xoá: ba vế gốc + phủ định của «đơn còn sống»");
 });

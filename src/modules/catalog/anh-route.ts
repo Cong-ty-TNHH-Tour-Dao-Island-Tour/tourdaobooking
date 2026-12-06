@@ -12,17 +12,22 @@ import { cauThemChiTiet, chiTietHienHanh, chiTietMoiNhat } from "./chi-tiet-repo
 import { docChiTiet } from "./chi-tiet-route";
 import { datAnh, docAnh } from "./kho-anh";
 import { loadOne } from "./repository";
+import { dichVuTrongThungRac } from "./thung-rac-repo";
+import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 const KHO_CHUA_BAT = () => error(503, "storage_unavailable", "Kho ảnh dịch vụ chưa sẵn sàng. Báo quản trị kỹ thuật.");
 const KHONG_CO = () => error(404, "not_found", "Không tìm thấy dịch vụ.");
 
 export const anhRoutes: Route[] = [
-  route("PUT", "/api/catalog/:code/anh", "admin", async ({ env, request, params, staff }) => {
+  route("PUT", "/api/catalog/:code/anh", "admin", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "admin.manage")) return error(403, "forbidden", "Chỉ quản trị viên được đổi ảnh đại diện dịch vụ.");
     if (Number(request.headers.get("content-length") ?? "0") > TOI_DA_THAN_ANH) return error(413, "file_too_large", CAU_ANH_QUA_CO);
     const item = params.code && CATALOG_CODE_RE.test(params.code) ? await loadOne(env.DB, params.code) : null;
     if (!item) return KHONG_CO();
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", item.code);
+    if (daXoa) return daXoa;
     const kho = env.ANH_DICH_VU;
     if (!kho) return KHO_CHUA_BAT();
     const k = kiemAnhDichVu(await readJson(request));
@@ -50,6 +55,9 @@ export const anhRoutes: Route[] = [
     if (!can(staff, "money.view", { ownerId: staff.id })) return error(403, "forbidden", "Tài khoản này không xem được danh mục dịch vụ.");
     const ma = params.code && CATALOG_CODE_RE.test(params.code) ? params.code : null;
     if (!ma) return KHONG_CO();
+    // ADR-0238 Phần 3 (ruling 2): mở thẳng dịch vụ ở Thùng rác ⇒ 410 câu chung cho ghế vốn xem được màn này; Toàn quyền (ô data.restore) mở được.
+    const mo = await xetMoThangDaXoa(staff, () => dichVuTrongThungRac(env.DB, ma));
+    if ("chan" in mo) return mo.chan;
     const khoa = (await chiTietHienHanh(env.DB)).get(ma)?.khoaAnh;
     if (!khoa) return error(404, "not_found", "Dịch vụ chưa có ảnh đại diện.");
     const kho = env.ANH_DICH_VU;

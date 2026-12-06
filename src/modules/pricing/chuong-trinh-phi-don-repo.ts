@@ -1,6 +1,7 @@
 // SQL của CHƯƠNG TRÌNH MIỄN PHÍ ĐƯA ĐÓN (ADR-0218 Đ2; migration 0178): `prc_transfer_fee_program` + `prc_transfer_fee_program_scope`. Module nghiêm: câu TĨNH qua `defineSql`, tham số ?N.
 // Tên đối tác đọc qua view công bố `v_pty_party_label`; tên dịch vụ do route lấy từ `catalog` (không đọc bảng của catalog ở đây). Import kèm đuôi .ts, không import index.ts.
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import type { ChuongTrinh } from "./chuong-trinh-phi-don-rules.ts";
 
 export interface DongChuongTrinh extends ChuongTrinh { ketThucLuc: string | null; doiTac: { id: string; name: string }[] }
@@ -86,3 +87,14 @@ export const cauThemPhamViChuongTrinh = (db: D1Database, v: { programId: string;
 const KET_THUC = defineSql("pricing", "transfer_program_end",
   `UPDATE prc_transfer_fee_program SET ended_at = ?2, ended_by = ?3, updated_at = ?2, updated_by = ?3 WHERE id = ?1 AND ended_at IS NULL`);
 export const cauKetThucChuongTrinh = (db: D1Database, v: { id: string; at: string; by: string }): D1PreparedStatement => db.prepare(KET_THUC).bind(v.id, v.at, v.by);
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2) — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam), ?3 = mốc ISO lúc gọi. Câu đếm và câu gác từ CÙNG hằng. CHỈ gốc lắp ráp gọi.
+/** Chương trình miễn phí đưa đón có dịch vụ trong phạm vi, CHƯA KẾT THÚC (cùng vế `ended_at IS NULL OR ended_at > mốc` của danh sách) và khoảng ngày đi chưa qua. */
+export const DEM_CHUONG_TRINH_THEO_DICH_VU = `(SELECT count(DISTINCT p.id) FROM prc_transfer_fee_program p JOIN prc_transfer_fee_program_scope s ON s.program_id = p.id
+     WHERE s.catalog_code = ?1 AND (p.ended_at IS NULL OR p.ended_at > ?3) AND p.trip_to >= ?2)`;
+const VUONG_XOA_DICH_VU = defineSql("pricing", "transfer_program_xoa_dich_vu_vuong", cauDemVuongMau([["dv_chuong_trinh_phi", DEM_CHUONG_TRINH_THEO_DICH_VU]]));
+const GAC_XOA_DICH_VU = defineSql("pricing", "transfer_program_xoa_dich_vu_gac", gacTuDem("dv_chuong_trinh_phi", DEM_CHUONG_TRINH_THEO_DICH_VU));
+export async function demChuongTrinhTheoDichVu(db: D1Database, ma: string, homNay: string, bayGio: string): Promise<{ dv_chuong_trinh_phi: number }> {
+  return { dv_chuong_trinh_phi: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay, bayGio).first<{ dv_chuong_trinh_phi: number }>())?.dv_chuong_trinh_phi ?? 0 };
+}
+export const cauGacChuongTrinhTheoDichVu = (db: D1Database, ma: string, homNay: string, bayGio: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, homNay, bayGio);

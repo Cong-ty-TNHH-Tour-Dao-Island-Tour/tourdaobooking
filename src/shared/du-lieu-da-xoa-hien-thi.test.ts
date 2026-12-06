@@ -4,15 +4,16 @@ import assert from "node:assert/strict";
 import type { PermissionCode } from "./permissions.ts";
 import { CHU_KHONG_NEU_LY_DO } from "./thung-rac.ts";
 import {
-  CAU_KHOI_PHUC_QUA_TAI_KHOAN, HAU_QUA_KHOI_PHUC_HO_SO, LOAI_DA_XOA, NHAN_LOAI_DA_XOA, cachKhoiPhucHoSo, cachXoaHoSo, chuLyDoDaXoa, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa,
+  CAU_KHOI_PHUC_QUA_TAI_KHOAN, HAU_QUA_KHOI_PHUC_CAP, HAU_QUA_KHOI_PHUC_DICH_VU, HAU_QUA_KHOI_PHUC_HO_SO, HAU_QUA_KHOI_PHUC_LOAI, HAU_QUA_KHOI_PHUC_MUC, LOAI_DA_XOA, NHAN_LOAI_DA_XOA,
+  cachKhoiPhucHoSo, cachXoaHoSo, chuLyDoDaXoa, coNutXoaCap, coNutXoaDichVu, coNutXoaLoai, hienKhoiDaXoa, locDaXoaHopLe, nhanKieuHoSo, nutLocDaXoa,
 } from "./du-lieu-da-xoa-hien-thi.ts";
 
 const ai = (id: string, ...permissions: PermissionCode[]) => ({ id, permissions });
 const hs = (v: { ganTaiKhoan?: boolean; congTyChu?: boolean; daGop?: boolean } = {}) => ({ ganTaiKhoan: v.ganTaiKhoan ?? false, congTyChu: v.congTyChu ?? false, daGop: v.daGop ?? false });
 
-test("ba loại theo thứ tự trang (Đơn hàng, Hồ sơ, Tài khoản); nhãn tiếng Việt, không mã thô", () => {
-  assert.deepEqual([...LOAI_DA_XOA], ["don", "ho_so", "tai_khoan"]);
-  assert.deepEqual(LOAI_DA_XOA.map((l) => NHAN_LOAI_DA_XOA[l]), ["Đơn hàng", "Hồ sơ", "Tài khoản"]);
+test("bảy loại theo thứ tự trang (Đơn hàng, Hồ sơ, Tài khoản; Phần 3: Dịch vụ, Vai người dùng, Cấp độ đại lý, Mức hoa hồng); nhãn tiếng Việt, không mã thô", () => {
+  assert.deepEqual([...LOAI_DA_XOA], ["don", "ho_so", "tai_khoan", "dich_vu", "loai_doi_tac", "cap", "muc"]);
+  assert.deepEqual(LOAI_DA_XOA.map((l) => NHAN_LOAI_DA_XOA[l]), ["Đơn hàng", "Hồ sơ", "Tài khoản", "Dịch vụ", "Vai người dùng", "Cấp độ đại lý", "Mức hoa hồng"]);
 });
 
 test("nút lọc: «Tất cả» đứng đầu, rồi từng loại; số đếm chỉ hiện khi đã biết (null / thiếu = chưa tải xong)", () => {
@@ -21,8 +22,13 @@ test("nút lọc: «Tất cả» đứng đầu, rồi từng loại; số đế
     { khoa: "don", nhan: "Đơn hàng" },
     { khoa: "ho_so", nhan: "Hồ sơ" },
     { khoa: "tai_khoan", nhan: "Tài khoản" },
+    { khoa: "dich_vu", nhan: "Dịch vụ" },
+    { khoa: "loai_doi_tac", nhan: "Vai người dùng" },
+    { khoa: "cap", nhan: "Cấp độ đại lý" },
+    { khoa: "muc", nhan: "Mức hoa hồng" },
   ]);
-  assert.deepEqual(nutLocDaXoa({ don: 3, ho_so: 0, tai_khoan: null }).map((n) => n.nhan), ["Tất cả", "Đơn hàng (3)", "Hồ sơ (0)", "Tài khoản"]);
+  assert.deepEqual(nutLocDaXoa({ don: 3, ho_so: 0, tai_khoan: null }).map((n) => n.nhan), ["Tất cả", "Đơn hàng (3)", "Hồ sơ (0)", "Tài khoản", "Dịch vụ", "Vai người dùng", "Cấp độ đại lý", "Mức hoa hồng"]);
+  assert.deepEqual(nutLocDaXoa({ dich_vu: 2, loai_doi_tac: 1, cap: 0, muc: null }).slice(4).map((n) => n.nhan), ["Dịch vụ (2)", "Vai người dùng (1)", "Cấp độ đại lý (0)", "Mức hoa hồng"]);
 });
 
 test("khối hiện theo lọc: «Tất cả» hiện mọi khối; chọn một loại chỉ hiện đúng khối đó", () => {
@@ -39,6 +45,7 @@ test("lọc đọc từ địa chỉ (?loai=): chỉ nhận đúng một khoá �
   assert.equal(locDaXoaHopLe("tai_khoan"), "tai_khoan");
   assert.equal(locDaXoaHopLe("don"), "don");
   assert.equal(locDaXoaHopLe("tat-ca"), "tat-ca");
+  for (const l of ["dich_vu", "loai_doi_tac", "cap", "muc"]) assert.equal(locDaXoaHopLe(l), l, `Phần 3: ${l}`);
   for (const la of [null, undefined, "", "HO_SO", "xoa", "constructor", "__proto__"]) assert.equal(locDaXoaHopLe(la), "tat-ca", String(la));
 });
 
@@ -78,4 +85,49 @@ test("dải hồ sơ đã xoá (đợt sửa cuối Task 7b mục 16): «Khôi p
   assert.equal(cachKhoiPhucHoSo(ai("qt", "ADMIN", "DATA_TRASH"), { ganTaiKhoan: false, daGop: false }), null, "«Quyền xoá» không cho khôi phục");
   assert.match(CAU_KHOI_PHUC_QUA_TAI_KHOAN, /khôi phục tài khoản/);
   assert.match(HAU_QUA_KHOI_PHUC_HO_SO, /^Hồ sơ trở lại y nguyên/);
+});
+
+// ---- ADR-0238 Phần 3 (Task 5a Bước 1): nút «Xoá» của bốn loại cấu hình — hiện khi bản ghi ĐÃ TẮT và CHÍNH hàm quyền của máy chủ cho phép ------------------------------------
+test("Phần 3: nút «Xoá» dịch vụ — chỉ khi đã ngừng bán VÀ CHÍNH quyenXoaDichVu cho phép (ô ngừng bán, không giữ quyền Đối tác)", () => {
+  assert.equal(coNutXoaDichVu(ai("qt", "ADMIN", "DATA_TRASH"), true), true);
+  assert.equal(coNutXoaDichVu(ai("ql", "SALES_MANAGER", "SALES", "DATA_TRASH"), true), true, "Quản lý bán hàng giữ ô ngừng bán");
+  assert.equal(coNutXoaDichVu(ai("tq", "SUPER_ADMIN"), true), true, "Toàn quyền");
+  assert.equal(coNutXoaDichVu(ai("qt", "ADMIN", "DATA_TRASH"), false), false, "đang bán: phải «Ngừng bán» trước");
+  assert.equal(coNutXoaDichVu(ai("qt", "ADMIN"), true), false, "thiếu «Quyền xoá»");
+  assert.equal(coNutXoaDichVu(ai("kt", "ACCOUNTING", "DATA_TRASH"), true), false, "Kế toán không giữ ô ngừng bán");
+  assert.equal(coNutXoaDichVu(ai("lai", "ADMIN", "PARTNER", "DATA_TRASH"), true), false, "tài khoản lai giữ quyền Đối tác");
+});
+
+test("Phần 3: nút «Xoá» vai trò, cấp độ đại lý — chỉ khi đã tắt / đã khoá, không phải vai có sẵn, VÀ CHÍNH quyenXoaCauHinhHoaHong cho phép (ô sửa bảng hoa hồng)", () => {
+  const vai = (o: { coSan?: boolean; dangBat?: boolean } = {}) => ({ coSan: o.coSan ?? false, dangBat: o.dangBat ?? false });
+  assert.equal(coNutXoaLoai(ai("kt", "ACCOUNTING", "DATA_TRASH"), vai()), true);
+  assert.equal(coNutXoaLoai(ai("qt", "ADMIN", "DATA_TRASH"), vai()), true);
+  assert.equal(coNutXoaLoai(ai("tq", "SUPER_ADMIN"), vai()), true, "Toàn quyền");
+  assert.equal(coNutXoaLoai(ai("kt", "ACCOUNTING", "DATA_TRASH"), vai({ dangBat: true })), false, "đang bật: phải «Tắt» trước");
+  assert.equal(coNutXoaLoai(ai("tq", "SUPER_ADMIN"), vai({ coSan: true })), false, "năm vai có sẵn không tắt, không xoá được");
+  assert.equal(coNutXoaLoai(ai("ql", "SALES_MANAGER", "SALES", "DATA_TRASH"), vai()), false, "Quản lý bán hàng không sửa được bảng hoa hồng");
+  assert.equal(coNutXoaLoai(ai("kt", "ACCOUNTING"), vai()), false, "thiếu «Quyền xoá»");
+  assert.equal(coNutXoaLoai(ai("lai", "ACCOUNTING", "PARTNER", "DATA_TRASH"), vai()), false, "tài khoản lai giữ quyền Đối tác");
+  assert.equal(coNutXoaCap(ai("kt", "ACCOUNTING", "DATA_TRASH"), { dangBat: false }), true);
+  assert.equal(coNutXoaCap(ai("tq", "SUPER_ADMIN"), { dangBat: false }), true);
+  assert.equal(coNutXoaCap(ai("kt", "ACCOUNTING", "DATA_TRASH"), { dangBat: true }), false, "cấp đang mở: phải «Khoá cấp» trước");
+  assert.equal(coNutXoaCap(ai("ql", "SALES_MANAGER", "SALES", "DATA_TRASH"), { dangBat: false }), false);
+  assert.equal(coNutXoaCap(ai("qt", "ADMIN"), { dangBat: false }), false, "thiếu «Quyền xoá»");
+});
+
+test("Phần 3 (Task 5a Bước 2): câu hậu quả của hộp «Khôi phục» bốn loại cấu hình — khôi phục KHÔNG tự bật lại (ADR-0164 Đ5); dịch vụ mang giá đang có trên Google Sheet (P3-1); chữ người dùng thấy, không «Thùng rác», không mã thô", () => {
+  assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /vẫn ngừng bán/);
+  assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /giá đang có trên Google Sheet/);
+  assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /giá ghi đè, nếu đã đặt, vẫn giữ/);
+  assert.match(HAU_QUA_KHOI_PHUC_DICH_VU, /«Mở bán lại»/);
+  assert.match(HAU_QUA_KHOI_PHUC_LOAI, /vẫn tắt/);
+  assert.match(HAU_QUA_KHOI_PHUC_LOAI, /«Bật»/);
+  assert.match(HAU_QUA_KHOI_PHUC_CAP, /vẫn khoá/);
+  assert.match(HAU_QUA_KHOI_PHUC_CAP, /«Mở lại cấp»/);
+  assert.match(HAU_QUA_KHOI_PHUC_MUC, /thời hạn cũ/);
+  assert.match(HAU_QUA_KHOI_PHUC_MUC, /không áp cho đơn mới/);
+  for (const c of [HAU_QUA_KHOI_PHUC_DICH_VU, HAU_QUA_KHOI_PHUC_LOAI, HAU_QUA_KHOI_PHUC_CAP, HAU_QUA_KHOI_PHUC_MUC]) {
+    assert.doesNotMatch(c, /Thùng rác|[A-Z]{2,}_[A-Z]/, c);
+    assert.doesNotMatch(c, /(?<![\p{L}])vai(?! trò| người dùng)/u, `chữ «vai» đứng một mình đã loại: ${c}`);
+  }
 });

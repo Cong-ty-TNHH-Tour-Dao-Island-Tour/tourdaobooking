@@ -322,6 +322,8 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/cai-dat/phi-don-bien-nhan": CAI_DAT,
   "POST /api/cai-dat/xac-nhan-don": CAI_DAT,
   "POST /api/catalog/:code/ack": CAI_DAT,
+  "POST /api/catalog/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 2: Xoá / Khôi phục dịch vụ — không ghi dòng nào trỏ hồ sơ
+  "POST /api/catalog/:code/khoi-phuc": CAI_DAT,
   "POST /api/catalog/co-ve": CAI_DAT,
   "POST /api/catalog/dac-diem": CAI_DAT,
   "POST /api/catalog/dac-diem/:code/gia-tri": CAI_DAT,
@@ -348,15 +350,21 @@ export const KHONG_CHAM_HO_SO = {
   "POST /api/pricing/giam-phi-don": CAI_DAT,
   "POST /api/pricing/giam-phi-don/:id/ket-thuc": CAI_DAT,
   "POST /api/pricing/gioi-han-nhap": CAI_DAT,
+  "POST /api/pricing/hoa-hong/:id/khoi-phuc": CAI_DAT,
+  "POST /api/pricing/hoa-hong/:id/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục mức — không ghi dòng nào trỏ hồ sơ (dòng mức giữ nguyên)
   "POST /api/pricing/loai-doi-tac": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/bat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/tat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục vai trò — không ghi dòng nào trỏ hồ sơ
   "POST /api/pricing/luat-ban": CAI_DAT,
   "POST /api/pricing/luat-ban/:id/ket-thuc": CAI_DAT,
   "POST /api/pricing/muc-ta": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/bat": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/dong": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/tat": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: Xoá / Khôi phục cấp — không ghi dòng nào trỏ hồ sơ
   "POST /api/pricing/muc-ta/gan": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/doi": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/ket-thuc": CAI_DAT,

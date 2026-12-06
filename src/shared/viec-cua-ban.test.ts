@@ -55,9 +55,12 @@ test("chỉ thẻ 'nhap' của Quản trị là nút chốt (san hô); Bán hàn
   assert.equal(the.filter((t) => t.chot).length, 1);
   assert.equal(the.find((t) => t.chot)?.khoa, "nhap");
 });
-test("câu phụ thẻ conThieu nói số tiền còn thu; nguồn lỗi thì không bịa số tiền", () => {
-  assert.equal(viecCuaBan(who("SALES"), day).the.find((t) => t.khoa === "conThieu")?.phu, "Còn phải thu 18,4tr ₫");
-  const loi = viecCuaBan(who("SALES"), { ...day, conThieu: null }).the.find((t) => t.khoa === "conThieu");
+// Trang chủ 05/12 (TC-9): dòng «Đơn còn thiếu tiền» viết tiền ĐỦ bằng hàm tiền trang truyền vào (khuôn danhSachThuTruoc(…, { tien: vnd })) — không thêm hàm vào money.ts.
+const tienDu = (n: number): string => `${new Intl.NumberFormat("vi-VN").format(n)} ₫`; // cùng cách `vnd` của web/format.ts
+test("câu phụ thẻ conThieu nói số tiền còn thu, viết đủ bằng hàm tiền trang truyền vào; nguồn lỗi thì không bịa số tiền", () => {
+  assert.equal(viecCuaBan(who("SALES"), day, { tien: tienDu }).the.find((t) => t.khoa === "conThieu")?.phu, "Còn phải thu 18.400.000 ₫");
+  assert.equal(viecCuaBan(who("SALES"), day).the.find((t) => t.khoa === "conThieu")?.phu, "Còn phải thu 18,4tr ₫", "không truyền hàm tiền: giữ dạng rút gọn cũ");
+  const loi = viecCuaBan(who("SALES"), { ...day, conThieu: null }, { tien: tienDu }).the.find((t) => t.khoa === "conThieu");
   assert.ok(!/\d/.test(loi?.phu ?? ""));
 });
 test("thẻ chuaPhuTrach (nay là «Đơn chưa có HDV nhận»): Bán hàng 'Xem đơn', Quản trị 'Phân công'", () => {
@@ -112,14 +115,15 @@ test("soXemLai: số dịch vụ lệch giá + số giấy tờ sắp hết hạ
   assert.equal(soXemLai({ catalogConflict: null, expiringDocs: { count: 4 } }), 4);
   assert.equal(soXemLai({ catalogConflict: { moreCount: 0 }, expiringDocs: null }), 1);
 });
-test("cauTomTatViec: 'Có N việc chờ bạn — gấp nhất: <nhãn thường> (<số>).'; N gồm cả thẻ dồn; không thẻ thì null", () => {
+// Trang chủ 05/12 (TC-2): câu tóm tắt rút còn «Có N việc chờ bạn» (đứng sau ngày: «Thứ Ba, 01/12/2026 · Có 4 việc chờ bạn»); vế «— gấp nhất: …» bỏ vì dòng đầu «Đang chờ bạn» đã nói.
+test("cauTomTatViec: 'Có N việc chờ bạn'; N gồm cả thẻ dồn; không thẻ thì null; không còn vế «gấp nhất»", () => {
   const r = viecCuaBan(who("ADMIN"), day);
-  assert.equal(cauTomTatViec(r.the, r.conLai), "Có 6 việc chờ bạn — gấp nhất: cần xem lại (3).");
+  assert.equal(cauTomTatViec(r.the, r.conLai), "Có 6 việc chờ bạn");
   assert.equal(cauTomTatViec([], 0), null);
 });
-test("cauTomTatViec: số chưa tải (null) thì không viết số", () => {
+test("cauTomTatViec: việc có số chưa tải (null) vẫn tính là một việc", () => {
   const r = viecCuaBan(who("SALES"), { ...day, nhap: null });
-  assert.equal(cauTomTatViec(r.the, r.conLai), "Có 4 việc chờ bạn — gấp nhất: đơn nháp.");
+  assert.equal(cauTomTatViec(r.the, r.conLai), "Có 4 việc chờ bạn");
 });
 
 // ---- Sửa vòng 1 (kiểm độc lập Task 6) ----

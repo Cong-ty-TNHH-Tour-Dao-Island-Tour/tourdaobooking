@@ -6,23 +6,25 @@
 <main class="vung-tu-do">
   <!-- Bản mẫu không có H1 to trên trang (khung có sẵn của trang này chưa có thanh tiêu đề như bản mẫu sidebar — đó là việc của Đợt D khác) — h1 chỉ còn phục vụ trình đọc màn hình, ẩn khỏi mắt ở MỌI khổ (cùng kỹ thuật với .detail-head h1). -->
   <h1 class="visually-hidden">Trang chủ</h1>
-  <!-- Lời chào MÁY TÍNH (≥641px — bản vẽ "Trang chu Quan tri.dc.html", Claude Design 2026-10-02, bản 1.73): ngày, lời chào theo buổi, tóm tắt, viên bảo trì, nhãn vai.
+  <!-- Lời chào MÁY TÍNH (≥641px — bản vẽ 05/12): lời chào theo buổi, dưới là một dòng «ngày · Có N việc chờ bạn», bên phải nhãn vai.
        Không còn lưới ô chức năng (đã có ở thanh bên) — lối tắt ở thẻ #dash-loi-tat. web/home.ts dựng nội dung; điện thoại ẩn. -->
   <section id="dash-dai" class="dash-dai" aria-label="Lời chào" hidden></section>
-  <!-- Thẻ "Lối tắt" (chỉ máy tính, vòng 2 ngày 31/10: ngay dưới lời chào, TRƯỚC dải việc gấp): một dãy gọn một hàng, cuối dãy «Tất cả» mở hộp mọi chức năng. Tiêu đề chỉ cho trình đọc màn hình. Điện thoại dùng lưới #dash-o. -->
-  <section id="dash-loi-tat" class="tc-the dash-loi-tat" aria-labelledby="dash-loi-tat-h" hidden>
+  <!-- Dải việc gấp (chỉ máy tính ≥641px; bản vẽ 05/12 đưa lên ngay dưới lời chào, trước Lối tắt): hiện khi có đơn chờ xác nhận gấp (đi hôm nay / ngày mai, hoặc chờ quá 2 giờ — src/shared/viec-gap.ts), ẩn hẳn khi không.
+       Chỉ người giữ ô xét duyệt xác nhận đơn. web/home.ts dựng nội dung CÙNG LÚC với #dash-grid nên không nhảy bố cục sau khi trang đã vẽ. Thẻ trắng có đồng hồ; nút «Xem đơn chờ xác nhận» ở cấp chính. -->
+  <section id="dash-gap" class="dash-gap" aria-label="Việc gấp" hidden></section>
+  <!-- Thẻ "Lối tắt" (chỉ máy tính; bản vẽ 05/12: sau dải việc gấp, mỗi ô là một thẻ riêng): lưới tự chia cột, cuối dãy «Tất cả» mở hộp mọi chức năng. Tiêu đề chỉ cho trình đọc màn hình. Điện thoại dùng lưới #dash-o. -->
+  <section id="dash-loi-tat" class="dash-loi-tat" aria-labelledby="dash-loi-tat-h" hidden>
     <h2 id="dash-loi-tat-h" class="visually-hidden">Lối tắt</h2>
     <nav id="dash-loi-tat-luoi" class="dash-loi-tat-luoi" aria-label="Lối tắt"></nav>
   </section>
-  <!-- Dải việc gấp (chỉ máy tính ≥641px, Phương án A 31/10): hiện khi có đơn chờ xác nhận gấp (đi hôm nay / ngày mai, hoặc chờ quá 2 giờ — src/shared/viec-gap.ts), ẩn hẳn khi không.
-       Chỉ người giữ ô xét duyệt xác nhận đơn. web/home.ts dựng nội dung CÙNG LÚC với #dash-grid nên không nhảy bố cục sau khi trang đã vẽ. Nút «Xem đơn chờ xác nhận» là nút san hô duy nhất của màn. -->
-  <section id="dash-gap" class="dash-gap" aria-label="Việc gấp" hidden></section>
-  <!-- Trang chủ điện thoại (≤640px — bản vẽ "Trang chu dien thoai.dc.html" 1a–1g, lưới 4 ô theo bản 1.73): ô tìm đơn nổi trên dải đầu trang, lưới ô chức năng, khối số liệu 2×2.
-       Máy tính ẩn ba khối này (CSS) — lời chào của máy tính ở #dash-dai, số liệu ở #dash-so-mt. Lời chào / chuông / trợ giúp của dải đầu trang nằm trong #topbar (web/home.ts chèn sau initShell). -->
+  <!-- Trang chủ điện thoại (≤640px — bản vẽ 05/12; lưới 4 ô theo bản 1.73): ô tìm đơn ngay dưới đầu trang (không còn đè lên đầu trang), dải đơn chờ xác nhận, lưới ô chức năng, khối số liệu 2×2.
+       Máy tính ẩn các khối này (CSS) — lời chào của máy tính ở #dash-dai, số liệu ở #dash-so-mt. Lời chào / chuông / trợ giúp của đầu trang nằm trong #topbar (web/home.ts chèn sau initShell). -->
   <form id="dash-tim" class="dash-tim" role="search">
     <span class="dash-tim-ico" aria-hidden="true"></span>
     <input id="dash-tim-o" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tìm mã đơn, tên khách, SĐT…" aria-label="Tìm đơn">
   </form>
+  <!-- Đơn chờ xác nhận trên ĐIỆN THOẠI (ADR-0136 Đ9: "cả điện thoại"; bản vẽ 05/12: ngay dưới ô tìm, trước lưới ô): thẻ «Đang chờ bạn» ẩn ở khổ này nên dải này có chỗ riêng, CSS ẩn từ 641px. web/home.ts điền khi có đơn chờ. -->
+  <a id="dash-cho-dt" class="dash-cho-dt" href="/cho-xac-nhan" hidden></a>
   <nav id="dash-o" class="dash-o" aria-label="Chức năng" hidden></nav>
   <div id="error" class="alert" role="alert" hidden></div>
   <div id="loading" class="skeleton-list" aria-hidden="true">
@@ -41,9 +43,23 @@
         <div class="dash-xuong-dong"><span class="dash-xg dash-xg-gio"></span><div><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-phu"></span></div><span class="dash-xg dash-xg-tien"></span></div>
       </div>
     </div>
-    <!-- Khung xương máy tính (Phương án A, cùng lưới hai cột với nội dung thật): Chuyến đón | Đang chờ bạn + Doanh thu. -->
+    <!-- Khung xương máy tính (bản vẽ 05/12, cùng lưới hai cột với nội dung thật — trang không nhảy khi số liệu về): cột rộng = thẻ danh sách («Đang chờ bạn»);
+         cột hẹp = thẻ Doanh thu rồi thẻ «Đơn đi» (dòng chuyến dáng gọn của cột hẹp). Điện thoại giữ khung ô số 2×2 + thẻ chuyến ở trên. -->
     <div class="dash-xuong-mt">
       <div class="dash-xuong-mt-cot">
+        <div class="dash-xuong-mt-cho">
+          <span class="dash-xg dash-xg-tieu-de"></span>
+          <div class="dash-xuong-mt-dong-dc"><div><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-phu"></span></div><span class="dash-xg dash-xg-gio"></span></div>
+          <div class="dash-xuong-mt-dong-dc"><div><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-phu"></span></div><span class="dash-xg dash-xg-gio"></span></div>
+          <div class="dash-xuong-mt-dong-dc"><div><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-phu"></span></div><span class="dash-xg dash-xg-gio"></span></div>
+          <div class="dash-xuong-mt-dong-dc"><div><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-phu"></span></div><span class="dash-xg dash-xg-gio"></span></div>
+        </div>
+      </div>
+      <div class="dash-xuong-mt-cot">
+        <div class="dash-xuong-mt-so">
+          <div><span class="dash-xg dash-xg-a"></span><span class="dash-xg dash-xg-so"></span><span class="dash-xg dash-xg-b"></span></div>
+          <span class="dash-xg dash-xg-cot"></span>
+        </div>
         <div class="dash-xuong-mt-chuyen">
           <span class="dash-xg dash-xg-tieu-de"></span>
           <div class="dash-xuong-vien"><span class="dash-xg dash-xg-vien"></span><span class="dash-xg dash-xg-vien"></span><span class="dash-xg dash-xg-vien"></span></div>
@@ -52,44 +68,42 @@
           <div class="dash-xuong-mt-dong"><div><span class="dash-xg dash-xg-gio"></span></div><div><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-phu"></span></div><span class="dash-xg dash-xg-tien"></span></div>
         </div>
       </div>
-      <div class="dash-xuong-mt-cot">
-        <div class="dash-xuong-mt-cho">
-          <span class="dash-xg dash-xg-tieu-de"></span>
-          <div class="dash-xuong-mt-dong-dc"><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-gio"></span></div>
-          <div class="dash-xuong-mt-dong-dc"><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-gio"></span></div>
-          <div class="dash-xuong-mt-dong-dc"><span class="dash-xg dash-xg-ten"></span><span class="dash-xg dash-xg-gio"></span></div>
-        </div>
-        <div class="dash-xuong-mt-so">
-          <div><span class="dash-xg dash-xg-a"></span><span class="dash-xg dash-xg-so"></span><span class="dash-xg dash-xg-b"></span></div>
-          <span class="dash-xg dash-xg-cot"></span>
-        </div>
-      </div>
     </div>
   </div>
   <div id="dash-so" class="dash-so" hidden></div>
-  <!-- Đơn chờ xác nhận trên ĐIỆN THOẠI (ADR-0136 Đ9: "cả điện thoại"): thẻ «Đang chờ bạn» ẩn ở khổ này nên dải này có chỗ riêng, CSS ẩn từ 641px. web/home.ts điền khi có đơn chờ. -->
-  <a id="dash-cho-dt" class="dash-cho-dt" href="/cho-xac-nhan" hidden></a>
   <div id="dash-grid" class="dash-grid" hidden>
-    <!-- Hai cột bọc ngoài (Phương án A): trái = Cần xem lại + Chuyến đón, phải = Đang chờ bạn + Doanh thu (Lối tắt đã lên ngay dưới lời chào, vòng 2). Điện thoại: hai vỏ là display: contents nên thứ tự đọc cũ giữ nguyên
-         (Cần xem lại → Chuyến đón); máy tính xếp cột trái ngược lại (Chuyến đón lên trước) bằng column-reverse, không dùng CSS order (bài học Đợt C). #dash-cot-phu ẩn hẳn khi cả hai thẻ trong đó ẩn. -->
+    <!-- Hai cột bọc ngoài (bản vẽ 05/12): cột RỘNG (2/3) = Đang chờ bạn → Chờ đối chiếu → Thu trước → Cần xem lại; cột HẸP (1/3) = Doanh thu → Đơn đi. Không đảo cột bằng CSS (không order, không column-reverse — bài học Đợt C).
+         Điện thoại: hai vỏ là display: contents nên thứ tự đọc cũ giữ nguyên (chi tiết → Cần xem lại → Đơn đi; «Đang chờ bạn» và Doanh thu ẩn ở khổ này). #dash-cot-chinh ẩn hẳn khi mọi khối trong đó ẩn, cột hẹp chiếm cả hàng. -->
     <div id="dash-cot-chinh" class="dash-cot-chinh">
-      <!-- Hai khối chi tiết (vòng 2 31/10): gọn ba dòng mỗi khối, «Xem tất cả» mở rộng tại chỗ. Trong DOM đứng ĐẦU cột chính để điện thoại giữ thứ tự cũ (chi tiết → Cần xem lại → Chuyến đón); máy tính xếp ngược (column-reverse) nên chúng nằm DƯỚI «Đơn đi».
+      <!-- «Đang chờ bạn» (chỉ máy tính): các việc chờ người xem, mỗi việc một dòng có số và mũi tên, cả dòng là liên kết (src/shared/viec-cua-ban.ts chọn dòng theo quyền; web/home.ts dựng). Số 0 thì không có dòng;
+           không dòng nào thì ẩn cả thẻ. -->
+      <section id="dash-dang-cho" class="dash-dang-cho" aria-labelledby="dash-dang-cho-h" hidden>
+        <h2 id="dash-dang-cho-h" class="dash-dc-tieu-de">Đang chờ bạn</h2>
+        <ul id="dash-dang-cho-ds" class="dash-dc-ds"></ul>
+      </section>
+      <!-- Hai khối chi tiết (vòng 2 31/10): gọn ba dòng mỗi khối, «Xem tất cả» mở rộng tại chỗ; cùng dáng thẻ «Đang chờ bạn».
            Chờ đối chiếu (sổ đại lý đợt 2, Task 12; ADR-0120 Điều 1.3, ADR-0132): chỉ ô ledger.write, không quyền Đối tác; dựng từ GET /api/ledger/coc (doiChieu).
            Thu trước của đơn huỷ (ADR-0089 đ5, đ9c, đ11; NT-V6): chỉ ô ledger.view any, không quyền Đối tác (có tên người giữ tiền); dựng từ GET /api/ledger/coc. -->
       <div id="dash-chi-tiet" class="dash-chi-tiet">
-        <section id="dash-doi-chieu" class="tc-the dash-ct" aria-labelledby="dash-doi-chieu-h" hidden>
+        <section id="dash-doi-chieu" class="dash-ct" aria-labelledby="dash-doi-chieu-h" hidden>
           <div class="dash-ct-head"><h2 id="dash-doi-chieu-h">Chờ đối chiếu</h2><span id="dash-doi-chieu-dem" class="tc-dem tc-dem-xanh"></span><span id="dash-doi-chieu-nut" class="dash-ct-nut-ngoai"></span></div>
           <div id="dash-doi-chieu-list"></div>
         </section>
-        <section id="dash-thu-truoc" class="tc-the dash-ct" aria-labelledby="dash-thu-truoc-h" hidden>
+        <section id="dash-thu-truoc" class="dash-ct" aria-labelledby="dash-thu-truoc-h" hidden>
           <div class="dash-ct-head"><h2 id="dash-thu-truoc-h">Thu trước của đơn huỷ</h2><span id="dash-thu-truoc-dem" class="tc-dem tc-dem-xanh"></span><span id="dash-thu-truoc-nut" class="dash-ct-nut-ngoai"></span></div>
           <div id="dash-thu-truoc-list"></div>
         </section>
       </div>
-      <section id="dash-review" class="tc-the dash-review" hidden>
-        <div class="dash-review-head"><span class="dash-review-heading icon-label">Cần xem lại</span></div>
+      <!-- «Cần xem lại»: cùng dáng thẻ «Đang chờ bạn» (bản vẽ 05/12), tiêu đề h2 như hai khối chi tiết. -->
+      <section id="dash-review" class="tc-the dash-review" aria-labelledby="dash-review-h" hidden>
+        <div class="dash-review-head"><h2 id="dash-review-h" class="dash-review-heading">Cần xem lại</h2></div>
         <div id="dash-review-list"></div>
       </section>
+    </div>
+    <div id="dash-cot-phu" class="dash-cot-phu">
+      <!-- Doanh thu tuần này (chỉ máy tính): «Doanh thu của tôi · tuần này», số, khoảng ngày · số đơn, biểu đồ tuần khi có tiền. Người không lập được đơn (coOSoCuaToi, 28/10): ẩn. Điện thoại dùng #dash-so (bốn ô). -->
+      <section id="dash-so-mt" class="dash-so-mt" aria-label="Số liệu"></section>
+      <!-- «Đơn đi»: ở cột hẹp máy tính dòng chuyến theo dáng gọn hai hàng (container query theo bề rộng khối); khối rộng giữ bảng ba cột. -->
       <section id="dash-today" class="tc-the dash-today">
         <div class="dash-today-head">
           <span class="dash-today-title icon-label">Đơn đi</span>
@@ -100,16 +114,6 @@
         <div id="dash-today-list"></div>
         <p id="dash-today-empty" class="empty" hidden>Không có đơn nào đi hôm nay.</p>
       </section>
-    </div>
-    <div id="dash-cot-phu" class="dash-cot-phu">
-      <!-- «Đang chờ bạn» (chỉ máy tính, Phương án A): các việc chờ người xem, mỗi việc một dòng có số và là liên kết (src/shared/viec-cua-ban.ts chọn dòng theo quyền; web/home.ts dựng). Số 0 thì không có dòng;
-           không dòng nào thì ẩn cả thẻ. -->
-      <section id="dash-dang-cho" class="dash-dang-cho" aria-labelledby="dash-dang-cho-h" hidden>
-        <h2 id="dash-dang-cho-h" class="dash-dc-tieu-de">Đang chờ bạn</h2>
-        <ul id="dash-dang-cho-ds" class="dash-dc-ds"></ul>
-      </section>
-      <!-- Doanh thu tuần này (chỉ máy tính): ô «Của tôi», biểu đồ tuần giãn theo thẻ. Người không lập được đơn (coOSoCuaToi, 28/10): ẩn. Điện thoại dùng #dash-so (bốn ô). -->
-      <section id="dash-so-mt" class="dash-so-mt" aria-label="Số liệu"></section>
     </div>
   </div>
 </main>

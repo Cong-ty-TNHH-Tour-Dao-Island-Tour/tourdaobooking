@@ -100,6 +100,8 @@ export const KHONG_CHAM_DON = {
   "POST /api/cai-dat/phi-don-bien-nhan": CAI_DAT,
   "POST /api/cai-dat/xac-nhan-don": CAI_DAT,
   "POST /api/catalog/:code/ack": CAI_DAT,
+  "POST /api/catalog/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 2: lô Xoá dịch vụ chỉ ghi ctl_service_trash + nhật ký — đơn chưa xong có mã (kể cả đơn ở Thùng rác) chặn lệnh Xoá
+  "POST /api/catalog/:code/khoi-phuc": CAI_DAT,
   "POST /api/catalog/co-ve": CAI_DAT,
   "POST /api/catalog/dac-diem": CAI_DAT,
   "POST /api/catalog/dac-diem/:code/gia-tri": CAI_DAT,
@@ -130,10 +132,14 @@ export const KHONG_CHAM_DON = {
   "POST /api/pricing/hoa-hong": CAI_DAT,
   "POST /api/pricing/hoa-hong/:id/doi": CAI_DAT,
   "POST /api/pricing/hoa-hong/:id/dong": CAI_DAT,
+  "POST /api/pricing/hoa-hong/:id/khoi-phuc": CAI_DAT,
   "POST /api/pricing/hoa-hong/:id/sua": CAI_DAT,
+  "POST /api/pricing/hoa-hong/:id/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: lô Xoá / Khôi phục mức chỉ ghi prc_commission_rule_trash + nhật ký — không chạm đơn (đơn chờ chụp bù chặn lệnh Xoá)
   "POST /api/pricing/loai-doi-tac": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/bat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/loai-doi-tac/:code/tat": CAI_DAT,
+  "POST /api/pricing/loai-doi-tac/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: lô Xoá / Khôi phục vai trò chỉ ghi pty_role_type_trash + nhật ký — không chạm đơn
   "POST /api/pricing/luat-ban": CAI_DAT,
   "POST /api/pricing/luat-ban/:id/ket-thuc": CAI_DAT,
   "POST /api/pricing/muc-rieng/:id/doi": CAI_DAT,
@@ -142,7 +148,9 @@ export const KHONG_CHAM_DON = {
   "POST /api/pricing/muc-ta": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/bat": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/dong": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/khoi-phuc": CAI_DAT,
   "POST /api/pricing/muc-ta/:code/tat": CAI_DAT,
+  "POST /api/pricing/muc-ta/:code/xoa": CAI_DAT, // ADR-0238 Phần 3 Task 3: lô Xoá / Khôi phục cấp chỉ ghi prc_rate_tier_trash + nhật ký — không chạm đơn
   "POST /api/pricing/muc-ta/gan": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/doi": CAI_DAT,
   "POST /api/pricing/muc-ta/gan/:id/ket-thuc": CAI_DAT,

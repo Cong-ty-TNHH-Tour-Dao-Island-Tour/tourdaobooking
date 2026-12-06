@@ -19,7 +19,7 @@ import { kiemGioiTinh } from "../../shared/xung-ho.ts";
 import { getMaintenanceState, maintenanceResponse } from "../maintenance";
 import {
   LOI_GAC_LOI_MOI, cauBoGiuChoLoiMoi, cauGiuChoLoiMoi, chinhSachLoiMoi, loiMoiTheoId, loiMoiTheoMa, type LoiMoiDong,
-  cauGoTepChoNeuTruocDoi, cheSo, danhMucGiayToChoDangKy, danhMucGiayToToChucChoDangKy, kiemNgaySinh, kiemThemGiayTo, mucXacMinhBatBuocCaNhan, tenLoaiVai, trangThaiTepChoTheoO, validateContact,
+  cauGoTepChoNeuTruocDoi, cheSo, danhMucGiayToChoDangKy, danhMucGiayToToChucChoDangKy, kiemNgaySinh, kiemThemGiayTo, maLoaiDoiTacDaXoa, mucXacMinhBatBuocCaNhan, tenLoaiVai, trangThaiTepChoTheoO, validateContact,
   validatePersonFullName, xoaKhoTepChoDaGo, type DanhMucGiayTo, type GiayToNhap,
 } from "../parties";
 import { cookiePhienDangKy, dkMoiKey, docPhienDangKy, taoPhienDangKy } from "./phien.ts";
@@ -63,9 +63,13 @@ async function tra(ctx: Ctx<"public">, v: Vao, dto: PhieuDangKyDto): Promise<Res
 async function dtoPhieu(db: D1Database, id: string, identityId: string): Promise<PhieuDangKyDto> {
   const p = (await phieuDeXem(db, id, identityId))!;
   const boSung = p.status === "CAN_BO_SUNG";
-  const [ten, tep, bkMoiNhat, tcMoiNhat] = await Promise.all([
+  const [ten, tep, bkMoiNhat, tcMoiNhat, loaiXoa] = await Promise.all([
     tenLoaiVai(db), trangThaiTepChoTheoO(db, p.id), boSung ? banKhaiTruoc(db, p.id) : Promise.resolve(null), boSung ? banKhaiToChucTruoc(db, p.id, p.current_version) : Promise.resolve(null),
+    maLoaiDoiTacDaXoa(db),
   ]);
+  // ADR-0238 Phần 3 (ruling 20; ruling 2): vai trò của phiếu đang ở Thùng rác ⇒ phiếu hiện như CHƯA CHỌN vai (`null`, như phiếu mới) ở mọi trạng thái — route công khai giống hệt như
+  // khi bản ghi không có. Dòng phiếu giữ nguyên (`role_code` / `org_role_code` không đổi): khôi phục vai trò thì phiếu hiện lại như cũ. Cùng luật cho vai của phần tổ chức.
+  const vaiHien = (ma: string | null): { ma: string; ten: string } | null => (ma && !loaiXoa.has(ma) ? { ma, ten: ten.get(ma) ?? ma } : null);
   const tc = tcMoiNhat && tcMoiNhat.display_name !== "(đã ẩn)" ? tcMoiNhat : null;
   // Chỉ phiếu CẦN BỔ SUNG mới trả lại nội dung (để sửa); chỉ bản MỚI NHẤT — bản đó đã ẩn danh (tên bị thay bằng dấu) thì null, không lùi về bản cũ hơn.
   const bk = bkMoiNhat && bkMoiNhat.given_name !== "(đã ẩn)" ? bkMoiNhat : null;
@@ -75,7 +79,7 @@ async function dtoPhieu(db: D1Database, id: string, identityId: string): Promise
     trangThai: p.status as TrangThaiPhieuDangKy,
     nhanTrangThai: nhanTrangThaiPhieu(p.status),
     chiXem: p.status !== "DANG_DIEN" && p.status !== "CAN_BO_SUNG",
-    loai: p.role_code ? { ma: p.role_code, ten: ten.get(p.role_code) ?? p.role_code } : null,
+    loai: vaiHien(p.role_code),
     phienBan: p.current_version,
     guiLuc: p.submitted_at,
     hanLuc: p.expires_at,
@@ -91,7 +95,7 @@ async function dtoPhieu(db: D1Database, id: string, identityId: string): Promise
           giayTo: bk.document_type_code ? { loai: bk.document_type_code, soChe: cheSo(bk.number_key), hang: bk.license_class_code, ngayCap: bk.issued_date, hetHan: bk.expiry_date } : null,
         }
       : null,
-    loaiToChuc: p.org_role_code ? { ma: p.org_role_code, ten: ten.get(p.org_role_code) ?? p.org_role_code } : null,
+    loaiToChuc: vaiHien(p.org_role_code),
     // Phần tổ chức: chỉ số CHE từ khoá chuẩn hoá (ADR-0212 Đ7) — mã số thuế, số GPKD, số giấy phép đầy đủ không bao giờ ra khỏi máy chủ qua route này.
     toChuc: tc
       ? {

@@ -3,6 +3,7 @@
 // Module NGHIÊM: mọi câu qua `defineSql` (câu TĨNH, tham số ?N). Import kèm đuôi .ts (bài kiểm kiến trúc nạp tệp này thẳng bằng Node).
 // Chống hai tab: câu đóng nhắm ĐÚNG `id` dòng mở đã đọc; câu chèn KHÔNG có gác NOT EXISTS — tab thua (dòng đã bị tab kia đóng) chèn va chỉ mục duy nhất, cả lô huỷ (nơi gọi trả 409).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 
 export interface DauMoRow {
   id: string;
@@ -62,3 +63,15 @@ export const themDauSauDongStatement = (
   db: D1Database,
   v: { id: string; kind: "GROUP" | "SERVICE"; code: string; gioTra: number; gioAnHan: number; at: string; by: string },
 ) => db.prepare(DAU_THEM_SAU_DONG).bind(v.id, v.kind, v.code, v.gioTra, v.gioAnHan, v.at, v.by);
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2) — ?1 = mã dịch vụ, ?2 = mốc ISO lúc gọi. billing KHÔNG có cạnh tới catalog nên không có trigger đọc Thùng rác dịch vụ (migration
+// 0199, MIỄN có tên): chặn ở máy chủ — điều kiện này + cổng ghi; bất biến R-BIL-XOA-1 ở Task 5. CHỈ gốc lắp ráp gọi.
+/** Dấu «Trả sau theo dịch vụ» theo DỊCH VỤ ?1 còn mở (dòng mở `valid_to IS NULL`, cộng dòng đóng ở tương lai). Dấu theo NHÓM không tính (thuộc nhóm, không thuộc dịch vụ). */
+export const DEM_DAU_TRA_SAU_THEO_DICH_VU = `(SELECT count(*) FROM bil_service_credit_rule r WHERE r.target_kind = 'SERVICE' AND r.target_code = ?1
+     AND (r.valid_to IS NULL OR r.valid_to > ?2))`;
+const VUONG_XOA_DICH_VU = defineSql("billing", "service_credit_rule_xoa_dich_vu_vuong", cauDemVuongMau([["dv_tra_sau", DEM_DAU_TRA_SAU_THEO_DICH_VU]]));
+const GAC_XOA_DICH_VU = defineSql("billing", "service_credit_rule_xoa_dich_vu_gac", gacTuDem("dv_tra_sau", DEM_DAU_TRA_SAU_THEO_DICH_VU));
+export async function demDauTraSauTheoDichVu(db: D1Database, ma: string, bayGio: string): Promise<{ dv_tra_sau: number }> {
+  return { dv_tra_sau: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, bayGio).first<{ dv_tra_sau: number }>())?.dv_tra_sau ?? 0 };
+}
+export const cauGacDauTraSauTheoDichVu = (db: D1Database, ma: string, bayGio: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, bayGio);

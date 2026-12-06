@@ -29,17 +29,26 @@ export interface LichSuNhomRow { seq: number; valid_from_at: string; created_by:
 
 /** Dòng gán MỚI NHẤT (seq lớn nhất) của mỗi dịch vụ = nhóm hiện hành. */
 const LATEST = `s.seq = (SELECT MAX(m.seq) FROM ctl_service_group m WHERE m.service_code = s.service_code)`;
+/**
+ * ADR-0238 Phần 3 (Task 2; ruling 15; soát Task 2 quan trọng 1): HAI số của một nhóm, mỗi số một nghĩa —
+ *   - số HIỂN THỊ (`service_count` của danh sách, `GROUP_COUNT_SERVICES_HIEN_THI` của phản hồi sửa nhóm): dịch vụ KHÔNG ở Thùng rác (`CON_SONG`);
+ *   - số GÁC của luật tắt nhóm (`GROUP_COUNT_SERVICES_GAC`, điều kiện trong `GROUP_UPDATE`): MỌI dịch vụ hiện hành, kể cả đã xoá — ruling 15 giữ chặn (cho tắt thì dịch vụ khôi phục về nhóm
+ *     đã tắt: cờ đưa đón, giá mùa vụ theo nhóm đọc nhóm đó), câu 409 nêu riêng số đã xoá.
+ */
+const CON_SONG = `s.service_code NOT IN (SELECT t.catalog_code FROM v_ctl_service_trash t)`;
 
 const GROUP_LIST_ALL = defineSql(
   "catalog",
   "group_list_all",
   `SELECT g.code, g.name, g.sort_order, g.active, g.transfer_enabled, g.created_at, g.updated_at,
-     (SELECT COUNT(*) FROM ctl_service_group s WHERE s.group_code = g.code AND ${LATEST}) AS service_count
+     (SELECT COUNT(*) FROM ctl_service_group s WHERE s.group_code = g.code AND ${LATEST} AND ${CON_SONG}) AS service_count
    FROM ctl_group g ORDER BY g.sort_order, g.name`,
 );
 const GROUP_CURRENT_BY_SERVICE = defineSql("catalog", "group_current_by_service", `SELECT s.service_code, s.group_code FROM ctl_service_group s WHERE ${LATEST}`);
 const GROUP_GET = defineSql("catalog", "group_get", `SELECT code, name, sort_order, active, transfer_enabled, created_at, updated_at FROM ctl_group WHERE code = ?1`);
-const GROUP_COUNT_SERVICES = defineSql("catalog", "group_count_services", `SELECT COUNT(*) AS n FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST}`);
+const GROUP_COUNT_SERVICES_HIEN_THI = defineSql("catalog", "group_count_services_hien_thi", `SELECT COUNT(*) AS n FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST} AND ${CON_SONG}`);
+const GROUP_COUNT_SERVICES_GAC = defineSql("catalog", "group_count_services_gac",
+  `SELECT COUNT(*) AS n, COUNT(*) - SUM(${CON_SONG}) AS da_xoa FROM ctl_service_group s WHERE s.group_code = ?1 AND ${LATEST}`);
 const GROUP_INSERT = defineSql(
   "catalog",
   "group_insert",
@@ -117,9 +126,14 @@ export async function nhomTheoMa(db: D1Database, code: string): Promise<NhomRow 
   return (await db.prepare(GROUP_GET).bind(code).first<NhomRow>()) ?? null;
 }
 
-/** Số dịch vụ hiện hành của một nhóm (luật tắt nhóm còn dịch vụ → 409). */
-export async function demDichVuCuaNhom(db: D1Database, code: string): Promise<number> {
-  return Number((await db.prepare(GROUP_COUNT_SERVICES).bind(code).first<{ n: number }>())?.n ?? 0);
+/** Số HIỂN THỊ của một nhóm (phản hồi sửa nhóm — CÙNG nghĩa `service_count` của danh sách): dịch vụ hiện hành không ở Thùng rác. */
+export async function demDichVuHienThiCuaNhom(db: D1Database, code: string): Promise<number> {
+  return Number((await db.prepare(GROUP_COUNT_SERVICES_HIEN_THI).bind(code).first<{ n: number }>())?.n ?? 0);
+}
+/** Số GÁC của luật tắt nhóm (còn dịch vụ → 409): mọi dịch vụ hiện hành, kể cả đã xoá (`daXoa` — câu 409 nêu riêng, ruling 15). Cùng tập với điều kiện trong `GROUP_UPDATE`. */
+export async function demDichVuGacTatNhom(db: D1Database, code: string): Promise<{ tong: number; daXoa: number }> {
+  const r = await db.prepare(GROUP_COUNT_SERVICES_GAC).bind(code).first<{ n: number; da_xoa: number | null }>();
+  return { tong: Number(r?.n ?? 0), daXoa: Number(r?.da_xoa ?? 0) };
 }
 
 /** `service_code → group_code` hiện hành; dịch vụ chưa từng gán không có khoá, `null` = đã đưa về Chưa phân loại. Nhóm đang tắt VẪN được trả (lọc ở `nhomChoForm`). */

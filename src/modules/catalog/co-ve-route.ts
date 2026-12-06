@@ -9,11 +9,13 @@ import type { CatalogCoVeResponse } from "../../shared/contracts";
 import { cauThemCoVe, coVeHienHanh, coVeMoiNhat } from "./co-ve-repo";
 import { nhomHienHanhTheoMa, nhomTheoMa } from "./nhom-repo";
 import { loadAll } from "./repository";
+import { maDichVuDaXoa } from "./thung-rac-repo";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 
 async function docCoVe(db: D1Database): Promise<CatalogCoVeResponse> {
-  const [co, items, nhomCua] = await Promise.all([coVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db)]);
+  const [co, tatCa, nhomCua, daXoa] = await Promise.all([coVeHienHanh(db), loadAll(db), nhomHienHanhTheoMa(db), maDichVuDaXoa(db)]);
+  const items = tatCa.filter((i) => !daXoa.has(i.code)); // ADR-0238 Phần 3: dịch vụ ở Thùng rác rời danh sách
   return {
     dichVu: items.map((i) => ({ code: i.code, ...coVeCua(i.code, nhomCua.get(i.code) ?? null, co) })),
     nhom: [...co.coNhom].map(([code, coVe]) => ({ code, coVe })),
@@ -25,13 +27,16 @@ export const coVeRoutes: Route[] = [
     if (!can(staff, "catalog.ticket_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không xem được ô Có vé.");
     return json(await docCoVe(env.DB));
   }),
-  route("POST", "/api/catalog/co-ve", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/catalog/co-ve", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "catalog.ticket_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không đổi được ô Có vé.");
     const b = (await readJson(request)) as Record<string, unknown> | null;
     const pham = b?.pham;
     const ma = b?.ma;
     const coVe = b?.coVe;
     if ((pham !== "SERVICE" && pham !== "GROUP") || typeof ma !== "string" || ma.trim() === "" || typeof coVe !== "boolean") return error(400, "invalid_input", "Chọn dịch vụ hoặc nhóm và bật, tắt ô Có vé.");
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", pham === "SERVICE" ? ma : null);
+    if (daXoa) return daXoa;
     const [co, items, nhomCua] = await Promise.all([coVeHienHanh(env.DB), loadAll(env.DB), nhomHienHanhTheoMa(env.DB)]);
     let dang: boolean | undefined;
     if (pham === "SERVICE") {

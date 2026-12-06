@@ -156,7 +156,7 @@ Mục "Giờ hẹn đổi — gọi báo khách" ở [[Cần xử lý]]: gọi k
 
 Sau xác nhận, dịch vụ và tiền **bị khoá**. Số khách của đơn **bạn lập** thì sửa được cho đến bước **Khách đã trả đủ**, kể cả sau ngày đi:
 
-1. Trên trang đơn, bấm [[Sửa số khách dịch vụ]].
+1. Trên trang đơn, bấm **⋯** → [[Sửa số khách dịch vụ]].
 2. Bấm **+** hoặc **−**; dịch vụ nhập tay chỉ để xem.
 3. Chọn lý do ([[Khách thêm người]], [[Khách bớt người]], [[Đổi dịch vụ]], [[Khác]]) rồi bấm [[Lưu số khách]].
 
@@ -178,7 +178,7 @@ Nền tảng tự tính lại tiền (giảm giá giữ nguyên), ghi [[Lịch s
 
 ### Khách huỷ
 
-1. Mở đơn → bấm [[Huỷ đơn]].
+1. Mở đơn → bấm **⋯** → [[Huỷ đơn]].
 2. Chọn lý do (bắt buộc) → bấm [[Huỷ đơn]]. Không hoàn tác được.
 3. Đơn thành [[Đã huỷ]]; khách đặt lại thì lập đơn mới.
 
@@ -205,7 +205,7 @@ Huỷ được đơn bạn lập hoặc đang phụ trách. Đơn đã xếp xe 
     {
       tieuDe: "Điều bạn không làm được — hỏi ai",
       noiDung: `- Sửa, xác nhận, huỷ đơn người khác lập mà bạn không phụ trách → người lập đơn, người phụ trách, hoặc **Quản trị** (đơn đang [[Chờ Bán hàng nhận]] thì bạn tự bấm [[Nhận phụ trách]]).
-- Sửa số khách sau khi đã xác nhận của đơn người khác lập → người lập đơn, **Kế toán** hoặc **Quản trị** (đơn bạn lập thì tự bấm [[Sửa số khách dịch vụ]]). Dịch vụ, giá → chưa sửa được, báo **Quản trị**.
+- Sửa số khách sau khi đã xác nhận của đơn người khác lập → người lập đơn, **Kế toán** hoặc **Quản trị** (đơn bạn lập thì tự bấm **⋯** → [[Sửa số khách dịch vụ]]). Dịch vụ, giá → chưa sửa được, báo **Quản trị**.
 - Thêm, sửa dịch vụ và giá trong danh mục; dịch vụ "chưa có giá" → **Quản trị**.
 - Khách trả tiền (đơn đã xác nhận): bấm [[Nhập khoản thu]] trên đơn bạn lập. Hoàn tiền, hoá đơn → **Kế toán**.
 - Quên mã PIN, bị khoá đăng nhập → **Quản trị**.

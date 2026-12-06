@@ -146,6 +146,9 @@ export const AUDIT_ACTIONS = {
   // ("<đối tượng> · <phạm vi> · <mức>"), KHÔNG SĐT, không tiền khách.
   prc_commission_rule_added: { label: "Thêm mức hoa hồng", group: "ledger" },
   prc_commission_rule_closed: { label: "Ngừng mức hoa hồng", group: "ledger" },
+  // ADR-0238 Phần 3 (Task 3): Xoá / Khôi phục mức hoa hồng — targetType "ledger", targetId = mã dòng mức, detail = lý do. Khác «huỷ» (`prc_commission_rule_voided` — thay dòng nhập sai).
+  prc_commission_rule_trashed: { label: "Xoá mức hoa hồng", group: "ledger" },
+  prc_commission_rule_restored: { label: "Khôi phục mức hoa hồng", group: "ledger" },
   prc_supply_term_added: { label: "Thêm điều khoản nhà cung cấp", group: "ledger" },
   prc_supply_term_closed: { label: "Ngừng điều khoản nhà cung cấp", group: "ledger" },
   // ADR-0117 lần 1: Kế toán / Quản trị / Toàn quyền thêm, tắt, bật LOẠI ĐỐI TÁC — `detail` = tên loại (đã cấm số điện thoại / email trong tên), không mã thô.
@@ -162,7 +165,13 @@ export const AUDIT_ACTIONS = {
   prc_sales_block_ended: { label: "Kết thúc luật bán", group: "ledger" },
   // ADR-0117 lần 2: mức TA dùng chung — `detail` = tên mức / «tên loại → tên mức · từ … đến …» (tên đã cấm số điện thoại / email), không mã thô. Dòng của mức đi qua
   // `prc_commission_rule_added` / `_closed` (đối tượng «mức TA <tên>»).
+  // ADR-0238 Phần 3 (Task 3): Xoá / Khôi phục vai trò (loại đối tác) — targetType "ledger", targetId = mã vai trò, detail = lý do (đã chặn SĐT, email, mã vé; «Không nêu lý do» khi trống).
+  prc_partner_type_trashed: { label: "Xoá vai người dùng", group: "ledger" },
+  prc_partner_type_restored: { label: "Khôi phục vai người dùng", group: "ledger" },
   prc_rate_tier_added: { label: "Thêm cấp độ đại lý", group: "ledger" },
+  // ADR-0238 Phần 3 (Task 3): Xoá / Khôi phục cấp độ đại lý — targetType "ledger", targetId = mã cấp, detail = lý do (như vai trò).
+  prc_rate_tier_trashed: { label: "Xoá cấp độ đại lý", group: "ledger" },
+  prc_rate_tier_restored: { label: "Khôi phục cấp độ đại lý", group: "ledger" },
   prc_rate_tier_off: { label: "Khoá cấp độ đại lý", group: "ledger" },
   prc_rate_tier_on: { label: "Mở lại cấp độ đại lý", group: "ledger" },
   // Mã định danh 5.26: mọi dòng `prc_rate_tier_*` từ bản này ghi `target_type = 'ledger'`, `target_id` = mã cấp (`MT_…`).
@@ -452,6 +461,9 @@ export const AUDIT_ACTIONS = {
   catalog_override_cleared: { label: "Bỏ ghi đè giá dịch vụ", group: "catalog" },
   catalog_hidden: { label: "Ngừng bán dịch vụ", group: "catalog" },
   catalog_unhidden: { label: "Mở bán lại dịch vụ", group: "catalog" },
+  // ADR-0238 Phần 3 (Task 2): Xoá / Khôi phục dịch vụ — targetType "catalog", targetId = mã dịch vụ, detail = lý do (đã chặn SĐT, email, mã vé; «Không nêu lý do» khi trống). Không tên khách.
+  service_trashed: { label: "Xoá dịch vụ", group: "catalog" },
+  service_restored: { label: "Khôi phục dịch vụ", group: "catalog" },
   // ADR-0058 Đ3: nhóm dịch vụ — targetType "catalog". Nhóm: targetId NULL (mã nhóm máy sinh không lên trang Nhật ký), detail = tên / trước → sau.
   // Gán: targetId = mã dịch vụ, detail "Tour đảo → Thể thao biển" (tên; "Chưa phân loại" khi không nhóm), mỗi dịch vụ một dòng cùng lô.
   catalog_group_created: { label: "Thêm nhóm dịch vụ", group: "catalog" },

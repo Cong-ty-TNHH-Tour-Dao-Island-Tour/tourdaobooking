@@ -9,7 +9,7 @@ import { describeBookerChange, type BookerInput } from "../../shared/booker";
 import { vnToday } from "../../shared/vn-date";
 import { auditStatement } from "../audit";
 import { datGapTheoVai } from "./dat-gap";
-import { getEffectiveServices, giaMuaVuChoDon, maDatKhongDon, tenNhomHienHanh } from "../catalog";
+import { danhMucConSong, getEffectiveServices, giaMuaVuChoDon, maDatKhongDon, tenNhomHienHanh } from "../catalog";
 import { composePersonName, newPersonStatements, validatePersonFullName, type ContactInput, type RoleInput } from "../parties";
 import { laNguoiHuong, ngayBatDauApPhiDon, tinhPhiDonGiaGoc } from "../pricing";
 import {
@@ -50,7 +50,7 @@ export interface OrderValidationContext extends ServiceContext {
  */
 export async function validationContext(db: D1Database, orderId: string | null): Promise<OrderValidationContext> {
   const [catalog, stored, paxRows] = await Promise.all([
-    getEffectiveServices(db),
+    danhMucConSong(db), // ADR-0238 Phần 3 (Task 2): dịch vụ ở Thùng rác như mã không có (vốn đã ngừng bán ⇒ cùng câu «đã ngừng bán hoặc không còn»); nháp cũ giữ bản chụp (Q11) trước lần tra này
     orderId ? getStoredServices(db, orderId) : Promise.resolve([]),
     orderId ? passengerRowsByOrders(db, [orderId]) : Promise.resolve([]),
   ]);

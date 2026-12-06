@@ -41,16 +41,12 @@ const weekdayOf = (isoDate: string): number => new Date(`${isoDate}T00:00:00Z`).
  * Thứ Tư lộ sai: quy tắc vị trí tô đậm 2 ngày CHƯA TỚI (0 đ) trong khi ngày có tiền thật (hôm nay) lại nhạt. Đừng
  * quay lại `i >= 5`.
  * Máy đọc màn hình: các cột (`aria-hidden`) không mang nghĩa; thay bằng MỘT bảng `.visually-hidden` liệt kê đủ 7 ngày.
- * Mọi ngày đều 0 đ → không vẽ 7 cột rỗng, hiện dòng "Chưa có đơn nào tuần này" (đúng kế hoạch bước 4).
- * Fix round 1 (phát hiện của người kiểm độc lập Task 2): dòng chữ rỗng này CŨNG phải mang class `dash-revenue-chart`
- * — luật ẩn ở khổ điện thoại (`public/app.css`, `@media (max-width: 639px)`) chỉ nhắm class đó; thiếu là dòng chữ lộ
- * ra thành một dòng thừa trong ô "Doanh thu của tôi" ở lưới 2×2 (sáng thứ Hai hay nhân viên mới, chưa có đơn tuần
- * này). Gắn thêm class cũng khớp với `querySelector(".dash-revenue-chart")?.remove()` ở `renderRevenue()` bên dưới
- * — nếu không, dòng chữ rỗng cũ sẽ không bị dọn khi vẽ lại, dồn thành nhiều dòng lặp.
+ * Mọi ngày đều 0 đ → không vẽ gì (`null`): bản vẽ 05/12 (TC-11) bỏ câu «Chưa có đơn nào tuần này» vì dòng phụ của thẻ đã nói «0 đơn».
+ * Thẻ được dựng lại từ đầu mỗi lần vẽ (`replaceChildren`), nên không có biểu đồ cũ nào phải dọn.
  */
-function revenueChart(daily: readonly { date: string; total: number }[]): HTMLElement {
+function revenueChart(daily: readonly { date: string; total: number }[]): HTMLElement | null {
   const max = Math.max(0, ...daily.map((d) => d.total));
-  if (max === 0) return h("p", { class: "empty dash-chart-empty dash-revenue-chart" }, "Chưa có đơn nào tuần này");
+  if (max === 0) return null;
   const today = vnToday(new Date()); // giờ Việt Nam — cùng hàm/quy ước server dùng, tránh lệch ngày 00:00–07:00 giờ VN
   const bars = daily.map((d) => {
     const pct = Math.max(Math.round((d.total / max) * 100), 4);
@@ -70,19 +66,18 @@ function revenueChart(daily: readonly { date: string; total: number }[]): HTMLEl
 }
 
 /**
- * Một ô của thẻ số liệu MÁY TÍNH (bản vẽ "Trang chu Quan tri.dc.html", 1.73: một thẻ, bốn ô một hàng ngăn bằng đường kẻ 1px) — nhãn có biểu tượng, số lớn, dòng
- * phụ; bấm → Đơn hàng. `lopO`: chỗ của ô trong lưới (CSS grid-area). `ben`: phần đứng bên phải chữ (biểu đồ tuần của ô Doanh thu). Số đầy đủ ("12.500.000 ₫"),
- * khác thẻ điện thoại (#dash-so, số rút gọn).
+ * Một ô của thẻ số liệu MÁY TÍNH — nhãn, số lớn, dòng phụ; bấm → Đơn hàng. Bản vẽ 05/12 (TC-11): phạm vi nằm NGAY TRONG chữ nhãn («Doanh thu của tôi · tuần này»),
+ * không còn viên phạm vi riêng và biểu tượng; máy vẫn đọc phạm vi ở `data-pham-vi` của nhãn (bảng chung `PHAM_VI_O_TRANG_CHU`). `lopO`: chỗ của ô trong lưới.
+ * `ben`: phần đứng dưới chữ (biểu đồ tuần của ô Doanh thu). Số đầy đủ ("12.500.000 ₫"), khác thẻ điện thoại (#dash-so).
  */
-function oSoMayTinh(lopO: string, iconName: IconName, nhan: string, phamVi: PhamVi, giaTri: string, phu: string, tuyChon: { lop?: string; ben?: Child } = {}): HTMLElement {
+function oSoMayTinh(lopO: string, nhan: string, phamVi: PhamVi, giaTri: string, phu: string, tuyChon: { lop?: string; ben?: Child } = {}): HTMLElement {
   return h(
     "a",
     { class: `dash-smt-o ${lopO}`, href: "/orders" },
     h(
       "span",
       { class: "dash-smt-chu" },
-      h("span", { class: "dash-smt-nhan" }, icon(iconName, 16), h("span", { class: "dash-smt-nhan-chu" }, nhan)),
-      h("span", { class: `dash-pham-vi is-${phamVi === "CUA_TOI" ? "cua-toi" : "cong-ty"}`, "data-pham-vi": phamVi }, NHAN_PHAM_VI[phamVi]),
+      h("span", { class: "dash-smt-nhan", "data-pham-vi": phamVi }, nhan),
       h("span", { class: tuyChon.lop ? `dash-smt-gt ${tuyChon.lop}` : "dash-smt-gt" }, giaTri),
       h("span", { class: "dash-smt-phu" }, phu),
     ),
@@ -91,14 +86,13 @@ function oSoMayTinh(lopO: string, iconName: IconName, nhan: string, phamVi: Pham
 }
 
 /**
- * Thẻ số liệu máy tính: từ bản "Menu máy tính theo việc" (15/10) chỉ còn MỘT ô "Doanh thu của tôi" (tuần, biểu đồ bên phải). Ba ô cũ (Còn thiếu tiền, Chờ xác nhận,
+ * Thẻ số liệu máy tính: từ bản "Menu máy tính theo việc" (15/10) chỉ còn MỘT ô "Doanh thu của tôi" (tuần; biểu đồ dưới số khi có tiền). Ba ô cũ (Còn thiếu tiền, Chờ xác nhận,
  * Chưa phụ trách) nay là thẻ trong khối "Việc của bạn" (renderViec) — cùng số, lấy từ cùng nguồn. Điện thoại: #dash-so bốn ô, hoặc hai ô với người không lập được đơn (renderSoDienThoai, `coOSoCuaToi`).
- * Số đầy đủ ("12.500.000 ₫"), khác thẻ điện thoại (số rút gọn). Nhãn phạm vi "Của tôi" từ bảng chung `PHAM_VI_O_TRANG_CHU` (src/shared/pham-vi-so.ts).
+ * Số đầy đủ ("12.500.000 ₫"). Phạm vi "Của tôi" nằm trong chữ nhãn, khoá phạm vi lấy từ bảng chung `PHAM_VI_O_TRANG_CHU` (src/shared/pham-vi-so.ts).
  */
 function renderSoMayTinh(staff: Staff, data: Api.DashboardResponse): void {
   const rev = data.revenueWeek;
-  // Ô duy nhất của thẻ là «Doanh thu của tôi»: người không lập được đơn (Kế toán…) luôn 0 ⇒ ẩn cả thẻ (chủ 28/10). Lưới máy tính đổi vùng theo
-  // `.dash-grid:has(> .dash-so-mt[hidden])` ở app.css (không chừa khoảng trống đầu trang).
+  // Ô duy nhất của thẻ là «Doanh thu của tôi»: người không lập được đơn (Kế toán…) luôn 0 ⇒ ẩn cả thẻ (chủ 28/10). Cột hẹp khi đó chỉ còn «Đơn đi».
   const the = byId("dash-so-mt");
   the.hidden = !coOSoCuaToi(staff);
   if (the.hidden) {
@@ -107,7 +101,7 @@ function renderSoMayTinh(staff: Staff, data: Api.DashboardResponse): void {
   }
   replaceChildren(
     the,
-    oSoMayTinh("dash-smt-o-dt", "chart", "Doanh thu của tôi", PHAM_VI_O_TRANG_CHU.doanhThu, vnd(rev.total), `Tuần này · ${ngayNganHomNay(rev.from)}–${ngayNganHomNay(rev.to)} · ${rev.count} đơn`, {
+    oSoMayTinh("dash-smt-o-dt", "Doanh thu của tôi · tuần này", PHAM_VI_O_TRANG_CHU.doanhThu, vnd(rev.total), `${ngayNganHomNay(rev.from)}–${ngayNganHomNay(rev.to)} · ${rev.count} đơn`, {
       lop: "dash-smt-doanh-thu", ben: revenueChart(rev.daily),
     }),
   );
@@ -277,19 +271,24 @@ async function loadReview(staff: Staff, taiMoi: boolean): Promise<{ alerts: Revi
   return { alerts, loi: catalogRes.status === "rejected" || sapHetRes.status === "rejected" };
 }
 
+/** Mũi tên › cuối một dòng bấm được (dòng «Cần xem lại», dòng «Đang chờ bạn» — bản vẽ 05/12: danh sách dòng mảnh có mũi tên). */
+function muiTen(): ReturnType<typeof icon> {
+  const m = icon("next", 20);
+  m.classList.add("dash-mui-ten");
+  return m;
+}
+
 /**
  * Một dòng của khối "Cần xem lại": ô biểu tượng theo loại (cảnh báo cát / góp ý san hô) + tiêu đề + dòng phụ nhạt + mũi tên ›, cả dòng là liên kết —
  * cùng một kiểu ở hai khổ (bản vẽ điện thoại 1b, máy tính v2), chỉ cỡ ô biểu tượng khác (CSS).
  */
 function reviewRow(iconClass: string, iconName: IconName, href: string, title: string, sub: string): HTMLElement {
-  const muiTen = icon("next", 20);
-  muiTen.classList.add("dash-review-next");
   return h(
     "a",
     { class: "dash-review-row", href },
     h("span", { class: `dash-review-icon ${iconClass}` }, icon(iconName, 20)),
     h("span", { class: "dash-review-body" }, h("span", { class: "dash-review-title" }, title), h("span", { class: "muted dash-review-sub" }, sub)),
-    muiTen,
+    muiTen(),
   );
 }
 
@@ -485,7 +484,11 @@ function cuonToi(id: string): void {
   dich.focus({ preventScroll: true });
 }
 
-/** Dải «Đơn chờ xác nhận» của ĐIỆN THOẠI (CSS ẩn từ 641px — máy tính dùng thẻ trong "Việc của bạn"). Không có đơn / người không giữ ô / nguồn lỗi → ẩn (thẻ máy tính tự hiện "—" + Thử lại). */
+/**
+ * Dải «Đơn chờ xác nhận» của ĐIỆN THOẠI (CSS ẩn từ 641px — máy tính dùng dòng trong «Đang chờ bạn»). Bản vẽ 05/12 (TC-4): thẻ trắng ngay dưới ô tìm, số đậm, mũi tên ›;
+ * đơn quá hạn (hạn 15 phút của MÁY CHỦ — khác ngưỡng 2 giờ của dải gấp máy tính) tô đỏ chữ «· N quá hạn» và biểu tượng (màu nghĩa, bản vẽ không vẽ nhưng phải giữ).
+ * Không có đơn / người không giữ ô / nguồn lỗi → ẩn (thẻ máy tính tự hiện "—" + Thử lại).
+ */
 function datDaiDonChoDienThoai(donCho: { count: number; quaHan: number } | null | undefined): void {
   const el = byId("dash-cho-dt");
   if (!donCho || donCho.count === 0) {
@@ -494,26 +497,34 @@ function datDaiDonChoDienThoai(donCho: { count: number; quaHan: number } | null 
   }
   el.hidden = false;
   el.classList.toggle("dash-cho-dt-qua-han", donCho.quaHan > 0);
-  replaceChildren(el, icon("clock", 18), `${donCho.count} đơn chờ xác nhận${donCho.quaHan > 0 ? ` · ${donCho.quaHan} quá hạn` : ""}`);
+  replaceChildren(
+    el,
+    icon("clock", 18),
+    h("span", { class: "dash-cho-dt-chu" }, h("b", null, `${donCho.count} đơn chờ xác nhận`), donCho.quaHan > 0 ? h("span", { class: "dash-cho-dt-qua" }, ` · ${donCho.quaHan} quá hạn`) : false),
+    icon("next", 18),
+  );
 }
 
 /** Các dòng của «Đang chờ bạn»: KHÔNG giới hạn bốn như bốn thẻ cũ (đây là danh sách, số 0 đã bị `viecCuaBan` bỏ). */
 function dongCuaBan(staff: Staff, nguon: NguonSo): TheViec[] {
-  const r = viecCuaBan(staff, nguon);
+  const r = viecCuaBan(staff, nguon, { tien: vnd }); // bản vẽ 05/12 (TC-9): «còn phải thu 46.025.000 ₫» — tiền viết đủ như ô số điện thoại (G-06(d))
   return [...r.the, ...r.conLaiThe];
 }
 
-/** Một dòng: nhãn (+ viên phạm vi) và dòng phụ bên trái, SỐ bên phải; cả dòng là liên kết (hoặc nút cuộn tới khối cùng trang). Nguồn lỗi (`so === null`) → "—" và cả dòng là nút «Thử lại» (tải lại số), không đích. */
+/** «Đơn đã gửi, chờ kiểm vé» → «đơn đã gửi, chờ kiểm vé»: mô tả đứng sau phạm vi trong cùng một câu («Toàn công ty · đơn đã gửi, chờ kiểm vé»). */
+const chuDauThuong = (s: string): string => s.charAt(0).toLocaleLowerCase("vi-VN") + s.slice(1);
+
+/**
+ * Một dòng (bản vẽ 05/12, TC-8): nhãn, dòng phụ «<phạm vi> · <mô tả>», SỐ, mũi tên ›; cả dòng là liên kết (hoặc nút cuộn tới khối cùng trang).
+ * Nguồn lỗi (`so === null`) → "—" và cả dòng là nút «Thử lại» (tải lại số), không đích, không mũi tên.
+ */
 function dongDangCho(staff: Staff, t: TheViec): HTMLElement {
-  const nhan = h(
-    "span",
-    { class: "dash-dc-nhan" },
-    t.nhan,
-    // Nhãn phạm vi (CHANGE-GUIDE bẫy 59(3)): số "Toàn công ty" và "Của tôi" đứng cạnh nhau thì dòng nào cũng mang nhãn — cùng viên `.dash-pham-vi` của ô số, bảng chung `PHAM_VI_O_TRANG_CHU`.
-    h("span", { class: `dash-pham-vi is-${PHAM_VI_O_TRANG_CHU[KHOA_PHAM_VI[t.khoa]] === "CUA_TOI" ? "cua-toi" : "cong-ty"}`, "data-pham-vi": PHAM_VI_O_TRANG_CHU[KHOA_PHAM_VI[t.khoa]] }, NHAN_PHAM_VI[PHAM_VI_O_TRANG_CHU[KHOA_PHAM_VI[t.khoa]]]),
-  );
+  // Nhãn phạm vi (CHANGE-GUIDE bẫy 59(3)): số "Toàn công ty" và "Của tôi" đứng cạnh nhau thì dòng nào cũng mang nhãn — cùng viên `.dash-pham-vi` của ô số, bảng chung `PHAM_VI_O_TRANG_CHU`.
+  const phamVi = h("span", { class: `dash-pham-vi is-${PHAM_VI_O_TRANG_CHU[KHOA_PHAM_VI[t.khoa]] === "CUA_TOI" ? "cua-toi" : "cong-ty"}`, "data-pham-vi": PHAM_VI_O_TRANG_CHU[KHOA_PHAM_VI[t.khoa]] }, NHAN_PHAM_VI[PHAM_VI_O_TRANG_CHU[KHOA_PHAM_VI[t.khoa]]]);
   const thuoc = { class: t.so === null ? "dash-dc-dong is-loi" : "dash-dc-dong", "data-khoa": t.khoa, "data-tone": t.tone };
   if (t.so === null) {
+    // Dòng lỗi giữ nguyên cấu trúc chữ cũ (viên phạm vi cạnh nhãn): chữ nút này được khoá ở danh sách bỏ qua của bảng tham chiếu (src/shared/bang-tham-chieu-viec.ts) theo đúng thứ tự con.
+    const nhan = h("span", { class: "dash-dc-nhan" }, t.nhan, phamVi);
     const nut = h(
       "button",
       { ...thuoc, type: "button" },
@@ -527,7 +538,11 @@ function dongDangCho(staff: Staff, t: TheViec): HTMLElement {
     });
     return nut;
   }
-  const noi = [h("span", { class: "dash-dc-chu" }, nhan, h("span", { class: "dash-dc-phu" }, t.phu)), h("span", { class: "dash-dc-so" }, String(t.so))];
+  const noi = [
+    h("span", { class: "dash-dc-chu" }, h("span", { class: "dash-dc-nhan" }, t.nhan), h("span", { class: "dash-dc-phu" }, phamVi, ` · ${chuDauThuong(t.phu)}`)),
+    h("span", { class: "dash-dc-so" }, String(t.so)),
+    muiTen(),
+  ];
   if (t.href.startsWith("#")) return h("button", { ...thuoc, type: "button", onclick: () => cuonToi(t.href.slice(1)) }, ...noi);
   return h("a", { ...thuoc, href: t.href }, ...noi);
 }
@@ -557,19 +572,26 @@ function datDaiGap(staff: Staff, ds: readonly Api.DonChoXacNhanDto[] | null | un
     replaceChildren(el);
     return;
   }
+  // Bản vẽ 05/12 (TC-3): thẻ trắng, đồng hồ (tông cát của nhắc nhở), «N đơn chờ xác nhận» đậm + «· M đơn quá 2 giờ» nhạt cùng dòng; nút ở cấp chính (chỉ là liên kết mở trang).
   replaceChildren(
     el,
-    h("div", { class: "dash-gap-chu" }, h("p", { class: "dash-gap-cau" }, g.cau), g.phu ? h("p", { class: "dash-gap-phu" }, g.phu) : false),
-    h("a", { class: "nut", "data-tong": "san-ho", href: "/cho-xac-nhan" }, "Xem đơn chờ xác nhận"),
+    icon("clock", 20),
+    h(
+      "div",
+      { class: "dash-gap-chu" },
+      h("p", { class: "dash-gap-cau" }, h("b", null, g.cauDam), g.cauNhat ? h("span", { class: "dash-gap-qua" }, ` · ${g.cauNhat}`) : false),
+      g.phu ? h("p", { class: "dash-gap-phu" }, g.phu) : false,
+    ),
+    h("a", { class: "nut", "data-cap": "chinh", href: "/cho-xac-nhan" }, "Xem đơn chờ xác nhận"),
   );
   el.hidden = false;
 }
 
-/** Biểu tượng trang trí trước ba tiêu đề khối tĩnh có sẵn trong `public/index.html` (không phụ thuộc dữ liệu/quyền — chạy một lần, giữ nguyên chữ gốc). Đợt E Phần B. */
+/** Biểu tượng trang trí trước tiêu đề khối tĩnh có sẵn trong `public/index.html` (không phụ thuộc dữ liệu/quyền — chạy một lần, giữ nguyên chữ gốc). Đợt E Phần B.
+ *  Bản vẽ 05/12 (TC-15): tiêu đề «Cần xem lại» theo dáng «Đang chờ bạn», không còn biểu tượng. */
 function initSectionIcons(): void {
   const prepend = (selector: string, name: IconName) => document.querySelector(selector)?.prepend(icon(name, 16));
   prepend(".dash-today-title", "clock");
-  prepend(".dash-review-heading", "alert");
   // Trang chủ điện thoại: kính lúp của ô tìm đơn (hiện ngay, trước khi biết người dùng) và mũi tên › sau "Tất cả" của khối Chuyến đón (bản vẽ 1a).
   byId("dash-tim").querySelector(".dash-tim-ico")?.append(icon("search", 22));
   document.querySelector(".dash-today-all .lbl-short")?.append(icon("next", 16));
@@ -697,8 +719,9 @@ function vaiCua(staff: Staff): string {
 }
 
 /**
- * Lời chào máy tính: ngày, "Chào buổi …, <tên>", dòng tóm tắt (chuyến đón hôm nay · việc cần xem lại — khi số liệu về), bên phải viên bảo trì + nhãn vai.
- * Bản 1.73 bỏ lưới mọi ô chức năng ở đây (đã có ở thanh bên) — lối tắt nằm ở thẻ "Lối tắt". Điện thoại ẩn cả khối (CSS).
+ * Lời chào máy tính: "Chào buổi …, <tên>", dưới là MỘT dòng «ngày · câu tóm tắt» (bản vẽ 05/12, TC-2: «Thứ Ba, 01/12/2026 · Có 4 việc chờ bạn» — câu tóm tắt nối vào
+ * khi số liệu về), bên phải nhãn vai (bản vẽ không vẽ nhưng khổ 641–899px không có thanh bên nên bỏ là mất thông tin vai). Không còn lưới ô chức năng (đã có ở thanh bên)
+ * — lối tắt nằm ở thẻ "Lối tắt". Điện thoại ẩn cả khối (CSS).
  */
 function veDai(staff: Staff): void {
   const dai = byId("dash-dai");
@@ -708,9 +731,8 @@ function veDai(staff: Staff): void {
     h(
       "div",
       { class: "dash-dai-chu" },
-      h("span", { class: "dash-dai-ngay" }, ngayChao(now, true)),
       h("span", { class: "dash-dai-loi" }, h("span", { id: "dash-dai-buoi" }, `${loiChao(phutVN(now))}, `), h("span", { class: "dash-dai-ten" }, staff.fullName)),
-      h("span", { id: "dash-dai-tom", class: "dash-dai-tom", hidden: true }),
+      h("span", { class: "dash-dai-tom" }, h("span", { class: "dash-dai-ngay" }, ngayChao(now, true)), h("span", { id: "dash-dai-tom", hidden: true })),
     ),
     h(
       "div",
@@ -722,13 +744,13 @@ function veDai(staff: Staff): void {
 }
 
 /**
- * Dòng tóm tắt dưới lời chào: có thẻ "Việc của bạn" → câu của `cauTomTatViec` ("Có N việc chờ bạn — gấp nhất: …"); không thì câu cũ "N chuyến đón hôm nay"
+ * Câu tóm tắt nối sau ngày (« · …»): có dòng «Đang chờ bạn» → câu của `cauTomTatViec` ("Có N việc chờ bạn"); không thì câu dự phòng "N đơn đi hôm nay"
  * (+ " · M việc cần xem lại" khi khối Cần xem lại có dòng) — chỉ khi số liệu đã về.
  */
 function datTomTatDai(soChuyen: number, cauViec: string | null): void {
   const el = document.getElementById("dash-dai-tom");
   if (!el) return;
-  el.textContent = cauViec ?? (soViecXemLai > 0 ? `${soChuyen} đơn đi hôm nay · ${soViecXemLai} việc cần xem lại` : `${soChuyen} đơn đi hôm nay`);
+  el.textContent = ` · ${cauViec ?? (soViecXemLai > 0 ? `${soChuyen} đơn đi hôm nay · ${soViecXemLai} việc cần xem lại` : `${soChuyen} đơn đi hôm nay`)}`;
   el.hidden = false;
 }
 
@@ -974,8 +996,9 @@ async function taiDashboard(staff: Staff, lamMoi = false, taiMoi = false): Promi
     datDaiGap(staff, dsDonCho);
     datHuyHieu("don-hang", data.draftCount); // huy hiệu ô "Đơn hàng" = số đơn chưa xác nhận (quyết định 8 của chủ dự án — cùng số huy hiệu thanh bên)
     renderSoMayTinh(staff, data);
-    // Cột phụ (Đang chờ bạn + Doanh thu) ẩn hẳn khi cả hai thẻ không có gì — cột chính chiếm hết hàng (Phương án A).
-    byId("dash-cot-phu").hidden = byId("dash-dang-cho").hidden && byId("dash-so-mt").hidden;
+    // Bản vẽ 05/12 (TC-6): cột RỘNG (Đang chờ bạn, hai khối chi tiết, Cần xem lại) ẩn hẳn khi mọi khối trong đó ẩn — cột hẹp (Doanh thu, Đơn đi) chiếm cả hàng.
+    // Cột hẹp luôn có «Đơn đi» nên không bao giờ ẩn cả cột. Điện thoại: hai cột là vỏ display: contents, cột rộng chỉ ẩn khi mọi khối con đã ẩn nên không mất gì.
+    byId("dash-cot-chinh").hidden = byId("dash-dang-cho").hidden && byId("dash-doi-chieu").hidden && byId("dash-thu-truoc").hidden && byId("dash-review").hidden;
     renderSoDienThoai(staff, data, unpaid);
     renderToday(data, tien, so.noDoiTac);
     // Chỉ hiện khối nội dung SAU KHI dựng xong dữ liệu thật — lúc đang tải/lỗi giữ ẩn (tránh khối rỗng đọng lại cạnh skeleton/banner lỗi).

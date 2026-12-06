@@ -19,7 +19,7 @@ export const HD_QUAN_LY_BAN_HANG: NhomHuongDan = {
     {
       tieuDe: "Chọn vé cần kiểm vé",
       noiDung: `1. Vào [[Dịch vụ & giá]], tìm vé cần đổi.
-2. Gạt công tắc **Cần kiểm vé** ở dòng vé. Muốn áp cho mọi vé của một nhóm thì gạt công tắc **Cả nhóm cần kiểm vé** ở dòng nhóm.
+2. Gạt công tắc **Cần kiểm vé** ở dòng vé. Muốn áp cho mọi vé của một nhóm thì mở nhóm rồi gạt công tắc **Cả nhóm cần kiểm vé**.
 3. Vé đã gạt riêng không đổi theo nhóm nữa.
 
 Vé được bật phải chờ người kiểm vé báo còn vé rồi đơn mới được xác nhận. Đơn đã xác nhận không đổi. Mỗi lần gạt đều được ghi vào nhật ký.`,
@@ -28,7 +28,8 @@ Vé được bật phải chờ người kiểm vé báo còn vé rồi đơn m�
       tieuDe: "Ngừng bán, mở bán lại",
       noiDung: `1. Vào [[Dịch vụ & giá]], tìm dịch vụ.
 2. Bấm nút **⋯** cuối dòng rồi chọn [[Ngừng bán]]. Dòng đó hiện chữ **Đã ngừng bán**, và người lập đơn không chọn được dịch vụ này nữa.
-3. Khi bán lại được, bấm **⋯** rồi chọn [[Mở bán lại]].`,
+3. Khi bán lại được, bấm **⋯** rồi chọn [[Mở bán lại]].
+4. Không bán nữa hẳn: bấm **⋯** ở dịch vụ đã ngừng bán rồi chọn [[Xoá]] (cần «Quyền xoá»). Dịch vụ còn dùng ở đâu thì Nền tảng báo để gỡ trước. Chỉ Toàn quyền khôi phục được dịch vụ đã xoá.`,
     },
     {
       tieuDe: "Lấy bảng giá mới từ Google Sheet",

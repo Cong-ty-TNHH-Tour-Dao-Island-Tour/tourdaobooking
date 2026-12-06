@@ -3,6 +3,7 @@
 // BẤT BIẾN GÁC CỔNG: CSDL KHÔNG có trigger chặn chèn thêm điều kiện vào dòng mức đã có (chèn thêm sẽ đổi nghĩa mức mà không đổi `condition_sig`). Vì vậy câu chèn điều kiện
 // chỉ được dùng trong `cauThemMucPhiDon` — dòng mức và mọi điều kiện của nó đi CÙNG MỘT lô — và không có hàm nào khác xuất câu đó (bài `phi-don-route.test.ts` khoá điều này).
 import { defineSql } from "../../shared/sql-registry.ts";
+import { cauDemVuongMau, gacTuDem } from "../../shared/thung-rac-ho-so.ts";
 import { capCuaHoSoNgay, chuKyDieuKien, tinhPhiDonThuan, type ChangDauVao, type KetQuaPhiDonDon, type CapCuaHoSo, type DieuKienPhiDon, type KhoaPhiDon, type KieuPhiDon, type MucPhiDon } from "./phi-don-rules.ts";
 import { groupsOf, openRolesOf, partyTiersOf, roleTiersOn } from "./repository.ts";
 import { hieuLuc } from "./rules.ts";
@@ -110,3 +111,24 @@ export async function tinhPhiDonChoDon(db: D1Database, v: { bookerPartyId: strin
   const nhom = ma.length === 0 ? new Map<string, string | null>() : await groupsOf(db, ma);
   return tinhPhiDonThuan({ bang, nhom, ngay: v.ngay, chang: v.chang });
 }
+
+// ---- Điều kiện chặn XOÁ DỊCH VỤ (ADR-0238 Phần 3, Task 2) — ?1 = mã dịch vụ, ?2 = hôm nay (ngày Việt Nam). Câu đếm và câu gác từ CÙNG hằng. CHỈ gốc lắp ráp gọi.
+/** Dòng mức phí đưa đón có điều kiện «dịch vụ = ?1» chưa hết hạn (cùng vế «chưa hết hạn từ ngày ?1» của `MUC_TU` — màn quản lý). */
+export const DEM_PHI_DON_THEO_DICH_VU = `(SELECT count(*) FROM prc_transfer_fee_rule r WHERE (r.valid_to_date IS NULL OR r.valid_to_date >= ?2)
+     AND EXISTS (SELECT 1 FROM prc_transfer_fee_condition c WHERE c.rule_id = r.id AND c.key_code = 'SERVICE' AND c.value = ?1))`;
+const VUONG_XOA_DICH_VU = defineSql("pricing", "transfer_fee_xoa_dich_vu_vuong", cauDemVuongMau([["dv_phi_don", DEM_PHI_DON_THEO_DICH_VU]]));
+const GAC_XOA_DICH_VU = defineSql("pricing", "transfer_fee_xoa_dich_vu_gac", gacTuDem("dv_phi_don", DEM_PHI_DON_THEO_DICH_VU));
+export async function demPhiDonTheoDichVu(db: D1Database, ma: string, homNay: string): Promise<{ dv_phi_don: number }> {
+  return { dv_phi_don: (await db.prepare(VUONG_XOA_DICH_VU).bind(ma, homNay).first<{ dv_phi_don: number }>())?.dv_phi_don ?? 0 };
+}
+export const cauGacPhiDonTheoDichVu = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_DICH_VU).bind(ma, homNay);
+
+// ---- Điều kiện chặn XOÁ CẤP ĐỘ ĐẠI LÝ (ADR-0238 Phần 3, Task 3) — CÙNG vế với `DEM_PHI_DON_THEO_DICH_VU` (mức chưa hết hạn), điều kiện khoá TIER. ?1 = mã cấp, ?2 = hôm nay.
+export const DEM_PHI_DON_THEO_CAP = `(SELECT count(*) FROM prc_transfer_fee_rule r WHERE (r.valid_to_date IS NULL OR r.valid_to_date >= ?2)
+     AND EXISTS (SELECT 1 FROM prc_transfer_fee_condition c WHERE c.rule_id = r.id AND c.key_code = 'TIER' AND c.value = ?1))`;
+const VUONG_XOA_CAP = defineSql("pricing", "transfer_fee_xoa_cap_vuong", cauDemVuongMau([["ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP]]));
+const GAC_XOA_CAP = defineSql("pricing", "transfer_fee_xoa_cap_gac", gacTuDem("ct_dieu_kien_phi", DEM_PHI_DON_THEO_CAP));
+export async function demPhiDonTheoCap(db: D1Database, ma: string, homNay: string): Promise<{ ct_dieu_kien_phi: number }> {
+  return { ct_dieu_kien_phi: (await db.prepare(VUONG_XOA_CAP).bind(ma, homNay).first<{ ct_dieu_kien_phi: number }>())?.ct_dieu_kien_phi ?? 0 };
+}
+export const cauGacPhiDonTheoCap = (db: D1Database, ma: string, homNay: string): D1PreparedStatement => db.prepare(GAC_XOA_CAP).bind(ma, homNay);

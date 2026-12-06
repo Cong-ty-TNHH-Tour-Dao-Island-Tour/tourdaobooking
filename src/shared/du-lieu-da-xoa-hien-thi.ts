@@ -1,15 +1,18 @@
 // GIAO DIỆN «XOÁ» HỒ SƠ / TÀI KHOẢN VÀ TRANG «DỮ LIỆU ĐÃ XOÁ» (ADR-0238 Phần 2, Task 7 Bước 1; ADR-0238 Đ6 «lọc theo loại»; ADR-0240 Đ4 tên trang): phần thuần dùng ở web/parties.ts,
 // web/thung-rac.ts. Thuần, không I/O. Import kèm đuôi .ts. Test cạnh tệp: du-lieu-da-xoa-hien-thi.test.ts.
 // Tệp riêng, không gộp vào thung-rac.ts / thung-rac-ho-so.ts: giữ các tệp đó gọn cho gói trang khác; trang Đơn hàng (trần dư 0 byte) không nạp tệp này.
-// Chữ người dùng thấy (nhãn lọc, kiểu hồ sơ): tên khái niệm có sẵn ở bảng tham chiếu («Đơn hàng», «Hồ sơ», «Tài khoản», «Cá nhân», «Tổ chức», «Tất cả»).
+// Chữ người dùng thấy (nhãn lọc, kiểu hồ sơ): tên khái niệm có sẵn ở bảng tham chiếu («Đơn hàng», «Hồ sơ», «Tài khoản», «Cá nhân», «Tổ chức», «Tất cả»; Phần 3: «Dịch vụ», «Vai người dùng»
+// — tên thẻ đã chốt của trang Hoa hồng đối tác, không «Vai trò» vì trang này còn lối «Quyền xoá theo vai trò» theo nghĩa vai của tài khoản —, «Cấp độ đại lý», «Mức hoa hồng»).
 import { can, type PermissionHolder } from "./permissions.ts";
-import { quyenXoaHoSo } from "./quyen-xoa.ts";
+import { quyenXoaCauHinhHoaHong, quyenXoaDichVu, quyenXoaHoSo } from "./quyen-xoa.ts";
 import { CHU_KHONG_NEU_LY_DO } from "./thung-rac.ts";
 
-/** Ba loại bản ghi của trang, đúng thứ tự khối trên trang. */
-export const LOAI_DA_XOA = ["don", "ho_so", "tai_khoan"] as const;
+/** Bảy loại bản ghi của trang, đúng thứ tự khối trên trang: ba của Phần 1, 2 rồi bốn loại cấu hình của Phần 3 (ADR-0238 Phần 3, Task 5a Bước 2). */
+export const LOAI_DA_XOA = ["don", "ho_so", "tai_khoan", "dich_vu", "loai_doi_tac", "cap", "muc"] as const;
 export type LoaiDaXoa = (typeof LOAI_DA_XOA)[number];
-export const NHAN_LOAI_DA_XOA: Readonly<Record<LoaiDaXoa, string>> = { don: "Đơn hàng", ho_so: "Hồ sơ", tai_khoan: "Tài khoản" };
+export const NHAN_LOAI_DA_XOA: Readonly<Record<LoaiDaXoa, string>> = {
+  don: "Đơn hàng", ho_so: "Hồ sơ", tai_khoan: "Tài khoản", dich_vu: "Dịch vụ", loai_doi_tac: "Vai người dùng", cap: "Cấp độ đại lý", muc: "Mức hoa hồng",
+};
 export type LocDaXoa = "tat-ca" | LoaiDaXoa;
 
 /** Hàng nút lọc: «Tất cả» rồi từng loại; số đếm chỉ hiện khi khối đó đã tải xong (null / thiếu = chưa biết, không đoán 0). */
@@ -45,6 +48,15 @@ export function cachXoaHoSo(who: PermissionHolder, hs: { ganTaiKhoan: boolean; c
   return q.ma === "ho_so_gan_tai_khoan" && can(who, "account.view") ? "sang-tai-khoan" : null;
 }
 
+// ---- Nút «Xoá» của bốn loại cấu hình (ADR-0238 Phần 3, Task 5a Bước 1): hiện khi bản ghi ĐÃ TẮT (cùng định nghĩa máy chủ) VÀ CHÍNH hàm quyền của máy chủ cho phép. -----------------
+// Điều kiện «không còn gì đang áp theo» chỉ máy chủ biết ⇒ hộp hiện nguyên câu 409 «còn vướng» / 503 máy chủ trả. Mức hoa hồng: luật việc của dòng (`viecDongMuc`, hoa-hong-hien-thi.ts).
+/** Dịch vụ: đã ngừng bán (có ghi đè «ngừng bán» — `daNgungBan` của máy chủ; dịch vụ chỉ rời Sheet mà chưa ngừng bán thì không) VÀ `quyenXoaDichVu`. */
+export const coNutXoaDichVu = (who: PermissionHolder, daNgungBan: boolean): boolean => daNgungBan && quyenXoaDichVu(who).duoc;
+/** Vai trò (thẻ «Vai người dùng»): không phải vai có sẵn, đã tắt (`dangBat` = cả hai cờ; lệch một cờ máy chủ trả 409 «chưa tắt») VÀ `quyenXoaCauHinhHoaHong`. */
+export const coNutXoaLoai = (who: PermissionHolder, l: { coSan: boolean; dangBat: boolean }): boolean => !l.coSan && !l.dangBat && quyenXoaCauHinhHoaHong(who).duoc;
+/** Cấp độ đại lý: đã khoá VÀ `quyenXoaCauHinhHoaHong`. */
+export const coNutXoaCap = (who: PermissionHolder, c: { dangBat: boolean }): boolean => !c.dangBat && quyenXoaCauHinhHoaHong(who).duoc;
+
 // ---- Dải «Hồ sơ này đã bị xoá.» trên màn hồ sơ (đợt sửa cuối Task 7b mục 16; ADR-0238 Đ1, Đ6 — Toàn quyền mở thẳng hồ sơ đã xoá; khuôn dải trên đơn đã xoá của Phần 1) -----------------
 /** Hậu quả trong hộp «Khôi phục hồ sơ <tên>?» — MỘT bản cho trang «Dữ liệu đã xoá» và dải trên hồ sơ. */
 export const HAU_QUA_KHOI_PHUC_HO_SO = "Hồ sơ trở lại y nguyên như trước khi xoá và hiện lại ở Danh bạ, ô chọn, tìm kiếm của người được xem hồ sơ.";
@@ -59,3 +71,11 @@ export function cachKhoiPhucHoSo(who: PermissionHolder, hs: { ganTaiKhoan: boole
   if (!can(who, "data.restore") || hs.daGop) return null;
   return hs.ganTaiKhoan ? "qua-tai-khoan" : "khoi-phuc";
 }
+
+// ---- Hộp «Khôi phục» của bốn loại cấu hình ở trang «Dữ liệu đã xoá» (ADR-0238 Phần 3, Task 5a Bước 2). CHỜ CHỦ CHỌN (AI viết 2026-12-05), khai bảng tham chiếu «Hộp xác nhận «Xoá» và
+// «Khôi phục»». Khôi phục không tự bật lại gì (ADR-0164 Đ5; kế hoạch Phần 3 «Mục tiêu»): dịch vụ vẫn ngừng bán và mang giá đang có trên Google Sheet (chủ chọn P3-1, 2026-12-03); vai trò vẫn tắt;
+// cấp vẫn khoá; mức giữ thời hạn cũ (đã ngừng hoặc đã thay) nên không áp cho đơn mới. ----------------------------------------------------------------------------------------
+export const HAU_QUA_KHOI_PHUC_DICH_VU = "Dịch vụ trở lại màn «Dịch vụ & giá» nhưng vẫn ngừng bán, mang giá đang có trên Google Sheet (giá ghi đè, nếu đã đặt, vẫn giữ). Muốn bán lại thì bấm «Mở bán lại».";
+export const HAU_QUA_KHOI_PHUC_LOAI = "Vai trò trở lại trang «Hoa hồng đối tác» nhưng vẫn tắt. Muốn dùng lại thì bấm «Bật» ở thẻ «Vai người dùng».";
+export const HAU_QUA_KHOI_PHUC_CAP = "Cấp độ đại lý trở lại trang «Hoa hồng đối tác» nhưng vẫn khoá. Muốn dùng lại thì bấm «Mở lại cấp».";
+export const HAU_QUA_KHOI_PHUC_MUC = "Mức trở lại bảng hoa hồng với đúng thời hạn cũ (đã ngừng hoặc đã thay), nên không áp cho đơn mới.";

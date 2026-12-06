@@ -12,6 +12,8 @@ import type { CatalogChiTietResponse } from "../../shared/contracts";
 import { duongAnhDichVu } from "../../shared/anh-dich-vu";
 import { cauThemChiTiet, chiTietHienHanh, chiTietMoiNhat } from "./chi-tiet-repo";
 import { loadOne } from "./repository";
+import { dichVuTrongThungRac } from "./thung-rac-repo";
+import { xetMoThangDaXoa } from "../../shared/thung-rac-ho-so";
 
 const lanSau = (moiNhat: string | null, now: Date): string => (moiNhat && Date.parse(moiNhat) >= now.getTime() ? new Date(Date.parse(moiNhat) + 1) : now).toISOString();
 const CAM = () => error(403, "forbidden", "Chỉ quản trị viên được sửa chi tiết dịch vụ.");
@@ -28,12 +30,18 @@ export const chiTietRoutes: Route[] = [
     if (!can(staff, "admin.manage")) return CAM();
     const item = params.code && CATALOG_CODE_RE.test(params.code) ? await loadOne(env.DB, params.code) : null;
     if (!item) return KHONG_CO();
+    // ADR-0238 Phần 3 (ruling 2): mở thẳng dịch vụ ở Thùng rác ⇒ 410 câu chung cho ghế vốn xem được màn này; Toàn quyền (ô data.restore) mở được.
+    const mo = await xetMoThangDaXoa(staff, () => dichVuTrongThungRac(env.DB, item.code));
+    if ("chan" in mo) return mo.chan;
     return json(await docChiTiet(env.DB, item.code, item.name));
   }),
-  route("PUT", "/api/catalog/:code/chi-tiet", "admin", async ({ env, request, params, staff }) => {
+  route("PUT", "/api/catalog/:code/chi-tiet", "admin", async ({ env, request, params, staff, chanGhiCauHinhDaXoa }) => {
     if (!can(staff, "admin.manage")) return CAM();
     const item = params.code && CATALOG_CODE_RE.test(params.code) ? await loadOne(env.DB, params.code) : null;
     if (!item) return KHONG_CO();
+    // ADR-0238 Phần 3 (ruling 1): dịch vụ ở Thùng rác ⇒ 410 TRƯỚC kiểm còn lại và lô ghi.
+    const daXoa = await chanGhiCauHinhDaXoa("dich_vu", item.code);
+    if (daXoa) return daXoa;
     const k = kiemChiTiet(await readJson(request));
     if (!k.ok) return error(400, "invalid_input", k.cau);
     const cu = (await chiTietHienHanh(env.DB)).get(item.code);

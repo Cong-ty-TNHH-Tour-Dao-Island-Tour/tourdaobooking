@@ -6,6 +6,20 @@ import { loaiVaiChiTiet, vaiDangKyDuoc } from "../parties";
 import { phanToChucMo } from "./repository.ts";
 import { dsLoaiMo } from "./rules.ts";
 
+/**
+ * ADR-0238 Phần 3 (ruling 21): vai của phiếu trên MÀN VĂN PHÒNG (hàng chờ, xem phiếu, xem trước duyệt — cá nhân lẫn tổ chức). Phiếu người đăng ký CÒN SỬA ĐƯỢC (đang điền, cần bổ
+ * sung) mà vai trò đang ở Thùng rác ⇒ như CHƯA CHỌN vai (`null`) — văn phòng thấy đúng điều người đăng ký thấy (ruling 20); phiếu ĐÃ QUYẾT giữ mã vai (chứng từ cũ — P2-1). Phiếu chờ
+ * xác minh / chờ duyệt chặn Xoá vai trò (Task 3 quyết định 5). Hàm thuần: `daXoa` = tập mã vai trò ở Thùng rác (parties công bố). Dòng phiếu không đổi.
+ */
+export const TRANG_THAI_PHIEU_CON_SUA: ReadonlySet<string> = new Set(["DANG_DIEN", "CAN_BO_SUNG"]);
+export const vaiPhieuChoVanPhong = (ma: string | null, trangThai: string, daXoa: ReadonlySet<string>): string | null =>
+  ma && TRANG_THAI_PHIEU_CON_SUA.has(trangThai) && daXoa.has(ma) ? null : ma;
+/**
+ * ADR-0238 Phần 3 (ruling 24): phiếu «chỉ làm cho tổ chức» theo CẤU TRÚC phiếu — vai cá nhân rỗng VÀ có vai tổ chức. Đọc cột thô, không qua lọc ruling 21, nên giống hệt trước và sau
+ * khi một vai trò vào Thùng rác (không lộ gì về dữ liệu đã xoá). Hàng chờ văn phòng dùng để không gắn nhãn «Chỉ làm cho tổ chức» cho phiếu cá nhân có vai đã xoá.
+ */
+export const laPhieuChiToChuc = (r: { role_code: string | null; org_role_code: string | null }): boolean => !r.role_code && !!r.org_role_code;
+
 export interface LoaiCoThe { ma: string; ten: string; laLoaiDoiTac: boolean; lyDoChuaMo: string | null }
 export interface LoaiMo { ma: string; ten: string; phan: PhanCuaVai }
 

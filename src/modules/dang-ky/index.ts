@@ -17,6 +17,8 @@ export { cauLyDoChoNguoiDangKy } from "../../shared/dang-ky-hien-thi";
 export { chuaKichHoat, lyDoCuaPhieu, taiKhoanChuaKichHoat } from "./repository";
 // ADR-0238 Phần 2 (Task 2): phiếu chưa kết thúc trỏ hồ sơ chặn Xoá hồ sơ / tài khoản + câu gác cùng định nghĩa — CHỈ gốc lắp ráp gọi.
 export { cauGacPhieuDangKyCuaTap, demPhieuDangKyCuaTap } from "./repository";
+// ADR-0238 Phần 3 (Task 3): phần của dang-ky trong điều kiện chặn Xoá VAI TRÒ (phiếu đang chờ văn phòng, mã còn trong danh sách mở đăng ký — Trọng tâm 4). CHỈ gốc lắp ráp gọi.
+export { cauGacLoaiDoiTacDangKy, demVuongLoaiDoiTacDangKy } from "./repository";
 // Câu CHƯA CHẠY của dang-ky cho LÔ DUYỆT (ADR-0207 Đ5; đợt 1 Task 8): gốc lắp ráp ghép với câu của parties, staff (và pricing) — câu 1 chốt, câu 10 phiếu + lịch sử + ẩn danh bản khai.
 export { cauAnDanhBanKhai, cauAnDanhBanKhaiToChuc, cauChotDuyet, cauDuyetPhieu, suKienNhanVienStatement as suKienDuyetStatement } from "./repository";
 export { TRANG_THAI, TRANG_THAI_KET_THUC, chuyenHopLe, daKetThuc, type TrangThai } from "./rules";
@@ -83,7 +85,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/chinh-sach", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.policy.write")) return CAM_CHINH_SACH();
-      return doiChinhSach(ctx);
+      return doiChinhSach(ctx, (...ma) => ctx.chanGhiCauHinhDaXoa("loai_doi_tac", ...ma)); // ADR-0238 Phần 3 (ruling 1): mã vai trò đã xoá trong danh sách mở ⇒ 410
     }),
     // Hàng chờ (ADR-0219 Đ3): cổng `staff` vì người xác minh (Quản lý bán hàng, cổng office) và người duyệt (Nhân sự, cổng accounts) không chung cổng nào; chặn bằng ô
     // `registration.queue.view` trong thân (Đối tác, Tài xế đối tác = none), lọc theo năng lực ở xemHangCho.
@@ -133,7 +135,7 @@ export const dangKyModule: AppModule = {
     }),
     route("POST", "/api/dang-ky/phieu/:id/duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();
-      return duyetPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids));
+      return duyetPhieu(ctx, (...ids) => ctx.chanGhiHoSoDaXoa(...ids), (...ma) => ctx.chanGhiCauHinhDaXoa("loai_doi_tac", ...ma)); // + vai trò đã xoá ⇒ 410 (ADR-0238 Phần 3, ruling 1)
     }),
     route("POST", "/api/dang-ky/phieu/:id/tu-choi-duyet", "accounts", async (ctx) => {
       if (!can(ctx.staff, "registration.approve")) return CAM_DUYET();

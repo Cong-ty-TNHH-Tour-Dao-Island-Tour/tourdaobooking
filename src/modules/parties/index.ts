@@ -64,7 +64,7 @@ const CAM_CHE_DO = () => error(403, "forbidden", "Chỉ người quản lý củ
 const CAM_MOI = () => error(403, "forbidden", "Chỉ người quản lý của tổ chức hoặc Tour Đảo mời được thành viên.");
 import { DO_DANG_SAU_MS, LOAI_NOI_DUNG, LY_DO_XOA_TEP, TOI_DA_THAN, bamSha256, dauPhanHoiTep, khoaNgauNhien, kiemTepTaiLen } from "./tep";
 import { chepBanNgoai, ghiRoiXoaKho, xoaKhoiKho } from "./kho-tep";
-import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoDaXoaTrongDs, hoSoTrongThungRac } from "./thung-rac-repo";
+import { cauChenThungRacHoSo, cauKhoiPhucThungRacHoSo, hoSoDaXoaTrongDs, hoSoTrongThungRac, maLoaiDoiTacDaXoa } from "./thung-rac-repo";
 import { thungRacHoSoRoutes, xetHoSoDaXoa } from "./thung-rac-route";
 import { CAU_KHONG_GUI, kiemChinhSach, kiemPhieuTuKhai, lyDoKhongGhi, lyDoKhongGui, type LoaiPhieu, type TinhTrangTuKhai } from "./tu-khai";
 import { nhanLoaiPhieu } from "../../shared/tu-khai-hien-thi";
@@ -103,6 +103,12 @@ export const cauHoSoTaiKhoanRaThungRac = (db: D1Database, partyId: string, v: { 
 export { hoSoTrongThungRac } from "./thung-rac-repo";
 // ADR-0238 Phần 2 (vòng sửa 1 Task 6 phần 2, soát m5): cùng định nghĩa theo TẬP cho một DANH SÁCH mã — MỘT câu đọc (billing: Sổ công nợ bỏ hàng số dư 0 của hồ sơ đã xoá).
 export { hoSoDaXoaTrongDs } from "./thung-rac-repo";
+// ADR-0238 Phần 3 (Task 3): THÙNG RÁC CỦA VAI TRÒ (loại đối tác) — dấu ở module chủ bảng pty_role_type; pricing chạy lô Xoá / Khôi phục với các câu CHƯA CHẠY này (khuôn doiTrangThaiLoai),
+// gốc lắp ráp ghép điều kiện chặn (hồ sơ đang mang vai theo vị từ conMo, kể cả hồ sơ đã xoá — ruling 10) và tiêm cổng ghi `ctx.chanGhiCauHinhDaXoa`.
+export {
+  cauChenThungRacLoaiDoiTac, cauGacLoaiDoiTacParties, cauKhoiPhucThungRacLoaiDoiTac, danhSachThungRacLoaiDoiTac, demVuongLoaiDoiTacParties, laVaDongMoThungRacLoaiDoiTac, loaiDoiTacTrongThungRac,
+  maLoaiDoiTacDaXoa, type LoaiDoiTacTrongThungRacRow,
+} from "./thung-rac-repo";
 // Lời mời vào tổ chức (ADR-0213 Đ7.5; mốc B2 Task 15): dang-ky (đường phiếu, lô duyệt, lô kết thúc, tác nhân dọn) chỉ gọi các hàm / câu chưa chạy này, không đọc bảng pty_org_invite.
 export {
   DAU_AN_DANH_LOI_MOI, LOI_GAC_LOI_MOI, lmAnDanhStatement as cauAnDanhLoiMoi, lmBoGiuStatement as cauBoGiuChoLoiMoi, lmChinhSach as chinhSachLoiMoi, lmDungPhieuStatement as cauDungLoiMoiPhieu,
@@ -789,13 +795,17 @@ async function dauCuaDanhSach(db: D1Database, ids: readonly string[], taiKhoan: 
   return dauXacMinhTheoHoSo(db, ids, vnToday(new Date()), new Set(taiKhoan.flatMap((t) => (t.partyId ? [t.partyId] : []))));
 }
 
-const toListItem = (r: PartyListRow): PartyListItemDto => ({
+/**
+ * Dòng danh sách hồ sơ. `loaiXoa`: mã vai trò ở Thùng rác (ADR-0238 Phần 3, Task 4) — vai kết thúc HÔM NAY vẫn tính là đang hiệu lực trong ngày, mà điều kiện Xoá vai trò theo `conMo`
+ * (`> hôm nay`, ruling 10) đã cho xoá ⇒ mã đó rời cột vai của danh sách (dòng vai giữ nguyên; chi tiết hồ sơ giữ dòng vai đã kết thúc — lịch sử).
+ */
+const toListItem = (r: PartyListRow, loaiXoa: ReadonlySet<string>): PartyListItemDto => ({
   id: r.id,
   kind: r.party_kind,
   displayName: r.display_name,
   active: r.active === 1,
   primaryPhone: r.primary_phone,
-  roleCodes: r.role_codes ? [...new Set(r.role_codes.split(","))] : [],
+  roleCodes: r.role_codes ? [...new Set(r.role_codes.split(","))].filter((c) => !loaiXoa.has(c)) : [],
 });
 
 const toContact = (c: ContactRow): ContactPointDto => ({
@@ -1170,7 +1180,8 @@ export const partiesModule: AppModule = {
     // ---- Tra cứu (khai TRƯỚC :id để "meta"/"lookup" không bị hiểu là id) ------------------------------------------------
     route("GET", "/api/parties/meta", "office", async ({ env, staff }) => {
       if (!can(staff, "party.view")) return FORBIDDEN_VIEW();
-      const [roleTypes, relationshipTypes] = await Promise.all([listRoleTypes(env.DB), listRelationshipTypes(env.DB)]);
+      const [tatCaLoai, relationshipTypes, loaiXoa] = await Promise.all([listRoleTypes(env.DB), listRelationshipTypes(env.DB), maLoaiDoiTacDaXoa(env.DB)]);
+      const roleTypes = tatCaLoai.filter((t) => !loaiXoa.has(t.code)); // ADR-0238 Phần 3 (Task 3, Bước 2): ô vai, bộ lọc bỏ vai trò đã xoá — dòng vai đã đóng mang tên từ ROLES_OF (lịch sử)
       return json({
         roleTypes: roleTypes.map((t) => ({ code: t.code, name: t.name, group: t.role_group as "INTERNAL" | "EXTERNAL" | "OTHER", active: t.active === 1, partnerLabel: t.partnerLabel })),
         relationshipTypes: relationshipTypes.filter((t) => !laLienKetToChuc(t.code)), // ADR-0213 Đ2.7: Danh bạ không chào hai loại liên kết tổ chức
@@ -1181,8 +1192,8 @@ export const partiesModule: AppModule = {
       if (!can(staff, "party.view")) return FORBIDDEN_VIEW();
       const phone = normalizePhone(url.searchParams.get("phone") ?? "");
       if (!phone) return error(400, "invalid_input", "Số điện thoại không hợp lệ (cần 10 số, bắt đầu bằng 0 hoặc +84).");
-      const rows = await findPartiesByPhone(env.DB, phone, vnToday(new Date()));
-      return json({ matches: rows.map(toListItem) } satisfies PartyLookupResponse);
+      const [rows, loaiXoa] = await Promise.all([findPartiesByPhone(env.DB, phone, vnToday(new Date())), maLoaiDoiTacDaXoa(env.DB)]);
+      return json({ matches: rows.map((r) => toListItem(r, loaiXoa)) } satisfies PartyLookupResponse);
     }),
 
     // ---- Hồ sơ nghi trùng (ADR-0068 Đ8; T1) — chỉ đọc, admin.manage. Khai TRƯỚC GET /api/parties/:id. SĐT đăng nhập tới qua ctx.gopHoSo (parties không import staff).
@@ -1198,8 +1209,8 @@ export const partiesModule: AppModule = {
       });
       const idsCap = [...new Set(cap.flatMap((c) => [c.aId, c.bId]))];
       // ADR-0238 Phần 2 (Task 5 vòng 2 — N3): số đăng nhập (soDangNhap) gồm cả tài khoản đã xoá ⇒ bỏ mọi cặp có một bên ở Thùng rác (hồ sơ / liên hệ đã lọc ở câu so khớp).
-      const [dong, daXoa] = await Promise.all([listPartiesByIds(env.DB, idsCap, today), hoSoDaXoaTrongDs(env.DB, idsCap)]);
-      const theoId = new Map(dong.filter((r) => !daXoa.has(r.id)).map((r) => [r.id, toListItem(r)]));
+      const [dong, daXoa, loaiXoa] = await Promise.all([listPartiesByIds(env.DB, idsCap, today), hoSoDaXoaTrongDs(env.DB, idsCap), maLoaiDoiTacDaXoa(env.DB)]);
+      const theoId = new Map(dong.filter((r) => !daXoa.has(r.id)).map((r) => [r.id, toListItem(r, loaiXoa)]));
       const coTaiKhoan = new Set(dangNhap.map((d) => d.partyId));
       return json({
         pairs: cap.flatMap((c) => {
@@ -1841,8 +1852,8 @@ export const partiesModule: AppModule = {
         limit,
         offset: intParam(url.searchParams.get("offset"), 0, 0, 100000),
       });
-      const dau = await dauCuaDanhSach(env.DB, rows.map((r) => r.id), await taiKhoanXacMinh());
-      return json({ parties: rows.map((r) => ({ ...toListItem(r), dauXacMinh: dau.get(r.id) ?? null })), hasMore } satisfies PartyListResponse);
+      const [dau, loaiXoa] = await Promise.all([dauCuaDanhSach(env.DB, rows.map((r) => r.id), await taiKhoanXacMinh()), maLoaiDoiTacDaXoa(env.DB)]);
+      return json({ parties: rows.map((r) => ({ ...toListItem(r, loaiXoa), dauXacMinh: dau.get(r.id) ?? null })), hasMore } satisfies PartyListResponse);
     }),
 
     // ---- Giấy tờ của người (ADR-0040 D2) — hai route tra cứu khai TRƯỚC các route :id (thói quen của tệp) ----------------------------------------------
@@ -2544,6 +2555,9 @@ export const partiesModule: AppModule = {
       const today = vnToday(now);
       const parsed = validateRole(await readJson(request), today);
       if (!parsed.ok) return error(400, "invalid_input", parsed.message);
+      // ADR-0238 Phần 3 (ruling 1): vai trò (loại đối tác) ở Thùng rác ⇒ 410 TRƯỚC kiểm trạng thái («đã ngưng dùng») và lô (trigger xoa_ld_pty_party_role là lớp hai).
+      const loaiXoa = await ctx.chanGhiCauHinhDaXoa("loai_doi_tac", parsed.value.roleTypeCode);
+      if (loaiXoa) return loaiXoa;
       const loai = await roleTypeOf(env.DB, parsed.value.roleTypeCode);
       const moKTK = moKhongTaiKhoan(parsed.value.roleTypeCode, loai?.group ?? null, acc);
       if (isAccountGroup(loai?.group ?? null) && !moKTK) return ACCOUNT_ROLE();

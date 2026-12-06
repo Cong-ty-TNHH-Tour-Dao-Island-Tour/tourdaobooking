@@ -66,9 +66,16 @@ export function serviceView(s: OrderServiceDto, orderDate: string | null = null)
   };
 }
 
-/** Số khách viết đủ chữ cho dải đầu trang đơn (bản 1.39): "8 người lớn, 1 trẻ em"; bỏ loại 0 khách; không khách → "". Danh sách đơn vẫn viết tắt. */
+/** Số khách viết đủ chữ cho đầu trang đơn (bản 1.39): "8 người lớn, 1 trẻ em"; bỏ loại 0 khách; không khách → "". Danh sách đơn vẫn viết tắt. */
 export function paxFullText(pax: PaxCounts): string {
   return PAX_ORDER.filter((c) => pax[c] > 0).map((c) => `${pax[c]} ${PAX_LABEL[c].toLowerCase()}`).join(", ");
+}
+
+/** Số khách của CẢ đơn ở dòng đầu trang Chi tiết đơn (kế hoạch 2026-12-05 lô 2, CT-1): cộng mọi dịch vụ rồi viết đủ chữ (`paxFullText`). Đơn nháp mới tạo chưa có dịch vụ → "". */
+export function soKhachDon(services: readonly { readonly pax: PaxCounts }[]): string {
+  const tong: PaxCounts = { adult: 0, child: 0, senior: 0, infant: 0 };
+  for (const s of services) for (const c of PAX_ORDER) tong[c] += s.pax[c];
+  return paxFullText(tong);
 }
 
 /**
@@ -115,8 +122,9 @@ export function khongQuyenSuaText(input: { ownerName: string; status: OrderStatu
       : `Hướng dẫn viên không sửa, xác nhận hoặc huỷ đơn ở trang này — cần đổi gì, nhờ ${ownerName} (người lập đơn) hoặc văn phòng.`;
   }
   const goc = `Chỉ ${ownerName} (người lập đơn), Hướng dẫn viên của đơn hoặc quản trị viên mới được sửa, xác nhận hoặc huỷ đơn này.`;
-  // ADR-0063 D1 (phiếu kiểm A2 V-1): Kế toán / Quản trị thấy nút "Sửa số khách dịch vụ" ngay dưới câu này — nói rõ để câu "chỉ … mới được sửa" không mâu thuẫn.
-  return input.suaSoKhach ? `${goc} Số khách thì bạn sửa được bằng nút “Sửa số khách dịch vụ”.` : goc;
+  // ADR-0063 D1 (phiếu kiểm A2 V-1): Kế toán / Quản trị có nút "Sửa số khách dịch vụ" — nói rõ để câu "chỉ … mới được sửa" không mâu thuẫn. Từ lô 2 (05/12, CT-2)
+  // nút nằm trong «⋯» cuối thanh việc nên câu chỉ đường tới đó.
+  return input.suaSoKhach ? `${goc} Số khách thì bạn sửa được: bấm ⋯ rồi chọn “Sửa số khách dịch vụ”.` : goc;
 }
 
 /** Câu khi mở biểu mẫu sửa của đơn đang ở Thùng rác (ADR-0238 Đ1 — chỉ Toàn quyền tới được: người khác nhận 410). Chữ chờ chủ chọn (bảng tham chiếu, «cho-chon»). */
@@ -191,7 +199,7 @@ export function suaKhachDuoc(viewer: PermissionHolder, ownerId: string, canModif
  */
 export function cauKhoaXacNhan(suaChuyen: boolean, suaKhach: boolean, suaSoKhach = false): string {
   const goc = "Đơn đã xác nhận: dịch vụ và đơn giá đã khoá.";
-  const con = [...(suaSoKhach ? ["số khách (nút “Sửa số khách dịch vụ”)"] : []), ...(suaChuyen ? ["thông tin chuyến", "đưa đón"] : []), ...(suaChuyen || suaKhach ? ["danh sách hành khách"] : [])];
+  const con = [...(suaSoKhach ? ["số khách (bấm ⋯ rồi chọn “Sửa số khách dịch vụ”)"] : []), ...(suaChuyen ? ["thông tin chuyến", "đưa đón"] : []), ...(suaChuyen || suaKhach ? ["danh sách hành khách"] : [])];
   if (con.length === 0) return goc;
   const ds = con.length === 1 ? con[0]! : `${con.slice(0, -1).join(", ")} và ${con[con.length - 1]}`;
   return `${goc} Còn sửa được ${ds}.`;

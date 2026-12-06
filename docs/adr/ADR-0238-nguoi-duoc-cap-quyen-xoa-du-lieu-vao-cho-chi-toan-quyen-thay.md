@@ -269,3 +269,46 @@ Chủ gõ trực tiếp ở phiên thi công Phần 2 ngày 2026-12-05, nguyên 
   - bất biến soi thẳng vào dữ liệu.
 - **Lựa chọn ở quy mô Tour Đảo:** chặn xoá khi còn tiền, thay vì chuyển số dư sang một hồ sơ khác.
 - **Kernel 18:** chạm dòng **2** (hồ sơ đưa vào Thùng rác, bảng riêng), dòng **5** (vòng đời) và dòng **12** (nhật ký). Dòng **13** (sổ tiền) chỉ bị nhắc: sổ không lọc, các ô tổng vẫn tính trên toàn bộ sổ.
+
+## Bổ sung sau duyệt (2026-12-05) — Phần 3: dịch vụ và cấu hình hoa hồng
+
+Không sửa chữ các mục trên; các điểm sau đọc kèm.
+
+**Nguồn của từng điểm:**
+- Lời chủ được chép nguyên văn.
+- Phần ghi «cách áp» là của người điều phối Phần 3; riêng ruling 19 và ruling 23 là của người lập kế hoạch. **Chủ duyệt phần này bằng lượt nhập nhánh Phần 3** (`claude/happy-franklin-dcfeaa`) vào bản chính, và bác được từng điểm trước lượt nhập.
+- Lý do chi tiết nằm ở kế hoạch `docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-3-cau-hinh.md` và sổ điều phối `docs/superpowers/plans/2026-12-03-xoa-du-lieu-phan-3-thi-cong-nhat-ky.md`. Số ruling dưới đây là số trong sổ đó.
+
+### P3-1 — lời chủ
+
+Cùng lời chủ ngày 2026-12-03 lúc 18:17 ở mục Phần 2 trên (*«báo phiên Đợt 1: theo khuyến nghị cả ba câu»*); P3-1 là câu thứ ba.
+
+- **P3-1:** trong lúc dịch vụ ở Thùng rác, Google Sheet vẫn là nơi quyết giá và lần đồng bộ vẫn cập nhật như thường. «Khôi phục» thì dịch vụ mang **giá đang có trên Sheet** và **vẫn ngừng bán**.
+- Vì vậy tiêu chí nghiệm thu 7 («mọi dòng của bản ghi giống hệt trước khi xoá») **không áp cho dòng giá đồng bộ từ Sheet** (`catalog_item`) của dịch vụ. Các dòng khác của dịch vụ vẫn về y nguyên, kể cả giá ghi đè (`catalog_override`) nếu đã đặt: khi đó dịch vụ trở lại với giá ghi đè.
+
+### Nơi giữ dấu «đã xoá» của loại đối tác
+
+- Mục 1 của «Trang ghép» ghi «loại đối tác/cấp/mức (`pricing`)», và cùng câu đó nêu nguyên tắc «từng module chủ giữ cho bản ghi gốc của mình». Bảng loại đối tác thuộc module hồ sơ (`parties`), module này không được đọc sang `pricing`.
+- Làm theo nguyên tắc: dấu của **loại đối tác** ở `parties`; dấu của **cấp, mức** ở `pricing`; dấu của **dịch vụ** ở `catalog`.
+- **Chủ chưa có lời riêng** cho điểm này. Điểm này đã được báo cùng lượt với P3-1, nhưng lời «theo khuyến nghị cả ba câu» không gồm nó.
+
+### Cách áp, chủ duyệt bằng lượt nhập
+
+- **Thứ còn được dùng thì chưa xoá được (nhóm dịch vụ: chưa tắt được), kể cả khi thứ dùng nó đang ở Thùng rác:**
+  - đơn ở Thùng rác vẫn chặn xoá dịch vụ của đơn (ruling 3);
+  - hồ sơ ở Thùng rác vẫn tính là đang mang loại đối tác, cấp (ruling 10, theo quyết định của người lập kế hoạch);
+  - nhóm dịch vụ chỉ còn dịch vụ đã xoá vẫn chưa tắt được (ruling 15);
+  - đơn chờ chụp bù ở Thùng rác vẫn chặn xoá mức hoa hồng (ruling 18).
+  Câu báo nêu số bản ghi đang ở Thùng rác và nhờ Toàn quyền khôi phục, xử lý, rồi xoá lại. Lý do: khôi phục thứ kia thì thứ nó dùng phải còn.
+- **Số gợi ý Trả sau theo cấp không chặn xoá cấp** (ruling 19, người lập kế hoạch). Số gợi ý không đổi số tiền nào và không có ngày hiệu lực; giữ chặn thì cấp từng có số gợi ý không bao giờ xoá được. Số gợi ý nằm yên; khôi phục cấp thì về y nguyên.
+- **«Thử tra» mức hoa hồng ở ngày cũ gặp cấu hình đã xoá** (ruling 23, người lập kế hoạch): nhân viên văn phòng nhận câu «Dữ liệu này đã bị xoá», Toàn quyền xem đủ. Màn không bao giờ tính một mức thay thế, vì đơn của ngày đó chưa từng áp mức ấy. Không số tiền nào đổi.
+- **Phiếu đăng ký mang vai trò đã xoá** (ruling 20, 21, 24): phiếu còn sửa được hiện như chưa chọn vai, với người đăng ký lẫn văn phòng; phiếu đã quyết giữ tên vai như chứng từ cũ (P2-1). Hàng chờ văn phòng hiện «—» ở cột vai của phiếu đó, không nhầm thành «Chỉ làm cho tổ chức». Hệ quả đã biết, chưa xử lý: phiếu «cần bổ sung» (đã gửi ít nhất một lần) mang vai đã xoá không đi tiếp được. Ô vai khoá sau lần gửi đầu, còn máy chủ chỉ nhận lại vai đang bật và đang nhận đăng ký mới. Lối ra đã thử: Toàn quyền khôi phục vai, bật lại vai và đưa vai trở lại khối «Nhận đăng ký mới». Chỗ kẹt này đã có từ trước Phần 3 với vai bị tắt hay bị rút khỏi khối đó; gỡ nó là việc riêng.
+- **Màn lịch sử vẫn hiện tên cấu hình đã xoá** (ruling 22): vai đã kết thúc trên hồ sơ, cấp riêng đã ngừng, luật bán đã hết, chương trình phí đã qua ngày (theo P2-1); kho vé và lô vé (ADR-0164 Đ2 dòng cuối: vé không thuộc quyết định đó). Ngoại lệ mới chỉ thêm theo đúng hai khuôn này.
+- **Trang Thùng rác với cấu hình (Đ6)** (ruling 25): dòng hiện loại, mã, tên, ai xoá, lúc nào, lý do; dòng mức hiện phạm vi, tỉ lệ, thời hạn. **Chưa có màn mở xem riêng** một cấu hình đã xoá, nên ý «mở được bản ghi đầy đủ» của Đ6 với cấu hình mới đạt ở mức dòng. Mức riêng của một đối tác hiện «một đối tác», chưa nêu tên, vì nêu tên phải thêm một ngoại lệ vào bài quét của Phần 2. Muốn màn xem riêng hay tên đối tác thì là việc mới.
+
+### Đối chiếu
+
+- **Oracle 5:** cấu hình là dữ liệu có ngày hiệu lực; ngừng trước rồi mới gỡ khỏi danh sách — đúng điều kiện «đã tắt mới xoá được».
+- **MWG T1, T2:** một nơi sinh giá là Google Sheet, nên khôi phục lấy giá Sheet (P3-1). **MWG T3:** điều kiện «đã tắt» và chặn ghi vào cấu hình đã xoá nằm ở cả cơ sở dữ liệu (trigger 0199) lẫn máy chủ (cổng 410 trước lô ghi). Riêng ba đường ghi chỉ có cổng máy chủ: dấu Trả sau theo dịch vụ và số gợi ý Trả sau theo cấp (bảng `bil_*`; kế hoạch cấm đặt trigger ở `billing` đọc view mới, bất biến `R-BIL-XOA-1` soi dấu Trả sau theo dịch vụ), và thêm vé vào lô của dịch vụ đã xoá (`vdt_ticket`).
+- **Lựa chọn ở quy mô Tour Đảo:** chặn xoá khi còn thứ đang dùng, thay vì tự gỡ dây chuyền.
+- **Kernel 18:** chạm dòng **4** (hai hàm quyền xoá cấu hình trong `GUARDS`, không mã quyền mới), dòng **5** (vòng đời: trạng thái đã xoá của dịch vụ, loại đối tác, cấp, mức) và dòng **12** (nhật ký xoá, khôi phục cấu hình). Dòng **13** (sổ tiền) chỉ bị nhắc: đường tính tiền của đơn đã có không lọc (ruling 4), số tiền không đổi.

@@ -25,7 +25,7 @@ import { CAU_BAO_GUI_DON } from "../../shared/gui-don-cau-bao";
 import { tuCachCuaDon } from "../../shared/booker";
 import { duocGuiLenTourDao } from "../../shared/to-chuc";
 import { canhBaoMocCua, type XetDatGapSua } from "./dat-gap";
-import { getEffectiveServices } from "../catalog";
+import { danhMucConSong, maDichVuDaXoa } from "../catalog";
 import { anKhachBat, anKhachMoiNhat, cauDoiGioChang, cauDoiNgayChang, cauDoiNgayDichVu, cauGhiKepGio, cauGhiKepNoi, cauGhiNoiDonChang, cauKhepYeuCau, cauMoYeuCau, cauThemAnKhach, cauThemChinhSach, cauThemCo, chinhSachMoiNhat, coHienHanh, coMoiNhat, cauThemGioDon, cauThemPhiDonBienNhan, cauThemNoiDon, docBatBuocGioDon, docKhongNhapNoiDon, hienRiengPhiDonBienNhan, phiDonBienNhanMoiNhat, gioDonMoiNhat, noiDonMoiNhat, nguoiLapGiuDoiTac, nhomDangDung, nhomTheoMa, orderTouchDraft, tuXacNhanNoiBo, ungVienTheBanHang, yeuCauMoCuaDon, yeuCauMoTatCa, yeuCauTheoId, type YeuCauRow, docChanChuaGioSatNgay, chanChuaGioMoiNhat, cauThemChanChuaGio, docKhongCanGioDon, docKhongNhapHanhKhach, hanhKhachMoiNhat, khongCanGioMoiNhat, cauThemHanhKhach, cauThemKhongCanGio, docMienDuTen, mienDuTenMoiNhat, cauThemMienDuTen, docHienODatCoc, oDatCocMoiNhat, cauThemODatCoc } from "./xac-nhan-repo";
 import { activeLocations, legDatGapByOrder, legShortNoticeConVe, slotPolicy, tvGuiLenTheoChuoi, tvGuiLenTheoYeuCau, type DauDatGapMoi } from "./chang-hanh-khach-repo";
 import { daXacNhan, findOrder, getMeta, getStoredServices, nextStamp, soanHuyDon, soanXacNhan } from "./repository";
@@ -53,8 +53,9 @@ export const phaiGuiDon = (staff: StaffProfile, meta: { staffId: string; status:
 const FORBIDDEN_NGUOI_LAP = () => error(403, "forbidden", "Chỉ người lập đơn mới gửi hoặc rút lại yêu cầu xác nhận.");
 
 async function docCaiDat(db: D1Database, luc: string): Promise<CaiDatXacNhanResponse> {
-  const [co, tu] = await Promise.all([coHienHanh(db, luc), tuXacNhanNoiBo(db, luc)]);
-  return { dongCo: co.map((r) => ({ pham: r.scope as "SERVICE" | "GROUP", ma: r.code, canXacNhan: r.required === 1 })), tuXacNhanNoiBo: tu };
+  // ADR-0238 Phần 3 (ruling 16, Task 4): cờ của dịch vụ ở Thùng rác rời màn cài đặt (dòng cờ để nguyên — khôi phục thì về y nguyên). Chỉ màn này lọc; luật xác nhận đơn đọc cờ riêng.
+  const [co, tu, daXoa] = await Promise.all([coHienHanh(db, luc), tuXacNhanNoiBo(db, luc), maDichVuDaXoa(db)]);
+  return { dongCo: co.filter((r) => !(r.scope === "SERVICE" && daXoa.has(r.code))).map((r) => ({ pham: r.scope as "SERVICE" | "GROUP", ma: r.code, canXacNhan: r.required === 1 })), tuXacNhanNoiBo: tu };
 }
 
 /** Mốc `valid_from_at` của dòng chính sách / cờ mới: `max(lúc ghi, mốc mới nhất + 1 ms)` — hai lần đổi liền nhau không va UNIQUE, dòng sau đi sau dòng trước. Dùng chung các route cài đặt trong tệp này. */
@@ -746,10 +747,15 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     if (!(can(staff, "catalog.confirm_flag.write") || can(staff, "settings.ops")) || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không xem được cài đặt kiểm vé.");
     return json(await docCaiDat(env.DB, new Date().toISOString()));
   }),
-  route("POST", "/api/cai-dat/xac-nhan-don", "office", async ({ env, request, staff }) => {
+  route("POST", "/api/cai-dat/xac-nhan-don", "office", async ({ env, request, staff, chanGhiCauHinhDaXoa }) => {
     if (!(can(staff, "catalog.confirm_flag.write") || can(staff, "settings.ops"))) return error(403, "forbidden", "Tài khoản này không đổi được cài đặt kiểm vé.");
     const b = (await readJson(request)) as Record<string, unknown> | null;
     if (!b || typeof b !== "object") return error(400, "invalid_input", "Thiếu nội dung cài đặt.");
+    // ADR-0238 Phần 3 (ruling 1): cờ của dịch vụ ở Thùng rác ⇒ 410 TRƯỚC MỌI lô của thân (luật thứ tự của bài quét ghi Task 4 — hàm lưu và nhánh công tắc đứng trước nhánh cờ). Chỉ cho
+    // đúng nhánh cờ dịch vụ và sau đúng cổng quyền của nhánh đó (ghế không đổi được cờ không dò được dịch vụ đã xoá).
+    const nhanhCoDichVu = typeof b.tuXacNhanNoiBo !== "boolean" && can(staff, "catalog.confirm_flag.write") && !holdsPartner(staff) && b.pham === "SERVICE" && typeof b.ma === "string";
+    const dvXoa = await chanGhiCauHinhDaXoa("dich_vu", nhanhCoDichVu ? (b.ma as string) : null);
+    if (dvXoa) return dvXoa;
     const now = new Date();
     const luu = async (cau: D1PreparedStatement, action: "confirm_flag_changed" | "confirm_policy_changed", at: string, detail: string): Promise<Response | null> => {
       try {
@@ -772,7 +778,7 @@ export const xacNhanRoutes = (xetDatGap: XetDatGapSua) => [
     if (!can(staff, "catalog.confirm_flag.write") || holdsPartner(staff)) return error(403, "forbidden", "Tài khoản này không đổi được cài đặt kiểm vé.");
     const { pham, ma, canXacNhan } = b;
     if ((pham !== "SERVICE" && pham !== "GROUP") || typeof ma !== "string" || ma.trim() === "" || typeof canXacNhan !== "boolean") return error(400, "invalid_input", "Chọn dịch vụ hoặc nhóm và bật / tắt cần xác nhận.");
-    const coThat = pham === "SERVICE" ? (await getEffectiveServices(env.DB, [ma])).has(ma) : await nhomDangDung(env.DB, ma);
+    const coThat = pham === "SERVICE" ? (await danhMucConSong(env.DB, [ma])).has(ma) : await nhomDangDung(env.DB, ma);
     if (!coThat) return error(400, "invalid_input", pham === "SERVICE" ? "Mã dịch vụ không có trong danh mục." : "Nhóm này chưa có dịch vụ nào.");
     const co = await coHienHanh(env.DB, now.toISOString());
     const hien = co.find((r) => r.scope === pham && r.code === ma);
